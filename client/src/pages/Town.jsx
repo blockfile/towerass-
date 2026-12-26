@@ -34,7 +34,7 @@ function Visit({ from }) {
   const phase = useTown((s) => s.phase);
   const problem = useTown((s) => s.problem);
   useEffect(() => {
-    town?.onUse((place) => DOORS[place] && go(DOORS[place], { state: { door: place } }));
+    town?.onUse((place, { search = '', state } = {}) => DOORS[place] && go(DOORS[place] + search, { state: { ...state, door: place } }));
   }, [town, go]);
   const ready = !!town && phase !== 'loading';
 

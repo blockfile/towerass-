@@ -66,7 +66,7 @@ export class Fight {
       potions: { health: 0, mana: 0, ...h.potions }, used: { health: 0, mana: 0 },
       basic: CLASSES[h.classId].basic, skills: h.skills, slots: cleanSlots(h.classId, h.skills, h.slots), mods: modsOf(h.skills), beatUntil: 0,
       hp: h.stats.hp, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
-      x: (i - (heroes.length - 1) / 2) * 1.7, z: -6, yaw: 0, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
+      x: (i - (heroes.length - 1) / 2) * 1.7, z: 5, yaw: Math.PI, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
       charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, ready: {}, potionAt: 0,
       safe: [], mercyUntil: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true, reviving: null, revived: 0,
       tally: { damage: 0, healing: 0, taken: 0 }, skill: { reaction: 0, samples: 0, best: null, perfectDodges: 0, dodges: 0, parries: 0, hits: 0 },
@@ -196,8 +196,9 @@ export class Fight {
       const heads = Math.max(recommendedParty(this.floorId), this.heroes.length);
       this.waveSize = Math.min(7, this.rng.int(2, this.floorId < 3 ? 2 : 3) + heads - 1);
       this.company(this.waveSize).forEach((id, i) => {
-        const a = lerp(-1.1, 1.1, i / (this.waveSize - 1));
-        this.spawn(id, Math.sin(a) * 8, Math.cos(a) * 8);
+        const fan = heads > 2 ? 1.1 : 0.7;
+        const a = lerp(-fan, fan, i / (this.waveSize - 1));
+        this.spawn(id, Math.sin(a) * 6.5, -Math.cos(a) * 6.5);
       });
     } else if (this.stage === 'breath') {
       this.setStage('boss');
@@ -206,8 +207,29 @@ export class Fight {
         if (h.down) this.raise(h);
         else this.heal(h, h.stats.hp * 0.2);
       }
-      this.boss = this.spawn(this.floor.boss, 0, 5.5, BOSS_INTRO);
+      this.boss = this.spawn(this.floor.boss, ...this.stageFor(8.5), BOSS_INTRO);
     }
+  }
+
+  /** The middle of the heroes. */
+  middle() {
+    const here = this.heroes.filter((h) => !h.gone);
+    return ['x', 'z'].map((k) => here.reduce((a, h) => a + h[k], 0) / Math.max(1, here.length));
+  }
+
+  /**
+   * Where the boss enters: up the picture from the heroes and `room` units away, so that the player sees its face. Where
+   * the arena ends too soon it comes a little nearer or from the side, never from behind their backs.
+   */
+  stageFor(room) {
+    const [x, z] = this.middle();
+    let best = null;
+    for (let far = room; far >= 5; far -= 0.5) for (let a = 0; a < 2.6; a += 0.1) for (const side of x > 0 ? [-1, 1] : [1, -1]) {
+      const at = [x + Math.sin(a) * side * far, z - Math.cos(a) * far];
+      const cost = room - far + 4 * a * a;
+      if (Math.hypot(...at) < 9.8 && cost < (best?.cost ?? Infinity)) best = { at, cost };
+    }
+    return best.at;
   }
 
   /** Who comes in the wave: every kind of the floor before any comes twice. */
@@ -228,8 +250,10 @@ export class Fight {
     const heads = Math.max(1, this.heroes.filter((h) => !h.gone).length);
     const s = foeStats(enemyId, this.floorId, this.difficultyId, heads);
     const boss = def.rank === 'boss';
+    const [mx, mz] = this.middle();
     const foe = {
-      id: this.nextId++, enemyId, def, boss, x, z, yaw: yawTo(x, z, 0, -4), hp: s.hp, maxHp: s.hp, atk: s.atk, speed: s.speed, lead: s.lead, level: s.level,
+      // Whoever arrives looks at the heroes and a little towards the player.
+      id: this.nextId++, enemyId, def, boss, x, z, yaw: yawTo(x, z, mx, mz + 3), hp: s.hp, maxHp: s.hp, atk: s.atk, speed: s.speed, lead: s.lead, level: s.level,
       radius: def.radius, poise: 0, poiseMax: boss ? BREAK.max * (1 + 0.55 * (Math.max(heads, 1) - 1)) : 26, poisedAt: 0, brokenUntil: 0, statuses: new Map(),
       plan: null, want: null, target: null, motion: null, wounded: false, called: false, last: null, dead: false,
       inertUntil: this.now + inert, restUntil: this.now + inert + (boss ? 0.4 : this.rng.range(0.2, 1.4)), side: this.rng.chance(0.5) ? 1 : -1,

@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { EMOTES, PLACES, TOWN_NAME } from '@ascension/shared';
+import { EMOTES, PLACES, TOWN_NAME, placeOf } from '@ascension/shared';
 import { Glyph } from '../components/icons.jsx';
 import { Slab } from '../components/ui.jsx';
 import { Stick } from '../fight/Hud.jsx';
 import { cx } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { useMe } from '../lib/me.js';
+import { useParty } from '../lib/party.js';
 import Chat from './Chat.jsx';
 import { DOORS } from './doors.js';
 import { Invitation, People, PlayerCard } from './People.jsx';
 import { Controls, Gestures, Places, SIGN, firstTime, seen } from './Panels.jsx';
 import { Close, Key } from './parts.jsx';
+import { nextSteps } from './next.js';
 import { useTown } from './store.js';
 
 const heroes = (n) => `${n} ${n === 1 ? 'hero' : 'heroes'}`;
@@ -33,6 +35,22 @@ function World({ counts, offline, fighting, brief }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** One lit line for the way up and at most one quiet one under it. Pressing one walks there and goes in. */
+function Next({ ref, lit, quiet, onGo }) {
+  const line = (step, picture, more) => (
+    <button type="button" className={cx('town-step slab slab-btn', step === lit && 'is-lit')} title={`Walk to ${inSentence(placeOf(step.place).name)} and go in`} onClick={() => onGo(step)}>
+      {picture}
+      <span className="min-w-0">{step.words}{more && <small>{more}</small>}</span>
+    </button>
+  );
+  return (
+    <section ref={ref} aria-label="What to do next" className="town-next">
+      {lit && line(lit, <i className="town-flame" />, !quiet && lit.more)}
+      {quiet && line(quiet, <Glyph id={SIGN[quiet.place]} className="size-5 shrink-0" />)}
+    </section>
   );
 }
 
@@ -110,9 +128,16 @@ export default function TownHud({ town }) {
   const upright = useMedia('(max-aspect-ratio: 1/1)');
   /** A phone held sideways. */
   const flat = useMedia('(max-height: 520px)');
+  const { party } = useParty();
+  const steps = useMemo(() => (me ? nextSteps(me) : []), [me]);
+  // A party has its own strip over the page, which says where it goes.
+  const lit = party?.members.length > 1 ? null : steps.find((s) => s.place === 'gate');
+  const quiet = lit && compact && flat ? null : steps.find((s) => s.place !== 'gate');
+  const next = useRef(null);
   const [chatting, setChatting] = useState(false);
   /** 'people' | 'gestures' | 'controls' | null. The card and the map belong to the town itself. */
-  const [panel, setPanel] = useState(() => (firstTime() ? 'controls' : null));
+  const [newcomer] = useState(firstTime);
+  const [panel, setPanel] = useState(newcomer && !touch ? 'controls' : null);
   /** The controls are open by themselves, for a hero who is here for the first time. */
   const [intro, setIntro] = useState(panel === 'controls');
   const [back, setBack] = useState(null);
@@ -150,8 +175,10 @@ export default function TownHud({ town }) {
   }, [town]);
   const chat = useCallback(() => {
     if (compact) open(null);
+    // Nobody is taken through a door while they write.
+    town.halt();
     setChatting(true);
-  }, [compact, open]);
+  }, [town, compact, open]);
 
   useEffect(() => {
     const key = (e) => {
@@ -169,6 +196,7 @@ export default function TownHud({ town }) {
       if (e.code === 'KeyM') s.map ? shut('map') : open('map');
       const gesture = EMOTES[Number(/^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]) - 1];
       if (gesture) town.emote(gesture.id);
+      else if (/^(.|Enter|Escape)$/.test(e.key)) town.halt();
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
@@ -193,6 +221,12 @@ export default function TownHud({ town }) {
   const ask = door || (s.folk && { title: `Talk to ${s.folk.name}`, sub: `${s.folk.role}, one of the townsfolk` });
   const prompt = ask && s.phase === 'live' && !s.line && <Prompt {...ask} touch={touch} onUse={() => town.use()} />;
   const busy = compact && (hero || s.map || panel || s.invite);
+  const lines = (lit || quiet) && !busy && !(compact && chatting);
+  useEffect(() => {
+    // On a small upright screen the lines lie over the middle of the picture, where the gate is.
+    const box = compact && upright && next.current;
+    town.mark(lit?.place, box ? box.offsetParent.offsetTop + box.offsetTop + box.offsetHeight : 0);
+  }, [town, lit, quiet, lines, compact, upright]);
   const low = compact && upright;
   const map = s.map && !hero && <Places low={low} byKeys={byKeys} onPick={(id) => { shut('map'); town.goTo(id); }} onClose={() => shut('map')} />;
   /** On a small screen these lie where the thumbs' controls are, which make way. */
@@ -212,10 +246,11 @@ export default function TownHud({ town }) {
           if (e.detail) e.target.closest('button')?.blur();
         }}
       >
-        {touch && !below && <div className="pad town-stick"><Stick game={town} left={28} rest="var(--rest)" /></div>}
+        {touch && !below && <div className="pad town-stick">{newcomer && !s.walked && <p className="town-note town-first">Walk to the shining gate</p>}<Stick game={town} left={28} rest="var(--rest)" /></div>}
 
         <div className="town-west">
           <World counts={s.counts} offline={s.offline} fighting={!!me?.fight} brief={busy} />
+          {lines && <Next ref={next} lit={lit} quiet={quiet} onGo={(step) => town.goTo(step.place, step)} />}
           {!compact && <Climbing climbing={s.counts.climbing} />}
           <Chat town={town} open={chatting} onOpen={chat} onClose={() => shut('chat')} onPick={(id) => { if (compact) setChatting(false); town.select(id); }} compact={compact} hidden={busy} />
         </div>

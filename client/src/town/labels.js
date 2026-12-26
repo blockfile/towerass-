@@ -13,6 +13,8 @@ const PARTY = '<svg viewBox="0 0 24 24"><path d="M8.5 2l3.4 2.2v4.1l-1.7 2.4 5 2
 /** Fully readable up to `near`, a little fainter towards `far`, and not there beyond it: a name is legible or absent. */
 const REACH = { hero: { near: 20, far: 42 }, folk: { near: 16, far: 30 }, me: { near: 99, far: 100 }, place: { near: 34, far: 62 } };
 const FAINTEST = 0.7;
+/** The one place that is marked can be seen from the far end of town. */
+const MARKED = { near: 34, far: 140 };
 /** Most names of heroes at once. In a crowd the nearest are the ones that matter. */
 const NAMES = 14;
 /** How often the slower questions are asked: who covers whom, who stands behind a wall. */
@@ -63,6 +65,19 @@ export class Labels {
     this.tags.delete(t);
     t.el.remove();
   }
+  /** A small flame over the name of one place, or of none. The name keeps below `under`, pixels from the top. */
+  mark(placeId, under = 0) {
+    this.under = under;
+    this.flame ??= make('i', 'town-flame');
+    this.marked = [...this.tags].find((t) => t.kind === 'place' && t.owner.place === placeId);
+    if (this.marked) this.marked.label.before(this.flame);
+    else this.flame.remove();
+    for (const t of this.tags) if (t.kind === 'place') t.w = 0;
+    this.sortAt = 0;
+  }
+  reach(t) {
+    return t === this.marked ? MARKED : REACH[t.kind];
+  }
   light(t, on) {
     if (!t || t.lit === on) return;
     t.lit = on;
@@ -97,7 +112,7 @@ export class Labels {
     for (const t of this.tags) {
       if (t.w) continue;
       t.w = Math.max(t.label.offsetWidth, t.small.offsetWidth, 1);
-      t.h = t.label.offsetHeight + t.small.offsetHeight;
+      t.h = t.label.offsetHeight + t.small.offsetHeight + (t === this.marked ? this.flame.offsetHeight : 0);
       t.wide = t.el.offsetWidth;
       t.high = t.el.offsetHeight;
     }
@@ -111,6 +126,7 @@ export class Labels {
       const half = Math.min(size.width / 2, (t.lines.length ? t.wide : t.w) / 2 + 6);
       t.x = clamp(((V.x + 1) / 2) * size.width, half, size.width - half);
       t.y = ((1 - V.y) / 2) * size.height;
+      if (t === this.marked && !map) t.y = Math.max(t.y, this.under + t.h + 4);
     }
     if (time > this.sortAt || time < this.sortAt - 1) {
       this.sortAt = time + SORT;
@@ -134,7 +150,7 @@ export class Labels {
     // My own words are always shown, so everything else keeps clear of them.
     const placed = map ? [] : [...this.tags].filter((t) => t.kind === 'me' && t.lines.length).map(whole);
     const seen = [...this.tags].filter((t) => t.ahead && t.kind !== 'me').sort((a, b) => a.d - (a.lit ? 1000 : 0) - b.d + (b.lit ? 1000 : 0));
-    for (const t of seen) t.clear = map || t.lit || (t.d < REACH[t.kind].far && firstWall(view.eye, t.at).t > 0.97);
+    for (const t of seen) t.clear = map || t.lit || (t.d < this.reach(t).far && firstWall(view.eye, t.at).t > 0.97);
     // Speech first, the nearest speaker before the others. Words without room can still be read in the chat.
     for (const t of seen) {
       if (!t.lines.length) continue;
@@ -169,7 +185,7 @@ export class Labels {
   }
 
   draw(t, view, map, now) {
-    const { near, far } = REACH[t.kind];
+    const { near, far } = this.reach(t);
     let alpha = 0;
     if (t.ahead && !view.hidden && !t.off) {
       if (map) alpha = 1;

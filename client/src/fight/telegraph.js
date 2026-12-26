@@ -46,15 +46,15 @@ const fragmentShader = /* glsl */ `
     float px = fwidth(d);
     float edgeOfArena = 1.0 - smoothstep(${(ARENA_RADIUS + 0.15).toFixed(2)}, ${(ARENA_RADIUS + 0.35).toFixed(2)}, length(w));
     float inside = 1.0 - smoothstep(-px, px, d);
-    float line = 1.0 - smoothstep(0.045, 0.045 + px * 1.5, abs(d + 0.05));
+    float line = 1.0 - smoothstep(0.045 + 0.04 * lit, 0.045 + 0.04 * lit + px * 1.5, abs(d + 0.05 + 0.04 * lit));
     float glow = exp(d * 2.6) * inside;
     // Gold blows carry stripes, so they differ from red ones by more than colour.
     float stripe = smoothstep(0.35, 0.5, abs(fract((p.x + p.y) * 0.9 - time * 0.35) - 0.5) * 2.0) * gold;
     // After the flash the fill closes in from the edge and is full at the moment of impact.
     float filled = inside * step(-d, shut * depth);
-    float a = inside * (0.16 + stripe * 0.13) + glow * 0.3 + line * mix(0.95, 0.55 + 0.25 * sin(time * 9.0), aiming);
-    a += filled * 0.34 + inside * lit * 0.5;
-    vec3 c = mix(color, vec3(1.0), clamp(lit * 0.75 + line * 0.25, 0.0, 1.0)) * (1.0 + lit * 1.4);
+    float a = inside * (0.24 + stripe * 0.13) + glow * 0.3 + line * mix(0.95, 0.55 + 0.25 * sin(time * 9.0), aiming);
+    a += filled * 0.34 + inside * lit * 0.3;
+    vec3 c = mix(color, vec3(1.0), line * 0.3) * (1.0 + lit * (0.25 + line * 1.2));
     gl_FragColor = vec4(c, clamp(a, 0.0, 0.92) * alpha * edgeOfArena);
   }`;
 

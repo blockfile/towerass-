@@ -55,6 +55,17 @@ function bakedMaterial(time, { sway = false, fade = null, hero = null, ...o } = 
   return m;
 }
 
+/** Lit glass and windows. It dissolves close to the camera as the stone around it does. */
+function glassMaterial(fade) {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = `varying float vAway;\n${sh.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\nvAway = length(mvPosition.xyz);');
+    sh.fragmentShader = `varying float vAway;\n${sh.fragmentShader}`.replace('#include <clipping_planes_fragment>', `float whole = smoothstep(${fade.map((n) => n.toFixed(2)).join()}, vAway);
+      ${DISSOLVE}`);
+  };
+  return m;
+}
+
 /** Copy points through a matrix into `to`, starting at index `at`. */
 function moved(from, e, to, at) {
   for (let i = 0; i < from.length; i += 3) {
@@ -272,7 +283,7 @@ export class Yard {
     const ground = bakedMaterial(this.time);
     const stone = bakedMaterial(this.time, { fade: [0.8, 2.2], hero: this.hero });
     const cloth = bakedMaterial(this.time, { sway: true, fade: [2, 5], hero: this.hero, roughness: 0.95, side: THREE.DoubleSide });
-    const light = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    const light = glassMaterial([0.8, 2.2]);
     if (this.floor.length) this.#mesh(this.#fuse(this.floor), ground, { receive: true });
     for (const [key, list] of this.solid) this.#mesh(this.#fuse(list), stone, { cast: key !== 'far', receive: key !== 'far' });
     for (const [, list] of this.soft) this.#mesh(this.#fuse(list, { sway: true }), cloth, { cast: true, receive: true });

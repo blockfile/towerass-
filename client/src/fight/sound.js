@@ -19,7 +19,7 @@ export function unlockSound() {
   ctx = new AudioContext({ latencyHint: 'interactive' });
   out = ctx.createDynamicsCompressor();
   const master = ctx.createGain();
-  master.gain.value = 0.5;
+  master.gain.value = 1;
   out.connect(master).connect(ctx.destination);
   noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const data = noiseBuffer.getChannelData(0);
@@ -88,7 +88,7 @@ const SONG = {
 };
 const LUTE = [294, 330, 370, 440, 494];
 let pick = 0;
-const swish = () => noise(900, { to: 2600, dur: 0.11, vol: 0.1, q: 0.8 });
+const swish = () => noise(900, { to: 2600, dur: 0.11, vol: 0.4, q: 0.8 });
 const heavySwish = () => noise(520, { to: 1700, dur: 0.2, vol: 0.16, q: 0.7 });
 const spell = () => tone(420, { to: 880, dur: 0.18, vol: 0.09, type: 'triangle' });
 const boom = (f = 90, vol = 0.5) => {
@@ -156,8 +156,8 @@ export const sfx = {
     const t = performance.now();
     if (t - lastHit < 45) return;
     lastHit = t;
-    noise(heavy ? 500 : 1100, { to: 180, dur: heavy ? 0.16 : 0.08, vol: heavy ? 0.4 : 0.22, q: 0.7 });
-    if (heavy) tone(150, { to: 60, dur: 0.16, vol: 0.35 });
+    noise(heavy ? 500 : 2400, { to: heavy ? 180 : 900, dur: heavy ? 0.16 : 0.06, vol: 0.4, q: 0.8 });
+    tone(heavy ? 150 : 120, { to: heavy ? 60 : 55, dur: heavy ? 0.16 : 0.09, vol: heavy ? 0.35 : 0.2 });
   },
   hurt() {
     tone(170, { to: 55, dur: 0.28, vol: 0.5, type: 'sawtooth' });

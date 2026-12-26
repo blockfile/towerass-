@@ -22,6 +22,8 @@ const FRESH = {
   chat: [],
   /** The view from above. */
   map: false,
+  /** The hero has taken a few steps. */
+  walked: false,
   counts: { online: 0, town: 0, climbing: {} },
   /** An open invitation, or null: { from: { characterId, name, classId, role, level }, code, floorId, difficultyId } */
   invite: null,

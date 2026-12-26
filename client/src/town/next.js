@@ -1,0 +1,41 @@
+/** What a hero in the plaza could do next. The rules are the shared ones and lib/tower.js; this only puts them in order and into words. */
+import { DIFFICULTY_IDS, INVENTORY_LIMIT, TOP_FLOOR, entryBlock, floorOf, gearChange, highestCleared, highestFor, levelFor } from '@ascension/shared';
+import { number } from '../lib/format.js';
+import { placeName, wayInto } from '../lib/tower.js';
+
+const isFull = (c) => c.items.filter((i) => !i.equipped).length >= INVENTORY_LIMIT;
+/** The place that sells draughts. */
+const DRAUGHTS = 'market';
+
+/** The way up: the next floor, on the last one the next difficulty. Without the level for it, the floor where that is to be had. */
+function climb(c) {
+  const next = Math.min(highestCleared(c.progress) + 1, TOP_FLOOR);
+  const difficultyId = DIFFICULTY_IDS[c.progress[next] ?? 0];
+  if (!difficultyId) return null;
+  if (!entryBlock(c, next, difficultyId)) return { id: 'climb', place: 'gate', words: `Next: ${placeName({ floorId: next, difficultyId })}, ${floorOf(next).name}` };
+  // A hero from before floors needed a level can lack it for one they have cleared: that one comes first.
+  const floorId = Math.min(next, highestFor(c) + 1);
+  const way = wayInto(c, floorId, difficultyId);
+  return {
+    id: 'level', place: 'gate', search: `?floor=${way.place.floorId}`, more: way.words,
+    words: `${placeName({ floorId, difficultyId }).replace('f', 'F')} needs level ${levelFor(floorId, difficultyId)}: win on ${placeName(way.place)}`,
+  };
+}
+
+/**
+ * For { character, fight }, the most useful first: the climb, unless nothing is left of it, then whatever would help.
+ * [{ id, place, words, more, search, state }]: `place` is the door it is behind; `search` and `state` open the right thing
+ * there; `more` is a sentence to add where there is room.
+ */
+export function nextSteps({ character: c, fight }) {
+  // The way back into a fight is over every page.
+  if (fight) return [];
+  const gain = Math.max(0, ...c.items.filter((i) => !i.equipped).map((i) => gearChange(c, i)));
+  return [
+    climb(c),
+    isFull(c) && { id: 'bag', place: 'inn', state: { makeRoom: true }, words: 'Your bag is full: make room' },
+    c.points > 0 && { id: 'points', place: 'inn', search: '?tab=skills', words: c.points === 1 ? 'One skill point to spend' : `${c.points} skill points to spend` },
+    !c.potions.health && { id: 'draughts', place: DRAUGHTS, words: 'You have no health draughts' },
+    gain > 0 && { id: 'gear', place: 'inn', words: `Something in your bag is better: +${number(gain)} power` },
+  ].filter(Boolean);
+}
