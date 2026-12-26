@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as G from '../src/index.js';
 
 const all = Object.values(G.SKILLS);
-const KINDS = ['cone', 'nova', 'line', 'dash', 'leap', 'blink', 'shot', 'zone', 'field', 'song', 'aid', 'passive'];
+const KINDS = ['cone', 'nova', 'line', 'dash', 'leap', 'blink', 'shot', 'zone', 'field', 'song', 'aid', 'passive', 'chain'];
 const STAT_MODS = ['hpPct', 'manaPct', 'atkPct', 'defPct', 'crit', 'critDmg', 'speed'];
 
 test('five classes, each with a basic attack and two paths of seven skills nobody else has', () => {
@@ -22,6 +22,14 @@ test('five classes, each with a basic attack and two paths of seven skills nobod
     }
     assert.equal(G.placeOfSkill(c.starter).opens, 1);
   }
+  for (const job of Object.values(G.SUPERIOR)) {
+    for (const id of G.jobSkills(job.id)) {
+      assert.equal(G.placeOfSkill(id).job, job.id);
+      seen.add(id);
+    }
+    for (const step of G.SKILLS[job.chain].steps) seen.add(step);
+  }
+  for (const id of Object.keys(G.LOANS)) seen.add(G.lent(id));
   assert.equal(seen.size, all.length, 'no skill without an owner');
   const roles = Object.values(G.CLASSES).flatMap((c) => c.paths.map((p) => p.role));
   for (const r of ['Tank', 'Healer', 'Buffer', 'Damage', 'Weakener', 'Control']) assert.ok(roles.includes(r), r);
@@ -46,13 +54,15 @@ test('every skill can be read and used at every level, and never gets weaker', (
         for (const x of a.grant ?? []) assert.ok(!G.STATUSES[x.id].bad, `${base.id} helps with ${x.id}`);
       }
       if (prev) {
-        for (const k of ['power', 'r', 'hits', 'n', 'range', 'time', 'poise', 'gain']) if (k in prev && !(base.id === 'chord' && k === 'power')) assert.ok(s[k] >= prev[k] - 1e-9, `${base.id} ${k} at ${level}`);
+        for (const k of ['power', 'r', 'hits', 'n', 'range', 'time', 'poise', 'gain']) if (k in prev && !(base.id === 'chord' && k === 'power') && !(base.id === 'cloudburst' && k === 'time')) assert.ok(s[k] >= prev[k] - 1e-9, `${base.id} ${k} at ${level}`);
         for (const k of ['mana', 'cd']) assert.ok(s[k] <= prev[k] + 1e-9, `${base.id} ${k} at ${level}`);
       }
       assert.ok(s.cd >= 0 && s.mana >= 0, base.id);
       prev = s;
     }
     if (base.kind === 'passive') assert.ok(Object.keys(base.mods).length, base.id);
+    else if (base.kind === 'chain') assert.equal(base.steps.length, 2);
+    else if (base.lent) assert.equal(base.max, G.LOAN_PRICE);
     else {
       assert.equal(G.skillMilestones(base.id).length, 2, `${base.id} gets something new at 5 and 10`);
       assert.ok(base.clip && base.fx && base.dur > 0 && base.wind >= 0, base.id);

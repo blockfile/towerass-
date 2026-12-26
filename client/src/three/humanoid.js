@@ -81,8 +81,60 @@ const mounts = (j, { r = 0.19, top = 0.36, wide = 0.33, tall = 0.56, girth = 0.2
 });
 
 /** One of the five heroes. Bosses that wear a hero's shape pass a palette and adornments. */
+const REGALIA = {
+  holdfast: ['#295372', '#152b48', '#badeff', 'tower'],
+  reaver: ['#af3132', '#451525', '#ff9a52', 'horns'],
+  plaguewright: ['#456c38', '#173930', '#cdff71', 'vials'],
+  duskwalker: ['#504276', '#22223d', '#a09aff', 'wings'],
+  stormcaller: ['#454ab6', '#272052', '#fff5a1', 'rays'],
+  winterwright: ['#4994b2', '#253d6d', '#a8f9ff', 'ice'],
+  wellkeeper: ['#4fa28a', '#184456', '#beffe0', 'water'],
+  dawnhammer: ['#eee1af', '#9a492e', '#ffc35b', 'sun'],
+  warsinger: ['#ad4d21', '#6e1b2b', '#ffcc65', 'flags'],
+  gravesinger: ['#573755', '#2b203b', '#e3c7ff', 'moon'],
+};
+
+// Heraldry sits on the shoulders and upper back so it reads from the combat camera and leaves the weapon hand free.
+function regalia(j, parts, metal, glows) {
+  const [, dark, tint, kind] = parts;
+  const set = [];
+  const lamp = glowMaterial(tint, 1.7);
+  for (const d of [-1, 1]) {
+    const pin = (geo, x, y, z, angle = 0, color = tint) => set.push(part(geo, color, { p: [x * d, y, z], r: [0, 0, d * angle] }));
+    pin(taper(0.19, 0.25, 0.1, 0.3, 0.32), 0.3, 0.44, -0.006, -0.18, dark);
+    pin(box(0.21, 0.026, 0.32), 0.3, 0.49, -0.006, -0.18);
+    if (kind === 'tower') for (const k of [0, 1, 2]) pin(box(0.055, 0.13, 0.09), 0.3, 0.54, k * 0.115 - 0.115);
+    if (kind === 'horns') pin(cone(0.095, 0.39, 6), 0.4, 0.64, -0.05, -0.57);
+    if (kind === 'vials') {
+      pin(cyl(0.067, 0.06, 0.22, 7), 0.29, 0.36, -0.215, 0.2);
+      pin(cyl(0.038, 0.04, 0.055, 7), 0.265, 0.49, -0.215, 0.2, dark);
+    }
+    if (['rays', 'wings', 'ice'].includes(kind)) for (let k = 0; k < 3; k++) {
+      const h = 0.46 - 0.08 * k;
+      pin(kind === 'ice' ? cone(0.069, h, 5) : taper(0.015, 0.075, h, 0.05, 0.06), 0.29 + k * 0.092, 0.58 - k * 0.078, -0.23, -(0.47 + k * 0.32), kind === 'wings' && k !== 1 ? dark : tint);
+    }
+    if (kind === 'flags') {
+      pin(box(0.028, 0.74, 0.03), 0.3, 0.52, -0.25, -0.3);
+      pin(taper(0.21, 0.085, 0.48, 0.03, 0.02), 0.49, 0.6, -0.25, -0.08, dark);
+      pin(box(0.18, 0.045, 0.04), 0.5, 0.785, -0.25);
+    }
+    if (kind === 'water') pin(torus(0.095, 0.019, 12), 0.31, 0.59, -0.04);
+    glows.push(lightbit(j.chest, octa(0.046), lamp, [0.31 * d, 0.505, -0.15]));
+  }
+  if (kind === 'sun' || kind === 'moon') {
+    glows.push(lightbit(j.chest, torus(0.31, 0.019, 24), lamp, [0, 0.69, -0.32]));
+    if (kind === 'sun') for (let k = 0; k < 12; k++) {
+      const a = k * Math.PI / 6;
+      set.push(part(cone(0.048, 0.17, 5), tint, { p: [0.39 * Math.sin(a), 0.69 + 0.39 * Math.cos(a), -0.32], r: [0, 0, -a] }));
+    }
+    else set.push(part(torus(0.24, 0.026, 20), tint, { p: [0.07, 0.7, -0.32] }));
+  }
+  attach(j.chest, set, metal);
+}
+
 export function buildHero(classId, look = {}, { palette, adorn } = {}) {
-  const c = palette ? { cloth: palette.main, cloth2: palette.dark, leather: shade(palette.dark, 0.8) } : PALETTE[classId];
+  const colors = !palette && REGALIA[look.job];
+  const c = palette ? { cloth: palette.main, cloth2: palette.dark, leather: shade(palette.dark, 0.8) } : colors ? { ...PALETTE[classId], cloth: colors[0], cloth2: colors[1] } : PALETTE[classId];
   const skin = palette ? shade(palette.accent, 0.75) : SKIN[classId];
   const armor = look.armor ?? bare;
   const helmet = look.helmet ?? bare;
@@ -98,6 +150,7 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
   const rig = skeleton({ shoulder: classId === 'warrior' ? 0.33 : 0.285 });
   const j = rig.joints;
   const glows = [];
+  if (colors) regalia(j, colors, metal, glows);
   const rank = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
 
   // --- legs

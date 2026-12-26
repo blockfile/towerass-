@@ -1,4 +1,4 @@
-import { CLASSES, ELEMENTS, PATH_LEVELS, SKILLS, isActive, learnBlock, mainPath, placeOfSkill } from '@ascension/shared';
+import { CLASSES, ELEMENTS, SUPERIOR, PATH_LEVELS, SKILLS, isActive, learnBlock, mainPath, placeOfSkill } from '@ascension/shared';
 import { SLOT_KEYS, cx } from '../lib/format.js';
 import { ElementIcon, Glyph, SKILL_COLOR, SkillIcon } from './icons.jsx';
 import { hasKey, useSpots } from './keys.js';
@@ -42,7 +42,9 @@ function Status({ c, id, level, block }) {
   }
   if (!block) return <span className="font-bold text-ember">Learn now</span>;
   const { opens, needs } = placeOfSkill(id);
-  if (block === 'level') return <span className="text-dusk-300">From level {opens}</span>;
+  if (block === 'way') return <span className="text-dusk-300">Other way chosen</span>;
+  if (block === 'loans') return <span className="text-dusk-300">Loan limit reached</span>;
+  if (block === 'level') return <span className="text-dusk-300">Job {opens}</span>;
   if (block === 'needs') return <span className="text-dusk-300">Needs {SKILLS[needs.id].name} at {needs.level}</span>;
   return <span className="text-dusk-300">Not learned</span>;
 }
@@ -56,7 +58,7 @@ const Mark = ({ id, look, raised, open }) => (
   </span>
 );
 
-function Node({ c, id, selected, raised, onPick, grab }) {
+export function Node({ c, id, selected, raised, onPick, grab }) {
   const { level, block, look } = standing(c, id);
   const cap = level && hasKey(id) ? SLOT_KEYS[c.slots.indexOf(id)] ?? '' : null;
   return (
@@ -73,7 +75,7 @@ function Node({ c, id, selected, raised, onPick, grab }) {
 /** Whether the line to a skill is lit: nothing but a point stands between the hero and it. */
 const reached = (c, id) => {
   const { opens, needs } = placeOfSkill(id);
-  return c.level >= opens && (!needs || (c.skills[needs.id] ?? 0) >= needs.level);
+  return (c.jobLevel ?? c.level) >= opens && (!needs || (c.skills[needs.id] ?? 0) >= needs.level);
 };
 
 /**
@@ -84,7 +86,7 @@ const reached = (c, id) => {
  */
 export default function SkillTree({ c, selected, raised, onPick, grab, head }) {
   const cls = CLASSES[c.classId];
-  const main = mainPath(c.classId, c.skills);
+  const main = cls.paths.find((p) => p.id === SUPERIOR[c.job]?.path) ?? mainPath(c.classId, c.skills);
   const node = (id) => ({ c, id, onPick, grab, selected: selected === id, raised: raised?.id === id ? raised.n : 0 });
   return (
     <div className="tree">
@@ -111,11 +113,11 @@ export default function SkillTree({ c, selected, raised, onPick, grab, head }) {
           </ol>
         </section>
       ))}
-      <ol className="tree-levels col-start-2" aria-label="Hero level each row opens at">
+      <ol className="tree-levels col-start-2" aria-label="Job level each row opens at">
         {PATH_LEVELS.map((n, i) => (
           <li key={n}>
-            <span className={cx('slab grid h-13 w-full place-content-center text-center font-display text-xl leading-none [--cut:7px] lg:text-3xl', c.level >= n ? 'text-bone [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-700)]' : 'text-dusk-300 [--face:var(--color-dusk-950)]')}>
-              {i === 0 && <span className="block font-body text-[0.75rem] leading-none font-medium text-bone-dim lg:text-sm lg:leading-none">Level</span>}
+            <span className={cx('slab grid h-13 w-full place-content-center text-center font-display text-xl leading-none [--cut:7px] lg:text-3xl', (c.jobLevel ?? c.level) >= n ? 'text-bone [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-700)]' : 'text-dusk-300 [--face:var(--color-dusk-950)]')}>
+              {i === 0 && <span className="block font-body text-[0.75rem] leading-none font-medium text-bone-dim lg:text-sm lg:leading-none">Job</span>}
               {n}
             </span>
           </li>

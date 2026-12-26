@@ -4,7 +4,7 @@
  * A player with `combos` also sees what effects make of a skill, theirs and their allies': they set up, wait a
  * moment for a combo, leave it to the greatest blow and keep the wrong element back. Everyone else plays as if there were no combos.
  */
-import { CLASSES, STATUSES, TAKES, UNSEEN, WEAK, forward, haste, inShape, isBehind, isStrong, meet, skillAt } from '@ascension/shared';
+import { CLASSES, STATUSES, TAKES, UNSEEN, WEAK, forward, haste, inShape, isBehind, isStrong, meet, skillAt, skillOf } from '@ascension/shared';
 
 /** Damage per second of an ordinary hero as a multiple of attack. */
 const DPS = 2.5;
@@ -35,7 +35,7 @@ function adds(fight, u, id, strength, time) {
 export class Tactics {
   constructor(fight, h, { twist, combos }) {
     Object.assign(this, { fight, h, twist, combos });
-    this.known = [CLASSES[h.classId].basic, ...h.slots].map((id) => skillAt(id, h.skills[id]));
+    this.known = [CLASSES[h.classId].basic, ...h.slots].map((id) => skillOf(h, id, h.skills[id]));
     this.healer = this.known.some((s) => s.aid.some((a) => a.heal && a.who !== 'self') && s.kind === 'aid');
     this.songs = this.known.filter((s) => s.kind === 'song');
   }
@@ -48,16 +48,17 @@ export class Tactics {
     this.party = { allies, dps: might * DPS };
     const pace = haste(h.stats, fight.value(h, 'swift'));
     const out = [];
-    for (const skill of this.known) {
-      if (fight.now < (h.ready[skill.id] ?? 0) || h.mana < skill.mana) continue;
+    for (const key of this.known) {
+      const { skill, free } = fight.meant(h, key.id);
+      if (!free && (fight.now < (h.ready[skill.id] ?? 0) || h.mana < skill.mana)) continue;
       const aim = this.aim(skill, prey);
       const help = this.help(skill, me, aim);
       const harm = this.inReach(skill, me, prey) ? this.harm(skill, me, aim, prey) : 0;
       if (skill.kind !== 'aid' && skill.kind !== 'song' && !harm && !(skill.kind === 'nova' && help)) continue;
       // Whoever keeps others standing does not spend the last mana on damage.
-      if (!help && skill.mana && this.reserve() > h.mana - skill.mana) continue;
-      const worth = (help + harm) / (Math.max(skill.dur, skill.wind) / pace + 0.08);
-      if (worth > 0) out.push({ skill, worth, aim });
+      if (!free && !help && skill.mana && this.reserve() > h.mana - skill.mana) continue;
+      const worth = (help + harm + (free ? 1.5 : 0) + (skill.ends?.power ?? 0)) / (Math.max(skill.dur, skill.wind) / pace + 0.08);
+      if (worth > 0) out.push({ skill: free ? { ...skill, key: key.id } : skill, worth, aim });
     }
     return out.sort((a, b) => b.worth - a.worth);
   }
@@ -270,6 +271,8 @@ export class Tactics {
     const time = adds(fight, o, s.id, this.strength(s), lasts);
     const dps = (DPS * o.stats.atk) / h.stats.atk;
     switch (s.id) {
+      case 'echo':
+        return time * s.value * dps * 0.9;
       case 'might':
         return time * s.value * dps;
       case 'swift':

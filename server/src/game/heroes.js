@@ -1,6 +1,6 @@
 /** What heroes do and suffer apart from their skills: moving, answering blows, potions, wounds, falling. Methods of Fight. */
 import {
-  ANSWER, DODGE, FOCUS, MANA_REGEN, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE, clampToArena, inShape, mitigation, moveSpeed,
+  ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, MANA_REGEN, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE, inShape, mitigation, moveSpeed,
 } from '@ascension/shared';
 import { PAD, dist, lerp, mod, r2, r3 } from './measure.js';
 
@@ -47,8 +47,8 @@ export const heroes = {
     h.safe = h.safe.filter(([, b]) => b > this.now - 1);
     if (h.shield && this.now >= h.shieldUntil) h.shield = 0;
     if (h.down) {
-      const helper = this.standing().find((o) => o.reviving === h.characterId && dist(o, h) <= REVIVE.range);
-      h.revived = Math.max(0, h.revived + (helper ? dt / REVIVE.time : -dt / REVIVE.time));
+      const helper = this.standing().find((o) => o.reviving === h.characterId && dist(o, h) <= (o.bound.help?.reach ?? REVIVE.range));
+      h.revived = Math.max(0, h.revived + (helper ? dt / (helper.bound.help?.time ?? REVIVE.time) : -dt / REVIVE.time));
       if (h.revived >= 1) this.raise(h);
       return;
     }
@@ -61,7 +61,7 @@ export const heroes = {
   },
   recharge(h) {
     h.charges += 1;
-    h.chargeAt += DODGE.recharge;
+    h.chargeAt += DODGE.recharge * (1 - 0.002 * (h.attrs?.agi ?? 0));
   },
   /** `share` of maximum mana. */
   fillMana(h, share) {
@@ -69,17 +69,16 @@ export const heroes = {
   },
 
   move(h, m) {
-    if (h.down) return;
+    if (h.down || m.at < h.jumpedAt) return;
     const at = Math.max(h.movedAt, this.timeOf(m.at));
-    const speed = at < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed;
+    const speed = (at < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed) * (this.stage === 'way' ? this.lab.pace : at < h.glideUntil ? h.bound.space.pace : 1);
     h.slack = Math.min(speed * 0.4, h.slack + speed * 1.08 * (at - h.movedAt));
     if (at > h.extraUntil) h.extra = 0;
-    const [tx, tz] = clampToArena(m.x, m.z);
+    const [tx, tz] = this.ground.place(m.x, m.z);
     const want = Math.hypot(tx - h.x, tz - h.z);
     const may = h.slack + h.extra;
     const k = want > may + 0.05 ? may / want : 1;
-    h.x += (tx - h.x) * k;
-    h.z += (tz - h.z) * k;
+    [h.x, h.z] = this.ground.step(h.x, h.z, (tx - h.x) * k, (tz - h.z) * k);
     // What the tolerance let through is owed: it comes off the next steps.
     const used = k < 1 ? may : want;
     const leapt = Math.min(h.extra, Math.max(0, used - h.slack));
@@ -110,6 +109,7 @@ export const heroes = {
   answered(h, blow, at, kind, said) {
     const ms = Math.round((at - blow.flash) * 1000);
     const perfect = ms <= ANSWER.perfect * 1000;
+    if (perfect) h.mirror = { shape: blow.shape, dmg: blow.step?.dmg ?? 1, at: this.now };
     this.reward(h, kind, perfect);
     if (at < h.steadyAt || at < said) return { ms: null, perfect };
     h.skill.reaction += ms;
@@ -122,7 +122,11 @@ export const heroes = {
       h.skill.dodges += 1;
       if (perfect) h.skill.perfectDodges += 1;
     } else h.skill.parries += 1;
+    if (h.chain && h.chain.until >= this.now) h.chain.until = Math.max(h.chain.until, this.now + CHAIN_TIME);
     if (!perfect) return;
+    this.wellAnswered(h);
+    if (h.answers.length && this.now >= h.answerNext) { h.answerUntil = this.now + ANSWER_TIME; h.answerNext = this.now + ANSWER_GAP; }
+    if (h.master) this.makeReady(h, [h.master], SOONER.perfect);
     this.give(h, 'focus', { until: this.now + FOCUS.time, value: FOCUS.bonus + mod(h, 'focusBonus'), h });
     this.heal(h, h.stats.hp * ANSWER.heal * (kind === 'parry' && h.classId === 'warrior' ? 2 : 1));
     if (kind === 'dodge' && h.charges < h.maxCharges) h.charges += 1;
@@ -145,20 +149,18 @@ export const heroes = {
     // The last step was a moment ago: a charge may have come since.
     if (h.charges < h.maxCharges && at >= h.chargeAt) this.recharge(h);
     if (h.charges < 1 || at < h.lastDodge + DODGE.gap - 0.06) return void this.emit('deny', { id: h.id, what: 'dodge', charges: h.charges, chargeAt: r3(h.chargeAt) });
-    if (h.charges === h.maxCharges) h.chargeAt = at + DODGE.recharge;
+    if (h.charges === h.maxCharges) h.chargeAt = at + DODGE.recharge * (1 - 0.002 * (h.attrs?.agi ?? 0));
     h.charges -= 1;
     h.lastDodge = at;
     h.dodgePaid = false;
     h.reviving = null;
-    h.safe.push([at, at + DODGE.iframes]);
-    this.allow(h, DODGE.distance + 0.2, at);
-    this.emit('dodge', { id: h.id, at: r3(at), dx: r2(m.dx), dz: r2(m.dz) });
     let first = null;
     for (const b of this.threats(h, at)) {
       if (at < b.flash || b.answered.has(h.id)) continue;
       b.answered.add(h.id);
       if (!first || b.flash < first.flash) first = b;
     }
+    this.boundDodge(h, m, first, at);
     if (first) {
       h.dodgePaid = true;
       this.emit('evade', { id: h.id, ...this.answered(h, first, at, 'dodge', m.at) });
@@ -173,7 +175,8 @@ export const heroes = {
     h.parryLock = at + PARRY.recover;
     h.busyUntil = Math.max(h.busyUntil, h.parryLock);
     h.givesWay = Infinity;
-    h.parryUntil = at + PARRY.window;
+    h.reflected = 0;
+    h.parryUntil = at + (h.bound.parry?.window ?? PARRY.window);
     this.emit('parry', { id: h.id, at: r3(at) });
     let early = false;
     let first = null;
@@ -190,7 +193,8 @@ export const heroes = {
       this.reveal(h);
       this.freeAfterParry(h, at);
       this.emit('parried', { id: h.id, by: first.foe.id, blow: first.id, perfect, ms });
-      this.addPoise(first.foe, (perfect ? PARRY.perfectPoise : PARRY.poise) * (first.step.poise ?? 1));
+      this.addPoise(first.foe, (perfect ? PARRY.perfectPoise : PARRY.poise) * (first.step.poise ?? 1) * (perfect && h.bound.parry?.id === 'coldHandshake' ? h.bound.parry.poise : 1));
+      this.boundParry(h, first.foe, perfect);
       if (mod(h, 'riposte')) this.hit(h, first.foe, mod(h, 'riposte'), { s: 'riposte' });
     } else if (early && at >= m.at) this.emit('early', { id: h.id });
   },
@@ -203,6 +207,7 @@ export const heroes = {
     if (h.dodgePaid) return;
     h.dodgePaid = true;
     const perfect = t - h.lastDodge <= DODGE.near;
+    if (perfect) h.mirror = { dmg: 1, at: this.now };
     this.reward(h, 'dodge', perfect);
     this.emit('evade', { id: h.id, perfect, ms: null });
   },
@@ -212,18 +217,21 @@ export const heroes = {
   potion(h, kind) {
     const p = POTIONS[kind];
     if (h.down || h.potions[kind] < 1 || this.now < h.potionAt - 0.1) return void this.emit('deny', { id: h.id, what: kind });
+    const b = h.bound.draught;
+    const sips = b?.sips ?? 1;
+    if (h.potions[kind] % sips === 0) h.used[kind] += 1;
     h.potions[kind] -= 1;
-    h.used[kind] += 1;
-    h.potionAt = this.now + POTION_GAP;
-    if (p.manaPct) this.fillMana(h, p.manaPct);
+    h.potionAt = this.now + (b?.gap ?? POTION_GAP);
+    if (p.manaPct) this.fillMana(h, p.manaPct / sips);
     this.emit('potion', { id: h.id, kind, left: h.potions[kind], ready: r3(h.potionAt) });
-    if (p.hpPct) this.heal(h, h.stats.hp * p.hpPct);
+    if (p.hpPct) this.heal(h, h.stats.hp * (b?.first ?? p.hpPct) / sips);
+    this.boundDrink(h, kind);
   },
 
   /** Restore HP. `by` is the hero whose skill heals, if one does: their healing passives count. */
-  heal(h, amount, by = null) {
+  heal(h, amount, by = null, shared = false) {
     if (h.down || h.gone) return;
-    const full = by ? amount * (1 + mod(by, 'healing')) : amount;
+    const full = by && !shared ? amount * (1 + mod(by, 'healing')) : amount;
     const n = Math.min(h.stats.hp - h.hp, full);
     const over = by ? (full - n) * mod(by, 'overheal') : 0;
     const most = h.stats.hp * OVERHEAL.most;
@@ -231,6 +239,7 @@ export const heroes = {
     if (n <= 0) return;
     h.hp += n;
     if (by) by.tally.healing += n;
+    if (!shared) this.shareHeal(h, n);
     if (n >= 0.5) this.emit('heal', { id: h.id, n: Math.round(n), ...(by && { by: by.id }) });
   },
   /** A hero has one shield: the larger one counts, and it lasts as long as the longer one. */
@@ -257,7 +266,7 @@ export const heroes = {
     if (aegis) return void this.block(h, aegis, foe);
     let n = foe.atk * blow * (1 - mitigation(h.stats.def, foe.level)) * (1 - this.value(h, 'guard')) * (1 - this.value(foe, 'weaken')) * this.rng.range(0.96, 1.04);
     if (h.classId === 'warrior' && h.hp < h.stats.hp / 2) n *= 0.8;
-    n = Math.max(1, Math.round(this.keepOath(h, n, foe)));
+    n = Math.max(1, Math.round(this.keepOath(h, n * this.takeStand(h) * this.softened(foe), foe)));
     h.reviving = null;
     h.skill.hits += 1;
     this.lose(h, n, foe.id, { deadly: true });

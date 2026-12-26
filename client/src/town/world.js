@@ -119,7 +119,7 @@ export class Town {
     const start = this.from ? this.outside(this.from) : TOWN_SPAWN;
     const { character } = queryClient.getQueryData(['me']);
     this.me = { ...start, ox: 0, oz: 0, pace: 0, dx: 0, dz: 0, characterId: character.id, name: character.name };
-    this.me.body = this.crowd.add({ classId: character.classId, look: lookOf(character.items), ...start }, { now: true });
+    this.me.body = this.crowd.add({ classId: character.classId, look: { ...lookOf(character.items), job: character.job }, ...start }, { now: true });
     this.me.body.hidden = true;
     this.me.tag = this.labels.add('me', this.me, { name: 'You' });
     this.focus.set(start.x, 0, start.z);

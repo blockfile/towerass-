@@ -113,7 +113,7 @@ test('every skill with a reach reaches further with every level, about a third i
   const far = ({ kind }) => Object.entries(G.REACH[kind] ?? {}).filter(([, share]) => share === 1).map(([k]) => k);
   for (const s of active) {
     const keys = far(s).filter((k) => s[k]);
-    for (let level = 2; level <= G.SKILL_MAX; level++) {
+    for (let level = 2; level <= s.max; level++) {
       const [was, is] = [G.skillAt(s.id, level - 1), G.skillAt(s.id, level)];
       for (const k of keys) assert.ok(is[k] > was[k], `${s.id} ${k} at ${level}`);
       if (keys.length) assert.ok(G.skillReach(s.id, level - 1).some((r) => r.next > r.now), `${s.id} at ${level}`);
@@ -121,8 +121,8 @@ test('every skill with a reach reaches further with every level, about a third i
     for (const k of keys) {
       const share = G.skillAt(s.id, 4)[k] / s[k];
       assert.ok(share > 1.08 && share < 1.14, `${s.id} ${k} ${share}`);
-      const all = G.skillAt(s.id, G.SKILL_MAX)[k] / s[k];
-      assert.ok(all > 1.3 && (s.kind === 'song' || all < 1.9), `${s.id} ${k} ${all}`);
+      const all = G.skillAt(s.id, s.max)[k] / s[k];
+      assert.ok(all > (s.lent ? 1.12 : 1.3) && (s.kind === 'song' || all < 1.9), `${s.id} ${k} ${all}`);
     }
   }
 });

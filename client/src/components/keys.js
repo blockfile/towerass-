@@ -1,4 +1,4 @@
-import { SKILL_SLOTS, SKILLS, classSkills, isActive, placeOfSkill } from '@ascension/shared';
+import { SKILL_SLOTS, SKILLS, isActive, placeOfSkill } from '@ascension/shared';
 import { SLOT_KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 
@@ -13,7 +13,7 @@ export const useSpots = () => (useMedia('(hover: none) and (pointer: coarse)') ?
 /** Whether a skill, once learned, wants a key: not the basic attack, and nothing that is always active. */
 export const hasKey = (id) => isActive(id) && !!placeOfSkill(id).path;
 /** Learned, but on no key. */
-export const loose = (c) => classSkills(c.classId).filter((id) => c.skills[id] > 0 && hasKey(id) && !c.slots.includes(id));
+export const loose = (c) => Object.keys(c.skills).filter((id) => c.skills[id] > 0 && hasKey(id) && !c.slots.includes(id));
 export const freeKey = (slots) => SLOT_KEYS.findIndex((_, i) => !slots[i]);
 
 /** `slots` with skill `id` on key `i`, or on none (null). A skill already there trades places, or gives way if the new one had no key. */
@@ -21,7 +21,13 @@ export function placed(slots, id, i) {
   const next = Array.from({ length: SKILL_SLOTS }, (_, k) => slots[k] ?? null);
   const from = next.indexOf(id);
   if (from >= 0) next[from] = i === null ? null : next[i];
-  if (i !== null) next[i] = id;
+  if (i !== null) {
+    if (SKILLS[id]?.lent) {
+      const previous = next.findIndex((k) => SKILLS[k]?.lent);
+      if (previous !== -1) next[previous] = null;
+    }
+    next[i] = id;
+  }
   return next;
 }
 

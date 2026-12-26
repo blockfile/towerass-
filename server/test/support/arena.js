@@ -3,11 +3,11 @@ import { CLASSES, TICK, heroStats, newSkills } from '@ascension/shared';
 import { Fight } from '../../src/game/fight.js';
 
 /** A hero with these skills learned on top of the free ones, and the active ones among them in the slots. */
-export function hero(i, classId = 'warrior', { level = 12, skills = {}, slots, stats } = {}) {
+export function hero(i, classId = 'warrior', { level = 12, skills = {}, slots, stats, job, jobLevel, attrs } = {}) {
   const learned = { ...newSkills(classId), ...skills };
   return {
-    characterId: `h${i}`, name: `Hero ${i}`, classId, level, look: {}, potions: { health: 2, mana: 1 }, skills: learned,
-    slots: slots ?? Object.keys(learned), stats: { ...heroStats({ classId, level, skills: learned }), ...stats },
+    job, jobLevel, characterId: `h${i}`, name: `Hero ${i}`, classId, level, look: {}, potions: { health: 2, mana: 1 }, skills: learned,
+    slots: slots ?? Object.keys(learned), stats: { ...heroStats({ classId, level, skills: learned, job, jobLevel, attrs }), ...stats },
   };
 }
 

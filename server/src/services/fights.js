@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import {
-  DIFFICULTY_IDS, INVENTORY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, heroStats, isUnlocked, learnBlock, levelsShort, lookOf, powerOf, roleOf, skillPoints,
+  dayOf, DIFFICULTY_IDS, INVENTORY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, gainJobExp, jobReward, jobSkills, statPoints, heroStats, isUnlocked, learnBlock, levelsShort, lookOf, powerOf, roleOf, skillPoints,
 } from '@ascension/shared';
 import { checkEntry, othersTooLow } from '../lib/entry.js';
 import { GameError } from '../lib/errors.js';
@@ -23,8 +23,8 @@ export async function heroSummary(characterId) {
   if (!c) throw new GameError(404, 'no_character', 'That hero does not exist.');
   const build = buildOf(c);
   return {
-    characterId: String(c._id), name: c.name, classId: c.classId, level: c.level, role: roleOf(c.classId, build.skills),
-    power: powerOf(heroStats({ ...build, items })), look: lookOf(items), progress: build.progress,
+    characterId: String(c._id), name: c.name, classId: c.classId, level: c.level, role: roleOf(c.classId, build.skills, build.job), job: build.job, jobLevel: build.jobLevel,
+    power: powerOf(heroStats({ ...build, items })), look: { ...lookOf(items), job: build.job }, progress: build.progress,
     bagFull: held >= INVENTORY_LIMIT,
   };
 }
@@ -33,9 +33,21 @@ export async function heroSummary(characterId) {
  * Claim every hero, set their potions aside and record the fight, all or nothing.
  * `leaderId` is the hero who asks, and whose progress must allow the floor. The level it needs, everyone must have.
  */
-export async function startFight({ characterIds, leaderId, floorId, difficultyId }) {
+export async function startFight({ characterIds, leaderId, floorId, difficultyId, stair }) {
   const _id = new mongoose.Types.ObjectId();
   return withTransaction(async (session) => {
+    const day = dayOf(Date.now());
+    const from = stair ? 'stair' : 'entrance';
+    if (stair) {
+      const lost = await Fight.findOne({
+        _id: stair, status: 'lost', floorId, difficultyId, endedAt: { $gte: new Date(Date.now() - 30 * 60000) },
+      }).session(session).lean();
+      const sameTeam = lost && lost.members.length === characterIds.length &&
+        lost.members.every((m) => m.result?.reachedBoss && characterIds.some((id) => String(id) === String(m.characterId)));
+      if (!sameTeam || await Fight.exists({ floorId, difficultyId, status: 'won', 'members.characterId': { $in: characterIds }, endedAt: { $gte: lost.endedAt } }).session(session)) {
+        throw new GameError(409, 'stair_closed', 'That stair has closed. Walk the floor again with your party.');
+      }
+    }
     const heroes = [];
     const members = [];
     const low = [];
@@ -57,13 +69,14 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
       await c.save({ session });
       const items = await equipped(id, session);
       const base = { characterId: String(id), name: c.name, classId: c.classId, level: c.level };
-      const { skills, slots } = buildOf(c);
-      heroes.push({ ...base, stats: heroStats({ ...base, items, skills }), look: lookOf(items), gear: items.map(({ templateId, rarity, power }) => ({ templateId, rarity, power })), potions, skills, slots });
+      const build = buildOf(c);
+      const { skills, slots, job, jobLevel } = build;
+      heroes.push({ ...base, job, jobLevel, stats: heroStats({ ...build, items }), look: { ...lookOf(items), job }, gear: items.map(({ templateId, rarity, power, level, enhance }) => ({ templateId, rarity, power, level, enhance })), potions, skills, slots });
       members.push({ ...base, potions, seed: seed() });
     }
     if (low.length) throw othersTooLow(low, floorId, difficultyId);
-    const [fight] = await Fight.create([{ _id, floorId, difficultyId, seed: seed(), members }], { session });
-    return { id: String(_id), floorId, difficultyId, seed: fight.seed, heroes };
+    const [fight] = await Fight.create([{ _id, floorId, difficultyId, day, from, seed: seed(), members }], { session });
+    return { id: String(_id), floorId, difficultyId, day, from, seed: fight.seed, heroes };
   });
 }
 
@@ -132,10 +145,12 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
   const buildBefore = buildOf(c);
   const reward = earned(roll({
     hero: { classId: c.classId, level: c.level }, floorId, difficultyId, won,
-    progress: outcome.progress, performance: hero.performance, firstClear, seed: member.seed,
+    finds: hero.finds, share: hero.share, progress: outcome.progress, performance: hero.performance, firstClear, seed: member.seed,
   }), part);
 
-  Object.assign(c, gainExp(c, reward.exp));
+  const jobPay = jobReward(reward.exp, floorId, won, hero.finds?.includes('crown') ? hero.share : 0);
+  c.legacyPoints = buildBefore.legacyPoints;
+  Object.assign(c, gainJobExp(buildBefore, jobPay.jobExp), gainExp(c, reward.exp));
   c.gold += reward.gold;
   for (const [k, n] of Object.entries(reward.materials)) c.materials[k] += n;
   c.runs += 1;
@@ -152,14 +167,16 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
     : [];
   await RewardGrant.create([{
     fightId: fight._id, characterId: c._id, floorId, difficultyId, outcome: won ? 'won' : 'lost',
-    exp: reward.exp, gold: reward.gold, materials: reward.materials, itemIds: items.map((i) => i._id), performance: hero.performance, firstClear,
+    exp: reward.exp, jobExp: jobPay.jobExp, gold: reward.gold, materials: reward.materials, itemIds: items.map((i) => i._id), performance: hero.performance, firstClear,
   }], { session });
 
   return {
-    won,
+    won, finds: hero.finds ?? [], reachedBoss: !!hero.reachedBoss, from: fight.from,
     floorId,
     difficultyId,
     exp: reward.exp,
+    ...jobPay, oldJobLevel: buildBefore.jobLevel, jobLevel: build.jobLevel,
+    newStatPoints: statPoints(c.level) - statPoints(before.level),
     gold: reward.gold,
     materials: reward.materials,
     items: items.map(itemView),
@@ -179,7 +196,7 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
     after: { level: c.level, exp: c.exp },
     newPoints: skillPoints(build) - skillPoints(buildBefore),
     /** Skills this hero does not have yet, can learn now and could not before. */
-    opened: classSkills(c.classId).filter((id) => !build.skills[id] && !learnBlock(build, id) && learnBlock(buildBefore, id)),
+    opened: [...classSkills(c.classId), ...jobSkills(build.job)].filter((id) => !build.skills[id] && !learnBlock(build, id) && learnBlock(buildBefore, id)),
     team: (outcome.team ?? []).map((t) => teamView(fight, t)),
   };
 }

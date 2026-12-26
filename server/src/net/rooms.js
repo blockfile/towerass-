@@ -69,11 +69,11 @@ export function createRooms({ Fight, gateway, settle, release, abort, lookup, on
     };
   }
 
-  function open({ id, floorId, difficultyId, seed, heroes }) {
+  function open({ id, floorId, difficultyId, seed, heroes, day, from }) {
     const room = {
       id,
       floorId,
-      fight: new Fight({ floorId, difficultyId, heroes, seed }),
+      fight: new Fight({ floorId, difficultyId, heroes, seed, day, from }),
       clock: new Clock(now),
       ticks: 0,
       phase: 'gathering', // gathering | running | paused | over

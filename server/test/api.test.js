@@ -457,7 +457,7 @@ describe('skills', () => {
     await agent.post('/api/skills/suggest').send({ path: 'warpath' }).expect(422);
     await agent.post('/api/skills/suggest').send({}).expect(400);
     const r = (await agent.post('/api/skills/suggest').send({ path: 'dawn' }).expect(200)).body;
-    expect(r.outcome).toEqual({ spent: 16 });
+    expect(r.outcome).toEqual({ spent: 17 });
     expect(r.me.character).toMatchObject({ points: 0, role: 'Buffer' });
     expect(r.me.character.slots).toContain('mend');
     expect((await agent.post('/api/skills/suggest').send({ path: 'dawn' }).expect(422)).body.error.code).toBe('points');
@@ -486,7 +486,7 @@ describe('skills', () => {
     const { agent, id, me } = await player('assassin');
     await Character.collection.updateOne({ _id: new mongoose.Types.ObjectId(id) }, { $unset: { skills: 1, slots: 1 }, $set: { level: 12, progress: { 5: 2, 10: 1 } } });
     const old = (await agent.get('/api/me').expect(200)).body.character;
-    expect(old).toMatchObject({ skills: { twinFangs: 1, venomBlade: 1 }, slots: ['venomBlade'], points: 13, role: 'Weakener', gold: 60 });
+    expect(old).toMatchObject({ skills: { twinFangs: 1, venomBlade: 1 }, slots: ['venomBlade'], points: 15, role: 'Weakener', gold: 60 });
     expect(old.items).toEqual(me.character.items);
     await learn(agent, 'fanOfKnives', 0).expect(200);
     expect((await Character.findById(id)).toObject()).toMatchObject({ skills: { twinFangs: 1, venomBlade: 1, fanOfKnives: 1 }, slots: ['venomBlade', 'fanOfKnives'] });
@@ -495,9 +495,81 @@ describe('skills', () => {
   it('gives the points of a skill back that the game no longer has', async () => {
     const { agent, id } = await player('mage');
     await boost(id, { level: 5, skills: { arcaneBolt: 1, fireball: 2, emberCurtain: 2 }, slots: ['emberCurtain', 'fireball'] });
-    expect((await agent.get('/api/me').expect(200)).body.character).toMatchObject({ skills: { arcaneBolt: 1, fireball: 2 }, slots: ['fireball'], points: 3 });
+    expect((await agent.get('/api/me').expect(200)).body.character).toMatchObject({ skills: { arcaneBolt: 1, fireball: 2 }, slots: [null, 'fireball'], points: 3 });
     await learn(agent, 'fireball', 2).expect(200);
     expect((await Character.findById(id)).toObject().skills).toEqual({ arcaneBolt: 1, fireball: 3 });
+  });
+});
+
+describe('job progression and training', () => {
+  it('applies a stat draft only once, keeps free bonuses and never spends beyond the budget', async () => {
+    const { agent, id } = await player();
+    const before = { str: 1, agi: 1, int: 1, dex: 1, luk: 1 };
+    await boost(id, { level: 9, jobLevel: 12, jobExp: 0 });
+    const train = (attrs, from = before) => agent.post('/api/stats/train').send({ attrs, from });
+    await train({ ...before, str: 26 }).expect(422);
+    await train({ ...before, str: 1.25 }).expect(400);
+    await train({ ...before, str: 5, hp: 100 }).expect(400);
+    const draft = { ...before, str: 25 };
+    const replies = await Promise.all([train(draft), train(draft)]);
+    expect(replies.map((r) => r.status).sort()).toEqual([200, 409]);
+    const c = (await agent.get('/api/me')).body.character;
+    expect(c.attrs).toEqual(draft);
+    expect(c.statPoints).toBe(0);
+    expect(c.stats.attrs.str).toBe(27);
+    await train(before, draft).expect(422);
+    const fresh = await agent.post('/api/stats/reset').send({ price: 0, from: draft }).expect(200);
+    expect(fresh.body.me.character).toMatchObject({ attrs: before, statPoints: 24, stats: { attrs: { str: 3 } } });
+  });
+
+  it('promotes a legacy hero, keeps its keys and points, gates both jobs and charges once per change', async () => {
+    const { agent, id } = await player('mage');
+    const post = (job, from = null, price = 0) => agent.post('/api/jobs/change').send({ job, from, price });
+    const learn = (skillId, from = 0) => agent.post('/api/skills/learn').send({ skillId, from, manual: true });
+    const keys = (slots) => agent.post('/api/skills/slots').send({ slots });
+    await boost(id, { level: 34, slots: [null, null, 'fireball'], skills: { arcaneBolt: 1, fireball: 5, arcLightning: 5 }, gold: 10000 });
+    await post('stormcaller').expect(422);
+    await boost(id, { level: 72 });
+    await post('holdfast').expect(422);
+    await learn('cloudburst').expect(422);
+    const replies = await Promise.all([post('stormcaller'), post('stormcaller')]);
+    expect(replies.map((r) => r.status).sort()).toEqual([200, 409]);
+    const c = (await agent.get('/api/me')).body.character;
+    expect(c).toMatchObject({ job: 'stormcaller', freeStats: true, freeSkills: true, skills: { fireball: 5, cloudburst: 1 }, slots: [null, null, 'fireball'], points: 62 });
+    expect(c.jobLevel).toBeGreaterThan(50);
+    await learn('mirrorCut').expect(422);
+    await learn('secondFire').expect(422);
+    await learn('threeFires').expect(200);
+    await learn('whiteHeat').expect(200);
+    await learn('hangingStar').expect(422);
+    await learn('lent_fireball').expect(422);
+    await learn('lent_shieldBash').expect(200);
+    await learn('lent_rend').expect(200);
+    await learn('lent_purify').expect(422);
+    await keys(['threeFires']).expect(400);
+    await keys(['lent_shieldBash', 'lent_rend']).expect(400);
+    const slots = ['cloudburst', 'lent_rend', 'fireball'];
+    await keys(slots).expect(200);
+    await agent.post('/api/skills/keys').send({ index: 2, name: 'Raid' }).expect(200);
+    const saved = (await agent.get('/api/me')).body.character;
+    expect(saved.keySets[2]).toEqual({ name: 'Raid', slots });
+    expect(saved.points).toBe(c.points - 11);
+    await post('winterwright', 'stormcaller', 1).expect(409);
+    const changed = (await post('winterwright', 'stormcaller', 7200).expect(200)).body.me.character;
+    expect(changed).toMatchObject({ gold: 2800, job: 'winterwright', jobLevel: c.jobLevel, slots: [null, 'lent_rend', 'fireball'], skills: { mirrorCut: 1, lent_rend: 5 }, points: c.points - 10 });
+    expect(changed.skills.cloudburst).toBeUndefined();
+    expect(changed.skills.whiteHeat).toBeUndefined();
+    expect(changed.keySets[2].slots).toEqual(changed.slots);
+    const reset = (await agent.post('/api/skills/reset').send({ price: 0 }).expect(200)).body.me.character;
+    expect(reset).toMatchObject({ freeSkills: false, freeStats: true, skills: { arcaneBolt: 1, fireball: 1, mirrorCut: 1 }, gold: 2800, points: 71 });
+  });
+
+  it('manual learning asks before changing even a single empty key', async () => {
+    const { agent, id } = await player();
+    await boost(id, { level: 4, slots: [null, 'shieldBash'] });
+    const result = await agent.post('/api/skills/learn').send({ skillId: 'whirlwind', from: 0, manual: true }).expect(200);
+    expect(result.body.outcome.slotted).toBe(false);
+    expect(result.body.me.character.slots).toEqual([null, 'shieldBash']);
   });
 });
 

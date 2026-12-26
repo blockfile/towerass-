@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import {
-  CLASSES, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
+  CLASSES, SUPERIOR, canPromote, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
   canEquip, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, salvageYield, sellBlock, sellValue,
 } from '@ascension/shared';
 import { BagCount } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemTile, flawWords, fullName } from '../components/ItemCard.jsx';
+import JobTab, { JobBar } from '../components/JobTab.jsx';
 import SkillsTab from '../components/SkillsTab.jsx';
 import { SellDialog } from '../components/market/SellForm.jsx';
 import { Price } from '../components/market/parts.jsx';
@@ -121,7 +122,7 @@ function Sheet({ c, look, worn, picked, onPick }) {
       <div className="flex items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className={cx('truncate pb-1', c.name.length > 11 ? 'text-3xl sm:text-4xl' : 'text-5xl')}>{c.name}</h1>
-          <p className="text-bone-dim">Level {c.level} {CLASSES[c.classId].name.toLowerCase()}</p>
+          <p className="text-bone-dim">{SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name} · Base {c.level} · Job {c.jobLevel}</p>
         </div>
         <p className="text-right">
           <span className="block font-display text-5xl leading-none text-ember">{number(c.power)}</span>
@@ -132,6 +133,7 @@ function Sheet({ c, look, worn, picked, onPick }) {
         <Bar tone="exp" value={c.expToNext ? c.exp : 1} max={c.expToNext ?? 1} label="EXP" className="h-2.5" />
         <p className="mt-1.5 text-sm text-bone-dim">{c.expToNext ? `${number(c.exp)} of ${number(c.expToNext)} EXP to level ${c.level + 1}` : 'Highest level reached'}</p>
       </div>
+      <JobBar c={c} />
       <dl className="grid grid-cols-2 gap-x-8 gap-y-1">
         {STAT_ORDER.filter((s) => STAT_IDS.includes(s)).map((s) => (
           <div key={s} className="flex justify-between gap-3" title={fromGear[s] ? `${statValue(s, fromGear[s])} from equipment` : undefined}>
@@ -344,10 +346,10 @@ function Tabs({ value, onChange, tabs }) {
     refs.current[id].focus();
   };
   return (
-    <div role="tablist" aria-label="Hero" className="mb-6 flex gap-8 border-b border-dusk-700" onKeyDown={step}>
+    <div role="tablist" aria-label="Hero" className="mb-6 flex justify-between gap-2 border-b sm:justify-start sm:gap-8 border-dusk-700" onKeyDown={step}>
       {tabs.map(([id, name, note]) => (
-        <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={`tab-${id}`} aria-controls="tab-panel" aria-selected={id === value} tabIndex={id === value ? 0 : -1} onClick={() => onChange(id)} className={cx('-mb-px flex items-baseline gap-3 border-b-3 pb-3', id === value ? 'border-ember' : 'border-transparent text-dusk-300 hover:text-bone')}>
-          <span className="font-display text-3xl leading-none">{name}</span>
+        <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={`tab-${id}`} aria-controls="tab-panel" aria-selected={id === value} tabIndex={id === value ? 0 : -1} onClick={() => onChange(id)} className={cx('-mb-px flex flex-col items-start gap-1 border-b-3 pb-3 sm:flex-row sm:items-baseline sm:gap-3', id === value ? 'border-ember' : 'border-transparent text-dusk-300 hover:text-bone')}>
+          <span className="font-display text-2xl leading-none sm:text-3xl">{name}</span>
           {note}
         </button>
       ))}
@@ -363,7 +365,7 @@ export default function Hero() {
   const [params, setParams] = useSearchParams();
   const makeRoom = !!useLocation().state?.makeRoom;
   const bagTitle = useRef(null);
-  const tab = params.get('tab') === 'skills' ? 'skills' : 'equipment';
+  const tab = ['skills', 'job'].includes(params.get('tab')) ? params.get('tab') : 'equipment';
   const [picked, setPicked] = useState(null);
   const [ask, setAsk] = useState(null);
   /** { goods, listing? }: the item a price is being named for */
@@ -371,7 +373,7 @@ export default function Hero() {
   const worn = useMemo(() => Object.fromEntries(c.items.filter((i) => i.equipped).map((i) => [i.slot, i])), [c.items]);
   const bag = useMemo(() => c.items.filter((i) => !i.equipped), [c.items]);
   const gains = useMemo(() => new Map(c.items.map((i) => [i.id, gearChange(c, i)])), [c]);
-  const look = useMemo(() => lookOf(Object.values(worn)), [worn]);
+  const look = useMemo(() => ({ ...lookOf(Object.values(worn)), job: c.job }), [worn, c.job]);
   useEffect(() => {
     if (makeRoom) bagTitle.current?.scrollIntoView();
   }, [makeRoom]);
@@ -430,10 +432,12 @@ export default function Hero() {
     <div className="mx-auto w-full max-w-[1500px] px-4 py-5 lg:px-6">
       <Tabs
         value={tab}
-        onChange={(id) => setParams(id === 'skills' ? { tab: id } : {}, { replace: true })}
-        tabs={[['equipment', 'Equipment'], ['skills', 'Skills', c.points > 0 && <span className="text-sm font-bold text-ember">{c.points === 1 ? 'One point' : `${c.points} points`} to spend</span>]]}
+        onChange={(id) => setParams(id !== 'equipment' ? { tab: id } : {}, { replace: true })}
+        tabs={[['equipment', 'Equipment'],
+          ['job', 'Job & stats', !c.job && canPromote(c) ? <span className="text-sm font-bold text-verdigris">Promote</span> : c.statPoints > 0 && <span className="text-sm font-bold text-ember">+{c.statPoints}</span>],
+          ['skills', 'Skills', c.points > 0 && <span className="text-sm font-bold text-ember">+{c.points}</span>]]}
       />
-      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>{tab === 'skills' ? <SkillsTab key={c.id} c={c} look={look} /> : equipment()}</div>
+      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>{tab === 'skills' ? <SkillsTab key={c.id} c={c} look={look} /> : tab === 'job' ? <JobTab key={c.id} c={c} /> : equipment()}</div>
     </div>
   );
 }

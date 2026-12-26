@@ -10,7 +10,6 @@
  */
 import { PATTERNS } from './patterns.js';
 import { FLOOR_ROWS } from './tower.js';
-import { OLD_LESSER, oldLesserOf } from './foes/old.js'; // STAND-IN
 import a from './foes/f001-010.js';
 import b from './foes/f011-020.js';
 import c from './foes/f021-030.js';
@@ -23,17 +22,14 @@ import i from './foes/f079-089.js';
 import j from './foes/f090-100.js';
 
 const BY_FLOOR = { ...a, ...b, ...c, ...d, ...e, ...f, ...g, ...h, ...i, ...j };
-/** Enough of its own that no stand-in is needed. */
-const FEWEST = 2;
 
 const LESSER = Object.entries(BY_FLOOR).flatMap(([floorId, { lesser }]) => lesser.map((e) => ({ ...e, rank: 'minion', floorId: Number(floorId) })));
 
-/** Floors that do not have two lesser enemies of their own yet. */
-export const OPEN_FLOORS = Object.keys(BY_FLOOR).map(Number).filter((id) => BY_FLOOR[id].lesser.length < FEWEST);
+/** A complete tower has at least two lesser enemies per floor. */
+export const OPEN_FLOORS = Object.keys(BY_FLOOR).map(Number).filter((id) => BY_FLOOR[id].lesser.length < 2);
 
 export function minionsOf(floorId) {
-  const own = BY_FLOOR[floorId].lesser.map((e) => e.id);
-  return own.length < FEWEST ? [...own, ...oldLesserOf(floorId, own.length)] : own; // STAND-IN
+  return BY_FLOOR[floorId].lesser.map((e) => e.id);
 }
 
 export const BOSSES = FLOOR_ROWS.map(([, , id, name, title, patterns, later], i) => {
@@ -52,5 +48,4 @@ export const BOSSES = FLOOR_ROWS.map(([, , id, name, title, patterns, later], i)
   };
 });
 
-const guests = OPEN_FLOORS.flatMap(minionsOf).filter((id) => OLD_LESSER[id]).map((id) => ({ ...OLD_LESSER[id], rank: 'minion' })); // STAND-IN
-export const ENEMIES = Object.fromEntries([...guests, ...LESSER, ...BOSSES].map((e) => [e.id, e]));
+export const ENEMIES = Object.fromEntries([...LESSER, ...BOSSES].map((e) => [e.id, e]));

@@ -33,7 +33,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
 
   const ids = (p) => p.members.map((m) => m.characterId);
   const memberOf = (p, id) => p.members.find((m) => m.characterId === id);
-  const publicMember = ({ characterId, name, classId, level, role, power, look, bagFull, ready, online }) => ({ characterId, name, classId, level, role, power, look, bagFull, ready, online });
+  const publicMember = ({ characterId, name, classId, level, job, jobLevel, role, power, look, bagFull, ready, online }) => ({ characterId, name, classId, level, job, jobLevel, role, power, look, bagFull, ready, online });
   const view = (p) => ({ code: p.code, leaderId: p.leaderId, floorId: p.floorId, difficultyId: p.difficultyId, open: p.open, fighting: !!p.fightId, members: p.members.map(publicMember) });
   const tell = (p) => gateway.broadcast(ids(p), { t: 'party', party: view(p) });
   const unready = (p) => p.members.forEach((m) => (m.ready = false));
@@ -229,7 +229,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
       const open = [...parties.values()].filter((p) => p.open && !p.fightId && !p.starting && p.members.length < PARTY_SIZE && memberOf(p, p.leaderId).online);
       gateway.send(id, { t: 'party.list', parties: open.slice(-LIST_SIZE).reverse().map((p) => ({ ...view(p), members: p.members.map((m) => ({ ...publicMember(m), look: undefined })) })) });
     },
-    async 'party.start'(id) {
+    async 'party.start'(id, { stair } = {}) {
       const p = still(led(id));
       if (p.fightId) throw refuse('party_busy', 'Your party is still in a fight.');
       const others = p.members.filter((m) => m.characterId !== id);
@@ -239,7 +239,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
       if (busy) throw refuse('in_fight', `${busy.name} is still in a fight.`);
       p.starting = true;
       try {
-        p.fightId = await launch({ characterIds: ids(p), leaderId: id, floorId: p.floorId, difficultyId: p.difficultyId });
+        p.fightId = await launch({ ...(stair && { stair }), characterIds: ids(p), leaderId: id, floorId: p.floorId, difficultyId: p.difficultyId });
       } finally {
         p.starting = false;
       }

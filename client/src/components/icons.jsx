@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ELEMENTS, ITEM_TEMPLATES } from '@ascension/shared';
+import { ELEMENTS, ITEM_TEMPLATES, SKILLS, SUPERIOR } from '@ascension/shared';
 import { itemArt, skillArt, thingArt } from '../art/index.js';
 import { cx } from '../lib/format.js';
 
@@ -174,10 +174,43 @@ const SKILL = {
 };
 const CLAW = [['M4 2l5 8 .5 11L6 14z'], ['M10 1.5l5 8.5v12l-3.5-8z'], ['M16 3l4.5 7.5-.5 10-3-7.5z'], ['M4 2l5 8 .5 4z', 'l'], ['M10 1.5l5 8.5v4z', 'l'], ['M16 3l4.5 7.5-.3 4z', 'l']];
 
+/** Job skills carry the emblem of a related skill. The tint distinguishes the new cast on the keys. */
+const emblem = {
+  stormwall: 'aegis', notOneStep: 'unbroken', bedrock: 'ironResolve', standard: 'anthem',
+  reap: 'rupture', lastWord: 'executioner', bloodPrice: 'deathmark', stayingAxe: 'skysplitter',
+  lampOil: 'cinderfield', commonFever: 'thousandStings', steepedBlades: 'toxicology', jars: 'venomCloud',
+  secondShadow: 'afterimage', eclipse: 'moonless', giveBack: 'riposte', longNight: 'smokeVeil',
+  cloudburst: 'blizzard', skyAnswers: 'arcLightning', whiteHeat: 'kindling', hangingStar: 'starfall',
+  mirrorCut: 'shadowstep', midwinter: 'frostNova', blackIce: 'coldSnap', glassCurtain: 'icelance',
+  coldSpring: 'sanctuary', highWater: 'callBack', inGoodTime: 'aegis', threadOfLight: 'renewal',
+  noonfall: 'judgement', firstMorning: 'daybreak', openHand: 'blessing', homewardHammer: 'smite',
+  swordDance: 'whirlwind', everyVoice: 'hymnOfValor', medley: 'carryingVoice', dare: 'crescendo',
+  emptyChair: 'dirgeOfDoubt', lastVerse: 'requiem', rest: 'lullaby', longNote: 'dissonance',
+};
+for (const j of Object.values(SUPERIOR)) {
+  const { of, steps } = SKILLS[j.chain];
+  for (const id of [j.chain, ...steps]) emblem[id] = of;
+}
+for (const [id, s] of Object.entries(SKILLS)) {
+  if (s.lent) emblem[id] = s.lent;
+  if (emblem[id]) SKILL_COLOR[id] = ELEMENTS[s.element]?.color ?? SKILL_COLOR[emblem[id]];
+}
+
 /** Any hero skill. Unknown ids (enemy moves) fall back to a claw mark. */
-export const SkillIcon = ({ id, art, eager, hold, className, style, plain = false }) => <Art src={art && skillArt(id)} eager={eager} hold={hold} shapes={SKILL[id] ?? CLAW} className={className} style={plain ? style : { color: SKILL_COLOR[id], ...style }} />;
+export function SkillIcon({ id, art, eager, hold, className, style, plain = false }) {
+  const source = emblem[id] ?? id;
+  const skill = SKILLS[id];
+  const tint = source !== id && !skill?.lent && (skill?.master ? 'hue-rotate(45deg) saturate(1.6)' : skill?.way ? 'hue-rotate(-45deg)' : 'hue-rotate(25deg) saturate(1.3)');
+  const extra = tint ? { filter: tint } : {};
+  return <Art src={art && (skillArt(id) || skillArt(source))} eager={eager} hold={hold} shapes={SKILL[source] ?? CLAW} className={className} style={{ ...extra, ...(!plain && { color: SKILL_COLOR[id] }), ...style }} />;
+}
 
 const STATUS = {
+  heat: ['#ff9c66', SKILL.kindling],
+  overheat: ['#ff5f74', SKILL.cataclysm],
+  echo: ['#bc95ff', SKILL.afterimage],
+  sway: ['#ffca78', SKILL.ironResolve],
+  verve: ['#f4a6d3', SKILL.chord],
   burn: ['#ff9447', [[FLAME], ['M12 1.5v21l-4.5-2L4 14l2-5 2.5 2z', 'l'], ['M12 11l3 4.5-1.5 4.5h-3L9 15.5z', 'd']]],
   poison: ['#9bdc5f', [[DROP], ['M12 2v19H9.5L6 16v-5z', 'l'], ['M12 12l2 2.5-2 2.5-2-2.5z', 'd']]],
   bleed: ['#ff5f6d', [['M8.5 1.5l5.5 8v5L11 19H6l-3-4.5v-5z'], ['M8.5 1.5V19H6l-3-4.5v-5z', 'l'], ['M18 10.5l3.7 5.5v3.5L19.5 22.5h-3l-2.2-3V16z'], ['M18 10.5v12h-1.5l-2.2-3V16z', 'l']]],

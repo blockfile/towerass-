@@ -96,11 +96,11 @@ export function createTown({ gateway, load, inFight, inParty, matesOf, world, in
   const tell = (square, message, except) => gateway.broadcast(watching(square).filter((id) => id !== except), message);
   const row = (h) => [h.n, round(h.x), round(h.z), round(h.yaw)];
   const view = (h) => ({
-    n: h.n, characterId: h.characterId, name: h.name, classId: h.classId, role: h.role, level: h.level, power: h.power, look: h.look, top: h.top, party: h.party,
+    n: h.n, characterId: h.characterId, name: h.name, classId: h.classId, role: h.role, level: h.level, job: h.job, jobLevel: h.jobLevel, power: h.power, look: h.look, top: h.top, party: h.party,
     x: round(h.x), z: round(h.z), yaw: round(h.yaw),
   });
   /** The part of a hero that comes from the database. */
-  const facts = ({ name, classId, role, level, power, look, progress }) => ({ name, classId, role, level, power, look, top: highestCleared(progress) });
+  const facts = ({ name, classId, role, level, job, jobLevel, power, look, progress }) => ({ name, classId, role, level, job, jobLevel, power, look, top: highestCleared(progress) });
 
   function counts() {
     let town = 0;

@@ -9,22 +9,15 @@ const FILES = import.meta.glob('./f*.js');
 const bodies = new Map();
 const floors = new Map();
 
-const standIn = async (id) => bodies.set(id, (await import('./standins.js')).standIn(id)); // STAND-IN
-
 async function fetchFloor(floorId) {
   const file = FILES[`./f${String(floorId).padStart(3, '0')}.js`];
-  let made = {};
-  try {
-    made = (await file?.()) ?? {};
-  } catch (err) {
-    if (!import.meta.env.DEV) throw err;
-    console.error(`floor ${floorId} has no bodies:`, err); // STAND-IN: one broken file must not stop everyone while floors are being built
-  }
+  if (!file) throw new Error(`Missing models for floor ${floorId}`);
+  const made = await file();
   const { boss, minions } = floorOf(floorId);
-  await Promise.all([boss, ...minions].map((id) => {
-    if (bodies.has(id)) return null;
-    return made[id] ? bodies.set(id, made[id]) : standIn(id);
-  }));
+  const ids = [boss, ...minions];
+  const missing = ids.filter((id) => typeof made[id] !== 'function');
+  if (missing.length) throw new Error(`Floor ${floorId} is missing models for ${missing.join(', ')}`);
+  for (const id of ids) bodies.set(id, made[id]);
 }
 
 /** Settles when every enemy of the floor can be drawn. After a failure the next call tries again. */
@@ -36,7 +29,7 @@ export function loadFloor(floorId) {
   }
   return floors.get(floorId);
 }
-export const loadFoe = (id) => (ENEMIES[id].floorId ? loadFloor(ENEMIES[id].floorId) : standIn(id)); // STAND-IN: in the end every enemy has a floor
+export const loadFoe = (id) => loadFloor(ENEMIES[id].floorId);
 export function floorReady(floorId) {
   const { boss, minions } = floorOf(floorId);
   return [boss, ...minions].every((id) => bodies.has(id));

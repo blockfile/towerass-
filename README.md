@@ -30,7 +30,9 @@ An account has room for one hero of each class: Warrior, Assassin, Mage, Cleric 
 
 Select a hero to see who they are, to invite them to a party or to mute them.
 
-Every level after the first gives a skill point, and so does the last boss of each region, once. Points are spent on the hero's page under Skills, where every skill shows what the next level adds: damage, reach and the area it covers. Up to six skills go into a fight. Unlearning everything is free until level 15.
+Base levels grant three stat points each. Spend them under **Hero → Job & stats**. Each job level gives a skill point, and the first clear of each region guardian gives two. At base level 35 and job level 30, choose one of your class’s two superior jobs. The first promotion is free. The job cap is 70.
+
+Under **Hero → Skills**, equip up to six skills and save up to three key layouts. At job levels 20 and 50 you can borrow a skill from another class for five points. At job level 40 your superior job offers a choice of two specializations. In a fight, watch for a lit key to offer a follow-up or a free answer.
 
 ### Choosing keys and making room
 
@@ -60,6 +62,16 @@ The market sells only what players bring: gear, materials and draughts. A hero w
 Gear is Common, Uncommon, Rare, Mythical or Legendary. The last two lie only on the floors from 50 up. The page of a floor shows the chance of each in percent for the chosen difficulty, and the server rolls those same numbers.
 
 At the forge every try up to +4 works. After that a try can fail, and its chances stand beside the button. The first failure sets a piece back one level and leaves a crack for good. A cracked piece can break: it keeps its level and can still be worn or sold, but is never enhanced again.
+
+## The way to the boss
+
+The 100 floors use daily layouts that change at midnight UTC. Walk with the movement controls or select a route to follow it. Moving manually cancels automatic walking. A party takes one route together. Once half the online heroes gather at a gate, the others have eight seconds to join before they are brought along.
+
+- A purse gives extra gold and embers. A crown adds an elite enemy for a chance at an extra item and more job EXP. These rewards and the 10% extra gold per jar require a victory.
+- A heart raises maximum health and a sword raises attack through the boss fight. On floors with two forks, each sign gives half its normal bonus.
+- After a defeat at the boss, the same party can try that floor and difficulty from the stair for 30 minutes. The shortcut carries no route bonuses and closes on victory.
+
+Certain Mythical and Legendary pieces on floors 50–100 change an existing control when equipped. For example, the floor 50 boss can drop **Wings of the vacant heaven**, which lets you teleport with Space or the Dodge button. Read the item card for its tradeoff. For two powers on the same control, rarity wins, then item level, then enhancement.
 
 ## How a fight works
 

@@ -1,11 +1,11 @@
 /** Shots of both sides, and the rings that spread from an enemy's slam. Methods of Fight. */
-import { ARENA_RADIUS, GRACE, PARRY, forward } from '@ascension/shared';
+import { GRACE, PARRY, forward } from '@ascension/shared';
 import { PAD, r2, r3 } from './measure.js';
 
 export const missiles = {
   shoot(h, job, born) {
     const { skill, yaw } = job;
-    const from = this.posAt(h, this.now);
+    const from = job.origin ?? this.posAt(h, this.now);
     const until = born + skill.range / skill.speed;
     const list = [];
     for (let i = 0; i < skill.n; i++) {
@@ -35,8 +35,7 @@ export const missiles = {
         const x = foe.x + fx * foe.radius * 0.8;
         const z = foe.z + fz * foe.radius * 0.8;
         // Flight ends at the edge of the arena.
-        const along = x * fx + z * fz;
-        const edge = -along + Math.sqrt(Math.max(0, along ** 2 - (x * x + z * z) + (ARENA_RADIUS + 0.4) ** 2));
+        const edge = this.ground.edge(x, z, fx, fz, 0.4);
         const shot = { id: this.nextId++, by: foe.id, foe, side: 'foe', x, z, vx: fx * s.speed, vz: fz * s.speed, r: s.r, born, until: born + edge / s.speed, dmg, inflict, fx: 'foe' };
         until = Math.max(until, shot.until);
         this.shots.push(shot);
@@ -68,11 +67,12 @@ export const missiles = {
     for (const h of this.standing()) {
       const p = this.posAt(h, t);
       if (Math.hypot(p.x - x, p.z - z) > s.r + PAD) continue;
-      if (t <= h.parryUntil && t >= h.parryUntil - PARRY.window) {
+      if (t <= h.parryUntil && t >= h.parryUntil - (h.bound.parry?.window ?? PARRY.window)) {
         this.reveal(h);
         this.reward(h, 'parry', false);
         this.freeAfterParry(h, t);
         this.addPoise(s.foe, 4);
+        this.boundParry(h, s.foe, false, true);
         this.emit('parried', { id: h.id, by: s.by, shot: s.id, perfect: false, ms: null });
         return true;
       }

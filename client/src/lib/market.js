@@ -80,8 +80,8 @@ export function fitOf(item, c) {
   const need = levelToWear(item);
   if (!canEquip(CLASSES[c.classId].weapon, item)) return { block: 'class', need, worn: null, by: aClass(wearer(ITEM_TEMPLATES[item.templateId].weapon).id) };
   const items = c.items.filter((i) => i.equipped && i !== worn);
-  const { classId, level, skills } = c;
-  return { block: level < need ? 'level' : null, need, worn, diff: powerOf(heroStats({ classId, level, skills, items: [...items, item] })) - c.power };
+  const { level } = c;
+  return { block: level < need ? 'level' : null, need, worn, diff: powerOf(heroStats({ ...c, items: [...items, item] })) - c.power };
 }
 
 // ---- words

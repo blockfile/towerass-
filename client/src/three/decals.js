@@ -1,3 +1,4 @@
+import { roomMask, roomShader } from '../three/roomMask.js';
 /**
  * Flat effects: rings, blade paths, beams, and the ground that belongs to heroes. One shader draws them all from
  * formulas, so a swarm of them is one draw call.
@@ -15,7 +16,7 @@
  *   crack  broken ground                                    puddle, curse, mire    under someone wet, cursed or slowed
  */
 import * as THREE from 'three';
-import { ARENA_RADIUS } from '@ascension/shared';
+
 import { CLEAR, clearing } from './clear.js';
 import { Swarm } from './swarm.js';
 
@@ -38,6 +39,7 @@ const vertexShader = /* glsl */ `
   }`;
 
 const fragmentShader = /* glsl */ `
+  ${roomShader}
   uniform float time;
   varying vec2 p; varying vec3 at; flat varying vec3 tint; flat varying vec4 vLook; flat varying vec4 vState;
   ${CLEAR}
@@ -142,7 +144,7 @@ const fragmentShader = /* glsl */ `
       light *= 0.7;
       float edge = rim(r, reach, angle, 0.7) * 0.4;
       gl_FragColor = vec4((c * paint + glow * light * 0.5 + PALE * edge) * shown, paint * shown);
-      if (length(w) > ${(ARENA_RADIUS + 0.3).toFixed(1)}) discard;
+      if (edgeDistance(w) > 0.3) discard;
       return;
     } else if (kind == 9) {
       float soft = 1.0 - smoothstep(reach * 0.72, reach, r);
@@ -222,7 +224,7 @@ const fragmentShader = /* glsl */ `
 
     // Friendly ground ends where the arena ends.
     if (kind >= 6) {
-      float inArena = 1.0 - smoothstep(${ARENA_RADIUS.toFixed(1)}, ${(ARENA_RADIUS + 0.35).toFixed(2)}, length(w));
+      float inArena = 1.0 - smoothstep(0.15, 0.35, edgeDistance(w));
       light *= inArena;
       paint *= inArena;
     }
@@ -235,7 +237,7 @@ const square = () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 export class Decals {
   /** `ground` ones lie under the warnings and hug the floor; the others hang in the air. */
   constructor(parent, max, { ground = false } = {}) {
-    this.uniforms = { time: { value: 0 }, ...clearing };
+    this.uniforms = { ...roomMask, time: { value: 0 }, ...clearing };
     const material = new THREE.ShaderMaterial({
       uniforms: this.uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,

@@ -1,4 +1,6 @@
 import { modsOf } from './build.js';
+import { ATTRS, spendStats, statPoints, statFactor, PATH_STATS, BASIC_STATS, jobBonus, totalAttrs } from './jobs.js';
+import { SUPERIOR } from './superior.js';
 import { CLASSES, CLASS_IDS } from './classes.js';
 import { leadOf, recommendedParty } from './combat.js';
 import { ENEMIES } from './foes.js';
@@ -15,7 +17,28 @@ const tidy = (s) => ({
   crit: Math.min(CRIT_CAP, Math.round(s.crit * 10) / 10),
   critDmg: Math.round(s.critDmg * 10) / 10,
   speed: Math.round(s.speed * 10) / 10,
+  ...(s.attrs && { knack: s.knack, attrs: s.attrs }),
 });
+/** What five stats do for everyone. `knack` is what they add to the skills (for power and for the enemies). */
+export function applyAttrs(s, a, knack) {
+  s.hp *= 1 + 0.0015 * a.str;
+  s.mana *= 1 + 0.004 * a.int;
+  s.speed += 0.3 * a.agi;
+  s.crit += 0.15 * a.luk;
+  s.critDmg += 0.2 * a.luk + Math.max(0, s.crit - CRIT_CAP);
+  s.knack = knack;
+  s.attrs = a;
+}
+/** Two parts into the first stat, one into the second. */
+export function usualAttrs(classId, path, level, jobLevel, job) {
+  const [a, b] = PATH_STATS[path];
+  const s = spendStats(statPoints(level), [[a, 2], [b, 1]]);
+  const free = jobBonus(classId, jobLevel, job);
+  for (const k of ATTRS) s[k] += free[k];
+  return s;
+}
+/** Job level counted through that a normal climb has in front of a floor. */
+export const usualJobLevel = (f) => { const at = [[1, 1], [10, 11.5], [20, 20.5], [32, 30], [33, 31], [40, 43.5], [50, 52], [60, 57.5], [80, 65], [100, 70]]; const i = Math.max(1, at.findIndex(([k]) => f <= k)); const [[a, b], [c, d]] = [at[i - 1], at[i]]; return Math.round(b + ((d - b) * (f - a)) / (c - a)); };
 function classStats(classId, level) {
   const { base, growth } = CLASSES[classId];
   const s = { ...base };
@@ -24,12 +47,15 @@ function classStats(classId, level) {
 }
 
 /** Final hero stats: class base + level growth + equipped items, then what passive skills and the powers of gear add. */
-export function heroStats({ classId, level, items = [], skills = {} }) {
+export function heroStats(hero) {
+  const { classId, level, items = [], skills = {} } = hero;
+  const attrs = hero.attrs && totalAttrs(hero);
   const s = classStats(classId, level);
   for (const item of items) for (const [k, v] of Object.entries(itemStats(item))) s[k] += v;
   const mods = modsOf(skills, items);
   for (const k of ['hp', 'mana', 'atk', 'def']) s[k] *= 1 + (mods[`${k}Pct`] ?? 0);
   for (const k of ['crit', 'critDmg', 'speed']) s[k] += mods[k] ?? 0;
+  if (attrs) applyAttrs(s, attrs, Math.max(...BASIC_STATS[classId].map((k) => statFactor(attrs, [k]))));
   return tidy(s);
 }
 
@@ -40,7 +66,7 @@ export const critFactor = (s) => 1 + (s.crit / 100) * (s.critDmg / 100 - 1);
 
 /** One number to compare builds: the geometric mean of damage output and staying power. */
 export function powerOf(s) {
-  const offense = s.atk * critFactor(s) * (0.6 + 0.4 * (s.speed / 100));
+  const offense = s.atk * (s.knack ?? 1) * critFactor(s) * (0.6 + 0.4 * (s.speed / 100));
   const defense = s.hp * (1 + s.def / 150);
   return Math.round(Math.sqrt(offense * defense) * 2);
 }
@@ -93,6 +119,17 @@ export function referenceHero(floorId) {
   const s = { hp: 0, mana: 0, atk: 0, def: 0, crit: 0, critDmg: 0, speed: 0 };
   for (const id of CLASS_IDS) for (const [k, v] of Object.entries(classStats(id, floorId))) s[k] += v / CLASS_IDS.length;
   for (const [k, v] of Object.entries(gear)) s[k] += v;
+  {
+    const mean = Object.fromEntries(ATTRS.map((k) => [k, 0]));
+    let knack = 0;
+    const level = Math.min(100, floorId + Math.round(1.5 * Math.min(1, floorId / 10)));
+    for (const [job, j] of Object.entries(SUPERIOR)) {
+      const a = usualAttrs(j.classId, j.path, level, usualJobLevel(floorId), floorId >= 34 ? job : null);
+      for (const k of ATTRS) mean[k] += a[k] / 10;
+      knack += statFactor(a, [j.stats[0]]) / 10;
+    }
+    applyAttrs(s, mean, knack);
+  }
   const out = tidy(s);
   referenceCache.set(floorId, out);
   return out;
@@ -123,7 +160,7 @@ export function foeStats(enemyId, floorId, difficultyId, partySize = 1) {
   const e = ENEMIES[enemyId];
   const ref = referenceHero(floorId);
   const { strength } = difficultyOf(difficultyId);
-  const dps = ref.atk * critFactor(ref) * steadyDps(floorId);
+  const dps = ref.atk * ref.knack * critFactor(ref) * steadyDps(floorId);
   const heads = Math.max(partySize, recommendedParty(floorId));
   const seconds = e.rank === 'boss' ? bossSeconds(floorId) * e.hp * (1 + TOGETHER * (partySize - 1)) : 4.2 * e.hp;
   const harder = 1 + (strength - 1) * 0.35;

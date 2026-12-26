@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { CLASSES, SKILLS, classSkills, learnBlock, pointsSpent, resetCost, spendPoints } from '@ascension/shared';
+import { CLASSES, SKILLS, SUPERIOR, classSkills, jobSkills, learnBlock, pointsSpent, resetCost, spendPoints } from '@ascension/shared';
 import { SLOT_KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { useChange } from '../lib/me.js';
 import { giveWay, hasKey, loose, moved, placed, useSpots } from './keys.js';
+import JobSkills, { KeySets } from './JobSkills.jsx';
+import { Answer } from './JobTab.jsx';
 import Combos from './Combos.jsx';
 import SkillDetail, { Performance, SkillHead } from './SkillDetail.jsx';
 import SkillSlots, { Cap, useSkillDrag } from './SkillSlots.jsx';
@@ -16,7 +18,7 @@ const first = (c) => (c.points ? classSkills(c.classId).find((id) => !c.skills[i
 function Suggest({ c, path, busy, onClose, onConfirm }) {
   const s = useSpots();
   const { skills: after, slots } = path ? spendPoints(c, path.id) : {};
-  const gains = path ? classSkills(c.classId).filter((id) => after[id] > (c.skills[id] ?? 0)) : [];
+  const gains = path ? [...classSkills(c.classId), ...jobSkills(c.job)].filter((id) => after[id] > (c.skills[id] ?? 0)) : [];
   const n = c.points === 1 ? 'one point' : `${c.points} points`;
   return (
     <Dialog
@@ -42,9 +44,9 @@ function Suggest({ c, path, busy, onClose, onConfirm }) {
 }
 
 function Unlearn({ c, open, busy, onClose, onConfirm }) {
-  const price = resetCost(c.level);
+  const price = c.freeSkills ? 0 : resetCost(c.level);
   const { basic, starter } = CLASSES[c.classId];
-  const spent = pointsSpent(c.classId, c.skills);
+  const spent = pointsSpent(c.classId, c.skills, c.job);
   return (
     <Dialog
       open={open}
@@ -52,8 +54,8 @@ function Unlearn({ c, open, busy, onClose, onConfirm }) {
       title="Unlearn everything?"
       actions={<><Button onClick={onClose}>Keep my skills</Button><Button variant="danger" busy={busy} disabled={c.gold < price} onClick={onConfirm}>Unlearn everything</Button></>}
     >
-      <p>You get {spent === 1 ? 'your point' : `all ${spent} points`} back and keep only {SKILLS[basic].name} and {SKILLS[starter].name}.</p>
-      <p className="mt-3 flex flex-wrap items-center gap-x-2">{price ? <>It costs <Money amount={price} short={c.gold < price} />{c.gold < price && <span className="text-bone-dim">You have {c.gold} Gold.</span>}</> : 'It is free until level 15.'}</p>
+      <p>You get {spent === 1 ? 'your point' : `all ${spent} points`} back and keep {SKILLS[basic].name} and {SKILLS[starter].name}{c.job && <>, plus {SKILLS[SUPERIOR[c.job].craft].name}</>}. Your borrowed skills and way are cleared.</p>
+      <p className="mt-3 flex flex-wrap items-center gap-x-2">{price ? <>It costs <Money amount={price} short={c.gold < price} />{c.gold < price && <span className="text-bone-dim">You have {c.gold} Gold.</span>}</> : c.freeSkills ? 'This uses your free reset from promotion.' : 'It is free until base level 15.'}</p>
     </Dialog>
   );
 }
@@ -80,10 +82,10 @@ export default function SkillsTab({ c: hero, look }) {
   const learn = useChange('/skills/learn', {
     queue: 'skills',
     onDone: ({ skillId, level }, { from }) => {
-      if (level === 1) learnedAt.current = performance.now();
+      if (!from) learnedAt.current = performance.now();
       setRaised((r) => ({ id: skillId, n: (r?.n ?? 0) + 1, from }));
       play(skillId);
-      if (level === 1 && hasKey(skillId)) askFor(skillId, { fresh: true });
+      if (!from && hasKey(skillId)) askFor(skillId, { fresh: true });
     },
   });
   // Two quick clicks land before this hero knows the skill, and the second would be refused as out of date.
@@ -94,7 +96,7 @@ export default function SkillsTab({ c: hero, look }) {
   const raise = () => {
     if (learning.current) return;
     learning.current = true;
-    learn.mutate({ skillId: shown.id, from: hero.skills[shown.id] ?? 0 }, { onError: () => { learning.current = false; } });
+    learn.mutate({ manual: true, skillId: shown.id, from: hero.skills[shown.id] ?? 0 }, { onError: () => { learning.current = false; } });
   };
   // A new skill moves the page under the pointer. The second half of a double click on Learn is not meant for what is there now.
   const early = (e) => {
@@ -235,6 +237,10 @@ export default function SkillsTab({ c: hero, look }) {
         </aside>
       )}
       <div className="grid min-w-0 content-start gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-3xl">Job {c.jobLevel} · {SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name}</h2>
+          <Button size="sm" to="/hero?tab=job">Job &amp; stats</Button>
+        </div>
         <SkillTree
           c={c}
           selected={id}
@@ -243,12 +249,19 @@ export default function SkillsTab({ c: hero, look }) {
           grab={drag.grab}
           head={(p) => c.points > 0 && <Button size="sm" onClick={() => setPath(p)}>Choose for me</Button>}
         />
+        <JobSkills c={c} selected={id} raised={raised} onPick={pick} grab={drag.grab} />
+        <Answer c={c} />
         <SkillSlots ref={row} slots={c.slots} points={c.points} ask={asked} note={note} rest={rest} drag={drag} s={spots} onKey={onKey} onLoose={onLoose} onOff={(x) => put(x, null)} onLeave={settle} />
+        <KeySets c={c} load={(slots) => {
+          setAsk(null);
+          say(null);
+          keys.mutate({ slots });
+        }} />
         <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4 pb-4">
           <p className="max-w-xl text-bone-dim"><strong className="text-bone">{passive.name}</strong> comes with your class. {passive.desc}</p>
           <div className="flex flex-wrap gap-3">
             <Button size="sm" onClick={() => setTable(true)}>All combos</Button>
-            {pointsSpent(c.classId, c.skills) > 0 && <Button size="sm" onClick={() => setUnlearning(true)}>Unlearn everything</Button>}
+            {pointsSpent(c.classId, c.skills, c.job) > 0 && <Button size="sm" onClick={() => setUnlearning(true)}>Unlearn everything</Button>}
           </div>
         </div>
       </div>
@@ -261,7 +274,7 @@ export default function SkillsTab({ c: hero, look }) {
         </Dialog>
       )}
       <Suggest c={c} path={path} busy={suggest.isPending} onClose={() => setPath(null)} onConfirm={spend} />
-      <Unlearn c={c} open={unlearning} busy={reset.isPending} onClose={() => setUnlearning(false)} onConfirm={() => reset.mutate({ price: resetCost(c.level) })} />
+      <Unlearn c={c} open={unlearning} busy={reset.isPending} onClose={() => setUnlearning(false)} onConfirm={() => reset.mutate({ price: c.freeSkills ? 0 : resetCost(c.level) })} />
       <Combos open={table} onClose={() => setTable(false)} c={c} />
       {drag.ghost}
     </div>

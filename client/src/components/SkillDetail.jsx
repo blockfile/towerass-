@@ -1,5 +1,5 @@
 import { Fragment, memo, useEffect, useRef } from 'react';
-import { COMBOS, ELEMENTS, GUARDIAN_FLOORS, MAX_LEVEL, SKILLS, STATUSES, WRONG, isActive, isStrong, placeOfSkill, reacts, skillAt, skillMilestones, skillReactions, skillText } from '@ascension/shared';
+import { COMBOS, ELEMENTS, GUARDIAN_FLOORS, JOB_MAX, LOAN_PRICE, CHAIN_TIME, skillOf, statsOf, SKILLS, STATUSES, WRONG, isActive, isStrong, placeOfSkill, reacts, skillAt, skillMilestones, skillReactions, skillText } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { compare, gains } from '../lib/skillFacts.js';
 import HeroView from '../three/HeroView.jsx';
@@ -62,7 +62,7 @@ const Swatch = ({ className, children }) => <li className="flex items-center gap
  * What a level changes, in numbers and as an area on the ground. Before the skill is learned: what ten levels make of it.
  * `from` is the level it has just come from: then what the point has bought stands beside what the next one would bring.
  */
-function Upgrade({ id, level, from = 0 }) {
+function Upgrade({ id, level, from = 0, lookup }) {
   const { max } = SKILLS[id];
   const ref = useRef(null);
   // What the point has bought can lie below the button that bought it. Only the panel moves, not the page.
@@ -76,7 +76,7 @@ function Upgrade({ id, level, from = 0 }) {
   const base = from || Math.max(1, level);
   const next = level && level < max ? level + 1 : null;
   const levels = !level ? [1, max] : [from, level, next].filter(Boolean);
-  const rows = levels.length > 1 ? compare(id, levels) : [];
+  const rows = levels.length > 1 ? compare(id, levels, lookup) : [];
   const words = from ? gains(id, from, level) : [];
   const area = hasArea(id);
   // Passives have no table. Their sentence says what has changed.
@@ -88,7 +88,7 @@ function Upgrade({ id, level, from = 0 }) {
     <section ref={ref} className={cx('skill-upgrade @container', from > 0 && 'is-fresh')} style={{ '--tint': SKILL_COLOR[id] }} aria-live="polite">
       {from > 0 && <h3 className="text-2xl text-verdigris">Raised to level {level}</h3>}
       {words.map((w) => <p key={w} className="my-1 font-bold">New: {w}</p>)}
-      {told && <p>{skillText(id, from).map((p, i) => (typeof p === 'string' ? p : <Grows key={i} {...p} word="now" />))}</p>}
+      {told && <p>{skillText(id, from, lookup).map((p, i) => (typeof p === 'string' ? p : <Grows key={i} {...p} word="now" />))}</p>}
       <div className="flex flex-col gap-x-5 gap-y-3 @min-[22rem]:flex-row-reverse @min-[22rem]:items-start">
         {rows.length > 0 && (
           <table className="w-full self-start text-sm">
@@ -161,14 +161,17 @@ function Missing({ c, id, block, onPick }) {
   const { opens, needs } = placeOfSkill(id);
   const has = needs && (c.skills[needs.id] ?? 0);
   if (block === 'max') return <p className="text-gold">This is as good as it gets.</p>;
+  if (block === 'way') return <p className="text-bone-dim">Reset skills to choose this way.</p>;
+  if (block === 'loans') return <p className="text-bone-dim">{c.jobLevel < 50 ? 'A second loan opens at job 50.' : 'Reset skills to change your borrowed skills.'}</p>;
   if (block === 'points') {
+    if (SKILLS[id].lent) return <p className="text-bone-dim">Borrowing costs {LOAN_PRICE} points. You have {c.points}.</p>;
     const guardian = GUARDIAN_FLOORS.find((f) => !c.progress[f]);
-    const ways = [c.level < MAX_LEVEL && `at level ${c.level + 1}`, guardian && `for beating the guardian of floor ${guardian} for the first time`].filter(Boolean);
+    const ways = [c.jobLevel < JOB_MAX && `at job level ${c.jobLevel + 1}`, guardian && `for beating the guardian of floor ${guardian} for the first time`].filter(Boolean);
     return <p className="text-bone-dim">{ways.length ? `No points left. You get the next one ${ways.join(', or ')}.` : 'You have spent every point there is.'}</p>;
   }
   return (
     <ul className="grid gap-1 text-bone-dim">
-      {c.level < opens && <li>Opens at level {opens}. You are level {c.level}.</li>}
+      {c.jobLevel < opens && <li>Opens at job {opens}. You are at job {c.jobLevel}.</li>}
       {needs && has < needs.level && (
         <li>
           Needs <button type="button" className="font-bold text-bone underline underline-offset-4" onClick={() => onPick(needs.id)}>{SKILLS[needs.id].name}</button> at level {needs.level}. {has ? `Yours is at ${has}.` : 'You have not learned it.'}
@@ -200,27 +203,36 @@ function OnKey({ c, id, onOff, onAsk }) {
  */
 export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff, onAsk, onTable }) {
   const { level, block } = standing(c, id);
-  const s = skillAt(id, Math.max(1, level));
+  const preview = { attrs: c.stats.attrs };
+  const lookup = (key, rank) => {
+    const skill = skillOf(preview, key, rank);
+    return { ...skill, cd: Math.round(skill.cd * (1 - 0.001 * (preview.attrs?.dex ?? 0)) * 100) / 100 };
+  };
+  const rank = SKILLS[id].lent ? LOAN_PRICE : Math.max(1, level);
+  const s = lookup(id, rank);
   const next = level > 0 && level < s.max ? skillAt(id, level + 1) : null;
   const active = isActive(id);
   const milestones = skillMilestones(id);
-  const words = skillText(id, Math.max(1, level));
+  const words = skillText(id, rank, lookup);
   return (
     <div className="grid gap-4">
       <div>
         <p>{words.map((p, i) => (typeof p === 'string' ? <Fragment key={i}>{p}</Fragment> : <Grows key={i} now={p.now} next={level && !active ? p.next : null} />))}</p>
         <p className="mt-1.5 text-sm text-bone-dim">
-          {!active ? 'Always active, without a key.' : (
+          {s.steps ? 'Use the same key again within ' + (CHAIN_TIME + 0.004 * (preview.attrs?.dex ?? 0)).toFixed(2) + ' s.' : !active ? 'Always active, without a key.' : (
             <>
               {s.mana ? <><strong className="text-bone">{s.mana}</strong> mana</> : 'Costs no mana'}
               {s.cd >= 1 && <>, ready again after <strong className="text-bone">{s.cd} s</strong></>}
             </>
           )}
         </p>
-        {!active && next && <p className="mt-1.5 text-sm text-verdigris">In green: at level {level + 1}.</p>}
+        {active && <p className="mt-2 text-sm text-verdigris">Scales with {statsOf(id).map((k) => k.toUpperCase()).join(placeOfSkill(id).step === -1 ? ' or ' : ' + ')} · Your stats are included.</p>}
+        {s.steps?.map((step) => <p key={step} className="mt-2"><strong className="block text-ember">{SKILLS[step].name}</strong> {skillText(step, rank, lookup).map((p, i) => typeof p === 'string' ? p : <Grows key={i} {...p} />)}</p>)}
+        {s.steps && level < s.max && <p className="text-sm text-verdigris">Green numbers show the next rank.</p>}
+        {!active && !s.steps && next && <p className="mt-1.5 text-sm text-verdigris">In green: at level {level + 1}.</p>}
       </div>
-      {(active || from > 0) && <Upgrade key={id} id={id} level={level} from={from} />}
-      {active && <Reactions id={id} level={level} onTable={onTable} />}
+      {!s.lent && !s.steps && (active || from > 0) && <Upgrade key={id} id={id} level={level} lookup={lookup} from={from} />}
+      {active && <Reactions id={id} level={rank} onTable={onTable} />}
       {milestones.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-dusk-700 pt-3">
           {milestones.map(([at, what]) => (
@@ -236,7 +248,7 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
       {level > 0 && active && placeOfSkill(id).path && <OnKey c={c} id={id} onOff={onOff} onAsk={onAsk} />}
       {block ? <Missing c={c} id={id} block={block} onPick={onPick} /> : (
         // Not disabled while it is busy: it would lose the focus, and the next point its place on the keyboard.
-        <div className="skill-raise"><Button variant="primary" aria-busy={busy || undefined} onClick={busy ? undefined : onLearn} className="w-full">{level ? `Raise to level ${level + 1}` : 'Learn'}</Button></div>
+        <div className="skill-raise"><Button variant="primary" aria-busy={busy || undefined} onClick={busy ? undefined : onLearn} className="w-full">{level ? `Raise to level ${level + 1}` : s.lent ? 'Borrow for ' + LOAN_PRICE + ' points' : s.way ? 'Choose this way' : 'Learn'}</Button></div>
       )}
     </div>
   );

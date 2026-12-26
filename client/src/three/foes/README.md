@@ -138,9 +138,7 @@ Two or three from `shared/src/patterns.js`; the same one twice makes it twice as
 - [ ] `foes-check.mjs` has no PROBLEM left, and every LOOK was looked at
 - [ ] Name in plain English, first word capital only; `npm test -w shared` is green
 
-## Taking the stand-ins away
-While floors are being built, missing bosses and lesser enemies are filled in with old bodies. When `foes-check.mjs all` lists no floor as open:
-1. Delete `standins.js` here and `shared/src/foes/old.js`.
-2. Remove the lines marked `STAND-IN` in `index.js` here and in `shared/src/foes.js`: `fetchFloor` then throws when a builder is missing, `loadFoe` is `loadFloor(ENEMIES[id].floorId)`, `minionsOf` returns the floor's own.
-3. `npm test -w shared`: without `standins.js` it accepts no open floor and no missing body.
-4. Delete the bodies in `../monsters/` that no `f<floor>.js` imports any more, and the looks in `keep.js` that nobody uses.
+## Upper floors
+The `sculpture` helper in `stage.js` wraps the same rig for the upper floors. Each builder uses local coordinates in hundredths of a unit. Shape rotations use degrees. Hinge poses take the same vectors as `kit.js`, in world units and radians. `p.pair` draws mirrored details and `p.circle` supplies sine, cosine, angle and index for each point around a ring.
+
+Each floor loads as a unit. A missing export rejects the load before any builder from that floor becomes available. Run `npm test -w shared` to check ownership and attack sets, and `npm test -w client` to build the upper floors and exercise animation and rendering budgets in Node.

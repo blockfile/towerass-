@@ -32,7 +32,7 @@ function Brief({ id }) {
       <SkillTile key={id} id={id} eager className="is-new w-26 xl:w-30" />
       <div className="min-w-0 flex-1">
         <strong className="block font-display text-2xl leading-none font-medium">{SKILLS[id].name}</strong>
-        <p className="mt-1 text-sm text-dusk-300">{skillCost(id)}{opens > 1 && `, from level ${opens}`}</p>
+        <p className="mt-1 text-sm text-dusk-300">{skillCost(id)}{opens > 1 && `, from job level ${opens}`}</p>
         <p className="mt-1 leading-snug">{skillWords(id)}</p>
         {element && (
           <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">

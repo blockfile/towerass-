@@ -3,7 +3,7 @@
  * gear enhanced with sense, skill points spent on one path. Usage: node scripts/career.mjs [class:path ...]
  * `node scripts/career.mjs levels` compares the level a find needs with the lowest a hero can have when they find it.
  */
-import { CLASSES, CLASS_IDS, DIFFICULTIES, FLOORS, Rng, SAFE_ENHANCE, SLOT_IDS, enhanceCost, enhanceOdds, enhanceResult, gainExp, heroStats, levelNeeded, newSkills, newSlots, powerOf, recommendedPower, rollItem, salvageYield, sellValue, spendPoints } from '@ascension/shared';
+import { FIRST_JOB, PATH_STATS, SKILLS, SUPERIOR, canPromote, gainJobExp, jobReward, spendStats, statPoints, CLASSES, CLASS_IDS, DIFFICULTIES, FLOORS, Rng, SAFE_ENHANCE, SLOT_IDS, enhanceCost, enhanceOdds, enhanceResult, gainExp, heroStats, levelNeeded, newSkills, newSlots, powerOf, recommendedPower, rollItem, salvageYield, sellValue, spendPoints } from '@ascension/shared';
 import { rollRewards } from '../src/game/loot.js';
 
 /** 'mage:rime' or just 'mage', which means the first path. */
@@ -30,13 +30,15 @@ export function career(build, seed, extra = 0.35) {
   const luck = new Rng(seed * 104729 + 7);
   const { weapon } = CLASSES[classId];
   const progress = {};
-  let hero = { level: 1, exp: 0 };
+  let hero = { level: 1, exp: 0, job: null, jobLevel: 1, jobExp: 0 };
+  const job = Object.values(SUPERIOR).find((j) => j.path === path);
+  const [primary, secondary] = PATH_STATS[path];
   let kit = { skills: newSkills(classId), slots: newSlots(classId) };
   let gold = 60;
   const bag = { ember: 2, resin: 0, core: 0 };
   const worn = { weapon: rollItem(rng, { templateId: `en.${weapon}`, rarity: 'common', level: 1 }) };
   const spares = [];
-  const statsOf = (items) => heroStats({ classId, level: hero.level, items: Object.values(items), skills: kit.skills });
+  const statsOf = (items) => heroStats({ ...hero, classId, items: Object.values(items), skills: kit.skills });
   const powerWith = (item) => powerOf(statsOf({ ...worn, [item.slot]: item }));
   /** A piece as it will be once it has been worked on a little, in the place of `old`. For a broken one there is more to spend. */
   const soon = (item, old) => {
@@ -49,12 +51,21 @@ export function career(build, seed, extra = 0.35) {
   };
   const log = [];
   for (let floor = 1; floor <= 100; floor++) {
-    // Fresh slots every time, so that the sixth key holds the best skill of the other path.
-    kit = spendPoints({ classId, level: hero.level, progress, skills: kit.skills }, path);
-    log[floor] = { classId, level: hero.level, ...kit, stats: statsOf(worn), gear: Object.values(worn), enhance: Math.round(Object.values(worn).reduce((s, i) => s + i.enhance, 0) / SLOT_IDS.length), gold };
+    if (!hero.job && canPromote(hero)) {
+      hero.job = job.id;
+      Object.assign(hero, gainJobExp({ ...hero, jobLevel: FIRST_JOB + 1 }, 0));
+      kit.skills = { ...kit.skills, [job.craft]: 1 };
+    }
+    hero.attrs = spendStats(statPoints(hero.level), [[primary, 2], [secondary, 1]]);
+    kit = spendPoints({ classId, ...hero, progress, skills: kit.skills }, path);
+    if (hero.job) {
+      const order = [SKILLS[job.chain].of, job.answer.skill, job.craft, job.master, ...kit.slots];
+      kit.slots = [...new Set(order)].filter((id) => kit.skills[id] && id !== CLASSES[classId].basic).slice(0, 6);
+    }
+    log[floor] = { classId, ...hero, ...kit, stats: statsOf(worn), gear: Object.values(worn), enhance: Math.round(Object.values(worn).reduce((s, i) => s + i.enhance, 0) / SLOT_IDS.length), gold };
     for (let run = 0; run < (rng.chance(extra) ? 2 : 1); run++) {
       const r = rollRewards({ hero: { classId, level: hero.level }, floorId: floor, difficultyId: 'normal', won: true, progress: 1, performance: { score: 1.05 }, firstClear: run === 0, seed: rng.int(0, 2 ** 31) });
-      hero = gainExp(hero, r.exp);
+      hero = { ...hero, ...gainJobExp(hero, jobReward(r.exp, floor, true).jobExp), ...gainExp(hero, r.exp) };
       gold += r.gold;
       for (const [k, n] of Object.entries(r.materials)) bag[k] += n;
       for (const item of r.items) {

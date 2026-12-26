@@ -1,4 +1,5 @@
 import { SIDES, box, creature, cyl, eyes, grade, hop, inStep, lit, part, pose, shade, slab, spray, swing, taper, torus, turned } from './kit.js';
+import { sculpture } from './stage.js';
 
 const WOOD = '#8a2f35';
 const BRASS = '#e2b458';
@@ -68,3 +69,33 @@ export const stamper = creature((rig) => {
     spray(rig, Array.from({ length: 11 }, (_, i) => part(taper(0.05, 0.17, 0.2 + (i % 3) * 0.12, 0.05, 0.17), i % 2 ? '#a3242e' : '#d33a3e', { p: [Math.sin(i * 0.571) * (1.5 + (i % 3) * 0.2), 0, Math.cos(i * 0.571) * (1.35 + (i % 2) * 0.2)], r: [Math.cos(i * 0.571) * 0.8, 0, -Math.sin(i * 0.571) * 0.8] })), { at: [0, 0.12, 0], to: [0, 0.15, 0], heavy: true }),
   ];
 }, { light: 1.8, rough: 0.55, metal: 0.12, height: 3, size: 1.25 });
+
+/** One complaint with a very sharp point and a letter sealed with teeth. */
+export const inkQuill = sculpture({ gait: 'soar', size: 1.04, glow: 'sky', fall: 'front' }, (p) => {
+  p.rod('gold', 0, -62, 35, 0, 35, -17, 1, 7);
+  p.hinge(0, -6, 4, 'jab', () => {
+    p.pair((s) => {
+      p.oval('ivory', s * 14, 34, -20, 15, 56, 9, -31, 0, s * -9);
+    });
+    p.gem('blue', 0, 58, -29, 11, 49, 14, -22);
+  });
+  p.oval('navy', 0, -17, 12, 26, 25, 23);
+  p.eyes(10, -10, 33, 7, 'angry');
+});
+
+export const deadLetter = sculpture({ gait: 'crawl', size: 0.96, glow: 'red', legs: 'bark' }, (p) => {
+  p.box('straw', 0, 8, 0, 125, 32, 80);
+  p.pair((s) => {
+    p.rod('wine', s * 59, 25, -38, 0, 25, 29, 4);
+  });
+  p.hinge(0, 23, -35, 'lid', () => {
+    p.pose({ draw: [-0.91], loose: [0.12] });
+    p.box('ivory', 0, 3, 35, 128, 12, 80);
+    p.box('red', 0, 13, 19, 29, 4, 35);
+    p.drum('wine', 0, 14, 42, 19, 19, 8);
+    p.eyes(20, 8, 76, 9, 'slit');
+    p.pair((s) => {
+      p.rod('ivory', s * 42, 0, 67, s * 42, -23, 66, 9, 0);
+    });
+  });
+});

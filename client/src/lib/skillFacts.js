@@ -6,8 +6,8 @@ const secs = (n) => `${Math.round(n * 10) / 10} s`;
 const metres = (n) => `${Math.round(n * 100) / 100} m`;
 
 /** Everything about a skill at `level` that can be put as a number: { name: words }, damage first. */
-function facts(id, level) {
-  const s = skillAt(id, level);
+function facts(id, level, lookup) {
+  const s = lookup(id, level);
   const out = {};
   const put = (name, value, words) => value && !(name in out) && (out[name] = words(value));
   put(s.kind === 'field' ? 'Damage per second' : s.n > 1 ? 'Damage each' : 'Damage', s.power, pct);
@@ -40,8 +40,8 @@ function facts(id, level) {
 }
 
 /** What differs between these levels of a skill: [{ name, at: [words for each level] }]. What not every level has is left to gains(). */
-export function compare(id, levels) {
-  const all = levels.map((l) => facts(id, l));
+export function compare(id, levels, lookup = skillAt) {
+  const all = levels.map((l) => facts(id, l, lookup));
   return Object.keys(all[0]).map((name) => ({ name, at: all.map((f) => f[name]) })).filter(({ at }) => at.every(Boolean) && at.some((x) => x !== at[0]));
 }
 /** What the levels after `from` up to `to` add in words. */

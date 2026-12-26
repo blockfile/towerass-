@@ -1,10 +1,12 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { DODGE, PARRY, STATUSES, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { BOUND, DODGE, PARRY, STATUSES, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR, statusColor } from '../components/icons.jsx';
 import { Bar, Button, Dialog } from '../components/ui.jsx';
 import { FOE_SIGNS } from './signs.js';
 import { cx } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
+import { boundArt } from '../art/bound.js';
+import Route from './Route.jsx';
 import { net } from '../net/socket.js';
 import { ARC } from './keys.js';
 import { setSound, soundOn, unlockSound } from './sound.js';
@@ -36,6 +38,10 @@ function Action({ game, what, left, name, hint, count, short, lit, color, face, 
   const glint = useRef();
   const was = useRef({ rest: 0, share: 0, down: false });
   const hold = what === 'attack';
+  const bindKey = ({ attack: 'blow', dodge: 'space', parry: 'parry', health: 'draught', mana: 'draught' })[what];
+  const binding = game.me?.bound[bindKey];
+  if (binding) name += ' · ' + BOUND[binding.id].name;
+  const icon = boundArt[binding?.id];
   useEffect(() => {
     const tick = (now) => {
       const el = ref.current;
@@ -57,8 +63,12 @@ function Action({ game, what, left, name, hint, count, short, lit, color, face, 
   });
   const inner = (
     <>
-      <span className="slab" style={color && { '--tint': color }}>{face}</span>
-      {children}
+      <span className="slab" style={{ '--tint': color, '--edge': binding ? binding.level === 2 ? '#ffc554' : '#d49cfc' : undefined }}>
+        {icon ? <img className="slab-fill" src={icon} alt="" draggable="false" /> : face}
+      </span>
+      {(!icon || !['health', 'mana'].includes(what)) && children}
+      {icon && bindKey === 'draught' && <span className={cx('absolute left-1 top-1 rounded px-1 text-xs font-bold text-white', what === 'health' ? 'bg-red-800' : 'bg-blue-800')}>{what === 'health' ? 'HP' : 'MP'}</span>}
+      {bindKey === 'blow' && binding?.id === 'thirdStroke' && <span className="absolute top-0 text-xs text-gold">{'●'.repeat(game.me.strokes ?? 0)}{'○'.repeat(2 - (game.me.strokes ?? 0))}</span>}
       <span className="shade" ref={shade} />
       <span className="glint" ref={glint} />
       <span className="left" ref={text} />
@@ -78,10 +88,11 @@ function Action({ game, what, left, name, hint, count, short, lit, color, face, 
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     unlockSound();
+    if (what === 'dodge') game.input?.hold(what, true);
     if (hold) game.input?.hold(what, true);
     else game.input?.tap(what, e.timeStamp);
   };
-  const up = () => hold && game.input?.hold(what, false);
+  const up = () => (hold || what === 'dodge') && game.input?.hold(what, false);
   return <button type="button" ref={ref} className={cls} style={style} aria-label={lit ? `${name} Strong now: ${STATUSES[lit].name}.` : name} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>{inner}</button>;
 }
 
@@ -103,16 +114,18 @@ function actions(game, me, lit, touch) {
   const { order } = game.input;
   const skills = [];
   me.skills.slice(1).forEach((id, i) => {
+    if (!id) return;
+    const free = m.freeCasts[id]?.until > net.now() && m.freeCasts[id];
     const key = order[i];
     const level = me.levels[id] ?? 1;
     const s = skillAt(id, level);
-    const left = (now) => [(m.ready[id] ?? 0) - now, m.waits[id] || s.cd || s.dur];
-    skills[key] = <Action key={id} game={game} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={me.mana < s.mana} lit={lit[id]} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
+    const left = (now) => [free && free.kind !== 'paid' ? 0 : (m.ready[id] ?? 0) - now, m.waits[id] || s.cd || s.dur];
+    skills[key] = <Action key={id} game={game} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={!free && me.mana < s.mana} lit={lit[id]} foot={free && <span className="absolute -top-5 rounded bg-[#1a1031] px-2 text-xs font-bold text-gold">{free.name}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
   });
   // A keyboard shows the keys that are still free; under a thumb they would only be in the way.
-  if (!touch) for (const key of order.slice(me.skills.length - 1)) skills[key] = <div key={key} className="skill is-empty"><span className="slab" /><span className="hint">{KEYS[key]}</span></div>;
+  if (!touch) for (const key of order.filter((key) => !skills[key])) skills[key] = <div key={key} className="skill is-empty"><span className="slab" /><span className="hint">{KEYS[key]}</span></div>;
   const potions = [['health', me.health, 'Z', 'Health draught'], ['mana', me.manaPotions, 'X', 'Mana draught']].map(([id, n, key, name]) => (
-    <Action key={id} game={game} what={id} name={name} hint={touch ? null : key} count={n} left={(now) => [n ? m.potionAt - now : 0, 6]} place={at(THUMB[id])}>
+    <Action key={id} game={game} what={id} name={name} hint={touch ? null : key} count={n} left={(now) => [n ? m.potionAt - now : 0, m.bound.draught?.gap ?? 6]} place={at(THUMB[id])}>
       <Flask id={id} art={game.painted} eager className="flask" />
     </Action>
   ));
@@ -121,7 +134,7 @@ function actions(game, me, lit, touch) {
     <Action game={game} what="parry" name="Parry" hint={touch ? null : 'Right'} left={(now) => [m.lockUntil - now, PARRY.recover]} color={SKILL_COLOR.parry} face={picture('parry')} place={at(THUMB.parry)} />
   );
   const dodge = (
-    <Action game={game} what="dodge" name="Dodge" hint={touch ? null : 'Space'} left={(now) => [m.charges ? 0 : m.chargeAt - now, DODGE.recharge]} color={SKILL_COLOR.dodge} face={picture('dodge')} place={at(THUMB.dodge)} foot={touch && <Pips me={me} />} />
+    <Action game={game} what="dodge" name="Dodge" hint={touch ? null : 'Space'} left={(now) => [m.charges ? 0 : m.chargeAt - now, DODGE.recharge * (1 - 0.002 * (m.stats.attrs?.agi ?? 0))]} color={SKILL_COLOR.dodge} face={picture('dodge')} place={at(THUMB.dodge)} foot={touch && <Pips me={me} />} />
   );
   return { skills, potions, attack, parry, dodge };
 }
@@ -312,6 +325,12 @@ export default function Hud({ game, leave }) {
         <Songs songs={s.songs} compact={touch} className="grid gap-1.5" />
       </div>
       <Signs />
+      <Route game={game} />
+      {game.me && (!game.path || game.stage === 'wave') && (
+        <div className={cx('absolute max-w-[42vw] text-xs font-bold text-gold [text-shadow:0_1px_3px_black]', s.boss ? 'right-3 top-44 text-right' : touch ? 'left-3 top-36' : 'top-3 left-1/2 -translate-x-1/2 text-center')}>
+          {Object.entries(game.me.bound).map(([key, b]) => <div key={key}>{key === 'space' && !touch ? 'Space' : ({ space: 'Dodge', parry: 'Parry', blow: 'Attack', draught: 'Potion', help: 'Revive' })[key]} · {BOUND[b.id].name}</div>)}
+        </div>
+      )}
 
       {touch && <div className="pad pointer-events-auto absolute inset-0 z-0"><Stick game={game} /></div>}
 
@@ -324,7 +343,7 @@ export default function Hud({ game, leave }) {
       {s.reviving && !me.down && (
         <div className="fight-call text-xl font-bold [text-shadow:0_1px_4px_#1b1430]">
           {touch ? (
-            <button type="button" className="slab slab-btn pointer-events-auto min-h-12 px-6" onPointerDown={() => game.input?.hold('revive', true)} onPointerUp={() => game.input?.hold('revive', false)} onPointerCancel={() => game.input?.hold('revive', false)}>Hold to revive {s.reviving}</button>
+            <button type="button" className="slab slab-btn pointer-events-auto flex min-h-12 items-center gap-2 px-6" onPointerDown={() => game.input?.hold('revive', true)} onPointerUp={() => game.input?.hold('revive', false)} onPointerCancel={() => game.input?.hold('revive', false)}>{game.me.bound.help && <img className="size-8" src={boundArt.longArm} alt="" />}Hold to revive {s.reviving}</button>
           ) : `Hold E to revive ${s.reviving}`}
         </div>
       )}
@@ -332,7 +351,7 @@ export default function Hud({ game, leave }) {
         <p className="fight-call text-2xl font-bold [text-shadow:0_1px_4px_#1b1430]">You are down. An ally can revive you.</p>
       )}
 
-      {touch ? (
+      {game.path && game.stage !== 'wave' ? null : touch ? (
         <div className={cx('pad thumb absolute right-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-10 [&_button]:pointer-events-auto', idle && 'is-idle')}>
           {a.potions}
           {a.skills}

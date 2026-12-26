@@ -1,7 +1,7 @@
 /** Playable classes. Each has a free basic attack and two paths of seven skills, in the order they open. */
 export const MAX_LEVEL = 100;
-/** Hero level at which the skills of a path open, first to last. */
-export const PATH_LEVELS = [1, 3, 6, 10, 15, 22, 30];
+/** Job level at which the skills of a path open, first to last. */
+export const PATH_LEVELS = [1, 3, 6, 10, 15, 20, 25];
 
 export const CLASSES = {
   warrior: {

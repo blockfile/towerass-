@@ -42,7 +42,7 @@ function buildForged(g, type, gear, solid, glow) {
     if (made.rows) {
       g.userData.edge = outline(made.rows, 0.016);
       if (type === 'sword' ? bright : rank >= 1) lightbit(g, seam(made.spine, made.thick + 0.012), glow);
-    } else if (rank >= 1) lights(g, made.collars.map(([y, r]) => part(torus(r + 0.008, 0.01, 8), '#fff', { p: [0, y, 0], r: [Math.PI / 2, 0, 0] })), glow);
+    } else if (rank >= 1 && made.collars.length) lights(g, made.collars.map(([y, r]) => part(torus(r + 0.008, 0.01, 8), '#fff', { p: [0, y, 0], r: [Math.PI / 2, 0, 0] })), glow);
     g.userData.shine?.();
   };
   const here = forgedNow(gear.id);

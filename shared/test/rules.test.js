@@ -50,17 +50,17 @@ const buildersOf = (floorId) => {
   const file = new URL(`f${String(floorId).padStart(3, '0')}.js`, BODIES);
   return existsSync(file) ? [...readFileSync(file, 'utf8').matchAll(/^export (?:const|function) (\w+)/gm)].map((m) => m[1]) : [];
 };
-/** While stand-ins exist, floors may still be open. Without them all this holds for every floor. */
-const building = existsSync(new URL('standins.js', BODIES));
-const own = Object.values(G.ENEMIES).filter((e) => e.floorId);
+const own = Object.values(G.ENEMIES);
 const list = (all) => all.map((e) => `${e.id} (floor ${e.floorId})`).join(', ');
 /** Groups of enemies that share something they should not. */
 const doubles = (all, of) => [...Map.groupBy(all, of).values()].filter((g) => g.length > 1).map(list);
 
-test('floors without two lesser enemies of their own: none, once the stand-ins are gone', (t) => {
-  t.diagnostic(`${G.OPEN_FLOORS.length} open floors: ${G.OPEN_FLOORS.join(' ')}`);
-  if (!building) assert.deepEqual(G.OPEN_FLOORS, []);
-  for (const f of G.FLOORS) assert.ok(new Set(f.minions).size >= 2 && new Set(f.minions).size === f.minions.length, `floor ${f.id}`);
+test('every floor has its own boss and at least two distinct lesser enemies', () => {
+  assert.deepEqual(G.OPEN_FLOORS, []);
+  for (const f of G.FLOORS) {
+    assert.ok(new Set(f.minions).size >= 2 && new Set(f.minions).size === f.minions.length, `floor ${f.id}`);
+    for (const id of [f.boss, ...f.minions]) assert.equal(G.ENEMIES[id].floorId, f.id, id);
+  }
 });
 
 test('every enemy lives on one floor and shares neither its name nor its set of attacks', () => {
@@ -74,7 +74,7 @@ test('bodies stand in the file of the floor their enemy lives on', () => {
   for (const f of G.FLOORS) {
     const here = own.filter((e) => e.floorId === f.id);
     const built = buildersOf(f.id);
-    const bodiless = here.filter((e) => !built.includes(e.id) && !(building && e.rank === 'boss'));
+    const bodiless = here.filter((e) => !built.includes(e.id));
     assert.deepEqual(bodiless.map((e) => e.id), [], `floor ${f.id}: enemies without a body`);
     assert.deepEqual(built.filter((id) => !here.some((e) => e.id === id)), [], `floor ${f.id}: bodies without an enemy`);
   }
