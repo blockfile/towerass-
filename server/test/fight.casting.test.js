@@ -14,6 +14,11 @@ describe('what a hero can cast', () => {
     expect(me.mods).toEqual({ vsBroken: SKILLS.noQuarter.mods.vsBroken * 3, riposte: SKILLS.riposte.mods.riposte * 2 });
   });
 
+  it('counts the skills on the keys in their order and leaves empty keys out', () => {
+    const fight = start(hero(0, 'warrior', { skills: { shieldBash: 4, rend: 2, whirlwind: 1 }, slots: [null, 'rend', null, null, 'shieldBash'] }));
+    expect(fight.view('h0').me.skills).toEqual(['strike', 'rend', 'shieldBash']);
+  });
+
   it('keeps only learned active skills of the class in the slots, six at most', () => {
     const fight = start(hero(0, 'mage', { skills: { frostNova: 1, kindling: 1, icelance: 0 }, slots: ['frostNova', 'fireball', 'frostNova', 'kindling', 'icelance', 'starfall', 'mend', 'arcaneBolt', '__proto__', 'constructor'] }));
     expect(fight.view('h0').me.skills).toEqual(['arcaneBolt', 'frostNova', 'fireball']);

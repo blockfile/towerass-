@@ -54,9 +54,9 @@ New events (times in room time, `l` = skill level; existing ones keep their mean
 Waves: the three kinds of a floor all appear when there are three or more enemies; otherwise two different ones.
 
 ## Hero data: `server/src/models`, `services`, `routes`
-Character gets `skills` (Mixed) and `slots` ([String]). A hero without them (made before this change) counts as `newSkills(classId)`, `newSlots(classId)` with all points unspent; nothing else about them changes. Balance scripts and tests build heroes with `spendPoints`.
-- `POST /api/skills/learn { skillId, from }`: one level. `from` is the level the player saw; if it differs, 409. A newly learned skill goes into a free slot by itself.
-- `POST /api/skills/slots { slots }`: exactly what `cleanSlots` would keep, else 400.
+Character gets `skills` (Mixed) and `slots` ([String], in the order of the keys, null for a key left empty). A hero without them (made before this change) counts as `newSkills(classId)`, `newSlots(classId)` with all points unspent; nothing else about them changes. Balance scripts and tests build heroes with `spendPoints`.
+- `POST /api/skills/learn { skillId, from }`: one level. `from` is the level the player saw; if it differs, 409. A newly learned skill goes on the first free key, and the page asks at once whether another is wanted.
+- `POST /api/skills/slots { slots }`: exactly what `cleanKeys` would keep, else 400; 409 if one of the skills is not learned (any more), so that the page catches up. Any of the six keys may stay empty. A fight counts only the skills (`cleanSlots`); the page puts them on their keys with `keyOrder` from `client/src/fight/keys.js`.
 - `POST /api/skills/suggest { path }`: `spendPoints` for that path.
 - `POST /api/skills/reset { price }`: back to `newSkills`, for `resetCost(level)` Gold. `price` is what the player saw; if it differs, 409.
 All run in a transaction on the locked hero, answer with `{ me, outcome }` like the inventory routes, and count for the next fight, not a running one.

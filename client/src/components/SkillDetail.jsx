@@ -1,8 +1,9 @@
 import { Fragment, memo } from 'react';
 import { GUARDIAN_FLOORS, MAX_LEVEL, SKILLS, isActive, placeOfSkill, skillAt, skillMilestones, skillText } from '@ascension/shared';
-import { SLOT_KEYS, cx } from '../lib/format.js';
+import { cx } from '../lib/format.js';
 import HeroView from '../three/HeroView.jsx';
 import { Glyph, SKILL_COLOR } from './icons.jsx';
+import { useSpots } from './keys.js';
 import { SkillTile, standing } from './SkillTree.jsx';
 import { Button } from './ui.jsx';
 
@@ -74,19 +75,21 @@ function Missing({ c, id, block, onPick }) {
 
 function OnKey({ c, id, onOff, onAsk }) {
   const at = c.slots.indexOf(id);
-  const link = 'min-h-8 font-bold underline underline-offset-4';
-  if (at >= 0) return <p className="text-bone-dim">On key {SLOT_KEYS[at]}. <button type="button" className={cx(link, 'text-bone')} onClick={onOff}>Take it off</button></p>;
+  const s = useSpots();
+  const link = 'min-h-8 font-bold underline underline-offset-4 pointer-coarse:min-h-11';
+  if (at < 0) return <p className="text-bone-dim">On no {s.one}, so you cannot use it in a fight. <button type="button" className={cx(link, 'text-ember')} onClick={onAsk}>Choose a {s.one}</button></p>;
   return (
-    <p className="text-bone-dim">
-      Not on a key, so you cannot use it in a fight.{' '}
-      {onAsk ? <button type="button" className={cx(link, 'text-ember')} onClick={onAsk}>Choose a key</button> : <span className="pointer-coarse:hidden">Choose one below, drag it there, or press the key.</span>}
+    <p className="flex flex-wrap items-baseline gap-x-4 text-bone-dim">
+      On {s.at(at)}.
+      <button type="button" className={cx(link, 'text-bone')} onClick={onAsk}>Change the {s.one}</button>
+      <button type="button" className={cx(link, 'text-bone')} onClick={onOff}>Take it off</button>
     </p>
   );
 }
 
 /**
  * What a skill does, what the next level brings and what can be done with it. SkillHead stands above it.
- *   onAsk   given where the keys are out of sight: leads to them
+ *   onAsk   lets the player choose its key, onOff takes it off
  */
 export default function SkillDetail({ c, id, busy, onLearn, onPick, onOff, onAsk }) {
   const { level, block } = standing(c, id);

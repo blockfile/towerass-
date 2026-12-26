@@ -248,6 +248,21 @@ describe('skills', () => {
     expect((await learn(agent, 'whirlwind', 1).expect(200)).body.me.character.slots).toEqual(['rend']);
   });
 
+  it('suggests the first empty key for a new skill, wherever it is', async () => {
+    const { agent, id } = await player();
+    await boost(id, { level: 7 });
+    await put(agent, [null, null, null, 'shieldBash']).expect(200);
+    const first = (await learn(agent, 'whirlwind', 0).expect(200)).body;
+    expect(first.outcome.slotted).toBe(true);
+    expect(first.me.character.slots).toEqual(['whirlwind', null, null, 'shieldBash']);
+    expect((await learn(agent, 'rend', 0).expect(200)).body.me.character.slots).toEqual(['whirlwind', 'rend', null, 'shieldBash']);
+    // Only a skill that is new looks for a key.
+    await put(agent, [null, 'rend', null, 'shieldBash']).expect(200);
+    const raised = (await learn(agent, 'whirlwind', 1).expect(200)).body;
+    expect(raised.outcome.slotted).toBe(false);
+    expect(raised.me.character.slots).toEqual([null, 'rend', null, 'shieldBash']);
+  });
+
   it('leaves a seventh skill without a key', async () => {
     const { agent, id } = await player();
     const slots = ['shieldBash', 'ironResolve', 'oathguard', 'whirlwind', 'rend', 'executioner'];
@@ -295,12 +310,24 @@ describe('skills', () => {
   it('puts only learned active skills in slots', async () => {
     const { agent, id } = await player();
     await boost(id, { level: 20, skills: { strike: 1, shieldBash: 3, ironResolve: 2, thickSkin: 1, whirlwind: 1 } });
-    for (const slots of [['rend'], ['strike'], ['thickSkin'], ['fireball'], ['nope'], ['toString'], ['whirlwind', 'whirlwind'], ['shieldBash', null], Array(7).fill('shieldBash'), 'shieldBash', null, undefined]) {
+    for (const slots of [['strike'], ['thickSkin'], ['fireball'], ['nope'], ['toString'], ['whirlwind', 'whirlwind'], ['shieldBash', null, 'whirlwind', 'shieldBash'], ['shieldBash', ''], [null, null, null, null, null, null, 'shieldBash'], Array(7).fill('shieldBash'), 'shieldBash', null, undefined]) {
       await put(agent, slots).expect(400);
     }
+    // Not learned, or no longer: the page is out of date and has to catch up.
+    expect((await put(agent, ['shieldBash', 'rend']).expect(409)).body.error.code).toBe('changed');
     expect((await agent.get('/api/me')).body.character.slots).toEqual(['shieldBash']);
     expect((await put(agent, ['whirlwind', 'ironResolve', 'shieldBash']).expect(200)).body.me.character.slots).toEqual(['whirlwind', 'ironResolve', 'shieldBash']);
     expect((await put(agent, []).expect(200)).body.me.character.slots).toEqual([]);
+  });
+
+  it('puts a skill on any of the six keys and leaves the others empty', async () => {
+    const { agent, id } = await player();
+    await boost(id, { level: 20, skills: { strike: 1, shieldBash: 3, whirlwind: 1 } });
+    expect((await put(agent, [null, null, null, null, null, 'shieldBash']).expect(200)).body.me.character.slots).toEqual([null, null, null, null, null, 'shieldBash']);
+    expect((await agent.get('/api/me')).body.character.slots).toEqual([null, null, null, null, null, 'shieldBash']);
+    expect((await put(agent, [null, 'whirlwind', null, 'shieldBash', null, null]).expect(200)).body.me.character.slots).toEqual([null, 'whirlwind', null, 'shieldBash']);
+    expect((await Character.findById(id)).toObject().slots).toEqual([null, 'whirlwind', null, 'shieldBash']);
+    expect((await put(agent, [null, null]).expect(200)).body.me.character.slots).toEqual([]);
   });
 
   it('spends the points of someone who does not want to choose', async () => {

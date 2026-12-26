@@ -28,7 +28,7 @@ function skillView(s = {}) {
  */
 export function buildOf({ classId, level, progress, skills, slots }) {
   const known = Object.entries(skills ?? newSkills(classId)).filter(([id]) => placeOfSkill(id)?.classId === classId);
-  return { classId, level, progress: progress ?? {}, skills: Object.fromEntries(known), slots: (slots ?? newSlots(classId)).filter((id) => placeOfSkill(id)?.classId === classId) };
+  return { classId, level, progress: progress ?? {}, skills: Object.fromEntries(known), slots: (slots ?? newSlots(classId)).filter((id) => id === null || placeOfSkill(id)?.classId === classId) };
 }
 
 export async function characterView(character, session = null) {

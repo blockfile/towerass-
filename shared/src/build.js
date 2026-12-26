@@ -1,7 +1,7 @@
 /**
  * What a hero has learned. Stored on the hero as
  *   skills { [skillId]: level }   the basic attack and the starter skill are always there
- *   slots  up to SKILL_SLOTS learned active skills, in the order of their keys
+ *   slots  up to SKILL_SLOTS learned active skills, in the order of their keys, and null for a key left empty
  */
 import { CLASSES, MAX_LEVEL, PATH_LEVELS } from './classes.js';
 import { SKILLS, skillAt } from './skills.js';
@@ -53,6 +53,20 @@ export function cleanSlots(classId, skills, slots) {
   return [...new Set(slots)].filter((id) => place[id]?.classId === classId && id !== basic && isActive(id) && skills[id] > 0).slice(0, SKILL_SLOTS);
 }
 
+/** The same with every skill on its own key: null where one is empty, nothing after the last skill. */
+export function cleanKeys(classId, skills, slots) {
+  const good = cleanSlots(classId, skills, slots);
+  const keys = slots.slice(0, SKILL_SLOTS).map((id, i) => (good.includes(id) && slots.indexOf(id) === i ? id : null));
+  while (keys.length && !keys.at(-1)) keys.pop();
+  return keys;
+}
+/** `slots` with skill `id` on the first free key, or as they are when all are taken. */
+export function onFreeKey(slots, id) {
+  const free = slots.findIndex((x) => !x);
+  if (free >= 0) return slots.with(free, id);
+  return slots.length < SKILL_SLOTS ? [...slots, id] : slots;
+}
+
 /** Everything passive skills add up to: { [mod]: amount }. */
 export function modsOf(skills) {
   const out = {};
@@ -92,11 +106,12 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
   }
   const known = classSkills(classId).filter((id) => next[id] && isActive(id) && place[id].path !== null)
     .sort((a, b) => (place[b].path === path) - (place[a].path === path) || next[b] - next[a] || place[b].step - place[a].step);
-  const keys = cleanSlots(classId, next, slots);
+  let keys = cleanKeys(classId, next, slots);
   for (const id of known) {
     if (keys.includes(id)) continue;
-    const other = keys.findLastIndex((x) => place[x].path !== path);
-    if (keys.length < SKILL_SLOTS) keys.push(id);
+    const filled = onFreeKey(keys, id);
+    const other = keys.findLastIndex((x) => x && place[x].path !== path);
+    if (filled !== keys) keys = filled;
     else if (!skills[id] && place[id].path === path && other >= 0) keys[other] = id;
   }
   return { skills: next, slots: keys };

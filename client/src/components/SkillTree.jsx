@@ -1,6 +1,7 @@
 import { CLASSES, PATH_LEVELS, SKILLS, isActive, learnBlock, mainPath, placeOfSkill } from '@ascension/shared';
-import { cx } from '../lib/format.js';
+import { SLOT_KEYS, cx } from '../lib/format.js';
 import { Glyph, SKILL_COLOR, SkillIcon } from './icons.jsx';
+import { hasKey, useSpots } from './keys.js';
 import './skills.css';
 
 /** How a skill stands for hero `c`: its level, why it cannot go up now (or null), and how its tile looks. */
@@ -30,7 +31,15 @@ const Plus = () => (
 
 /** Where this skill stands in the fewest words. */
 function Status({ c, id, level, block }) {
-  if (level) return <span className={block === 'max' ? 'text-gold' : 'text-bone-dim'}>{level} of {SKILLS[id].max}{isActive(id) && placeOfSkill(id).path && !c.slots.includes(id) && ', no key'}</span>;
+  const s = useSpots();
+  const at = c.slots.indexOf(id);
+  if (level) {
+    return (
+      <span className={block === 'max' ? 'text-gold' : 'text-bone-dim'}>
+        {level} of {SKILLS[id].max}{hasKey(id) && (at < 0 ? <>, <strong className="text-bone">no {s.one}</strong></> : <span className="sr-only">, on {s.at(at)}</span>)}
+      </span>
+    );
+  }
   if (!block) return <span className="font-bold text-ember">Learn now</span>;
   const { opens, needs } = placeOfSkill(id);
   if (block === 'level') return <span className="text-dusk-300">From level {opens}</span>;
@@ -48,8 +57,9 @@ const Mark = ({ id, look, raised, open }) => (
 
 function Node({ c, id, selected, raised, onPick, grab }) {
   const { level, block, look } = standing(c, id);
+  const cap = level && hasKey(id) ? SLOT_KEYS[c.slots.indexOf(id)] ?? '' : null;
   return (
-    <button type="button" aria-pressed={selected} onClick={() => onPick(id)} onPointerDown={level && isActive(id) && placeOfSkill(id).path ? grab(id) : undefined} className={cx('skill-node', !isActive(id) && 'is-passive')}>
+    <button type="button" aria-pressed={selected} onClick={() => onPick(id)} onPointerDown={cap === null ? undefined : grab(id)} style={cap ? { '--cap': `'${cap}'` } : undefined} className={cx('skill-node', !isActive(id) && 'is-passive', cap && 'has-key', cap === '' && 'is-keyless')}>
       <Mark id={id} look={look} raised={raised} open={!block} />
       <span className="skill-words min-w-0 text-sm leading-tight lg:text-lg lg:leading-tight">
         <span className="skill-name block font-bold">{SKILLS[id].name}</span>

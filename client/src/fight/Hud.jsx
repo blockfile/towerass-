@@ -6,6 +6,7 @@ import { FOE_SIGNS } from './signs.js';
 import { cx } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { net } from '../net/socket.js';
+import { ARC } from './keys.js';
 import { setSound, soundOn, unlockSound } from './sound.js';
 import { useFight } from './store.js';
 import { AtFeet, Statuses } from './Worn.jsx';
@@ -87,7 +88,7 @@ function Action({ game, what, left, name, hint, count, short, color, face, place
  */
 const THUMB = {
   attack: [42, 42, 84], dodge: [126, 38, 70], parry: [38, 126, 70],
-  skills: [[108, 108, 54], [207, 38, 54], [194, 101, 54], [158, 157, 54], [102, 194, 54], [39, 202, 54]],
+  skills: ARC,
   health: [30, 257, 46], mana: [84, 252, 46],
 };
 
@@ -96,14 +97,17 @@ function actions(game, me, touch) {
   const m = game.me;
   const at = (place) => (touch ? place : undefined);
   const picture = (id) => <Drawing id={id} art={game.painted} eager className="slab-fill" />;
-  const skills = me.skills.slice(1).map((id, i) => {
+  const { order } = game.input;
+  const skills = [];
+  me.skills.slice(1).forEach((id, i) => {
+    const key = order[i];
     const level = me.levels[id] ?? 1;
     const s = skillAt(id, level);
     const left = (now) => [(m.ready[id] ?? 0) - now, m.waits[id] || s.cd || s.dur];
-    return <Action key={id} game={game} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[i]} left={left} short={me.mana < s.mana} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[i])} />;
+    skills[key] = <Action key={id} game={game} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={me.mana < s.mana} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
   });
   // A keyboard shows the keys that are still free; under a thumb they would only be in the way.
-  if (!touch) for (const key of KEYS.slice(skills.length)) skills.push(<div key={key} className="skill is-empty"><span className="slab" /><span className="hint">{key}</span></div>);
+  if (!touch) for (const key of order.slice(me.skills.length - 1)) skills[key] = <div key={key} className="skill is-empty"><span className="slab" /><span className="hint">{KEYS[key]}</span></div>;
   const potions = [['health', me.health, 'Z', 'Health draught'], ['mana', me.manaPotions, 'X', 'Mana draught']].map(([id, n, key, name]) => (
     <Action key={id} game={game} what={id} name={name} hint={touch ? null : key} count={n} left={(now) => [n ? m.potionAt - now : 0, 6]} place={at(THUMB[id])}>
       <Flask id={id} art={game.painted} eager className="flask" />
