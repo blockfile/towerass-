@@ -27,7 +27,7 @@
  *   deny    { id, what, why?, ready?, charges?, chargeAt? }   why: locked|busy|cooldown|mana|alone (nobody to help)
  */
 import {
-  BREAK, CLASSES, ENEMIES, Rng, STATUS_ORDER, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, yawTo,
+  BREAK, CLASSES, ENEMIES, Rng, SCORE, STATUS_ORDER, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, yawTo,
 } from '@ascension/shared';
 import { enemies } from './enemies.js';
 import { heroes } from './heroes.js';
@@ -266,7 +266,7 @@ export class Fight {
     };
   }
 
-  /** 0.85 to 1.3 from how few blows landed, how quick the answers were and how many blows were answered at all. */
+  /** SCORE.worst to SCORE.best from how few blows landed, how quick the answers were and how many blows were answered at all. */
   performance(h, reactionMs) {
     const k = h.skill;
     const allowed = 4 + this.now / 25;
@@ -274,7 +274,7 @@ export class Fight {
     const quick = reactionMs === null ? 0.3 : Math.min(1, Math.max(0, (480 - reactionMs) / 260));
     const answers = k.dodges + k.parries;
     const share = answers ? answers / (answers + k.hits) : clean;
-    const score = r2(0.85 + 0.45 * (0.5 * clean + 0.25 * quick + 0.25 * share));
+    const score = r2(SCORE.worst + (SCORE.best - SCORE.worst) * (0.5 * clean + 0.25 * quick + 0.25 * share));
     return { score, grade: score >= 1.2 ? 'S' : score >= 1.1 ? 'A' : score >= 0.98 ? 'B' : 'C' };
   }
 

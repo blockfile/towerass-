@@ -16,30 +16,36 @@
 
 /* ---- the choice of difficulty: rows where it is narrow, five windows of the Tower where they fit ---- */
 .fd-ways { display: grid; gap: 0.375rem; }
-.fd-way { display: grid; grid-template-columns: 1.125rem 1fr auto; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0 0.875rem; }
+.fd-way { display: grid; grid-template: 'glass name terms' auto 'glass level terms' auto / 1.125rem 1fr auto; align-content: center; align-items: center; gap: 0 0.75rem; min-height: 3.25rem; padding: 0 0.875rem; }
 .fd-way:has(:checked) { --line: 2.5px; --edge: var(--color-ember); --face: var(--color-dusk-700); }
-.fd-way:has(:disabled) { cursor: not-allowed; color: var(--color-dusk-300); }
+.fd-way.is-locked:not(:has(:checked)) { color: var(--color-dusk-300); }
 .fd-way:has(:focus-visible) { --line: 3px; --edge: var(--color-bone); }
 /* Lit once cleared, an ember where it can be, shut where it is locked. */
-.fd-glass { display: grid; place-items: center; height: 1.625rem; padding-top: 0.25rem; background: var(--color-dusk-950); clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
+.fd-glass { grid-area: glass; display: grid; place-items: center; height: 1.625rem; padding-top: 0.25rem; background: var(--color-dusk-950); clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
 .fd-glass svg { width: 0.75rem; height: 0.75rem; }
 .fd-glass i { width: 0.5rem; height: 0.5rem; rotate: 45deg; background: var(--color-ember); }
 .fd-way.is-cleared .fd-glass { background: radial-gradient(60% 90% at 50% 62%, color-mix(in oklab, var(--light), #fff 45%), var(--light) 60%, color-mix(in oklab, var(--light) 72%, var(--color-dusk-700))); color: var(--color-dusk-950); }
 .fd-way.is-cleared svg path + path { display: none; }
-.fd-way.is-locked .fd-glass { background: var(--color-dusk-700); color: var(--color-dusk-300); }
+.fd-way.is-locked:not(:has(:checked)) .fd-glass { background: var(--color-dusk-700); color: var(--color-dusk-300); }
+
+.fd-way-name { grid-area: name; line-height: 1.2; }
+.fd-way-level { grid-area: level; font-size: 0.875rem; line-height: 1.2; white-space: nowrap; color: var(--color-bone-dim); }
+.fd-way.is-locked .fd-way-level { color: inherit; }
+.fd-way .fd-way-level.is-short { color: #ff9aa9; }
+.fd-way-terms { grid-area: terms; text-align: right; text-wrap: balance; }
 
 /* The longest name and its numbers still share a line. */
 @container (max-width: 21rem) {
-  .fd-way { grid-template-columns: 1rem 1fr auto; gap: 0.375rem; padding: 0 0.625rem; }
+  .fd-way { grid-template-columns: 1rem 1fr auto; column-gap: 0.375rem; padding: 0 0.625rem; }
 }
 @container (min-width: 26rem) {
   .fd-ways { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; }
   .fd-way {
     --roof: 1rem;
     --eave: calc(var(--roof) - var(--line) * 0.35);
-    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template: 'glass' minmax(0, 1fr) 'name' auto 'level' auto / minmax(0, 1fr);
     gap: 0;
-    height: var(--window, 4rem);
+    height: calc(var(--window, 4rem) + 1rem);
     padding: var(--line);
     clip-path: polygon(50% 0, 100% var(--roof), 100% 100%, 0 100%, 0 var(--roof));
   }
@@ -47,7 +53,9 @@
   .fd-glass { width: 100%; height: 100%; padding-top: calc(var(--window, 4rem) * 0.09); clip-path: polygon(50% 0, 100% var(--eave), 100% 100%, 0 100%, 0 var(--eave)); }
   .fd-glass svg { width: calc(var(--window, 4rem) * 0.26); height: calc(var(--window, 4rem) * 0.26); }
   .fd-glass i { width: calc(var(--window, 4rem) * 0.17); height: calc(var(--window, 4rem) * 0.17); }
-  .fd-way-name { padding: 0.125rem 0 calc(0.3125rem - var(--line)); text-align: center; font-size: 0.9375rem; line-height: 1.2; }
+  .fd-way-name, .fd-way-level { text-align: center; }
+  .fd-way-name { padding-top: 0.125rem; font-size: 0.9375rem; }
+  .fd-way-level { padding-bottom: calc(0.3125rem - var(--line)); line-height: 1.1; }
 }
 
 /* ---- the numbers ---- */

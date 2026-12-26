@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { CLASSES, difficultyOf, floorOf } from '@ascension/shared';
+import { CLASSES, difficultyOf, floorOf, levelFor, levelsShort } from '@ascension/shared';
 import { ClassIcon } from '../components/Shell.jsx';
 import { Glyph } from '../components/icons.jsx';
 import { Button, Slab } from '../components/ui.jsx';
 import { cx, number } from '../lib/format.js';
+import { useMe } from '../lib/me.js';
 import { send, useParty } from '../lib/party.js';
 import { net } from '../net/socket.js';
 import { Panel } from './parts.jsx';
@@ -111,6 +112,9 @@ export function PlayerCard({ hero, town, byKeys, onClose }) {
           <Button size="sm" onClick={() => town.approach(hero.characterId)}>Walk over</Button>
           <Button size="sm" onClick={() => town.mute(hero.characterId, !muted)}>{muted ? 'Unmute' : 'Mute'}</Button>
         </div>
+        {party && !ours && !hero.party && levelsShort(hero.level, party.floorId, party.difficultyId) > 0 && (
+          <p className="mt-2 text-sm text-[#ff9aa9]">Your party goes to floor {party.floorId}, which needs level {levelFor(party.floorId, party.difficultyId)}.</p>
+        )}
         <p className={cx('mt-2 text-sm empty:hidden', NEWS[state] === undefined ? 'text-[#ff9aa9]' : 'text-bone-dim')} role="status">{!hero.party && !ours && (NEWS[state] ?? state)}</p>
       </div>
     </Panel>
@@ -122,7 +126,10 @@ const forget = () => useTown.setState({ invite: null });
 /** Someone asks this hero along. It waits at the edge and never takes the keyboard away. */
 export function Invitation({ invite }) {
   const { party } = useParty();
+  const { data: me } = useMe();
   const { from, code, floorId, difficultyId } = invite;
+  const level = me?.character?.level;
+  const short = levelsShort(level, floorId, difficultyId) > 0;
   const accept = () => {
     if (party) send('party.leave');
     send('party.join', { code });
@@ -138,11 +145,12 @@ export function Invitation({ invite }) {
         <p className="flex items-center gap-2.5 text-lg leading-tight font-bold"><ClassIcon id={from.classId} className="size-6 shrink-0" />{from.name} asks you to join a party</p>
         <p className="mt-1.5 text-sm text-bone-dim">
           {rank(from)}. Going to floor {floorId}, {floorOf(floorId).name}, on {difficultyOf(difficultyId).name.toLowerCase()}.
+          {' '}<span className={cx(short && 'text-[#ff9aa9]')}>It needs level {levelFor(floorId, difficultyId)}{short && `, and you are level ${level}, so the leader would have to choose an easier one`}.</span>
           {party && ' Joining means leaving the party you are in.'}
         </p>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button size="sm" variant="primary" onClick={accept}>Join the party</Button>
+        <Button size="sm" variant={short ? 'quiet' : 'primary'} onClick={accept}>Join the party</Button>
         <Button size="sm" onClick={decline}>Decline</Button>
       </div>
     </Slab>

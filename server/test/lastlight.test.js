@@ -218,10 +218,10 @@ describe('the town and fights', () => {
 
 describe('invitations', () => {
   it('makes a party for the one who asks and brings the other one in', async () => {
-    const [a, b] = await pair(s, [{ progress: { 1: 1, 2: 2, 3: 1 } }]);
+    const [a, b] = await pair(s, [{ level: 4, progress: { 1: 1, 2: 2, 3: 1 } }]);
     a.c.send('town.invite', { characterId: b.id });
     const asked = await b.c.next('party.invite');
-    expect(asked).toEqual({ t: 'party.invite', from: { characterId: a.id, name: a.p.name, classId: 'warrior', role: 'Tank', level: 1 }, code: expect.stringMatching(/^[A-Z0-9]{5}$/), floorId: 4, difficultyId: 'normal' });
+    expect(asked).toEqual({ t: 'party.invite', from: { characterId: a.id, name: a.p.name, classId: 'warrior', role: 'Tank', level: 4 }, code: expect.stringMatching(/^[A-Z0-9]{5}$/), floorId: 4, difficultyId: 'normal' });
     expect(await a.c.next('party.invited')).toEqual({ t: 'party.invited', name: b.p.name });
     expect((await a.c.next('party', (m) => m.party)).party).toMatchObject({ code: asked.code, leaderId: a.id, floorId: 4, open: false });
     b.c.send('party.join', { code: asked.code });

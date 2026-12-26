@@ -1,4 +1,4 @@
-import { REGIONS, floorOf, highestCleared } from './floors.js';
+import { DIFFICULTY_IDS, FLOORS, REGIONS, difficultyOf, entryBlock, floorOf, hardestFor, highestCleared, highestFor } from './floors.js';
 import { ITEM_TEMPLATES, MAX_ENHANCE, SLOT_IDS, rarityOf, rarityRank } from './items.js';
 import { CLASSES, CLASS_IDS, MAX_LEVEL } from './classes.js';
 
@@ -10,6 +10,8 @@ export const STARTING = { gold: 60, potions: { health: 2, mana: 1 }, materials: 
 /** Base rewards of one run, before the floor, difficulty and performance multipliers (design document 5.3). */
 export const BASE_EXP = 60;
 export const BASE_GOLD = 45;
+/** What the way it was fought makes of a win. 1 is an average fight. */
+export const SCORE = { worst: 0.85, best: 1.3 };
 
 /** About one first clear of the matching floor per level. */
 export function expToNext(level) {
@@ -26,6 +28,61 @@ export function gainExp({ level, exp }, amount) {
     l += 1;
   }
   return { level: l, exp: l >= MAX_LEVEL ? 0 : e };
+}
+
+/** What is missing to reach a level. */
+export function expUntil({ level, exp }, target) {
+  let sum = -exp;
+  for (let l = level; l < target; l++) sum += expToNext(l);
+  return Math.max(0, sum);
+}
+
+/** Rewards shrink for heroes far above the content, so farming easy floors stops paying (section 10.4). */
+export function farmingFactor(heroLevel, floor, difficulty) {
+  const over = heroLevel - (floor.level + difficulty.itemLevel) - 6;
+  return over <= 0 ? 1 : Math.max(0.2, 1 - 0.07 * over);
+}
+
+/**
+ * What a win pays a hero { level, progress }: { exp, gold, first, less }. `first`: they have not cleared it yet, so it
+ * pays as much again. `less`: the share they miss because they are far above the floor.
+ */
+export function winPays({ level, progress }, floorId, difficultyId, score = 1) {
+  const floor = floorOf(floorId);
+  const difficulty = difficultyOf(difficultyId);
+  const first = (progress[floorId] ?? 0) <= DIFFICULTY_IDS.indexOf(difficultyId);
+  const bonus = first ? 1 : 0;
+  const share = farmingFactor(level, floor, difficulty) * score + bonus;
+  const worth = floor.reward * difficulty.reward * share;
+  return { exp: Math.round(BASE_EXP * worth), gold: Math.round(BASE_GOLD * worth), first, less: 1 - share / (score + bonus) };
+}
+
+/**
+ * Where a hero gains levels best without a harder fight: the highest floor that pays them in full, on the hardest
+ * difficulty they can enter there. A hero too far above every floor they have opened has none, and climbs on instead.
+ */
+export function trainingPlace(hero) {
+  const pays = (floor) => {
+    const id = hardestFor(hero, floor.id);
+    return id && farmingFactor(hero.level, floor, difficultyOf(id)) === 1;
+  };
+  const floorId = FLOORS.findLast(pays)?.id ?? highestFor(hero);
+  return { floorId, difficultyId: hardestFor(hero, floorId) };
+}
+
+/**
+ * The floor on which a hero { level, exp, progress } reaches a higher level when they climb on from where they are: Normal,
+ * average fights, and the last floor again whenever the next one still needs a higher level.
+ */
+export function levelComesAt(hero, target) {
+  let { level, exp, progress } = hero;
+  const [normal] = DIFFICULTY_IDS;
+  for (let floorId = highestFor(hero); ; ) {
+    ({ level, exp } = gainExp({ level, exp }, winPays({ level, progress }, floorId, normal).exp));
+    if (level >= target) return floorId;
+    if (!progress[floorId]) progress = { ...progress, [floorId]: 1 };
+    if (!entryBlock({ level, progress }, floorId + 1, normal)) floorId += 1;
+  }
 }
 
 const CHANCES = [1, 1, 1, 1, 0.9, 0.8, 0.75, 0.65, 0.6, 0.5, 0.42, 0.36, 0.3, 0.25, 0.2];

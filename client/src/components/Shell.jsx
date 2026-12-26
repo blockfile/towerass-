@@ -1,11 +1,11 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { CHARACTER_LIMIT, CLASSES, floorOf, shortAddress } from '@ascension/shared';
+import { CHARACTER_LIMIT, CLASSES, floorOf, levelsShort, shortAddress } from '@ascension/shared';
 import { api } from '../lib/api.js';
 import { cx } from '../lib/format.js';
 import { setMe, useMe } from '../lib/me.js';
-import { send, useParty } from '../lib/party.js';
+import { send, tooLowWords, useParty } from '../lib/party.js';
 import { net } from '../net/socket.js';
 import { Glyph, ItemIcon } from './icons.jsx';
 import { Bar, Button, Loading, Money, Slab, toast } from './ui.jsx';
@@ -111,6 +111,7 @@ function PartyStrip({ party, heroId }) {
   const mine = party.members.find((m) => m.characterId === heroId);
   const leading = party.leaderId === heroId;
   const waiting = party.members.filter((m) => m.characterId !== party.leaderId && !m.ready).length;
+  const low = tooLowWords(party, heroId);
   return (
     <section aria-label="Your party" className="flex items-center justify-between gap-x-5 bg-dusk-900 px-4 py-2 sm:justify-center">
       <ul className="hidden gap-1.5 sm:flex">
@@ -123,10 +124,10 @@ function PartyStrip({ party, heroId }) {
       </ul>
       <p className="min-w-0 leading-snug">
         Party for floor {party.floorId}, {floorOf(party.floorId).name}.{' '}
-        <span className="text-bone-dim">{party.members.length === 1 ? 'Nobody has joined yet.' : waiting ? `Waiting for ${waiting} to be ready.` : 'Everyone is ready.'}</span>
+        <span className={low ? 'text-[#ff9aa9]' : 'text-bone-dim'}>{low ?? (party.members.length === 1 ? 'Nobody has joined yet.' : waiting ? `Waiting for ${waiting} to be ready.` : 'Everyone is ready.')}</span>
       </p>
       <div className="flex shrink-0 gap-2">
-        {mine && !leading && !mine.ready && <Button size="sm" variant="primary" onClick={() => send('party.ready', { ready: true })}>Ready</Button>}
+        {mine && !leading && !mine.ready && !levelsShort(mine.level, party.floorId, party.difficultyId) && <Button size="sm" variant="primary" onClick={() => send('party.ready', { ready: true })}>Ready</Button>}
         <Button size="sm" to="/party">Open party</Button>
       </div>
     </section>

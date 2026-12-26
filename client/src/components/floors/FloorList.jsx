@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { TOP_FLOOR, floorOf, highestCleared, regionOf } from '@ascension/shared';
+import { DIFFICULTIES, TOP_FLOOR, floorOf, highestCleared, levelsShort, regionOf } from '@ascension/shared';
 import { api } from '../../lib/api.js';
 import { cx } from '../../lib/format.js';
 import { useReducedMotion } from '../../lib/hooks.js';
@@ -29,9 +29,10 @@ const CLOSE = 0.03;
 /**
  * Every floor of the Tower. The drawing on the left is the whole climb and works as the scrollbar: click or drag along
  * it. The list is a close-up of the lighter stretch: arrows step a floor, Page Up and Page Down a region.
+ *   progress, level   of the hero
  *   value, onPick(floorId)
  */
-export default function FloorList({ progress, value, onPick, className }) {
+export default function FloorList({ progress, level, value, onPick, className }) {
   const root = useRef(null);
   const list = useRef(null);
   const lens = useRef(null);
@@ -253,7 +254,7 @@ export default function FloorList({ progress, value, onPick, className }) {
             <div key={region.id} role="group" aria-label={region.name} style={{ '--light': light, '--tint': tint }}>
               <RegionHeading region={region} size={ids.length} cleared={ids.filter((id) => progress[id]).length} />
               {ids.map((id) => {
-                const facts = { id, done: progress[id] ?? 0, on: id === at, here: climbing[id] ?? 0, rests: layout.rests.includes(layout.top[id] - 1) };
+                const facts = { id, done: progress[id] ?? 0, able: DIFFICULTIES.filter((d) => !levelsShort(level, id, d.id)).length, on: id === at, here: climbing[id] ?? 0, rests: layout.rests.includes(layout.top[id] - 1) };
                 return id === (next ?? TOP_FLOOR) ? <Card key={id} {...facts} small={layout.tall < 3} /> : <Row key={id} {...facts} />;
               })}
             </div>

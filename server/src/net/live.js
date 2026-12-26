@@ -50,19 +50,25 @@ export function createLive({ Fight, roll, rooms: roomSettings, town: townSetting
       const found = await getFight(characterId, id);
       return found.fight.result || !(await rescue(id)) ? found : getFight(characterId, id);
     },
-    onOver(id, heroes) {
-      parties.fightOver(id, heroes);
-      for (const h of heroes) town.refresh(h);
-    },
+    onOver: over,
   });
+
+  /** A fight has been paid: the party and the town see what its heroes have become. */
+  function over(id, heroes) {
+    parties.fightOver(id, heroes);
+    for (const h of heroes) town.refresh(h);
+  }
 
   /**
    * When the database was away for longer than the retries, a finished fight still holds its heroes. Close it now.
    * The age check keeps this away from a fight that is just being opened.
    */
   async function rescue(id) {
-    if (rooms.running(id) || !(await FightRecord.exists({ _id: id, createdAt: { $lt: new Date(Date.now() - 60_000) } }))) return false;
+    if (rooms.running(id)) return false;
+    const late = await FightRecord.findOne({ _id: id, createdAt: { $lt: new Date(Date.now() - 60_000) } }).select('members.characterId').lean();
+    if (!late) return false;
     await recoverFight(id, { roll });
+    over(id, late.members.map((m) => String(m.characterId)));
     return true;
   }
 

@@ -32,6 +32,23 @@ Select a hero to see who they are, to invite them to a party or to mute them.
 
 Every level after the first gives a skill point, and so does the last boss of each region, once. Points are spent on the hero's page under Skills. Up to six skills go into a fight. Unlearning everything is free until level 15.
 
+## The level a floor needs
+
+Every floor needs a level, and more on a harder difficulty. In a party every hero needs it, not only the leader.
+
+| Floor | Normal | Hard | Nightmare | Abyssal | Legendary |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 1 | 1 | 2 | 2 |
+| 5 | 5 | 6 | 7 | 8 | 9 |
+| 10 | 10 | 12 | 14 | 16 | 18 |
+| 20 | 20 | 24 | 28 | 32 | 36 |
+| 40 | 40 | 44 | 48 | 52 | 56 |
+| 60 | 60 | 64 | 68 | 72 | 76 |
+| 80 | 80 | 84 | 88 | 92 | 96 |
+| 100 | 100 | 100 | 100 | 100 | 100 |
+
+Whoever clears one floor after the other almost always has the level for the next one. Whoever is a little short is told how much EXP is missing and what a win pays where they are: as a rule, one more is enough. Whoever is far short is told to climb on, and at about which floor the level comes. Anyone may join a party with too low a level, but cannot be ready before they have it or the leader picks another floor.
+
 ## How a fight works
 
 - A shape on the floor shows where a blow will land. **Red** can only be avoided. **Gold** can also be parried.

@@ -43,7 +43,7 @@ Server to client:
 | `town.say { n, characterId, name, text }`, `town.emote { n, id }` | Includes my own |
 | `town.put { x, z, yaw }` | The server did not accept my position: go here |
 | `town.counts { counts }` | Every few seconds, only when changed |
-| `party.invite { from: { characterId, name, classId, role, level }, code, floorId, difficultyId }` | An invitation. Accept with `party.join { code }` |
+| `party.invite { from: { characterId, name, classId, role, level }, code, floorId, difficultyId }` | An invitation. Accept with `party.join { code }`. Sent again when the party goes to another floor or difficulty |
 | `party.invited { name }`, `party.declined { name }` | News for the one who asked |
 
 `Hero = { n, characterId, name, classId, role, level, power, look, top, party, x, z, yaw }`: `n` is a small number for this visit, `top` the highest floor cleared, `party` true when in one.

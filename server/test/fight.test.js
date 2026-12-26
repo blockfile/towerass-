@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANSWER, BREAK, CLASS_IDS, DODGE, FLOORS, GRACE, ITEM_TEMPLATES, MAX_REWIND, PATTERNS, REVIVE, Rng, TICK, difficultyOf, floorOf, leadOf, moveSpeed, recommendedParty,
+  ANSWER, BREAK, CLASS_IDS, DIFFICULTY_IDS, DODGE, FLOORS, GRACE, ITEM_TEMPLATES, MAX_REWIND, PATTERNS, REVIVE, Rng, SCORE, TICK, difficultyOf, farmingFactor, floorOf, leadOf, moveSpeed, recommendedParty, winPays,
 } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
-import { farmingFactor, rollRewards } from '../src/game/loot.js';
+import { rollRewards } from '../src/game/loot.js';
 import { playFight } from '../scripts/balance.mjs';
 import { ALL_BUILDS } from '../scripts/career.mjs';
 import { BLOW, duel, hero, press, run, throwBlow, until } from './support/arena.js';
@@ -297,6 +297,18 @@ describe('rewards', () => {
     const relics = new Set();
     for (let seed = 0; seed < 300; seed++) for (const i of rollRewards({ ...base, seed }).items) if (ITEM_TEMPLATES[i.templateId].boss) relics.add(i.templateId);
     expect([...relics]).toEqual(['b.eldergrove']);
+  });
+  it('pays what the screens promise', () => {
+    for (const [level, floorId, difficultyId] of [[9, 9, 'normal'], [9, 9, 'hard'], [20, 9, 'normal'], [100, 40, 'legendary']]) {
+      for (const firstClear of [true, false]) {
+        const rank = DIFFICULTY_IDS.indexOf(difficultyId);
+        const hero = { classId: 'mage', level, progress: { [floorId]: firstClear ? rank : rank + 1 } };
+        for (const score of [SCORE.worst, 1, SCORE.best]) {
+          const { exp } = rollRewards({ ...base, hero, floorId, difficultyId, firstClear, performance: { score } });
+          expect(Math.abs(exp - winPays(hero, floorId, difficultyId, score).exp), `${level} on ${floorId} ${difficultyId}`).toBeLessThanOrEqual(1);
+        }
+      }
+    }
   });
   it('pays less for farming far below your level', () => {
     expect(farmingFactor(10, floorOf(10), difficultyOf('normal'))).toBe(1);

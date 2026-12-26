@@ -2,8 +2,9 @@ import crypto from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import {
-  DIFFICULTY_IDS, INVENTORY_LIMIT, ITEM_TEMPLATES, POTIONS_PER_RUN, classSkills, gainExp, heroStats, isUnlocked, learnBlock, powerOf, roleOf, salvageYield, skillPoints,
+  DIFFICULTY_IDS, INVENTORY_LIMIT, ITEM_TEMPLATES, POTIONS_PER_RUN, classSkills, gainExp, heroStats, isUnlocked, learnBlock, levelsShort, powerOf, roleOf, salvageYield, skillPoints,
 } from '@ascension/shared';
+import { checkEntry, othersTooLow } from '../lib/entry.js';
 import { GameError } from '../lib/errors.js';
 import { log } from '../lib/logger.js';
 import { withTransaction } from '../lib/tx.js';
@@ -20,7 +21,7 @@ export const lookOf = (items) =>
 
 const equipped = (characterId, session = null) => Item.find({ characterId, equipped: true }).session(session).lean();
 
-/** A hero as other party members see them, plus `progress` for unlock checks. */
+/** A hero as other party members see them, plus `progress` for what they may enter. */
 export async function heroSummary(characterId) {
   const [c, items] = await Promise.all([Character.findById(characterId).lean(), equipped(characterId)]);
   if (!c) throw new GameError(404, 'no_character', 'That hero does not exist.');
@@ -33,13 +34,14 @@ export async function heroSummary(characterId) {
 
 /**
  * Claim every hero, set their potions aside and record the fight, all or nothing.
- * `leaderId` is the hero whose progress must allow the floor.
+ * `leaderId` is the hero who asks, and whose progress must allow the floor. The level it needs, everyone must have.
  */
 export async function startFight({ characterIds, leaderId, floorId, difficultyId }) {
   const _id = new mongoose.Types.ObjectId();
   return withTransaction(async (session) => {
     const heroes = [];
     const members = [];
+    const low = [];
     for (const id of characterIds) {
       const c = await Character.findOneAndUpdate({ _id: id, fightId: null }, { $set: { fightId: _id } }, { session, returnDocument: 'after' });
       if (!c) {
@@ -47,7 +49,8 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
         if (!other) throw new GameError(404, 'no_character', 'That hero does not exist.');
         throw new GameError(409, 'in_fight', characterIds.length > 1 ? `${other.name} is already in a fight.` : 'You are already in a fight.', { characterId: String(id), fightId: String(other.fightId) });
       }
-      if (String(id) === String(leaderId) && !isUnlocked(c.progress ?? {}, floorId, difficultyId)) throw new GameError(403, 'locked', 'You have not unlocked that yet.');
+      if (String(id) === String(leaderId)) checkEntry({ level: c.level, progress: c.progress ?? {} }, floorId, difficultyId);
+      else if (levelsShort(c.level, floorId, difficultyId)) low.push(c);
       const potions = Object.fromEntries(POTION_KINDS.map((k) => [k, Math.min(POTIONS_PER_RUN, c.potions[k])]));
       for (const k of POTION_KINDS) c.potions[k] -= potions[k];
       await c.save({ session });
@@ -57,6 +60,7 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
       heroes.push({ ...base, stats: heroStats({ ...base, items, skills }), look: lookOf(items), potions, skills, slots });
       members.push({ ...base, potions, seed: seed() });
     }
+    if (low.length) throw othersTooLow(low, floorId, difficultyId);
     const [fight] = await Fight.create([{ _id, floorId, difficultyId, seed: seed(), members }], { session });
     return { id: String(_id), floorId, difficultyId, seed: fight.seed, heroes };
   });

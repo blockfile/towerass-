@@ -89,7 +89,7 @@ describe('forming a party', () => {
   });
 
   it('clears ready flags when the floor changes and needs everyone ready to start', async () => {
-    const { team } = await s.party(2, { heroes: [{ progress: { 1: 1 } }] });
+    const { team } = await s.party(2, { heroes: [{ level: 2, progress: { 1: 1 } }, { level: 2 }] });
     const [lead, mate] = team;
     lead.c.send('party.set', { floorId: 2 });
     const { party } = await lead.c.next('party', (m) => m.party.floorId === 2);
@@ -103,7 +103,7 @@ describe('forming a party', () => {
   });
 
   it('passes the lead on, to a floor the new leader can enter, and closes when empty', async () => {
-    const { team, code } = await s.party(3, { floorId: 2, heroes: [{ progress: { 1: 1 } }] });
+    const { team, code } = await s.party(3, { floorId: 2, heroes: [{ level: 2, progress: { 1: 1 } }, { level: 2 }, { level: 2 }] });
     const [lead, mate, third] = team;
     lead.c.send('party.leave');
     await lead.c.next('party', (m) => !m.party);
@@ -232,7 +232,7 @@ describe('fighting together', () => {
   });
 
   it('gives loot but no progress above what a hero has unlocked', async () => {
-    const { team } = await s.battle(2, { floorId: 5, heroes: [{ progress: { 1: 1, 2: 1, 3: 1, 4: 1 } }] });
+    const { team } = await s.battle(2, { floorId: 5, heroes: [{ level: 5, progress: { 1: 1, 2: 1, 3: 1, 4: 1 } }, { level: 5 }] });
     team[0].c.send('cast', cast('win'));
     const [lead, guest] = await Promise.all(team.map(async ({ c }) => (await c.next('fight.end')).result));
     expect(lead).toMatchObject({ firstClear: true, progressed: true });

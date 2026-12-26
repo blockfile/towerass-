@@ -1,3 +1,4 @@
+import { MAX_LEVEL } from './classes.js';
 import { ENEMIES, BOSSES, minionsOf } from './foes.js';
 import { FLOOR_ROWS } from './tower.js';
 
@@ -57,4 +58,38 @@ export function isUnlocked(progress, floorId, difficultyId) {
 }
 export function highestCleared(progress) {
   return FLOORS.reduce((top, f) => ((progress[f.id] ?? 0) > 0 ? f.id : top), 0);
+}
+
+/**
+ * The level a hero needs to fight on a floor: that of the floor, and more where a harder difficulty drops better gear.
+ * The first twenty floors ask for only a part of that, because a few levels weigh more down there. Where the numbers
+ * come from: "The level a floor needs" in the core design.
+ */
+export const levelFor = (floorId, difficultyId) => Math.min(MAX_LEVEL, floorId + Math.round(difficultyOf(difficultyId).itemLevel * Math.min(1, floorId / 20)));
+/** How many levels a hero of this level lacks, or 0. */
+export const levelsShort = (level, floorId, difficultyId) => Math.max(0, levelFor(floorId, difficultyId) - level);
+
+/**
+ * What keeps a hero { level, progress } from entering: 'floor' (the one below is not cleared yet), 'difficulty' (the
+ * easier one is not), 'level', or null. Screens and server both ask here. Whoever a leader takes along needs only the
+ * level: levelsShort.
+ */
+export function entryBlock({ level, progress }, floorId, difficultyId) {
+  if (!isUnlocked(progress, floorId, difficultyId)) return isUnlocked(progress, floorId, DIFFICULTY_IDS[0]) ? 'difficulty' : 'floor';
+  return levelsShort(level, floorId, difficultyId) ? 'level' : null;
+}
+/** The hardest difficulty a hero can enter on a floor, or undefined. */
+export const hardestFor = (hero, floorId) => DIFFICULTY_IDS.findLast((id) => !entryBlock(hero, floorId, id));
+/** The highest floor a hero can enter. */
+export const highestFor = (hero) => FLOORS.findLast((f) => !entryBlock(hero, f.id, DIFFICULTY_IDS[0])).id;
+
+/**
+ * The nearest place below that everyone has the level for: an easier difficulty of the same floor, or else the highest
+ * floor under it on Normal. Whoever may lead a party to the first one may lead it there too.
+ */
+export function withinReach(levels, floorId, difficultyId) {
+  const all = Math.min(...levels);
+  const easier = DIFFICULTY_IDS.slice(0, DIFFICULTY_IDS.indexOf(difficultyId) + 1).findLast((id) => !levelsShort(all, floorId, id));
+  if (easier) return { floorId, difficultyId: easier };
+  return { floorId: FLOORS.findLast((f) => f.id < floorId && !levelsShort(all, f.id, DIFFICULTY_IDS[0])).id, difficultyId: DIFFICULTY_IDS[0] };
 }

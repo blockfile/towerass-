@@ -88,7 +88,8 @@
 .fl-row.is-on::after { inset: 4.5px 6.5px; --c: 5.9px; background: var(--color-dusk-700); }
 
 .fl-number { display: grid; justify-items: center; gap: 3px; font-size: 1.6875rem; }
-.fl-number:has(.fl-panes) { margin-top: -2px; }
+.fl-number:has(.fl-panes, .fl-level) { margin-top: -2px; }
+.fl-number:has(.fl-level) { gap: 1px; margin-top: -4px; }
 .fl-number.is-long { font-size: 1.4375rem; }
 .fl-name { display: block; font-weight: 700; line-height: 1.2; }
 .fl-boss { display: block; font-size: 0.9375rem; line-height: 1.25; color: var(--color-bone-dim); white-space: nowrap; }
@@ -104,6 +105,11 @@
 .fl-panes i { width: 6px; height: 9px; background: #8a7ab2; clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
 .fl-panes i.is-lit { background: var(--light); }
 .fl-row.is-on .fl-panes i:not(.is-lit) { background: #9a8bc0; }
+/* Only the frame, as nobody can go in there yet. */
+.fl-panes i.is-shut { --a: 1.25px; clip-path: polygon(evenodd, 50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%, 50% 0, 50% calc(var(--a) * 1.2), var(--a) calc(30% + var(--a) * 0.5), var(--a) calc(100% - var(--a)), calc(100% - var(--a)) calc(100% - var(--a)), calc(100% - var(--a)) calc(30% + var(--a) * 0.5), 50% calc(var(--a) * 1.2)); }
+/* The level a floor asks for, where the windows will be once it is cleared. */
+.fl-level { font: 700 0.8125rem / 1 var(--font-body); white-space: nowrap; color: var(--color-bone); }
+.fl-level.is-short { font-weight: 500; color: #ff9aa9; }
 
 /* The floor to beat next, with its boss in the gate. Gold once there is nothing left to beat. */
 .fl-card {
@@ -114,6 +120,8 @@
   padding: 11px 13px 4.5px 15px;
 }
 .fl-card.is-won { --glow: var(--color-gold); }
+.fl-card.is-short { --glow: #ff9aa9; }
+.fl-card:not(.is-small) .fl-level { font-size: 1rem; }
 .fl-card::before { background: var(--color-dusk-500); }
 .fl-card::after { inset: 3.5px 5.5px; --c: 6.4px; background: var(--color-dusk-800); }
 .fl-card:hover::before { background: var(--color-dusk-300); }
@@ -175,13 +183,13 @@
 .fl-tag .fl-note { line-height: 1.2; color: var(--tint); }
 
 /* The dialog it opens in on small screens: as high as fits, and without its title when there is hardly any height. */
-.fl-sheet > .fl { height: calc(90dvh - 10.5rem); }
+.fl-sheet .fl { height: calc(90dvh - 10.5rem); }
 @media (min-width: 40rem) {
-  .fl-sheet > .fl { height: calc(90dvh - 11.5rem); }
+  .fl-sheet .fl { height: calc(90dvh - 11.5rem); }
 }
 @media (max-height: 32rem) {
-  .fl-sheet { padding: 1rem; }
-  .fl-sheet > h2 { display: none; }
-  .fl-sheet > .fl { height: calc(90dvh - 6.5rem); }
-  .fl-sheet > :last-child { margin-top: 1rem; }
+  .fl-sheet > div { padding: 1rem; }
+  .fl-sheet h2 { display: none; }
+  .fl-sheet .fl { height: calc(90dvh - 6.5rem); }
+  .fl-sheet .fl + * { margin-top: 1rem; }
 }

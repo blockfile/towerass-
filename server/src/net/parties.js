@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
-import { DIFFICULTY_IDS, FLOORS, isUnlocked } from '@ascension/shared';
+import { DIFFICULTY_IDS, entryBlock, highestFor, levelsShort } from '@ascension/shared';
 import { bucket } from '../lib/bucket.js';
+import { checkEntry, youTooLow } from '../lib/entry.js';
 import { GameError } from '../lib/errors.js';
 import { log } from '../lib/logger.js';
 
@@ -13,7 +14,6 @@ const INVITE_LIFE = 60;
 const DECLINED_REST = 180;
 
 const refuse = (code, message) => new GameError(409, code, message);
-const highestOpen = (progress) => FLOORS.reduce((top, f) => (isUnlocked(progress, f.id, DIFFICULTY_IDS[0]) ? f.id : top), 1);
 
 /**
  * Parties, in memory.
@@ -26,7 +26,7 @@ const highestOpen = (progress) => FLOORS.reduce((top, f) => (isUnlocked(progress
 export function createParties({ gateway, load, inFight, launch, onChange = () => {}, grace = 60_000, now = () => performance.now() / 1000 }) {
   const parties = new Map();
   const partyOf = new Map();
-  /** One per pair of heroes: { host, guest, name, code, until, rest }. Open until `until`; no new one before `rest`. */
+  /** One per pair of heroes: { host, guest, name, from, code, until, rest }. `name` is the guest's, `from` what they see of the host. Open until `until`; no new one before `rest`. */
   let invitations = [];
   /** characterId -> budget for inviting */
   const manners = new Map();
@@ -59,6 +59,14 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
     if (inFight(id)) throw refuse('in_fight', 'Finish your fight first.');
   }
   const invitationsTo = (id, code) => invitations.filter((i) => i.guest === id && i.code === code && i.until > now());
+  const ask = ({ guest, from, code }, { floorId, difficultyId }) => gateway.send(guest, { t: 'party.invite', from, code, floorId, difficultyId });
+
+  /** Somewhere else: whoever was ready thinks again, and so does everyone who still has an invitation. */
+  function move(p, floorId, difficultyId) {
+    Object.assign(p, { floorId, difficultyId });
+    unready(p);
+    for (const i of invitations) if (i.code === p.code && i.until > now()) ask(i, p);
+  }
 
   function newCode() {
     for (;;) {
@@ -101,11 +109,9 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
   function promote(p) {
     const next = p.members.find((m) => m.online) ?? p.members[0];
     p.leaderId = next.characterId;
-    if (isUnlocked(next.progress, p.floorId, p.difficultyId)) return;
+    if (!entryBlock(next, p.floorId, p.difficultyId)) return;
     // The new leader cannot enter this floor, so fall back to the highest one they can.
-    p.floorId = highestOpen(next.progress);
-    p.difficultyId = DIFFICULTY_IDS[0];
-    unready(p);
+    move(p, highestFor(next), DIFFICULTY_IDS[0]);
   }
 
   function expire(p, m) {
@@ -145,13 +151,14 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
     if (!manners.get(id).take()) throw new GameError(429, 'slow_down', 'You are inviting too fast. Wait a moment.');
     if (!p) {
       const hero = await load(id);
-      p = check() ?? found(hero, { floorId: highestOpen(hero.progress), difficultyId: DIFFICULTY_IDS[0], open: false });
+      p = check() ?? found(hero, { floorId: highestFor(hero), difficultyId: DIFFICULTY_IDS[0], open: false });
     }
     const t = now();
     invitations = invitations.filter((i) => i.rest > t);
-    invitations.push({ host: id, guest: guest.characterId, name: guest.name, code: p.code, until: t + INVITE_LIFE, rest: t + INVITE_LIFE });
     const from = { characterId: id, name: host.name, classId: host.classId, role: host.role, level: host.level };
-    gateway.send(guest.characterId, { t: 'party.invite', from, code: p.code, floorId: p.floorId, difficultyId: p.difficultyId });
+    const invitation = { host: id, guest: guest.characterId, name: guest.name, from, code: p.code, until: t + INVITE_LIFE, rest: t + INVITE_LIFE };
+    invitations.push(invitation);
+    ask(invitation, p);
     gateway.send(id, { t: 'party.invited', name: guest.name });
   }
 
@@ -160,7 +167,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
       free(id);
       const hero = await load(id);
       free(id);
-      if (!isUnlocked(hero.progress, floorId, difficultyId)) throw new GameError(403, 'locked', 'You have not unlocked that yet.');
+      checkEntry(hero, floorId, difficultyId);
       found(hero, { floorId, difficultyId, open });
     },
     async 'party.join'(id, { code }) {
@@ -200,21 +207,22 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
     },
     async 'party.set'(id, change) {
       still(led(id));
-      const { progress } = await load(id);
+      const hero = await load(id);
       const p = still(led(id));
       const floorId = change.floorId ?? p.floorId;
       const difficultyId = change.difficultyId ?? p.difficultyId;
       if (floorId !== p.floorId || difficultyId !== p.difficultyId) {
-        if (!isUnlocked(progress, floorId, difficultyId)) throw new GameError(403, 'locked', 'You have not unlocked that yet.');
-        Object.assign(p, { floorId, difficultyId });
-        unready(p);
+        checkEntry(hero, floorId, difficultyId);
+        move(p, floorId, difficultyId);
       }
       if (change.open !== undefined) p.open = change.open;
       tell(p);
     },
     'party.ready'(id, { ready }) {
       const p = still(mine(id));
-      memberOf(p, id).ready = ready;
+      const m = memberOf(p, id);
+      if (ready && levelsShort(m.level, p.floorId, p.difficultyId)) throw youTooLow(m, p.floorId, p.difficultyId);
+      m.ready = ready;
       tell(p);
     },
     'party.list'(id) {

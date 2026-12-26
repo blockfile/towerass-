@@ -23,7 +23,7 @@ The UI does not mention stages 2 to 4 as available.
 | Classes (§2.2) | Warrior, Assassin, Mage, Cleric, Bard. |
 | Tower (§2.4) | 100 floors in the document's 8 regions. One boss per floor: own name, look and attack set, assembled from shared body types and a shared attack library. |
 | Party (§3.2) | 1–5 players. Join by code or from the open list. |
-| Levels | 1–100, so level tracks floor. |
+| Levels | 1–100, so level tracks floor. Every floor needs a level, see [The level a floor needs](#the-level-a-floor-needs). |
 | Difficulty (§3.4) | The document's five tiers and multipliers, on every floor. |
 | Sign-in | Email and password, or a wallet. httpOnly cookie. |
 | Stack | JavaScript ES modules, npm workspaces `shared`, `server`, `client`. Express, `ws`, MongoDB; React, Vite, Tailwind, Three.js. |
@@ -51,6 +51,37 @@ The UI does not mention stages 2 to 4 as available.
 **Reaction time** is the delay from flash to a dodge or parry that answered it. The game shows the average after each fight and keeps it on the hero.
 
 **Performance (§5.3)** is graded S, A, B or C from hits taken, reaction time and the share of blows answered, and multiplies EXP and Gold by 0.85 to 1.3.
+
+## The level a floor needs
+
+`levelFor(floorId, difficultyId) = min(100, floor + round(itemLevel × min(1, floor / 20)))` in `shared/src/floors.js`, with the item level a difficulty adds: 0, 4, 8, 12, 16. No list of numbers is kept anywhere, so the levels follow when the difficulties change.
+
+| Floor | Normal | Hard | Nightmare | Abyssal | Legendary |
+|---|---|---|---|---|---|
+| 1 | 1 | 1 | 1 | 2 | 2 |
+| 2 | 2 | 2 | 3 | 3 | 4 |
+| 3 | 3 | 4 | 4 | 5 | 5 |
+| 5 | 5 | 6 | 7 | 8 | 9 |
+| 10 | 10 | 12 | 14 | 16 | 18 |
+| 15 | 15 | 18 | 21 | 24 | 27 |
+| 20 | 20 | 24 | 28 | 32 | 36 |
+| 40 | 40 | 44 | 48 | 52 | 56 |
+| 60 | 60 | 64 | 68 | 72 | 76 |
+| 80 | 80 | 84 | 88 | 92 | 96 |
+| 90 | 90 | 94 | 98 | 100 | 100 |
+| 100 | 100 | 100 | 100 | 100 | 100 |
+
+**Why these.** On Normal it is the level a hero has who clears every floor once, one less at a few floors. For the other difficulties it is the level at which a simulated average player in the recommended party wins about three fights of four, or a little more: on floor 10 those were 7, 9, 12 and 13, on floor 20 they were 20, 24, 32 and 36. From floor 20 up it is also the level of the gear found there. Below that a level weighs more, so only a part is asked.
+
+**Nobody gets stuck.** A clear pays 0.85 to 1.3 of a floor's EXP, the first one as much again, and a level costs 2.05. Whoever clears with a low grade falls behind by a tenth of a level a floor and is one win short now and then. The place to make up for it is the highest floor that pays in full (`trainingPlace` in `shared/src/economy.js`): the smaller rewards for farming begin seven levels above a floor. A hero whose friends took them far above the floors they have opened themselves has no such floor. They climb on from their own, and `levelComesAt` says how far. What a win pays, with the first clear and the smaller rewards counted in, is `winPays`, which the screens show and a test holds against the real rolls.
+
+**Who is checked.** `entryBlock` says why a hero cannot enter: the floor below is not cleared, the easier difficulty is not, or the level is too low. Screens and server both ask it.
+- A fight starts only when every hero in it has the level. The check is part of the transaction that claims them.
+- The leader also needs the floor and the difficulty opened. They cannot make a party for a place they may not enter, or take one there. A new leader who may not enter the floor falls back to the highest one they may.
+- Anyone may join. Being ready takes the level, and another floor takes readiness away.
+- An invitation names the floor and its level. When the party goes somewhere else, whoever still has one is told.
+
+**What the screens say.** One reason at a time, the one that comes first, and one button to where the hero can fight now. Every difficulty can be looked at, also a locked one, because only then can the panel say what opens it.
 
 ## Integrity and fairness
 
@@ -94,7 +125,7 @@ Server to client:
 - `f {now, u, e}`: units and events, up to 30 times a second
 - `fight.end {result}`: this hero's own result, including rewards
 
-**Entering:** solo is `POST /api/fights {floorId, difficultyId}` answering `{fight: {id}}`. A party starts with `party.start`; everyone receives `fight.go`. A party may enter a floor its leader has unlocked. Each hero earns progress only on floors they have unlocked, and always earns EXP, Gold and loot.
+**Entering:** solo is `POST /api/fights {floorId, difficultyId}` answering `{fight: {id}}`. A party starts with `party.start`; everyone receives `fight.go`. A party may enter a floor its leader has unlocked, if every hero has [the level it needs](#the-level-a-floor-needs). Each hero earns progress only on floors they have unlocked, and always earns EXP, Gold and loot.
 **Leaving and dropping:** a solo fight pauses while its player is offline, for up to 60 s, then is forfeited. In a party the hero stands idle and vulnerable, and is forfeited after 60 s. Fights live in memory; a server restart ends them without penalty.
 
 ## Visual direction

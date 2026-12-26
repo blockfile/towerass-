@@ -1,13 +1,7 @@
 import {
   BASE_EXP, BASE_GOLD, CLASSES, ITEM_TEMPLATES, REGIONS, RARITIES, Rng, SLOT_IDS,
-  difficultyOf, floorOf, rollItem,
+  difficultyOf, farmingFactor, floorOf, rollItem,
 } from '@ascension/shared';
-
-/** Rewards shrink for heroes far above the content, so farming easy floors stops paying (section 10.4). */
-export function farmingFactor(heroLevel, floor, difficulty) {
-  const over = heroLevel - (floor.level + difficulty.itemLevel) - 6;
-  return over <= 0 ? 1 : Math.max(0.2, 1 - 0.07 * over);
-}
 
 function rollRarity(rng, luck, atLeast = 0) {
   return rng.weighted(RARITIES.map((r, i) => ({ id: r.id, weight: i < atLeast ? 0 : r.chance * (i === 0 ? 1 : 1 + luck) }))).id;

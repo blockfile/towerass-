@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { SKILLS, SLOTS, TOP_FLOOR, difficultyOf, expToNext, floorOf, isUnlocked, rarityOf, skillWords } from '@ascension/shared';
+import { SKILLS, SLOTS, TOP_FLOOR, difficultyOf, entryBlock, expToNext, floorOf, levelFor, rarityOf, skillWords } from '@ascension/shared';
 import { ItemDetail, ItemStats, ItemTile, fullName, rarityColor } from '../components/ItemCard.jsx';
 import { SkillTile } from '../components/SkillTree.jsx';
 import { ThingIcon, Things, materialWords } from '../components/Things.jsx';
@@ -10,7 +10,7 @@ import { api } from '../lib/api.js';
 import { cx, number } from '../lib/format.js';
 import { refreshMe, useMe } from '../lib/me.js';
 import { toast } from '../lib/toast.js';
-import { floorForReaction } from '../lib/tower.js';
+import { floorForReaction, placeName, wayTo } from '../lib/tower.js';
 import { useParty } from '../net/socket.js';
 
 const GRADE = { S: 'text-gold', A: 'text-verdigris', B: 'text-bone', C: 'text-bone-dim' };
@@ -134,7 +134,13 @@ export default function Results({ result: r, allies }) {
   const floor = floorOf(r.floorId);
   const where = `${floor.name}, floor ${floor.id}${r.difficultyId === 'normal' ? '' : ` on ${difficultyOf(r.difficultyId).name}`}`;
   const k = r.skill;
-  const next = r.won && r.floorId < TOP_FLOOR && me?.character && isUnlocked(me.character.progress, r.floorId + 1, 'normal') ? r.floorId + 1 : null;
+  const above = r.floorId + 1;
+  const block = r.won && r.floorId < TOP_FLOOR && me?.character ? entryBlock(me.character, above, 'normal') : 'floor';
+  const next = block ? null : above;
+  // The level is all that is missing: where to get it, in place of the way up.
+  const way = block === 'level' && wayTo(me.character, levelFor(above, 'normal'));
+  const again = { floorId: r.floorId, difficultyId: r.difficultyId };
+  const other = way && placeName(way.place) !== placeName(again) && way.place;
   const levels = r.after.level - r.before.level;
   const things = { gold: r.gold, ...Object.fromEntries(Object.entries(r.materials).filter(([, n]) => n > 0)) };
   const inParty = party && party.members.length > 1;
@@ -201,11 +207,19 @@ export default function Results({ result: r, allies }) {
 
         <Team team={r.team ?? []} allies={allies} me={me?.character?.id} />
 
+        {way && (
+          <Slab className="p-5">
+            <h2 className="text-2xl">Floor {above} needs level {levelFor(above, 'normal')}</h2>
+            <p className="mt-2 text-bone-dim">You are level {me.character.level}. {way.words}</p>
+          </Slab>
+        )}
+
         <div className="flex flex-wrap gap-3 pb-6">
           {inParty ? <Button variant="primary" size="lg" to="/party">Back to the party</Button> : (
             <>
               {next && <Button variant="primary" size="lg" busy={start.isPending} onClick={() => start.mutate({ floorId: next, difficultyId: 'normal' })}>Climb to floor {next}</Button>}
-              <Button variant={next ? 'quiet' : 'primary'} size="lg" busy={start.isPending} onClick={() => start.mutate({ floorId: r.floorId, difficultyId: r.difficultyId })}>{r.won ? 'Fight again' : 'Try again'}</Button>
+              {other && <Button variant="primary" size="lg" busy={start.isPending} onClick={() => start.mutate({ floorId: other.floorId, difficultyId: other.difficultyId })}>Fight on {placeName(other)}</Button>}
+              <Button variant={next || other ? 'quiet' : 'primary'} size="lg" busy={start.isPending} onClick={() => start.mutate(again)}>{r.won ? 'Fight again' : 'Try again'}</Button>
             </>
           )}
           {r.items.length > 0 && <Button size="lg" to="/hero">Equip loot</Button>}
