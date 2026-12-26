@@ -1,0 +1,56 @@
+/** What the town's screen shows. The engine (world.js) writes it, React reads it. */
+import { create } from 'zustand';
+
+const FRESH = {
+  /** loading: not drawn or not answered yet. live. entering: walking through the gate. */
+  phase: 'loading',
+  offline: false,
+  /** A sentence to show instead of the town, or null. */
+  problem: null,
+  /** Everyone else here: { n, characterId, name, classId, level, power, look, top, party } */
+  people: [],
+  /** Id of the place the hero stands at, or null. */
+  place: null,
+  /** Townsperson in reach, or null: { id, name, role }. `line` is set while they are speaking. */
+  folk: null,
+  line: null,
+  /** characterId of the hero whose card is open, or null. */
+  target: null,
+  /** Newest last, at most 60: { key, characterId, name, text, mine } or { key, note } for news. */
+  chat: [],
+  /** The view from above. */
+  map: false,
+  counts: { online: 0, town: 0, climbing: {} },
+  /** An open invitation, or null: { from: { characterId, name, classId, level }, code, floorId, difficultyId } */
+  invite: null,
+};
+export const useTown = create(() => FRESH);
+export const resetTown = () => useTown.setState(FRESH, true);
+
+let next = 1;
+export const addChat = (line) => useTown.setState((s) => ({ chat: [...s.chat, { key: next++, ...line }].slice(-60) }));
+
+// ---- muting: kept in this browser, by hero
+
+const KEY = 'ascension.muted';
+const load = () => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY)) ?? {};
+  } catch {
+    return {};
+  }
+};
+/** { [characterId]: name } */
+export const useMuted = create(() => load());
+export const isMuted = (characterId) => !!useMuted.getState()[characterId];
+export function setMuted(characterId, name, on) {
+  const all = { ...useMuted.getState() };
+  if (on) all[characterId] = name;
+  else delete all[characterId];
+  useMuted.setState(all, true);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(all));
+  } catch {
+    // Private windows may refuse; the mute then lasts until the page is closed.
+  }
+}

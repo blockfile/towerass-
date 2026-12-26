@@ -36,7 +36,8 @@ export function hasCharacter(req, _res, next) {
 
 const limiter = (windowMs, limit, message) =>
   rateLimit({
-    windowMs, limit, standardHeaders: 'draft-8', legacyHeaders: false,
+    // On a developer's own machine every player shares one address.
+    windowMs, limit: config.production ? limit : limit * 20, standardHeaders: 'draft-8', legacyHeaders: false,
     skip: () => config.env === 'test',
     handler: (_req, _res, next) => next(new GameError(429, 'slow_down', message)),
   });

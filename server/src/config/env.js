@@ -34,7 +34,7 @@ export const config = {
   sessionDays: 30,
   trustProxy: process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) : false,
   /** The Vite dev server proxies sockets, so its origin differs from our host. */
-  devOrigins: env === 'production' ? [] : ['http://localhost:5180', 'http://127.0.0.1:5180'],
+  devOrigins: env === 'production' ? [] : ['localhost', '127.0.0.1'].map((h) => `http://${h}:${process.env.CLIENT_PORT ?? 5180}`),
   clientDist: path.resolve(serverDir, '../client/dist'),
   logLevel: process.env.LOG_LEVEL ?? 'info',
 };
