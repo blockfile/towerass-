@@ -1,24 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, Navigate, useLocation } from 'react-router';
+import { shortAddress } from '@ascension/shared';
+import { Field } from '../components/Field.jsx';
 import { Glyph } from '../components/icons.jsx';
 import { Button, Slab } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
 import { useTitle } from '../lib/hooks.js';
 import { setMe, useMe } from '../lib/me.js';
 import TowerView from '../three/TowerView.jsx';
+import WalletDialog from '../wallet/WalletDialog.jsx';
+import { useWalletOptions } from '../wallet/options.js';
 
-function Field({ label, hint, error, id, ...input }) {
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block font-bold">{label}</label>
-      <div className="slab slab-field [--cut:8px] [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-950)]" style={error ? { '--edge': 'var(--color-blood)' } : undefined}>
-        <input id={id} className="h-12 w-full bg-transparent px-4 text-bone outline-none placeholder:text-dusk-500" aria-invalid={!!error} aria-describedby={error || hint ? `${id}-note` : undefined} {...input} />
-      </div>
-      {(error || hint) && <p id={`${id}-note`} className={error ? 'mt-1.5 text-sm text-[#ff9aa9]' : 'mt-1.5 text-sm text-dusk-300'}>{error ?? hint}</p>}
-    </div>
-  );
-}
 export { Field };
 
 export default function Enter() {
@@ -27,9 +20,16 @@ export default function Enter() {
   const [joining, setJoining] = useState(state?.join ?? false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const wallets = useWalletOptions();
+  const [asking, setAsking] = useState(false);
+  /** A wallet to connect once the player is signed in to the account they already have. */
+  const [waiting, setWaiting] = useState(null);
   useTitle(joining ? 'Create an account' : 'Sign in');
+  useEffect(() => {
+    if (waiting) document.getElementById('email').focus();
+  }, [waiting]);
   const send = useMutation({ mutationFn: () => api.post(joining ? '/auth/register' : '/auth/login', { email, password }), onSuccess: setMe });
-  if (me) return <Navigate to={me.character ? (state?.from ?? '/tower') : '/create'} replace />;
+  if (me) return <Navigate to={me.character ? (waiting ? '/vault' : (state?.from ?? '/town')) : '/create'} replace />;
 
   const swap = () => {
     setJoining(!joining);
@@ -51,6 +51,7 @@ export default function Enter() {
       <main className="flex flex-1 items-end justify-center p-4 pb-8 sm:items-center lg:justify-start lg:pl-[9vw]">
         <Slab className="w-full max-w-md p-7 sm:p-9">
           <h1 className="mb-6 text-5xl">{joining ? 'Create an account' : 'Sign in'}</h1>
+          {waiting && <p className="mb-5 border-l-3 border-verdigris pl-4">Sign in to the account you already have. That takes you to the Vault, where you can connect {shortAddress(waiting)}.</p>}
           <form
             className="grid gap-5"
             onSubmit={(e) => {
@@ -64,12 +65,24 @@ export default function Enter() {
             {err && field && <p role="alert" className="sr-only">{err.message}</p>}
             <Button type="submit" variant="primary" size="lg" busy={send.isPending}>{joining ? 'Create account' : 'Sign in'}</Button>
           </form>
+          {wallets.on && <Button className="mt-3 w-full" aria-haspopup="dialog" onClick={() => setAsking(true)}>{joining ? 'Create account with a wallet' : 'Sign in with a wallet'}</Button>}
+          {!wallets.on && wallets.origin && <p className="mt-5 text-sm text-bone-dim">To use a wallet, open the game at <a href={`${wallets.origin}/enter`} className="font-bold wrap-anywhere text-ember underline underline-offset-4">{wallets.origin}</a>.</p>}
           <p className="mt-6 text-bone-dim">
             {joining ? 'Already climbing? ' : 'New to the Tower? '}
             <button type="button" className="font-bold text-ember underline underline-offset-4" onClick={swap}>{joining ? 'Sign in' : 'Create an account'}</button>
           </p>
         </Slab>
       </main>
+      <WalletDialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        purpose="login"
+        onAccount={(address) => {
+          setJoining(false);
+          send.reset();
+          setWaiting(address);
+        }}
+      />
     </div>
   );
 }

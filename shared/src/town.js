@@ -53,15 +53,101 @@ export const POND = { x: -33, z: 52, r: 8.5 };
 export const FOUNTAIN = { x: 0, z: 84, r: 3.8 };
 export const SQUARE = { x: 0, z: 84, r: 17 };
 
+/** The brook that leaves the pond towards the town wall, and the bridge that carries the park path over it. */
+export const BROOK = { w: 2.6, pts: [[-40.9, 48.7], [-44.4, 47.3], [-48.6, 46.6], [-56, 44.6]] };
+export const BRIDGE = { x: -44.4, z: 47.3, ry: -0.38, w: 3.2, l: 5.2, h: 0.5 };
+
+/** Street lamps: [x, z, ry]. */
+export const LAMP_POSTS = [
+  // The avenue to the gate, and the ring around the square.
+  ...[-1, 1].flatMap((s) => [43, 51, 59, 67].map((z) => [s * 6.7, z, 0])),
+  ...[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5].map((k) => [Math.sin((k * Math.PI) / 4) * 15.4, 84 + Math.cos((k * Math.PI) / 4) * 15.4, (k * Math.PI) / 4]),
+  // The Vault, the park, the garden of swords.
+  [21.6, 50.8, Math.PI / 2], [21.6, 63.4, Math.PI / 2],
+  [-21.4, 48.2, 1.2], [-25.4, 65.2, 0.6], [-46.4, 58.6, 1.9], [-38.2, 38, 0.3],
+  [19, 34.6, 0.9], [39.6, 35, 2.2],
+  // Side streets and the road south.
+  ...[-1, 1].flatMap((s) => [[s * 37.4, 76, Math.PI / 2], [s * 37.4, 96, Math.PI / 2], [s * 36.4, 111, 0.8], [s * 5.4, 111, 0], [s * 5.4, 120.6, 0]]),
+];
+
+/** Pennants from lamp to lamp on the four diagonals of the square, so that no shop front hides behind them: [ax, az, bx, bz]. */
+export const PENNANTS = [8, 10, 12, 14].map((i) => [...LAMP_POSTS[i].slice(0, 2), ...LAMP_POSTS[i + 1].slice(0, 2)]);
+
+/** Trees: { kind, x, z, k: size, r: trunk }. */
+const tree = (kind, x, z, k = 1) => ({ kind, x, z, k, r: kind === 'willow' ? 0.75 : 0.5 });
+export const TREES = [
+  tree('willow', -41.9, 53.4, 1.05), tree('willow', -24.9, 56, 1), tree('willow', -36.3, 43.6, 0.92),
+  tree('blossom', -19.4, 44.6), tree('blossom', -29, 68.4, 0.95), tree('blossom', -49.6, 57.4, 0.9),
+  tree('round', -16.4, 62.6), tree('round', -14.6, 38.4, 0.9), tree('round', -24.4, 36, 1.1), tree('round', -33, 34.4), tree('round', -43, 36.4, 1.15), tree('round', -50.4, 40.4),
+  tree('round', -50, 65.4, 1.1), tree('round', -42, 69.4, 0.95), tree('round', -20.6, 69.6, 0.85),
+  tree('cypress', 15.4, 32.4), tree('cypress', 22.6, 29.6, 1.1), tree('cypress', 32, 28.8, 1.2), tree('cypress', 41, 30.8, 1.1), tree('cypress', 46.6, 38), tree('cypress', 46.4, 45.6, 0.9),
+  tree('round', 37.8, 66.4, 0.9), tree('round', -37.6, 82, 0.9), tree('round', 38.4, 105, 0.9), tree('round', -38.4, 103.6, 0.95),
+];
+
+/** Width along the front and depth of every kind of home. */
+const HOME = { gable: [5.2, 6.6], cottage: [7.4, 5.6], tower: [6.4, 5.6], cross: [7.8, 7], loft: [6, 6.6], twin: [8.4, 5.8] };
+const home = (kind, x, z, ry, row = false) => ({ kind, x, z, ry, w: HOME[kind][0], d: HOME[kind][1], row });
+/** Homes wall to wall along the edge of town, from z0 southwards, their fronts at x. */
+function terrace(kinds, x, z0, ry) {
+  let z = z0;
+  return kinds.map((kind) => {
+    const [w, d] = HOME[kind];
+    z += w + 0.2;
+    return home(kind, x + Math.sign(x) * (d / 2), z - w / 2 - 0.1, ry, true);
+  });
+}
+/** Homes that close the skyline: { kind, x, z, ry, w, d }, their front along ry. A `row` is one solid together. */
+export const HOUSES = [
+  ...terrace(['cross', 'gable', 'cottage', 'tower', 'loft', 'gable'], -46.9, 71.5, Math.PI / 2),
+  ...terrace(['loft', 'cross', 'gable', 'twin', 'tower', 'cottage', 'gable', 'loft', 'cross'], 46.9, 48.5, -Math.PI / 2),
+  home('tower', -44.6, 116.6, Math.PI - 0.8), home('cottage', 44.6, 116.6, Math.PI + 0.8),
+  home('loft', -34.4, 122.4, Math.PI, true), home('gable', 34.4, 122.4, Math.PI, true),
+  home('gable', -12.8, 122.6, Math.PI, true), home('tower', 12.8, 122.6, Math.PI, true),
+  home('loft', -31, 97.6, Math.PI / 2), home('gable', 31, 97.6, -Math.PI / 2),
+  home('cottage', 31.4, 69.8, -Math.PI / 2),
+];
+
+/** Everything else that stands about: { kind, x, z, ry, w, d } or { kind, x, z, ry, r }. */
+export const FURNITURE = [
+  { kind: 'climber', x: 29, z: 39, ry: -0.75, r: 1.8 },
+  { kind: 'stall', sells: 'fruit', x: 17.4, z: 75, ry: -1.1, w: 3.4, d: 2.3 },
+  { kind: 'stall', sells: 'potions', x: 17.4, z: 93, ry: -2.04, w: 3.4, d: 2.3 },
+  { kind: 'stall', sells: 'bread', x: -17.4, z: 93, ry: 2.04, w: 3.4, d: 2.3 },
+  { kind: 'noticeBoard', x: -10.4, z: 69.4, ry: 0.55, w: 2.8, d: 0.7 },
+  { kind: 'signpost', x: 10, z: 69.6, ry: 0, r: 0.6 },
+  { kind: 'well', x: -39.6, z: 90, ry: 0.4, r: 1.6 },
+  { kind: 'cart', x: 39.6, z: 88, ry: 0.5, w: 3.6, d: 2.2 },
+  { kind: 'crates', x: 35.4, z: 91.4, ry: 0.3, w: 2.4, d: 2 },
+  { kind: 'barrels', x: -35.2, z: 78.4, ry: 1.2, w: 2.2, d: 2 },
+  { kind: 'planter', x: -7, z: 101.6, ry: 0, r: 0.95 },
+  { kind: 'planter', x: 7, z: 101.6, ry: 0.4, r: 0.95 },
+  ...[-1, 1].flatMap((s) => [-1, 1].map((e) => ({ kind: 'bench', x: s * 9, z: 84 + e * 9, ry: Math.atan2(-s, -e), w: 2.3, d: 0.9 }))),
+  // Hedges beside the avenue, and the posts of the park gate.
+  { kind: 'hedge', x: -9.2, z: 43.9, ry: 0, w: 1.1, d: 9.2 }, { kind: 'hedge', x: -9.2, z: 60.1, ry: 0, w: 1.1, d: 11.4 },
+  { kind: 'hedge', x: 9.2, z: 49.4, ry: 0, w: 1.1, d: 7 }, { kind: 'hedge', x: 9.2, z: 63.6, ry: 0, w: 1.1, d: 5.2 },
+  { kind: 'gatepost', x: -9.2, z: 48.9, ry: Math.PI / 2, r: 0.5 }, { kind: 'gatepost', x: -9.2, z: 53.9, ry: Math.PI / 2, r: 0.5 },
+  // In the park: two that look over the water at the Tower, and one on either side.
+  { kind: 'bench', x: -39.5, z: 65.1, ry: 2.577, w: 2.3, d: 0.9 },
+  { kind: 'bench', x: -42.2, z: 63.4, ry: 2.577, w: 2.3, d: 0.9 },
+  { kind: 'bench', x: -18.2, z: 56, ry: -1.8, w: 2.3, d: 0.9 },
+  { kind: 'bench', x: -29.4, z: 37.6, ry: -0.2, w: 2.3, d: 0.9 },
+];
+
+/** Blades left for climbers who did not come back: [x, z, ry, height]. */
+export const SWORDS = [
+  ...[-2.35, -1.75, -1.15, -0.55, 0.55, 1.15, 1.75].map((a, i) => [29 + Math.sin(a) * 5.4, 39 + Math.cos(a) * 5.4, a, i % 2 ? 2.7 : 2.2]),
+  ...[-2.6, -2.1, -1.6, 1.3, 1.75, 2.2].map((a, i) => [29 + Math.sin(a) * 8.4, 38.6 + Math.cos(a) * 7.4, a + 0.2, i % 2 ? 2 : 2.5]),
+];
+
 const disc = (x, z, r) => ({ x, z, r });
 /** w along local X, d along local Z, turned by ry around Y. */
 const block = (x, z, w, d, ry = 0) => ({ x, z, w, d, ry, cos: Math.cos(ry), sin: Math.sin(ry) });
 
 /** Everything a hero cannot walk through: discs { x, z, r } and blocks { x, z, w, d, ry }. */
 export const TOWN_SOLIDS = [
-  // The Tower, its buttresses beside the stair, and the two stone kings.
-  disc(0, 0, 24.6),
-  ...[-1, 1].flatMap((s) => [disc(s * 10, 24, 2.7), disc(s * 24, 10, 2.7), block(s * 9.4, 28.6, 5.4, 5.4)]),
+  // The Tower with the way in left open, the buttresses beside the stair, and the two stone kings.
+  disc(0, 0, 21.8),
+  ...[-1, 1].flatMap((s) => [block(s * 8.6, 22.9, 9.6, 3.6), disc(s * 10, 24, 2.7), disc(s * 24, 10, 2.7), block(s * 9.4, 28.4, 5.7, 7.6)]),
   // The square and the park.
   disc(FOUNTAIN.x, FOUNTAIN.z, FOUNTAIN.r),
   disc(POND.x, POND.z, POND.r),
@@ -72,10 +158,26 @@ export const TOWN_SOLIDS = [
   block(22.6, 112.6, 13, 10, Math.PI / 4),
   block(29, 57, 11, 10),
   ...TOWNSFOLK.map((n) => disc(n.x, n.z, 0.5)),
+  // The brook on both sides of the bridge, and the bridge's rails.
+  disc(-42, 48.3, 1.1), disc(-42.3, 51, 1.7), disc(-47.4, 46.9, 1.4), disc(-49.4, 46.4, 1.4), disc(-51.4, 45.9, 1.4), disc(-53.4, 45.3, 1.4),
+  ...[-1, 1].map((s) => block(BRIDGE.x + s * 1.65 * Math.cos(BRIDGE.ry), BRIDGE.z - s * 1.65 * Math.sin(BRIDGE.ry), 0.3, BRIDGE.l, BRIDGE.ry)),
+  // Homes, trees and street furniture.
+  ...HOUSES.filter((h) => !h.row).map((h) => block(h.x, h.z, h.w, h.d, h.ry)),
+  // Rows are one solid each and reach past the edge of town, so that nothing ends up behind them.
+  block(-54.9, 91, 16, 39), block(54.9, 79.3, 16, 62.4),
+  ...[-1, 1].flatMap((s) => [block(s * 34.4, 127, 7, 15.8), block(s * 12.8, 127, 6.6, 15.4)]),
+  ...TREES.map((t) => disc(t.x, t.z, t.r * t.k)),
+  ...LAMP_POSTS.map(([x, z]) => disc(x, z, 0.4)),
+  ...FURNITURE.map((f) => (f.r ? disc(f.x, f.z, f.r) : block(f.x, f.z, f.w, f.d, f.ry))),
+  ...SWORDS.map(([x, z]) => disc(x, z, 0.35)),
 ];
 
-/** Height of the ground: flat, except for the stair to the gate. */
+/** Height of the ground: flat, except for the stair to the gate and the bridge in the park. */
 export function townHeight(x, z) {
+  const [bx, bz] = [x - BRIDGE.x, z - BRIDGE.z];
+  const along = bx * Math.sin(BRIDGE.ry) + bz * Math.cos(BRIDGE.ry);
+  const across = bx * Math.cos(BRIDGE.ry) - bz * Math.sin(BRIDGE.ry);
+  if (Math.abs(across) < BRIDGE.w / 2 && Math.abs(along) < BRIDGE.l / 2) return BRIDGE.h * (1 - ((2 * along) / BRIDGE.l) ** 2);
   if (Math.abs(x) > 6.6 || z > 31.9) return 0;
   return Math.min(1.6, ((31.9 - z) / 6.8) * 1.6);
 }
@@ -129,7 +231,7 @@ function inBounds(x, z, pad) {
 /** The nearest free spot to a point, or the point itself when it is free. */
 export function townPlace(x, z, pad = TOWN_BODY) {
   let [px, pz] = inBounds(x, z, pad);
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 12; i++) {
     let moved = false;
     for (const s of TOWN_SOLIDS) {
       const p = outOf(s, px, pz, pad);
@@ -144,11 +246,26 @@ export function townPlace(x, z, pad = TOWN_BODY) {
   return [px, pz];
 }
 
+/** The solids that can touch a hero in one square of 8 metres. Finding a way asks about thousands of spots. */
+const TILE = 8;
+const tiles = new Map();
+function solidsNear(x, z) {
+  const [c, r] = [Math.floor(x / TILE), Math.floor(z / TILE)];
+  const key = c * 1000 + r;
+  let list = tiles.get(key);
+  if (!list) {
+    const reach = (s) => (s.r ?? Math.hypot(s.w, s.d) / 2) + 1 + TILE * Math.SQRT1_2;
+    list = TOWN_SOLIDS.filter((s) => Math.hypot(s.x - (c + 0.5) * TILE, s.z - (r + 0.5) * TILE) < reach(s));
+    tiles.set(key, list);
+  }
+  return list;
+}
+
 /** Can a hero stand here? `slack` forgives rounding and small disagreements. */
 export function townFree(x, z, pad = TOWN_BODY, slack = 1e-3) {
   const [bx, bz] = inBounds(x, z, pad);
   if (Math.hypot(bx - x, bz - z) > slack) return false;
-  return TOWN_SOLIDS.every((s) => {
+  return (pad > 1 ? TOWN_SOLIDS : solidsNear(x, z)).every((s) => {
     const p = outOf(s, x, z, pad);
     return !p || Math.hypot(p[0] - x, p[1] - z) <= slack;
   });
@@ -266,7 +383,7 @@ export function townPath(ax, az, bx, bz) {
     }
   }
   if (cost[to] === Infinity) return [];
-  const way = [goal];
+  const way = [townFree(...goal) ? goal : [xOf(to), zOf(to)]];
   for (let i = to; i >= 0; i = came[i]) way.push([xOf(i), zOf(i)]);
   way.reverse();
   // Pull the string tight: keep only the corners that are needed.

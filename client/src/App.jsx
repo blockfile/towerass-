@@ -4,17 +4,22 @@ import Shell from './components/Shell.jsx';
 import { Button, Loading, Problem, Toasts } from './components/ui.jsx';
 import { useMe } from './lib/me.js';
 import { onFightStart } from './net/socket.js';
+import { Cover } from './town/Cover.jsx';
+import { DOORS, visited } from './town/doors.js';
+import WalletButton from './wallet/WalletButton.jsx';
 
 const pages = import.meta.glob('./pages/*.jsx');
 const page = (name) => lazy(pages[`./pages/${name}.jsx`] ?? (async () => ({ default: NotFound })));
 const Landing = page('Landing');
 const Enter = page('Enter');
 const Create = page('Create');
+const Town = page('Town');
 const Tower = page('Tower');
 const Party = page('Party');
 const Hero = page('Hero');
 const Forge = page('Forge');
 const Shop = page('Shop');
+const Vault = page('Vault');
 const Fight = page('Fight');
 
 /** Holds a page back until the account is known, and sends visitors where they need to go first. */
@@ -23,9 +28,21 @@ function Account({ hero = true }) {
   const { pathname, search } = useLocation();
   if (isPending) return <Loading />;
   if (error && !me) return <Problem error={error} retry={refetch} />;
-  if (!me) return <Navigate to="/enter" replace state={{ from: pathname + search }} />;
+  if (!me) {
+    // Signing out has already gone to the front page, and this page only stays until that one is drawn.
+    if (window.location.pathname !== pathname) return null;
+    return <Navigate to="/enter" replace state={{ from: pathname + search }} />;
+  }
   if (hero && !me.character) return <Navigate to="/create" replace />;
   return <Outlet />;
+}
+
+/** Visitors see what the game is. Whoever is signed in goes straight to town. */
+function Front() {
+  const { data: me, isPending } = useMe();
+  if (isPending) return <Loading />;
+  if (me) return <Navigate to={me.character ? '/town' : '/create'} replace />;
+  return <Landing />;
 }
 
 /** A crash in one screen leaves a way out instead of a blank page. */
@@ -52,27 +69,31 @@ function NotFound() {
 
 export default function App() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   useEffect(() => {
     onFightStart(navigate);
   }, [navigate]);
+  useEffect(() => visited(pathname), [pathname]);
   return (
     <>
       <Catch>
         <Suspense fallback={<Loading />}>
           <Routes>
-            <Route path="/" element={<Landing />} />
+            <Route path="/" element={<Front />} />
             <Route path="/enter" element={<Enter />} />
             <Route element={<Account hero={false} />}>
               <Route path="/create" element={<Create />} />
             </Route>
             <Route element={<Account />}>
               <Route path="/fight/:id" element={<Fight />} />
-              <Route element={<Shell />}>
+              <Route element={<Shell wallet={<WalletButton />} />}>
+                <Route path="/town" element={<Suspense fallback={<div className="town"><Cover /></div>}><Town /></Suspense>} />
                 <Route path="/tower" element={<Tower />} />
                 <Route path="/party" element={<Party />} />
                 <Route path="/hero" element={<Hero />} />
                 <Route path="/forge" element={<Forge />} />
                 <Route path="/shop" element={<Shop />} />
+                {DOORS.vault && <Route path={DOORS.vault} element={<Vault />} />}
               </Route>
             </Route>
             <Route path="*" element={<NotFound />} />

@@ -1,15 +1,51 @@
 import mongoose from 'mongoose';
-import { CLASS_IDS, DIFFICULTY_IDS, RARITY_IDS, SLOT_IDS } from '@ascension/shared';
+import { CLASS_IDS, DIFFICULTY_IDS, RARITY_IDS, SLOT_IDS, WALLET_KINDS } from '@ascension/shared';
 
 const { Schema, model } = mongoose;
 const { ObjectId, Mixed } = Schema.Types;
 const count = { type: Number, default: 0, min: 0, validate: Number.isInteger };
 
-export const Account = model('Account', new Schema({
-  email: { type: String, required: true, unique: true },
-  passwordHash: { type: String, required: true },
+/** An account that started with a wallet has no email and no password until its owner adds both. */
+const accountSchema = new Schema({
+  email: { type: String, required() { return !!this.passwordHash; } },
+  passwordHash: { type: String, required() { return !!this.email; } },
   characterId: { type: ObjectId, default: null },
-}, { timestamps: true }));
+}, { timestamps: true });
+// Partial, so that any number of accounts can be without an email. `$gt: ''` means any text; with `$type` in its place
+// the database would not use the index to find an email. Named, because it replaces an older `email_1`.
+accountSchema.index({ email: 1 }, { name: 'email_unique', unique: true, partialFilterExpression: { email: { $gt: '' } } });
+export const Account = model('Account', accountSchema);
+
+const walletLinkSchema = new Schema({
+  accountId: { type: ObjectId, required: true },
+  kind: { type: String, enum: WALLET_KINDS, required: true },
+  /** Always in its one spelling, so that the unique index means one wallet. */
+  address: { type: String, required: true },
+  /** What the wallet calls itself. Only its owner sees it. */
+  name: { type: String, default: null },
+}, { timestamps: { createdAt: true, updatedAt: false } });
+walletLinkSchema.index({ kind: 1, address: 1 }, { unique: true });
+walletLinkSchema.index({ accountId: 1, kind: 1 }, { unique: true });
+export const WalletLink = model('WalletLink', walletLinkSchema);
+
+/** A question to a wallet that is still open, or (`join`) the proof of a wallet that no account uses yet. */
+const walletChallengeSchema = new Schema({
+  /** The nonce. */
+  _id: String,
+  purpose: { type: String, enum: ['link', 'login', 'join'], required: true },
+  kind: { type: String, enum: WALLET_KINDS, required: true },
+  /** Who may answer: an account id for `link`, otherwise the hash of a browser's cookie. */
+  holder: { type: String, required: true, index: true },
+  /** What a Solana wallet was asked to sign, or the exact text for an Ethereum-type one. */
+  input: Mixed,
+  message: String,
+  /** Not known for a Solana question: the wallet chooses the account when it signs. */
+  address: String,
+  name: String,
+  /** The database removes old rows only now and then, so queries check the time as well. */
+  expiresAt: { type: Date, required: true, expires: 0 },
+}, { versionKey: false });
+export const WalletChallenge = model('WalletChallenge', walletChallengeSchema);
 
 export const Character = model('Character', new Schema({
   accountId: { type: ObjectId, required: true, index: true },

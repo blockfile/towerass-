@@ -1,9 +1,10 @@
 import { WebSocketServer } from 'ws';
+import { bucket } from '../lib/bucket.js';
 import { GameError } from '../lib/errors.js';
 import { log } from '../lib/logger.js';
 import { Account } from '../models/index.js';
 import { SESSION_COOKIE, readSession } from '../services/auth.js';
-import { clientMessage, costOf } from './messages.js';
+import { clientMessage, costOf, isQueued } from './messages.js';
 
 /** Close codes a client can act on. After 4000 it must not reconnect by itself, or two tabs would fight forever. */
 export const CLOSE = { replaced: 4000, heroChanged: 4001, signedOut: 4002, flooding: 1008, tooSlow: 1013 };
@@ -18,22 +19,6 @@ function cookie(header, name) {
     if (i > 0 && pair.slice(0, i).trim() === name) return pair.slice(i + 1).trim();
   }
   return null;
-}
-
-/** Tokens that refill over time. take() is false, and takes nothing, when there are not enough. */
-export function bucket(perSecond, burst, now = () => performance.now() / 1000) {
-  let tokens = burst;
-  let last = now();
-  return {
-    take(cost = 1) {
-      const t = now();
-      tokens = Math.min(burst, tokens + (t - last) * perSecond);
-      last = t;
-      if (tokens < cost) return false;
-      tokens -= cost;
-      return true;
-    },
-  };
 }
 
 /**
@@ -91,11 +76,8 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
     ws.on('pong', () => (conn.alive = true));
     ws.on('close', () => disconnect(conn));
     ws.on('message', (data, isBinary) => receive(conn, data, isBinary));
-    const old = online.get(who.characterId);
-    if (old) {
-      disconnect(old);
-      old.ws.close(CLOSE.replaced, 'Opened somewhere else');
-    }
+    // One hero of an account at a time, also when another one was chosen while this socket was opening.
+    dropAccount(who.accountId, [CLOSE.replaced, 'Opened somewhere else']);
     online.set(who.characterId, conn);
     onOpen(who.characterId);
   }
@@ -130,7 +112,7 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
       if (!(err instanceof GameError)) log.error(`message ${re} failed`, err);
       write(conn, { t: 'error', code: err instanceof GameError ? err.code : 'server', message: err instanceof GameError ? err.message : 'Something went wrong on the server. Try again.', re, ...(err instanceof GameError ? err.extra : null) });
     };
-    if (!parsed.data.t.startsWith('party.')) {
+    if (!isQueued(parsed.data.t)) {
       try {
         Promise.resolve(onMessage(conn.characterId, parsed.data)).catch(fail);
       } catch (err) {
@@ -138,22 +120,31 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
       }
       return;
     }
-    // Party messages touch the database, so each socket's are handled one at a time and in order.
     conn.queue = conn.queue.then(() => (online.get(conn.characterId) === conn ? onMessage(conn.characterId, parsed.data) : undefined)).catch(fail);
   }
 
+  /** False when the message was skipped or the socket is gone. */
   function writeText(conn, text, droppable) {
     const { ws } = conn;
-    if (ws.readyState !== ws.OPEN) return;
+    if (ws.readyState !== ws.OPEN) return false;
     if (ws.bufferedAmount > BACKLOG_DROP) {
       disconnect(conn);
       ws.terminate();
-      return;
+      return false;
     }
-    if (droppable && ws.bufferedAmount > BACKLOG_SKIP) return;
+    if (droppable && ws.bufferedAmount > BACKLOG_SKIP) return false;
     ws.send(text);
+    return true;
   }
   const write = (conn, message) => writeText(conn, JSON.stringify(message), false);
+
+  function dropAccount(accountId, [code, reason]) {
+    for (const conn of [...online.values()]) {
+      if (conn.accountId !== String(accountId)) continue;
+      disconnect(conn);
+      conn.ws.close(code, reason);
+    }
+  }
 
   const pulse = setInterval(() => {
     for (const conn of [...online.values()]) {
@@ -172,26 +163,25 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
   return {
     attach: (server) => server.on('upgrade', upgrade),
     isOnline: (characterId) => online.has(characterId),
+    accountOf: (characterId) => online.get(characterId)?.accountId ?? null,
+    size: () => online.size,
     send(characterId, message) {
       const conn = online.get(characterId);
       if (conn) write(conn, message);
     },
-    /** Same message to several heroes, encoded once. A droppable one is skipped for sockets that are falling behind. */
+    /**
+     * Same message to several heroes, encoded once. A droppable one is skipped for sockets that are falling behind.
+     * Returns the heroes who did not get it.
+     */
     broadcast(characterIds, message, { droppable = false } = {}) {
       const text = JSON.stringify(message);
-      for (const id of characterIds) {
+      return characterIds.filter((id) => {
         const conn = online.get(id);
-        if (conn) writeText(conn, text, droppable);
-      }
+        return !conn || !writeText(conn, text, droppable);
+      });
     },
     /** Close every socket of an account, for example when it selects another hero. */
-    dropAccount(accountId, [code, reason]) {
-      for (const conn of [...online.values()]) {
-        if (conn.accountId !== String(accountId)) continue;
-        disconnect(conn);
-        conn.ws.close(code, reason);
-      }
-    },
+    dropAccount,
     close() {
       clearInterval(pulse);
       for (const conn of online.values()) conn.ws.terminate();

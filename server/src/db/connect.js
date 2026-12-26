@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import { log } from '../lib/logger.js';
+import { Account } from '../models/index.js';
 
 const require = createRequire(import.meta.url);
 
@@ -69,10 +70,25 @@ export async function connectDb(config) {
 }
 
 /**
+ * Email used to be required, with an index that lets only one account be without one. The new index is there before
+ * the old one goes, so two accounts can never get the same email, not even while this runs.
+ */
+async function replaceEmailIndex() {
+  await Account.createCollection();
+  await Account.createIndexes();
+  try {
+    await Account.collection.dropIndex('email_1');
+  } catch (err) {
+    if (err?.codeName !== 'IndexNotFound') throw err;
+  }
+}
+
+/**
  * Unique indexes must exist before traffic, and collections before transactions.
  * `sync` also removes indexes the code no longer declares, so an older development database keeps working.
  */
 export async function ensureCollections({ sync = false } = {}) {
+  await replaceEmailIndex();
   for (const model of Object.values(mongoose.models)) {
     await model.createCollection();
     if (sync) await model.syncIndexes();

@@ -3,10 +3,11 @@ import { z } from 'zod';
 import { CLASS_IDS, DIFFICULTY_IDS, TOP_FLOOR } from '@ascension/shared';
 import { apiLimit, authLimit, body, hasCharacter, idParam, objectId, signedIn } from '../middleware/index.js';
 import { Account } from '../models/index.js';
-import { SESSION_COOKIE, login, readSession, register, sessionCookie, signSession } from '../services/auth.js';
+import { SESSION_COOKIE, addEmail, login, readSession, register, sessionCookie, signIn } from '../services/auth.js';
 import { createCharacter, meView, selectCharacter } from '../services/characters.js';
 import { getFight } from '../services/fights.js';
 import { buy, dispose, enhance, equip, unequip } from '../services/inventory.js';
+import { forgetWallet, walletRoutes } from './wallet.js';
 
 const credentials = z.object({
   email: z.string().trim().toLowerCase().max(200).pipe(z.email('Enter a valid email address.')),
@@ -24,25 +25,35 @@ export function apiRoutes(live) {
   r.get('/health', (_req, res) => res.json({ ok: true }));
   r.use(apiLimit);
 
-  const signIn = (account, res) => res.cookie(SESSION_COOKIE, signSession(account), sessionCookie);
   r.post('/auth/register', authLimit, body(credentials), async (req, res) => {
     const account = await register(req.input);
+    await forgetWallet(req, res);
     signIn(account, res).status(201).json(await meView(account));
   });
   r.post('/auth/login', authLimit, body(credentials), async (req, res) => {
     const account = await login(req.input);
+    await forgetWallet(req, res);
     signIn(account, res).json(await meView(account));
   });
-  r.post('/auth/logout', (req, res) => {
+  r.post('/auth/logout', async (req, res) => {
     const accountId = readSession(req.cookies?.[SESSION_COOKIE]);
     if (accountId) live.signedOut(accountId);
+    await forgetWallet(req, res);
     const { maxAge, ...options } = sessionCookie;
     res.clearCookie(SESSION_COOKIE, options).json({ ok: true });
   });
 
+  r.get('/world', (_req, res) => res.json({ counts: live.world() }));
+
+  r.use('/wallet', walletRoutes());
+
   r.use(signedIn);
   const me = async (req, extra = {}) => ({ me: await meView(await Account.findById(req.account._id)), ...extra });
   r.get('/me', async (req, res) => res.json(await meView(req.account)));
+  r.post('/auth/email', authLimit, body(credentials), async (req, res) => {
+    await addEmail(req.account, req.input);
+    res.json(await me(req));
+  });
   r.post('/characters', body(newCharacter), async (req, res) => {
     await createCharacter(req.account, req.input);
     live.heroSwitched(req.account._id);

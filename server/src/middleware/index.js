@@ -20,6 +20,14 @@ export const idParam = (req, _res, next) => {
   next();
 };
 
+/** For anything a wallet signs: the request must come from one of our own pages. `req.origin` is then safe to show in a text. */
+export function fromOurPage(req, _res, next) {
+  if (!config.origins.length) throw new GameError(503, 'wallets_off', 'Wallets are not set up on this server yet. Use your email and password.');
+  req.origin = config.origins.find((origin) => origin === req.get('origin'));
+  if (!req.origin) throw new GameError(403, 'bad_origin', `Wallets only work at ${config.origins[0]}. Open the game there and try again.`);
+  next();
+}
+
 export async function signedIn(req, _res, next) {
   const id = readSession(req.cookies?.[SESSION_COOKIE]);
   const account = id && (await Account.findById(id));
@@ -42,11 +50,13 @@ const limiter = (windowMs, limit, message) =>
     handler: (_req, _res, next) => next(new GameError(429, 'slow_down', message)),
   });
 export const authLimit = limiter(10 * 60_000, 30, 'Too many attempts. Wait a few minutes and try again.');
+export const walletLimit = limiter(10 * 60_000, 40, 'Too many wallet requests. Wait a few minutes and try again.');
 export const apiLimit = limiter(60_000, 300, 'Too many requests. Wait a moment.');
 
 export function errorHandler(err, _req, res, _next) {
   if (err instanceof GameError) return res.status(err.status).json({ error: { code: err.code, message: err.message, ...err.extra } });
-  if (err?.type === 'entity.parse.failed' || err?.type === 'entity.too.large') return res.status(400).json({ error: { code: 'invalid', message: 'The request could not be read.' } });
+  // Express and its parsers say so when the request is at fault. A missing file of ours is a 404 and does get logged.
+  if (err?.status >= 400 && err.status < 500 && err.status !== 404) return res.status(400).json({ error: { code: 'invalid', message: 'The request could not be read.' } });
   log.error(err);
   return res.status(500).json({ error: { code: 'server', message: 'Something went wrong on the server. Try again.' } });
 }

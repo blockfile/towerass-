@@ -26,11 +26,11 @@ export default function Create() {
   const create = useMutation({
     mutationFn: () => api.post('/characters', { name, classId }),
     onSuccess: (data) => {
-      go('/tower', { replace: true });
+      go('/town', { replace: true });
       setMe(data.me);
     },
   });
-  if (me.characters.length >= CHARACTER_LIMIT) return <Navigate to="/tower" replace />;
+  if (me.characters.length >= CHARACTER_LIMIT) return <Navigate to="/town" replace />;
   const pick = (id) => {
     setClassId(id);
     setShown({ skill: null, n: 0 });
@@ -63,7 +63,7 @@ export default function Create() {
             ))}
           </fieldset>
           <div className="mt-auto hidden pt-6 lg:block">
-            {me.characters.length ? <Button size="sm" to="/tower">Back to {me.character?.name ?? 'your heroes'}</Button> : <Button size="sm" busy={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</Button>}
+            {me.characters.length ? <Button size="sm" to="/town">Back to {me.character?.name ?? 'your heroes'}</Button> : <Button size="sm" busy={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</Button>}
           </div>
         </div>
 

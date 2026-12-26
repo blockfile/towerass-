@@ -57,24 +57,35 @@ function pane(p, a, r, y, { w = 0.7, h = 1.5, light, power = 1.5, frame, pointed
   if (pointed) p.add(cone(w * 0.72, w * 0.7, 4), frame, { p: [x, y + h / 2 + 0.42, z], r: [0, a + Math.PI / 4, 0] });
 }
 
-/** One plain storey: wall, cornice, corner piers, windows. */
-function storey(p, s, g, floor, { lit = 0.62, piers = true, each = 2, window = {}, turn = 0, wide = 0.4 } = {}) {
+/** Turned wall that leaves out the two facets in front, where the gate goes through. profile: [[radius, y], ...] from the bottom up. */
+function openWall(profile, n) {
+  return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), n - 2, TAU / n, TAU - (2 * TAU) / n);
+}
+
+/** One plain storey: wall, cornice, corner piers, windows. `open` storeys have the gate in front. */
+function storey(p, s, g, floor, { lit = 0.62, piers = true, each = 2, window = {}, turn = 0, wide = 0.4, open = false } = {}) {
   const y = (floor - 1) * STOREY;
   const r = radiusAt(floor);
   const n = g.sides;
   const stone = shade(g.stone, s.range(0.92, 1.08));
   const tenth = floor % 10 === 0;
-  p.add(cyl(r * 0.985, r, STOREY, n), stone, { p: [0, y + STOREY / 2, 0], r: [0, turn, 0], ao: 0.16, vary: 0.05 });
-  p.add(cyl(r + wide + (tenth ? 0.9 : 0), r + wide * 0.4, tenth ? 0.7 : 0.4, n), shade(g.trim, tenth ? 1.1 : s.range(0.9, 1)), { p: [0, y + STOREY - 0.2, 0], r: [0, turn, 0], ao: 0.3, vary: 0.04 });
+  const trim = shade(g.trim, tenth ? 1.1 : s.range(0.9, 1));
+  if (open) {
+    p.add(openWall([[r, 0], [r * 0.985, STOREY]], n), stone, { p: [0, y, 0], ao: 0.16, vary: 0.05 });
+    p.add(openWall([[r - 0.4, -0.4], [r + wide * 0.4, -0.4], [r + wide, 0], [r - 0.6, 0]], n), trim, { p: [0, y + STOREY, 0], ao: 0.3, vary: 0.04 });
+  } else {
+    p.add(cyl(r * 0.985, r, STOREY, n), stone, { p: [0, y + STOREY / 2, 0], r: [0, turn, 0], ao: 0.16, vary: 0.05 });
+    p.add(cyl(r + wide + (tenth ? 0.9 : 0), r + wide * 0.4, tenth ? 0.7 : 0.4, n), trim, { p: [0, y + STOREY - 0.2, 0], r: [0, turn, 0], ao: 0.3, vary: 0.04 });
+  }
   const flat = r * Math.cos(Math.PI / n);
   for (let k = 0; k < n; k++) {
-    if (piers) {
+    if (piers && !(open && k === 0)) {
       const [x, z] = on(turn + (k / n) * TAU, r - 0.05);
       p.add(box(0.62, STOREY - 0.3, 0.62), shade(g.trim, 0.86), { p: [x, y + STOREY / 2 - 0.1, z], r: [0, turn + (k / n) * TAU, 0], ao: 0.12 });
     }
     if ((k + floor) % each) continue;
     const a = turn + ((k + 0.5) / n) * TAU;
-    if (floor <= 3 && Math.abs(Math.sin(a / 2)) < 0.3) continue;
+    if (open && Math.abs(Math.sin(a / 2)) < 0.3) continue;
     pane(p, a, flat - 0.02, y + STOREY * 0.48, { light: s.rand() < lit ? g.light : null, power: s.range(0.85, 1.35), frame: shade(g.trim, 0.8), ...window });
   }
 }
@@ -115,12 +126,128 @@ function smallTree(p, s, x, y, z, h, tint) {
   }
 }
 
+// ---- the gate
+
+/** Where the way in lies: `floor` is the height of its threshold, `face` the front of the arch, `veil` the light at the end. */
+export const GATE = { width: 8, floor: 1.6, spring: 10, rise: 5.9, face: 23.6, wall: 19.4, veil: 8.6 };
+
+/** Outline of a pointed opening, from the left foot over the top to the right foot. */
+function opening(w, spring, rise, foot, n = 16) {
+  const top = Array.from({ length: n + 1 }, (_, i) => {
+    const a = Math.PI * (1 - i / n);
+    return [(Math.cos(a) * w) / 2, spring + Math.sin(a) ** 1.25 * rise];
+  });
+  return [[-w / 2, foot], ...top, [w / 2, foot]];
+}
+/** Inner faces of a passage with that outline between two depths. */
+function passage(line, near, far) {
+  const pos = [];
+  for (let i = 0; i < line.length - 1; i++) {
+    const [[ax, ay], [bx, by]] = [line[i], line[i + 1]];
+    pos.push(ax, ay, near, bx, by, far, ax, ay, far, ax, ay, near, bx, by, near, bx, by, far);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+}
+/** Slab in XY with the outline cut out of it. */
+function framed(outer, line, depth) {
+  const shape = new THREE.Shape(outer.map(([x, y]) => new THREE.Vector2(x, y)));
+  shape.holes.push(new THREE.Path(line.map(([x, y]) => new THREE.Vector2(x, y))));
+  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+}
+
+/** Stair, arch and the lit hall behind it. A hero can walk up and in: nothing stands in the way. */
+function gateway(p, s, g) {
+  const { width: w, floor, spring, rise, wall, veil } = GATE;
+  // Stair: the height of the ground in shared/town.js runs through the middle of every step.
+  const run = 0.85;
+  for (let i = 0; i < 9; i++) {
+    const last = i === 8;
+    const z = last ? (25.1 + wall) / 2 : 31.9 - (i + 0.5) * run;
+    const top = last ? floor : 0.1 + i * 0.2;
+    const deep = last ? 25.1 - wall : run + 0.05;
+    for (let k = 0; k < 7; k++) p.add(box(13 / 7 - 0.04, top + 1.8, deep), shade(g.trim, s.range(0.88, 1.1)), { p: [(k - 3) * (13 / 7), (top - 1.8) / 2, z], ao: 0.12 });
+  }
+  for (const side of [-1, 1]) {
+    p.add(box(1.1, 4, 3.4), shade(g.trim, 0.92), { p: [side * 7.1, 0.3, 26.9], ao: 0.3 }).add(box(1.3, 0.28, 3.6), g.trim, { p: [side * 7.1, 2.4, 26.9] });
+    p.add(box(1.1, 3.2, 3.6), shade(g.trim, 0.86), { p: [side * 7.1, -0.2, 30.4], ao: 0.3 }).add(box(1.4, 0.28, 3.8), g.trim, { p: [side * 7.1, 1.5, 30.4] });
+    p.add(cyl(0.26, 0.42, 1.1, 6), '#3a3448', { p: [side * 7.1, 2.1, 31.3] }).add(cyl(0.78, 0.34, 0.5, 7), '#4c445e', { p: [side * 7.1, 2.8, 31.3] }).lit(octa(0.55), '#ff9a48', 2.4, { p: [side * 7.1, 3.7, 31.3], s: [0.8, 1.6, 0.8] });
+  }
+
+  // The front of the first four storeys, and the arch before it.
+  p.add(framed([[-8.2, 0], [8.2, 0], [8.2, 16.4], [-8.2, 16.4]], opening(w, spring, rise, 0.4), 0.9), shade(g.stone, 0.96), { p: [0, 0, wall - 0.4], ao: 0.1 });
+  p.merge(arch(s, { w, h: 8.4, depth: 4.4, pier: 2.4, tint: shade(g.stone, 1.06), trim: g.trim, style: 'pointed', course: 1.05 }), { at: [0, 1.4, 21.4] });
+  // Raised grille: its teeth hang into the light.
+  for (let k = -4; k <= 4; k++) {
+    const x = k * 0.86;
+    const low = 12.1 + (k % 2 ? 0.35 : 0);
+    const high = spring + Math.max(0, 1 - ((2 * x) / w) ** 2) ** 0.625 * rise + 0.4;
+    p.add(box(0.2, high - low, 0.2), '#2c2638', { p: [x, (high + low) / 2, 20.4], ao: 0 }).add(cone(0.17, 0.6, 4), '#2c2638', { p: [x, low - 0.28, 20.4], r: [Math.PI, 0, 0], ao: 0 });
+  }
+  for (const y of [12.9, 14.3]) p.add(box(w * (y > 14 ? 0.74 : 0.96), 0.18, 0.26), '#352e42', { p: [0, y, 20.4], ao: 0 });
+
+  // The hall: bays that narrow towards the light and catch more and more of it.
+  const [dusk, ember, gold] = ['#4a2838', '#e8703a', '#ffd896'].map(color);
+  const warm = (z, power) => {
+    const k = clamp((wall - z) / (wall - veil), 0, 1);
+    return (k < 0.55 ? dusk.clone().lerp(ember, k / 0.55) : ember.clone().lerp(gold, (k - 0.55) / 0.45)).multiplyScalar(power * lerp(0.32, 1.05, k));
+  };
+  const glow = (geo, power, o) => p.glow.push(part(geo, (x, y, z) => warm(z, power), { ao: 0, vary: 0.05, ...o }));
+  const bays = 4;
+  const size = (i) => 1 - i * 0.07;
+  for (let i = 0; i < bays; i++) {
+    const [near, far] = [lerp(wall, veil, i / bays), lerp(wall, veil, (i + 1) / bays)];
+    const [k, q] = [size(i), size(i + 1)];
+    const cut = opening(w * k, spring * (0.6 + k * 0.4), rise * k, floor);
+    glow(passage(cut, near, far), 0.8);
+    glow(framed([[-w, -1], [w, -1], [w, 18], [-w, 18]], opening(w * q, spring * (0.6 + q * 0.4), rise * q, floor), 0.5), 0.42, { p: [0, 0, far] });
+    glow(passage(opening(w * q, spring * (0.6 + q * 0.4), rise * q, floor), far + 0.5, far), 1.25);
+    // Floor in slabs, brightest down the middle.
+    for (let c = -2; c <= 2; c++) for (let d = 0; d < 2; d++) glow(box((w * k) / 5 - 0.05, 0.2, (near - far) / 2 - 0.05), c ? 0.75 - Math.abs(c) * 0.1 : 1.1, { p: [(c * w * k) / 5, floor - 0.1, lerp(near, far, (d + 0.5) / 2)] });
+  }
+}
+
+/** The light at the end of the hall, and a thin skin of it across the arch. */
+function gateLight(time) {
+  const { width: w, floor, spring, rise, wall, veil } = GATE;
+  const flat = (k, z) => {
+    const line = opening(w * k, spring * (0.6 + k * 0.4), rise * k, floor);
+    return new THREE.ShapeGeometry(new THREE.Shape(line.map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, z);
+  };
+  const noise = `
+    varying vec2 vAt; uniform float uTime;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+    float cloud(vec2 p){ return noise(p) * .55 + noise(p * 2.1 + 7.) * .3 + noise(p * 4.3 + 3.) * .15; }`;
+  const make = (geometry, fragment, o) => new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    uniforms: { uTime: time },
+    vertexShader: 'varying vec2 vAt; varying float vFar; void main(){ vAt = position.xy; vec4 mv = modelViewMatrix * vec4(position, 1.); vFar = -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `varying float vFar;${noise}\nvoid main(){ ${fragment} }`,
+    ...o,
+  }));
+  const end = make(flat(0.74, veil + 0.1), `
+    vec2 q = vec2(vAt.x / 3., (vAt.y - 5.6) / 6.4);
+    float warp = cloud(q * 1.7 + vec2(uTime * .05, -uTime * .12));
+    float n = cloud(q * vec2(3.2, 1.5) + warp * 1.6 + vec2(0., -uTime * .22));
+    float core = 1. - length(q * vec2(1.05, .95)) + (n - .5) * .75;
+    vec3 c = mix(vec3(.85, .2, .07), vec3(1.25, .52, .16), smoothstep(-.25, .3, core));
+    c = mix(c, vec3(1.6, 1.12, .6), smoothstep(.25, .9, core));
+    gl_FragColor = vec4(c * (.86 + n * .3) * mix(.62, 1., smoothstep(8., 30., vFar)), 1.);`);
+  const skin = make(flat(1, wall + 1.8), `
+    float side = pow(abs(vAt.x) / 4., 6.) + smoothstep(10., 16., vAt.y) * .35;
+    float n = cloud(vec2(vAt.x * .4 + sin(vAt.y * .35 + uTime * .3) * .5, vAt.y * .16 - uTime * .2));
+    float fold = pow(1. - abs(n - .5) * 2., 9.);
+    float low = 1. - smoothstep(1.6, 6., vAt.y);
+    gl_FragColor = vec4(vec3(1., .5, .2) * (side * .3 + fold * .16 + low * .14), 1.);`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  return [end, skin];
+}
+
 // ---- the eight regions
 const RAISE = {
   entrance(p, s, g) {
-    for (let f = g.from; f <= g.to; f++) storey(p, s, g, f, { each: 1, lit: 0.5 });
+    for (let f = g.from; f <= g.to; f++) storey(p, s, g, f, { each: 1, lit: 0.5, open: f <= 4 });
     // Plinth and buttresses.
-    p.add(cyl(23.4, 25.4, 2.4, 16), shade(g.stone, 0.8), { p: [0, 0.4, 0], ao: 0.4 });
+    p.add(cyl(23.4, 25.4, 2.7, 16), shade(g.stone, 0.8), { p: [0, 0.15, 0], ao: 0.4 });
     for (let k = 0; k < 8; k++) {
       const a = ((k + 0.5) / 8) * TAU;
       const put = (r, y, h, w, d, t) => { const [x, z] = on(a, r); p.add(taper(w * 0.86, w, h, d * 0.5, d, -d * 0.24), shade(g.stone, t), { p: [x, y, z], r: [0, a, 0], ao: 0.3 }); };
@@ -132,21 +259,11 @@ const RAISE = {
       p.add(octa(0.35), g.trim, { p: [x, 27.3, z], s: [1, 2, 1] });
     }
     for (let k = 0; k < 40; k++) { const [x, z] = on((k / 40) * TAU, 19.9); p.add(box(1.5, 1.2, 0.8), g.trim, { p: [x, 20.5, z], r: [0, (k / 40) * TAU, 0] }); }
-    // The gate.
-    const gate = arch(s, { w: 8, h: 8.4, depth: 4.4, pier: 2.4, tint: shade(g.stone, 1.06), trim: g.trim, style: 'pointed', course: 1.05 });
-    for (let k = 0; k < 8; k++) gate.lit(box(8, 1.75, 0.2), mix('#ffcf86', '#d0604c', k / 7), 1.25 - k * 0.09, { p: [0, 0.9 + k * 1.72, -1.1] });
+    gateway(p, s, g);
     for (const side of [-1, 1]) {
-      const leaf = P();
-      for (let k = 0; k < 4; k++) leaf.add(box(0.92, 8.6 + k * 0.9, 0.34), shade('#5a4038', s.range(0.8, 1.15)), { p: [side * (-0.5 - k * 0.95), (8.6 + k * 0.9) / 2, 0] });
-      for (const y of [1.6, 4.2, 6.9]) leaf.add(box(3.8, 0.3, 0.5), '#3a3448', { p: [side * -1.9, y, 0] });
-      gate.merge(leaf, { at: [side * 4, 0, 1.2], ry: side * -1.12 });
-    }
-    p.merge(gate, { at: [0, 1.4, 21.4] });
-    p.merge(stairs(s, { w: 13, n: 8, rise: 0.2, run: 0.9, tint: g.trim }), { at: [0, 0, 31.4] });
-    for (const side of [-1, 1]) {
-      p.merge(statue(s, { tint: shade(g.trim, 0.95), accent: g.trim, crown: true, eyes: g.light }), { at: [side * 9.4, 0.4, 28.6], ry: side * -0.15, k: 2.5 });
+      p.add(box(5.2, 2.6, 4.8), shade(g.stone, 0.86), { p: [side * 9.5, -0.9, 28.6], ao: 0.3 });
+      p.merge(statue(s, { tint: shade(g.trim, 0.95), accent: g.trim, crown: true, eyes: g.light }), { at: [side * 9.6, 0.4, 28.6], ry: side * -0.15, k: 2.5 });
       p.merge(banner(s, { w: 2.4, h: 8, tint: '#7a2c48', emblem: '#d8b088' }), { at: [side * 7.6, 15.6, 23.2], ry: 0 });
-      p.add(cyl(0.2, 0.34, 2.4, 6), '#3a3448', { p: [side * 5.6, 2.4, 29.4] }).add(cyl(0.7, 0.3, 0.5, 7), '#4c445e', { p: [side * 5.6, 3.7, 29.4] }).lit(octa(0.55), '#ff9a48', 2.4, { p: [side * 5.6, 4.6, 29.4], s: [0.8, 1.6, 0.8] });
     }
   },
   forest(p, s, g) {
@@ -431,11 +548,14 @@ function lockable(material, limit, dim) {
   return material;
 }
 
-export function buildTower() {
+/** `inTown` leaves out the land, the lights and the embers: the town at its foot brings its own (town.js). */
+export function buildTower({ inTown = false } = {}) {
   const object = new THREE.Group();
   const limit = { value: 1e6 };
   const time = { value: 0 };
   const stone = lockable(solidMaterial({ roughness: 0.86, metalness: 0.04 }), limit, 'grey * vec3(.4, .36, .5)');
+  // The town's light is softer than the Tower's own.
+  if (inTown) stone.color.setScalar(1.3);
   const glow = lockable(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), limit, 'grey * vec3(.045, .04, .07)');
   const place = (p, { cast = true } = {}) => {
     const solids = [...p.solid, ...p.cloth.map((c) => { const q = c.clone(); q.deleteAttribute('sway'); q.deleteAttribute('normal'); return q; })];
@@ -450,7 +570,8 @@ export function buildTower() {
   stairway(props);
   props.forEach((p) => place(p));
   place(satellites(dice(5)));
-  place(land(dice(21)));
+  if (!inTown) place(land(dice(21)));
+  object.add(...gateLight(time));
 
   const ridge = new THREE.Mesh(bake(mountains(dice(8)).solid), solidMaterial({ roughness: 1, metalness: 0 }));
   object.add(ridge);
@@ -577,28 +698,30 @@ export function buildTower() {
   object.add(sky, stars);
   const dusk = { zenith: [color('#1c1638'), color('#0b0a24')], mid: [color('#4a2c5e'), color('#2c1f56')], horizon: [color('#c8604e'), color('#d8705a')] };
 
-  const hemi = new THREE.HemisphereLight('#a898e0', '#7c4e62', 1.25);
-  const key = new THREE.DirectionalLight('#ffa468', 3.6);
-  key.position.set(sun[0] * 300, 260, sun[2] * 300);
-  key.target.position.set(0, 206, 0);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 4096);
-  key.shadow.normalBias = 0.16;
-  key.shadow.bias = -0.0006;
-  Object.assign(key.shadow.camera, { left: -44, right: 44, top: 226, bottom: -226, near: 180, far: 480 });
-  const fill = new THREE.DirectionalLight('#7f8cff', 1.25);
-  fill.position.set(200, 160, -60);
-  const front = new THREE.DirectionalLight('#c89ad0', 0.75);
-  front.position.set(60, 60, 220);
-  object.add(hemi, key, key.target, fill, front);
+  if (!inTown) {
+    const hemi = new THREE.HemisphereLight('#a898e0', '#7c4e62', 1.25);
+    const key = new THREE.DirectionalLight('#ffa468', 3.6);
+    key.position.set(sun[0] * 300, 260, sun[2] * 300);
+    key.target.position.set(0, 206, 0);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 4096);
+    key.shadow.normalBias = 0.16;
+    key.shadow.bias = -0.0006;
+    Object.assign(key.shadow.camera, { left: -44, right: 44, top: 226, bottom: -226, near: 180, far: 480 });
+    const fill = new THREE.DirectionalLight('#7f8cff', 1.25);
+    fill.position.set(200, 160, -60);
+    const front = new THREE.DirectionalLight('#c89ad0', 0.75);
+    front.position.set(60, 60, 220);
+    object.add(hemi, key, key.target, fill, front);
 
-  const gateLamp = new THREE.PointLight('#ffae6a', 260, 46, 1.7);
-  gateLamp.position.set(0, 7, 33);
-  object.add(gateLamp);
+    const gateLamp = new THREE.PointLight('#ffae6a', 260, 46, 1.7);
+    gateLamp.position.set(0, 7, 33);
+    object.add(gateLamp);
 
-  const embers = motes({ count: 90, area: [34, 24, 34], center: [0, 22, 12], color: ['#ffb070', '#ffd8a0'], power: 1.5, size: 0.42, rise: 0.8, sway: 1.6, seed: 4, keepOut: 24 });
-  object.add(embers.object);
-  movers.push((t) => embers.update(t));
+    const embers = motes({ count: 90, area: [34, 24, 34], center: [0, 22, 12], color: ['#ffb070', '#ffd8a0'], power: 1.5, size: 0.42, rise: 0.8, sway: 1.6, seed: 4, keepOut: 24 });
+    object.add(embers.object);
+    movers.push((t) => embers.update(t));
+  }
 
   return {
     object,

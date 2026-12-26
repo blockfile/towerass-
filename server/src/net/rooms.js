@@ -72,6 +72,7 @@ export function createRooms({ Fight, gateway, settle, release, abort, lookup, on
   function open({ id, floorId, difficultyId, seed, heroes }) {
     const room = {
       id,
+      floorId,
       fight: new Fight({ floorId, difficultyId, heroes, seed }),
       clock: new Clock(now),
       ticks: 0,
@@ -267,6 +268,20 @@ export function createRooms({ Fight, gateway, settle, release, abort, lookup, on
     disconnected,
     input,
     has: (characterId) => roomOf.has(characterId),
+    /** Still expected in a fight, and not just waiting for a result to be saved. */
+    fighting(characterId) {
+      const room = roomOf.get(characterId);
+      return !!room && room.phase !== 'over' && !room.members.get(characterId).gone;
+    },
+    /** { [floorId]: heroes fighting there now } */
+    climbing() {
+      const floors = {};
+      for (const room of rooms.values()) {
+        const n = room.phase === 'over' ? 0 : joined(room).length;
+        if (n) floors[room.floorId] = (floors[room.floorId] ?? 0) + n;
+      }
+      return floors;
+    },
     running: (fightId) => rooms.has(fightId),
     /** Room time for clock synchronisation, or null when the hero is not in a fight. */
     time: (characterId) => roomOf.get(characterId)?.clock.time() ?? null,

@@ -1,0 +1,112 @@
+/* Names, speech and map marks over the town. Moved by transform only; see labels.js. */
+/* Names are stacked by distance among themselves, never over the screen's own panels. */
+.town-layer { isolation: isolate; }
+.town-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  text-align: center;
+  color: var(--color-bone);
+  font: 700 1rem/1.15 var(--font-body);
+  /* Lamps and pale walls pass behind: the outline is what the letters are read against. */
+  -webkit-text-stroke: 4px #1b1430;
+  paint-order: stroke fill;
+  text-shadow: 0 1px 6px rgb(27 20 48 / 0.8);
+  will-change: transform;
+  transition: opacity 0.18s linear;
+}
+.town-tag.is-off {
+  opacity: 0 !important;
+  visibility: hidden;
+  transition: opacity 0.18s linear, visibility 0s 0.18s;
+}
+.town-name { display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.town-name svg { width: 0.95rem; height: 0.95rem; overflow: visible; fill: var(--color-verdigris); stroke: #1b1430; stroke-width: 4px; paint-order: stroke; }
+.town-tag small { font: 500 0.9375rem/1.15 var(--font-body); white-space: nowrap; }
+.town-tag.is-far small { display: none; }
+.town-tag.is-lit .town-name { color: #ffc493; }
+
+/* Townsfolk are never to be mistaken for players: their own colour, and it says so. */
+.town-tag.is-folk .town-name { color: #f3d48d; }
+.town-tag.is-folk.is-far small { display: block; }
+
+.town-tag.is-place { font: 500 1.6rem/1 var(--font-display); -webkit-text-stroke-width: 5px; }
+.town-tag.is-place small { display: none; }
+.town-tag.is-place.is-lit .town-name { color: #ffb67d; }
+
+/* Speech */
+.town-says { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; margin-bottom: 0.45rem; }
+.town-says:empty { display: none; }
+.town-says.is-off { visibility: hidden; }
+.town-say {
+  max-width: min(17rem, 62vw);
+  padding: 0.45rem 0.8rem 0.5rem;
+  background: #efe5d1;
+  color: #2a1f40;
+  font: 500 1.0625rem/1.3 var(--font-body);
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  /* Colours, not opacity or movement: those give the bubble a layer of its own, and the first one costs a frame of 60 ms. */
+  animation: town-say 0.22s linear;
+  transition: color 0.25s linear, background-color 0.25s linear;
+}
+.town-say.is-gone { color: transparent; background-color: transparent; }
+.town-says::after {
+  content: '';
+  width: 14px;
+  height: 8px;
+  margin-top: calc(-0.3rem - 1px);
+  background: #efe5d1;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+@keyframes town-say { from { color: transparent; background-color: transparent; } }
+
+/* The map: every hero is a dot, every door has its name, and the land outside the wall steps back */
+.town-layer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(min(82vh, 78vw) min(66vh, 66vw) at 50% 54%, transparent 66%, rgb(27 20 48 / 0.78) 100%);
+  transition: opacity 0.5s linear;
+}
+.town-layer.town-map::before { opacity: 1; }
+.town-dot { display: none; }
+.town-map .town-dot {
+  display: block;
+  width: 13px;
+  height: 13px;
+  background: var(--color-bone);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.town-map .town-tag:not(.is-place) > :not(.town-dot) { display: none; }
+.town-map .town-tag.is-lit:not(.is-place) > .town-name { display: flex; }
+.town-map .town-tag.is-party .town-dot { background: var(--color-verdigris); }
+.town-map .town-tag.is-folk { display: none; }
+.town-map .town-tag.is-me { z-index: 3; }
+.town-map .town-tag.is-me > .town-name { display: flex; color: #ffb67d; }
+.town-map .town-tag.is-me .town-dot { width: 19px; height: 19px; background: var(--color-ember); }
+.town-map .town-tag.is-place .town-dot { display: none; }
+.town-map .town-tag.is-place small { display: block; text-wrap: balance; }
+@media (max-width: 700px) {
+  .town-map .town-tag.is-place { font-size: 1.3rem; }
+  .town-map .town-tag.is-place small { display: none; }
+}
+.town-tag.is-me > .town-name { display: none; }
+
+/* Light from the gate as a hero walks through it */
+.town-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(90% 80% at 50% 45%, #ffe3b8 0%, #ff9d55 32%, #6d2f4e 70%, #1b1430 100%);
+  transition: opacity 0.6s cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+.town-glow.is-on { opacity: 1; }

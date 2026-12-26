@@ -9,3 +9,4 @@ export * from './items.js';
 export * from './economy.js';
 export * from './stats.js';
 export * from './town.js';
+export * from './wallet.js';

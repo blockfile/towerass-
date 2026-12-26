@@ -6,7 +6,7 @@ const SIZE = 128;
 const cache = new Map();
 let studio = null;
 
-function getStudio() {
+export function getStudio() {
   if (studio) return studio;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(SIZE, SIZE, false);

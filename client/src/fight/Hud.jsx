@@ -138,8 +138,8 @@ function Allies({ allies }) {
   );
 }
 
-/** The left thumb: a stick that appears where it lands. */
-function Stick({ game }) {
+/** The left thumb: a stick that appears where it lands, within `area`. `rest` is where it waits, above the bottom edge. */
+export function Stick({ game, area = 'inset-y-0 left-0 w-1/2', rest = '34px' }) {
   const [at, setAt] = useState(null);
   const knob = useRef();
   const move = (e) => {
@@ -153,11 +153,12 @@ function Stick({ game }) {
   };
   const end = () => {
     setAt(null);
+    knob.current.style.transform = '';
     game.input?.steer(0, 0);
   };
   return (
     <div
-      className="absolute inset-y-0 left-0 w-1/2"
+      className={cx('absolute', area)}
       onPointerDown={(e) => {
         if (at) return;
         unlockSound();
@@ -168,7 +169,7 @@ function Stick({ game }) {
       onPointerUp={end}
       onPointerCancel={end}
     >
-      <div className="pointer-events-none fixed size-32 rounded-full border-2 border-bone/40 bg-dusk-950/30" style={at ? { left: at.x - 64, top: at.y - 64 } : { left: 28, bottom: 'calc(env(safe-area-inset-bottom) + 34px)' }}>
+      <div className="pointer-events-none fixed size-32 rounded-full border-2 border-bone/40 bg-dusk-950/30" style={at ? { left: at.x - 64, top: at.y - 64 } : { left: 28, bottom: `calc(env(safe-area-inset-bottom) + ${rest})` }}>
         <div ref={knob} className="absolute inset-8 rounded-full bg-bone/60" />
       </div>
     </div>

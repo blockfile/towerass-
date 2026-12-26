@@ -1,10 +1,11 @@
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Rng, enhanceCost, rollItem } from '@ascension/shared';
 import { createApp } from '../src/app.js';
 import { ensureCollections, startEmbedded } from '../src/db/connect.js';
+import { log } from '../src/lib/logger.js';
 import { Character, Item, RewardGrant } from '../src/models/index.js';
 import { createLive } from '../src/net/live.js';
 import { FakeFight } from './support/fakeFight.js';
@@ -59,6 +60,19 @@ describe('accounts and heroes', () => {
     await request(app).post('/api/auth/register').send({ email: 'a@test.dev', password: 'short' }).expect(400);
     await request(app).post('/api/auth/login').send({ email: { $gt: '' }, password: { $gt: '' } }).expect(400);
     await request(app).get('/api/me').set('Cookie', 'ascension_session=eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0.').expect(401);
+  });
+
+  it('answers what it cannot read with 400, and does not fill the log with it', async () => {
+    const { agent } = await player();
+    const logged = vi.spyOn(log, 'error');
+    const send = (headers, text = '{}') => request(app).post('/api/auth/login').set({ 'Content-Type': 'application/json', ...headers }).send(text);
+    const replies = [
+      await send({}, '{'), await send({}, JSON.stringify({ email: 'x'.repeat(30_000) })), await send({ 'Content-Type': 'application/json; charset=foo' }),
+      await send({ 'Content-Encoding': 'nope' }), await send({ 'Content-Encoding': 'gzip' }), await agent.get('/api/fights/%E0%A4%A'),
+    ];
+    expect(replies.map((r) => [r.status, r.body.error?.code])).toEqual(replies.map(() => [400, 'invalid']));
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   it('creates heroes with starter gear, unique names and a limit', async () => {

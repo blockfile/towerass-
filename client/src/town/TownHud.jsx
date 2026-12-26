@@ -1,0 +1,256 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { EMOTES, PLACES, TOWN_NAME } from '@ascension/shared';
+import { Glyph } from '../components/icons.jsx';
+import { Slab } from '../components/ui.jsx';
+import { Stick } from '../fight/Hud.jsx';
+import { cx } from '../lib/format.js';
+import { useMedia } from '../lib/hooks.js';
+import { useMe } from '../lib/me.js';
+import Chat from './Chat.jsx';
+import { DOORS } from './doors.js';
+import { Invitation, People, PlayerCard } from './People.jsx';
+import { Controls, Gestures, Places, SIGN, firstTime, seen } from './Panels.jsx';
+import { Close, Key } from './parts.jsx';
+import { useTown } from './store.js';
+
+const heroes = (n) => `${n} ${n === 1 ? 'hero' : 'heroes'}`;
+
+// ---- what goes on in the world
+
+/** { [floorId]: heroes } as [[floorId, heroes], ...], the highest floor first. */
+const fights = (climbing) => Object.entries(climbing).map(([f, n]) => [Number(f), n]).sort((a, b) => b[0] - a[0]);
+
+function World({ counts, offline, fighting, brief }) {
+  const inside = fights(counts.climbing).reduce((sum, [, n]) => sum + n, 0);
+  return (
+    <div className="town-title">
+      <h1 className="text-3xl sm:text-4xl">{TOWN_NAME}</h1>
+      {offline ? <p className={brief ? 'sr-only' : 'town-note mt-1.5 inline-block text-sm font-bold text-gold'} role="alert">{fighting ? 'You are alone here until your fight is over' : 'Connecting…'}</p> : (
+        <p className={brief ? 'sr-only' : 'mt-1 text-sm leading-snug'}>
+          {counts.online > 1 ? `${counts.online} online` : 'Only you are online'}
+          {inside > 0 && `, ${inside} in the Tower`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The whole Tower as a ruler at the edge of the screen, with a light on every floor that is being fought on right now. */
+function Climbing({ climbing }) {
+  const now = fights(climbing);
+  if (!now.length) return null;
+  // Labels need room: one is left out when the floor above it is too close. Its light stays.
+  let free = 101;
+  const marks = now.map(([floor, n]) => {
+    const named = floor <= free - 9 || free === 101;
+    if (named) free = floor;
+    return { floor, n, named };
+  });
+  return (
+    <div className="town-climb" role="img" aria-label={`Being fought on right now: ${now.map(([f, n]) => `floor ${f} by ${heroes(n)}`).join(', ')}`}>
+      {marks.map(({ floor, n, named }) => (
+        <span key={floor} className="town-climb-mark" style={{ bottom: `${floor - 1}%` }}>
+          {named && <span>Floor {floor}<small>{heroes(n)}</small></span>}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ---- what the hero stands at
+
+/** The one thing E does here. Also a button, for a pointer or a thumb. */
+function Prompt({ sign, title, sub, touch, onUse }) {
+  return (
+    <button type="button" className="town-prompt slab slab-btn" onClick={onUse}>
+      {!touch && <Key>E</Key>}
+      {sign && <Glyph id={sign} className="size-8 shrink-0 text-ember" />}
+      <span className="min-w-0 text-left">
+        <span className="block text-lg leading-tight font-bold">{title}</span>
+        <span className="block text-sm leading-tight text-bone-dim">{sub}</span>
+      </span>
+    </button>
+  );
+}
+
+const inSentence = (name) => name.replace(/^The /, 'the ');
+const DOOR = {
+  gate: { title: 'Climb the Tower', sub: 'Walk through the gate' },
+  ...Object.fromEntries(PLACES.filter((p) => p.id !== 'gate').map((p) => [p.id, { title: `Enter ${inSentence(p.name)}`, sub: p.does }])),
+};
+
+function Speech({ folk, line, touch, onNext, onClose }) {
+  return (
+    <Slab as="section" glass aria-label={`Talking to ${folk.name}`} className="town-speech">
+      <header className="flex items-start justify-between gap-3 pl-5">
+        <p className="pt-3">
+          <span className="font-display text-2xl leading-none">{folk.name}</span>
+          <span className="ml-2.5 text-sm text-bone-dim">{folk.role}, one of the townsfolk</span>
+        </p>
+        <Close onClick={onClose} label={`Stop talking to ${folk.name}`} />
+      </header>
+      <div className="flex items-end justify-between gap-4 pr-4 pb-4 pl-5">
+        <p className="min-h-12 text-lg leading-snug" role="status">{line}</p>
+        <button type="button" className="slab slab-btn flex min-h-10 shrink-0 items-center gap-2 px-3 text-sm" onClick={onNext}>
+          {!touch && <Key>E</Key>}Go on
+        </button>
+      </div>
+    </Slab>
+  );
+}
+
+/** Everything over the town. It keeps to the edges: the middle belongs to the Tower and the heroes. */
+export default function TownHud({ town }) {
+  const s = useTown(useShallow(({ chat, problem, ...rest }) => rest));
+  const { data: me } = useMe();
+  const touch = useMedia('(hover: none) and (pointer: coarse)');
+  const narrow = useMedia('(max-width: 1023px)');
+  const compact = touch || narrow;
+  const upright = useMedia('(max-aspect-ratio: 1/1)');
+  /** A phone held sideways. */
+  const flat = useMedia('(max-height: 520px)');
+  const [chatting, setChatting] = useState(false);
+  /** 'people' | 'gestures' | 'controls' | null. The card and the map belong to the town itself. */
+  const [panel, setPanel] = useState(() => (firstTime() ? 'controls' : null));
+  /** The controls are open by themselves, for a hero who is here for the first time. */
+  const [intro, setIntro] = useState(panel === 'controls');
+  const [back, setBack] = useState(null);
+  const byKeys = useRef(false);
+  const root = useRef(null);
+  const hero = s.people.find((p) => p.characterId === s.target);
+
+  /** What Escape would close, the newest layer first. */
+  const top = chatting ? 'chat' : s.line ? 'speech' : hero ? 'card' : s.map ? 'map' : panel;
+  const open = useCallback((what) => {
+    setBack(null);
+    setIntro(false);
+    setPanel(what === 'map' ? null : what);
+    town.map(what === 'map');
+    town.select(null);
+    if (what) setChatting(false);
+  }, [town]);
+  const shut = useCallback((what) => {
+    // A panel that held the keyboard hands it back to the button that opened it.
+    const held = root.current.contains(document.activeElement);
+    byKeys.current = held;
+    if (what === 'chat') {
+      setChatting(false);
+      document.activeElement.blur();
+    } else if (what === 'speech') useTown.setState({ line: null });
+    else if (what === 'card') {
+      setBack(useTown.getState().target);
+      town.select(null);
+    } else {
+      if (what === 'map') town.map(false);
+      setIntro(false);
+      setPanel(null);
+      if (held) root.current.querySelector(`[data-opens="${what}"]`)?.focus();
+    }
+  }, [town]);
+  const chat = useCallback(() => {
+    if (compact) open(null);
+    setChatting(true);
+  }, [compact, open]);
+
+  useEffect(() => {
+    const key = (e) => {
+      // While the camera comes down, any key only ends that.
+      if (s.arriving || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape' && top) {
+        e.preventDefault();
+        shut(top);
+      }
+      if (e.repeat || e.target.closest?.('input, textarea, select')) return;
+      if (e.key === 'Enter' && !e.target.closest?.('button, a')) {
+        e.preventDefault();
+        chat();
+      }
+      if (e.code === 'KeyM') s.map ? shut('map') : open('map');
+      const gesture = EMOTES[Number(/^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]) - 1];
+      if (gesture) town.emote(gesture.id);
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [town, top, s.arriving, s.map, open, shut, chat]);
+
+  // The controls introduce themselves once and leave again; whoever goes through a door has found out how to walk.
+  useEffect(() => seen, []);
+  useEffect(() => {
+    if (!intro || s.arriving) return undefined;
+    const t = setTimeout(() => {
+      setIntro(false);
+      setPanel(null);
+    }, 20_000);
+    return () => clearTimeout(t);
+  }, [intro, s.arriving]);
+
+  const tool = (what, on, label, children) => (
+    <button type="button" data-opens={what} className="slab slab-btn town-tool" aria-expanded={on} aria-label={label} onClick={() => (on ? shut(what) : open(what))}>{children}</button>
+  );
+  const here = s.people.length + 1;
+  const door = s.place && DOORS[s.place] && { sign: SIGN[s.place], ...DOOR[s.place] };
+  const ask = door || (s.folk && { title: `Talk to ${s.folk.name}`, sub: `${s.folk.role}, one of the townsfolk` });
+  const prompt = ask && s.phase === 'live' && !s.line && <Prompt {...ask} touch={touch} onUse={() => town.use()} />;
+  const busy = compact && (hero || s.map || panel || s.invite);
+  const low = compact && upright;
+  const map = s.map && !hero && <Places low={low} byKeys={byKeys} onPick={(id) => { shut('map'); town.goTo(id); }} onClose={() => shut('map')} />;
+  /** On a small screen these lie where the thumbs' controls are, which make way. */
+  const below = compact && (s.line || (low && map));
+  /** And in a low one there is no room for them under a panel. */
+  const crowded = below || (compact && flat && (hero || s.map || s.invite || panel === 'people' || panel === 'controls'));
+
+  return (
+    <>
+      {s.arriving && <p className="town-note town-skip">{touch ? 'Tap to skip' : 'Press any key to skip'}</p>}
+      <div
+        ref={root}
+        className={cx('town-hud', compact ? 'is-compact' : 'is-wide', (s.arriving || s.phase !== 'live') && 'is-away')}
+        onClickCapture={(e) => {
+          byKeys.current = e.detail === 0;
+          // After a click the keyboard belongs to the hero again, or Enter would press the same button once more.
+          if (e.detail) e.target.closest('button')?.blur();
+        }}
+      >
+        {touch && !below && <div className="pad town-stick"><Stick game={town} area="inset-y-0 left-0 w-1/2" rest="var(--rest)" /></div>}
+
+        <div className="town-west">
+          <World counts={s.counts} offline={s.offline} fighting={!!me?.fight} brief={busy} />
+          {!compact && <Climbing climbing={s.counts.climbing} />}
+          <Chat town={town} open={chatting} onOpen={chat} onClose={() => shut('chat')} onPick={(id) => { if (compact) setChatting(false); town.select(id); }} compact={compact} hidden={busy} />
+        </div>
+
+        <div className="town-east">
+          <div className="flex gap-2">
+            {tool('people', panel === 'people', `Who is here: ${heroes(here)}`, <><Glyph id="party" className="size-5" /><span>{compact ? here : `${here} here`}</span></>)}
+            {tool('map', s.map, 'Map', <><Glyph id="map" className="size-5" />{!compact && <span>Map</span>}</>)}
+            {tool('controls', panel === 'controls', 'Controls', compact ? <span className="font-bold">?</span> : <span>Controls</span>)}
+          </div>
+          {s.invite && <Invitation key={s.invite.code} invite={s.invite} />}
+          {compact && s.invite ? null
+            : hero ? <PlayerCard key={hero.characterId} hero={hero} town={town} byKeys={byKeys} onClose={() => shut('card')} />
+            : s.map ? !low && map
+            : panel === 'people' ? <People people={s.people} back={back} byKeys={byKeys} onPick={town.select.bind(town)} onClose={() => shut('people')} />
+            : panel === 'controls' ? <Controls touch={touch} byKeys={byKeys} onClose={() => shut('controls')} />
+            : null}
+          <div className={cx('town-hands', crowded && 'is-gone')}>
+            {panel === 'gestures' && !hero && !s.map && <Gestures touch={touch} byKeys={byKeys} onPick={(id) => { town.emote(id); shut('gestures'); }} onClose={() => shut('gestures')} />}
+            {compact && prompt}
+            <div className="flex gap-2">
+              {compact && <button type="button" className="slab slab-btn town-thumb" aria-label="Chat" onClick={() => (chatting ? shut('chat') : chat())}><Glyph id="chat" className="size-7" /></button>}
+              <button type="button" data-opens="gestures" className={cx('slab slab-btn', compact ? 'town-thumb' : 'town-tool')} aria-expanded={panel === 'gestures'} aria-label="Gestures" onClick={() => (panel === 'gestures' ? shut('gestures') : open('gestures'))}>
+                <Glyph id="wave" className={compact ? 'size-7' : 'size-5'} />{!compact && <span>Gestures</span>}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="town-south">
+          {!compact && prompt}
+          {s.line && s.folk && <Speech folk={s.folk} line={s.line} touch={touch} onNext={() => town.use()} onClose={() => shut('speech')} />}
+          {low && !s.line && map}
+        </div>
+      </div>
+    </>
+  );
+}

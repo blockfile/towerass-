@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import Stage from './Stage.jsx';
-import { clamp, damp, lerp, smoothstep } from './kit.js';
+import { clamp, damp, smoothstep } from './kit.js';
 import { motes } from './sky.js';
 import { FLOORS, STOREY, TOP, buildTower, floorAt, floorY, pickGeometry, radiusAt, ringAt, ringGeometry } from './tower.js';
 
@@ -11,26 +11,14 @@ const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').match
 
 /** Camera poses. Each returns { eye, look, side, lift }: side and lift slide the picture across the screen. */
 const pose = {
-  /** The climb: from the gate, around every region, to the open sky above the summit. */
-  landing(p, tall) {
-    const rise = p < 0.5 ? 2 * p * p * 0.86 + p * 0.14 : 1 - 2 * (1 - p) ** 2 * 0.86 - (1 - p) * 0.14;
-    const y = lerp(tall ? 13 : 5.5, TOP + 26, rise);
-    const a = 0.42 + p * Math.PI * 2.15;
-    const r = radiusAt(floorAt(Math.min(y, TOP - 1)));
-    const near = lerp(62, 30 + r * 1.7, smoothstep(p, 0, 0.16));
-    // Once, on the way, the view opens out to show how much is left.
-    const wide = 1 + 0.8 * Math.exp(-(((p - 0.4) / 0.11) ** 2));
-    const d = lerp(near, 46, smoothstep(p, 0.86, 1)) * wide * (tall ? lerp(1.85, 1.35, smoothstep(p, 0, 0.2)) : 1);
-    const ahead = lerp(lerp(27, 9, smoothstep(p, 0, 0.2)), -14, smoothstep(p, 0.82, 1));
-    return { eye: [Math.sin(a) * d, y, Math.cos(a) * d], look: [0, y + ahead, 0], side: tall ? 0 : 0.2, lift: 0 };
-  },
-  gate(p, tall) {
+  gate(tall) {
     return { eye: [tall ? 2 : -11, 10, tall ? 118 : 104], look: [0, tall ? 30 : 25, 0], side: tall ? 0 : 0.17, lift: tall ? 0.06 : 0 };
   },
   map(floor, tall, aspect) {
     const y = floor === FLOORS ? TOP + 4 : floorY(floor);
     const r = radiusAt(floor);
-    const a = 0.5 + Math.sin(floor * 0.085) * 0.62;
+    // The first floors are seen from in front of the gate, where the hero has just come in.
+    const a = (0.5 + Math.sin(floor * 0.085) * 0.62) * smoothstep(floor, 1, 8);
     // Eight or nine storeys on a wide screen; on a narrow one, whatever it takes to fit the tower's width.
     const fit = (r * 1.12) / (Math.tan((FOV * Math.PI) / 360) * aspect);
     const d = tall ? Math.max(58, fit) : 34 + r * 1.15;
@@ -38,7 +26,7 @@ const pose = {
   },
 };
 
-function Scene({ mode, progress, floor, unlocked, onSelect }) {
+function Scene({ mode, floor, unlocked, onSelect }) {
   const { gl, camera, size } = useThree();
   const still = useMemo(calm, []);
   const tower = useMemo(buildTower, []);
@@ -51,7 +39,7 @@ function Scene({ mode, progress, floor, unlocked, onSelect }) {
     ring.visible = hover.visible = false;
     return { ring, hover, sparks, lamp, pick: pickGeometry() };
   }, []);
-  const state = useRef({ p: null, eye: new THREE.Vector3(), look: new THREE.Vector3(), side: 0, lift: 0, y: 0, a: 0, d: 0, frames: 0, view: '' });
+  const state = useRef({ y: 0, a: 0, d: 0, frames: 0, view: '' });
 
   useEffect(() => () => {
     tower.dispose();
@@ -71,11 +59,9 @@ function Scene({ mode, progress, floor, unlocked, onSelect }) {
     const t = still ? 0 : clock.elapsedTime;
     const aspect = size.width / size.height;
     const tall = aspect < 0.9;
-    const first = s.p === null;
+    const first = s.frames === 0;
     if (s.frames < 3) { s.frames++; gl.shadowMap.needsUpdate = true; }
 
-    const target = clamp(progress?.current ?? 0, 0, 1);
-    s.p = first ? target : damp(s.p, target, still ? 14 : 4.5, dt);
     const at = clamp(Math.round(floor ?? 1), 1, FLOORS);
     let want;
     if (mode === 'map') {
@@ -87,13 +73,10 @@ function Scene({ mode, progress, floor, unlocked, onSelect }) {
       for (const n of ['y', 'a', 'd']) s[n] = jump ? goal[n] : damp(s[n], goal[n], speed, dt);
       const a = s.a + Math.sin(t * 0.16) * 0.05;
       want = { ...k, eye: [Math.sin(a) * s.d, s.y + s.d * 0.12 + Math.sin(t * 0.23) * 0.5, Math.cos(a) * s.d], look: [0, s.y, 0] };
-    } else if (mode === 'gate') {
-      want = pose.gate(0, tall);
+    } else {
+      want = pose.gate(tall);
       want.eye[0] += Math.sin(t * 0.1) * 2.4;
       want.eye[1] += Math.sin(t * 0.17) * 0.5;
-    } else {
-      want = pose.landing(s.p, tall);
-      want.eye[1] += Math.sin(t * 0.3) * 0.35;
     }
     s.view = mode;
     camera.position.set(...want.eye);
@@ -159,15 +142,14 @@ function Scene({ mode, progress, floor, unlocked, onSelect }) {
 }
 
 /**
- * The Tower, seen three ways. Fills its parent.
- *   mode "landing"  progress.current (0..1) climbs from the gate to above the summit
+ * The Tower, seen two ways. Fills its parent. The front page has its own view, town/Vista.jsx.
  *   mode "gate"     calm view of the entrance, for signing in
  *   mode "map"      frames `floor`, dims floors above `unlocked`, and calls onSelect(floorId) on click
  */
-export default function TowerView({ mode = 'landing', progress, floor = 1, unlocked = FLOORS, onSelect, className = '' }) {
+export default function TowerView({ mode, floor = 1, unlocked = FLOORS, onSelect, className = '' }) {
   return (
     <Stage camera={{ position: [0, 6, 70], fov: FOV, near: 1, far: 3200 }} bloom={0.6} className={className}>
-      <Scene mode={mode} progress={progress} floor={floor} unlocked={unlocked} onSelect={onSelect} />
+      <Scene mode={mode} floor={floor} unlocked={unlocked} onSelect={onSelect} />
     </Stage>
   );
 }

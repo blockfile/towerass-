@@ -9,6 +9,7 @@ if (process.env.NODE_ENV !== 'test' && fs.existsSync(envFile)) process.loadEnvFi
 
 const env = process.env.NODE_ENV ?? 'development';
 const dataDir = path.join(serverDir, '.data');
+const port = Number(process.env.PORT ?? 4100);
 
 /** Development keeps a generated secret so sessions survive restarts. Production must provide one. */
 function jwtSecret() {
@@ -22,10 +23,20 @@ function jwtSecret() {
   return fs.readFileSync(file, 'utf8');
 }
 
+/** The Vite dev server on its own port, and this server when it serves the built client. */
+const devOrigins = env === 'production' ? [] : [process.env.CLIENT_PORT ?? 5180, port].flatMap((p) => [`http://localhost:${p}`, `http://127.0.0.1:${p}`]);
+
+/** Where the game is played, for example https://play.example. Wallets show this address when they ask for a signature. */
+const publicOrigins = (process.env.PUBLIC_ORIGIN ?? '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
+  const url = URL.canParse(s) ? new URL(s) : null;
+  if (!/^https?:$/.test(url?.protocol) || url.href !== `${url.origin}/`) throw new Error(`PUBLIC_ORIGIN must look like https://play.example, without a path. It has "${s}".`);
+  return url.origin;
+});
+
 export const config = {
   env,
   production: env === 'production',
-  port: Number(process.env.PORT ?? 4100),
+  port,
   mongodbUri: process.env.MONGODB_URI || null,
   mongoDbName: process.env.MONGO_DB_NAME ?? 'ascension',
   mongoDevPort: Number(process.env.MONGO_DEV_PORT ?? 27118),
@@ -34,7 +45,9 @@ export const config = {
   sessionDays: 30,
   trustProxy: process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) : false,
   /** The Vite dev server proxies sockets, so its origin differs from our host. */
-  devOrigins: env === 'production' ? [] : ['localhost', '127.0.0.1'].map((h) => `http://${h}:${process.env.CLIENT_PORT ?? 5180}`),
+  devOrigins,
+  /** The only addresses that wallet requests may come from. Without one, wallets are off. */
+  origins: [...new Set([...publicOrigins, ...devOrigins])],
   clientDist: path.resolve(serverDir, '../client/dist'),
   logLevel: process.env.LOG_LEVEL ?? 'info',
 };

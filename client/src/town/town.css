@@ -1,0 +1,218 @@
+/* The town fills the page between the header and, on a phone, the menu at the bottom. */
+.town {
+  position: absolute;
+  inset: 0 0 calc(4rem + env(safe-area-inset-bottom));
+  overflow: hidden;
+  background: var(--color-dusk-950);
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+@media (min-width: 768px) {
+  .town { bottom: 0; }
+}
+.town-scene { touch-action: none; }
+/* Its labels are stacked by distance, but only among themselves. */
+.town-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate; }
+
+/* ---- over the scene: two columns at the sides, and the middle left free ---- */
+.town-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.town-hud.is-away { opacity: 0; visibility: hidden; }
+.town-hud button, .town-hud a, .town-hud .town-panel, .town-hud .town-speech, .town-hud .town-chat.is-open { pointer-events: auto; }
+.town-west, .town-east {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.is-wide .town-west { top: 1.25rem; bottom: 1.25rem; left: 1.5rem; width: 21rem; }
+.is-wide .town-east { top: 1.25rem; bottom: 1.25rem; right: 1.5rem; width: 20rem; align-items: flex-end; }
+.is-wide .town-hands { margin-top: auto; display: grid; gap: 0.75rem; width: 100%; justify-items: end; }
+.is-wide .town-south { position: absolute; bottom: 5rem; left: 24rem; right: 23rem; display: grid; justify-items: center; }
+
+/* Names in the scene must not shine through what is being read. */
+.town-hud .slab-glass { --face: color-mix(in oklab, var(--color-dusk-950) 97%, transparent); }
+/* Whatever stands behind it, a pale sign or a lit window, the corner with the town's name stays dark. */
+.town-title { position: relative; text-shadow: 0 1px 2px #1b1430, 0 0 10px #1b1430, 0 0 22px #1b1430; }
+.town-title::before { content: ''; position: absolute; z-index: -1; inset: -3rem -5rem -3rem -6rem; background: radial-gradient(closest-side, rgb(27 20 48 / 0.9) 58%, transparent); }
+
+.town-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  padding: 0 0.4em;
+  font: 700 0.875rem/1.5 var(--font-body);
+  color: var(--color-bone);
+  background: var(--color-dusk-700);
+  box-shadow: 0 2px 0 var(--color-dusk-500);
+}
+.town-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  min-width: 2.75rem;
+  padding: 0 0.75rem;
+  font-size: var(--text-sm);
+}
+.town-tool[aria-expanded='true'], .town-thumb[aria-expanded='true'] { --edge: var(--color-ember); --face: var(--color-dusk-700); }
+.town-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--color-bone-dim);
+}
+.town-close:hover { color: var(--color-bone); }
+.town-close:focus-visible, .town-row:focus-visible, .town-lines:focus-visible, .town-lines button:focus-visible { outline-offset: -4px; }
+
+.town-panel {
+  --cut: 12px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  animation: town-in 0.18s var(--ease-stone);
+}
+@media (max-width: 1279px) {
+  .town-places { width: 15rem; }
+}
+.town-invite { --edge: var(--color-ember); flex: none; }
+@keyframes town-in { from { opacity: 0; transform: translateX(10px); } }
+.town-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.375rem 0.625rem;
+  text-align: left;
+}
+.town-row:hover { background: rgb(109 92 147 / 0.32); }
+
+/* ---- fights going on in the Tower ---- */
+.town-climb {
+  position: relative;
+  flex: 0 1 16rem;
+  min-height: 7rem;
+  margin: 0.5rem 0 0.5rem 0.25rem;
+  width: 2px;
+  background: rgb(241 231 211 / 0.45);
+  box-shadow: 0 0 6px #1b1430;
+}
+.town-climb::before, .town-climb::after { content: ''; position: absolute; left: 0; width: 10px; height: 2px; background: rgb(241 231 211 / 0.7); }
+.town-climb::before { top: 0; }
+.town-climb::after { bottom: 0; }
+.town-climb-mark { position: absolute; left: 0; width: 16px; height: 4px; margin-bottom: -2px; background: var(--color-ember); box-shadow: 0 0 10px var(--color-ember); }
+.town-climb-mark > span {
+  position: absolute;
+  left: 24px;
+  top: 50%;
+  translate: 0 -50%;
+  padding: 0 0.5rem;
+  font: 700 0.9375rem/1.5 var(--font-body);
+  white-space: nowrap;
+  background: rgb(27 20 48 / 0.84);
+}
+.town-climb-mark small { margin-left: 0.5rem; font: 500 0.9375rem/1.5 var(--font-body); color: var(--color-bone-dim); }
+
+/* ---- chat ---- */
+.is-wide .town-chat { margin-top: auto; }
+.town-lines { display: grid; gap: 3px; overflow: hidden; user-select: text; -webkit-user-select: text; }
+.town-lines li { overflow-wrap: anywhere; line-height: 1.45; }
+.town-lines button { font-weight: 700; }
+.town-lines button:disabled { cursor: default; }
+/* Closed, only the last lines are seen. The others stay in the list, so that opening it is no news to a screen reader. */
+.town-chat:not(.is-open) .town-lines { margin-bottom: 0.5rem; }
+.town-chat:not(.is-open) .town-lines li { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.is-wide .town-chat:not(.is-open) li:nth-last-child(n + 6), .is-compact .town-chat:not(.is-open) li:nth-last-child(n + 4) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.town-chat:not(.is-open) .town-lines button { pointer-events: none; }
+.town-chat:not(.is-open) .town-lines li { animation: town-fade 16s linear both; }
+.town-chat:not(.is-open) .town-lines li > span, .town-note, .town-speak {
+  padding: 0.1rem 0.5rem;
+  background: rgb(27 20 48 / 0.84);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+@keyframes town-fade { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }
+.town-chat.is-open { --cut: 12px; display: flex; flex-direction: column; min-height: 0; animation: settle 0.16s var(--ease-stone); }
+.town-chat.is-open .town-lines { overflow-y: auto; min-height: 5rem; max-height: 15rem; padding: 0.25rem 1rem; align-content: start; }
+.town-chat.is-hidden { opacity: 0; }
+.town-field {
+  display: block;
+  width: 100%;
+  min-height: 2.5rem;
+  max-height: 8.75rem;
+  padding: 0.5rem 0.75rem;
+  field-sizing: content;
+  resize: none;
+  background: transparent;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.town-field::placeholder { color: var(--color-dusk-300); }
+.town-speak { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 2.5rem; padding: 0 0.9rem 0 0.6rem; color: var(--color-bone-dim); }
+.town-speak:hover { color: var(--color-bone); }
+
+/* ---- doors and townsfolk ---- */
+.town-prompt { --edge: var(--color-ember); --face: rgb(36 27 61); display: flex; align-items: center; gap: 0.75rem; min-height: 3.75rem; padding: 0.4rem 1.15rem 0.4rem 0.9rem; animation: settle 0.18s var(--ease-stone); }
+.town-speech { --cut: 12px; width: min(36rem, 100%); animation: settle 0.18s var(--ease-stone); }
+/* Between the chat and the right-hand column there is no room to talk: go on underneath the latter. */
+@media (max-width: 1279px) {
+  .is-wide .town-speech { justify-self: start; width: min(36rem, 100vw - 26rem); }
+}
+
+/* ---- small screens and thumbs: one column, controls in the lower corners ---- */
+.is-compact .town-west { top: 0.75rem; left: 0.75rem; right: 0.75rem; pointer-events: none; }
+.is-compact .town-title { max-width: calc(100% - 11rem); }
+.is-compact .town-chat { width: min(100%, 24rem); }
+.is-compact .town-chat:not(.is-open) .town-lines { max-width: 80%; }
+.is-compact .town-chat:not(.is-open) .town-lines li { -webkit-line-clamp: 2; }
+.is-compact .town-chat.is-open .town-lines { max-height: min(15rem, 26dvh); }
+.is-compact .town-east { inset: 0.75rem; align-items: flex-end; }
+.is-compact .town-panel { max-width: 24rem; }
+.is-compact .town-hands { margin-top: auto; display: grid; gap: 0.75rem; justify-items: end; max-width: 13.5rem; }
+.is-compact .town-hands:has(.town-panel) { width: 100%; max-width: 24rem; }
+.is-compact .town-hands.is-gone { display: none; }
+@media (hover: none) {
+  .town-hud .slab-btn:not(.btn-primary):not([aria-expanded='true']):hover { --face: var(--color-dusk-800); --edge: var(--color-dusk-700); }
+  .town-hud .town-prompt:hover { --edge: var(--color-ember) !important; }
+}
+.town-thumb { display: grid; place-items: center; width: 3.75rem; height: 3.75rem; }
+.is-compact .town-south { position: absolute; inset: auto 0.75rem 0.75rem; display: grid; justify-items: center; }
+.town-skip { position: absolute; bottom: 1.25rem; left: 50%; translate: -50% 0; }
+.town-stick { --rest: calc(4rem + 22px); position: absolute; inset: auto 0 0; height: 44%; pointer-events: none; }
+.town-stick > div { pointer-events: auto; }
+@media (min-width: 768px) {
+  .town-stick { --rest: 34px; }
+}
+
+/* ---- arriving: the lamps are lit one after another, up to the gate ---- */
+.town-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: start center;
+  padding-top: 13dvh;
+  overflow: hidden;
+  background: linear-gradient(#1b1430 25%, #3a2850 62%, #7a4a62);
+  transition: opacity 0.6s, visibility 0.6s;
+}
+.town-cover.is-done { opacity: 0; visibility: hidden; }
+/* Never narrower than the Tower needs: on a phone the outer houses are cut off instead. */
+.town-sketch { position: absolute; bottom: 0; left: 50%; width: max(100%, 46rem); max-width: 80rem; translate: -50% 0; overflow: visible; }
+.town-lamp { fill: #ffc070; animation: town-lamp 0.5s calc(var(--i) * 0.16s) both; }
+@keyframes town-lamp { from { fill: #2b2046; } }
+.town-gate { animation: busy-pulse 1.8s 1.6s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .town-chat:not(.is-open) .town-lines li, .town-lamp { animation: none; }
+}

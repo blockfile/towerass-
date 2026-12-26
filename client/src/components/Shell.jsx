@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { CHARACTER_LIMIT, CLASSES, floorOf } from '@ascension/shared';
+import { CHARACTER_LIMIT, CLASSES, floorOf, shortAddress } from '@ascension/shared';
 import { api } from '../lib/api.js';
 import { cx } from '../lib/format.js';
 import { setMe, useMe } from '../lib/me.js';
@@ -9,7 +9,7 @@ import { send, useParty } from '../lib/party.js';
 import { Glyph, ItemIcon } from './icons.jsx';
 import { Bar, Button, Loading, Money, Slab, toast } from './ui.jsx';
 
-const LINKS = [['/tower', 'Tower', 'tower'], ['/party', 'Party', 'party'], ['/hero', 'Hero', 'hero'], ['/forge', 'Forge', 'forge'], ['/shop', 'Shop', 'shop']];
+const LINKS = [['/town', 'Town', 'town'], ['/tower', 'Tower', 'tower'], ['/party', 'Party', 'party'], ['/hero', 'Hero', 'hero'], ['/forge', 'Forge', 'forge'], ['/shop', 'Shop', 'shop']];
 const WEAPON = { warrior: 'en.sword', assassin: 'en.daggers', mage: 'en.staff', cleric: 'en.mace' };
 
 export const ClassIcon = ({ id, className = 'size-7' }) => <ItemIcon item={{ templateId: WEAPON[id], rarity: 'common' }} className={className} style={{ color: 'var(--color-bone)' }} />;
@@ -48,6 +48,7 @@ function HeroMenu({ me }) {
     const away = (e) => !box.current.contains(e.target) && setOpen(false);
     const key = (e) => {
       if (e.key !== 'Escape') return;
+      e.preventDefault(); // this press is spent: nothing else closes with it
       setOpen(false);
       trigger.current?.focus();
     };
@@ -63,10 +64,10 @@ function HeroMenu({ me }) {
     <div ref={box} className="relative" onBlur={(e) => e.relatedTarget && !box.current.contains(e.relatedTarget) && setOpen(false)}>
       <button ref={trigger} type="button" className="slab slab-btn flex h-11 items-center gap-2.5 px-3 [--cut:8px]" aria-expanded={open} aria-controls="hero-menu" onClick={() => setOpen(!open)}>
         <ClassIcon id={c.classId} className="size-6" />
-        <span className="hidden max-w-36 truncate font-bold sm:block">{c.name}</span>
-        <span className="text-sm text-bone-dim">
+        <span className="hidden max-w-36 truncate font-bold sm:block md:hidden lg:block lg:max-w-20 xl:max-w-28 2xl:max-w-36">{c.name}</span>
+        <span className="text-sm whitespace-nowrap text-bone-dim">
           <span className="sr-only">, level </span>
-          <span className="hidden sm:inline" aria-hidden="true">Level </span>
+          <span className="hidden sm:inline md:hidden 2xl:inline" aria-hidden="true">Level </span>
           {c.level}
         </span>
       </button>
@@ -90,9 +91,10 @@ function HeroMenu({ me }) {
           </ul>
           <div className="mt-4 grid gap-2">
             {me.characters.length < CHARACTER_LIMIT && <Button to="/create" size="sm">Create another hero</Button>}
+            <Button to="/vault" size="sm" onClick={() => setOpen(false)}>Open the Vault</Button>
             <Button size="sm" busy={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</Button>
           </div>
-          <p className="mt-3 truncate text-sm text-dusk-300">{me.email}</p>
+          <p className="mt-3 truncate text-sm text-dusk-300">{me.email ?? me.wallets.map((w) => shortAddress(w.address)).join(', ')}</p>
         </Slab>
       )}
     </div>
@@ -126,23 +128,26 @@ function PartyStrip({ party, heroId }) {
   );
 }
 
-const navClass = ({ isActive }) => cx('relative flex items-center justify-center gap-2 px-4 no-underline transition-colors', isActive ? 'text-bone' : 'text-dusk-300 hover:text-bone');
+const navClass = ({ isActive }) => cx('relative flex items-center justify-center gap-2 px-3 no-underline lg:px-4 transition-colors', isActive ? 'text-bone' : 'text-dusk-300 hover:text-bone');
 
-export default function Shell() {
+/** `wallet` is shown in the header, left of the hero: a button at most 44 px wide on a phone. */
+export default function Shell({ wallet = null }) {
   const { data: me } = useMe();
   const { pathname } = useLocation();
   const { party } = useParty();
+  // When the session is over, the socket hears of it a moment before the route that leads to the sign-in page.
+  if (!me) return null;
   const c = me.character;
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only z-50 bg-bone px-4 py-2 text-dusk-950 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
       <header className="sticky top-0 z-20 bg-dusk-950/92">
-        <div className="flex h-16 items-center gap-3 px-4 lg:px-6">
-          <Link to="/" className="flex items-center gap-2.5 text-bone no-underline" aria-label="The Ascension, front page">
+        <div className="flex h-16 items-center gap-3 px-4 max-[22rem]:gap-2 max-[22rem]:px-3 lg:px-6">
+          <Link to="/town" className="flex items-center gap-2.5 text-bone no-underline" aria-label="The Ascension, back to town">
             <Glyph id="tower" className="size-8 text-ember" />
-            <span className="hidden font-display text-[1.75rem] leading-none md:block">The Ascension</span>
+            <span className="hidden font-display text-[1.75rem] leading-none whitespace-nowrap xl:block">The Ascension</span>
           </Link>
-          <nav aria-label="Main" className="ml-4 hidden h-full md:flex">
+          <nav aria-label="Main" className="hidden h-full md:flex xl:ml-4">
             {LINKS.map(([to, label]) => (
               <NavLink key={to} to={to} className={navClass}>
                 {({ isActive }) => (
@@ -154,8 +159,9 @@ export default function Shell() {
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-4">
+          <div className="ml-auto flex items-center gap-3 max-[22rem]:gap-2 lg:gap-4">
             <Money amount={c.gold} className="text-lg" />
+            {wallet}
             <HeroMenu me={me} />
           </div>
         </div>
@@ -168,12 +174,12 @@ export default function Shell() {
         </div>
       )}
       {party && !me.fight && pathname !== '/party' && <PartyStrip party={party} heroId={c.id} />}
-      <main id="main" tabIndex={-1} className="flex flex-1 flex-col pb-20 outline-none md:pb-0">
+      <main id="main" tabIndex={-1} className="relative flex flex-1 flex-col pb-20 outline-none md:pb-0">
         <Suspense fallback={<Loading />}>
           <Outlet />
         </Suspense>
       </main>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 bg-dusk-900 pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 bg-dusk-900 pb-[env(safe-area-inset-bottom)] md:hidden">
         {LINKS.map(([to, label, icon]) => (
           <NavLink key={to} to={to} className={({ isActive }) => cx('flex h-16 flex-col items-center justify-center gap-0.5 no-underline outline-offset-[-4px]', isActive ? 'text-ember' : 'text-dusk-300')}>
             <Glyph id={icon} className="size-6" />

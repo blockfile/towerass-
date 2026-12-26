@@ -30,20 +30,32 @@ export function seeded(seed) {
  * `vary` is per-facet brightness noise; `ao` darkens the lower part, as if light came from above.
  */
 export function part(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], vary = 0.09, ao = 0.22 } = {}) {
-  const g = geo.index ? geo.toNonIndexed() : geo.clone();
-  for (const name of Object.keys(g.attributes)) if (name !== 'position') g.deleteAttribute(name);
+  // Only positions are kept, corner by corner; normals and texture coordinates would be thrown away again.
+  const from = geo.attributes.position.array;
+  const index = geo.index?.array;
+  const count = index ? index.length : from.length / 3;
+  const at = new Float32Array(count * 3);
+  const height = new Float32Array(count);
+  let [low, high] = [Infinity, -Infinity];
+  for (let i = 0; i < count; i++) {
+    const v = (index ? index[i] : i) * 3;
+    at[i * 3] = from[v];
+    at[i * 3 + 1] = height[i] = from[v + 1];
+    at[i * 3 + 2] = from[v + 2];
+    if (height[i] < low) low = height[i];
+    if (height[i] > high) high = height[i];
+  }
+  for (let i = 0; i < count; i++) height[i] = (height[i] - low) / (high - low || 1);
+  const pos = new THREE.BufferAttribute(at, 3);
+  const g = new THREE.BufferGeometry().setAttribute('position', pos);
   const scale = typeof s === 'number' ? [s, s, s] : s;
-  g.computeBoundingBox();
-  const { min, max } = g.boundingBox;
-  const pos = g.attributes.position;
-  const height = pos.count ? new Float32Array(pos.count) : [];
-  for (let i = 0; i < pos.count; i++) height[i] = (pos.getY(i) - min.y) / (max.y - min.y || 1);
-  g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...scale)));
+  pos.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...scale)));
   const colors = new Float32Array(pos.count * 3);
+  const flat = typeof color === 'function' ? null : tmp.set(color);
   for (let i = 0; i < pos.count; i += 3) {
     const noise = 1 + (nextGrain() - 0.5) * 2 * vary;
     for (let v = i; v < i + 3; v++) {
-      const c = typeof color === 'function' ? color(pos.getX(v), pos.getY(v), pos.getZ(v)) : tmp.set(color);
+      const c = flat ?? color(pos.getX(v), pos.getY(v), pos.getZ(v));
       const k = noise * (1 - ao * (1 - height[v]));
       colors[v * 3] = c.r * k;
       colors[v * 3 + 1] = c.g * k;
@@ -61,7 +73,20 @@ export function bake(parts) {
 }
 
 // ---- primitives (all centred unless noted)
-export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const CUBE = new THREE.BoxGeometry(1, 1, 1);
+/** The same as new THREE.BoxGeometry(w, h, d), without working its corners out again: a town is thousands of these. */
+export function box(w, h, d) {
+  const g = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) g.setAttribute(name, CUBE.attributes[name].clone());
+  g.setIndex(CUBE.index.clone());
+  const { array } = g.attributes.position;
+  for (let i = 0; i < array.length; i += 3) {
+    array[i] *= w;
+    array[i + 1] *= h;
+    array[i + 2] *= d;
+  }
+  return g;
+}
 export const ico = (r, detail = 0) => new THREE.IcosahedronGeometry(r, detail);
 export const dodeca = (r) => new THREE.DodecahedronGeometry(r, 0);
 export const octa = (r) => new THREE.OctahedronGeometry(r, 0);

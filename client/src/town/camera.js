@@ -1,0 +1,209 @@
+/**
+ * The town's camera: low behind the hero so that the Tower stands over everything, turned by hand, never inside a house.
+ * Two other views blend with it: the arrival, down along the Tower, and the map, from above.
+ */
+import * as THREE from 'three';
+import { TOWN_BOUNDS, townHeight } from '@ascension/shared';
+import { clamp, damp, lerp } from '../three/kit.js';
+import { besideLamp, firstPennant, firstWall } from './sight.js';
+
+const FOV = 50;
+const HALF = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+const NEAREST = 3.2;
+const FARTHEST = 17;
+/** Below the horizon the camera looks up the Tower from the ground, above it down on the hero. */
+const PITCH = [-0.55, 1.15];
+const ARRIVAL = 6;
+/** The map shows the whole walkable town with room for labels. */
+const MAP = { x: 0, z: (TOWN_BOUNDS.z0 + TOWN_BOUNDS.z1) / 2 + 2, wide: 62, deep: 58, tilt: 1.08 };
+const EDGE = 2.5;
+/** Air between the camera and a wall. Less than a hero's own width, so that a hero at a wall is not inside it. */
+const PAD = 0.38;
+/** Closer than this the camera does not come for the sake of pennants. */
+const CLOSEST = 3.4;
+
+const A = new THREE.Vector3();
+const B = new THREE.Vector3();
+const M = new THREE.Matrix4();
+const Q = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const gentle = (t) => t * t * t * (t * (6 * t - 15) + 10);
+
+/** How far a point is outside the walkable ground, whose corners are round. */
+function outside(x, z) {
+  const b = TOWN_BOUNDS;
+  const dx = Math.max(b.x0 + b.corner - x, x - b.x1 + b.corner, 0);
+  const dz = Math.max(b.z0 + b.corner - z, z - b.z1 + b.corner, 0);
+  return Math.hypot(dx, dz) - b.corner;
+}
+
+export class TownCamera {
+  constructor({ calm = false } = {}) {
+    this.calm = calm;
+    this.yaw = 0;
+    this.pitch = 0.07;
+    this.wanted = 9.4;
+    this.dist = this.wanted;
+    this.away = this.wanted;
+    this.focus = new THREE.Vector3();
+    this.turnedAt = -9;
+    this.clock = 0;
+    this.above = 0;
+    this.mapOn = false;
+    this.arrival = null;
+    this.eye = new THREE.Vector3();
+  }
+
+  /**
+   * Stand behind a hero who looks along `yaw`, at once. With a house at their back, as in front of a door, stand more to
+   * one side: where there is room and no lamp in the way, and rather where the Tower is in view.
+   */
+  behind(x, z, yaw) {
+    const back = yaw + Math.PI;
+    this.focus.set(x, townHeight(x, z), z);
+    A.set(x, this.focus.y + 1.62 + this.dist * 0.085, z);
+    const toTower = Math.atan2(-x, -z);
+    let best = -Infinity;
+    let chosen = back;
+    for (let i = -6; i <= 6; i++) {
+      this.yaw = back + i * 0.25;
+      this.away = this.room(A, this.pitch, this.dist);
+      const lamp = besideLamp(A, { x: x + Math.sin(this.yaw) * this.away, z: z + Math.cos(this.yaw) * this.away });
+      const score = this.away / this.dist - Math.abs(i) * 0.055 + 0.12 * Math.cos(this.yaw + Math.PI - toTower) - (lamp ? 0.2 : 0);
+      if (score > best) [best, chosen] = [score, this.yaw];
+    }
+    this.yaw = wrap(chosen);
+    this.away = this.room(A, this.pitch, this.dist);
+  }
+  arrive() {
+    this.arrival = { t: 0, hurry: false };
+  }
+  /** Is the arrival still playing? The first call after a press ends it. */
+  skip() {
+    if (!this.arrival || this.arrival.hurry) return false;
+    this.arrival.hurry = true;
+    return true;
+  }
+  get arriving() {
+    return !!this.arrival;
+  }
+
+  turn(dx, dy) {
+    if (this.mapOn) return;
+    this.turnedAt = this.clock;
+    this.yaw = wrap(this.yaw - dx * 0.0052);
+    this.pitch = clamp(this.pitch + dy * 0.0042, ...PITCH);
+  }
+  zoom(factor) {
+    if (!this.mapOn) this.wanted = clamp(this.wanted * factor, NEAREST, FARTHEST);
+  }
+
+  /** Screen directions to directions on the ground. */
+  toGround(ix, iz) {
+    const a = this.above > 0.5 ? 0 : this.yaw;
+    const [s, c] = [Math.sin(a), Math.cos(a)];
+    return [ix * c + iz * s, -ix * s + iz * c];
+  }
+
+  /** How far back the camera can go from the hero's head before it meets a wall, the ground or the edge of town. */
+  room(from, pitch, want) {
+    const [cp, sp] = [Math.cos(pitch), Math.sin(pitch)];
+    const at = (d) => B.set(from.x + Math.sin(this.yaw) * cp * d, from.y + sp * d, from.z + Math.cos(this.yaw) * cp * d);
+    let far = want;
+    const hit = firstWall(from, at(far), PAD).t;
+    if (hit < 1) far *= hit;
+    if (sp < 0) far = Math.min(far, (from.y - this.focus.y - 0.4) / -sp);
+    if (outside(at(far).x, B.z) > EDGE) {
+      let near = 0;
+      for (let i = 0; i < 9; i++) {
+        const mid = (near + far) / 2;
+        if (outside(at(mid).x, B.z) > EDGE) far = mid;
+        else near = mid;
+      }
+      far = near;
+    }
+    return Math.max(0.25, far);
+  }
+
+  /** hero = { x, y, z, yaw, speed, sent }; sent: on the way to a door or a person, or just there. */
+  update(dt, camera, size, hero) {
+    this.clock += dt;
+    if (this.camera !== camera) {
+      this.camera = camera;
+      Object.assign(camera, { fov: FOV, near: 0.3, far: 3200 });
+      camera.updateProjectionMatrix();
+    }
+    const { focus } = this;
+    focus.x = damp(focus.x, hero.x, 13, dt);
+    focus.z = damp(focus.z, hero.z, 13, dt);
+    focus.y = damp(focus.y, hero.y, 8, dt);
+
+    // Come round behind a hero who was sent somewhere, so that the door or the person is in view at the end. Otherwise only
+    // drift behind while walking, and leave the view alone for a while after a hand has turned it.
+    const off = wrap(hero.yaw + Math.PI - this.yaw);
+    if (hero.sent) this.yaw = wrap(this.yaw + clamp(off * 1.6, -1.9, 1.9) * dt);
+    else if (hero.speed > 1 && this.clock - this.turnedAt > 1.4) this.yaw = wrap(this.yaw + Math.sin(off) * 0.6 * Math.min(1, hero.speed / 6) * dt);
+
+    const narrow = size.width / size.height < 0.8 ? 1.18 : 1;
+    this.dist = damp(this.dist, this.wanted * narrow, 9, dt);
+    A.set(focus.x, focus.y + 1.62 + this.dist * 0.085, focus.z);
+    let { pitch } = this;
+    let room = this.room(A, pitch, this.dist);
+    if (room < this.dist * 0.75 && pitch > -0.1) {
+      // With its back to a wall the camera rises and looks down over the hero.
+      pitch += (0.75 - room / this.dist) * 0.45;
+      room = this.room(A, pitch, this.dist);
+    }
+    this.lift = damp(this.lift ?? pitch, pitch, room < this.dist * 0.75 ? 9 : 5, dt);
+    const cp = Math.cos(this.lift);
+    // Out of a wall at once, from behind the pennants without haste.
+    let haste = room < this.away ? 24 : 2.6;
+    const clear = firstPennant(A, B.set(A.x + Math.sin(this.yaw) * cp * room, A.y + Math.sin(this.lift) * room, A.z + Math.cos(this.yaw) * cp * room)) * room - 0.5;
+    if (clear > CLOSEST && clear < room) {
+      if (this.away <= room) haste = clear < this.away ? 5 : 2.6;
+      room = clear;
+    }
+    this.away = damp(this.away, room, haste, dt);
+    const { eye } = this;
+    eye.set(A.x + Math.sin(this.yaw) * cp * this.away, A.y + Math.sin(this.lift) * this.away, A.z + Math.cos(this.yaw) * cp * this.away);
+    eye.y = Math.max(eye.y, townHeight(eye.x, eye.z) + 0.4);
+    /** Too close to see past: the hero steps out of the picture. */
+    this.inside = this.away < 1.25;
+
+    if (this.arrival) this.descend(dt, A);
+    camera.position.copy(eye);
+    M.lookAt(eye, A, UP);
+    camera.quaternion.setFromRotationMatrix(M);
+
+    const goal = this.mapOn ? 1 : 0;
+    if (this.above !== goal) this.above = this.calm ? goal : clamp(this.above + (goal ? dt : -dt) / 0.95, 0, 1);
+    if (this.above > 0) this.rise(camera, size);
+    camera.updateMatrixWorld();
+  }
+
+  /** From the top of the Tower down to the hero. Ends exactly where the usual view is, wherever that has got to. */
+  descend(dt, target) {
+    const s = this.arrival;
+    s.t = Math.min(1, s.t + (dt / ARRIVAL) * (s.hurry ? 7 : 1));
+    const k = gentle(s.t);
+    const { eye } = this;
+    const [a1, r1] = [Math.atan2(eye.x, eye.z), Math.hypot(eye.x, eye.z)];
+    const a = lerp(-1.15, a1, k);
+    const r = lerp(105, r1, k) + Math.sin(k * Math.PI) * 14;
+    const y = lerp(330, eye.y, k);
+    eye.set(Math.sin(a) * r, y, Math.cos(a) * r);
+    // The look stays on the Tower until the town is near.
+    target.set(lerp(0, target.x, k), lerp(292, target.y, k), lerp(0, target.z, k ** 3));
+    if (s.t >= 1) this.arrival = null;
+  }
+
+  rise(camera, size) {
+    const k = gentle(this.above);
+    const d = Math.max(MAP.deep / HALF, MAP.wide / (HALF * (size.width / size.height)));
+    B.set(MAP.x, Math.sin(MAP.tilt) * d, MAP.z + Math.cos(MAP.tilt) * d);
+    M.lookAt(B, A.set(MAP.x, 0, MAP.z), UP);
+    camera.position.lerp(B, k);
+    camera.quaternion.slerp(Q.setFromRotationMatrix(M), k);
+  }
+}

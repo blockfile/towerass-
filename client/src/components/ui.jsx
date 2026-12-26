@@ -56,7 +56,7 @@ export function Money({ amount, short = false, className }) {
   );
 }
 
-/** Modal built on <dialog>: focus is trapped, Escape and the backdrop close it, focus returns afterwards. */
+/** Modal built on <dialog>: focus is trapped, Escape and the backdrop close it, focus returns afterwards. The second half of a double click that opened it does not close it. */
 export function Dialog({ open, onClose, title, children, actions, className }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -65,7 +65,7 @@ export function Dialog({ open, onClose, title, children, actions, className }) {
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className="sheet" aria-label={title} onClose={() => open && onClose?.()} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className="sheet" aria-label={title} onClose={() => open && onClose?.()} onClick={(e) => e.target === ref.current && e.detail < 2 && ref.current.close()}>
       {open && (
         <Slab className={cx('max-w-full p-6 sm:max-w-[34rem] sm:p-8', className)}>
           {title && <h2 className="mb-4 text-3xl">{title}</h2>}

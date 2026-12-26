@@ -8,12 +8,13 @@ export class ApiError extends Error {
   }
 }
 
-async function send(method, path, body) {
+async function send(method, path, body, signal) {
   let res;
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
+      signal,
       ...(method === 'POST' && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
     });
   } catch {
@@ -26,5 +27,6 @@ async function send(method, path, body) {
 
 export const api = {
   get: (path) => send('GET', path),
-  post: (path, body) => send('POST', path, body),
+  /** Aborting `signal` drops the request, with whatever cookie its answer would have set. */
+  post: (path, body, { signal } = {}) => send('POST', path, body, signal),
 };

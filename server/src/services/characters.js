@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { CHARACTER_LIMIT, CLASSES, Rng, STARTING, expToNext, heroStats, powerOf, rollItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
-import { Account, Character, Fight, Item } from '../models/index.js';
+import { Account, Character, Fight, Item, WalletLink } from '../models/index.js';
 
 export const secureRng = () => new Rng(crypto.randomBytes(4).readUInt32LE());
 
@@ -39,11 +39,16 @@ export async function characterView(character, session = null) {
 
 /** Everything the client needs after sign-in or a change. */
 export async function meView(account) {
-  const characters = await Character.find({ accountId: account._id }).sort({ createdAt: 1 }).lean();
+  const [characters, wallets] = await Promise.all([
+    Character.find({ accountId: account._id }).sort({ createdAt: 1 }).lean(),
+    WalletLink.find({ accountId: account._id }).sort({ createdAt: 1 }).lean(),
+  ]);
   const current = characters.find((c) => String(c._id) === String(account.characterId)) ?? null;
   const fight = current?.fightId && (await Fight.findById(current.fightId).select('floorId').lean());
   return {
-    email: account.email,
+    email: account.email ?? null,
+    hasPassword: !!account.passwordHash,
+    wallets: wallets.map(({ kind, address, name }) => ({ kind, address, name })),
     characters: characters.map((c) => ({ id: String(c._id), name: c.name, classId: c.classId, level: c.level, progress: c.progress })),
     character: current && (await characterView(current)),
     fight: fight ? { id: String(fight._id), floorId: fight.floorId } : null,

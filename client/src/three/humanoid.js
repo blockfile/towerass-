@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { attach, box, cone, cyl, dodeca, ease, glowMaterial, ico, joint, lightbit, octa, part, plate, solidMaterial, taper, torus } from './kit.js';
+import { EMOTE_CLIPS } from './emotes.js';
 import { METAL, RARITY_COLOR, TRIM, buildShield, buildWeapon } from './gear.js';
 import { dress, lookFrom, shade, tones } from './monsters/common.js';
 
@@ -420,6 +421,7 @@ const STANCES = {
 
 /** Keyframes: joint -> [[time, x, y, z], ...]. `at` is the moment of impact, in seconds. */
 const BASE_CLIPS = {
+  ...EMOTE_CLIPS,
   attack: { dur: 0.72, at: 0.3, keys: {
     chest: [[0.16, 0, -0.75, 0], [0.3, 0.3, 0.65, 0], [0.5, 0.25, 0.5, 0]],
     armR: [[0.16, -2.7, 0, -0.5], [0.3, -0.9, 0, 0.5], [0.5, -0.5, 0, 0.6]],
