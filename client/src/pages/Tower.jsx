@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { DIFFICULTIES, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, entryBlock, floorOf, hardestFor, highestCleared, isUnlocked, levelFor, levelsShort, recommendedPower, regionOf, winPays } from '@ascension/shared';
 import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
+import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import FloorPicker from '../components/FloorPicker.jsx';
 import { coloursOf } from '../components/floors/TowerDrawing.jsx';
 import { useGuide } from '../components/HowToFight.jsx';
@@ -232,8 +233,9 @@ function FloorDetail({ me, floorId }) {
             ) : (
               <div className="grid gap-2">
                 <UnspentPoints c={c} className="lg:text-sm" />
+                <BagRoom c={c} className="lg:text-sm" />
                 <div className="grid grid-cols-2 items-center gap-3">
-                  <Button variant="primary" size="lg" className="fd-go px-2 whitespace-nowrap max-sm:text-base" busy={enter.isPending} onClick={() => guide.before(() => enter.mutate({ floorId, difficultyId }), 'Enter alone')}>Enter alone</Button>
+                  <Button variant="primary" size="lg" className="fd-go px-2 whitespace-nowrap max-sm:text-base" busy={enter.isPending} disabled={isFull(c)} onClick={() => guide.before(() => enter.mutate({ floorId, difficultyId }), 'Enter alone')}>Enter alone</Button>
                   {party && !leading ? (
                     <p className="text-sm text-balance text-bone-dim">Your party leader chooses where the party goes.</p>
                   ) : (

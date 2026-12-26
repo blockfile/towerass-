@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router';
 import {
-  CLASSES, INVENTORY_LIMIT, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
-  canEquip, itemStats, leadOf, rarityOf, rarityRank, salvageYield, sellValue,
+  CLASSES, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
+  canEquip, gearChange, itemStats, leadOf, rarityOf, rarityRank, salvageYield, sellValue,
 } from '@ascension/shared';
+import { BagCount } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemTile, fullName } from '../components/ItemCard.jsx';
 import SkillsTab from '../components/SkillsTab.jsx';
 import { ThingIcon, Things, materialWords } from '../components/Things.jsx';
@@ -28,6 +29,8 @@ const SORT = {
 /** The most tiles shown of what is about to go: full rows at 6 and at 8 to a row. */
 const PILE = 24;
 const precious = (i) => i.enhance > 0 || rarityRank(i.rarity) >= 2;
+/** Up to four by name, and how many more there are. */
+const named = (items, name) => listOf([...items.slice(0, 4).map(name), items.length > 4 && `${items.length - 4} more`].filter(Boolean));
 
 /** Total materials from breaking down several items. */
 function yieldOf(items) {
@@ -174,10 +177,12 @@ function Detail({ item, c, worn, act, onDispose }) {
   );
 }
 
-function DisposeDialog({ ask, busy, onClose, onConfirm }) {
+/** `gains`: what each item would change the hero's power by. */
+function DisposeDialog({ ask, gains, busy, onClose, onKeep, onConfirm }) {
   const items = ask?.items ?? [];
   const sell = ask?.mode === 'sell';
-  const good = items.filter(precious);
+  const better = items.filter((i) => gains.get(i.id) > 0).sort((a, b) => gains.get(b.id) - gains.get(a.id));
+  const good = items.filter((i) => precious(i) && !better.includes(i));
   const fit = items.length > PILE ? PILE - 1 : items.length;
   const what = items.length === 1 ? fullName(items[0]) : `${items.length} items`;
   return (
@@ -194,29 +199,50 @@ function DisposeDialog({ ask, busy, onClose, onConfirm }) {
           {items.length > fit && <li className="grid place-items-center text-lg font-bold text-bone-dim"><span aria-hidden="true">+{items.length - fit}</span><span className="sr-only">and {items.length - fit} more</span></li>}
         </ul>
       )}
+      {better.length > 0 && items.length > 1 && (
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <p className="min-w-56 flex-1 font-bold text-gold">{better.length === 1 ? 'One of these is' : `${better.length} of these are`} better than what you wear: {named(better, (i) => `${fullName(i)} (+${gains.get(i.id)} power)`)}.</p>
+          <Button size="sm" onClick={() => onKeep(better)}>{better.length === 1 ? 'Keep that one' : 'Keep those'}</Button>
+        </div>
+      )}
       <div className="flex items-center gap-5">
         {items.length === 1 && <ItemTile item={items[0]} eager className="size-28" label="" />}
         <p className="flex flex-wrap items-center gap-x-2">You get {sell ? <Money amount={items.reduce((s, i) => s + sellValue(i), 0)} /> : <Yield items={items} />}</p>
       </div>
-      {good.length > 0 && items.length > 1 && <p className="mt-3 text-gold">This includes {listOf([...good.slice(0, 4).map(fullName), good.length > 4 && `${good.length - 4} more`].filter(Boolean))}.</p>}
+      {good.length > 0 && items.length > 1 && <p className="mt-3 text-gold">This includes {named(good, fullName)}.</p>}
+      {better.length > 0 && items.length === 1 && <p className="mt-3 font-bold text-gold">It is better than what you wear: +{gains.get(items[0].id)} power.</p>}
       <p className="mt-3 text-bone-dim">This cannot be undone.</p>
     </Dialog>
   );
 }
 
-function Bag({ items, picked, onPick, onDispose }) {
+/** `beside`: the picked item is shown next to the bag, not over it. `makeRoom`: someone came here to sell. */
+function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
   const [slot, setSlot] = useState('');
   const [rarity, setRarity] = useState('');
   const [sort, setSort] = useState('newest');
-  const [marked, setMarked] = useState(null); // null: browsing. A Set of ids: choosing what to sell or salvage.
+  const [marked, setMarked] = useState(() => (makeRoom ? new Set() : null)); // null: browsing. A Set of ids: choosing what to sell or salvage.
   const shown = useMemo(() => items.filter((i) => (!slot || i.slot === slot) && (!rarity || i.rarity === rarity)).sort(SORT[sort][1]), [items, slot, rarity, sort]);
+  const [touched, setTouched] = useState(null);
   const chosen = marked ? items.filter((i) => marked.has(i.id)) : [];
+  const last = !beside && items.find((i) => i.id === touched);
   const toggle = (id) => setMarked((m) => {
     const next = new Set(m);
     if (!next.delete(id)) next.add(id);
     return next;
   });
-  const addPlain = (r) => setMarked((m) => new Set([...m, ...items.filter((i) => i.rarity === r && !i.enhance).map((i) => i.id)]));
+  const mark = (i) => {
+    toggle(i.id);
+    setTouched(i.id);
+    if (beside) onPick(i.id);
+  };
+  /** What a button adds at once: only what is in view, and nothing that was enhanced or would make the hero stronger. */
+  const atOnce = [
+    ['Everything weaker than what I wear', (i) => gains.get(i.id) !== null && rarityRank(i.rarity) <= 2],
+    ['All common', (i) => i.rarity === 'common'],
+    ['All uncommon', (i) => i.rarity === 'uncommon'],
+  ].map(([name, fits]) => [name, shown.filter((i) => !i.enhance && !(gains.get(i.id) > 0) && fits(i))]);
+  const dispose = (mode) => onDispose(mode, chosen, (kept) => setMarked((m) => new Set([...m].filter((id) => !kept.some((i) => i.id === id)))));
 
   if (!items.length) {
     return (
@@ -247,7 +273,7 @@ function Bag({ items, picked, onPick, onDispose }) {
         <ul className="grid grid-cols-4 gap-2.5 @sm:grid-cols-5 @lg:grid-cols-6 @2xl:grid-cols-7 @3xl:grid-cols-8 @4xl:grid-cols-10">
           {shown.map((i) => (
             <li key={i.id}>
-              <ItemTile item={i} className="aspect-square w-full" selected={!marked && i.id === picked} marked={marked?.has(i.id)} onClick={() => (marked ? toggle(i.id) : onPick(i.id))} />
+              <ItemTile item={i} className="aspect-square w-full" selected={i.id === (marked && !beside ? touched : picked)} marked={marked?.has(i.id)} onClick={() => (marked ? mark(i) : onPick(i.id))} />
             </li>
           ))}
         </ul>
@@ -256,11 +282,13 @@ function Bag({ items, picked, onPick, onDispose }) {
       )}
       {marked && (
         <Slab className="sticky bottom-20 z-10 mt-6 flex flex-wrap items-center gap-2.5 p-4 *:grow @xl:*:grow-0 [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-800)] md:bottom-4">
-          <p className="mr-auto w-full @xl:w-auto" role="status">{chosen.length ? `${chosen.length} chosen` : 'Choose items, or add'}</p>
-          <Button size="sm" onClick={() => addPlain('common')}>All common</Button>
-          <Button size="sm" onClick={() => addPlain('uncommon')}>All uncommon</Button>
-          <Button size="sm" disabled={!chosen.length} onClick={() => onDispose('sell', chosen)}>Sell {chosen.length > 0 && <Money amount={chosen.reduce((s, i) => s + sellValue(i), 0)} />}</Button>
-          <Button size="sm" disabled={!chosen.length} onClick={() => onDispose('salvage', chosen)}>Salvage</Button>
+          <div className="flex w-full flex-wrap gap-2.5 *:grow @xl:*:grow-0">
+            {atOnce.map(([name, those], n) => <Button key={name} size="sm" variant={n ? 'quiet' : 'primary'} disabled={!those.length} onClick={() => setMarked((m) => new Set([...m, ...those.map((i) => i.id)]))}>{name}</Button>)}
+          </div>
+          {last && <button type="button" className="-my-2 min-h-10 w-full truncate text-left font-bold text-ember underline underline-offset-4" onClick={() => onPick(last.id)}>Look at {fullName(last)}</button>}
+          <p className="mr-auto" role="status">{chosen.length ? `${chosen.length} chosen` : 'Nothing chosen yet'}</p>
+          <Button size="sm" disabled={!chosen.length} onClick={() => dispose('sell')}>Sell {chosen.length > 0 && <Money amount={chosen.reduce((s, i) => s + sellValue(i), 0)} />}</Button>
+          <Button size="sm" disabled={!chosen.length} onClick={() => dispose('salvage')}>Salvage</Button>
         </Slab>
       )}
     </>
@@ -296,12 +324,18 @@ export default function Hero() {
   const c = me.character;
   const roomy = useMedia('(min-width: 1280px)');
   const [params, setParams] = useSearchParams();
+  const makeRoom = !!useLocation().state?.makeRoom;
+  const bagTitle = useRef(null);
   const tab = params.get('tab') === 'skills' ? 'skills' : 'equipment';
   const [picked, setPicked] = useState(null);
   const [ask, setAsk] = useState(null);
   const worn = useMemo(() => Object.fromEntries(c.items.filter((i) => i.equipped).map((i) => [i.slot, i])), [c.items]);
   const bag = useMemo(() => c.items.filter((i) => !i.equipped), [c.items]);
+  const gains = useMemo(() => new Map(c.items.map((i) => [i.id, gearChange(c, i)])), [c]);
   const look = useMemo(() => lookOf(Object.values(worn)), [worn]);
+  useEffect(() => {
+    if (makeRoom) bagTitle.current?.scrollIntoView();
+  }, [makeRoom]);
   // Where the picked item has a place of its own, the weapon fills it until something is picked.
   const item = c.items.find((i) => i.id === picked) ?? (roomy ? worn.weapon : undefined);
 
@@ -315,7 +349,13 @@ export default function Hero() {
       setPicked(null);
     },
   });
-  const onDispose = (mode, items) => setAsk({ mode, items });
+  /** `unmark(items)` takes items back out of the choice in the bag. */
+  const onDispose = (mode, items, unmark) => setAsk({ mode, items, unmark });
+  const onKeep = (kept) => {
+    ask.unmark(kept);
+    const items = ask.items.filter((i) => !kept.includes(i));
+    setAsk(items.length ? { ...ask, items } : null);
+  };
   const detail = item && <Detail item={item} c={c} worn={worn} act={act} onDispose={onDispose} />;
 
   const equipment = () => (
@@ -323,8 +363,8 @@ export default function Hero() {
     <div className="grid gap-x-10 gap-y-9 max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[24rem_1fr] lg:grid-rows-[auto_1fr] lg:gap-y-5 xl:grid-cols-[25rem_1fr_21rem] xl:gap-x-8">
       <Sheet c={c} look={look} worn={worn} picked={item?.id} onPick={setPicked} />
       <section aria-labelledby="bag-title" className="@container min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <h2 id="bag-title" className="mb-5 text-3xl">Bag <span className="ml-1 font-body text-sm text-bone-dim">{bag.length} of {INVENTORY_LIMIT}</span></h2>
-        <Bag items={bag} picked={item?.id} onPick={setPicked} onDispose={onDispose} />
+        <h2 id="bag-title" ref={bagTitle} className="mb-5 scroll-mt-24 text-3xl lg:scroll-mt-48">Bag <BagCount c={c} className="ml-1 font-body text-sm" /></h2>
+        <Bag items={bag} gains={gains} picked={item?.id} beside={roomy} makeRoom={makeRoom} onPick={setPicked} onDispose={onDispose} />
       </section>
       <div className="grid content-start gap-5 lg:col-start-1 lg:row-start-2">
         <Supplies c={c} />
@@ -343,7 +383,7 @@ export default function Hero() {
           <Button size="sm" className="mt-2.5 w-full" onClick={() => setPicked(null)}>Close</Button>
         </Dialog>
       )}
-      <DisposeDialog ask={ask} busy={dispose.isPending} onClose={() => setAsk(null)} onConfirm={() => dispose.mutate({ mode: ask.mode, itemIds: ask.items.map((i) => i.id) })} />
+      <DisposeDialog ask={ask} gains={gains} busy={dispose.isPending} onClose={() => setAsk(null)} onKeep={onKeep} onConfirm={() => dispose.mutate({ mode: ask.mode, itemIds: ask.items.map((i) => i.id) })} />
     </div>
   );
   return (

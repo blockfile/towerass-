@@ -105,6 +105,10 @@ let pace = null;
 function syncClock(roomNow) {
   samples = [];
   offset = roomNow - performance.now() / 1000;
+  askOften();
+}
+/** Ask what time it is, several times within a second and then now and then. */
+function askOften() {
   clearInterval(pace);
   let sent = 0;
   const ask = () => {
@@ -152,11 +156,26 @@ export const net = {
 net.on('sync', ({ c, s }) => {
   if (s === null || !pace) return;
   const t = performance.now();
-  samples = [...samples, { rtt: t - c, offset: s - (t + c) / 2000 }].slice(-12);
+  const sample = { rtt: t - c, offset: s - (t + c) / 2000 };
+  // An answer is wrong by half its way there and back at most, however unsteady the line. If this one and the clock
+  // cannot both be right, one of the two times has jumped, and nothing measured before that counts any more.
+  if (samples.length && Math.abs(sample.offset - offset) > (sample.rtt + net.ping()) / 2000 + 0.02) {
+    samples = [];
+    askOften();
+  }
+  samples = [...samples, sample].slice(-12);
   // The fastest reply had the least queueing, so its offset is the most truthful.
   const best = samples.reduce((a, b) => (b.rtt < a.rtt ? b : a));
   offset += (best.offset - offset) * (samples.length < 4 ? 1 : 0.35);
 });
+
+/** The server stood still and room time lost some seconds (see rooms.js there). So does this clock, and all it was measured by. */
+net.on('clock', ({ lost }) => {
+  offset -= lost;
+  samples = samples.map((s) => ({ ...s, offset: s.offset - lost }));
+});
+// Whoever comes back to this page may have slept meanwhile, and the clock with them.
+document.addEventListener('visibilitychange', () => pace && !document.hidden && askOften());
 
 export const useParty = () => useSyncExternalStore((w) => (watchers.add(w), () => watchers.delete(w)), () => party);
 

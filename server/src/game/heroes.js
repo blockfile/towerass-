@@ -56,11 +56,12 @@ export const heroes = {
     const speed = moveSpeed(h.stats, this.value(h, 'swift'), this.value(h, 'slow'));
     if (speed < h.speed) Object.assign(h, { fast: this.now < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed, fastUntil: this.now + PATIENCE });
     h.speed = speed;
-    if (h.charges < h.maxCharges && this.now >= h.chargeAt) {
-      h.charges += 1;
-      h.chargeAt += DODGE.recharge;
-    }
+    if (h.charges < h.maxCharges && this.now >= h.chargeAt) this.recharge(h);
     this.fillMana(h, MANA_REGEN * (h.classId === 'mage' ? 2 : 1) * (1 + this.value(h, 'flow') + mod(h, 'regenMana')) * dt);
+  },
+  recharge(h) {
+    h.charges += 1;
+    h.chargeAt += DODGE.recharge;
   },
   /** `share` of maximum mana. */
   fillMana(h, share) {
@@ -102,14 +103,18 @@ export const heroes = {
     const p = this.posAt(h, at);
     return this.blows.filter((b) => b.shape && !b.parried && at >= b.t0 && at <= b.hit && inShape(b.shape, p.x, p.z, PAD));
   },
-  /** Record a good answer and pay for it. Returns whether it was perfect. */
-  answered(h, blow, at, kind) {
+  /**
+   * Record a good answer and pay for it. Returns whether it was perfect. A time that was only just corrected, or that
+   * was `said` to be later than it can be, tells nothing about a reaction: `ms` is null then.
+   */
+  answered(h, blow, at, kind, said) {
     const ms = Math.round((at - blow.flash) * 1000);
     const perfect = ms <= ANSWER.perfect * 1000;
+    this.reward(h, kind, perfect);
+    if (at < h.steadyAt || at < said) return { ms: null, perfect };
     h.skill.reaction += ms;
     h.skill.samples += 1;
     h.skill.best = Math.min(h.skill.best ?? Infinity, ms);
-    this.reward(h, kind, perfect);
     return { ms, perfect };
   },
   reward(h, kind, perfect) {
@@ -137,6 +142,8 @@ export const heroes = {
     this.move(h, m);
     const at = this.timeOf(m.at);
     if (h.down) return;
+    // The last step was a moment ago: a charge may have come since.
+    if (h.charges < h.maxCharges && at >= h.chargeAt) this.recharge(h);
     if (h.charges < 1 || at < h.lastDodge + DODGE.gap - 0.06) return void this.emit('deny', { id: h.id, what: 'dodge', charges: h.charges, chargeAt: r3(h.chargeAt) });
     if (h.charges === h.maxCharges) h.chargeAt = at + DODGE.recharge;
     h.charges -= 1;
@@ -154,7 +161,7 @@ export const heroes = {
     }
     if (first) {
       h.dodgePaid = true;
-      this.emit('evade', { id: h.id, ...this.answered(h, first, at, 'dodge') });
+      this.emit('evade', { id: h.id, ...this.answered(h, first, at, 'dodge', m.at) });
     }
   },
 
@@ -165,6 +172,7 @@ export const heroes = {
     h.reviving = null;
     h.parryLock = at + PARRY.recover;
     h.busyUntil = Math.max(h.busyUntil, h.parryLock);
+    h.givesWay = Infinity;
     h.parryUntil = at + PARRY.window;
     this.emit('parry', { id: h.id, at: r3(at) });
     let early = false;
@@ -177,17 +185,17 @@ export const heroes = {
       } else if (!first || b.flash < first.flash) first = b;
     }
     if (first) {
-      const { ms, perfect } = this.answered(h, first, at, 'parry');
+      const { ms, perfect } = this.answered(h, first, at, 'parry', m.at);
       first.parried = true;
       this.freeAfterParry(h, at);
       this.emit('parried', { id: h.id, by: first.foe.id, blow: first.id, perfect, ms });
       this.addPoise(first.foe, (perfect ? PARRY.perfectPoise : PARRY.poise) * (first.step.poise ?? 1));
       if (mod(h, 'riposte')) this.hit(h, first.foe, mod(h, 'riposte'), { s: 'riposte' });
-    } else if (early) this.emit('early', { id: h.id });
+    } else if (early && at >= m.at) this.emit('early', { id: h.id });
   },
   freeAfterParry(h, at) {
-    h.parryLock = at + 0.12;
-    h.busyUntil = at + 0.12;
+    h.parryLock = at + PARRY.free;
+    h.busyUntil = at + PARRY.free;
   },
   /** A dodge that slipped through a shot or a ring. Well timed, it is as good as a perfect dodge. */
   nearMiss(h, t) {

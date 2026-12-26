@@ -1,14 +1,170 @@
+import { mesh, sheet } from '../shapes.js';
 import { Matrix4, Vector3 } from 'three';
 import { ease } from '../kit.js';
-import { seraph } from '../monsters/lords.js';
 import { footfall } from '../monsters/rig.js';
-import { mesh } from '../shapes.js';
-import { keep } from './keep.js';
 import {
-  FLAT, SIDES, TAU, creature, disc, eyes, float, fourLegs, glance, grade, hull, ico, inStep, lerp, lit, part, plate, pose, remains, shade, slab, spray, stretch, swing, tube,
+  FLAT, SIDES, TAU, along, box, creature, cyl, disc, eyes, float, fourLegs, glance, grade, hand, hull, ico, inStep, lerp, lit, octa, part, plate, pose, remains, shade, slab, spray, stretch, swing, torus, tube, turned,
 } from './kit.js';
 
-export const regentOfNothing = keep(seraph, { size: 1.45, colors: ['#e0a890', '#7a4a66', '#ffe0a8', '#ffc890'], adorn: ['crown', 'wings'] });
+// <<regentOfNothing
+const [RUBY, RUBY_LOW, ERMINE, CROWN, VOID, STARS] = ['#c81c46', '#7a1038', '#fff6ea', '#ffc23e', '#160c34', '#e6ecff'];
+
+/** Heaven left in a hurry and forgot to appoint anyone. The robe took the chair, and rules exactly as well as nobody can. */
+export const regentOfNothing = creature((rig) => {
+  const body = rig.joint();
+  const [hem, waist, chest] = [rig.joint(body, 0, 0.1, 0), rig.joint(body, 0, 0.8, 0), rig.joint(body, 0, 1.5, 0)];
+  // Open in front, a train behind. a = 0 is in front; `open` is where the edges hang.
+  const robe = (out, lift = 0) => (u, v) => {
+    const k = v ** 1.15;
+    const open = lerp(0.35, 0.62, v);
+    const at = open + (TAU - open * 2) * u;
+    const fold = 1 + (Math.round(u * 26) % 2 ? 1 : -1) * 0.075 * (0.15 + v);
+    const r = (lerp(0.4, 1.12, k) + Math.sin(v * Math.PI) * -0.05) * fold + out;
+    const back = Math.max(0, -Math.cos(at));
+    return [Math.sin(at) * r, lerp(1.86, 0.04, v) + lift, Math.cos(at) * r * (1 + back * 0.32 * k)];
+  };
+  const weigh = along(1, [hem, waist, chest], [0.1, 0.8, 1.5]);
+  const cloth = grade(RUBY_LOW, RUBY, 0.3, 1.3);
+  rig.soft(body, [
+    part(sheet(robe(0), 26, 6), cloth, { ao: 0, vary: 0.05 }),
+    part(sheet((u, v) => robe(-0.03)(1 - u, v), 26, 4), VOID, { ao: 0 }),
+    // Ermine along the ground and up both edges, with the little black tails.
+    ...Array.from({ length: 27 }, (_, i) => part(ico(0.13, 0), ERMINE, { p: robe(0.02, 0.09)(i / 26, 1), s: [1.15, 0.95, 1.15], ao: 0.25 })),
+    ...Array.from({ length: 13 }, (_, i) => { const [x, , z] = robe(0.15)((i * 2 + 1) / 26, 1); return part(ico(0.052, 0), '#2a1a2c', { p: [x, 0.13, z], s: [0.8, 1.4, 0.8], ao: 0 }); }),
+    ...[0, 1].flatMap((u) => [0.12, 0.28, 0.44, 0.6, 0.76, 0.9].map((v) => part(ico(0.1, 0), ERMINE, { p: robe(0.02)(u, v), s: [1, 1.5, 1], ao: 0 }))),
+  ], weigh);
+  // Inside there is a night, and it goes on for a while.
+  rig.soft(body, [part(turned([[0.05, 0.86], [0.5, 0.62], [1.2, 0.36], [1.8, 0.3]], 12), VOID, { ao: 0 })], weigh);
+  rig.soft(body, [[-0.2, 1.35, 0.4, 0.05], [0.15, 1.12, 0.46, 0.035], [-0.02, 0.86, 0.56, 0.055], [0.28, 0.66, 0.6, 0.04], [-0.3, 0.6, 0.6, 0.045], [0.08, 0.44, 0.72, 0.035], [-0.12, 0.24, 0.8, 0.045], [0.34, 0.26, 0.78, 0.05]].map(([x, y, z, r]) => lit(octa(r), STARS, { p: [x, y, z] })), weigh, rig.glow);
+
+  // A chain of office for the shoulders it does not have.
+  const links = Array.from({ length: 11 }, (_, i) => { const at = -1.75 + (i / 10) * 3.5; return [Math.sin(at) * 0.6, 0.12 - Math.cos(at) * 0.16, Math.cos(at) * 0.52 + 0.02]; });
+  rig.put(chest, [
+    part(turned([[0.02, 0.66], [0.16, 0.6], [0.3, 0.42]], 12), RUBY, { ao: 0.1 }), part(tube(links, 0.05, { sides: 5, steps: 14 }), CROWN, { ao: 0 }), ...links.map((p, i) => part(ico(i === 5 ? 0.14 : 0.085, 0), i % 2 ? CROWN : ERMINE, { p, ao: 0 })),
+  ]);
+  // The collar: stiff, pleated, taller than any head it was made for.
+  const collar = rig.joint(chest, 0, 0.3, 0);
+  const fan = (grow) => (u, v) => {
+    const at = 0.72 + (TAU - 1.44) * u;
+    const back = (1 - Math.cos(at)) / 2;
+    const r = (0.34 + v * (0.3 + back * 0.22)) * (1 + (Math.round(u * 18) % 2 ? 0.05 : -0.05) * v) + grow;
+    return [Math.sin(at) * r, v * (0.22 + back * 0.72), Math.cos(at) * r * 0.95 - v * back * 0.06];
+  };
+  const edge = Array.from({ length: 19 }, (_, i) => fan(0.01)(i / 18, 1));
+  rig.put(collar, [
+    part(sheet(fan(0.02), 18, 2), RUBY, { ao: 0 }), part(sheet((u, v) => fan(-0.02)(1 - u, v), 18, 2), grade('#cbb6d8', ERMINE, 0.1, 0.7), { ao: 0 }), part(tube(edge, 0.042, { sides: 4, steps: 26 }), CROWN, { ao: 0 }),
+  ]);
+  // Where a face would be.
+  const hole = rig.joint(collar, 0, 0.16, 0.16);
+  const whirl = rig.joint(hole);
+  rig.put(hole, [part(plate(disc(0.42, 14), 0.05), VOID, { ao: 0 })]);
+  rig.shine(hole, [lit(torus(0.42, 0.028, 16), '#b9a4ff')]);
+  rig.shine(whirl, [
+    ...[0, 1, 2].flatMap((arm) => Array.from({ length: 6 }, (_, i) => {
+      const [at, r] = [arm * (TAU / 3) + i * 0.42, 0.07 + i * 0.058];
+      return lit(octa(0.03 + ((i * 7 + arm * 3) % 4) * 0.009), i < 2 ? '#fff6d0' : i % 2 ? '#bcd2ff' : '#ffffff', { p: [Math.sin(at) * r, Math.cos(at) * r, 0.05] });
+    })), lit(ico(0.06, 0), '#fff6d0', { p: [0, 0, 0.04] }),
+  ]);
+
+  const crown = rig.joint(null, 0, 2.72, -0.1);
+  const tilt = rig.joint(crown);
+  const spin = rig.joint(tilt);
+  const [CR, TIPS] = [0.44, 8];
+  const rim = Array.from({ length: TIPS * 2 + 1 }, (_, i) => [i / (TIPS * 2), i % 2 ? 0.2 : 0.5]);
+  const band = (r) => (u, v) => {
+    const [i, k] = [Math.min(TIPS * 2 - 1, Math.floor(u * TIPS * 2)), (u * TIPS * 2) % 1];
+    const y = lerp(-0.2, lerp(rim[i][1], rim[Math.min(TIPS * 2, i + 1)][1], u === 1 ? 1 : k), v);
+    const w = r * (1 + Math.max(0, y) * 0.5);
+    return [Math.sin(u * TAU) * w, y, Math.cos(u * TAU) * w];
+  };
+  rig.put(spin, [
+    part(sheet(band(CR), TIPS * 2, 1), grade('#e08a24', CROWN, -0.2, 0.2), { ao: 0 }), part(sheet((u, v) => band(CR - 0.035)(1 - u, v), TIPS * 2, 1), '#b8641e', { ao: 0 }),
+    part(torus(CR + 0.01, 0.055, 16), ERMINE, { p: [0, -0.2, 0], r: [Math.PI / 2, 0, 0], ao: 0 }), part(torus(CR + 0.02, 0.035, 16), CROWN, { p: [0, 0.02, 0], r: [Math.PI / 2, 0, 0], ao: 0 }),
+    ...rim.filter((_, i) => i % 2 === 0 && i < TIPS * 2).map(([u]) => { const [x, y, z] = band(CR)(u, 1); return part(ico(0.072, 0), ERMINE, { p: [x, y + 0.03, z], ao: 0 }); }),
+    ...Array.from({ length: 4 }, (_, i) => part(octa(0.085), i % 2 ? '#3ac0a8' : RUBY, { p: [Math.sin((i + 0.5) * TAU / 4) * (CR + 0.03), -0.08, Math.cos((i + 0.5) * TAU / 4) * (CR + 0.03)], s: [1, 1, 1], ao: 0 })),
+  ]);
+
+  // White gloves, buttoned. What moves them is not known.
+  const gloves = SIDES.map((s) => {
+    const j = rig.joint(null, s * 1.02, 1.28, 0.42);
+    rig.put(j, [
+      ...hand(s, '#ffffff', { r: 0.2, fingers: 3, long: 0.95, curl: s > 0 ? -0.75 : 0.35 }), part(turned([[0, 0.13], [0.12, 0.15], [0.3, 0.25], [0.31, 0.2]], 8), ERMINE, { p: [0, 0, -0.12], r: [-Math.PI / 2, 0, 0], ao: 0 }), part(torus(0.235, 0.04, 9), CROWN, { p: [0, 0, -0.4], ao: 0 }),
+    ]);
+    return { s, j };
+  });
+  const sceptre = rig.joint(gloves[1].j, 0.02, -0.1, 0.16);
+  const bolt = [[0.1, 0], [0.26, 0.42], [0.1, 0.4], [0.3, 0.86], [0.12, 0.82], [0.2, 1.3], [-0.2, 0.68], [-0.02, 0.72], [-0.22, 0.28], [-0.04, 0.32], [-0.12, 0]];
+  rig.put(sceptre, [
+    part(cyl(0.045, 0.055, 0.8, 6), CROWN, { p: [0, 0, 0], ao: 0 }), part(ico(0.09, 0), CROWN, { p: [0, -0.42, 0], ao: 0 }), part(turned([[0.36, 0.05], [0.44, 0.19], [0.54, 0.2], [0.58, 0.1]], 8), CROWN, { ao: 0 }),
+  ]);
+  rig.shine(sceptre, [lit(slab(bolt, 0.1, 0.03), '#eaf0ff', { p: [0, 0.52, 0] })]);
+
+  // The wings that go with the office. The feathers were never delivered.
+  const wings = SIDES.map((s) => {
+    const j = rig.joint(chest, s * 0.3, 0.18, -0.42);
+    j.rotation.order = 'YXZ';
+    const arm = [[0, 0], [0.4, 0.5], [0.95, 0.72], [1.5, 0.5]];
+    const at = (k) => { const n = Math.min(2, Math.floor(k * 3)); return arm[n].map((c, i) => lerp(c, arm[n + 1][i], k * 3 - n)); };
+    const feather = (k, turn, long, w) => {
+      const [x0, y0] = at(k);
+      const [c, n] = [Math.cos(turn), Math.sin(turn)];
+      return tube([[0, 0], [w, -long * 0.35], [w * 0.8, -long * 0.75], [0, -long], [-w * 0.8, -long * 0.75], [-w, -long * 0.35]].map(([x, y]) => [s * (x0 + x * c - y * n), y0 + x * n + y * c, 0]), 0.034, { sides: 4, steps: 11, closed: true });
+    };
+    rig.put(j, [
+      part(tube(arm.map(([x, y]) => [s * x, y, 0]), (t) => 0.085 - t * 0.04, { sides: 5, steps: 8 }), CROWN, { ao: 0 }),
+      ...[[1, 1.05, 0.95, 0.13], [0.8, 0.78, 1.05, 0.14], [0.6, 0.5, 1.0, 0.14], [0.4, 0.26, 0.86, 0.13], [0.2, 0.05, 0.68, 0.11]].map(([k, turn, long, w], i) => part(feather(k, turn, long, w), i % 2 ? '#ffdc84' : CROWN, { ao: 0 })),
+    ]);
+    return { s, j };
+  });
+
+  const smooth = (k) => ease(Math.min(1, Math.max(0, k)));
+  return [
+    float(rig, { body, bob: 0.05, lean: 0.12, rear: 0.12, push: 0.2, sink: 0.12, fall: 'none' }),
+    pose(chest, { wind: [-0.25, 0.35, 0, 0, 0.1, -0.1], strike: [0.6, -0.4, 0, 0, -0.18, 0.3], rise: [-0.3, 0, 0, 0, 0.2], slam: [0.7, 0, 0, 0, -0.25, 0.3], draw: [-0.22, 0, 0, 0, 0.22, -0.05], loose: [0.45, 0, 0, 0, -0.2, 0.2], guard: [0.3, 0, 0, 0, -0.15], hit: [-0.4, 0.3, 0, 0, 0, -0.15] }),
+    pose(waist, { wind: [0, 0.15, 0, 0, 0, 0.02], strike: [0, -0.2, 0, 0, 0, 0.08] }), swing(waist, [0, 0, 0.03, 0.03], 1.4), swing(hem, [0, 0.06, 0, 0.03], 1.4, 0.9),
+    (a) => {
+      const k = smooth(a.death * 1.9 - 0.35);
+      hem.position.z -= a.go * 0.14 + a.strike * 0.12;
+      hem.scale.x = hem.scale.z = 1 + a.draw * 0.16 + a.loose * 0.06 - a.wind * 0.05;
+      waist.scale.x = waist.scale.z = 1 + a.draw * 0.12;
+      // Nothing holds it up any more. Nothing ever did.
+      body.scale.set(1 + k * 0.12, lerp(1, 0.13, k), 1 + k * 0.12);
+      collar.scale.set(1 + a.tense * 0.12, 1 + a.tense * 0.2, 1 + a.tense * 0.12);
+      hole.rotation.x = -0.72 - a.tense * 0.1 + a.burst * 0.2;
+      hole.scale.setScalar(Math.max(0.001, (0.92 + a.breath * 0.04 + a.tense * 0.42 - a.burst * 0.25 - a.hit * 0.3) * (1 - smooth(a.death * 2.2))));
+      whirl.rotation.z = -a.time * 0.7 - a.tense * 2.4;
+
+      const [drop, away] = [Math.min(1, a.death / 0.42) ** 2, smooth((a.death - 0.36) / 0.6)];
+      crown.position.y = lerp(crown.position.y + body.position.y + Math.sin(a.time * 1.7 - 0.6) * 0.05 * a.live + a.tense * 0.26 - a.burst * 0.42 - a.guard * 0.2 + a.hit * 0.2, 0.47, drop) + Math.sin(away * Math.PI) * 0.22;
+      crown.position.x += a.shake + body.position.x + Math.sin(a.time * 1.1) * 0.03 * a.calm + away * 1.35;
+      crown.position.z += body.position.z + a.burst * 0.42 - a.wind * 0.12 - a.hit * 0.2 + away * 0.95;
+      crown.rotation.y = -away * 0.62;
+      tilt.rotation.x = -0.12 + chest.rotation.x * 0.5 * a.live + (drop * 1.45);
+      tilt.rotation.z = Math.sin(a.time * 1.3) * 0.05 * a.live;
+      spin.rotation.y = a.time * 0.25 * a.live + a.draw * 1.2 - away * 4.2;
+
+      for (const { s, j } of gloves) {
+        j.position.x += body.position.x;
+        j.position.y += body.position.y + Math.sin(a.time * 1.7 - 1 - s * 0.5) * 0.06 * a.live;
+        j.position.z += body.position.z - a.go * 0.12;
+        j.position.y = lerp(j.position.y, 0.2, drop);
+        j.rotation.x = lerp(j.rotation.x, 0, drop);
+        j.position.x += s * drop * 0.35;
+        j.rotation.z += s * drop * 2.6;
+        j.rotation.y += s * drop * 0.7;
+      }
+      for (const { s, j } of wings) {
+        j.rotation.x = lerp(-0.5 - a.tense * 0.15 + a.burst * 0.75, -1.2, k);
+        j.rotation.y = s * (0.18 + a.go * 0.25 + a.burst * 0.35 - a.tense * 0.1) * (1 - k);
+        j.rotation.z = s * (Math.sin(a.time * 1.6) * 0.06 * a.live + a.tense * 0.55 - a.burst * 0.55 - a.go * 0.18 - a.guard * 0.5 - 0.1 - k * 0.3);
+      }
+    },
+    pose(gloves[0].j, { rest: [0, 0.35, 0, 0, 0, 0.02], wind: [-0.2, 0, 0, 0.2, 0.1, 0.35], strike: [0.2, 0, 0, -0.25, -0.2, -0.2], draw: [-1.1, 0, 0.3, -0.35, 1.05, 0], loose: [0.4, 0.3, 0, 0.35, -0.35, 0.65], guard: [-1, 0.8, 0, 0.5, 0.35, 0.3], hit: [-0.6, 0, 0.4, -0.3, 0.2] }),
+    pose(gloves[1].j, { rest: [0, -0.2, -0.25], wind: [-0.9, 0.5, 0.2, 0.15, 1.05, -0.35], strike: [1.35, -0.6, 0, -0.65, -0.55, 0.75], rise: [-1, 0, 0.4, -0.3, 1.35, -0.2], slam: [1.45, 0, 0.2, -0.85, -0.65, 0.8], draw: [-0.5, 0, -0.1, 0.3, 1.15, 0.05], loose: [1.2, -0.3, 0, -0.55, -0.45, 0.75], guard: [-0.3, 0, 0.9, -0.5, 0.3, 0.35], hit: [-0.6, 0, -0.4, 0.3, 0.2] }),
+    pose(sceptre, { rest: [0.15], death: [1.3] }),
+  ];
+}, { size: 1.02, light: 1.35, rough: 0.6, metal: 0.1, height: 3.2, throws: { tint: '#cfd8ff', spark: '#ffe9a8', size: 1.1, trail: 1, mouth: [1.95, 0.7] } });
+// >>regentOfNothing
 
 const clamp = (k) => Math.min(1, Math.max(0, k));
 const smooth = (k) => ease(clamp(k));

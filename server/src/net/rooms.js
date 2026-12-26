@@ -83,7 +83,8 @@ export function createRooms({ Fight, gateway, settle, release, abort, lookup, on
     };
     rooms.set(id, room);
     for (const h of heroes) roomOf.set(h.characterId, room);
-    timer ??= setInterval(pulse, 1000 / 60);
+    // One turn later, so that after a stall everything the players pressed meanwhile is heard before time goes on.
+    timer ??= setInterval(() => setImmediate(pulse), 1000 / 60);
   }
 
   function close(room) {
@@ -124,14 +125,20 @@ export function createRooms({ Fight, gateway, settle, release, abort, lookup, on
 
     let behind = room.clock.time() - room.ticks * TICK;
     if (behind > o.catchUp) {
-      room.clock.slip(behind - o.catchUp);
+      const seen = room.clock.time();
+      const lost = behind - o.catchUp;
+      room.clock.slip(lost);
       behind = o.catchUp;
+      // The players' clocks ran on. They have to hear of it before anything else.
+      gateway.broadcast(joined(room), { t: 'clock', lost });
+      room.fight.skip?.(lost, seen);
     }
     const steps = Math.floor(behind / TICK + 1e-6);
     if (steps < 1) return;
     const events = [];
     for (let i = 0; i < steps && !room.fight.result; i++) {
       room.ticks += 1;
+      room.fight.late = (steps - 1 - i) * TICK;
       events.push(...(room.fight.step(room.ticks * TICK) ?? []));
     }
     share(room, events);

@@ -3,7 +3,7 @@ import { CLASSES, CLASS_IDS } from './classes.js';
 import { leadOf, recommendedParty } from './combat.js';
 import { ENEMIES } from './foes.js';
 import { TOP_FLOOR, difficultyOf, floorOf } from './floors.js';
-import { ENHANCE_STEP, SLOTS, STATS, STAT_IDS, itemStats } from './items.js';
+import { ENHANCE_STEP, SLOTS, STATS, STAT_IDS, canEquip, itemStats } from './items.js';
 
 export const CRIT_CAP = 75;
 
@@ -43,6 +43,17 @@ export function powerOf(s) {
   const offense = s.atk * critFactor(s) * (0.6 + 0.4 * (s.speed / 100));
   const defense = s.hp * (1 + s.def / 150);
   return Math.round(Math.sqrt(offense * defense) * 2);
+}
+
+/**
+ * What a hero's power changes by when they put `item` on in place of what they wear in its slot, or null for a weapon
+ * they cannot use. `hero` is { classId, level, skills, items }; of the items, those marked `equipped` are worn.
+ */
+export function gearChange(hero, item) {
+  if (!canEquip(CLASSES[hero.classId].weapon, item)) return null;
+  const worn = hero.items.filter((i) => i.equipped);
+  const power = (items) => powerOf(heroStats({ ...hero, items }));
+  return power([...worn.filter((i) => i.slot !== item.slot), item]) - power(worn);
 }
 
 /**

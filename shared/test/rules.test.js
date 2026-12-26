@@ -166,6 +166,20 @@ test('rarer items are stronger and have more extra stats', () => {
   }, null);
 });
 
+test('what an item would change is measured against the piece worn in its slot', () => {
+  const rng = new G.Rng(4);
+  const roll = (templateId, rarity, level, equipped = false) => ({ ...G.rollItem(rng, { templateId, rarity, level }), equipped });
+  const [sword, ring, better] = [roll('en.sword', 'common', 1, true), roll('en.ring', 'common', 1, true), roll('en.sword', 'rare', 8)];
+  const hero = { classId: 'warrior', level: 5, skills: { strike: 1, ironResolve: 2 }, items: [sword, ring, better] };
+  const power = (...items) => G.powerOf(G.heroStats({ ...hero, items }));
+  assert.equal(G.gearChange(hero, better), power(better, ring) - power(sword, ring));
+  assert.ok(G.gearChange(hero, better) > 0);
+  assert.equal(G.gearChange(hero, sword), 0);
+  assert.ok(G.gearChange({ ...hero, items: [{ ...better, equipped: true }, ring] }, sword) < 0);
+  assert.ok(G.gearChange(hero, roll('en.boots', 'common', 1)) > 0, 'an empty slot');
+  assert.equal(G.gearChange(hero, roll('en.staff', 'legendary', 9)), null, 'a weapon of another class');
+});
+
 test('EXP carries across several levels and stops at the cap', () => {
   const need = G.expToNext(1) + G.expToNext(2) + 5;
   assert.deepEqual(G.gainExp({ level: 1, exp: 0 }, need), { level: 3, exp: 5 });
