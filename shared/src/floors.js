@@ -1,0 +1,59 @@
+import { ENEMIES, BOSSES, REGION_MINIONS } from './foes.js';
+import { FLOOR_ROWS } from './tower.js';
+
+/** Regions from section 2.4 of the design document. `prefix` names their equipment. */
+export const REGIONS = {
+  entrance: { id: 'entrance', name: 'The Forgotten Entrance', floors: [1, 5], prefix: 'en', summary: 'Drowned halls and cold lamps, kept by things that were told to wait.' },
+  forest: { id: 'forest', name: 'Forest of Echoes', floors: [6, 10], prefix: 'fo', summary: 'A forest grown inside the Tower. It repeats whatever it hears.' },
+  wastes: { id: 'wastes', name: 'The Crimson Wastes', floors: [11, 20], prefix: 'wa', summary: 'A red desert under a stone sky, and the bones that made it.' },
+  abyss: { id: 'abyss', name: 'Abyssal Kingdom', floors: [21, 30], prefix: 'ab', summary: 'A drowned city that never stopped holding court.' },
+  frost: { id: 'frost', name: 'The Frozen Dominion', floors: [31, 40], prefix: 'fr', summary: 'One winter, kept by someone who liked it.' },
+  celestial: { id: 'celestial', name: 'The Celestial Ruins', floors: [41, 50], prefix: 'ce', summary: 'What is left of the sky after everyone moved out.' },
+  kings: { id: 'kings', name: 'The Domain of Kings', floors: [51, 75], prefix: 'ki', summary: 'Every crown ever worn, and everyone who will not take theirs off.' },
+  unknown: { id: 'unknown', name: 'The Unknown Realm', floors: [76, 100], prefix: 'un', summary: 'No map, no maker, no agreement on which way is up.' },
+};
+export const REGION_IDS = Object.keys(REGIONS);
+export const regionOf = (floorId) => Object.values(REGIONS).find((r) => floorId >= r.floors[0] && floorId <= r.floors[1]);
+
+/** Strength and reward multipliers from section 3.4 of the design document. */
+export const DIFFICULTIES = [
+  { id: 'normal', name: 'Normal', strength: 1, reward: 1, itemLevel: 0, luck: 0 },
+  { id: 'hard', name: 'Hard', strength: 1.5, reward: 1.3, itemLevel: 4, luck: 0.25 },
+  { id: 'nightmare', name: 'Nightmare', strength: 2.2, reward: 1.7, itemLevel: 8, luck: 0.6 },
+  { id: 'abyssal', name: 'Abyssal', strength: 3.2, reward: 2.3, itemLevel: 12, luck: 1.1 },
+  { id: 'legendary', name: 'Legendary', strength: 4.5, reward: 3, itemLevel: 16, luck: 1.8 },
+];
+export const DIFFICULTY_IDS = DIFFICULTIES.map((d) => d.id);
+export const difficultyOf = (id) => DIFFICULTIES.find((d) => d.id === id);
+
+export const FLOORS = FLOOR_ROWS.map(([name, lore], i) => {
+  const id = i + 1;
+  const region = regionOf(id);
+  return {
+    id, name, lore,
+    region: region.id,
+    /** Enemy level, item level and the hero level the floor expects. */
+    level: id,
+    /** Floor multiplier of the reward formula. */
+    reward: Math.round((1 + 0.25 * i + 0.012 * i * i) * 100) / 100,
+    boss: BOSSES[i].id,
+    minions: REGION_MINIONS[region.id],
+  };
+});
+export const TOP_FLOOR = FLOORS.length;
+export const floorOf = (id) => FLOORS[id - 1];
+export const bossOf = (floorId) => ENEMIES[floorOf(floorId).boss];
+
+/**
+ * progress: { [floorId]: number of difficulties cleared }.
+ * Normal opens when the floor below is cleared; each difficulty opens the next.
+ */
+export function isUnlocked(progress, floorId, difficultyId) {
+  const d = DIFFICULTY_IDS.indexOf(difficultyId);
+  if (d < 0 || !floorOf(floorId)) return false;
+  if (d > 0) return (progress[floorId] ?? 0) >= d;
+  return floorId === 1 || (progress[floorId - 1] ?? 0) >= 1;
+}
+export function highestCleared(progress) {
+  return FLOORS.reduce((top, f) => ((progress[f.id] ?? 0) > 0 ? f.id : top), 0);
+}

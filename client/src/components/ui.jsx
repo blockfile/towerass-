@@ -1,0 +1,129 @@
+import { useEffect, useRef } from 'react';
+import { Link } from 'react-router';
+import { cx, number } from '../lib/format.js';
+import { dismiss, useToasts } from '../lib/toast.js';
+import { GoldIcon } from './icons.jsx';
+
+export { toast } from '../lib/toast.js';
+
+const VARIANT = { primary: 'btn-primary font-bold', quiet: '', danger: 'btn-danger font-bold' };
+const SIZE = { sm: 'min-h-10 px-4 text-sm', md: 'min-h-12 px-6', lg: 'min-h-14 px-8 text-lg' };
+
+/** variant: primary | quiet | danger. `busy` keeps the label and blocks repeat clicks. `to` renders a link. */
+export function Button({ variant = 'quiet', size = 'md', busy = false, disabled, to, className, children, type = 'button', ...rest }) {
+  const cls = cx('slab slab-btn inline-flex items-center justify-center text-center leading-tight no-underline select-none', VARIANT[variant], SIZE[size], className);
+  const inner = <span className={cx('inline-flex items-center justify-center gap-2', busy && 'animate-[busy-pulse_1s_infinite]')}>{children}</span>;
+  if (to && !disabled) return <Link to={to} className={cls} {...rest}>{inner}</Link>;
+  return (
+    <button type={type} className={cls} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+      {inner}
+    </button>
+  );
+}
+
+/** Chamfered panel. `glass` is see-through, for use over 3D scenes. */
+export function Slab({ as: Tag = 'div', glass = false, className, children, ...rest }) {
+  return <Tag className={cx('slab', glass && 'slab-glass', className)} {...rest}>{children}</Tag>;
+}
+
+const TONE = { hp: ['#c93f57', '#f0788b'], mana: ['#2f9c89', '#6fdcc4'], exp: ['#c98a2c', '#f0c05a'] };
+
+/** tone: hp | mana | exp. `label` names it for screen readers; `showValue` prints the numbers on the bar. */
+export function Bar({ value, max, shield = 0, tone = 'hp', label, showValue = false, className = 'h-3' }) {
+  const share = Math.max(0, Math.min(1, value / (max || 1)));
+  const guarded = Math.max(0, Math.min(1, shield / (max || 1)));
+  const [deep, light] = TONE[tone];
+  return (
+    <div className={cx('bar', className)} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(value)} aria-valuetext={`${number(value)} of ${number(max)}${shield ? `, shield ${number(shield)}` : ''}`}>
+      <i style={{ transform: `scaleX(${share})`, background: `linear-gradient(${light}, ${deep} 65%)` }} />
+      {shield > 0 && <i style={{ transform: `scaleX(${guarded})`, background: 'linear-gradient(#e9f6ff, #9cc4e8)', height: '38%', opacity: 0.95 }} />}
+      {showValue && (
+        <span className="absolute inset-0 flex items-center justify-center text-[0.8125rem] leading-none font-bold text-white [text-shadow:0_1px_2px_#000,0_0_3px_#000]" aria-hidden="true">
+          {number(value)} / {number(max)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function Money({ amount, short = false, className }) {
+  return (
+    <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap', short ? 'text-blood' : 'text-gold', className)}>
+      <GoldIcon className="size-[1.1em] shrink-0" />
+      <span className="font-bold">{number(amount)}</span>
+      <span className="sr-only">Gold{short ? ', not enough' : ''}</span>
+    </span>
+  );
+}
+
+/** Modal built on <dialog>: focus is trapped, Escape and the backdrop close it, focus returns afterwards. */
+export function Dialog({ open, onClose, title, children, actions, className }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog ref={ref} className="sheet" aria-label={title} onClose={() => open && onClose?.()} onClick={(e) => e.target === ref.current && ref.current.close()}>
+      {open && (
+        <Slab className={cx('max-w-full p-6 sm:max-w-[34rem] sm:p-8', className)}>
+          {title && <h2 className="mb-4 text-3xl">{title}</h2>}
+          {children}
+          {actions && <div className="mt-6 flex flex-wrap justify-end gap-3">{actions}</div>}
+        </Slab>
+      )}
+    </dialog>
+  );
+}
+
+/** Native select in a stone frame. `label` is always read out; `hideLabel` only hides it from view. */
+export function Select({ label, hideLabel = false, className, children, ...rest }) {
+  return (
+    <label className={cx('block', className)}>
+      <span className={hideLabel ? 'sr-only' : 'mb-1.5 block font-bold'}>{label}</span>
+      <span className="slab slab-field block [--cut:8px] [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-950)]">
+        <select className="h-11 w-full bg-transparent px-3 text-bone outline-none disabled:opacity-60" {...rest}>{children}</select>
+      </span>
+    </label>
+  );
+}
+
+const TOAST = { info: 'var(--color-dusk-300)', good: 'var(--color-verdigris)', bad: 'var(--color-blood)' };
+export function Toasts() {
+  const list = useToasts((s) => s.list);
+  const ref = useRef(null);
+  useEffect(() => {
+    // Showing it again lifts it above any dialog opened since.
+    if (ref.current.matches(':popover-open')) ref.current.hidePopover();
+    ref.current.showPopover();
+  }, [list.length]);
+  return (
+    <div ref={ref} popover="manual" className="pointer-events-none fixed inset-x-0 top-auto bottom-20 m-0 flex w-full flex-col items-center gap-2 overflow-visible border-0 bg-transparent px-4 py-0 text-bone md:bottom-6" role="status" aria-live="polite">
+      {list.map((t) => (
+        <button key={t.id} type="button" onClick={() => dismiss(t.id)} style={{ '--edge': TOAST[t.tone], '--face': 'var(--color-dusk-800)' }} className="slab pointer-events-auto max-w-md animate-[settle_0.22s] px-5 py-3 text-left [--cut:9px]">
+          {t.message}
+          <span className="sr-only"> Dismiss</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Loading({ label = 'Loading' }) {
+  return (
+    <div className="flex min-h-[50dvh] items-center justify-center" role="status">
+      <p className="animate-[busy-pulse_1.4s_infinite] font-display text-3xl text-dusk-300">{label}</p>
+    </div>
+  );
+}
+
+export function Problem({ error, retry }) {
+  return (
+    <div className="mx-auto flex min-h-[50dvh] max-w-md flex-col items-center justify-center gap-5 px-6 text-center" role="alert">
+      <h2 className="text-4xl">The way is blocked</h2>
+      <p className="text-bone-dim">{error?.message ?? 'This page could not be loaded.'}</p>
+      {retry && <Button variant="primary" onClick={retry}>Try again</Button>}
+    </div>
+  );
+}

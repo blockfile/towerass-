@@ -1,0 +1,293 @@
+@import 'tailwindcss';
+
+@theme static {
+  --color-dusk-950: #1b1430;
+  --color-dusk-900: #241b3d;
+  --color-dusk-800: #30254d;
+  --color-dusk-700: #413463;
+  --color-dusk-500: #6d5c93;
+  --color-dusk-300: #a99bc7;
+  --color-bone: #f1e7d3;
+  --color-bone-dim: #cdbfae;
+  --color-ember: #ff9447;
+  --color-ember-deep: #d9622b;
+  --color-verdigris: #5cc8b0;
+  --color-blood: #e5566d;
+  --color-gold: #f0c05a;
+  --color-rarity-common: #b9b0c6;
+  --color-rarity-uncommon: #7fce7a;
+  --color-rarity-rare: #62a8ff;
+  --color-rarity-epic: #c084fc;
+  --color-rarity-legendary: #ffb347;
+
+  --font-display: 'Grenze Gotisch Variable', 'Alegreya Sans', serif;
+  --font-body: 'Alegreya Sans', 'Segoe UI', sans-serif;
+
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.4;
+
+  --ease-stone: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-dusk-950);
+    color-scheme: dark;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    color: var(--color-bone);
+    font: 500 1.0625rem/1.5 var(--font-body);
+    font-variant-numeric: lining-nums tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  #root {
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    line-height: 1;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button,
+  select,
+  label,
+  summary {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2.5px solid var(--color-bone);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--color-ember);
+    color: var(--color-dusk-950);
+  }
+}
+
+@layer components {
+  /*
+   * Cut stone. The element paints the edge colour, ::before paints the face just inside it with the same cut, so the
+   * border follows the diagonal corners. clip-path hides outlines, so focus thickens and brightens the edge instead.
+   */
+  .slab {
+    --cut: 14px;
+    --line: 1.5px;
+    --edge: var(--color-dusk-700);
+    --face: var(--color-dusk-900);
+    position: relative;
+    isolation: isolate;
+    background: var(--edge);
+    clip-path: polygon(
+      var(--cut) 0,
+      calc(100% - var(--cut)) 0,
+      100% var(--cut),
+      100% calc(100% - var(--cut)),
+      calc(100% - var(--cut)) 100%,
+      var(--cut) 100%,
+      0 calc(100% - var(--cut)),
+      0 var(--cut)
+    );
+  }
+  .slab::before {
+    --in: calc(var(--cut) - var(--line) * 0.586);
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: var(--line);
+    background: var(--face);
+    clip-path: polygon(
+      var(--in) 0,
+      calc(100% - var(--in)) 0,
+      100% var(--in),
+      100% calc(100% - var(--in)),
+      calc(100% - var(--in)) 100%,
+      var(--in) 100%,
+      0 calc(100% - var(--in)),
+      0 var(--in)
+    );
+  }
+  .slab-glass {
+    --face: color-mix(in oklab, var(--color-dusk-950) 84%, transparent);
+    --edge: color-mix(in oklab, var(--color-dusk-500) 55%, transparent);
+    background: transparent;
+  }
+  /* A see-through face cannot sit on an opaque edge, so glass draws its edge as a ring. */
+  .slab-glass::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--edge);
+    pointer-events: none;
+    --o: var(--cut);
+    --i: calc(var(--line) + var(--cut) * 1 - var(--line) * 0.586);
+    clip-path: polygon(
+      evenodd,
+      var(--o) 0, calc(100% - var(--o)) 0, 100% var(--o), 100% calc(100% - var(--o)), calc(100% - var(--o)) 100%, var(--o) 100%, 0 calc(100% - var(--o)), 0 var(--o), var(--o) 0,
+      var(--i) var(--line), calc(100% - var(--i)) var(--line), calc(100% - var(--line)) var(--i), calc(100% - var(--line)) calc(100% - var(--i)), calc(100% - var(--i)) calc(100% - var(--line)), var(--i) calc(100% - var(--line)), var(--line) calc(100% - var(--i)), var(--line) var(--i), var(--i) var(--line)
+    );
+  }
+
+  /* Interactive slabs: buttons, tiles, options, fields. */
+  .slab-btn {
+    --cut: 9px;
+    --face: var(--color-dusk-800);
+    transition: --edge 0.15s, background-color 0.15s;
+    outline: none;
+  }
+  .slab-btn::before {
+    transition: background-color 0.15s;
+  }
+  .slab-btn:hover:not(:disabled) {
+    --face: var(--color-dusk-700);
+    --edge: var(--color-dusk-500);
+  }
+  .slab-btn:focus-visible,
+  .slab-field:focus-within {
+    --line: 3px !important;
+    --edge: var(--color-bone) !important;
+    outline: none;
+  }
+  .slab-btn:active:not(:disabled) > * {
+    transform: translateY(1px);
+  }
+  .slab-btn[aria-pressed='true'],
+  .slab-btn[aria-checked='true'],
+  .slab-btn[aria-selected='true'],
+  .slab-btn[aria-current='true'] {
+    --line: 2.5px;
+    --edge: var(--color-ember);
+    --face: var(--color-dusk-700);
+  }
+  .btn-primary {
+    --edge: #ffc08f;
+    --face: var(--color-ember);
+    color: var(--color-dusk-950);
+  }
+  .btn-primary:hover:not(:disabled) {
+    --edge: #ffe0c8;
+    --face: #ffa866;
+  }
+  .btn-primary:focus-visible {
+    --face: #ffa866;
+  }
+  .btn-danger {
+    --edge: var(--color-blood);
+    --face: #5a2140;
+    color: #ffe3e6;
+  }
+  .btn-danger:hover:not(:disabled) {
+    --edge: #ff9aa9;
+    --face: #75284c;
+  }
+  .slab-btn:disabled {
+    --face: var(--color-dusk-900);
+    --edge: var(--color-dusk-700);
+    color: var(--color-dusk-300);
+  }
+
+  /* HP, mana and EXP: a slanted end on the fill, like a chipped edge. */
+  .bar {
+    position: relative;
+    overflow: hidden;
+    background: #150f27;
+    clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+  }
+  .bar > i {
+    position: absolute;
+    inset: 0;
+    transform-origin: left;
+    transition: transform 0.35s var(--ease-stone);
+  }
+
+  select option,
+  select optgroup {
+    background: var(--color-dusk-900);
+  }
+
+  dialog.sheet {
+    pointer-events: auto; /* also when it is opened from an overlay that ignores the mouse */
+    margin: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    max-width: min(92vw, 38rem);
+    max-height: 90dvh;
+  }
+  dialog.sheet::backdrop {
+    background: rgb(20 13 38 / 0.78);
+  }
+  dialog.sheet[open] {
+    animation: settle 0.22s var(--ease-stone);
+  }
+
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-dusk-500) transparent;
+  }
+}
+
+@property --edge {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes forge-strike {
+  0% { transform: scale(1); }
+  18% { transform: scale(0.86); }
+  34% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+@keyframes forge-ring {
+  from { transform: scale(0.35); opacity: 1; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+@keyframes forge-shard {
+  from { transform: rotate(var(--a)) translateY(-18px) scale(1); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(var(--d)) scale(0.2); opacity: 0; }
+}
+@keyframes forge-fail {
+  0%, 100% { transform: translateX(0); filter: none; }
+  15% { transform: translateX(-9px); filter: brightness(0.5) saturate(0.4); }
+  30% { transform: translateX(8px); }
+  48% { transform: translateX(-5px); filter: brightness(0.6) saturate(0.5); }
+  66% { transform: translateX(3px); }
+}
+@keyframes busy-pulse {
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

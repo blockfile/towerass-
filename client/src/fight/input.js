@@ -1,0 +1,92 @@
+/**
+ * Keyboard, mouse and touch, turned into held state and presses.
+ *   move   [x, z] of length 0..1 in screen directions     attack, revive: held
+ *   aim    { x, y } in canvas pixels, or null to aim at the nearest enemy
+ *   press(what, timeStamp) is called for dodge, parry, skill1..4, health, mana
+ */
+const KEYS = {
+  KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  Space: 'dodge', ShiftLeft: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack', KeyE: 'revive',
+  Digit1: 'skill1', Digit2: 'skill2', Digit3: 'skill3', Digit4: 'skill4', KeyZ: 'health', KeyX: 'mana',
+};
+const HELD = new Set(['up', 'down', 'left', 'right', 'attack', 'revive']);
+
+export class Input {
+  constructor(el, press) {
+    this.el = el;
+    this.press = press;
+    this.held = new Set();
+    this.stick = [0, 0];
+    this.aim = null;
+    this.touch = false;
+    this.off = new AbortController();
+    const o = { signal: this.off.signal };
+    window.addEventListener('keydown', (e) => this.key(e, true), o);
+    window.addEventListener('keyup', (e) => this.key(e, false), o);
+    window.addEventListener('blur', () => this.clear(), o);
+    document.addEventListener('visibilitychange', () => document.hidden && this.clear(), o);
+    el.addEventListener('contextmenu', (e) => e.preventDefault(), o);
+    el.addEventListener('pointermove', (e) => this.point(e), o);
+    window.addEventListener('pointerdown', (e) => (this.pointer = e.pointerType), { ...o, capture: true });
+    // Mouse events, not pointer events: a second button pressed while the first is held fires no pointerdown, and
+    // parrying in the middle of an attack must always register.
+    el.addEventListener('mousedown', (e) => {
+      if (this.pointer === 'touch') return;
+      e.preventDefault();
+      document.activeElement?.blur?.();
+      if (e.button === 0) this.held.add('attack');
+      if (e.button === 2) this.press('parry', e.timeStamp);
+    }, o);
+    window.addEventListener('mouseup', (e) => e.button === 0 && this.held.delete('attack'), o);
+  }
+  point(e) {
+    if (e.pointerType === 'touch') return;
+    this.touch = false;
+    const r = this.el.getBoundingClientRect();
+    this.aim = { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  key(e, down) {
+    const what = KEYS[e.code];
+    // Typing in a field, using a dialog or pressing a browser shortcut is not playing.
+    if (!what || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, select')) {
+      if (!down && what) this.held.delete(what);
+      return;
+    }
+    if (e.target.closest?.('button, a') && (e.code === 'Space' || e.code === 'Enter')) e.target.blur();
+    e.preventDefault();
+    if (HELD.has(what)) return void (down ? this.held.add(what) : this.held.delete(what));
+    if (down && !e.repeat) this.press(what, e.timeStamp);
+  }
+  /** From the on-screen controls. */
+  hold(what, value) {
+    this.touch = true;
+    this.aim = null;
+    if (value) this.held.add(what);
+    else this.held.delete(what);
+  }
+  tap(what, timeStamp) {
+    this.touch = true;
+    this.aim = null;
+    this.press(what, timeStamp);
+  }
+  steer(x, z) {
+    this.touch = true;
+    this.aim = null;
+    this.stick = [x, z];
+  }
+  get move() {
+    const h = this.held;
+    let x = (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0) + this.stick[0];
+    let z = (h.has('down') ? 1 : 0) - (h.has('up') ? 1 : 0) + this.stick[1];
+    const d = Math.hypot(x, z);
+    if (d > 1) [x, z] = [x / d, z / d];
+    return [x, z];
+  }
+  clear() {
+    this.held.clear();
+    this.stick = [0, 0];
+  }
+  close() {
+    this.off.abort();
+  }
+}

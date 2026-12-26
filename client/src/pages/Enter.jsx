@@ -1,0 +1,75 @@
+import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { Link, Navigate, useLocation } from 'react-router';
+import { Glyph } from '../components/icons.jsx';
+import { Button, Slab } from '../components/ui.jsx';
+import { api } from '../lib/api.js';
+import { useTitle } from '../lib/hooks.js';
+import { setMe, useMe } from '../lib/me.js';
+import TowerView from '../three/TowerView.jsx';
+
+function Field({ label, hint, error, id, ...input }) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block font-bold">{label}</label>
+      <div className="slab slab-field [--cut:8px] [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-950)]" style={error ? { '--edge': 'var(--color-blood)' } : undefined}>
+        <input id={id} className="h-12 w-full bg-transparent px-4 text-bone outline-none placeholder:text-dusk-500" aria-invalid={!!error} aria-describedby={error || hint ? `${id}-note` : undefined} {...input} />
+      </div>
+      {(error || hint) && <p id={`${id}-note`} className={error ? 'mt-1.5 text-sm text-[#ff9aa9]' : 'mt-1.5 text-sm text-dusk-300'}>{error ?? hint}</p>}
+    </div>
+  );
+}
+export { Field };
+
+export default function Enter() {
+  const { data: me } = useMe();
+  const { state } = useLocation();
+  const [joining, setJoining] = useState(state?.join ?? false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  useTitle(joining ? 'Create an account' : 'Sign in');
+  const send = useMutation({ mutationFn: () => api.post(joining ? '/auth/register' : '/auth/login', { email, password }), onSuccess: setMe });
+  if (me) return <Navigate to={me.character ? (state?.from ?? '/tower') : '/create'} replace />;
+
+  const swap = () => {
+    setJoining(!joining);
+    send.reset();
+  };
+  const err = send.error;
+  const field = err?.data?.field ?? { email_taken: 'email', bad_login: 'password' }[err?.code];
+  return (
+    <div className="relative flex min-h-dvh flex-col">
+      <div className="fixed inset-0 -z-10" aria-hidden="true">
+        <TowerView mode="gate" />
+      </div>
+      <header className="p-4 lg:p-6">
+        <Link to="/" className="inline-flex items-center gap-2.5 text-bone no-underline">
+          <Glyph id="tower" className="size-8 text-ember" />
+          <span className="font-display text-[1.75rem] leading-none">The Ascension</span>
+        </Link>
+      </header>
+      <main className="flex flex-1 items-end justify-center p-4 pb-8 sm:items-center lg:justify-start lg:pl-[9vw]">
+        <Slab className="w-full max-w-md p-7 sm:p-9">
+          <h1 className="mb-6 text-5xl">{joining ? 'Create an account' : 'Sign in'}</h1>
+          <form
+            className="grid gap-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send.mutate();
+            }}
+          >
+            <Field id="email" label="Email" type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} error={field === 'email' ? err.message : undefined} />
+            <Field id="password" label="Password" type="password" autoComplete={joining ? 'new-password' : 'current-password'} required minLength={joining ? 8 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} hint={joining ? 'At least 8 characters.' : undefined} error={field === 'password' ? err.message : undefined} />
+            {err && !field && <p role="alert" className="text-[#ff9aa9]">{err.message}</p>}
+            {err && field && <p role="alert" className="sr-only">{err.message}</p>}
+            <Button type="submit" variant="primary" size="lg" busy={send.isPending}>{joining ? 'Create account' : 'Sign in'}</Button>
+          </form>
+          <p className="mt-6 text-bone-dim">
+            {joining ? 'Already climbing? ' : 'New to the Tower? '}
+            <button type="button" className="font-bold text-ember underline underline-offset-4" onClick={swap}>{joining ? 'Sign in' : 'Create an account'}</button>
+          </p>
+        </Slab>
+      </main>
+    </div>
+  );
+}

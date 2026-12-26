@@ -1,0 +1,9 @@
+{
+  "name": "@ascension/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Game data and pure formulas shared by the server (authoritative) and client (display)",
+  "type": "module",
+  "exports": { ".": "./src/index.js" },
+  "scripts": { "test": "node --test \"test/**/*.test.js\"" }
+}

@@ -1,0 +1,75 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { CLASS_IDS, DIFFICULTY_IDS, TOP_FLOOR } from '@ascension/shared';
+import { apiLimit, authLimit, body, hasCharacter, idParam, objectId, signedIn } from '../middleware/index.js';
+import { Account } from '../models/index.js';
+import { SESSION_COOKIE, login, readSession, register, sessionCookie, signSession } from '../services/auth.js';
+import { createCharacter, meView, selectCharacter } from '../services/characters.js';
+import { getFight } from '../services/fights.js';
+import { buy, dispose, enhance, equip, unequip } from '../services/inventory.js';
+
+const credentials = z.object({
+  email: z.string().trim().toLowerCase().max(200).pipe(z.email('Enter a valid email address.')),
+  password: z.string().min(8, 'Use at least 8 characters.').max(200, 'Use at most 200 characters.'),
+});
+const newCharacter = z.object({
+  name: z.string().trim().regex(/^[\p{L}][\p{L}\p{N}' -]{1,15}$/u, 'Use 2 to 16 letters or numbers, starting with a letter.'),
+  classId: z.enum(CLASS_IDS, 'Choose a class.'),
+});
+const itemRef = z.object({ itemId: objectId });
+
+/** `live` is the real-time side: see net/live.js. */
+export function apiRoutes(live) {
+  const r = Router();
+  r.get('/health', (_req, res) => res.json({ ok: true }));
+  r.use(apiLimit);
+
+  const signIn = (account, res) => res.cookie(SESSION_COOKIE, signSession(account), sessionCookie);
+  r.post('/auth/register', authLimit, body(credentials), async (req, res) => {
+    const account = await register(req.input);
+    signIn(account, res).status(201).json(await meView(account));
+  });
+  r.post('/auth/login', authLimit, body(credentials), async (req, res) => {
+    const account = await login(req.input);
+    signIn(account, res).json(await meView(account));
+  });
+  r.post('/auth/logout', (req, res) => {
+    const accountId = readSession(req.cookies?.[SESSION_COOKIE]);
+    if (accountId) live.signedOut(accountId);
+    const { maxAge, ...options } = sessionCookie;
+    res.clearCookie(SESSION_COOKIE, options).json({ ok: true });
+  });
+
+  r.use(signedIn);
+  const me = async (req, extra = {}) => ({ me: await meView(await Account.findById(req.account._id)), ...extra });
+  r.get('/me', async (req, res) => res.json(await meView(req.account)));
+  r.post('/characters', body(newCharacter), async (req, res) => {
+    await createCharacter(req.account, req.input);
+    live.heroSwitched(req.account._id);
+    res.status(201).json(await me(req));
+  });
+  r.post('/characters/:id/select', idParam, async (req, res) => {
+    await selectCharacter(req.account, req.params.id);
+    if (String(req.account.characterId) !== req.params.id) live.heroSwitched(req.account._id);
+    res.json(await me(req));
+  });
+
+  r.use(hasCharacter);
+  const change = (path, schema, run) =>
+    r.post(path, body(schema), async (req, res) => {
+      const outcome = await run(req.characterId, req.input);
+      live.heroChanged(req.characterId);
+      res.json(await me(req, { outcome: outcome ?? null }));
+    });
+  change('/inventory/equip', itemRef, equip);
+  change('/inventory/unequip', itemRef, unequip);
+  change('/inventory/dispose', z.object({ itemIds: z.array(objectId).min(1, 'Choose at least one item.').max(100), mode: z.enum(['sell', 'salvage']) }), dispose);
+  change('/inventory/enhance', itemRef.extend({ from: z.number().int().min(0).max(15) }), enhance);
+  change('/shop/buy', z.object({ sku: z.string().max(60), quantity: z.number().int().min(1).max(20).default(1) }), buy);
+
+  r.post('/fights', body(z.object({ floorId: z.number().int().min(1).max(TOP_FLOOR), difficultyId: z.enum(DIFFICULTY_IDS) })), async (req, res) => {
+    res.status(201).json({ fight: { id: await live.startSolo(req.characterId, req.input) } });
+  });
+  r.get('/fights/:id', idParam, async (req, res) => res.json(await getFight(req.characterId, req.params.id)));
+  return r;
+}

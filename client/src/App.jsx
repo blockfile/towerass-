@@ -1,0 +1,85 @@
+import { Component, Suspense, lazy, useEffect } from 'react';
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
+import Shell from './components/Shell.jsx';
+import { Button, Loading, Problem, Toasts } from './components/ui.jsx';
+import { useMe } from './lib/me.js';
+import { onFightStart } from './net/socket.js';
+
+const pages = import.meta.glob('./pages/*.jsx');
+const page = (name) => lazy(pages[`./pages/${name}.jsx`] ?? (async () => ({ default: NotFound })));
+const Landing = page('Landing');
+const Enter = page('Enter');
+const Create = page('Create');
+const Tower = page('Tower');
+const Party = page('Party');
+const Hero = page('Hero');
+const Forge = page('Forge');
+const Shop = page('Shop');
+const Fight = page('Fight');
+
+/** Holds a page back until the account is known, and sends visitors where they need to go first. */
+function Account({ hero = true }) {
+  const { data: me, error, isPending, refetch } = useMe();
+  const { pathname, search } = useLocation();
+  if (isPending) return <Loading />;
+  if (error && !me) return <Problem error={error} retry={refetch} />;
+  if (!me) return <Navigate to="/enter" replace state={{ from: pathname + search }} />;
+  if (hero && !me.character) return <Navigate to="/create" replace />;
+  return <Outlet />;
+}
+
+/** A crash in one screen leaves a way out instead of a blank page. */
+class Catch extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <Problem error={{ message: 'This screen stopped working. Your progress is saved.' }} retry={() => window.location.reload()} />;
+  }
+}
+
+function NotFound() {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 px-6 text-center">
+      <h1 className="text-6xl">There is no floor here</h1>
+      <p className="text-bone-dim">The address may be mistyped.</p>
+      <Button to="/" variant="primary">Back to the entrance</Button>
+    </div>
+  );
+}
+
+export default function App() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    onFightStart(navigate);
+  }, [navigate]);
+  return (
+    <>
+      <Catch>
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/enter" element={<Enter />} />
+            <Route element={<Account hero={false} />}>
+              <Route path="/create" element={<Create />} />
+            </Route>
+            <Route element={<Account />}>
+              <Route path="/fight/:id" element={<Fight />} />
+              <Route element={<Shell />}>
+                <Route path="/tower" element={<Tower />} />
+                <Route path="/party" element={<Party />} />
+                <Route path="/hero" element={<Hero />} />
+                <Route path="/forge" element={<Forge />} />
+                <Route path="/shop" element={<Shop />} />
+              </Route>
+            </Route>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
+      </Catch>
+      <Toasts />
+    </>
+  );
+}

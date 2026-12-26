@@ -1,0 +1,76 @@
+import crypto from 'node:crypto';
+import { CHARACTER_LIMIT, CLASSES, Rng, STARTING, expToNext, heroStats, powerOf, rollItem } from '@ascension/shared';
+import { GameError } from '../lib/errors.js';
+import { withTransaction } from '../lib/tx.js';
+import { Account, Character, Fight, Item } from '../models/index.js';
+
+export const secureRng = () => new Rng(crypto.randomBytes(4).readUInt32LE());
+
+export const itemView = (i) => ({
+  id: String(i._id), templateId: i.templateId, slot: i.slot, rarity: i.rarity, level: i.level,
+  stats: i.stats, subs: i.subs.map(({ stat, value }) => ({ stat, value })), enhance: i.enhance, failStreak: i.failStreak,
+  equipped: i.equipped, tradeStatus: i.tradeStatus, createdAt: i.createdAt,
+});
+
+function skillView(s = {}) {
+  return {
+    fights: s.fights ?? 0,
+    reactionMs: s.samples ? Math.round(s.reactionSum / s.samples) : null,
+    bestReactionMs: s.bestReactionMs ?? null,
+    perfectDodges: s.perfectDodges ?? 0,
+    parries: s.parries ?? 0,
+  };
+}
+
+export async function characterView(character, session = null) {
+  const items = await Item.find({ characterId: character._id }).sort({ createdAt: -1, _id: -1 }).session(session).lean();
+  const stats = heroStats({ classId: character.classId, level: character.level, items: items.filter((i) => i.equipped) });
+  const next = expToNext(character.level);
+  return {
+    id: String(character._id), name: character.name, classId: character.classId,
+    level: character.level, exp: character.exp, expToNext: Number.isFinite(next) ? next : null,
+    gold: character.gold,
+    materials: { ember: character.materials.ember, resin: character.materials.resin, core: character.materials.core },
+    potions: { health: character.potions.health, mana: character.potions.mana },
+    progress: character.progress, runs: character.runs, wins: character.wins, skill: skillView(character.skill),
+    stats, power: powerOf(stats), items: items.map(itemView),
+  };
+}
+
+/** Everything the client needs after sign-in or a change. */
+export async function meView(account) {
+  const characters = await Character.find({ accountId: account._id }).sort({ createdAt: 1 }).lean();
+  const current = characters.find((c) => String(c._id) === String(account.characterId)) ?? null;
+  const fight = current?.fightId && (await Fight.findById(current.fightId).select('floorId').lean());
+  return {
+    email: account.email,
+    characters: characters.map((c) => ({ id: String(c._id), name: c.name, classId: c.classId, level: c.level, progress: c.progress })),
+    character: current && (await characterView(current)),
+    fight: fight ? { id: String(fight._id), floorId: fight.floorId } : null,
+  };
+}
+
+export async function createCharacter(account, { name, classId }) {
+  const rng = secureRng();
+  const starter = [`en.${CLASSES[classId].weapon}`, 'en.armor'].map((templateId) => rollItem(rng, { templateId, rarity: 'common', level: 1 }));
+  try {
+    await withTransaction(async (session) => {
+      // Writing to the account serializes two simultaneous creations, so the limit holds.
+      const locked = await Account.findOneAndUpdate({ _id: account._id }, { $set: { updatedAt: new Date() } }, { session });
+      if ((await Character.countDocuments({ accountId: locked._id }).session(session)) >= CHARACTER_LIMIT) {
+        throw new GameError(409, 'character_limit', `An account can have ${CHARACTER_LIMIT} heroes.`);
+      }
+      const [c] = await Character.create([{ accountId: account._id, name, nameKey: name.toLowerCase(), classId, ...structuredClone(STARTING) }], { session });
+      await Item.insertMany(starter.map((i) => ({ ...i, characterId: c._id, equipped: true, source: { kind: 'starter' } })), { session });
+      await Account.updateOne({ _id: account._id }, { characterId: c._id }, { session });
+    });
+  } catch (err) {
+    if (err?.code === 11000) throw new GameError(409, 'name_taken', 'Another Ascender already has that name.');
+    throw err;
+  }
+}
+
+export async function selectCharacter(account, id) {
+  if (!(await Character.exists({ _id: id, accountId: account._id }))) throw new GameError(404, 'no_character', 'That hero does not exist.');
+  await Account.updateOne({ _id: account._id }, { characterId: id });
+}
