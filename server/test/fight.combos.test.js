@@ -323,7 +323,7 @@ describe('a boss at its entrance', () => {
       const { mana } = h.stats;
       cast(fight, h, skill);
       const events = run(fight, TICK);
-      expect(of(events, 'deny'), skill).toEqual([{ k: 'deny', id: h.id, what: skill, why: 'asleep', ready: 0 }]);
+      expect(of(events, 'deny'), skill).toEqual([{ k: 'deny', id: h.id, what: skill, why: 'asleep', ready: 0, busy: 0 }]);
       expect(of(events, 'cast')).toEqual([]);
       expect([h.mana, h.ready[skill], h.busyUntil]).toEqual([mana, undefined, 0]);
     }
@@ -343,7 +343,7 @@ describe('a boss at its entrance', () => {
 });
 
 /** An enemy that wants to fight: a real one with real attacks, and heroes who cannot fall. */
-function alive({ enemy = 'redHollow', boss = false, party = ['warrior'], floorId = 20 } = {}) {
+function alive({ enemy = 'footlocker', boss = false, party = ['warrior'], floorId = 20 } = {}) {
   const d = duel({ party, floorId });
   const { fight } = d;
   fight.foes = [];
@@ -563,7 +563,7 @@ describe('nothing can hold an enemy for ever', () => {
 
   it('five heroes who throw everything at it at every moment: it still attacks, again and again', () => {
     const everything = [...Object.keys(TAKES), 'wet', 'shocked', 'slow'];
-    for (const boss of [false, true]) for (const enemy of ['redHollow', 'saltCrab']) {
+    for (const boss of [false, true]) for (const enemy of ['footlocker', 'barracksCrab']) {
       const { fight, foe } = alive({ boss, enemy, party: ['warrior', 'assassin', 'mage', 'cleric', 'bard'] });
       let [last, longest] = [fight.now, 0];
       live(fight, 120, () => {
