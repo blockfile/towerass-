@@ -6,14 +6,17 @@
 import { CLASSES, MAX_LEVEL, PATH_LEVELS } from './classes.js';
 import { modsOfItem } from './items.js';
 import { SKILLS, skillAt } from './skills.js';
+import { SUPERIOR } from './superior.js';
+import { WAYS, WAY_LEVEL, LOANS, LOAN_LEVELS, LOAN_PRICE, lent } from './weave.js';
+import { JOB_MAX, BASIC_STATS, PATH_STATS, statFactor, HELP_SHARE } from './jobs.js';
 
 export const SKILL_SLOTS = 6;
-/** The guardian of each region teaches one more point, once. */
+/** The guardian of each region teaches two more points, once. */
 export const GUARDIAN_FLOORS = [5, 10, 20, 30, 40, 50, 75, 100];
 
 /** Skill level each step of a path asks of the active skill before it. */
-const NEEDS = [0, 1, 2, 2, 3, 3, 5];
-const place = {};
+const NEEDS = [0, 1, 1, 1, 1, 1, 1];
+const place = Object.create(null);
 for (const c of Object.values(CLASSES)) {
   place[c.basic] = { classId: c.id, path: null, step: -1, opens: 1, needs: null };
   for (const p of c.paths) p.skills.forEach((id, i) => {
@@ -21,28 +24,85 @@ for (const c of Object.values(CLASSES)) {
     place[id] = { classId: c.id, path: p.id, step: i, opens: PATH_LEVELS[i], needs: before ? { id: before, level: NEEDS[i] } : null };
   });
 }
+for (const [job, j] of Object.entries(SUPERIOR)) {
+  const row = (id, opens, needs = null) => { place[id] = { classId: j.classId, path: j.path, job, step: 9, opens, needs }; };
+  row(j.craft, 31); row(j.chain, 35, { id: SKILLS[j.chain].of, level: 5 }); row(j.master, 45, { id: j.craft, level: 5 });
+  for (const [w, root] of WAYS[job]) row(w, WAY_LEVEL, { id: root, level: 5 });
+}
+for (const id of Object.keys(LOANS)) place[lent(id)] = { classId: 'any', path: place[id].path, lent: true, opens: 20, needs: null };
+/** The stats a skill grows with. */
+export function statsOf(id) {
+  const s = SKILLS[id];
+  if (s.lent) return statsOf(s.lent);
+  if (s.stats) return s.stats;
+  const chain = s.step && Object.values(SUPERIOR).find((j) => SKILLS[j.chain].steps.includes(id));
+  const at = place[chain ? SKILLS[chain.chain].of : id];
+  if (!at) return [];
+  return at.path ? [PATH_STATS[at.path][0]] : BASIC_STATS[at.classId];
+}
+/** A skill as this hero casts it: skillAt() with what their stats add. Remembered on the hero, not in skillAt's cache. */
+export function skillOf(h, id, level, change, key = '') {
+  const book = (h.book ??= new Map());
+  const k = `${id}:${level}:${key}`;
+  if (book.has(k)) return book.get(k);
+  const s = structuredClone(skillAt(id, level));
+  if (change) change(s);
+  if (h.attrs && statsOf(id).length) {
+    const st = statsOf(id);
+    const f = place[id]?.step === -1 ? Math.max(...st.map((x) => statFactor(h.attrs, [x]))) : statFactor(h.attrs, st);
+    const g = 1 + (f - 1) * HELP_SHARE;
+    if (s.power) s.power *= f;
+    if (s.execute) s.execute.power *= f;
+    if (s.ends) s.ends.power *= f;
+    for (const k of ['again', 'jar', 'dare']) if (s[k]) { s[k].power *= f; for (const x of s[k].to) if (x.power) x.power *= f; }
+    if (s.stands) s.stands.answer.power *= f;
+    if (s.home) s.home.power *= g;
+    for (const x of s.to) if (x.power) x.power *= f;
+    for (const a of s.aid) { if (a.heal?.power) a.heal.power *= g; if (a.shield?.power) a.shield.power *= g; for (const x of a.grant ?? []) if (x.power) x.power *= g; }
+    if (s.lingers) s.lingers.heal *= g;
+  }
+  book.set(k, s);
+  return s;
+}
 /** Where a skill sits: { classId, path, step, opens: hero level, needs: { id, level } | null }. */
 export const placeOfSkill = (id) => place[id];
 export const classSkills = (classId) => [CLASSES[classId].basic, ...CLASSES[classId].paths.flatMap((p) => p.skills)];
-export const isActive = (id) => SKILLS[id].kind !== 'passive';
+export const isActive = (id) => !['passive', 'chain'].includes(SKILLS[id].kind) && !SKILLS[id].step;
+export const jobSkills = (job) => {
+  if (!job) return [];
+  const j = SUPERIOR[job];
+  return [j.craft, j.chain, ...WAYS[job].map(([id]) => id), j.master];
+};
+export const wayOf = ({ job, skills }) => job && WAYS[job].find(([id]) => skills[id])?.[0];
+export const borrowed = (skills) => Object.keys(skills).filter((id) => place[id]?.lent);
+export const loanOptions = (classId) => Object.keys(LOANS).filter((id) => place[id].classId !== classId).map(lent);
+export const learnCost = (hero, id) => place[id]?.lent ? LOAN_PRICE : SKILLS[id].way && !hero.skills[id] ? 0 : 1;
 
 export const newSkills = (classId) => ({ [CLASSES[classId].basic]: 1, [CLASSES[classId].starter]: 1 });
 export const newSlots = (classId) => [CLASSES[classId].starter];
 
-/** Points earned so far: one per level after the first, one per guardian. */
-export const skillPoints = ({ level, progress = {} }) => Math.min(MAX_LEVEL, level) - 1 + GUARDIAN_FLOORS.filter((f) => (progress[f] ?? 0) > 0).length;
-/** The basic attack and the starter skill come free at level 1. */
-export const pointsSpent = (classId, skills) => Object.values(skills).reduce((s, n) => s + n, 0) - Object.keys(newSkills(classId)).length;
-export const pointsLeft = ({ classId, level, progress, skills }) => skillPoints({ level, progress }) - pointsSpent(classId, skills);
+/** Old saves and simulations without job fields use their original point budget. */
+export function skillPoints({ level, progress = {}, jobLevel, legacyPoints = 0 }) {
+  const guardians = GUARDIAN_FLOORS.filter((f) => (progress[f] ?? 0) > 0).length;
+  if (jobLevel == null) return Math.min(MAX_LEVEL, level) - 1 + guardians;
+  return Math.max(legacyPoints, Math.min(JOB_MAX, jobLevel) - 1 + 2 * guardians);
+}
+/** The basic attack, starter, job craft and chosen way each grant their first rank. */
+export const pointsSpent = (classId, skills, job) => Object.values(skills).reduce((s, n) => s + n, 0)
+  - Object.keys(newSkills(classId)).length - Number(!!job) - Number(!!wayOf({ job, skills }));
+export const pointsLeft = (hero) => skillPoints(hero) - pointsSpent(hero.classId, hero.skills, hero.job);
 
-/** Why this skill cannot be raised now, or null when it can: class | max | level | needs | points. */
-export function learnBlock({ classId, level, progress, skills }, id) {
+export function learnBlock(hero, id) {
+  const { classId, level, skills, jobLevel, job } = hero;
   const at = place[id];
-  if (!at || at.classId !== classId) return 'class';
+  if (!at || (at.lent ? place[SKILLS[id].lent].classId === classId : at.classId !== classId)) return 'class';
+  if (at.job && at.job !== job) return 'job';
   if ((skills[id] ?? 0) >= SKILLS[id].max) return 'max';
-  if (level < at.opens) return 'level';
+  if ((jobLevel ?? level) < at.opens) return 'level';
   if (at.needs && (skills[at.needs.id] ?? 0) < at.needs.level) return 'needs';
-  if (pointsLeft({ classId, level, progress, skills }) < 1) return 'points';
+  if (at.lent && borrowed(skills).length >= LOAN_LEVELS.filter((l) => l <= jobLevel).length) return 'loans';
+  if (SKILLS[id].way && !skills[id] && wayOf(hero)) return 'way';
+  if (pointsLeft(hero) < learnCost(hero, id)) return 'points';
   return null;
 }
 /** Gold for unlearning everything. Free while a hero is still finding out. */
@@ -51,7 +111,15 @@ export const resetCost = (level) => (level < 15 ? 0 : 20 * level);
 /** Only learned active skills of this class, each once, at most SKILL_SLOTS. */
 export function cleanSlots(classId, skills, slots) {
   const { basic } = CLASSES[classId];
-  return [...new Set(slots)].filter((id) => place[id]?.classId === classId && id !== basic && isActive(id) && skills[id] > 0).slice(0, SKILL_SLOTS);
+  const keys = [];
+  for (const id of slots) {
+    if (keys.length === SKILL_SLOTS) break;
+    const at = place[id];
+    if (!at || !skills[id] || id === basic || keys.includes(id) || !isActive(id)) continue;
+    if (at.lent ? place[SKILLS[id].lent].classId === classId || keys.some((k) => place[k].lent) : at.classId !== classId) continue;
+    keys.push(id);
+  }
+  return keys;
 }
 
 /** The same with every skill on its own key: null where one is empty, nothing after the last skill. */
@@ -78,7 +146,7 @@ export function modsOf(skills, gear = []) {
   const add = (mods) => {
     for (const [k, v] of Object.entries(mods)) out[k] = (out[k] ?? 0) + v;
   };
-  for (const [id, n] of Object.entries(skills)) if (n && !isActive(id)) add(skillAt(id, n).mods);
+  for (const [id, n] of Object.entries(skills)) if (n && SKILLS[id]?.kind === 'passive') add(skillAt(id, n).mods);
   for (const item of gear) add(modsOfItem(item));
   return out;
 }
@@ -89,28 +157,29 @@ export function mainPath(classId, skills = {}) {
   return CLASSES[classId].paths.reduce((a, b) => (spent(b) > spent(a) ? b : a));
 }
 /** What a hero does for a party, from what they learned: Tank, Damage, Healer, Buffer, Weakener or Control. */
-export const roleOf = (classId, skills) => mainPath(classId, skills).role;
+export const roleOf = (classId, skills, job) => SUPERIOR[job]?.role ?? mainPath(classId, skills).role;
 
 /**
  * Spend every point sensibly for someone who does not want to choose. Never takes anything back.
  * `path` is the id of the path to favour. Returns { skills, slots }: the keys stay as they were, except that a skill of
  * this path that is new takes the key of one from the other path when none is free.
  */
-export function spendPoints({ classId, level, progress, skills = newSkills(classId), slots = [] }, path = mainPath(classId, skills).id) {
+export function spendPoints({ classId, level, progress, skills = newSkills(classId), slots = [], jobLevel, job, legacyPoints }, path = mainPath(classId, skills).id) {
   const next = { ...skills };
-  const hero = { classId, level, progress, skills: next };
+  const hero = { classId, level, progress, skills: next, jobLevel, job, legacyPoints };
+  const all = [...classSkills(classId), ...(job ? [SUPERIOR[job].craft, SUPERIOR[job].chain, SUPERIOR[job].master] : [])];
   const wish = (id) => {
     const at = place[id];
-    const weight = at.path === null ? 0.35 : (at.path === path ? 1 : 0.4) * (isActive(id) ? 1 : 0.6) * (1 + at.step * 0.03);
+    const weight = at.job ? 1.4 : at.path === null ? 0.35 : (at.path === path ? 1 : 0.4) * (isActive(id) ? 1 : 0.6) * (1 + at.step * 0.03);
     return (next[id] ?? 0) === 0 && at.path === path ? 9 : weight / ((next[id] ?? 0) + 1);
   };
   for (let left = pointsLeft(hero); left > 0; left--) {
-    const open = classSkills(classId).filter((id) => !learnBlock(hero, id));
+    const open = all.filter((id) => !learnBlock(hero, id));
     if (!open.length) break;
     const best = open.reduce((a, b) => (wish(b) > wish(a) ? b : a));
     next[best] = (next[best] ?? 0) + 1;
   }
-  const known = classSkills(classId).filter((id) => next[id] && isActive(id) && place[id].path !== null)
+  const known = all.filter((id) => next[id] && isActive(id) && place[id].path !== null)
     .sort((a, b) => (place[b].path === path) - (place[a].path === path) || next[b] - next[a] || place[b].step - place[a].step);
   let keys = cleanKeys(classId, next, slots);
   for (const id of known) {
@@ -118,7 +187,7 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
     const filled = onFreeKey(keys, id);
     const other = keys.findLastIndex((x) => x && place[x].path !== path);
     if (filled !== keys) keys = filled;
-    else if (!skills[id] && place[id].path === path && other >= 0) keys[other] = id;
+    else if (jobLevel == null && !skills[id] && place[id].path === path && other >= 0) keys[other] = id;
   }
   return { skills: next, slots: keys };
 }

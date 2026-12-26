@@ -66,17 +66,18 @@ test('every boss leaves one relic, on its own floor, with a power somebody can u
   }
 });
 
-test('the first seventeen floors are finished', () => {
-  for (let f = 1; f <= 17; f++) assert.ok(open.every((p) => p.floorId !== f), `floor ${f}`);
+test('all 600 floor drops and 100 boss relics are named', () => {
+  assert.deepEqual(open, []);
+  assert.equal(rows.length, 600);
+  assert.equal(pieces.length, 700);
 });
 
-test('all loot is finished', { todo: open.length > 0 && `${open.length} places without a name` }, () => assert.equal(open.length, 0));
-
-test('a floor that is not finished lends the nearest piece of its region', () => {
+test('each floor gives its own pieces and filters weapons by class', () => {
   for (const f of G.FLOORS) {
     const loot = G.lootOf(f.id);
+    assert.deepEqual(loot.map((t) => t.id), G.LOOT_ROWS[f.id].map(([id]) => id), `floor ${f.id}`);
     assert.deepEqual(loot.map((t) => t.weapon ?? t.slot), G.LOOT_ROWS[f.id].map((r) => r[2]), `floor ${f.id}`);
-    for (const t of loot) assert.ok(t.region === f.region && !t.boss, `floor ${f.id} ${t.id}`);
+    for (const t of loot) assert.ok(t.region === f.region && t.floor === f.id && !t.boss, `floor ${f.id} ${t.id}`);
     for (const c of G.CLASS_IDS) {
       const mine = G.lootOf(f.id, G.CLASSES[c].weapon);
       assert.equal(mine.length, f.id % 2 ? 3 : 5);

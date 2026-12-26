@@ -216,6 +216,8 @@ function Member({ m, party, heroId }) {
 function InParty({ me, party, online }) {
   const c = me.character;
   const guide = useGuide(c, party.floorId);
+  const { state: last } = useLocation();
+  const retry = last?.floorId === party.floorId && last?.difficultyId === party.difficultyId && last.stair;
   const leading = party.leaderId === c.id;
   const mine = party.members.find((m) => m.characterId === c.id);
   const waiting = party.members.filter((m) => m.characterId !== party.leaderId && !(m.ready && m.online));
@@ -285,6 +287,7 @@ function InParty({ me, party, online }) {
           <BagRoom c={c} />
           {leading ? (
             <>
+              {retry && <Button size="lg" disabled={!online || party.fighting || waiting.length > 0 || low.length > 0 || isFull(c)} onClick={() => send('party.start', { stair: retry })}>Retry at the stair · no bonuses</Button>}
               <Button variant="primary" size="lg" disabled={!online || party.fighting || waiting.length > 0 || low.length > 0 || isFull(c)} onClick={() => guide.before(() => send('party.start'))}>Start the fight</Button>
               {party.fighting && <p role="status" className="text-sm text-bone-dim">Your party is still in a fight.</p>}
               {!party.fighting && slow.length > 0 && <p role="status" className="text-sm text-bone-dim">Waiting for {slow.map((m) => m.name).join(', ')} to be ready.</p>}

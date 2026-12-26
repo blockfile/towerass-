@@ -99,7 +99,7 @@ function Round({ id }) {
       <div ref={scene} className={`fight-scene absolute inset-0 ${phase === 'live' ? 'is-aiming' : ''}`}>
         {game && shown > 0 && (
           <Stage camera={{ position: [0, 15.5, 8.6], fov: 40, near: 1, far: 260 }} bloom={0.5}>
-            <Arena floorId={shown} />
+            <Arena floorId={shown} game={game} />
             <Loop game={game} />
           </Stage>
         )}
@@ -122,7 +122,7 @@ function Round({ id }) {
           </div>
         </div>
       )}
-      {phase === 'over' && result && <Results result={result} allies={names} />}
+      {phase === 'over' && result && <Results fightId={id} result={result} allies={names} />}
     </main>
   );
 }

@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import {
+  CLASSES, LOAN_LEVELS, LOAN_PRICE, SKILLS, SUPERIOR, WAY_LEVEL, borrowed, jobSkills, loanOptions, placeOfSkill, wayOf,
+} from '@ascension/shared';
+import { useChange } from '../lib/me.js';
+import { Node } from './SkillTree.jsx';
+import { Button, Dialog, toast } from './ui.jsx';
+
+export function KeySets({ c, load }) {
+  const [index, setIndex] = useState(null);
+  const [name, setName] = useState('');
+  const save = useChange('/skills/keys', { queue: 'skills', onDone: () => {
+    setIndex(null);
+    toast('Keys saved', 'good');
+  } });
+  return (
+    <details className="border-y border-dusk-700 py-2">
+      <summary className="cursor-pointer py-2 font-bold text-ember">Saved key sets</summary>
+      <div className="grid gap-3 pb-2">
+        {[0, 1, 2].map((i) => {
+          const set = c.keySets?.[i];
+          return (
+            <div key={i} className="flex flex-wrap items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <strong className="break-words">{set?.name ?? 'Set ' + (i + 1)}</strong>
+                <p className="text-sm text-bone-dim">{set?.slots.map((k) => SKILLS[k]?.name ?? '—').join(' · ') || 'Empty'}</p>
+              </div>
+              {set && <Button size="sm" onClick={() => load(set.slots)}>Use</Button>}
+              <Button size="sm" onClick={() => { setName(set?.name ?? 'Set ' + (i + 1)); setIndex(i); }}>Save here</Button>
+            </div>
+          );
+        })}
+      </div>
+      <Dialog open={index !== null} onClose={() => setIndex(null)} title="Save these keys?" actions={<><Button onClick={() => setIndex(null)}>Cancel</Button><Button variant="primary" disabled={!name.trim()} busy={save.isPending} onClick={() => save.mutate({ index, name })}>Save set</Button></>}>
+        <label className="grid gap-1">Set name<input className="border border-dusk-500 bg-dusk-950 px-3 py-2" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} /></label>
+        {c.keySets?.[index] && <p className="mt-3">This replaces {c.keySets[index].name}.</p>}
+      </Dialog>
+    </details>
+  );
+}
+
+export default function JobSkills({ c, selected, raised, onPick, grab }) {
+  const job = SUPERIOR[c.job];
+  const way = wayOf(c);
+  const skills = loanOptions(c.classId);
+  const nodes = (ids) => (
+    <div className="grid gap-2 sm:grid-cols-2 [--tile:3.25rem] [--twig:0rem]">
+      {ids.map((id) => <Node key={id} c={c} id={id} onPick={onPick} grab={grab} selected={selected === id} raised={raised?.id === id ? raised.n : 0} />)}
+    </div>
+  );
+  return (
+    <>
+      {job && <section className="grid gap-3 border-t border-dusk-700 pt-5">
+        <h2 className="text-3xl">{job.name}</h2>
+        <p className="text-bone-dim">Chains use the same key as their first skill. Complete a chain, trigger a strong combo or make a perfect dodge or parry to shorten the wait for {SKILLS[job.master].name}.</p>
+        {nodes(jobSkills(c.job).filter((id) => !SKILLS[id].way))}
+        <h3 className="text-2xl">{way ? 'Your way · ' + SKILLS[way].name : 'Choose a way · Job ' + WAY_LEVEL}</h3>
+        <p className="text-bone-dim">Pick one of these two skills. The first rank is free. Reset skills to change your choice.</p>
+        {nodes(jobSkills(c.job).filter((id) => SKILLS[id].way))}
+      </section>}
+      <details className="border-t border-dusk-700 pt-3" open={!!SKILLS[selected].lent || undefined}>
+        <summary className="cursor-pointer py-2 font-display text-3xl">Borrowed skills <span className="text-verdigris">{borrowed(c.skills).length} / {LOAN_LEVELS.filter((n) => c.jobLevel >= n).length}</span></summary>
+        <p className="mb-4 text-bone-dim">Borrow a skill at job {LOAN_LEVELS[0]} and another at {LOAN_LEVELS[1]}. Each costs {LOAN_PRICE} points for rank {LOAN_PRICE}, without milestones. You can keep one on your keys. Equipping the other removes the first.</p>
+        {Object.values(CLASSES).filter((cls) => cls.id !== c.classId).map((cls) => (
+          <section key={cls.id} className="mb-4">
+            <h3 className="mb-2 text-xl text-verdigris">{cls.name}</h3>
+            {nodes(skills.filter((id) => placeOfSkill(SKILLS[id].lent).classId === cls.id))}
+          </section>
+        ))}
+      </details>
+    </>
+  );
+}

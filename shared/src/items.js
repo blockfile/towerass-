@@ -61,6 +61,58 @@ export const ITEM_TEMPLATES = Object.fromEntries([
   ...RELIC_ROWS.map(([boss, name, slot, lean, power], i) => ({ ...pieceOf(`b.${boss}`, i + 1, name, slot, lean), boss, power: powerFrom(power) })),
 ].map((x) => [x.id, x]));
 
+// A binding belongs to the template. W denotes each of the class weapons for that floor.
+const bindings = [
+  [50, 'b.regentOfNothing', 'elsewhere'],
+  [51, 'W', 'thirdStroke'],
+  [52, 'necklace', 'smallSips'],
+  [53, 'helmet', 'longArm'],
+  [54, 'b.taster', 'finishingTouch'],
+  [56, 'b.oathkeeper', 'coldHandshake'],
+  [57, 'gloves', 'returnToSender'],
+  [58, 'boots', 'behindYou'],
+  [59, 'b.headsman', 'drinkFirst'],
+  [60, 'boots', 'burntGround'],
+  [61, 'W', 'onTheRun'],
+  [62, 'gloves', 'notAnotherWord'],
+  [63, 'W', 'itComesBack'],
+  [65, 'boots', 'thinIce'],
+  [66, 'necklace', 'putItDown'],
+  [67, 'b.paymaster', 'comeCloser'],
+  [68, 'b.jester', 'standIn'],
+  [70, 'b.kingRain', 'spilledCup'],
+  [71, 'W', 'rightDistance'],
+  [72, 'boots', 'longGlide'],
+  [74, 'gloves', 'armsLength'],
+  [75, 'b.kingOfKings', 'bothFeet'],
+  [76, 'b.omission', 'smallSips'],
+  [78, 'b.devourHour', 'onTheRun'],
+  [80, 'b.proof', 'returnToSender'],
+  [82, 'gloves', 'notAnotherWord'],
+  [83, 'W', 'thirdStroke'],
+  [84, 'boots', 'behindYou'],
+  [85, 'gloves', 'coldHandshake'],
+  [86, 'boots', 'thinIce'],
+  [87, 'W', 'itComesBack'],
+  [88, 'b.sorrowEngine', 'putItDown'],
+  [89, 'necklace', 'spilledCup'],
+  [90, 'gloves', 'comeCloser'],
+  [91, 'boots', 'burntGround'],
+  [92, 'b.gravity', 'rightDistance'],
+  [93, 'b.legion', 'longArm'],
+  [94, 'b.secondGatekeeper', 'drinkFirst'],
+  [95, 'b.victorious', 'standIn'],
+  [96, 'boots', 'elsewhere'],
+  [97, 'gloves', 'armsLength'],
+  [98, 'b.firstVoice', 'finishingTouch'],
+  [100, 'boots', 'longGlide'],
+];
+for (const [floor, kind, id] of bindings) {
+  for (const t of Object.values(ITEM_TEMPLATES)) {
+    if (t.floor === floor && (t.boss ? kind === t.id : kind === 'W' ? t.weapon : kind === t.slot)) t.bound = id;
+  }
+}
+
 /** The relic a boss leaves behind. Slightly stronger than other items of the same rarity. */
 export const relicOf = (bossId) => ITEM_TEMPLATES[`b.${bossId}`];
 /** Chance that a win brings each hero this relic. */
@@ -116,7 +168,7 @@ export function rollItem(rng, { templateId, rarity, level, classId }) {
     const stat = pool.splice(rng.int(0, pool.length - 1), 1)[0];
     subs.push({ stat, value: Math.max(1, round(stat, curve(stat, level) * 0.42 * r.mult * rng.range(0.85, 1.15))) });
   }
-  const power = r.power && !template.boss && rng.pick(Object.keys(POWERS).filter((id) => !POWERS[id].good || POWERS[id].good.includes(classId)));
+  const power = r.power && !template.boss && !template.bound && rng.pick(Object.keys(POWERS).filter((id) => !POWERS[id].good || POWERS[id].good.includes(classId)));
   return { templateId, slot: template.slot, rarity, level, stats, subs, ...(power && { power }), enhance: 0 };
 }
 

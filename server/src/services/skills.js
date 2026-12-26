@@ -1,4 +1,6 @@
-import { CLASSES, cleanKeys, isActive, learnBlock, newSkills, newSlots, onFreeKey, placeOfSkill, pointsSpent, resetCost, spendPoints } from '@ascension/shared';
+import {
+  ATTRS, CLASSES, FIRST_JOB, LOAN_PRICE, SUPERIOR, canPromote, gainJobExp, jobChangeCost, startingAttrs, statPointsLeft, cleanKeys, isActive, learnBlock, newSkills, newSlots, onFreeKey, placeOfSkill, pointsSpent, resetCost, spendPoints,
+} from '@ascension/shared';
 import { GameError, illegal } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { buildOf } from './characters.js';
@@ -6,16 +8,21 @@ import { lockCharacter, pay } from './inventory.js';
 
 const REFUSAL = {
   class: 'Your class cannot learn that skill.',
+  job: 'Choose the matching superior job first.',
+  way: 'You already chose a way. Reset skills to change it.',
+  loans: 'You have already borrowed as many skills as you can.',
   max: 'That skill cannot go any higher.',
-  level: 'Your hero’s level is too low for that skill.',
+  level: 'Your job level is too low for that skill.',
   needs: 'Raise the skill before it first.',
-  points: 'You have no skill points left.',
+  points: 'You need more skill points.',
 };
 
 /** Change what a hero has learned: `run(hero, character)` returns { skills, slots, outcome }. */
-const relearn = (characterId, run) => withTransaction(async (session) => {
+const relearn = (characterId, run, duringFight = false) => withTransaction(async (session) => {
   const c = await lockCharacter(characterId, session);
-  const { skills, slots, outcome } = run(buildOf(c), c);
+  if (c.fightId && !duringFight) throw new GameError(409, 'in_fight', 'You can change your build after this fight.');
+  const hero = buildOf(c);
+  const { skills = hero.skills, slots = hero.slots, outcome } = run(hero, c);
   c.skills = skills;
   c.slots = slots;
   c.markModified('skills');
@@ -23,18 +30,20 @@ const relearn = (characterId, run) => withTransaction(async (session) => {
   return outcome;
 });
 
-/** One level. A skill learned for the first time goes on the first free key, until its hero chooses another. */
-export const learn = (characterId, { skillId, from }) => relearn(characterId, (hero) => {
-  if (placeOfSkill(skillId)?.classId !== hero.classId) throw illegal('class', REFUSAL.class);
+/** One rank, or a complete loan. Older clients expect a suggested key for new skills. */
+export const learn = (characterId, { skillId, from, manual }) => relearn(characterId, (hero) => {
+  const at = placeOfSkill(skillId);
+  if (!at || (!at.lent && at.classId !== hero.classId)) throw illegal('class', REFUSAL.class);
   const level = hero.skills[skillId] ?? 0;
   // `from` is the level the player was shown, so a repeated click cannot spend a second point.
   if (from !== level) throw new GameError(409, 'changed', 'That skill has changed. Check it and try again.');
   const block = learnBlock(hero, skillId);
   if (block) throw illegal(block, REFUSAL[block]);
-  const skills = { ...hero.skills, [skillId]: level + 1 };
-  const slots = level || !isActive(skillId) ? hero.slots : onFreeKey(hero.slots, skillId);
-  return { skills, slots, outcome: { skillId, level: level + 1, slotted: slots !== hero.slots } };
-});
+  const rank = at.lent ? LOAN_PRICE : level + 1;
+  const skills = { ...hero.skills, [skillId]: rank };
+  const slots = manual || level || at.lent || at.job || !isActive(skillId) ? hero.slots : onFreeKey(hero.slots, skillId);
+  return { skills, slots, outcome: { skillId, level: rank, slotted: slots !== hero.slots } };
+}, true);
 
 export const setSlots = (characterId, { slots }) => relearn(characterId, (hero) => {
   // Unlearned meanwhile, on another page.
@@ -55,10 +64,58 @@ export const suggest = (characterId, { path }) => relearn(characterId, (hero) =>
 
 /** Back to the two skills every hero starts with. Every point comes back. `price` is what the player was shown. */
 export const reset = (characterId, { price }) => relearn(characterId, (hero, c) => {
-  const returned = pointsSpent(hero.classId, hero.skills);
+  const returned = pointsSpent(hero.classId, hero.skills, hero.job);
   if (!returned) throw illegal('nothing', 'There is nothing to unlearn yet.');
-  const gold = resetCost(hero.level);
+  const gold = hero.freeSkills ? 0 : resetCost(hero.level);
   if (price !== gold) throw new GameError(409, 'changed', 'The price has changed. Check it and try again.');
   pay(c, { gold });
-  return { skills: newSkills(hero.classId), slots: newSlots(hero.classId), outcome: { returned } };
+  const skills = newSkills(hero.classId);
+  if (hero.job) skills[SUPERIOR[hero.job].craft] = 1;
+  c.freeSkills = false;
+  return { skills, slots: newSlots(hero.classId), outcome: { returned } };
+});
+
+
+const changed = () => new GameError(409, 'changed', 'Your build has changed. Check it and try again.');
+const sameAttrs = (hero, from) => ATTRS.every((k) => hero.attrs[k] === from[k]);
+
+export const train = (id, { attrs, from }) => relearn(id, (hero, c) => {
+  if (!sameAttrs(hero, from)) throw changed();
+  if (ATTRS.some((k) => attrs[k] < from[k])) throw illegal('stats', 'Reset your stats to lower one.');
+  const left = statPointsLeft({ level: hero.level, attrs });
+  if (left < 0) throw illegal('points', 'You need more stat points.');
+  c.attrs = attrs;
+  return { outcome: { spent: statPointsLeft(hero) - left } };
+});
+
+export const resetStats = (id, { price, from }) => relearn(id, (hero, c) => {
+  if (price !== (hero.freeStats ? 0 : resetCost(hero.level)) || !sameAttrs(hero, from)) throw changed();
+  if (!ATTRS.some((k) => from[k] > 1)) throw illegal('nothing', 'You have no spent stat points.');
+  pay(c, { gold: price });
+  c.freeStats = false;
+  c.attrs = startingAttrs();
+  return { outcome: { price } };
+});
+
+export const changeJob = (id, { job, from, price }) => relearn(id, (hero, c) => {
+  if (from !== hero.job || price !== jobChangeCost(hero)) throw changed();
+  if (!canPromote(hero)) throw illegal('level', 'Reach base level 35 and job level 30 first.');
+  if (SUPERIOR[job].classId !== hero.classId || job === hero.job) throw illegal('job', 'Choose the other job of your class.');
+  pay(c, { gold: price });
+  c.job = job;
+  c.legacyPoints = hero.legacyPoints;
+  if (!from) Object.assign(c, gainJobExp({ ...hero, job, jobLevel: FIRST_JOB + 1 }, 0));
+  c.freeStats = true;
+  c.freeSkills = true;
+  const skills = Object.fromEntries(Object.entries(hero.skills).filter(([key]) => !placeOfSkill(key).job));
+  skills[SUPERIOR[job].craft] = 1;
+  const slots = cleanKeys(hero.classId, skills, hero.slots);
+  return { skills, slots, outcome: { job, jobLevel: c.jobLevel } };
+});
+
+export const saveKeys = (id, { name, index }) => relearn(id, (hero, c) => {
+  const sets = Array.from({ length: 3 }, (_, i) => c.keySets?.[i] ?? null);
+  sets[index] = { name, slots: hero.slots };
+  c.keySets = sets;
+  return { outcome: { name } };
 });

@@ -43,8 +43,10 @@
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  BREAK, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, yawTo,
+  boundOn, SUPERIOR, SKILLS, answersOf, cleanKeys, ARENA, SIGNS, labyrinth, BREAK, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, yawTo,
 } from '@ascension/shared';
+import { bindings, bound } from './bound.js';
+import { way } from './way.js';
 import { enemies } from './enemies.js';
 import { heroes } from './heroes.js';
 import { lerp, r2, r3 } from './measure.js';
@@ -52,6 +54,7 @@ import { missiles } from './missiles.js';
 import { skills } from './skills.js';
 import { statuses } from './statuses.js';
 import { unseen } from './unseen.js';
+import { ways } from './ways.js';
 
 const INTRO = 1.6;
 const BOSS_INTRO = 2.4;
@@ -63,7 +66,7 @@ const UNNOTICED = 0.15;
 const UNSURE = 2;
 
 export class Fight {
-  constructor({ floorId, difficultyId, heroes, seed }) {
+  constructor({ floorId, difficultyId, heroes, seed, day, from }) {
     this.floorId = floorId;
     this.difficultyId = difficultyId;
     this.floor = floorOf(floorId);
@@ -75,6 +78,7 @@ export class Fight {
     this.events = [];
     this.foes = [];
     this.blows = [];
+    this.boundEffects = [];
     this.shots = [];
     this.rings = [];
     this.effects = [];
@@ -82,17 +86,33 @@ export class Fight {
     this.killed = 0;
     this.waveSize = 0;
     this.fields = [];
+    this.jars = [];
     this.songs = [];
     this.heroes = heroes.map((h, i) => ({
       id: i + 1, characterId: String(h.characterId), name: h.name, classId: h.classId, level: h.level, stats: h.stats, look: h.look ?? {},
       potions: { health: 0, mana: 0, ...h.potions }, used: { health: 0, mana: 0 },
+      bound: bindings(boundOn(h.gear ?? [])),
       basic: CLASSES[h.classId].basic, skills: h.skills, slots: cleanSlots(h.classId, h.skills, h.slots), mods: modsOf(h.skills, h.gear), beatUntil: 0,
+      keys: cleanKeys(h.classId, h.skills, h.slots), attrs: h.stats.attrs, job: h.job ?? null,
+      answers: answersOf(h.classId, h.job, h.jobLevel ?? 0), answerUntil: 0, answerNext: 0,
+      chainOf: h.job && h.skills[SUPERIOR[h.job].chain] ? SKILLS[SUPERIOR[h.job].chain] : null,
+      master: h.job ? SUPERIOR[h.job].master : null, chain: null, book: new Map(),
+      heat: 0, heatAt: 0, verve: 0, lastSong: null, again: null,
       hp: h.stats.hp, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
       x: (i - (heroes.length - 1) / 2) * 1.7, z: 5, yaw: Math.PI, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
       charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, givesWay: Infinity, steadyAt: 0, ready: {}, potionAt: 0,
       lastSeen: null, cover: 0, safe: [], mercyUntil: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true, reviving: null, revived: 0,
       tally: { damage: 0, healing: 0, taken: 0 }, skill: { reaction: 0, samples: 0, best: null, perfectDodges: 0, dodges: 0, parries: 0, hits: 0 },
     }));
+    for (const h of this.heroes) {
+      if (h.bound.draught?.sips) for (const id of ['health', 'mana']) h.potions[id] *= h.bound.draught.sips;
+    }
+    this.fromStair = from === 'stair';
+    this.ground = ARENA;
+    this.walked = 0;
+    this.partyFor = recommendedParty(floorId);
+    this.lab = !this.fromStair && day != null ? labyrinth(floorId, day) : null;
+    if (this.lab) this.startWay();
     this.setStage('intro', INTRO);
   }
 
@@ -102,6 +122,8 @@ export class Fight {
     const h = this.hero(characterId);
     if (!h || h.gone || this.result) return;
     if (m.t === 'in') this.move(h, m);
+    else if (m.t === 'glide.end') h.glideUntil = 0;
+    else if (this.stage === 'way' || (this.lab && this.stage === 'intro')) return;
     else if (m.t === 'dodge') this.dodge(h, m);
     else if (m.t === 'parry') this.parry(h, m);
     else if (m.t === 'cast') this.cast(h, m);
@@ -114,14 +136,18 @@ export class Fight {
     this.now = now;
     if (!this.result && dt > 0) {
       this.runStage();
+      if (this.stage === 'way') this.runWay(dt);
       for (const h of this.heroes) if (!h.gone) this.tickHero(h, dt);
       for (const f of this.foes) this.tickFoe(f, dt);
       this.runEffects();
+      this.tickBound();
       this.tendFields();
       this.tendSongs();
+      this.tendWays(dt);
       this.settleBlows();
       this.flyShots();
       this.spreadRings();
+      for (const h of this.heroes) if (!h.gone) this.tellFreeCasts(h);
       this.foes = this.foes.filter((f) => !f.dead);
     }
     const out = this.events;
@@ -167,15 +193,16 @@ export class Fight {
     const me = this.hero(characterId);
     return {
       floorId: this.floorId, difficultyId: this.difficultyId, stage: this.stage, until: this.stageUntil,
+      way: this.wayView(),
       units: [...this.heroes.filter((h) => !h.gone).map((h) => this.heroView(h)), ...this.foes.map((f) => this.foeView(f))],
       u: this.snapshot(),
       blows: this.blows.map((b) => this.blowView(b)),
       shots: this.shots.map((s) => ({ k: 'shots', by: s.by, side: s.side, r: s.r, born: s.born, until: s.until, fx: s.fx, list: [[s.id, s.x, s.z, s.vx, s.vz]] })),
       rings: this.rings.map((r) => this.ringView(r)),
-      fields: this.fields.map((f) => this.fieldView(f)),
+      fields: [...this.fields, ...this.jars].map((f) => this.fieldView(f)),
       songs: this.songs.map((s) => this.songView(s)),
       me: me && {
-        id: me.id, stats: me.stats, skills: [me.basic, ...me.slots], levels: me.skills, mods: me.mods, ready: me.ready, charges: me.charges, maxCharges: me.maxCharges, chargeAt: me.chargeAt,
+        id: me.id, bound: me.bound, stats: me.stats, skills: [me.basic, ...me.slots], keys: [me.basic, ...me.keys], freeCasts: this.freeCasts(me), levels: me.skills, mods: me.mods, ready: me.ready, charges: me.charges, maxCharges: me.maxCharges, chargeAt: me.chargeAt,
         potions: me.potions, potionAt: me.potionAt, x: r2(me.x), z: r2(me.z),
       },
     };
@@ -225,6 +252,11 @@ export class Fight {
     if (this.stage === 'won') return 1;
     const boss = this.boss;
     const wave = this.waveSize ? WAVE_SHARE * (this.killed / this.waveSize) : 0;
+    if (this.fromStair) return boss ? r3((1 - WAVE_SHARE) * (1 - Math.max(0, boss.hp) / boss.maxHp)) : 0;
+    if (this.lab && !boss) {
+      if (!this.lab.need) return this.stage === 'breath' ? WAVE_SHARE : 0;
+      return r3((WAVE_SHARE * this.picks.length + (this.stage === 'wave' ? wave : 0)) / this.lab.need);
+    }
     return r3(boss ? WAVE_SHARE + (1 - WAVE_SHARE) * (1 - Math.max(0, boss.hp) / boss.maxHp) : Math.min(WAVE_SHARE, wave));
   }
 
@@ -233,6 +265,8 @@ export class Fight {
   runStage() {
     if (this.stageUntil === null || this.now < this.stageUntil) return;
     if (this.stage === 'intro') {
+      if (this.fromStair) return this.takeBreath(true);
+      if (this.lab) return this.goOn();
       this.setStage('wave');
       const heads = Math.max(recommendedParty(this.floorId), this.heroes.length);
       this.waveSize = Math.min(7, this.rng.int(2, this.floorId < 3 ? 2 : 3) + heads - 1);
@@ -280,13 +314,14 @@ export class Fight {
   }
 
   /** The wave is beaten: a moment of quiet before the boss. */
-  takeBreath() {
+  takeBreath(atStair = false) {
+    if (this.lab && !atStair) return this.roomWon();
     this.setStage('breath', BREATH);
     this.shots = [];
     this.rings = [];
   }
 
-  spawn(enemyId, x, z, inert = 0.9) {
+  spawn(enemyId, x, z, inert = 0.9, crowned = false) {
     const def = ENEMIES[enemyId];
     const heads = Math.max(1, this.heroes.filter((h) => !h.gone).length);
     const s = foeStats(enemyId, this.floorId, this.difficultyId, heads);
@@ -299,6 +334,10 @@ export class Fight {
       plan: null, want: null, target: null, hunt: null, motion: null, wounded: false, called: false, last: null, dead: false,
       inertUntil: this.now + inert, restUntil: this.now + inert + (boss ? 0.4 : this.rng.range(0.2, 1.4)), side: this.rng.chance(0.5) ? 1 : -1,
     };
+    if (crowned) {
+      foe.crowned = true;
+      foe.hp = foe.maxHp = Math.round(foe.hp * SIGNS.crown.hp);
+    }
     this.foes.push(foe);
     this.emit('spawn', { unit: this.foeView(foe), at: r3(this.now), wake: r3(foe.inertUntil) });
     return foe;
@@ -323,6 +362,7 @@ export class Fight {
     const reactionMs = k.samples ? Math.round(k.reaction / k.samples) : null;
     return {
       characterId: h.characterId,
+      finds: this.finds ?? [], share: this.share, reachedBoss: !!this.boss && !h.gone,
       alive: !h.down && !h.gone,
       part: this.part(h),
       potionsUsed: { ...h.used },
@@ -345,7 +385,7 @@ export class Fight {
   /** SCORE.worst to SCORE.best from how few blows landed, how quick the answers were and how many blows were answered at all. */
   performance(h, reactionMs) {
     const k = h.skill;
-    const allowed = 4 + this.now / 25;
+    const allowed = 4 + (this.now - this.walked) / 25;
     const clean = Math.max(0, 1 - k.hits / allowed);
     const quick = reactionMs === null ? 0.3 : Math.min(1, Math.max(0, (480 - reactionMs) / 260));
     const answers = k.dodges + k.parries;
@@ -358,8 +398,8 @@ export class Fight {
     return { id: h.id, kind: 'hero', characterId: h.characterId, name: h.name, classId: h.classId, level: h.level, look: h.look, maxHp: h.stats.hp, maxMana: h.stats.mana, speed: r2(moveSpeed(h.stats)), online: h.online, ward: h.shield ? r3(h.shieldUntil) : 0, st: this.statusList(h) };
   }
   foeView(f) {
-    return { id: f.id, kind: 'foe', enemyId: f.enemyId, boss: f.boss, maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
+    return { id: f.id, kind: 'foe', enemyId: f.enemyId, crowned: f.crowned, boss: f.boss, maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
   }
 }
 
-Object.assign(Fight.prototype, heroes, skills, statuses, unseen, enemies, missiles);
+Object.assign(Fight.prototype, bound, way, ways, heroes, skills, statuses, unseen, enemies, missiles);

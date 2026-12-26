@@ -83,14 +83,20 @@ export function ItemStats({ item, against }) {
 }
 
 /** What a relic or a rare find does besides its stats, and for whom, when it is no use to the hero who looks at it. */
+import { boundOf, boundWords } from '@ascension/shared';
+
 export function ItemPower({ item, className }) {
+  const binding = boundOf(item);
+  const words = binding && boundWords(binding, matchMedia('(pointer: coarse)').matches);
   const { classId } = useMe().data.character;
   const mods = modsOfItem(item);
-  if (!Object.keys(mods).length) return null;
+  if (!words && !Object.keys(mods).length) return null;
   const fits = powerFits(mods);
   return (
     <p className={className}>
-      <span className="font-bold text-ember">{powerWords(mods)}</span>
+      {words && <span className="mb-2 block"><strong className="block text-gold">{words.title}</strong>{words.text}
+        <span className="block text-sm text-bone-dim">{binding.level === 1 && words.gain + ' '}{words.less}</span></span>}
+      {Object.keys(mods).length > 0 && <span className="font-bold text-ember">{powerWords(mods)}</span>}
       {fits && !fits.includes(classId) && <span className="text-sm text-bone-dim"> Of use to {listOf(fits.map(aClass))}.</span>}
     </p>
   );

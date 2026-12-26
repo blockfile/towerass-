@@ -87,7 +87,7 @@ export const finalVerdict = creature((rig) => {
     stretch(robe, { rise: [-0.08, 0.06], draw: [0.08, 0], slam: [0.06, -0.06], death: [0.35, -0.86] }),
     eyes(rig, head, [0.17, 0.06, 0.45], { look: 'angry', r: 0.115, color: '#ffc24a', socket: '#22121e', turn: 0, tilt: -0.4 }),
   ];
-}, { size: 1, light: 1.45, rough: 0.7, throws: { tint: '#ffb03a', spark: '#fff0c8', size: 1.1, trail: 2, mouth: [1.5, 1] } });
+}, { size: 1, light: 1.45, rough: 0.7, hardFloor: true, throws: { tint: '#ffb03a', spark: '#fff0c8', size: 1.1, trail: 2, mouth: [1.5, 1] } });
 
 const YARN = '#f4b13e';
 
@@ -195,4 +195,4 @@ export const lastCurtain = creature((rig) => {
     pose(rail, { wind: [0, 0.2, 0, 0, 0.16], strike: [0, -0.2, 0, 0, -0.06, 0.1], draw: [0, 0, 0, 0, 0.35], loose: [0, 0, 0, 0, -0.1], death: [0.6, 0.45, 0.2, 0.15, 0.1, 0.25] }), swing(rail, [0, 0.03, 0.04], 1.4), inStep(rail, [0, 0, 0.06]),
     eyes(rig, inside, [0.17, -0.66, 0.41], { look: 'slit', r: 0.14, color: '#fff0b8', socket: '#160f26', turn: 0.1, tilt: -0.36 }),
   ];
-}, { size: 1, light: 1.5, rough: 0.85, throws: { tint: '#ff8ac0', spark: '#fff0b8', size: 1, trail: 1, mouth: [1.2, 0.5] } });
+}, { size: 1, light: 1.5, rough: 0.85, hardFloor: true, throws: { tint: '#ff8ac0', spark: '#fff0b8', size: 1, trail: 1, mouth: [1.2, 0.5] } });

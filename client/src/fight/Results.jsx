@@ -123,7 +123,7 @@ function Loot({ items, worn, offer, onPick }) {
   );
 }
 
-export default function Results({ result: r, allies }) {
+export default function Results({ fightId, result: r, allies }) {
   const navigate = useNavigate();
   const { data: me } = useMe();
   const { party } = useParty();
@@ -154,6 +154,7 @@ export default function Results({ result: r, allies }) {
   const next = block ? null : above;
   // The level is all that is missing: where to get it, in place of the way up.
   const way = block === 'level' && wayTo(me.character, levelFor(above, 'normal'));
+  const retry = !r.won && r.reachedBoss && fightId;
   const again = { floorId: r.floorId, difficultyId: r.difficultyId };
   const other = way && placeName(way.place) !== placeName(again) && way.place;
   const levels = r.after.level - r.before.level;
@@ -207,7 +208,11 @@ export default function Results({ result: r, allies }) {
           <Slab className="p-5">
             <h2 className="text-2xl">Rewards</h2>
             <Things things={things} className="mt-4 flex flex-wrap gap-x-3 gap-y-4 sm:gap-x-8" />
-            <dl className="mt-4"><Fact name="EXP">{number(r.exp)}</Fact></dl>
+            <dl className="mt-4"><Fact name="EXP">{number(r.exp)}</Fact>
+              {r.jobExp > 0 && <Fact name={r.master ? 'Job EXP · Master floor' : 'Job EXP'}>{number(r.jobExp)}{r.crownJobExp > 0 && ' including ' + r.crownJobExp + ' from the crown'}</Fact>}
+              {r.jobLevel > r.oldJobLevel && <Fact name="Job level">{r.oldJobLevel} → {r.jobLevel}</Fact>}
+              {r.finds?.length > 0 && <Fact name={r.won ? 'On the way' : 'Finds lost'}>{r.finds.join(' · ')}</Fact>}
+            </dl>
             <p className="mt-2 mb-1 flex justify-between"><strong>Level {r.after.level}</strong>{levels > 0 && <strong className="text-gold">{levels === 1 ? 'Level up' : `${levels} levels up`}</strong>}</p>
             <Bar value={r.after.exp} max={Number.isFinite(expToNext(r.after.level)) ? expToNext(r.after.level) : 1} tone="exp" label="EXP to the next level" className="h-3" />
             {r.reducedBy > 0 && r.part !== 0 && <p className="mt-3 text-bone-dim">EXP and Gold were {r.reducedBy}% lower because your level is far above this floor.</p>}
@@ -217,6 +222,8 @@ export default function Results({ result: r, allies }) {
           </Slab>
         </div>
 
+        {retry && <p className="text-center text-bone-dim">For 30 minutes, your group can go straight to this boss. The shortcut leaves the room bonuses behind.</p>}
+        {r.newStatPoints > 0 && <Slab className="flex flex-wrap items-center justify-between gap-4 p-5"><strong>{r.newStatPoints} new stat points</strong><Button to="/hero?tab=job">Allocate stats</Button></Slab>}
         {r.newPoints > 0 && <Learned points={r.newPoints} opened={r.opened} />}
 
         <Team team={r.team ?? []} allies={allies} me={me?.character?.id} />
@@ -230,11 +237,12 @@ export default function Results({ result: r, allies }) {
 
         {me?.character && <BagRoom c={me.character} />}
         <div className="flex flex-wrap gap-3 pb-6">
-          {inParty ? <Button variant="primary" size="lg" to="/party">Back to the party</Button> : (
+          {inParty ? <Button variant="primary" size="lg" to="/party" state={retry ? { stair: retry, ...again } : undefined}>Back to the party</Button> : (
             <>
+              {retry && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ ...again, stair: retry })}>Retry at the stair · no bonuses</Button>}
               {next && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ floorId: next, difficultyId: 'normal' })}>Climb to floor {next}</Button>}
               {other && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ floorId: other.floorId, difficultyId: other.difficultyId })}>Fight on {placeName(other)}</Button>}
-              <Button variant={next || other ? 'quiet' : 'primary'} size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate(again)}>{r.won ? 'Fight again' : 'Try again'}</Button>
+              <Button variant={next || other || retry ? 'quiet' : 'primary'} size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate(again)}>{r.won ? 'Fight again' : retry ? 'Walk the floor again' : 'Try again'}</Button>
             </>
           )}
           {r.items.length > 0 && <Button size="lg" to="/hero">Equip loot</Button>}

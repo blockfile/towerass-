@@ -63,6 +63,15 @@ export const Character = model('Character', new Schema({
   wins: count,
   /** { [skillId]: level }, and the chosen ones in the order of their keys. Missing on heroes made before skills had levels: see buildOf(). */
   skills: { type: Mixed, default: undefined },
+  // Missing job fields indicate a legacy hero. See buildOf() before applying any rewards.
+  job: String,
+  jobLevel: Number,
+  jobExp: Number,
+  attrs: Mixed,
+  legacyPoints: Number,
+  freeStats: Boolean,
+  freeSkills: Boolean,
+  keySets: { type: [Mixed], default: undefined },
   slots: { type: [String], default: undefined },
   /** Lifetime reaction record. The average is reactionSum / samples. */
   skill: {
@@ -104,6 +113,8 @@ itemSchema.index({ characterId: 1, slot: 1 }, { unique: true, partialFilterExpre
 export const Item = model('Item', itemSchema);
 
 const fightSchema = new Schema({
+  day: Number,
+  from: { type: String, enum: ['entrance', 'stair'] },
   floorId: { type: Number, required: true },
   difficultyId: { type: String, enum: DIFFICULTY_IDS, required: true },
   /**
@@ -139,6 +150,7 @@ const grantSchema = new Schema({
   floorId: Number,
   difficultyId: String,
   outcome: { type: String, enum: ['won', 'lost'] },
+  jobExp: count,
   exp: count,
   gold: count,
   materials: Mixed,

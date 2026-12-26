@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { DIFFICULTY_IDS, EMOTE_IDS, PLACES, POTION_IDS, TOP_FLOOR } from '@ascension/shared';
 
 // z.number() refuses NaN and Infinity, which JSON can still smuggle in as 1e999.
-const place = z.number().min(-100).max(100);
+const place = z.number().min(-300).max(300);
 const angle = z.number().min(-100).max(100);
 /** The town is larger than an arena. */
 const spot = z.number().min(-200).max(200);
@@ -21,7 +21,8 @@ export const clientMessage = z.discriminatedUnion('t', [
   msg('fight.leave', { fightId: id }),
   msg('in', { x: place, z: place, yaw: angle, at }),
   msg('cast', { skill: z.string().min(1).max(40), x: place, z: place, yaw: angle, tx: place.optional(), tz: place.optional(), at }),
-  msg('dodge', { x: place, z: place, dx: unit, dz: unit, at }),
+  msg('glide.end'),
+  msg('dodge', { still: z.boolean().optional(), x: place, z: place, dx: unit, dz: unit, at }),
   msg('parry', { x: place, z: place, yaw: angle, at }),
   msg('potion', { id: z.enum(POTION_IDS) }),
   msg('revive', { target: id, on: z.boolean() }),
@@ -32,7 +33,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   msg('party.set', { floorId: floorId.optional(), difficultyId: difficultyId.optional(), open: z.boolean().optional() }),
   msg('party.ready', { ready: z.boolean() }),
   msg('party.kick', { characterId: id }),
-  msg('party.start'),
+  msg('party.start', { stair: id.optional() }),
   msg('party.list'),
   msg('town.enter', { from: placeId.optional() }),
   msg('town.leave', { via: placeId.optional() }),
@@ -43,7 +44,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   msg('town.invite', { characterId: id }),
 ]);
 
-export const FIGHT_INPUT = new Set(['in', 'cast', 'dodge', 'parry', 'potion', 'revive']);
+export const FIGHT_INPUT = new Set(['in', 'cast', 'glide.end', 'dodge', 'parry', 'potion', 'revive']);
 /** Handled one at a time and in order, because they wait for the database or for those that do. */
 export const isQueued = (t) => t.startsWith('party.') || (t.startsWith('town.') && t !== 'town.go');
 /** Messages that can reach the database cost more of the sender's budget. */

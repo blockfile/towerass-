@@ -6,8 +6,10 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA_RADIUS, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, clampToArena, difficultyOf, floorOf, forward, givesWay, haste, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, difficultyOf, floorOf, forward, givesWay, haste, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
+import { keyOrder } from './keys.js';
+import { leaveWay, loadWay, walk, wayEvent } from './way.js';
 import { Actor } from '../three/actor.js';
 import { keepClear } from '../three/clear.js';
 import { damp, ease, glowMaterial } from '../three/kit.js';
@@ -59,10 +61,15 @@ export class Game {
     this.layer = layer;
     this.calm = calm;
     this.root = new THREE.Group();
+    this.ground = ARENA;
     this.vfx = new Vfx();
     this.root.add(this.vfx.object);
     this.vfx.calm = calm;
     this.auras = new Auras(this.vfx, calm);
+    this.auras.inside = (x, z) => {
+      const [px, pz] = this.ground.place(x, z, -0.4);
+      return px === x && pz === z;
+    };
     this.unseen = new Unseen(this);
     this.units = new Map();
     this.marks = new Map();
@@ -206,6 +213,7 @@ export class Game {
     this.layer.replaceChildren();
   }
   clear() {
+    leaveWay(this);
     for (const u of this.units.values()) this.drop(u);
     this.units.clear();
     for (const m of this.marks.values()) m.mark?.dispose();
@@ -229,15 +237,19 @@ export class Game {
     this.floorId = fight.floorId;
     this.stage = fight.stage;
     const floor = floorOf(fight.floorId);
+    loadWay(this, floor, fight.way);
     for (const v of fight.units) this.add(v);
     this.frames.push({ t: now, rows: new Map(fight.u.map((r) => [r[0], r])) });
     for (const [id, row] of this.frames[0].rows) this.place(this.units.get(id), row);
     const u = this.units.get(fight.me.id);
     const m = fight.me;
     this.me = {
-      u, id: m.id, classId: u.view.classId, stats: m.stats, skills: m.skills, levels: m.levels, ready: { ...m.ready }, waits: {}, charges: m.charges, maxCharges: m.maxCharges, chargeAt: m.chargeAt,
+      u, id: m.id, classId: u.view.classId, attrs: m.stats.attrs, bound: m.bound ?? {}, freeCasts: m.freeCasts ?? {}, stats: m.stats, skills: m.skills, levels: m.levels, ready: { ...m.ready }, waits: {}, charges: m.charges, maxCharges: m.maxCharges, chargeAt: m.chargeAt,
       potions: { ...m.potions }, potionAt: m.potionAt, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, givesWay: Infinity, lockUntil: 0, lastDodge: -9, rollAt: null, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
     };
+    if (m.keys && this.input) {
+      this.input.order = keyOrder(m.keys.slice(1));
+    }
     this.auras.me = u;
     this.order = signOrder(m.skills, (id) => this.skill(id));
     this.chance = { keys: {}, on: {} };
@@ -285,7 +297,7 @@ export class Game {
     m.rollUntil -= lost;
     m.rollAt = null;
     m.lastDodge = Math.min(m.lastDodge, now);
-    m.chargeAt = Math.min(m.chargeAt, now + DODGE.recharge);
+    m.chargeAt = Math.min(m.chargeAt, now + (DODGE.recharge * (1 - 0.002 * (m.stats.attrs?.agi ?? 0))));
     m.lockUntil = Math.min(m.lockUntil, now + PARRY.recover);
     m.busyUntil = Math.min(m.busyUntil, now + 0.5);
   }
@@ -327,7 +339,7 @@ export class Game {
     const hero = v.kind === 'hero';
     // The boss was already built for the rehearsal; the minions there stay in the wings to keep their materials ready.
     const spare = v.boss ? (this.troupe ?? []).findIndex((a) => a.kind === v.enemyId) : -1;
-    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(hero ? v.classId : v.enemyId, { look: v.look, phase: v.id * 1.7 });
+    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(hero ? v.classId : v.enemyId, { look: v.look, elite: v.crowned, phase: v.id * 1.7 });
     actor.object.visible = true;
     const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, ward: v.ward ?? 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: actor.throws, down: false, name: hero ? v.name : ENEMIES[v.enemyId].name, override: null };
     // Statuses come with their times. One that runs out is not told.
@@ -368,6 +380,12 @@ export class Game {
       el.append(name);
     }
     let signs = null;
+    if (u.view.crowned) {
+      const crown = document.createElement('span');
+      crown.textContent = '♛ Elite';
+      crown.style.color = '#ffdc7b';
+      el.append(crown);
+    }
     if (u.kind === 'foe') {
       signs = document.createElement('em');
       el.append(signs);
@@ -420,7 +438,37 @@ export class Game {
   on(e) {
     const u = this.units.get(e.id);
     const mine = e.id === this.me?.id;
+    if (this.path) wayEvent(this, e);
     switch (e.k) {
+      case 'go':
+        if (this.path?.gate?.at) break;
+        for (const [id, x, z] of e.list) {
+          const who = this.units.get(id);
+          if (!who) continue;
+          this.puff(who.x, who.z, '#b797ff', 12, 0.45);
+          if (id === this.me.id) Object.assign(this.me, { x, z, dash: null, rollUntil: 0 });
+          this.puff(x, z, '#d2bdff', 18, 0.7);
+        }
+        break;
+      case 'strokes':
+        if (mine) Object.assign(this.me, { strokes: e.n, strokeUntil: e.until });
+        break;
+      case 'binding': {
+        const color = ({ burntGround: '#ff8039', thinIce: '#92dfff', putItDown: '#81ffba', spilledCup: '#44acee' })[e.skill] ?? '#e5b1ff';
+        const at = new THREE.Vector3(e.x, 0.06, e.z);
+        this.vfx.ring(at, color, { to: e.r ?? 1, life: 0.55 });
+        if (e.skill === 'putItDown' && e.time) this.vfx.ground.add('light', { at, reach: e.r, color, life: e.time });
+        if (e.skill === 'standIn') this.vfx.pillar(at, color, { height: 1.9, life: e.time, radius: 0.45 });
+        if (e.skill === 'thinIce') for (let i = 0; i < e.len; i += 0.65) {
+          const p = { x: e.x + Math.sin(e.yaw) * i, z: e.z + Math.cos(e.yaw) * i };
+          this.vfx.ground.add('light', { at: p, reach: e.w / 2, color, life: e.time });
+        }
+        if (mine && u) this.float(u, BOUND[e.skill].name, 'note');
+        break;
+      }
+      case 'freeCasts':
+        if (mine) this.me.freeCasts = e.freeCasts;
+        break;
       case 'stage':
         this.onStage(e);
         break;
@@ -930,7 +978,7 @@ export class Game {
       const [fx, fz] = forward(m.s.yaw);
       for (let d = 1; d < Math.min(m.s.len, 22); d += 2.6) {
         const [x, z] = [m.s.x + fx * d, m.s.z + fz * d];
-        if (Math.hypot(x, z) < ARENA_RADIUS) this.vfx.emit({ at: new THREE.Vector3(x, 0.15, z), n: 5, color: '#ff9a7a', speed: 3, up: 3.2, life: 0.45, size: 0.06, spread: m.s.w * 0.3 });
+        if (Math.hypot(x - this.ground.x, z - this.ground.z) < this.ground.reach) this.vfx.emit({ at: new THREE.Vector3(x, 0.15, z), n: 5, color: '#ff9a7a', speed: 3, up: 3.2, life: 0.45, size: 0.06, spread: m.s.w * 0.3 });
       }
     }
     if (big && m.clip) {
@@ -946,6 +994,7 @@ export class Game {
   press(what, stamp) {
     const m = this.me;
     if (!m || this.over || m.down || !net.online()) return;
+    if (this.path && this.stage !== 'wave') return;
     this.pressed[what] = net.now();
     const at = Math.min(net.now(), net.at(stamp));
     if (what === 'dodge') this.dodge(at);
@@ -954,7 +1003,8 @@ export class Game {
       if (m.potions[what] < 1) return void this.float(m.u, `No ${what} draughts`, 'note');
       net.send({ t: 'potion', id: what });
     } else {
-      const id = m.skills[Number(what.slice(-1))];
+      const key = Number(what.slice(-1));
+      const id = m.skills[key];
       if (id) this.cast(id, at, true);
     }
   }
@@ -975,12 +1025,25 @@ export class Game {
     // Standing still, step back from where you are looking.
     if (d < 0.2) [dx, dz] = forward(m.yaw + Math.PI);
     else [dx, dz] = [dx / d, dz / d];
-    net.send({ t: 'dodge', ...this.where(), dx, dz, at });
-    if (m.charges === m.maxCharges) m.chargeAt = at + DODGE.recharge;
+    net.send({ t: 'dodge', ...this.where(), dx, dz, still: d < 0.2, at });
+    if (m.charges === m.maxCharges) m.chargeAt = at + (DODGE.recharge * (1 - 0.002 * (m.stats.attrs?.agi ?? 0)));
     m.charges -= 1;
     m.lastDodge = at;
     const now = net.now();
-    m.dash = { x: dx, z: dz, speed: DODGE.distance / DODGE.time, until: now + DODGE.time };
+    const b = m.bound.space;
+    if (b?.id === 'elsewhere') {
+      [m.x, m.z] = this.ground.place(m.x + dx * b.distance, m.z + dz * b.distance);
+      m.busyUntil = Math.max(m.busyUntil, at + b.pause);
+      m.givesWay = Infinity;
+      sfx.dodge();
+      return;
+    }
+    if (b?.id === 'bothFeet') {
+      m.busyUntil = Math.max(m.busyUntil, at + b.land + b.pause);
+      m.givesWay = Infinity;
+    }
+    if (b?.id === 'longGlide') m.glide = { dx, dz, until: now + DODGE.time + b.time };
+    m.dash = { x: dx, z: dz, speed: (b?.distance ?? DODGE.distance) / DODGE.time, until: now + DODGE.time };
     m.rollYaw = Math.atan2(dx, dz);
     m.rollUntil = now + DODGE.time;
     m.u.actor.play('roll');
@@ -1002,20 +1065,25 @@ export class Game {
 
   /** A skill of this hero as they have learned it. */
   skill(id) {
-    return skillAt(id, this.me.levels[id] ?? 1);
+    return skillOf(this.me, id, this.me.levels[id] ?? 1);
   }
 
   cast(id, at, pressed = false) {
     const m = this.me;
-    const s = this.skill(id);
+    if (this.path && this.stage !== 'wave') return false;
+    if (m.glide && this.input.held.has('dodge') && !m.bound.space.strikes) return false;
     const now = net.now();
+    const free = m.freeCasts[id]?.until > now ? m.freeCasts[id] : null;
+    const original = free ? skillOf(m, free.id, free.level ?? m.levels[id] ?? 1) : this.skill(id);
+    const s = free?.kind === 'repeat' ? original.again ?? original : original;
+    const skips = free && free.kind !== 'paid';
     const basic = id === m.skills[0];
     // A skill cuts off the rest of a basic blow that has landed.
     const hands = basic ? m.busyUntil : Math.min(m.busyUntil, m.givesWay);
-    const ready = m.ready[id] ?? 0;
+    const ready = skips ? 0 : m.ready[id] ?? 0;
     // One that is still cooling when the hero is free is not waited for: that would cost blows.
     if (ready > Math.max(now, m.busyUntil) + SOON) return false;
-    if (m.mana < s.mana) {
+    if (!free && m.mana < s.mana) {
       if (pressed) this.float(m.u, 'Not enough mana', 'note');
       return false;
     }
@@ -1032,15 +1100,19 @@ export class Game {
     let [tx, tz] = aim ? [aim.x, aim.z] : [m.x + forward(yaw)[0] * 4, m.z + forward(yaw)[1] * 4];
     const reach = Math.hypot(tx - m.x, tz - m.z);
     if (s.range && reach > s.range) [tx, tz] = [lerp(m.x, tx, s.range / reach), lerp(m.z, tz, s.range / reach)];
-    [tx, tz] = clampToArena(tx, tz);
+    [tx, tz] = this.ground.place(tx, tz);
     net.send({ t: 'cast', skill: id, ...this.where(), yaw, tx, tz, at });
     m.yaw = yaw;
-    m.mana -= s.mana;
+    if (!free) m.mana -= s.mana;
+    if (free) delete m.freeCasts[id];
     m.buffered = null;
-    m.waits[id] = s.cd / (1 + m.u.value('tempo'));
-    if (s.cd) m.ready[id] = at + m.waits[id];
+    if (!skips) {
+      m.waits[id] = s.cd * (1 - 0.001 * (m.stats.attrs?.dex ?? 0)) / (1 + m.u.value('tempo'));
+      if (s.cd) m.ready[id] = at + m.waits[id];
+    }
     const pace = haste(m.stats, m.u.value('swift'));
     m.busyUntil = Math.max(now, m.busyUntil) + s.dur / pace;
+    m.stride = basic ? m.bound.blow?.pace : m.bound.blow?.skills;
     m.givesWay = basic ? at + givesWay(s, pace) : Infinity;
     const hit = at + s.wind / pace;
     showCast(this, m.u, s, { x: m.x, z: m.z, yaw, tx, tz, hit });
@@ -1072,7 +1144,7 @@ export class Game {
       if (!prey || Math.hypot(prey.x - m.x, prey.z - m.z) > s.range + 3) return;
       const [fx, fz] = forward(prey.yaw);
       const back = prey.radius + 1;
-      [m.x, m.z] = clampToArena(prey.x - fx * back, prey.z - fz * back);
+      [m.x, m.z] = this.ground.place(prey.x - fx * back, prey.z - fz * back);
       m.yaw = yawTo(m.x, m.z, prey.x, prey.z);
     }
   }
@@ -1136,6 +1208,7 @@ export class Game {
       if (this.input) this.steer(dt, now);
       this.follow(now, dt);
     }
+    this.path?.site.update(time, camera);
     this.updateMarks(now, time);
     this.shots.update(now, dt, camera, this.vfx);
     this.updateRings(now);
@@ -1165,7 +1238,7 @@ export class Game {
     m.down = m.u.down;
     if (m.charges < m.maxCharges && now >= m.chargeAt) {
       m.charges += 1;
-      m.chargeAt += DODGE.recharge;
+      m.chargeAt += (DODGE.recharge * (1 - 0.002 * (m.stats.attrs?.agi ?? 0)));
     }
     if (m.down || this.over || !net.online()) {
       m.buffered = null;
@@ -1175,16 +1248,21 @@ export class Game {
     }
     const aim = this.aimPoint();
     if (aim) m.yaw = yawTo(m.x, m.z, aim.x, aim.z);
-    const [ix, iz] = this.input.move;
+    let [ix, iz] = walk(this, ...this.input.move);
+    if (m.glide && (now >= m.glide.until || !this.input.held.has('dodge'))) {
+      m.glide = null;
+      net.send({ t: 'glide.end' });
+    }
+    if (m.glide && !ix && !iz) [ix, iz] = [m.glide.dx, m.glide.dz];
     let going = 0;
     if (m.dash && now < m.dash.until) {
       m.x += m.dash.x * m.dash.speed * dt;
       m.z += m.dash.z * m.dash.speed * dt;
     } else {
       m.dash = null;
-      const speed = moveSpeed(m.stats, m.u.value('swift'), m.u.value('slow')) * (now < m.lockUntil ? 0.35 : now < m.busyUntil ? 0.5 : 1) * (this.reviving ? 0 : 1);
-      m.x += ix * speed * dt;
-      m.z += iz * speed * dt;
+      const speed = moveSpeed(m.stats, m.u.value('swift'), m.u.value('slow')) * (now < m.lockUntil ? 0.35 : now < m.busyUntil ? (m.stride ?? 0.5) : 1) * (this.reviving && !m.bound.help ? 0 : 1) * (m.glide ? m.bound.space.pace : 1);
+      const step = speed * dt * (this.stage === 'way' ? this.path.lab.pace : 1);
+      [m.x, m.z] = this.ground.step(m.x, m.z, ix * step, iz * step);
       going = Math.hypot(ix, iz);
       for (const f of this.foes()) {
         const d = Math.hypot(m.x - f.x, m.z - f.z);
@@ -1195,7 +1273,7 @@ export class Game {
         }
       }
     }
-    [m.x, m.z] = clampToArena(m.x, m.z);
+    [m.x, m.z] = this.ground.place(m.x, m.z);
     m.u.actor.running = going > 0.15 ? 1 : 0;
 
     const waits = this.unseen.waits(this.input);
@@ -1216,7 +1294,7 @@ export class Game {
 
   tendAllies() {
     const m = this.me;
-    const fallen = [...this.units.values()].find((u) => u.kind === 'hero' && u.down && u.id !== m.id && Math.hypot(u.x - m.x, u.z - m.z) < REVIVE.range - 0.2);
+    const fallen = [...this.units.values()].find((u) => u.kind === 'hero' && u.down && u.id !== m.id && Math.hypot(u.x - m.x, u.z - m.z) < (m.bound.help?.reach ?? REVIVE.range) - 0.2);
     const near = fallen?.name ?? null;
     if (useFight.getState().reviving !== near) useFight.setState({ reviving: near });
     const want = fallen && this.input.held.has('revive') ? fallen.view.characterId : null;
@@ -1333,7 +1411,7 @@ export class Game {
       // Whoever has just arrived is shown first.
       const news = (boss ? [boss] : foes).filter((f) => net.now() < (f.wakeAt ?? 0) + 0.8);
       const middle = (k) => news.reduce((a, f) => a + f[k], 0) / news.length;
-      const to = safe ? null : (boss ?? (news.length ? { x: middle('x'), z: middle('z') } : this.stage === 'intro' ? HALL : null));
+      const to = safe ? null : (boss ?? (news.length ? { x: middle('x'), z: middle('z') } : this.stage === 'intro' && !this.path ? HALL : null));
       // The first picture of a fight is in its place at once. After that all goes softly, also when a boss leaps across the arena.
       const at = (from, goal, pace) => damp(from, goal, this.framed ? pace : 1e9, dt);
       if (to) {
@@ -1341,9 +1419,9 @@ export class Game {
         lean.share = boss ? 0.52 : 0.42;
       }
       lean.k = at(lean.k, to ? 1 : 0, 2.2);
-      const tx = lerp(me.x * 0.85, lerp(me.x, lean.x, 0.36), lean.k);
+      const tx = lerp(this.path ? me.x : me.x * 0.85, lerp(me.x, lean.x, 0.36), lean.k);
       // Aim below the middle: the controls cover the bottom of the screen, most of all on a phone held upright, but not on its side.
-      const tz = Math.max(me.z - 3.8, lerp(me.z * 0.85, lerp(me.z, lean.z, lean.share), lean.k) + (!touch ? 1.1 : sideways ? 0 : 3.2));
+      const tz = Math.max(me.z - 3.8, lerp(this.path ? me.z - 1.8 : me.z * 0.85, lerp(me.z, lean.z, lean.share), lean.k) + (!touch ? 1.1 : sideways ? 0 : 3.2));
       // Newcomers, from the feet to the head, and the places where a blow does not reach must be seen, whatever it takes.
       const show = safe ? safe.s.spots : news.flatMap((f) => [[f.x, f.z, f.radius], [f.x, f.z - f.actor.height * 0.75, 0.3]]);
       const [x, z, far] = show.length ? this.fit([...show, [me.x, me.z, 0.6]], tx, tz, back) : [tx, tz, back];
@@ -1493,7 +1571,11 @@ export class Game {
       return { s: o.s, by: by?.name, mine: o.own, near: !!by && Math.hypot(by.x - u.x, by.z - u.z) <= o.r, until: o.until };
     });
     this.chance = this.lookForChances(now);
+    if (m.strokeUntil < now) m.strokes = 0;
     const next = {
+      strokes: m.strokes,
+      stage: this.stage, route: this.path && this.stage === 'way' ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.finds, Math.floor(now)] : null,
+      freeCasts: m.freeCasts,
       lit: this.chance.keys,
       me: {
         id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, levels: m.levels, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,

@@ -4,11 +4,12 @@
  * /art/studio.html?filter=en. mage 7  paints everything whose id or file begins with one of the words, or of the floor with this number.
  * make.mjs opens this page to save.
  */
-import { CLASSES, ITEM_TEMPLATES, MATERIAL_IDS, POTION_IDS, RARITY_IDS, SKILLS } from '@ascension/shared';
+import { BOUND_IDS, CLASSES, ITEM_TEMPLATES, MATERIAL_IDS, POTION_IDS, RARITY_IDS, SKILLS } from '@ascension/shared';
 import { SKILL_COLOR } from '../src/components/icons.jsx';
 import { RARITY_COLOR } from '../src/three/gear.js';
 import { pictureOf } from './forged.js';
 import { heroes } from './heroes.js';
+import { INK } from './skills/bound.js';
 import { createStage } from './stage.js';
 
 const query = new URLSearchParams(location.search);
@@ -27,6 +28,7 @@ const PATHS = { items: (file) => (/\//.test(file) ? (file.startsWith('forge') ? 
 const WANTED = [
   ...Object.values(ITEM_TEMPLATES).map((t) => ['items', fileOf(t), t.id]),
   ...['gold', ...MATERIAL_IDS, ...POTION_IDS].map((id) => ['things', 'things', id]),
+  ...BOUND_IDS.map((id) => ['skills', 'bound', id]),
   ...['parry', 'dodge'].map((id) => ['skills', 'moves', id]),
   ...Object.values(CLASSES).flatMap((c) => [c.basic, ...c.paths.flatMap((p) => p.skills)].map((id) => ['skills', c.id, id])),
 ];
@@ -72,7 +74,8 @@ async function painters(list) {
 }
 
 /** Path of a skill, or the class for its basic attack. What every hero can do has a ground of its own. */
-const pathOf = (id) => Object.values(CLASSES).flatMap((c) => [{ id: c.id, skills: [c.basic] }, ...c.paths]).find((p) => p.skills.includes(id))?.id ?? id;
+const colorOf = (id) => INK[id]?.[1] ?? SKILL_COLOR[id];
+const pathOf = (id) => INK[id]?.[0] ?? Object.values(CLASSES).flatMap((c) => [{ id: c.id, skills: [c.basic] }, ...c.paths]).find((p) => p.skills.includes(id))?.id ?? id;
 const isPassive = (id) => SKILLS[id]?.kind === 'passive';
 
 function octagon(g, x, y, size, cut) {
@@ -99,7 +102,7 @@ function tile(g, x, y, size, { folder, id, card }, rarity = 'common') {
   g.drawImage(card, x + (size * (1 - k)) / 2, y + (size * (1 - k)) / 2, size * k, size * k);
   g.restore();
   octagon(g, x + 0.75, y + 0.75, size - 1.5, (size - 1.5) * (skill && isPassive(id) ? 0.29 : 0.15));
-  g.strokeStyle = skill ? `color-mix(in oklab, ${SKILL_COLOR[id]} 55%, #413463)` : RARITY_COLOR[rarity];
+  g.strokeStyle = skill ? `color-mix(in oklab, ${colorOf(id)} 55%, #413463)` : RARITY_COLOR[rarity];
   g.lineWidth = 1.5;
   g.stroke();
 }
@@ -128,7 +131,7 @@ for (const [folder, , id] of list) {
   if (!make) continue;
   try {
     const start = performance.now();
-    const image = picture(id, make, folder === 'skills' ? { color: SKILL_COLOR[id], path: pathOf(id), quiet: isPassive(id) } : { whole: true });
+    const image = picture(id, make, folder === 'skills' ? { color: colorOf(id), path: pathOf(id), quiet: isPassive(id) } : { whole: true });
     const ms = Math.round(performance.now() - start);
     const card = new OffscreenCanvas(image.width, image.height);
     card.getContext('2d').putImageData(image, 0, 0);

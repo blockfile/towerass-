@@ -30,13 +30,14 @@ export { loft, slab, tube } from '../shapes.js';
 // ================================================================ the creature
 
 /**
+ *   hardFloor  follow the lowest corner during a fall, for rigid models with projecting points
  *   size      display size of the whole               light     how strongly its light shines
  *   rough, metal   surface, 0..1                      clear     0..1 for ghosts, glass and water: how solid it looks
  *   tint      [colour, 0..1] a faint light of its own, for dark things on dark floors
  *   height    where its health bar goes, if the top of its shape is wrong for that
  *   throws    look of what it throws, see actor.js; `mouth` in its own units
  */
-export const creature = (build, { size = 1, light = 1.6, rough = 0.75, metal = 0.08, clear, tint, height, throws } = {}) => () => {
+export const creature = (build, { size = 1, light = 1.6, rough = 0.75, metal = 0.08, clear, tint, height, throws, hardFloor = false } = {}) => () => {
   const solid = solidMaterial({ roughness: rough, metalness: metal, ...(clear && { transparent: true, opacity: clear }), ...(tint && { emissive: tint[0], emissiveIntensity: tint[1] }) });
   const glow = lantern(light);
   const made = puppet(solid);
@@ -63,7 +64,7 @@ export const creature = (build, { size = 1, light = 1.6, rough = 0.75, metal = 0
     throws: throws && { ...throws, mouth: throws.mouth.map((n) => n * size) },
     animate(p) {
       // However it falls, it stays above the ground on the way and lies on it in the end.
-      if (p.death) lies ??= [0, 1 / 3, 2 / 3, 1].map((death) => {
+      if (p.death && !hardFloor) lies ??= [0, 1 / 3, 2 / 3, 1].map((death) => {
         if (!death) return 0;
         feel(a, { ...p, death }, size);
         act();
@@ -74,7 +75,11 @@ export const creature = (build, { size = 1, light = 1.6, rough = 0.75, metal = 0
       glow.level(a.live * (0.92 + Math.sin(a.time * 2.4) * 0.08 + a.tense * 0.6 + a.burst * 0.3));
       act();
       const k = Math.min(2, Math.floor(a.death * 3));
-      frame.position.y = a.death && lerp(lies[k], lies[k + 1], a.death * 3 - k);
+      if (hardFloor && a.death) {
+        // A tumbling weapon can touch the floor between any two of the usual samples.
+        const lift = -underside(rig, frame, true) * size;
+        frame.position.y = Math.max(lift, Math.min(0, lift) * a.death ** 3);
+      } else frame.position.y = a.death && lerp(lies[k], lies[k + 1], a.death * 3 - k);
       for (const j of rig.stay) j.position.y -= frame.position.y / size;
     },
   };
@@ -95,16 +100,21 @@ function extent({ layers, hidden }) {
 }
 
 /** Height of its lowest parts as it is now; a few corners may stick out below. */
-function underside({ joints, layers, hidden }, frame) {
+function underside({ joints, layers, hidden }, frame, exact = false) {
   frame.updateMatrixWorld(true);
   const down = frame.matrixWorld.clone().invert();
   const at = joints.map((j) => new THREE.Matrix4().multiplyMatrices(down, j.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(j.userData.rest.clone().negate())));
   const heights = [];
+  let low = Infinity;
   for (const parts of layers.values()) for (const g of parts) {
     const { position, skinIndex } = g.attributes;
-    for (let i = 0; i < position.count; i++) if (!hidden.has(skinIndex.getX(i))) heights.push(V.fromBufferAttribute(position, i).applyMatrix4(at[skinIndex.getX(i)]).y);
+    for (let i = 0; i < position.count; i++) if (!hidden.has(skinIndex.getX(i))) {
+      const y = V.fromBufferAttribute(position, i).applyMatrix4(at[skinIndex.getX(i)]).y;
+      if (exact) low = Math.min(low, y);
+      else heights.push(y);
+    }
   }
-  return Float32Array.from(heights).sort()[Math.floor(heights.length * 0.03)];
+  return exact ? low : Float32Array.from(heights).sort()[Math.floor(heights.length * 0.03)];
 }
 
 function feel(a, { time, attack, heavy, leap, cast, guard, hit, death, past, walk, stride }, size) {

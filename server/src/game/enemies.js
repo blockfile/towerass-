@@ -1,5 +1,5 @@
 /** What enemies do: choosing a target and an attack, warning, striking, breaking and dying. Methods of Fight. */
-import { ARENA_RADIUS, BREAK, EFFECT, GRACE, PATTERNS, clampToArena, forward, inShape, yawTo } from '@ascension/shared';
+import { BREAK, EFFECT, GRACE, PATTERNS, forward, inShape, yawTo } from '@ascension/shared';
 import { PAD, dist, lerp, r2, r3, tidyShape } from './measure.js';
 
 const steps = new Map();
@@ -133,9 +133,10 @@ export const enemies = {
     if (!from) return;
     const gap = dist(from, foe) || 1;
     let [vx, vz] = [(foe.x - from.x) / gap, (foe.z - from.z) / gap];
-    const out = Math.hypot(foe.x, foe.z);
-    if (out > ARENA_RADIUS - 2 && (vx * foe.x + vz * foe.z) / out > 0.3) {
-      const [tx, tz] = [foe.z / out, -foe.x / out];
+    const x = foe.x - this.ground.x, z = foe.z - this.ground.z;
+    const out = Math.hypot(x, z);
+    if (out > this.ground.reach - 2 && (vx * x + vz * z) / out > 0.3) {
+      const [tx, tz] = [z / out, -x / out];
       const way = Math.abs(vx * tx + vz * tz) > 0.15 ? Math.sign(vx * tx + vz * tz) : foe.side;
       [vx, vz] = [tx * way, tz * way];
     }
@@ -202,7 +203,7 @@ export const enemies = {
         vz += ((foe.z - o.z) / d) * (1 - d / room) * 1.6;
       }
     }
-    [foe.x, foe.z] = clampToArena(foe.x + vx * speed * dt, foe.z + vz * speed * dt, ARENA_RADIUS - Math.min(1.2, foe.radius));
+    [foe.x, foe.z] = this.ground.place(foe.x + vx * speed * dt, foe.z + vz * speed * dt, Math.min(1.2, foe.radius));
   },
 
   runMotion(foe) {
@@ -272,7 +273,7 @@ export const enemies = {
     if (step.move === 'blink') {
       const [fx, fz] = forward(main.yaw + rng.range(-0.7, 0.7));
       const back = foe.radius + 1.5;
-      [foe.x, foe.z] = clampToArena(main.x - fx * back, main.z - fz * back);
+      [foe.x, foe.z] = this.ground.place(main.x - fx * back, main.z - fz * back);
       foe.yaw = yawTo(foe.x, foe.z, main.x, main.z);
       this.emit('blink', { id: foe.id, x: r2(foe.x), z: r2(foe.z), yaw: r2(foe.yaw) });
     }
@@ -293,7 +294,7 @@ export const enemies = {
       for (let i = 0; i < step.shape.count; i++) {
         const near = all[i % all.length];
         const a = rng.range(0, Math.PI * 2);
-        const [x, z] = clampToArena(near.x + Math.sin(a) * rng.range(3, 6), near.z + Math.cos(a) * rng.range(3, 6), ARENA_RADIUS - 2);
+        const [x, z] = this.ground.place(near.x + Math.sin(a) * rng.range(3, 6), near.z + Math.cos(a) * rng.range(3, 6), 2);
         spots.push([x, z, step.shape.r]);
       }
       return void add({ k: 'safe', x: 0, z: 0, spots }, { locked: true });
@@ -305,15 +306,15 @@ export const enemies = {
     }
     if (step.from === 'random') {
       const a = rng.range(0, Math.PI * 2);
-      const d = Math.sqrt(rng.next()) * (ARENA_RADIUS - 1);
-      return void add({ ...step.shape, x: Math.sin(a) * d, z: Math.cos(a) * d }, { locked: true });
+      const d = Math.sqrt(rng.next()) * (this.ground.reach - 1);
+      return void add({ ...step.shape, x: this.ground.x + Math.sin(a) * d, z: this.ground.z + Math.cos(a) * d }, { locked: true });
     }
     if (step.from === 'target') {
       // Thrown at everyone, unless the enemy has to carry the blow there itself.
       for (const h of step.move ? [main] : targets) {
         const off = blind ? rng.range(...EFFECT.blinded.off[+foe.boss]) : 0;
         const a = off && rng.range(0, Math.PI * 2);
-        const [x, z] = off ? clampToArena(h.x + Math.sin(a) * off, h.z + Math.cos(a) * off) : [h.x, h.z];
+        const [x, z] = off ? this.ground.place(h.x + Math.sin(a) * off, h.z + Math.cos(a) * off) : [h.x, h.z];
         const shape = { ...(step.move ? grown(step.shape, foe.radius) : step.shape), x, z };
         const go = step.move === 'leap' ? [x, z, flash, hit] : null;
         if (go) foe.motion = { x0: foe.x, z0: foe.z, x1: x, z1: z, a: flash, b: hit };
@@ -336,7 +337,7 @@ export const enemies = {
     if (!shape) return;
     if (b.step.move === 'dash') {
       const [fx, fz] = forward(shape.yaw);
-      const [x1, z1] = clampToArena(foe.x + fx * shape.len, foe.z + fz * shape.len, ARENA_RADIUS - Math.min(1.2, foe.radius));
+      const [x1, z1] = this.ground.place(foe.x + fx * shape.len, foe.z + fz * shape.len, Math.min(1.2, foe.radius));
       foe.motion = { x0: foe.x, z0: foe.z, x1, z1, a: b.hit - 0.1, b: b.hit + 0.08 };
       b.go = [x1, z1, foe.motion.a, foe.motion.b];
     }
@@ -395,7 +396,7 @@ export const enemies = {
       const from = b.shape ?? foe;
       // Whoever dodged the slam has also cleared the ring it sends out.
       const r0 = (b.shape?.r ?? 1) * 0.6;
-      const reach = step.wave.reach ?? ARENA_RADIUS + Math.hypot(from.x, from.z);
+      const reach = step.wave.reach ?? this.ground.reach + Math.hypot(from.x - this.ground.x, from.z - this.ground.z);
       const ring = { id: this.nextId++, foe, x: from.x, z: from.z, r0, speed: step.wave.speed, width: step.wave.width, born: b.hit, until: b.hit + (reach - r0) / step.wave.speed, dmg: step.wave.dmg, inflict: step.inflict, done: new Set(b.answered) };
       this.rings.push(ring);
       this.events.push(this.ringView(ring));

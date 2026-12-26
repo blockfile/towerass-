@@ -24,7 +24,7 @@ export const statuses = {
   },
 
   /** The stronger one of a kind stays, an equal one lasts longer. A song may always change what it gave itself. */
-  give(u, id, { until, value = 0, dps = 0, h = null, by = null, song = null }) {
+  give(u, id, { until, value = 0, dps = 0, h = null, by = null, song = null, run }) {
     const foe = !u.characterId;
     const old = u.statuses.get(id);
     if (foe && barred(id, u.statuses)) return;
@@ -37,7 +37,7 @@ export const statuses = {
       if (!veil) return;
       ({ until, value } = veil);
     } else if (id === 'taunt') this.reveal(u);
-    const st = { until, value, dps, h, by, song, paid: this.now, told: old?.told ?? 0, since: this.now };
+    const st = { until, value, dps, h, by, song, run, paid: this.now, told: old?.told ?? 0, since: this.now };
     const more = old ? strength(st) - strength(old) : 1;
     const equal = Math.abs(more) < 1e-6;
     if (old) {
@@ -108,9 +108,10 @@ export const statuses = {
   },
 
   /** A status from a hero's skill, as strong as that hero makes it. */
-  grant(u, s, h, { time = s.time, beat = 1, song = null } = {}) {
+  grant(u, s, h, { time = s.time, beat = 1, song = null, run } = {}) {
     const other = u.characterId && u !== h;
     this.give(u, s.id, {
+      run,
       until: this.now + time * (other ? 1 + mod(h, 'buffTime') : 1),
       value: (s.value ?? 0) * beat,
       dps: (s.power ?? 0) * beat * h.stats.atk * (u.characterId ? 1 : 1 + mod(h, 'dot')),

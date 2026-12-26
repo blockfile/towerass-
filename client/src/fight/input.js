@@ -61,6 +61,10 @@ export class Input {
     }
     if (e.target.closest?.('button, a') && (e.code === 'Space' || e.code === 'Enter')) e.target.blur();
     e.preventDefault();
+    if (what === 'dodge') {
+      if (down) this.held.add(what);
+      else this.held.delete(what);
+    }
     if (HELD.has(what)) return void (down ? this.held.add(what) : this.held.delete(what));
     if (down && !e.repeat) this.press(what.startsWith('skill') ? `skill${this.order.indexOf(what.slice(5) - 1) + 1}` : what, e.timeStamp);
   }

@@ -1,25 +1,18 @@
-# The Ascension recovery • 27 December 2026
+# The Ascension · 27 December 2026
 
-The working project is in `D:\projects\RPG SOL`. Run `npm run dev` from there to start the game at http://localhost:5180. The server uses port 4100. Saving a server or shared source file restarts it and ends active fights.
+Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost:5180 and the API listens on port 4100. Saving a file under `server/src` or `shared/src` during development restarts the server and ends active fights.
 
-## Playable changes
+## Playable systems
 
-- Every fight keeps every drop. The bag can temporarily exceed 80 items. The next fight requires at least one free space for each party member. Gear on the market still counts.
-- Heroes keep their chosen keys. Attack timing, input buffering and recovery after a server stall work together. Red warnings stay red and gold warnings stay gold.
-- Floors 1–50 have 151 enemy models. Enemies enter from the far side. Skills grow with level, elemental effects combine, and assassins can hide and ambush.
-- The plaza points the player to the next action. The Still sells draughts. The market trades player goods for Gold. The forge shows the odds of enhancement and the risk of cracking or breaking after +4.
-- Floors 1–17 have their full loot sets and painted icons. All 100 bosses have relics. Existing inventory records retain their identifiers. No saved-item conversion was run.
+- The town, parties, forge, market and Still use the same saved characters and items as before. The bag keeps overflow drops and requires a free space before the next fight. The market uses Gold.
+- All 100 floors have dedicated enemy models and attack sets. The 600 regular items and 100 relics have individual painted pictures. Existing equipment IDs still work.
+- Labyrinth layouts are shared by floor and UTC day. The server determines movement, party gates, room signs, jar finds and eligibility for a stair retry. A player can move manually or follow a selected route.
+- The hero page includes stat allocation, job levels, ten superior jobs, specialization choices, borrowed skills and saved key layouts. Old heroes keep their learned skills and earned points. A binding on eligible gear is derived at equip time. No item conversion is required.
 
-## Remaining work
+## Checks and recovery
 
-1. Continue the floor-specific loot at Banner Field on floor 18. The recovered catalog has 373 unnamed entries. `openPlaces()` in `shared/src/loot/index.js` lists them. The game uses nearby regional items for now. Check the art instructions in `client/art/README.md` for recipes and the in-hand weapon models. Later floors also need painted icons for some named items and relics.
-2. Continue the bestiary at floor 51. `OPEN_FLOORS` in `shared/src/foes.js` lists 49 floors that use some previous enemies. Check existing models before adding a new one. A few later floors already have custom work. See `client/src/three/foes/README.md`.
-3. The separate designs for base and job levels, superior jobs, borrowed skills, skill-changing equipment and labyrinth floors include prototypes. They still need integration, player-facing controls and save compatibility checks. Gold is the only market currency. The isolated payment experiment remains outside the game.
+Run `npm test` for the shared, client and server suites and `npm run build` to build the production client. The labyrinth tests cover movement and room transitions on all floors. The browser checks used separate test accounts and an isolated database. The floor 9 victory used a boosted mage to check the complete route and reward flow. Those tests do not establish balance for every class and party composition.
 
-## Verification and recovery
+The working folder uses the local Git branch `main`. The source before the completion pass is also in `D:\projects\RPG SOL Recovery 20261227\before-completion.zip`. The same folder holds the integration repository, the earlier recovery archive and historical design prototypes. The game runs independently of those files.
 
-`npm test` covers the client, shared rules and server. At recovery 658 tests passed and one shared test marked TODO tracks the incomplete loot catalog. `npm run build` builds the client. Browser checks used a separate database and included the floor 9 boss, rewards, custom hotkeys, the phone floor picker, skills, party, forge, Still and market. The floor 9 check used a boosted test mage and measured functionality only.
-
-The companion folder `D:\projects\RPG SOL Recovery 20261227` holds the pre-update source in `before-resume.zip`, the integration repository in `game`, and original design material in `designs-and-prototypes.zip`. The archive includes historical tools with temporary paths and ports. The current game runs independently of them. The original project had no Git metadata. The integration repository keeps the original state on `recovered-original`, the recovered work on separate branches and the merged version on `resume`.
-
-The private pre-update database snapshot is under `server/.data/backup-2026-12-27-before-resume`. It contains one MongoDB Extended JSON file per collection, including account data. Keep it private. It is a logical export, separate from the embedded database files in `server/.data/mongo`.
+The private exports before each update are in `server/.data/backup-2026-12-27-before-resume` and `server/.data/backup-2026-12-27-before-completion`. Each contains MongoDB Extended JSON files including account data. Keep them private. The live embedded database is in `server/.data/mongo`.

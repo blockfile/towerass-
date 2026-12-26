@@ -134,7 +134,7 @@ for (const e of Object.keys(ELEMENTS)) {
 export const reactionsOf = (element) => byElement[element];
 
 /** Whether a skill reacts at all. Takes a skill from SKILLS or skillAt(). */
-export const reacts = (skill) => !!skill.element && skill.cd > 0;
+export const reacts = (skill) => !!skill.element && (skill.cd > 0 || !!skill.step || !!skill.part);
 /**
  * What a skill meets on an enemy: { combo } or { wrong: effect } or null. `effects` is anything with has(id): the
  * enemy's effects, or a Set of ids. Both the server and the lit-up keys ask here.

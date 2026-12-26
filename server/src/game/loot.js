@@ -1,5 +1,5 @@
 import {
-  BASE_EXP, BASE_GOLD, CLASSES, Rng,
+  SIGNS, JAR, BASE_EXP, BASE_GOLD, CLASSES, Rng,
   difficultyOf, farmingFactor, floorOf, lootOf, relicOf, rollFind, rollItem, rollRarity,
 } from '@ascension/shared';
 
@@ -7,7 +7,7 @@ import {
  * Rewards for one hero (personal loot, section 3.3). A defeat pays half the EXP and Gold of the progress made and
  * nothing else.
  */
-export function rollRewards({ hero, floorId, difficultyId, won, progress, performance, firstClear, seed }) {
+export function rollRewards({ hero, floorId, difficultyId, won, progress, performance, firstClear, seed, finds: signs = [], share = 1 }) {
   const rng = new Rng(seed);
   const floor = floorOf(floorId);
   const difficulty = difficultyOf(difficultyId);
@@ -34,10 +34,15 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
   if (floor.id > 5) add('resin', Math.round(rng.range(1, 2) * (1 + floor.id / 25) * difficulty.reward));
   if (floor.id > 10 && rng.chance(Math.min(1, 0.25 + floor.id / 80) * Math.min(1, difficulty.reward))) add('core', difficulty.reward >= 1.7 ? 2 : 1);
 
+  const purse = signs.includes('purse') ? share : 0;
+  out.gold += Math.round(out.gold * (purse * SIGNS.purse.gold + signs.filter((id) => id === 'jar').length * JAR.gold));
+  add('ember', Math.round(out.materials.ember * purse * SIGNS.purse.ember));
+
   // A relic comes in place of an ordinary find.
   const found = rollFind(rng, difficultyId);
   if (found) drop(found, found === 'relic' ? relicOf(floor.boss) : rng.pick(finds));
 
+  if (signs.includes('crown') && rng.chance(SIGNS.crown.loot * share)) drop('find', rng.pick(finds));
   if (firstClear) {
     out.firstClearBonus = { exp: Math.round(BASE_EXP * worth), gold: Math.round(BASE_GOLD * worth) };
     out.exp += out.firstClearBonus.exp;

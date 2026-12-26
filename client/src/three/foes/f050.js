@@ -124,6 +124,10 @@ export const regentOfNothing = creature((rig) => {
     pose(waist, { wind: [0, 0.15, 0, 0, 0, 0.02], strike: [0, -0.2, 0, 0, 0, 0.08] }), swing(waist, [0, 0, 0.03, 0.03], 1.4), swing(hem, [0, 0.06, 0, 0.03], 1.4, 0.9),
     (a) => {
       const k = smooth(a.death * 1.9 - 0.35);
+      // The shoulders lean into a blow. The train slides along the floor.
+      hem.rotation.x -= body.rotation.x * a.live;
+      hem.rotation.z -= body.rotation.z * a.live;
+      hem.position.y += Math.max(0, -body.position.y) * a.live;
       hem.position.z -= a.go * 0.14 + a.strike * 0.12;
       hem.scale.x = hem.scale.z = 1 + a.draw * 0.16 + a.loose * 0.06 - a.wind * 0.05;
       waist.scale.x = waist.scale.z = 1 + a.draw * 0.12;
@@ -163,7 +167,7 @@ export const regentOfNothing = creature((rig) => {
     pose(gloves[1].j, { rest: [0, -0.2, -0.25], wind: [-0.9, 0.5, 0.2, 0.15, 1.05, -0.35], strike: [1.35, -0.6, 0, -0.65, -0.55, 0.75], rise: [-1, 0, 0.4, -0.3, 1.35, -0.2], slam: [1.45, 0, 0.2, -0.85, -0.65, 0.8], draw: [-0.5, 0, -0.1, 0.3, 1.15, 0.05], loose: [1.2, -0.3, 0, -0.55, -0.45, 0.75], guard: [-0.3, 0, 0.9, -0.5, 0.3, 0.35], hit: [-0.6, 0, -0.4, 0.3, 0.2] }),
     pose(sceptre, { rest: [0.15], death: [1.3] }),
   ];
-}, { size: 1.02, light: 1.35, rough: 0.6, metal: 0.1, height: 3.2, throws: { tint: '#cfd8ff', spark: '#ffe9a8', size: 1.1, trail: 1, mouth: [1.95, 0.7] } });
+}, { size: 1.02, light: 1.35, rough: 0.6, metal: 0.1, height: 3.2, hardFloor: true, throws: { tint: '#cfd8ff', spark: '#ffe9a8', size: 1.1, trail: 1, mouth: [1.95, 0.7] } });
 // >>regentOfNothing
 
 const clamp = (k) => Math.min(1, Math.max(0, k));

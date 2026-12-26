@@ -8,7 +8,7 @@
  * An enemy that sees nobody keeps its `hunt`: the spot it searches now, a target like any hero, so that every attack works
  * on it. The first is where they were last seen, the next ones lie around it, wherever the hero really is.
  */
-import { ARENA_RADIUS, TIRED, UNSEEN, clampToArena, isBehind, yawTo } from '@ascension/shared';
+import { TIRED, UNSEEN, isBehind, yawTo } from '@ascension/shared';
 import { dist } from './measure.js';
 
 /** Longest way to one spot, and the time spent looking about there, in seconds. */
@@ -65,7 +65,9 @@ export const unseen = {
     if (!ambush) return met;
     const back = isBehind(foe, h.x, h.z);
     this.emit('ambush', { id: foe.id, by: h.id, s: skill.id, ...(back && { back: 1 }) });
-    return { ...met, sneak: ambush * (back ? UNSEEN.behind : 1) };
+    const more = (h.mods.night ?? 0) * Math.min(4, Math.max(0, this.now - (h.lastSeen?.at ?? this.now)));
+    if (back && h.mods.nightSoon) this.makeReady(h, ['smokeVeil'], h.mods.nightSoon);
+    return { ...met, sneak: (ambush + more) * (back ? UNSEEN.behind : 1) };
   },
 
   // ---------------------------------------------------------------- the enemies
@@ -79,6 +81,10 @@ export const unseen = {
   },
   /** Whom an enemy can strike at: everyone it sees, or the spot where it searches. Empty only when nobody stands. */
   marks(foe) {
+    if (!foe.boss) {
+      const bait = this.standing().filter((h) => h.decoy?.until > this.now && dist(foe, h.decoy) <= h.bound.space.reach);
+      if (bait.length) return bait.map((h) => h.decoy);
+    }
     const seen = this.seenHeroes();
     if (seen.length) {
       foe.hunt = null;
@@ -98,6 +104,7 @@ export const unseen = {
   },
   /** Whom a blow in the making turns to: it stays with its target, unless that one fell or it only searched until now. */
   heed(foe, target) {
+    if (target.decoy && this.now < target.until) return target;
     if (target.characterId ? !(target.down || target.gone) : !this.seenHeroes().length) return target;
     foe.hunt = null;
     return this.pickTarget(foe) ?? target;
@@ -120,7 +127,7 @@ export const unseen = {
     if (k < 1) return void this.turn(foe, hunt.face + Math.sin(k * Math.PI * 2) * 1.2 * foe.side, 7 * this.agility(foe) * dt);
     const a = this.rng.range(0, Math.PI * 2);
     const d = this.rng.range(...AROUND);
-    [hunt.x, hunt.z] = clampToArena(hunt.home.x + Math.sin(a) * d, hunt.home.z + Math.cos(a) * d, ARENA_RADIUS - 2);
+    [hunt.x, hunt.z] = this.ground.place(hunt.home.x + Math.sin(a) * d, hunt.home.z + Math.cos(a) * d, 2);
     Object.assign(hunt, { looks: 0, leave: now + LEG });
   },
 };

@@ -30,6 +30,7 @@ export class Auras {
     this.ailments = new Ailments(vfx, calm);
     this.fields = new Map();
     this.songs = new Map();
+    this.inside = (x, z) => Math.hypot(x, z) < 12.4;
     this.worn = new Map();
     this.me = null;
   }
@@ -138,7 +139,7 @@ export class Auras {
       const a = o.turn + (i / o.notes.length) * Math.PI * 2;
       n.p.set(u.x + Math.sin(a) * (reach - 0.4), 0.42 + 0.16 * Math.sin(o.turn * 9 + i * 1.7), u.z + Math.cos(a) * (reach - 0.4));
       n.roll = Math.sin(o.turn * 7 + i) * 0.3;
-      n.s.setScalar(Math.hypot(n.p.x, n.p.z) < 12.4 ? 0.3 * fade : 0);
+      n.s.setScalar(this.inside(n.p.x, n.p.z) ? 0.3 * fade : 0);
     });
     // The bard is the one the notes come from.
     o.owed += dt * fade;

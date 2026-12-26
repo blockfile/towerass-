@@ -7,12 +7,24 @@ import { buildArena } from './arena.js';
  * Place it inside a <Stage>. The fight takes place on a flat disc of radius 12 at the origin.
  *   <Arena floorId={1..100} />
  */
-export default function Arena({ floorId }) {
+export default function Arena({ floorId, game }) {
   const arena = useMemo(() => buildArena(floorId), [floorId]);
   useEffect(() => () => arena.dispose(), [arena]);
   // Drifting air and water slow right down for people who ask for less motion.
   const pace = useMemo(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1), []);
-  useFrame(({ clock, camera }) => arena.update(clock.elapsedTime * pace, camera));
+  const sun = useMemo(() => {
+    const light = arena.object.children.find((o) => o.isDirectionalLight && o.castShadow);
+    return light && { light, offset: light.position.clone() };
+  }, [arena]);
+  useFrame(({ clock, camera }) => {
+    if (sun) {
+      const p = game?.path && game.me;
+      sun.light.target.position.set(p?.x ?? 0, 0, p?.z ?? 0);
+      sun.light.target.updateMatrixWorld();
+      sun.light.position.copy(sun.offset).add(sun.light.target.position);
+    }
+    arena.update(clock.elapsedTime * pace, camera);
+  });
   return (
     <>
       <primitive attach="background" object={arena.background} />

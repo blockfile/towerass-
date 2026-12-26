@@ -1,4 +1,5 @@
 import { SIDES, arm, creature, cyl, dodeca, eyes, fourLegs, glance, grade, ico, lit, loft, part, pose, shade, slab, swing, taper, torus, tube } from './kit.js';
+import { sculpture } from './stage.js';
 
 const OAK = '#9a5f36';
 const DARK = '#4d2f35';
@@ -88,3 +89,26 @@ export const eighthChair = creature((rig) => {
     glance(back, { wide: 0.12, speed: 0.5 }),
   ];
 }, { light: 1.35, rough: 0.6, size: 1.08, height: 3.7, throws: { tint: '#9a7ad8', spark: '#cfe9ff', size: 1.1, trail: 2, mouth: [2.4, 0.6] } });
+
+/** The deciding vote hides in the box, while a whisper travels between ears. */
+export const ballotBox = sculpture({ gait: 'crawl', size: 0.98, glow: 'sun', legs: 'oak' }, (p) => {
+  p.box('bark', 0, 13, 0, 96, 73, 82);
+  p.box('rust', 0, 15, 44, 77, 52, 8);
+  p.eyes(21, 26, 50, 11, 'angry');
+  p.hinge(0, 49, -39, 'lid', () => {
+    p.box('gold', 0, 0, 39, 110, 13, 92);
+    p.box('pitch', 0, 7, 39, 53, 3, 13);
+    p.box('ivory', 6, 27, 36, 41, 42, 6, -8, 0, 11);
+  });
+});
+
+export const gossip = sculpture({ gait: 'drift', size: 1.02, glow: 'pink', fall: 'back' }, (p) => {
+  p.oval('blue', 0, 0, 0, 29, 39, 32);
+  p.eyes(0, 14, 30, 12);
+  p.pair((s) => {
+    p.hinge(s * 16, 3, 0, p.flap(s), () => {
+      p.oval('blush', s * 27, 14, 0, 23, 46, 17, 0, 0, s * -34);
+      p.oval('coral', s * 30, 19, 11, 13, 29, 9, 0, 0, s * -34);
+    });
+  });
+});

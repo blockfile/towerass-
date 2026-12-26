@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CLASSES, FINE_FLOOR, SLOTS, STATS, difficultyOf, floorOf, lootOf, powerWords, relicOf } from '@ascension/shared';
+import { BOUND, CLASSES, FINE_FLOOR, SLOTS, STATS, difficultyOf, floorOf, lootOf, powerWords, relicOf } from '@ascension/shared';
 import { DropTable, findWords } from './DropChances.jsx';
 import { ItemIcon } from './icons.jsx';
 import { Button, Dialog } from './ui.jsx';
@@ -29,6 +29,7 @@ export default function FloorLoot({ floorId, difficultyId, classId }) {
               <div className="min-w-0 leading-snug">
                 <p className="text-lg leading-tight font-bold">{p.name}</p>
                 <p className="text-sm text-bone-dim">{p === relic ? `Relic, ${SLOTS[p.slot].name.toLowerCase()}. ${powerWords(p.power)}` : `${SLOTS[p.slot].name}, strong in ${statWord(p.lean)}`}</p>
+                {p.bound && <p className="text-sm text-gold">Mythical or Legendary · {BOUND[p.bound].name}</p>}
               </div>
             </li>
           ))}

@@ -1,3 +1,4 @@
+import { roomMask, roomShader } from '../three/roomMask.js';
 /** Attack warnings painted on the arena floor. One quad per warning; the shader draws the shape from its distance field. */
 import * as THREE from 'three';
 import { ARENA_RADIUS } from '@ascension/shared';
@@ -17,6 +18,7 @@ const vertexShader = /* glsl */ `
     gl_Position = projectionMatrix * viewMatrix * world;
   }`;
 const fragmentShader = /* glsl */ `
+  ${roomShader}
   uniform int kind; uniform vec4 q; uniform vec3 spots[3];
   uniform vec3 color; uniform float lit, shut, alpha, gold, aiming, time, depth;
   varying vec2 p; varying vec2 w;
@@ -44,7 +46,7 @@ const fragmentShader = /* glsl */ `
   void main() {
     float d = field();
     float px = fwidth(d);
-    float edgeOfArena = 1.0 - smoothstep(${(ARENA_RADIUS + 0.15).toFixed(2)}, ${(ARENA_RADIUS + 0.35).toFixed(2)}, length(w));
+    float edgeOfArena = 1.0 - smoothstep(0.15, 0.35, edgeDistance(w));
     float inside = 1.0 - smoothstep(-px, px, d);
     float line = 1.0 - smoothstep(0.045 + 0.04 * lit, 0.045 + 0.04 * lit + px * 1.5, abs(d + 0.05 + 0.04 * lit));
     float glow = exp(d * 2.6) * inside;
@@ -61,7 +63,7 @@ const fragmentShader = /* glsl */ `
 export class Mark {
   /** shape: see inShape in shared; also { k: 'ring', x, z, r, w }. */
   constructor(shape, color, { gold = false, order = 2 } = {}) {
-    this.uniforms = {
+    this.uniforms = { ...roomMask,
       kind: { value: 0 }, q: { value: new THREE.Vector4() }, spots: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
       size: { value: new THREE.Vector2(1, 1) }, shift: { value: new THREE.Vector2() }, color: { value: color.clone() },
       lit: { value: 0 }, shut: { value: 0 }, alpha: { value: 0 }, gold: { value: gold ? 1 : 0 }, aiming: { value: 0 }, time: { value: 0 }, depth: { value: 1 },
@@ -83,7 +85,7 @@ export class Mark {
       u.size.value.set(w, h);
       u.shift.value.set(sx, sz);
     };
-    const whole = 2 * (ARENA_RADIUS + 0.4 + Math.hypot(s.x, s.z));
+    const whole = 2 * (ARENA_RADIUS + 0.4 + Math.hypot(s.x - u.endpoints.value.x, s.z - u.endpoints.value.y) + Math.hypot(u.endpoints.value.z - u.endpoints.value.x, u.endpoints.value.w - u.endpoints.value.y));
     if (s.k === 'circle') {
       u.q.value.set(s.r, 0, 0, 0);
       u.depth.value = s.r;

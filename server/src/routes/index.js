@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { CLASS_IDS, DIFFICULTY_IDS, FLAWS, POTION_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
+import { ATTRS, ATTR_MAX, SUPERIOR, CLASS_IDS, DIFFICULTY_IDS, FLAWS, POTION_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
 import { apiLimit, authLimit, body, hasCharacter, idParam, objectId, signedIn } from '../middleware/index.js';
 import { GameError } from '../lib/errors.js';
 import { Account } from '../models/index.js';
@@ -8,7 +8,7 @@ import { SESSION_COOKIE, addEmail, login, readSession, register, sessionCookie, 
 import { createCharacter, meView, selectCharacter } from '../services/characters.js';
 import { getFight } from '../services/fights.js';
 import { buyDraught, dispose, enhance, equip, unequip } from '../services/inventory.js';
-import { learn, reset, setSlots, suggest } from '../services/skills.js';
+import { learn, reset, setSlots, suggest, train, resetStats, changeJob, saveKeys } from '../services/skills.js';
 import { marketRoutes } from './market.js';
 import { forgetWallet, walletRoutes } from './wallet.js';
 
@@ -95,12 +95,19 @@ export function apiRoutes(live) {
   change('/inventory/enhance', itemRef.extend({ from: z.number().int().min(0).max(15), flaw: z.enum(FLAWS).nullish() }), enhance);
   change('/still/buy', z.object({ id: z.enum(POTION_IDS, 'The Still does not make that.'), quantity: z.number().int().min(1).max(20).default(1) }), buyDraught);
   r.use('/market', marketRoutes({ live, change: changing }));
-  change('/skills/learn', z.object({ skillId, from: z.number().int().min(0).max(99) }), learn);
+  const job = z.enum(Object.keys(SUPERIOR));
+  const attrs = z.object(Object.fromEntries(ATTRS.map((k) => [k, z.number().int().min(1).max(ATTR_MAX)]))).strict();
+  const price = z.number().int().min(0);
+  change('/jobs/change', z.object({ job, from: job.nullable(), price }), changeJob);
+  change('/stats/train', z.object({ attrs, from: attrs }), train);
+  change('/stats/reset', z.object({ price, from: attrs }), resetStats);
+  change('/skills/keys', z.object({ index: z.number().int().min(0).max(2), name: z.string().trim().min(1).max(24) }), saveKeys);
+  change('/skills/learn', z.object({ skillId, manual: z.boolean().optional(), from: z.number().int().min(0).max(99) }), learn);
   change('/skills/slots', z.object({ slots: z.array(skillId.nullable()).max(SKILL_SLOTS, `There are ${SKILL_SLOTS} slots.`) }), setSlots);
   change('/skills/suggest', z.object({ path: z.string().max(40) }), suggest);
   change('/skills/reset', z.object({ price: z.number().int().min(0) }), reset);
 
-  r.post('/fights', body(z.object({ floorId: z.number().int().min(1).max(TOP_FLOOR), difficultyId: z.enum(DIFFICULTY_IDS) })), async (req, res) => {
+  r.post('/fights', body(z.object({ stair: z.string().regex(/^[a-f0-9]{24}$/).optional(), floorId: z.number().int().min(1).max(TOP_FLOOR), difficultyId: z.enum(DIFFICULTY_IDS) })), async (req, res) => {
     res.status(201).json({ fight: { id: await live.startSolo(req.characterId, req.input) } });
   });
   r.get('/fights/:id', idParam, async (req, res) => res.json(await getFight(req.characterId, req.params.id)));

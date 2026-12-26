@@ -28,6 +28,8 @@
  * `clip` and `fx` are read only by the client.
  */
 import { reactionsOf, reacts } from './effects.js';
+import { SUPERIOR_ROWS } from './superior.js';
+import { WAY_ROWS, LOANS, LOAN_PRICE, lent } from './weave.js';
 import { UNSEEN } from './unseen.js';
 
 export const STATUSES = {
@@ -54,6 +56,11 @@ export const STATUSES = {
   focus: { name: 'Focus', bad: false, desc: 'Deals 30% more damage after a perfect dodge or parry.' },
   might: { name: 'Might', bad: false, desc: 'Deals more damage.' },
   keen: { name: 'Keen', bad: false, desc: 'Lands critical hits more often.' },
+  heat: { name: 'White heat', bad: false, desc: 'Each coal increases damage.' },
+  overheat: { name: 'Five coals', bad: false, desc: 'Your next fire skill costs 8% HP. A perfect answer removes a coal.' },
+  verve: { name: 'Medley', bad: false, desc: 'Deals more damage.' },
+  sway: { name: 'Standing firm', bad: false, desc: 'Blows fill the Break bar faster.' },
+  echo: { name: 'Second shadow', bad: false, desc: 'A shadow repeats your skills.' },
   swift: { name: 'Swift', bad: false, desc: 'Moves and acts faster.' },
   tempo: { name: 'Tempo', bad: false, desc: 'Skills are ready again sooner.' },
   flow: { name: 'Flow', bad: false, desc: 'Mana comes back faster.' },
@@ -237,8 +244,18 @@ const list = [
 
 const BASE = { mana: 0, cd: 0, gain: 0, poise: 0, hits: 1, every: 0, to: [], aid: [] };
 /** Every skill at level 1. In a fight, use skillAt(id, level). */
-export const SKILLS = Object.fromEntries(list.map((s) => [s.id, { ...BASE, ...s, max: s.kind === 'passive' ? PASSIVE_MAX : SKILL_MAX }]));
+export const SKILLS = Object.fromEntries([...list, ...SUPERIOR_ROWS, ...WAY_ROWS].map((s) => [s.id, { ...BASE, ...s, max: s.kind === 'passive' ? PASSIVE_MAX : SKILL_MAX }]));
 
+for (const [id, change] of Object.entries(LOANS)) {
+  const { five, ten, ...row } = SKILLS[id];
+  const mine = structuredClone(row);
+  if (change) change(mine);
+  SKILLS[lent(id)] = { ...mine, id: lent(id), lent: id, max: LOAN_PRICE };
+}
+for (const s of SUPERIOR_ROWS) if (s.kind === 'chain') {
+  const [a, b] = s.steps.map((id) => SKILLS[id].name);
+  SKILLS[s.id].text = 'After ' + SKILLS[s.of].name + ', press the same key twice to cast ' + a + ' and ' + b + ' for free.';
+}
 const tidy = (n) => Math.round(n * 1e4) / 1e4;
 const cache = new Map();
 /** A skill as it is at `level`: plain numbers, nothing left to work out. Do not change the result. */
@@ -276,6 +293,20 @@ export function skillAt(id, level = 1) {
     for (const part of [a.heal, a.shield]) for (const k of ['power', 'hpPct']) if (part?.[k]) part[k] *= grow;
     a.grant?.forEach(status);
   }
+  if (s.ends) {
+    const e = s.ends = { ...BASE, id, part: true, level: n, wind: 0, dur: 0, ...s.ends, to: s.ends.to ?? [], aid: [] };
+    e.power *= grow;
+    e.r *= wider(1);
+    e.to.forEach(status);
+  }
+  for (const k of ['again', 'jar', 'dare']) if (s[k]) {
+    const e = s[k] = { ...BASE, wind: 0, dur: 0, ...s[k], id, part: true, level: n, to: (s[k].to ?? []), aid: [] };
+    e.power *= grow; if (e.r) e.r *= wider(0.5); if (e.w) e.w *= wider(0.5); e.to.forEach(status);
+  }
+  if (s.stands) { const e = s.stands.answer = { ...BASE, wind: 0, dur: 0, id, part: true, level: n, ...s.stands.answer, to: [], aid: [] }; e.power *= grow; e.r *= wider(0.5); }
+  for (const k of ['paid', 'thread', 'hand']) if (s[k]?.up) s[k].value += s[k].up * more;
+  if (s.trail) s.trail.slow += s.trail.up * more;
+  if (s.home) s.home.power *= grow;
   if (n >= 5) five?.[1](s);
   if (n >= 10) ten?.[1](s);
   if (s.kind === 'aid' && !reaches) {
@@ -309,9 +340,9 @@ const valueOf = (s, path, pct) => {
  * What a skill does at `level`, in pieces: strings, and { now, next } for every number that depends on the level.
  * `next` is left out where the next level changes nothing.
  */
-export function skillText(id, level = 1) {
-  const now = skillAt(id, level);
-  const next = level < now.max ? skillAt(id, level + 1) : null;
+export function skillText(id, level = 1, lookup = skillAt) {
+  const now = lookup(id, level);
+  const next = level < now.max ? lookup(id, level + 1) : null;
   return SKILLS[id].text.split(/(\{[^}]+\})/).filter(Boolean).map((piece) => {
     const m = piece.match(/^\{([\w.]+)(%?)\}$/);
     if (!m) return piece;

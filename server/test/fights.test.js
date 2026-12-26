@@ -33,6 +33,25 @@ const fill = (p, n) => Item.insertMany(Array.from({ length: n }, () => ({ ...rin
 const bagSize = (p) => Item.countDocuments({ characterId: p.id, equipped: false });
 
 describe('settlement', () => {
+  it('admits the same party to the stair only after a recent defeat there, until victory', async () => {
+    const [a, b] = await Promise.all([s.player(), s.player()]);
+    const retry = (stair, ids = [b.id, a.id]) => startFight({ stair, characterIds: ids, leaderId: ids[0], floorId: 1, difficultyId: 'normal' });
+    const early = await begin(a, b);
+    await settleFight(early, outcome(false, a, b), pay);
+    await expect(retry(early)).rejects.toMatchObject({ code: 'stair_closed' });
+    const stair = await begin(a, b);
+    const loss = outcome(false, a, b);
+    for (const h of loss.heroes) h.reachedBoss = true;
+    await settleFight(stair, loss, pay);
+    await expect(retry(stair, [a.id])).rejects.toMatchObject({ code: 'stair_closed' });
+    await Fight.updateOne({ _id: stair }, { $set: { endedAt: new Date(Date.now() - 31 * 60000) } });
+    await expect(retry(stair)).rejects.toMatchObject({ code: 'stair_closed' });
+    await Fight.updateOne({ _id: stair }, { $set: { endedAt: new Date() } });
+    const revived = await retry(stair);
+    expect(revived.from).toBe('stair');
+    await settleFight(revived.id, outcome(true, b, a), pay);
+    await expect(retry(stair)).rejects.toMatchObject({ code: 'stair_closed' });
+  });
   it('pays once however often and however simultaneously it is asked', async () => {
     const [a, b] = await Promise.all([s.player(), s.player()]);
     const id = await begin(a, b);
@@ -168,15 +187,27 @@ describe('settlement', () => {
       const { id } = await startFight({ characterIds: [p.id], leaderId: p.id, floorId, difficultyId: 'normal' });
       return (await settleFight(id, outcome(won, p), pay))[p.id];
     };
-    const p = await s.player({ exp: 100 });
+    const p = await s.player({ exp: 100, jobLevel: 1, jobExp: 25 });
     expect(await play(p, 1)).toMatchObject({ after: { level: 2 }, newPoints: 1, opened: ['whirlwind'] });
     expect(await play(p, 1)).toMatchObject({ after: { level: 2 }, newPoints: 0, opened: [] });
-    // The guardian of floor 5 teaches a point, once, and only a winner.
+    // The guardian of floor 5 teaches two points, once, and only a winner.
     const q = await s.player({ level: 9, progress: { 1: 1, 2: 1, 3: 1, 4: 1 }, skills: { strike: 7, shieldBash: 1, whirlwind: 2 } });
     expect(await play(q, 5, false)).toMatchObject({ newPoints: 0, opened: [] });
-    expect(await play(q, 5)).toMatchObject({ after: { level: 9 }, newPoints: 1, opened: ['ironResolve', 'rend'] });
+    expect(await play(q, 5)).toMatchObject({ after: { level: 9 }, newPoints: 2, opened: ['ironResolve', 'rend'] });
     expect(await play(q, 5)).toMatchObject({ newPoints: 0, opened: [] });
-    expect((await q.me()).character.points).toBe(1);
+    expect((await q.me()).character.points).toBe(2);
+  });
+
+  it('awards job EXP on a master floor with Crown and counts it only once on retry', async () => {
+    const p = await s.player({ level: 8, jobLevel: 8, jobExp: 0, progress: { 1: 1, 2: 1 } });
+    const { id } = await startFight({ characterIds: [p.id], leaderId: p.id, floorId: 3, difficultyId: 'normal' });
+    const win = outcome(true, p);
+    Object.assign(win.heroes[0], { finds: ['crown'], share: 0.5 });
+    const one = (await settleFight(id, win, pay))[p.id];
+    expect(one).toMatchObject({ exp: 50, jobExp: 90, master: true, crownJobExp: 15, oldJobLevel: 8 });
+    expect((await settleFight(id, win, pay))[p.id]).toEqual(one);
+    expect(await hero(p.id)).toMatchObject({ jobExp: 90 });
+    expect(await RewardGrant.findOne({ fightId: id })).toMatchObject({ jobExp: 90 });
   });
 
   it('claims nobody when one of the party is busy', async () => {

@@ -14,7 +14,7 @@ function partsOf(c) {
   const element = {};
   const effect = {};
   const known = (id) => c.skills[id] > 0;
-  for (const id of classSkills(c.classId).sort((a, b) => known(b) - known(a))) {
+  for (const id of [...new Set([...classSkills(c.classId), ...Object.keys(c.skills)])].sort((a, b) => known(b) - known(a))) {
     const s = skillAt(id, c.skills[id] || 1);
     if (reacts(s)) (element[s.element] ??= []).push(id);
     if (s.kind !== 'passive') for (const e of new Set(s.to.map((t) => t.id))) (effect[e] ??= []).push(id);

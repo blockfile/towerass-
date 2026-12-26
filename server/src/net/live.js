@@ -104,7 +104,7 @@ export function createLive({ Fight, roll, rooms: roomSettings, town: townSetting
 
   return {
     attach: gateway.attach,
-    startSolo: (characterId, { floorId, difficultyId }) => launch({ characterIds: [String(characterId)], leaderId: String(characterId), floorId, difficultyId }),
+    startSolo: (characterId, { floorId, difficultyId, stair }) => launch({ stair, characterIds: [String(characterId)], leaderId: String(characterId), floorId, difficultyId }),
     /** Gear or level changed: update what the party and the town see. */
     heroChanged(characterId) {
       parties.refresh(String(characterId));

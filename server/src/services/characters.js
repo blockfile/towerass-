@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { CHARACTER_LIMIT, CLASSES, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, rollItem } from '@ascension/shared';
+import { CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, rollItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { Account, Character, Fight, Item, Sale, WalletLink } from '../models/index.js';
@@ -29,9 +29,27 @@ function skillView(s = {}) {
  * What decides a hero's skills, as shared/build.js wants it. A hero from before skills had levels starts like a new one, with
  * every point unspent. A skill the game no longer has is left out, which gives its points back.
  */
-export function buildOf({ classId, level, progress, skills, slots }) {
-  const known = Object.entries(skills ?? newSkills(classId)).filter(([id]) => placeOfSkill(id)?.classId === classId);
-  return { classId, level, progress: progress ?? {}, skills: Object.fromEntries(known), slots: (slots ?? newSlots(classId)).filter((id) => id === null || placeOfSkill(id)?.classId === classId) };
+export function buildOf(c) {
+  const { classId, level, progress = {}, skills, slots } = c;
+  const job = SUPERIOR[c.job]?.classId === classId ? c.job : null;
+  const jobLevel = c.jobLevel ?? oldJobLevel(level);
+  const jobExp = c.jobExp ?? oldJobExp(level);
+  const known = Object.entries(skills ?? newSkills(classId)).filter(([id]) => {
+    const at = placeOfSkill(id);
+    if (at?.lent) return placeOfSkill(SKILLS[id].lent).classId !== classId;
+    return at?.classId === classId && (!at.job || at.job === job);
+  });
+  const learned = Object.fromEntries(known);
+  if (job) learned[SUPERIOR[job].craft] ??= 1;
+  return {
+    classId, level, progress, jobLevel, jobExp, job,
+    attrs: c.attrs ?? startingAttrs(),
+    // Keep earned points while the new job budget catches up. Record this before advancing base level.
+    legacyPoints: c.legacyPoints ?? (c.jobLevel == null ? skillPoints({ level, progress }) : 0),
+    skills: learned, slots: cleanKeys(classId, learned, slots ?? newSlots(classId)),
+    freeStats: !!c.freeStats, freeSkills: !!c.freeSkills,
+    keySets: (c.keySets ?? []).map((set) => set && { ...set, slots: cleanKeys(classId, learned, set.slots) }),
+  };
 }
 
 export async function characterView(character) {
@@ -49,7 +67,8 @@ export async function characterView(character) {
     materials: { ember: character.materials.ember, resin: character.materials.resin, core: character.materials.core },
     potions: { health: character.potions.health, mana: character.potions.mana },
     progress: character.progress, runs: character.runs, wins: character.wins, skill: skillView(character.skill),
-    skills: build.skills, slots: build.slots, points: pointsLeft(build), role: roleOf(build.classId, build.skills),
+    ...build, points: pointsLeft(build), role: roleOf(build.classId, build.skills, build.job),
+    statPoints: statPointsLeft(build), jobExpToNext: Number.isFinite(jobExpToNext(build.jobLevel)) ? jobExpToNext(build.jobLevel) : null,
     stats, power: powerOf(stats), items: items.map(itemView), unseenSales,
   };
 }
@@ -66,7 +85,7 @@ export async function meView(account) {
     email: account.email ?? null,
     hasPassword: !!account.passwordHash,
     wallets: wallets.map(({ kind, address, name }) => ({ kind, address, name })),
-    characters: characters.map((c) => ({ id: String(c._id), name: c.name, classId: c.classId, level: c.level, progress: c.progress })),
+    characters: characters.map((c) => ({ id: String(c._id), name: c.name, classId: c.classId, level: c.level, job: c.job ?? null, jobLevel: c.jobLevel ?? oldJobLevel(c.level), progress: c.progress })),
     character: current && (await characterView(current)),
     fight: fight ? { id: String(fight._id), floorId: fight.floorId } : null,
   };

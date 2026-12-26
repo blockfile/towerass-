@@ -49,6 +49,7 @@ function Guide({ open, onClose, onStart, onCombos, floorId, label }) {
       className="sm:w-[38rem] sm:max-w-[38rem]"
       actions={onStart ? <><Button onClick={onClose}>Not yet</Button><Button variant="primary" onClick={onStart}>{label}</Button></> : <Button onClick={onClose}>Close</Button>}
     >
+      <p className="mb-4"><strong>Find the stair.</strong> Move through the passages or tap a route to walk there. Clear each room to open its gate. Coins and crowns pay on victory. Hearts and swords help until the boss falls. Walk up to glowing jars for extra gold.</p>
       <ul className="grid gap-4">
         <li className="flex items-center gap-4">
           <Warning className="size-16" />
