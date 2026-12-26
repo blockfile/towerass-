@@ -2,8 +2,11 @@
  * Keyboard, mouse and touch, turned into held state and presses.
  *   move   [x, z] of length 0..1 in screen directions     attack, revive: held
  *   aim    { x, y } in canvas pixels, or null to aim at the nearest enemy
- *   press(what, timeStamp) is called for dodge, parry, skill1..6, health, mana
+ *   order  which key each skill of the fight lies on, see keyOrder in keys.js
+ *   press(what, timeStamp) is called for dodge, parry, skill1..6 as the fight counts them, health, mana
  */
+import { keyOrder } from './keys.js';
+
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'dodge', ShiftLeft: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack', KeyE: 'revive',
@@ -19,6 +22,7 @@ export class Input {
     this.stick = [0, 0];
     this.aim = null;
     this.touch = false;
+    this.order = keyOrder([]);
     this.off = new AbortController();
     const o = { signal: this.off.signal };
     window.addEventListener('keydown', (e) => this.key(e, true), o);
@@ -58,7 +62,7 @@ export class Input {
     if (e.target.closest?.('button, a') && (e.code === 'Space' || e.code === 'Enter')) e.target.blur();
     e.preventDefault();
     if (HELD.has(what)) return void (down ? this.held.add(what) : this.held.delete(what));
-    if (down && !e.repeat) this.press(what, e.timeStamp);
+    if (down && !e.repeat) this.press(what.startsWith('skill') ? `skill${this.order.indexOf(what.slice(5) - 1) + 1}` : what, e.timeStamp);
   }
   /** From the on-screen controls. */
   hold(what, value) {

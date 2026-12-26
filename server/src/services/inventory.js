@@ -37,7 +37,7 @@ export const equip = (characterId, { itemId }) => withTransaction(async (session
 
 export const unequip = (characterId, { itemId }) => withTransaction(async (session) => {
   await lockCharacter(characterId, session);
-  if ((await bagCount(characterId, session)) >= INVENTORY_LIMIT) throw illegal('bag_full', 'Your bag is full.');
+  if ((await bagCount(characterId, session)) >= INVENTORY_LIMIT) throw illegal('bag_full', 'Your bag is full. Sell or salvage something first.');
   const r = await Item.updateOne({ _id: itemId, characterId, equipped: true }, { equipped: false }, { session });
   if (!r.matchedCount) throw missingItem();
 });
@@ -89,7 +89,7 @@ export const buy = (characterId, { sku, quantity }) => withTransaction(async (se
   const n = entry.kind === 'gear' ? 1 : quantity;
   pay(c, { gold: entry.price * n });
   if (entry.kind === 'gear') {
-    if ((await bagCount(characterId, session)) >= INVENTORY_LIMIT) throw illegal('bag_full', 'Your bag is full.');
+    if ((await bagCount(characterId, session)) >= INVENTORY_LIMIT) throw illegal('bag_full', 'Your bag is full. Sell or salvage something first.');
     await Item.create([{ ...rollItem(secureRng(), entry), characterId, source: { kind: 'shop' } }], { session });
   } else c[entry.kind === 'potion' ? 'potions' : 'materials'][entry.id] += n;
   await c.save({ session });

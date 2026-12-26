@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import {
-  DIFFICULTY_IDS, INVENTORY_LIMIT, ITEM_TEMPLATES, POTIONS_PER_RUN, classSkills, gainExp, heroStats, isUnlocked, learnBlock, powerOf, roleOf, salvageYield, skillPoints,
+  DIFFICULTY_IDS, INVENTORY_LIMIT, ITEM_TEMPLATES, POTIONS_PER_RUN, classSkills, gainExp, heroStats, isUnlocked, learnBlock, powerOf, roleOf, skillPoints,
 } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { log } from '../lib/logger.js';
@@ -22,12 +22,13 @@ const equipped = (characterId, session = null) => Item.find({ characterId, equip
 
 /** A hero as other party members see them, plus `progress` for unlock checks. */
 export async function heroSummary(characterId) {
-  const [c, items] = await Promise.all([Character.findById(characterId).lean(), equipped(characterId)]);
+  const [c, items, held] = await Promise.all([Character.findById(characterId).lean(), equipped(characterId), bagCount(characterId, null)]);
   if (!c) throw new GameError(404, 'no_character', 'That hero does not exist.');
   const build = buildOf(c);
   return {
     characterId: String(c._id), name: c.name, classId: c.classId, level: c.level, role: roleOf(c.classId, build.skills),
     power: powerOf(heroStats({ ...build, items })), look: lookOf(items), progress: build.progress,
+    bagFull: held >= INVENTORY_LIMIT,
   };
 }
 
@@ -48,6 +49,10 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
         throw new GameError(409, 'in_fight', characterIds.length > 1 ? `${other.name} is already in a fight.` : 'You are already in a fight.', { characterId: String(id), fightId: String(other.fightId) });
       }
       if (String(id) === String(leaderId) && !isUnlocked(c.progress ?? {}, floorId, difficultyId)) throw new GameError(403, 'locked', 'You have not unlocked that yet.');
+      // What a fight drops always goes into the bag, past its limit too. So nobody goes into one without any room.
+      if ((await bagCount(id, session)) >= INVENTORY_LIMIT) {
+        throw new GameError(409, 'bag_full', String(id) === String(leaderId) ? 'Your bag is full. Make room before the next fight.' : `The bag of ${c.name} is full. They have to make room before the fight can start.`, { characterId: String(id) });
+      }
       const potions = Object.fromEntries(POTION_KINDS.map((k) => [k, Math.min(POTIONS_PER_RUN, c.potions[k])]));
       for (const k of POTION_KINDS) c.potions[k] -= potions[k];
       await c.save({ session });
@@ -63,7 +68,7 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
 }
 
 const emptyResult = (fight, extra) => ({
-  won: false, floorId: fight.floorId, difficultyId: fight.difficultyId, exp: 0, gold: 0, materials: {}, items: [], salvaged: {}, ...extra,
+  won: false, floorId: fight.floorId, difficultyId: fight.difficultyId, exp: 0, gold: 0, materials: {}, items: [], ...extra,
 });
 
 /**
@@ -126,18 +131,8 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
   recordSkill(c, hero.skill);
   const build = buildOf(c);
 
-  // Drops that do not fit in the bag are salvaged instead of lost.
-  const room = Math.max(0, INVENTORY_LIMIT - (await bagCount(c._id, session)));
-  const kept = reward.items.slice(0, room);
-  const salvaged = {};
-  for (const item of reward.items.slice(room)) {
-    for (const [k, n] of Object.entries(salvageYield(item))) {
-      c.materials[k] += n;
-      salvaged[k] = (salvaged[k] ?? 0) + n;
-    }
-  }
-  const items = kept.length
-    ? await Item.insertMany(kept.map((i) => ({ ...i, characterId: c._id, source: { kind: 'drop', floorId, difficultyId, fightId: fight._id } })), { session })
+  const items = reward.items.length
+    ? await Item.insertMany(reward.items.map((i) => ({ ...i, characterId: c._id, source: { kind: 'drop', floorId, difficultyId, fightId: fight._id } })), { session })
     : [];
   await RewardGrant.create([{
     fightId: fight._id, characterId: c._id, floorId, difficultyId, outcome: won ? 'won' : 'lost',
@@ -152,7 +147,6 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
     gold: reward.gold,
     materials: reward.materials,
     items: items.map(itemView),
-    salvaged,
     firstClear,
     firstClearBonus: reward.firstClearBonus ?? null,
     /** False when the floor was cleared in a party before this hero had unlocked it. */

@@ -88,7 +88,7 @@ export function apiRoutes(live) {
   change('/inventory/enhance', itemRef.extend({ from: z.number().int().min(0).max(15) }), enhance);
   change('/shop/buy', z.object({ sku: z.string().max(60), quantity: z.number().int().min(1).max(20).default(1) }), buy);
   change('/skills/learn', z.object({ skillId, from: z.number().int().min(0).max(99) }), learn);
-  change('/skills/slots', z.object({ slots: z.array(skillId).max(SKILL_SLOTS, `There are ${SKILL_SLOTS} slots.`) }), setSlots);
+  change('/skills/slots', z.object({ slots: z.array(skillId.nullable()).max(SKILL_SLOTS, `There are ${SKILL_SLOTS} slots.`) }), setSlots);
   change('/skills/suggest', z.object({ path: z.string().max(40) }), suggest);
   change('/skills/reset', z.object({ price: z.number().int().min(0) }), reset);
 

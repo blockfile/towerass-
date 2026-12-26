@@ -195,7 +195,7 @@ export const enemies = {
     if (!targets.length) return void this.rest(foe);
     const main = targets.includes(foe.target) || foe.target?.statuses.has('taunt') ? foe.target : rng.pick(targets);
     const t0 = this.now;
-    const flash = t0 + Math.max(0.12, rng.range(...step.hold));
+    const flash = t0 + Math.max(0.12 + this.late, rng.range(...step.hold));
     const hit = flash + foe.lead;
     foe.plan.clear = Math.max(foe.plan.clear, hit + 0.08);
 

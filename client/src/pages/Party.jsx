@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { CLASSES, DIFFICULTIES, FLOORS, TOP_FLOOR, difficultyOf, floorOf, highestCleared, isUnlocked, recommendedParty, recommendedPower } from '@ascension/shared';
+import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import BossCard, { PartySize } from '../components/BossCard.jsx';
 import { floorOptions } from '../components/FloorPicker.jsx';
 import { useGuide } from '../components/HowToFight.jsx';
@@ -186,7 +187,7 @@ const rolesOf = (members) => {
   return Object.entries(n).map(([role, k]) => (k > 1 ? `${k} ${role}` : role)).join(', ');
 };
 
-const standing = (m, leaderId) => (!m.online ? ['Disconnected', 'text-blood'] : m.characterId === leaderId ? ['Leader', 'text-ember'] : m.ready ? ['Ready', 'text-verdigris'] : ['Not ready', 'text-dusk-300']);
+const standing = (m, leaderId) => (!m.online ? ['Disconnected', 'text-blood'] : m.bagFull ? ['Bag is full', 'text-blood'] : m.characterId === leaderId ? ['Leader', 'text-ember'] : m.ready ? ['Ready', 'text-verdigris'] : ['Not ready', 'text-dusk-300']);
 
 function Member({ m, party, heroId }) {
   const [words, tone] = standing(m, party.leaderId);
@@ -251,14 +252,15 @@ function InParty({ me, party, online }) {
         {leading && <Check checked={party.open} onChange={(e) => send('party.set', { open: e.target.checked })}>Let anyone join from the open list</Check>}
         <div className="grid gap-3">
           <UnspentPoints c={c} />
+          <BagRoom c={c} />
           {leading ? (
             <>
-              <Button variant="primary" size="lg" disabled={!online || party.fighting || waiting.length > 0} onClick={() => guide.before(() => send('party.start'))}>Start the fight</Button>
+              <Button variant="primary" size="lg" disabled={!online || party.fighting || waiting.length > 0 || isFull(c)} onClick={() => guide.before(() => send('party.start'))}>Start the fight</Button>
               {party.fighting && <p role="status" className="text-sm text-bone-dim">Your party is still in a fight.</p>}
               {!party.fighting && waiting.length > 0 && <p role="status" className="text-sm text-bone-dim">Waiting for {waiting.map((m) => m.name).join(', ')} to be ready.</p>}
             </>
           ) : (
-            <Button variant={mine?.ready ? 'quiet' : 'primary'} size="lg" disabled={!online} aria-pressed={!!mine?.ready} onClick={() => (mine?.ready ? send('party.ready', { ready: false }) : guide.before(() => send('party.ready', { ready: true }), 'Ready'))}>
+            <Button variant={mine?.ready ? 'quiet' : 'primary'} size="lg" disabled={!online || (isFull(c) && !mine?.ready)} aria-pressed={!!mine?.ready} onClick={() => (mine?.ready ? send('party.ready', { ready: false }) : guide.before(() => send('party.ready', { ready: true }), 'Ready'))}>
               {mine?.ready ? <><Glyph id="check" className="size-5 text-verdigris" />You are ready</> : 'Ready'}
             </Button>
           )}

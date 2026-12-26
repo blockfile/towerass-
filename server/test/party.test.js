@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Fight, RewardGrant } from '../src/models/index.js';
+import { INVENTORY_LIMIT, Rng, rollItem } from '@ascension/shared';
+import { Fight, Item, RewardGrant } from '../src/models/index.js';
 import { createParties } from '../src/net/parties.js';
 import { LateFight } from './support/fakeFight.js';
 import { cast, database, hero, pause, saved, serve, until } from './support/harness.js';
@@ -100,6 +101,21 @@ describe('forming a party', () => {
     await lead.c.next('party', (m) => m.party.members[1].ready);
     lead.c.send('party.set', { open: true }); // opening the party is no reason to ask again
     expect((await lead.c.next('party', (m) => m.party.open)).party.members[1].ready).toBe(true);
+  });
+
+  it('names who has a full bag, and starts once there is room', async () => {
+    const { team } = await s.party(2);
+    const [lead, mate] = team;
+    const ring = rollItem(new Rng(2), { templateId: 'en.ring', rarity: 'common', level: 1 });
+    const items = await Item.insertMany(Array.from({ length: INVENTORY_LIMIT }, () => ({ ...ring, characterId: mate.id })));
+    lead.c.send('party.start');
+    expect(await lead.c.next('error')).toMatchObject({ code: 'bag_full', re: 'party.start', message: expect.stringContaining(mate.p.name) });
+    s.live.heroChanged(mate.id);
+    await lead.c.next('party', (m) => m.party.members[1].bagFull && !m.party.members[0].bagFull);
+    await mate.p.call('POST', '/inventory/dispose', { itemIds: [String(items[0]._id)], mode: 'sell' });
+    await lead.c.next('party', (m) => m.party.members[1].bagFull === false);
+    lead.c.send('party.start');
+    await Promise.all(team.map(({ c }) => c.next('fight.go')));
   });
 
   it('passes the lead on, to a floor the new leader can enter, and closes when empty', async () => {

@@ -175,13 +175,13 @@
 .fl-tag .fl-note { line-height: 1.2; color: var(--tint); }
 
 /* The dialog it opens in on small screens: as high as fits, and without its title when there is hardly any height. */
-.fl-sheet > .fl { height: calc(90dvh - 10.5rem); }
+.fl-sheet .fl { height: calc(90dvh - 10.5rem); }
 @media (min-width: 40rem) {
-  .fl-sheet > .fl { height: calc(90dvh - 11.5rem); }
+  .fl-sheet .fl { height: calc(90dvh - 11.5rem); }
 }
 @media (max-height: 32rem) {
-  .fl-sheet { padding: 1rem; }
-  .fl-sheet > h2 { display: none; }
-  .fl-sheet > .fl { height: calc(90dvh - 6.5rem); }
-  .fl-sheet > :last-child { margin-top: 1rem; }
+  .fl-sheet > div { padding: 1rem; }
+  .fl-sheet h2 { display: none; }
+  .fl-sheet .fl { height: calc(90dvh - 6.5rem); }
+  .fl-sheet .fl + .slab-btn { margin-top: 1rem; }
 }

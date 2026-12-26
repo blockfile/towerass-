@@ -18,8 +18,8 @@ export const ANSWER = { perfect: 0.27, heal: 0.025 };
 export const DODGE = { time: 0.32, distance: 4.2, iframes: 0.3, near: 0.16, charges: 2, recharge: 1.8, gap: 0.38 };
 /** Dodge charges per class: the Assassin has one more. */
 export const dodgeCharges = (classId) => DODGE.charges + (classId === 'assassin' ? 1 : 0);
-/** `window` is for shots. `recover` is how long a parry that met nothing leaves the hero unable to act. */
-export const PARRY = { window: 0.22, recover: 0.45, gap: 0.3, poise: 16, perfectPoise: 26 };
+/** `window` is for shots. `recover` is how long a parry that met nothing leaves the hero unable to act, `free` one that met a blow. */
+export const PARRY = { window: 0.22, recover: 0.45, free: 0.12, gap: 0.3, poise: 16, perfectPoise: 26 };
 export const FOCUS = { time: 3, bonus: 0.3 };
 export const BREAK = { time: 4, bonus: 0.5, max: 100 };
 export const REVIVE = { time: 2, range: 2.2, hp: 0.4 };
@@ -34,6 +34,8 @@ export const recommendedParty = (floorId) => Math.min(5, Math.ceil(floorId / 20)
 
 /** How fast a hero acts. `swift` is the strength of that status, 0 without it. */
 export const haste = (stats, swift = 0) => Math.min(1.9, Math.min(1.6, 0.6 + 0.4 * (stats.speed / 100)) * (1 + swift));
+/** A basic blow gives way to a skill this long after it began: its last hit has landed and was seen. What is left of it is added to the skill. */
+export const givesWay = (basic, pace) => basic.wind / pace + (basic.hits - 1) * basic.every + 0.05;
 export const moveSpeed = (stats, swift = 0, slow = 0) => 5.3 * haste(stats, swift) * (1 - slow);
 
 export const forward = (yaw) => [Math.sin(yaw), Math.cos(yaw)];

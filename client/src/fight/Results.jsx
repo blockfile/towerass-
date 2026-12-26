@@ -1,10 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { SKILLS, SLOTS, TOP_FLOOR, difficultyOf, expToNext, floorOf, isUnlocked, rarityOf, skillWords } from '@ascension/shared';
+import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemStats, ItemTile, fullName, rarityColor } from '../components/ItemCard.jsx';
 import { SkillTile } from '../components/SkillTree.jsx';
-import { ThingIcon, Things, materialWords } from '../components/Things.jsx';
+import { Things } from '../components/Things.jsx';
 import { Bar, Button, Dialog, Slab } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
 import { cx, number } from '../lib/format.js';
@@ -138,6 +139,7 @@ export default function Results({ result: r, allies }) {
   const levels = r.after.level - r.before.level;
   const things = { gold: r.gold, ...Object.fromEntries(Object.entries(r.materials).filter(([, n]) => n > 0)) };
   const inParty = party && party.members.length > 1;
+  const full = !!me?.character && isFull(me.character);
   const reach = k.reactionMs ? floorForReaction(k.reactionMs) : 0;
   const worn = (slot) => me?.character?.items.find((i) => i.equipped && i.slot === slot) ?? null;
   return (
@@ -160,12 +162,6 @@ export default function Results({ result: r, allies }) {
         </header>
 
         {r.items.length > 0 && <Loot items={r.items} worn={worn} onPick={setItem} />}
-        {Object.keys(r.salvaged).length > 0 && (
-          <p className="text-bone-dim">
-            Your bag was full, so some loot was salvaged into{' '}
-            {Object.entries(r.salvaged).map(([id, n], i) => <Fragment key={id}>{i > 0 && ', '}<span className="whitespace-nowrap"><ThingIcon id={id} art className="mr-1 inline-block size-8" />{materialWords(id, n)}</span></Fragment>)}.
-          </p>
-        )}
 
         <div className="grid gap-6 md:grid-cols-2">
           <Slab className="p-5">
@@ -201,11 +197,12 @@ export default function Results({ result: r, allies }) {
 
         <Team team={r.team ?? []} allies={allies} me={me?.character?.id} />
 
+        {me?.character && <BagRoom c={me.character} />}
         <div className="flex flex-wrap gap-3 pb-6">
           {inParty ? <Button variant="primary" size="lg" to="/party">Back to the party</Button> : (
             <>
-              {next && <Button variant="primary" size="lg" busy={start.isPending} onClick={() => start.mutate({ floorId: next, difficultyId: 'normal' })}>Climb to floor {next}</Button>}
-              <Button variant={next ? 'quiet' : 'primary'} size="lg" busy={start.isPending} onClick={() => start.mutate({ floorId: r.floorId, difficultyId: r.difficultyId })}>{r.won ? 'Fight again' : 'Try again'}</Button>
+              {next && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ floorId: next, difficultyId: 'normal' })}>Climb to floor {next}</Button>}
+              <Button variant={next ? 'quiet' : 'primary'} size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ floorId: r.floorId, difficultyId: r.difficultyId })}>{r.won ? 'Fight again' : 'Try again'}</Button>
             </>
           )}
           {r.items.length > 0 && <Button size="lg" to="/hero">Equip loot</Button>}

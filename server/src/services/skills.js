@@ -1,4 +1,4 @@
-import { CLASSES, cleanSlots, learnBlock, newSkills, newSlots, placeOfSkill, pointsSpent, resetCost, spendPoints } from '@ascension/shared';
+import { CLASSES, cleanKeys, isActive, learnBlock, newSkills, newSlots, onFreeKey, placeOfSkill, pointsSpent, resetCost, spendPoints } from '@ascension/shared';
 import { GameError, illegal } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { buildOf } from './characters.js';
@@ -23,7 +23,7 @@ const relearn = (characterId, run) => withTransaction(async (session) => {
   return outcome;
 });
 
-/** One level. A skill learned for the first time goes into a free slot by itself. */
+/** One level. A skill learned for the first time goes on the first free key, until its hero chooses another. */
 export const learn = (characterId, { skillId, from }) => relearn(characterId, (hero) => {
   if (placeOfSkill(skillId)?.classId !== hero.classId) throw illegal('class', REFUSAL.class);
   const level = hero.skills[skillId] ?? 0;
@@ -32,13 +32,15 @@ export const learn = (characterId, { skillId, from }) => relearn(characterId, (h
   const block = learnBlock(hero, skillId);
   if (block) throw illegal(block, REFUSAL[block]);
   const skills = { ...hero.skills, [skillId]: level + 1 };
-  const slots = level ? hero.slots : cleanSlots(hero.classId, skills, [...hero.slots, skillId]);
-  return { skills, slots, outcome: { skillId, level: level + 1, slotted: slots.length > hero.slots.length } };
+  const slots = level || !isActive(skillId) ? hero.slots : onFreeKey(hero.slots, skillId);
+  return { skills, slots, outcome: { skillId, level: level + 1, slotted: slots !== hero.slots } };
 });
 
 export const setSlots = (characterId, { slots }) => relearn(characterId, (hero) => {
-  const clean = cleanSlots(hero.classId, hero.skills, slots);
-  if (clean.length !== slots.length) throw new GameError(400, 'bad_slots', 'A slot holds a skill you have learned, and each skill only once.');
+  // Unlearned meanwhile, on another page.
+  if (slots.some((id) => placeOfSkill(id)?.classId === hero.classId && !hero.skills[id])) throw new GameError(409, 'changed', 'Your skills have changed. Check them and try again.');
+  const clean = cleanKeys(hero.classId, hero.skills, slots);
+  if (clean.filter(Boolean).length !== slots.filter(Boolean).length) throw new GameError(400, 'bad_slots', 'A slot holds a skill you have learned, and each skill only once.');
   return { skills: hero.skills, slots: clean };
 });
 

@@ -1,5 +1,5 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, SKILLS, clampToArena, forward, haste, inShape, skillAt } from '@ascension/shared';
+import { BREAK, SKILLS, clampToArena, forward, givesWay, haste, inShape, skillAt } from '@ascension/shared';
 import { dist, mod, r2, r3 } from './measure.js';
 
 /** An ally this close to the aim point is the one that is meant. */
@@ -22,10 +22,11 @@ export const skills = {
     const at = this.timeOf(m.at);
     this.move(h, m);
     if (h.down) return;
-    const no = (why) => this.emit('deny', { id: h.id, what: m.skill, why, ready: r3(h.ready[m.skill] ?? 0) });
+    const no = (why) => this.emit('deny', { id: h.id, what: m.skill, why, ready: r3(h.ready[m.skill] ?? 0), busy: r3(h.busyUntil) });
     if (!this.usable(h, m.skill)) return void this.emit('deny', { id: h.id, what: m.skill, why: 'locked', ready: 0 });
     const skill = skillAt(m.skill, h.skills[m.skill]);
-    if (at < h.busyUntil - 0.08) return void no('busy');
+    const free = skill.id === h.basic ? h.busyUntil : Math.min(h.busyUntil, h.givesWay);
+    if (at < free - 0.08) return void no('busy');
     if (at < (h.ready[skill.id] ?? 0) - 0.08) return void no('cooldown');
     if (h.mana < skill.mana) return void no('mana');
     const from = this.posAt(h, at);
@@ -44,7 +45,9 @@ export const skills = {
     const pace = haste(h.stats, this.value(h, 'swift'));
     h.mana -= skill.mana;
     h.reviving = null;
-    h.busyUntil = at + skill.dur / pace;
+    // What was cut off, or begun a little early, is still owed: nobody gets more done by it.
+    h.busyUntil = Math.max(at, h.busyUntil) + skill.dur / pace;
+    h.givesWay = skill.id === h.basic ? at + givesWay(skill, pace) : Infinity;
     if (skill.cd) h.ready[skill.id] = r3(at + skill.cd / (1 + this.value(h, 'tempo')));
     const hit = at + skill.wind / pace;
     if (skill.iframes) h.safe.push([at, at + skill.iframes]);

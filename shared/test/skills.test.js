@@ -99,6 +99,31 @@ test('slots hold learned active skills only, each once', () => {
   assert.deepEqual(G.cleanSlots('mage', skills, ['frostNova', 'arcaneBolt', 'kindling', 'fireball', 'fireball', 'starfall', 'mend', 'constructor']), ['frostNova', 'fireball']);
 });
 
+test('an empty key stays empty, and what may not be on a key leaves its key empty', () => {
+  const skills = { ...G.newSkills('mage'), kindling: 2, frostNova: 1 };
+  const keys = (slots) => G.cleanKeys('mage', skills, slots);
+  assert.deepEqual(keys([null, 'frostNova', null, null, null, 'fireball']), [null, 'frostNova', null, null, null, 'fireball']);
+  assert.deepEqual(keys(['kindling', 'fireball', 'fireball', 'mend', 'frostNova', null]), [null, 'fireball', null, null, 'frostNova']);
+  assert.deepEqual(keys([null, null, null, null, null, null, 'fireball']), []);
+  assert.deepEqual(keys([]), []);
+});
+
+test('a new skill takes the first free key and pushes nobody off', () => {
+  assert.deepEqual(G.onFreeKey(['a'], 'n'), ['a', 'n']);
+  assert.deepEqual(G.onFreeKey(['a', null, 'b', null], 'n'), ['a', 'n', 'b', null]);
+  const six = ['a', 'b', 'c', 'd', 'e', 'f'];
+  assert.equal(G.onFreeKey(six, 'n'), six);
+});
+
+test('choosing for someone fills their empty keys and moves nothing', () => {
+  const slots = [null, null, 'fireball', null, null, 'frostNova'];
+  const next = G.spendPoints({ classId: 'mage', level: 30, progress: {}, skills: { ...G.newSkills('mage'), frostNova: 1 }, slots }, 'rime');
+  assert.equal(next.slots.length, 6);
+  assert.ok(next.slots.every(Boolean));
+  assert.equal(next.slots[5], 'frostNova');
+  assert.ok(['fireball', 'icelance', 'spellweave', 'manaWard', 'blizzard'].includes(next.slots[2]));
+});
+
 test('automatic builds are legal at every level, on every path', () => {
   for (const c of Object.values(G.CLASSES)) for (const p of c.paths) {
     for (let level = 1; level <= 100; level += 3) {

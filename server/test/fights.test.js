@@ -28,6 +28,9 @@ const outcome = (won, ...players) => ({
   })),
 });
 const pay = { roll: fakeRoll };
+const ring = rollItem(new Rng(2), { templateId: 'en.ring', rarity: 'common', level: 1 });
+const fill = (p, n) => Item.insertMany(Array.from({ length: n }, () => ({ ...ring, characterId: p.id })));
+const bagSize = (p) => Item.countDocuments({ characterId: p.id, equipped: false });
 
 describe('settlement', () => {
   it('pays once however often and however simultaneously it is asked', async () => {
@@ -79,17 +82,43 @@ describe('settlement', () => {
     expect((await p.me()).character.skill).toEqual({ fights: 3, reactionMs: 250, bestReactionMs: 180, perfectDodges: 3, parries: 0 });
   });
 
-  it('salvages drops that do not fit in the bag', async () => {
+  it('puts every drop in the bag, even past its limit', async () => {
     const p = await s.player();
-    const one = rollItem(new Rng(2), { templateId: 'en.ring', rarity: 'common', level: 1 });
-    await Item.insertMany(Array.from({ length: INVENTORY_LIMIT - 1 }, () => ({ ...one, characterId: p.id })));
-    const roll = (x) => ({ ...fakeRoll(x), items: [one, one, one] });
+    await fill(p, INVENTORY_LIMIT - 1);
+    const relic = rollItem(new Rng(3), { templateId: 'b.gatekeeper', rarity: 'legendary', level: 1 });
+    const roll = (x) => ({ ...fakeRoll(x), items: [ring, ring, relic] });
     const id = await begin(p);
     const result = (await settleFight(id, outcome(true, p), { roll }))[p.id];
-    expect(result.items).toHaveLength(1);
-    expect(Object.values(result.salvaged).reduce((x, y) => x + y, 0)).toBeGreaterThan(0);
-    expect(await Item.countDocuments({ characterId: p.id, equipped: false })).toBe(INVENTORY_LIMIT);
-    expect(String((await Item.findById(result.items[0].id)).source.fightId)).toBe(id);
+    expect(result.items.map((i) => i.rarity)).toEqual(['common', 'common', 'legendary']);
+    expect(await bagSize(p)).toBe(INVENTORY_LIMIT + 2);
+    expect((await hero(p.id)).materials).toMatchObject({ ember: 5, resin: 0, core: 0 });
+    expect(String((await Item.findById(result.items[2].id)).source.fightId)).toBe(id);
+  });
+
+  it('lets nobody into a fight with a full bag', async () => {
+    const [a, b] = await Promise.all([s.player(), s.player()]);
+    await fill(b, INVENTORY_LIMIT);
+    await expect(begin(b)).rejects.toMatchObject({ status: 409, code: 'bag_full', message: expect.stringContaining('Your bag is full') });
+    await expect(begin(a, b)).rejects.toMatchObject({ status: 409, code: 'bag_full', message: expect.stringContaining(b.name) });
+    for (const p of [a, b]) expect(await hero(p.id)).toMatchObject({ fightId: null, potions: { health: 2, mana: 1 } });
+    const { _id } = await Item.findOne({ characterId: b.id, equipped: false });
+    expect((await b.call('POST', '/inventory/dispose', { itemIds: [String(_id)], mode: 'sell' })).status).toBe(200);
+    await voidFight(await begin(a, b), 'aborted');
+  });
+
+  it('adds nothing to a bag that is past its limit', async () => {
+    const p = await s.player({ gold: 5000 });
+    await fill(p, INVENTORY_LIMIT + 3);
+    const { items } = (await p.me()).character;
+    const refused = async (path, input) => expect((await p.call('POST', path, input)).body.error?.code).toBe('bag_full');
+    await refused('/shop/buy', { sku: 'gear:en.ring' });
+    await refused('/inventory/unequip', { itemId: items.find((i) => i.equipped).id });
+    await refused('/fights', { floorId: 1, difficultyId: 'normal' });
+    expect(await bagSize(p)).toBe(INVENTORY_LIMIT + 3);
+    // Everything in it can go at once.
+    const all = items.filter((i) => !i.equipped).map((i) => i.id);
+    expect((await p.call('POST', '/inventory/dispose', { itemIds: all, mode: 'salvage' })).status).toBe(200);
+    expect(await bagSize(p)).toBe(0);
   });
 
   it('works with the real reward tables', async () => {

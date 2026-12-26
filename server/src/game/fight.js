@@ -24,10 +24,11 @@
  *   ward    { id, until }: a hero got a shield or it lasts longer; how much is left of it is in the snapshot
  *   ready   { id, ready: { [skill]: time }, charges? }: cooldowns (or dodges) that changed outside a cast
  *   down { id }   up { id }   grace { id }   pull { id, x, z }
- *   deny    { id, what, why?, ready?, charges?, chargeAt? }   why: locked|busy|cooldown|mana|alone (nobody to help)
+ *   deny    { id, what, why?, ready?, busy?, charges?, chargeAt? }   why: locked|busy|cooldown|mana|alone (nobody to help)
+ *           `busy`: when the hero's hands are really free
  */
 import {
-  BREAK, CLASSES, ENEMIES, Rng, STATUS_ORDER, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, yawTo,
+  BREAK, CLASSES, ENEMIES, MAX_REWIND, Rng, STATUS_ORDER, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, yawTo,
 } from '@ascension/shared';
 import { enemies } from './enemies.js';
 import { heroes } from './heroes.js';
@@ -40,6 +41,10 @@ const INTRO = 1.6;
 const BOSS_INTRO = 2.4;
 const BREATH = 1.8;
 const WAVE_SHARE = 0.3;
+/** Lost time shorter than this is less than any reaction: a blow answered on the screen is answered here as well. */
+const UNNOTICED = 0.15;
+/** For this long after a clock was corrected, no reaction goes into a record. */
+const UNSURE = 2;
 const BIT = Object.fromEntries(STATUS_ORDER.map((id, i) => [id, 1 << i]));
 
 export class Fight {
@@ -49,6 +54,8 @@ export class Fight {
     this.floor = floorOf(floorId);
     this.rng = new Rng(seed);
     this.now = 0;
+    /** How far this step lies in the past, when the room catches up: no warning may flash before it can be seen. */
+    this.late = 0;
     this.nextId = 10;
     this.events = [];
     this.foes = [];
@@ -67,7 +74,7 @@ export class Fight {
       basic: CLASSES[h.classId].basic, skills: h.skills, slots: cleanSlots(h.classId, h.skills, h.slots), mods: modsOf(h.skills), beatUntil: 0,
       hp: h.stats.hp, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
       x: (i - (heroes.length - 1) / 2) * 1.7, z: -6, yaw: 0, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
-      charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, ready: {}, potionAt: 0,
+      charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, givesWay: Infinity, steadyAt: 0, ready: {}, potionAt: 0,
       safe: [], mercyUntil: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true, reviving: null, revived: 0,
       tally: { damage: 0, healing: 0, taken: 0 }, skill: { reaction: 0, samples: 0, best: null, perfectDodges: 0, dodges: 0, parries: 0, hits: 0 },
     }));
@@ -105,6 +112,25 @@ export class Fight {
     const out = this.events;
     this.events = [];
     return out;
+  }
+
+  /**
+   * The room stood still and lost `lost` seconds, while the players' screens ran on to `seen`. An attack that flashed or
+   * landed there meanwhile is taken back and its enemy begins anew, because nobody can answer what was already over.
+   */
+  skip(lost, seen) {
+    const on = seen - lost;
+    for (const h of this.heroes) h.steadyAt = on + UNSURE;
+    if (lost < UNNOTICED) return;
+    // Until a player hears of it, the screen runs on a little further.
+    const shown = (t) => t > this.now && t < seen + MAX_REWIND;
+    for (const f of this.foes) {
+      if (!this.blows.some((b) => b.foe === f && !b.released && (shown(b.flash) || shown(b.hit)))) continue;
+      this.interrupt(f);
+      f.restUntil = Math.max(f.restUntil, on);
+    }
+    this.shots = this.shots.filter((s) => s.side === 'hero' || !shown(s.until));
+    this.rings = this.rings.filter((r) => !shown(r.until));
   }
 
   /** [id, x, z, yaw, hp, shield, mana or break %, flags, revive %] for everyone still in the fight. */
@@ -147,6 +173,7 @@ export class Fight {
     h.online = online;
     // Time passed while they were away must not turn into a stored-up sprint.
     h.movedAt = Math.max(h.movedAt, this.now);
+    h.steadyAt = this.now + UNSURE;
     if (!online) h.reviving = null;
   }
 

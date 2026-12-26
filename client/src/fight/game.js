@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA_RADIUS, BODY, DODGE, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, clampToArena, difficultyOf, floorOf, forward, haste, moveSpeed, skillAt, yawTo,
+  ARENA_RADIUS, BODY, DODGE, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, clampToArena, difficultyOf, floorOf, forward, givesWay, haste, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { Actor } from '../three/actor.js';
 import { damp, ease, glowMaterial } from '../three/kit.js';
@@ -25,6 +25,8 @@ import { GOLD, Mark, RED } from './telegraph.js';
 const has = (bits, status) => !!(bits & (1 << STATUS_ORDER.indexOf(status)));
 /** What a hero shouts out when something bad takes hold of them. */
 const SUFFER = { burn: 'Burning', poison: 'Poisoned', bleed: 'Bleeding', stun: 'Stunned', slow: 'Slowed', weaken: 'Weakened', sunder: 'Sundered', mark: 'Marked' };
+/** What is pressed up to this long too soon, in seconds, happens as soon as it can. */
+const SOON = 0.1;
 /** How close the pointer must be to someone to mean them. */
 const POINTING = 1.6;
 const STATUS_GLOW = { burn: '#ff8a3a', poison: '#7fd860', bleed: '#e0506a', slow: '#8fdcff', stun: '#fff0c8', guard: '#a4bcf0', aegis: '#dbe4ff', oath: '#a8c4ff', regen: '#7fe8a4', might: '#ffc49a', keen: '#fff0c8', swift: '#9fdcff', tempo: '#b9a8ff', flow: '#7fc0ff', taunt: '#d8b4c0', veil: '#8f84bd' };
@@ -89,6 +91,7 @@ export class Game {
     this.off = [
       net.on('fight.state', (m) => this.load(m)),
       net.on('f', (m) => this.receive(m)),
+      net.on('clock', ({ lost }) => this.turnBack(lost)),
       net.on('fight.end', ({ result }) => this.end(result)),
       net.on('error', (m) => m.re?.startsWith('fight') && this.trouble(m)),
       net.on('open', () => this.join()),
@@ -215,7 +218,7 @@ export class Game {
     const m = fight.me;
     this.me = {
       u, id: m.id, classId: u.view.classId, stats: m.stats, skills: m.skills, levels: m.levels, ready: { ...m.ready }, waits: {}, charges: m.charges, maxCharges: m.maxCharges, chargeAt: m.chargeAt,
-      potions: { ...m.potions }, potionAt: m.potionAt, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, lockUntil: 0, lastDodge: -9, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
+      potions: { ...m.potions }, potionAt: m.potionAt, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, givesWay: Infinity, lockUntil: 0, lastDodge: -9, rollAt: null, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
     };
     this.auras.me = u;
     /** Skills that go to one ally: then it matters who the pointer is on. */
@@ -249,6 +252,21 @@ export class Game {
       this.hudAt = now;
       this.refreshHud();
     }
+  }
+
+  /** Room time lost some seconds. What this hero is doing goes on, and nothing waits for a moment that has moved away. */
+  turnBack(lost) {
+    const m = this.me;
+    if (!m) return;
+    const now = net.now();
+    this.sentAt = 0;
+    if (m.dash) m.dash.until -= lost;
+    m.rollUntil -= lost;
+    m.rollAt = null;
+    m.lastDodge = Math.min(m.lastDodge, now);
+    m.chargeAt = Math.min(m.chargeAt, now + DODGE.recharge);
+    m.lockUntil = Math.min(m.lockUntil, now + PARRY.recover);
+    m.busyUntil = Math.min(m.busyUntil, now + 0.5);
   }
 
   /** Everything in a snapshot except the position, which is played back smoothly in update(). */
@@ -624,8 +642,8 @@ export class Game {
       foe.actor.flash('#ffd36a', 1.2);
     }
     if (!mine) return;
-    this.me.busyUntil = 0;
-    this.me.lockUntil = 0;
+    this.me.lockUntil += PARRY.free - PARRY.recover;
+    this.me.busyUntil = this.me.lockUntil;
     this.freeze = e.perfect ? 0.09 : 0.05;
     this.jolt(e.perfect ? 0.45 : 0.25);
     sfx.parry(e.perfect);
@@ -736,6 +754,7 @@ export class Game {
     if (e.what === 'dodge') Object.assign(m, { charges: e.charges, chargeAt: e.chargeAt });
     else if (SKILLS[e.what]) {
       m.ready[e.what] = e.ready;
+      m.busyUntil = e.busy ?? m.busyUntil;
       if (e.why === 'mana') this.float(m.u, 'Not enough mana', 'note');
       else if (e.why === 'alone') this.float(m.u, 'Nobody to help here', 'note');
     }
@@ -860,7 +879,12 @@ export class Game {
 
   dodge(at) {
     const m = this.me;
-    if (m.charges < 1 || at < m.lastDodge + DODGE.gap) return;
+    const free = Math.max(m.lastDodge + DODGE.gap, m.charges < 1 ? m.chargeAt : 0);
+    m.rollAt = null;
+    if (at < free || m.charges < 1) {
+      if (free - at < SOON) m.rollAt = free;
+      return;
+    }
     let [dx, dz] = this.input.move;
     const d = Math.hypot(dx, dz);
     // Standing still, step back from where you are looking.
@@ -885,6 +909,7 @@ export class Game {
     net.send({ t: 'parry', ...this.where(), yaw: m.yaw, at });
     m.lockUntil = at + PARRY.recover;
     m.busyUntil = Math.max(m.busyUntil, m.lockUntil);
+    m.givesWay = Infinity;
     m.u.actor.play('parry');
     this.vfx.arc(m.u.actor.at(0.6), '#fff0c0', { size: 0.9, life: 0.18 });
     sfx.swing();
@@ -899,18 +924,22 @@ export class Game {
     const m = this.me;
     const s = this.skill(id);
     const now = net.now();
-    if (now < m.busyUntil) {
-      // Pressed a moment too soon: do it as soon as the hero is free.
-      if (pressed) m.buffered = { id, until: now + 0.35 };
-      return false;
-    }
-    if (now < (m.ready[id] ?? 0)) return false;
+    const basic = id === m.skills[0];
+    // A skill cuts off the rest of a basic blow that has landed.
+    const hands = basic ? m.busyUntil : Math.min(m.busyUntil, m.givesWay);
+    const ready = m.ready[id] ?? 0;
+    // One that is still cooling when the hero is free is not waited for: that would cost blows.
+    if (ready > Math.max(now, m.busyUntil) + SOON) return false;
     if (m.mana < s.mana) {
       if (pressed) this.float(m.u, 'Not enough mana', 'note');
       return false;
     }
     if (s.kind === 'aid' && !s.aid.some((a) => this.canHelp(a))) {
       if (pressed) this.float(m.u, 'Nobody to help here', 'note');
+      return false;
+    }
+    if (now < hands || now < ready) {
+      if (pressed) m.buffered = id;
       return false;
     }
     const aim = this.aimFor(s);
@@ -926,7 +955,8 @@ export class Game {
     m.waits[id] = s.cd / (1 + m.u.value('tempo'));
     if (s.cd) m.ready[id] = at + m.waits[id];
     const pace = haste(m.stats, m.u.value('swift'));
-    m.busyUntil = now + s.dur / pace;
+    m.busyUntil = Math.max(now, m.busyUntil) + s.dur / pace;
+    m.givesWay = basic ? at + givesWay(s, pace) : Infinity;
     const hit = at + s.wind / pace;
     showCast(this, m.u, s, { x: m.x, z: m.z, yaw, tx, tz, hit });
     this.travel(s, yaw, tx, tz, hit);
@@ -1044,6 +1074,8 @@ export class Game {
       m.chargeAt += DODGE.recharge;
     }
     if (m.down || this.over || !net.online()) {
+      m.buffered = null;
+      m.rollAt = null;
       m.u.actor.running = 0;
       return;
     }
@@ -1072,10 +1104,14 @@ export class Game {
     [m.x, m.z] = clampToArena(m.x, m.z);
     m.u.actor.running = going > 0.15 ? 1 : 0;
 
+    if (m.rollAt && now >= m.rollAt) this.dodge(now);
     if (m.buffered) {
-      if (now > m.buffered.until) m.buffered = null;
-      else if (now >= m.busyUntil) this.cast(m.buffered.id, now);
-    } else if (this.input.held.has('attack') && now >= m.busyUntil) this.cast(m.skills[0], now);
+      const id = m.buffered;
+      m.buffered = null;
+      // Remembers it again as long as it has to wait.
+      this.cast(id, now, true);
+    }
+    if (!m.buffered && this.input.held.has('attack') && now >= m.busyUntil) this.cast(m.skills[0], now);
     this.tendAllies();
     if (now - this.sentAt > 0.048) {
       this.sentAt = now;

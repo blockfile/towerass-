@@ -1,22 +1,10 @@
 import { useRef, useState } from 'react';
 import { SKILLS } from '@ascension/shared';
+import { ARC } from '../fight/keys.js';
 import { SLOT_KEYS, cx } from '../lib/format.js';
-import { Slab } from './ui.jsx';
+import { freeKey, label, saying } from './keys.js';
 import { SkillTile } from './SkillTree.jsx';
-
-/** `slots` with skill `id` on key `i`. A skill already there trades places, or gives way if the new one had no key. */
-export function placed(slots, id, i) {
-  const next = [...slots];
-  const from = next.indexOf(id);
-  if (i < next.length) {
-    if (from >= 0) next[from] = next[i];
-    next[i] = id;
-    return next;
-  }
-  // Keys fill from the left, so any empty one means the next free one.
-  if (from >= 0) next.splice(from, 1);
-  return [...next, id];
-}
+import { Slab } from './ui.jsx';
 
 const keyAt = (e) => {
   const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-key]');
@@ -71,56 +59,107 @@ export function useSkillDrag(onDrop) {
   };
 }
 
+/** What stands on a key: its letter, or on a phone the place of the button among the six around the attack. */
+export function Cap({ i, s }) {
+  if (!s.touch) return <kbd className="key-cap">{SLOT_KEYS[i]}</kbd>;
+  return (
+    <svg viewBox="-240 -236 240 236" className="key-place" aria-hidden="true">
+      <path d="M0 0H-84A84 84 0 0 1 0-84z" />
+      {ARC.map(([right, bottom], k) => <circle key={k} cx={-right} cy={-bottom} r={k === i ? 38 : 22} className={k === i ? 'is-here' : undefined} />)}
+    </svg>
+  );
+}
+
+const Swap = () => (
+  <svg viewBox="0 0 16 16" className="key-swap" aria-hidden="true">
+    <path d="M0 0h16v16H0z" fill="var(--color-dusk-950)" />
+    <path d="M2 5.2h8.2V2.6L14 6H2zM14 10.8H5.8v2.6L2 10h12z" fill="var(--color-bone)" />
+  </svg>
+);
+
 /**
- * The six keys a hero takes into a fight, and the points left.
- *   selected   the skill shown in detail; when it could be on a key and is not, the keys ask for it
- *   onKey(i)   a key was pressed      onMove(id, i)   to another key, or off (null)
+ * The six keys a hero takes into a fight, the skills that are on none, and the points left. What goes where is the
+ * player's choice, so the row says so, and the row itself asks.
+ *   ask       what it waits for, see saying() in keys.js
+ *   note      { title, text, at, struck, list } what has just changed, see moved(): the keys in `list` are spelled out
+ *   rest      learned skills without a key
+ *   onKey(i), onLoose(id)   chosen     onOff(id)  off its key     onLeave()  nothing is to change
+ * A double click on a key counts once, or its second half would undo the first.
  */
-export default function SkillSlots({ slots, points, selected, asking, drag, onKey, onMove }) {
+export default function SkillSlots({ ref, slots, points, ask, note, rest, drag, s, onKey, onLoose, onOff, onLeave }) {
   const { held, grab } = drag;
-  const wanted = held?.id ?? (asking ? selected : null);
-  const keys = (id, i) => (e) => {
+  const [pointed, setPointed] = useState(null);
+  const at = held ? held.over : pointed === note?.at ? null : pointed;
+  const calm = note ?? saying({ slots, ask, at: null, rest, s });
+  const said = held || at !== null ? saying({ slots, ask, held: held?.id, at, rest, s }) : calm;
+  const from = ask?.id ? slots.indexOf(ask.id) : -1;
+  const guess = ask?.id && from < 0 ? freeKey(slots) : -1;
+  const press = (i) => (e) => {
     const to = { ArrowLeft: i - 1, ArrowRight: i + 1 }[e.key];
-    if (e.key === 'Delete' || e.key === 'Backspace') onMove(id, null);
-    else if (to >= 0 && to < slots.length) {
-      onMove(id, to);
-      e.currentTarget.parentElement.querySelector(`[data-key="${to}"]`)?.focus();
-    } else return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && slots[i]) onOff(slots[i]);
+    else if (to !== undefined) e.currentTarget.parentElement.querySelector(`[data-key="${to}"]`)?.focus();
+    // The Enter that learned the skill may still be down.
+    else if (e.key !== 'Enter' || !e.repeat) return;
     e.preventDefault();
   };
   return (
-    <div className="pointer-events-none sticky bottom-16 z-10 bg-[linear-gradient(transparent,var(--color-dusk-950)_1.25rem)] pt-3 pb-2 md:bottom-0 md:pb-4">
-      <Slab as="section" aria-label="Keys for the fight" className="pointer-events-auto flex flex-wrap items-center gap-x-2 gap-y-2 px-2.5 py-2.5 [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-800)] sm:gap-x-6 lg:px-5">
-        <p role="status" className="flex shrink-0 items-center gap-3 max-lg:flex-col max-lg:gap-0">
-          <strong className={cx('font-display text-4xl leading-none font-medium lg:text-5xl', points ? 'text-ember' : 'text-dusk-300')}>{points}</strong>
-          <span className="text-sm leading-tight text-bone-dim lg:w-14">{points === 1 ? 'point' : 'points'}<span className="max-lg:hidden"> to spend</span></span>
-        </p>
-        <div className="grid flex-1 grid-cols-6 gap-1 sm:flex sm:gap-3">
-          {SLOT_KEYS.map((key, i) => {
-            const id = slots[i];
-            const name = id ? SKILLS[id].name : 'empty';
-            return (
-              <button
-                key={key}
-                type="button"
-                data-key={i}
-                aria-label={wanted ? `Key ${key}, ${name}. Put ${SKILLS[wanted].name} here` : `Key ${key}, ${name}`}
-                title={name === 'empty' ? undefined : name}
-                onClick={() => onKey(i)}
-                onPointerDown={id && grab(id, true)}
-                onKeyDown={id && keys(id, i)}
-                className={cx('key-slot [--tile:100%] sm:[--tile:3.5rem] min-[85rem]:[--tile:4rem]', wanted && 'is-asked', held?.over === i && 'is-over', !wanted && id && id === selected && 'is-chosen', held?.id === id && id && 'is-lifted')}
-              >
-                <SkillTile id={id} className={!id && 'is-empty'} />
-                <kbd>{key}</kbd>
-              </button>
-            );
-          })}
+    <div ref={ref} className="pointer-events-none sticky bottom-16 z-10 bg-[linear-gradient(transparent,var(--color-dusk-950)_1.25rem)] pt-3 pb-2 md:bottom-0 md:pb-4">
+      <Slab as="section" aria-label={`What goes on which ${s.one}`} className={cx('key-bar pointer-events-auto', (ask || held) && 'is-asking')}>
+        <div className="key-row">
+          <p className="flex w-11 shrink-0 flex-col items-center self-center">
+            <strong className={cx('font-display text-4xl leading-none font-medium lg:text-5xl', points ? 'text-ember' : 'text-dusk-300')}>{points}</strong>
+            <span className="text-sm leading-tight text-bone-dim">{points === 1 ? 'point' : 'points'}</span>
+          </p>
+          <div className="grid flex-1 grid-cols-6 gap-1 sm:flex sm:gap-2.5">
+            {SLOT_KEYS.map((key, i) => {
+              const id = slots[i];
+              const struck = note?.struck.includes(i);
+              const own = !!ask && (ask.id ? from === i : ask.key === i);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  data-key={i}
+                  aria-label={label(slots, ask, i, s)}
+                  onClick={(e) => e.detail < 2 && onKey(i)}
+                  onPointerEnter={(e) => e.pointerType === 'mouse' && setPointed(i)}
+                  onPointerLeave={() => setPointed(null)}
+                  onFocus={() => setPointed(i)}
+                  onBlur={() => setPointed(null)}
+                  onPointerDown={id ? grab(id, true) : undefined}
+                  onKeyDown={press(i)}
+                  className={cx('key-slot', (held || ask) && 'is-asked', held?.over === i && 'is-over', own && !ask.fresh && 'is-chosen', (guess === i || (own && ask.fresh)) && 'is-suggested', id && held?.id === id && 'is-lifted')}
+                >
+                  <SkillTile key={struck ? note.n : 0} id={id ?? (guess === i ? ask.id : undefined)} className={cx(!id && 'is-empty', guess === i && 'is-guess', struck && 'is-raised')} />
+                  {id && <Swap />}
+                  <Cap i={i} s={s} />
+                </button>
+              );
+            })}
+          </div>
         </div>
-        {/* On narrow screens this line pushes the keys down, which must not happen under a finger that drags one. */}
-        <p role="status" className={cx('text-sm leading-snug xl:max-w-40 min-[90rem]:max-w-48', wanted ? 'font-bold text-ember' : 'text-bone-dim', asking ? 'max-xl:order-first max-xl:w-full' : 'max-xl:sr-only')}>
-          {wanted ? `Choose a key for ${SKILLS[wanted].name}.` : 'These go into the fight with you, next to your basic attack.'}
-        </p>
+        <div className="key-text">
+          <div className="text-sm leading-snug text-bone-dim" aria-hidden="true">
+            <strong className={cx('min-[90rem]:block', ask || held ? 'text-ember' : 'text-bone')}>{said.title}</strong>{' '}
+            {said.list?.length > 0 && <ul className="my-1 flex flex-wrap gap-x-3 gap-y-1">{said.list.map((i) => <li key={i} className="flex items-center gap-1.5"><Cap i={i} s={s} />{SKILLS[slots[i]].name}</li>)}</ul>}
+            {said.text}
+          </div>
+          {ask?.id && from >= 0 && !ask.fresh && <button type="button" className="key-link" onClick={() => onOff(ask.id)}>Take it off</button>}
+          {ask?.id && from < 0 && <button type="button" data-leave className="key-link" onClick={onLeave}>Keep my {s.one}s</button>}
+        </div>
+        {rest.length > 0 && (
+          <div role="group" aria-label={`Learned, on no ${s.one}`} className="key-rest">
+            <p className="text-sm leading-tight text-bone-dim">On no {s.one}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {rest.map((id) => (
+                <button key={id} type="button" aria-label={SKILLS[id].name} title={SKILLS[id].name} onClick={(e) => e.detail < 2 && onLoose(id)} onPointerDown={grab(id)} className={cx('skill-pick', ask?.id === id && 'is-chosen')}>
+                  <SkillTile id={id} className="w-full" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <p role="status" className="sr-only">{calm.title} {calm.list?.map((i) => `${SKILLS[slots[i]].name} on ${s.at(i)}. `)}{calm.text}</p>
       </Slab>
     </div>
   );

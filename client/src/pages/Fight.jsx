@@ -11,7 +11,7 @@ import Stage from '../three/Stage.jsx';
 import { Game } from '../fight/game.js';
 import Hud, { KeysRehearsal } from '../fight/Hud.jsx';
 import { Input } from '../fight/input.js';
-import { keySkills, loadKeys } from '../fight/keys.js';
+import { keyOrder, keySkills, loadKeys } from '../fight/keys.js';
 import Results from '../fight/Results.jsx';
 import { unlockSound } from '../fight/sound.js';
 import { resetFight, useFight } from '../fight/store.js';
@@ -66,6 +66,7 @@ function Round({ id }) {
       if (g.closed) return;
       if (me) {
         setSkills(keySkills(me.character));
+        input.order = keyOrder(me.character.slots);
         g.rehearse(me.fight.floorId, keyPictures(me.character));
       } else g.enter();
       setFloor(me?.fight.floorId ?? 0);

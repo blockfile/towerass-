@@ -26,10 +26,11 @@ export const refreshMe = () => queryClient.fetchQuery({ queryKey: KEY, queryFn: 
 
 /**
  * A change to the hero: posts, stores the returned account, and reports failures.
- * `onDone(outcome, input)` runs after the account is updated.
+ * `onDone(outcome, input)` runs after the account is updated. Changes with the same `queue` are sent one after the other.
  */
-export function useChange(path, { onDone } = {}) {
+export function useChange(path, { onDone, queue } = {}) {
   return useMutation({
+    scope: queue && { id: queue },
     mutationFn: (body) => api.post(path, body),
     onSuccess: (data, input) => {
       setMe(data.me);
