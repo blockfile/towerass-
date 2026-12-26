@@ -7,10 +7,12 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CLEAR, clearing, clearly } from './clear.js';
 import { Decals } from './decals.js';
 import { cone, ease, ico, lerp, octa, plate } from './kit.js';
 import { AFTER_HERO, Swarm } from './swarm.js';
 import { softDot } from './textures.js';
+import { Signs } from './vfxAilments.js';
 
 const MAX = 1400;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -19,6 +21,7 @@ const m = new THREE.Matrix4();
 const q = new THREE.Quaternion();
 const s = new THREE.Vector3();
 const col = new THREE.Color();
+const E = new THREE.Euler();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
 
@@ -50,20 +53,23 @@ const plusLight = { transparent: true, depthWrite: false, toneMapped: false, ble
 const column = () => new THREE.CylinderGeometry(0.8, 1, 1, 20, 1, true).translate(0, 0.5, 0);
 const beaconMaterial = () => new THREE.ShaderMaterial({
   ...plusLight,
+  uniforms: clearing,
   vertexShader: /* glsl */ `
-    varying vec3 n; varying vec3 toEye; varying float up; varying vec3 tint;
+    varying vec3 n; varying vec3 toEye; varying float up; varying vec3 tint; varying vec3 at;
     void main() {
       vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
       n = normalize(vec3(normal.x, 0.0, normal.z));
       toEye = cameraPosition - world.xyz;
+      at = world.xyz;
       up = position.y; tint = instanceColor;
       gl_Position = projectionMatrix * viewMatrix * world;
     }`,
   fragmentShader: /* glsl */ `
-    varying vec3 n; varying vec3 toEye; varying float up; varying vec3 tint;
+    varying vec3 n; varying vec3 toEye; varying float up; varying vec3 tint; varying vec3 at;
+    ${CLEAR}
     void main() {
       float middle = max(0.0, dot(normalize(n), normalize(vec3(toEye.x, 0.0, toEye.z))));
-      gl_FragColor = vec4(tint * pow(middle, 1.7) * pow(max(0.0, 1.0 - up), 1.4), 0.0);
+      gl_FragColor = vec4(tint * pow(middle, 1.7) * pow(max(0.0, 1.0 - up), 1.4) * clearOf(at), 0.0);
     }`,
 });
 
@@ -111,18 +117,26 @@ export class Vfx {
     this.object.add(this.shards);
 
     const bright = (o) => new THREE.MeshBasicMaterial({ toneMapped: false, fog: false, vertexColors: true, ...o });
-    this.ground = new Decals(this.object, 72, { ground: true });
-    this.air = new Decals(this.object, 160);
+    this.ground = new Decals(this.object, 110, { ground: true });
+    this.air = new Decals(this.object, 220);
     this.pillars = new Swarm(this.object, column(), beaconMaterial(), 40);
-    this.flares = new Swarm(this.object, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }), 48);
+    const soft = () => new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
+    const spot = () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.flares = new Swarm(this.object, spot(), clearly(soft()), 48);
+    /** Those of a blow that is about to land: they are part of its warning, so nothing takes light from them. */
+    this.alarms = new Swarm(this.object, spot(), soft(), 12);
     this.spears = new Swarm(this.object, facets(cone(0.5, 1, 5).translate(0, 0.5, 0)), bright(), 120);
-    this.gems = new Swarm(this.object, facets(octa(1)), bright(), 60);
+    this.gems = new Swarm(this.object, facets(octa(1)), bright(), 150);
     this.rocks = new Swarm(this.object, ico(1), new THREE.MeshStandardMaterial({ color: '#8d8198', flatShading: true }), 90);
     this.notes = new Swarm(this.object, noteShape(), bright({ side: THREE.DoubleSide }), 110);
     this.kites = new Swarm(this.object, kite(), bright(), 24);
     this.swords = new Swarm(this.object, sword(), bright(), 8);
     this.domes = shells(this.object, 16);
-    this.swarms = [this.pillars, this.flares, this.spears, this.gems, this.rocks, this.notes, this.kites, this.swords, this.domes];
+    this.fires = new Signs(this.object, 72);
+    /** Light that wide flares have thrown lately; `calm` asks for less of it. */
+    this.glare = 0;
+    this.calm = false;
+    this.swarms = [this.pillars, this.flares, this.alarms, this.spears, this.gems, this.rocks, this.notes, this.kites, this.swords, this.domes, this.fires];
 
     this.light = new THREE.PointLight('#fff', 0, 9, 1.6);
     this.object.add(this.light);
@@ -213,12 +227,18 @@ export class Vfx {
       o.fade = (1 - k) ** 1.2;
     } });
   }
-  flare(at, color, size = 1.6, life = 0.22, delay = 0) {
-    // The larger, the fainter: a wide one at full strength would blind.
-    this.flares.add({ at, color, power: 1.5 * Math.min(1, (1.8 / size) ** 0.8) * this.gain, life, delay, face: true, size, step: (o, k) => {
+  flare(at, color, size = 1.6, life = 0.22, delay = 0, pool = this.flares) {
+    // The larger, the fainter: a wide one at full strength would blind. So would several shortly after one another.
+    const power = (1.5 * Math.min(1, (1.8 / size) ** 0.8) * this.gain * (this.calm ? 0.45 : 1)) / (1 + this.glare * 0.7);
+    this.glare += this.gain * Math.min(1, (size / 3) ** 2);
+    pool.add({ at, color, power, life, delay, face: true, size, step: (o, k) => {
       o.s.setScalar(size * (0.6 + k * 0.8));
       o.fade = 1 - k;
     } });
+  }
+  /** The flash that says: answer now. */
+  alarm(at, color, size, life) {
+    this.flare(at, color, size, life, 0, this.alarms);
   }
   /** Smoke: soft, dark or coloured, laid over what is behind it. */
   puff(at, color, { n = 5, r = 0.7, spread = 0.5, life = 0.8, rise = 0.7, opacity = 0.7 } = {}) {
@@ -233,7 +253,7 @@ export class Vfx {
   }
   /** A straight glow from one point to another. style 0 light, 1 links, 2 lightning. */
   beam(from, to, color, { width = 0.3, life = 0.25, power = 1.8, style = 0, delay = 0, grow = 0 } = {}) {
-    const len = Math.hypot(to.x - from.x, to.z - from.z);
+    const len = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
     if (len < 0.2) return;
     q.setFromUnitVectors(v.set(0, 0, 1), s.copy(to).sub(from).normalize());
     this.air.add('beam', { at: s.copy(from).add(to).multiplyScalar(0.5), reach: width, a: len / 2, b: style, c: grow ? 0 : 1, color, power: power * this.gain, life, delay, q, step: (o, k) => {
@@ -254,6 +274,24 @@ export class Vfx {
       item.fade = (1 - k) ** 0.7;
     } });
     return o;
+  }
+  /** Tongues of fire that stand up out of a place, the middle first. */
+  blaze(at, { n = 8, reach = 1, tall = 1.8, life = 0.7, colors = ['#ff7a2a', '#ffae3c'] } = {}) {
+    const top = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    const seen = Math.min(1, 0.35 + 0.65 * this.gain);
+    for (let i = 0; i < Math.ceil(n * Math.max(0.6, Math.min(1.4, this.thrift))); i++) {
+      const a = i * 2.4 + rnd(0, 0.5);
+      const far = Math.sqrt((i + 0.3) / n);
+      const h = tall * (1.15 - 0.5 * far) * rnd(0.8, 1.15) * 0.62;
+      const wide = 0.3 + h * 0.42;
+      const foot = v.set(at.x + Math.sin(a) * reach * far, 0.05, at.z + Math.cos(a) * reach * far).clone();
+      this.fires.add({ kind: 'blaze', at: foot, w: wide, h, color: colors[i % 3 ? 0 : 1], life: life * rnd(0.75, 1.1), delay: far * 0.09, step: (o, k) => {
+        const grown = Math.max(0.02, Math.min(1, k * 6) * (1 - Math.max(0, (k - 0.5) / 0.5) ** 1.5));
+        o.s.set(wide * (0.5 + 0.5 * grown), 1, h * grown);
+        o.p.copy(foot).addScaledVector(top, h * grown * 0.86);
+        o.fade = seen * Math.min(1, (1 - k) * 4);
+      } });
+    }
   }
   /** Spikes of ice or thorns out of the ground. */
   spikes(at, color, { n = 7, radius = 0.55, height = 0.8, life = 0.8, power = 1.05 } = {}) {
@@ -278,6 +316,28 @@ export class Vfx {
         o.p.set(x + vx * t, Math.max(0.02, vy * t - 6.2 * t * t), z + vz * t);
         o.q.setFromEuler(new THREE.Euler(t * 9, t * 7, 0));
         o.s.setScalar(size * (1 - Math.max(0, (k - 0.7) / 0.3)));
+      } });
+    }
+  }
+  /** Glowing pieces thrown out of something that breaks. They tumble, bounce once and shrink away. */
+  chunks(at, color, { n = 10, size = 0.14, speed = 3, up = 3, spread = 0.3, life = 0.95, power = 1.05, long = 1.6 } = {}) {
+    const start = { x: at.x, y: at.y, z: at.z };
+    for (let i = 0; i < Math.ceil(n * Math.max(0.4, this.thrift)); i++) {
+      const a = rnd(0, TAU);
+      const d = spread * Math.sqrt(Math.random());
+      const p0 = { x: start.x + Math.sin(a) * d, y: Math.max(0.1, start.y + rnd(-0.6, 0.6) * Math.max(0.3, spread)), z: start.z + Math.cos(a) * d };
+      const [vx, vy, vz] = [Math.sin(a) * speed * rnd(0.4, 1.1), up * rnd(0.4, 1.2), Math.cos(a) * speed * rnd(0.4, 1.1)];
+      const big = size * rnd(0.5, 1.35);
+      const [rx, ry] = [rnd(-9, 9), rnd(-9, 9)];
+      const lasts = life * rnd(0.75, 1.15);
+      const down = (vy + Math.sqrt(vy * vy + 22 * p0.y)) / 11;
+      this.gems.add({ at: p0, color, power: power * (0.45 + 0.55 * Math.min(1.2, this.gain)), life: lasts, step: (o, k) => {
+        const t = k * lasts;
+        const s2 = t - down;
+        o.p.set(p0.x + vx * t, s2 < 0 ? p0.y + vy * t - 5.5 * t * t : Math.max(0.04, Math.abs(vy) * 0.5 * s2 - 5.5 * s2 * s2), p0.z + vz * t);
+        o.q.setFromEuler(E.set(rx * t, ry * t, 0));
+        const left = big * (1 - ease(Math.max(0, (k - 0.62) / 0.38)));
+        o.s.set(left * 0.7, left * long, left * 0.55);
       } });
     }
   }
@@ -392,6 +452,7 @@ export class Vfx {
     this.ground.update(dt, time, this.camera);
     this.air.update(dt, time, this.camera);
     this.light.intensity *= Math.exp(-7 * dt);
+    this.glare *= Math.exp(-2.5 * dt);
   }
 
   /** Before a fight one of everything is drawn, so the graphics card has prepared it all. settle() clears it away. */

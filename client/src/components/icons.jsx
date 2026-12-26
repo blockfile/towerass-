@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ITEM_TEMPLATES } from '@ascension/shared';
+import { ELEMENTS, ITEM_TEMPLATES } from '@ascension/shared';
 import { itemArt, skillArt, thingArt } from '../art/index.js';
 import { cx } from '../lib/format.js';
 
@@ -186,6 +186,14 @@ const STATUS = {
   weaken: ['#d89ad0', [['M21 2.5L20 7l-5 5-3.5-3.5 5-5z'], ['M9.5 11l3.5 3.5-2.5 2.5L7 13.5z'], ['M5 12.5l6.5 6.5-1.6 1.6-6.5-6.5z'], ['M16 15l5 6-6.5-4.5z', 'l'], ['M3 4l5 5-6-2.5z', 'l']]],
   sunder: ['#ff9a8a', [['M11 2.3l-1.5 6 3 3-3 4 1.5 5.7L4 11V4.5z'], ['M13.5 2.4L20 4.5V11l-6.5 9-1.3-4.7 3.3-4-3.2-3z'], ['M11 2.3l-1.5 6L4 11V4.5z', 'l']]],
   mark: ['#ff8fd0', [['M12 4l5.7 2.3L20 12l-2.3 5.7L12 20l-5.7-2.3L4 12l2.3-5.7zM12 7L8.5 8.5 7 12l1.5 3.5L12 17l3.5-1.5L17 12l-1.5-3.5z'], ['M12 4v3L8.5 8.5 7 12l1.5 3.5L12 17v3l-5.7-2.3L4 12l2.3-5.7z', 'l'], ...around(4, 'M12 .5l1.8 6h-3.6z'), ['M12 9.5l2.5 2.5-2.5 2.5L9.5 12z']]],
+  frozen: ['#bfe9ff', [...around(6, 'M10.6 12V5.1L7.6 3l1.5-2.1L12 3 14.9.9 16.4 3l-3 2.1V12z'), ...around(6, 'M12 12h-1.4V5.1L7.6 3l1.5-2.1L12 3z', 'l')]],
+  wet: ['#4fa9ff', [2, 8.4, 14.8].flatMap((y) => at(`translate(0 ${y})`, [['M1 4.6L6.2 0 12 3.6 17.8 0 23 4.6v3.8L17.8 4 12 7.6 6.2 4 1 8.4z'], ['M1 4.6L6.2 0v4L1 8.4zM12 3.6L17.8 0v4L12 7.6z', 'l']]))],
+  shocked: ['#ffe45c', [['M15.5.5L3 13.6h7L6.5 23.5 21 9.4h-7.6l5-8.9z'], ['M15.5.5L3 13.6h7l3.4-4.2 5-8.9z', 'l']]],
+  rooted: ['#c9a06a', [['M8.6 1h6.8v5.6l1.8 2.6 4.6 2.4L23 22.5l-4.2-7-3-1.4.9 9.4L13 17.6l-1-3.4-1 3.4-3.7 5.9.9-9.4-3 1.4-4.2 7L2.2 11.6l4.6-2.4 1.8-2.6z'], ['M8.6 1H12v13.2l-1 3.4-3.7 5.9.9-9.4-3 1.4-4.2 7L2.2 11.6l4.6-2.4 1.8-2.6z', 'l']]],
+  blinded: ['#b9c4e6', [...[0, 180].map((r) => ['M0 12L6 5.6 12 3.8l2.9.9-4.1 4.1-2.6.6-.6 2.6-3.9 3.9z', 'b', r]), ['M0 12L6 5.6 12 3.8l2.9.9-4.1 4.1-2.6.6-.6 2.6-3.9 3.9z', 'l'], ['M20.2 1.2l2.6 2.6-19 19-2.6-2.6z']]],
+  silenced: ['#7fe0cc', [['M4.5 1.5h15l3 3V15l-3 3H13l-6.2 5.5V18H4.5l-3-3V4.5zM7.2 6.9l2.9 2.9-2.9 2.9L9.1 14.6l2.9-2.9 2.9 2.9 1.9-1.9-2.9-2.9 2.9-2.9L14.9 5 12 7.9 9.1 5z'], ['M4.5 1.5H12v6.4L9.1 5 7.2 6.9l2.9 2.9-2.9 2.9L9.1 14.6l2.9-2.9V18h1l-6.2 5.5V18H4.5l-3-3V4.5z', 'l']]],
+  cursed: ['#b98cff', [['M12 1l7 2.6 3 6.4-1.4 5-3.4 2.2V23h-3.4v-3h-1v3h-1.6v-3h-1v3H6.8v-5.8L3.4 15 2 10l3-6.4zM5.8 9.2l.7 3.6 2.6 1.4 2-2.2-.6-2.8zM18.2 9.2l-.7 3.6-2.6 1.4-2-2.2.6-2.8zM12 14.2l-1.4 2.8h2.8z'], ['M12 1v13.2L10.6 17H12v3h-.8v0h-1v3H6.8v-5.8L3.4 15 2 10l3-6.4zM5.8 9.2l.7 3.6 2.6 1.4 2-2.2-.6-2.8z', 'l']]],
+  frightened: ['#f4d8ff', [['M15.5.8l2.8 1.5.5 2.8-2.1 2-2.8-.5-1.3-2.4z'], ['M10.4 5.6l5 2.2-2.2 6.6-4.8-1.8z'], ['M14.6 8l2.7 3.4 4.4-1.4 1 2.2-6.2 2.3-4.2-4.3z'], ['M11 5.5L5.2 6.4 2.6 11.6l2.2 1.1 2.2-4 4-.4z', 'b'], ['M8.4 12l5.4 2.6 2 3.6-2 5.4-2.6-.8 1.5-4.4-5.4-2.6z'], ['M8 12.4l3 2.4-3.6 5H1V17.2h4.9z'], ['M11 5.5l4.4 2.3-1 3.2-6-.4.4-2.3-1.8.4-2.2 4-2.2-1.1 2.6-5.2z', 'l']]],
   guard: ['#8fb0e6', [[SHIELD], [SHIELD_LIT, 'l'], ['M12 7l4 1.3v3L12 17l-4-5.7v-3z', 'd']]],
   aegis: ['#ffe680', [['M12 1.5l9 2.3v7.7L17.5 18 12 22.5 6.5 18 3 11.5V3.8zM12 5.5l-1.8 4.7L5.5 12l4.7 1.8L12 18.5l1.8-4.7 4.7-1.8-4.7-1.8z'], ['M12 1.5v4l-1.8 4.7L5.5 12l4.7 1.8L12 18.5v4L6.5 18 3 11.5V3.8z', 'l']]],
   oath: ['#93a0ff', [['M8 4.5l7 7-2.6 2.6-1.9-1.9.7-.7L8 8.3l-3.2 3.2L8 14.7l.6-.6 1.9 1.9L8 18.5l-7-7z'], ['M8 4.5v3.8l-3.2 3.2H1z', 'l'], ['M16 19.5l-7-7 2.6-2.6 1.9 1.9-.7.7 3.2 3.2 3.2-3.2L16 9.3l-.6.6L13.5 8 16 5.5l7 7z'], ['M16 19.5v-3.8l3.2-3.2H23z', 'd']]],
@@ -201,10 +209,38 @@ const STATUS = {
   shield: ['#8fe6d4', [['M12 2l7.5 3.5L23 13l-2 8H3l-2-8 3.5-7.5z'], ['M12 2v19H3l-2-8 3.5-7.5z', 'l'], ['M12 6.5l4 2 2 4.5-1.2 5H7.2L6 13l2-4.5z', 'd'], ['M12 10.5l2.2 3-2.2 4.5L9.8 13.5z']]],
   veil: ['#a8a6d6', [['M12 1l6.5 5.5L21 14l-2.5 8.5h-13L3 14l2.5-7.5zM12 6.5l-4.5 4v5l4.5 3.5 4.5-3.5v-5z'], ['M12 1v5.5l-4.5 4v5L12 19v3.5H5.5L3 14l2.5-7.5z', 'l'], ['M8.7 11.8l2.8 1.4-.5 1.6-2-.8zM15.3 11.8l-2.8 1.4.5 1.6 2-.8z']]],
 };
+export const statusColor = (id) => STATUS[id]?.[0];
 export const StatusIcon = ({ id, className, style, title }) => {
   const [color, shapes] = STATUS[id] ?? STATUS.might;
   return <Icon shapes={shapes} title={title} className={className} style={{ color, ...style }} />;
 };
+
+/** Elements stand on a plate, dark on their colour; effects stand free. So fire that strikes is not taken for a fire that burns. */
+const PLATE = 'M7 .5h10L23.5 7v10L17 23.5H7L.5 17V7z';
+const ELEMENT = {
+  blade: SWORD.map(([d]) => d).join(''),
+  blunt: 'M3 1.5h18l2 3v5l-2 3h-6.7V23H9.7V12.5H3l-2-3v-5z',
+  fire: `${FLAME}M12 11l-3 4.5 1.5 4.5h3l1.5-4.5z`,
+  ice: STATUS.frozen[1].filter(([, tone]) => !tone).map(([d, , turn]) => [d, turn]),
+  lightning: STATUS.shocked[1][0][0],
+  poison: DROP,
+  light: [['M12 6.5l4 1.5 1.5 4-1.5 4-4 1.5L8 16l-1.5-4L8 8z', 0], ...around(8, 'M12-.5l1.9 5h-3.8z').map(([d, , turn]) => [d, turn])],
+  shadow: 'M14.5 1L7 3.5 2.5 10l.5 7.5L9 23l8 .5 5.5-4.5-7.5 0-4.5-5 .5-7.5z',
+  arcane: 'M12-.5l3 9.5 9.5 3-9.5 3-3 9.5L9 15l-9.5-3L9 9z',
+  sound: 'M8.5 3L22 .5v15.5l-3.5 3.5h-3.5l-1.5-3 3-3H18V7L12.5 8v12l-3.5 3.5H5l-2-3 3-3.5h2.5z',
+};
+export function ElementIcon({ id, className = 'size-5', title }) {
+  const glyph = ELEMENT[id];
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden={title ? undefined : true} role={title ? 'img' : undefined} aria-label={title} focusable="false">
+      <path d={PLATE} fill={ELEMENTS[id].color} />
+      <path d="M7 .5h10L.5 17V7z" fill="#fff" opacity="0.3" />
+      <g transform="translate(4.7 4.7) scale(.608)" fill="#1b1430">
+        {(typeof glyph === 'string' ? [[glyph, 0]] : glyph).map(([d, turn], i) => <path key={i} d={d} fillRule="evenodd" transform={turn ? `rotate(${turn} 12 12)` : undefined} />)}
+      </g>
+    </svg>
+  );
+}
 
 const ITEM = {
   sword: SKILL.strike,

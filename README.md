@@ -30,7 +30,7 @@ An account has room for one hero of each class: Warrior, Assassin, Mage, Cleric 
 
 Select a hero to see who they are, to invite them to a party or to mute them.
 
-Every level after the first gives a skill point, and so does the last boss of each region, once. Points are spent on the hero's page under Skills. Up to six skills go into a fight. Unlearning everything is free until level 15.
+Every level after the first gives a skill point, and so does the last boss of each region, once. Points are spent on the hero's page under Skills, where every skill shows what the next level adds: damage, reach and the area it covers. Up to six skills go into a fight. Unlearning everything is free until level 15.
 
 ## The level a floor needs
 
@@ -57,6 +57,9 @@ Whoever clears one floor after the other almost always has the level for the nex
 - An answer within 0.27 s of the flash is perfect: it restores some HP and raises your damage by 30% for a few seconds.
 - Parries fill the gold Break bar. A broken boss is helpless and takes 50% more damage.
 - In a party, a fallen hero can be revived by an ally.
+- Skills leave **effects** on enemies: frozen, wet, shocked, burning and more. The signs above an enemy, or under a boss's name, show which and for how many seconds.
+- Most skills have an **element**. The right one on an effect is a **combo** and does about twice the damage: lightning or a blunt blow on a frozen enemy, for example. The same again, ice on ice, does half. A key that would make a combo right now has a second edge and the sign of the effect on top.
+- The whole table is under All combos, on the Skills page and in How to fight.
 
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |

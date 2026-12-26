@@ -4,13 +4,19 @@
  * A unit has at most one of each kind: { until, value, dps, h, by, song, paid }
  *   value  its strength   dps  damage or healing per second instead   h  the hero it comes from   by  the enemy it comes from
  *   song   the song that keeps it going, if one does                  paid  until when its damage or healing was given
+ *   told   the end players were last told                            since  when it began, or last began anew
+ *
+ * Whatever takes away an enemy's choices tires: see TAKES and TIRED in shared/src/effects.js. The enemy keeps count
+ * per kind in `tired`: { [word]: { n, until } }, so nothing can hold it for ever.
  */
-import { STATUSES, mitigation } from '@ascension/shared';
+import { EFFECT, PUTS_OUT, STATUSES, TAKES, TIRED, barred, mitigation } from '@ascension/shared';
 import { mod, r3 } from './measure.js';
 
 /** Damage and healing over time are given once per second. */
 const PAY_EVERY = 1;
 const strength = (st) => st.dps || st.value;
+/** What lasts less than this many seconds longer is not announced again. */
+const WORTH_TELLING = 0.3;
 
 export const statuses = {
   value(u, id) {
@@ -19,8 +25,19 @@ export const statuses = {
 
   /** The stronger one of a kind stays, an equal one lasts longer. A song may always change what it gave itself. */
   give(u, id, { until, value = 0, dps = 0, h = null, by = null, song = null }) {
-    const st = { until, value, dps, h, by, song, paid: this.now };
+    const foe = !u.characterId;
     const old = u.statuses.get(id);
+    if (foe && barred(id, u.statuses)) return;
+    if (foe && TAKES[id]) {
+      until = this.endure(u, id, until, old);
+      if (until === null) return;
+    }
+    if (id === 'veil') {
+      const veil = this.hide(u, until, value);
+      if (!veil) return;
+      ({ until, value } = veil);
+    } else if (id === 'taunt') this.reveal(u);
+    const st = { until, value, dps, h, by, song, paid: this.now, told: old?.told ?? 0, since: this.now };
     const more = old ? strength(st) - strength(old) : 1;
     const equal = Math.abs(more) < 1e-6;
     if (old) {
@@ -31,8 +48,63 @@ export const statuses = {
       if (u.dead) return;
     }
     u.statuses.set(id, st);
-    if (u.characterId && !(equal && song && old.song === song)) this.tellStatus(u, id, st);
-    if (id === 'stun') this.interrupt(u);
+    if (id === 'veil' && !old) this.vanish(u);
+    if (!(equal && song && old.song === song) && !(foe && equal && !song && until - st.told < WORTH_TELLING)) this.tellStatus(u, id, st);
+    if (!foe) return;
+    for (const gone of PUTS_OUT[id] ?? []) this.strip(u, gone);
+    this.takeEffect(u, id);
+  },
+
+  /**
+   * How long an effect that tires really lasts on this enemy: until when, or null if it changes nothing. Each one soon
+   * after the last of its kind lasts less, and one too many does nothing at all.
+   */
+  endure(foe, id, until, old) {
+    const word = TAKES[id].tires;
+    const share = this.patience(foe, word);
+    const end = this.now + (until - this.now) * share;
+    if (!share) this.emit('shrug', { id: foe.id, s: id });
+    if (!share || (old && end <= old.until)) return null;
+    this.tire(foe, word, end);
+    return end;
+  },
+  /** What share of its time the next effect of this kind would last. */
+  patience(foe, word) {
+    const past = foe.tired[word];
+    return past && this.now < past.until ? (TIRED.share[+foe.boss][past.n] ?? 0) : 1;
+  },
+  tire(foe, word, end) {
+    const n = this.patience(foe, word) === 1 ? 0 : foe.tired[word].n;
+    foe.tired[word] = { n: n + 1, until: end + TIRED.forget };
+  },
+  /** What happens to an enemy the moment an effect takes hold. */
+  takeEffect(foe, id) {
+    if (TAKES[id]?.hold) {
+      if (!foe.boss) this.interrupt(foe);
+    } else if (id === 'rooted' || id === 'silenced') this.callOff(foe, (p) => !this.able(foe, p));
+    else if (id === 'frightened' && !foe.boss) this.callOff(foe);
+    else if (id === 'shocked' && !foe.boss && this.patience(foe, 'shocked') > 0) {
+      this.tire(foe, 'shocked', this.now);
+      this.callOff(foe);
+    }
+  },
+  /** Cannot do anything at all. */
+  held(foe) {
+    return !foe.boss && (foe.statuses.has('stun') || foe.statuses.has('frozen'));
+  },
+  /** How much slower a boss is for what would hold a lesser enemy. */
+  drag(foe) {
+    let most = 0;
+    if (foe.boss) for (const [id, { drag = 0 }] of Object.entries(TAKES)) if (drag > most && foe.statuses.has(id)) most = drag;
+    return most;
+  },
+  /** Share of its turning speed an enemy has left. */
+  agility(foe) {
+    return (1 - this.drag(foe)) * (foe.statuses.has('wet') ? EFFECT.wet[+foe.boss] : 1);
+  },
+  /** Share of its walking speed an enemy has left. */
+  footing(foe) {
+    return (1 - this.value(foe, 'slow')) * (1 - this.drag(foe)) * (foe.statuses.has('rooted') ? EFFECT.rooted[+foe.boss] : 1);
   },
 
   /** A status from a hero's skill, as strong as that hero makes it. */
@@ -51,20 +123,20 @@ export const statuses = {
     this.give(h, s.id, { until: this.now + s.time, value: s.value, dps: (s.power ?? 0) * foe.atk * (1 - mitigation(h.stats.def, foe.level)), by: foe.id });
   },
 
-  /** Take a status away before its time. */
+  /** Take a status away before its time. Of a fallen enemy nobody needs to hear it. */
   strip(u, id) {
-    if (u.statuses.delete(id) && u.characterId) this.emit('st', { id: u.id, s: id, until: 0, v: 0 });
+    if (u.statuses.delete(id) && !u.dead) this.emit('st', { id: u.id, s: id, until: 0, v: 0 });
   },
   cleanse(h) {
     for (const id of h.statuses.keys()) if (STATUSES[id].bad) this.strip(h, id);
   },
 
-  /** The song has stopped for this hero: what it gave fades by itself. */
-  fade(h, song) {
-    for (const [id, st] of h.statuses) {
+  /** The song has stopped for this hero or enemy: what it gave fades by itself. */
+  fade(u, song) {
+    for (const [id, st] of u.statuses) {
       if (st.song !== song) continue;
       st.song = null;
-      this.tellStatus(h, id, st);
+      this.tellStatus(u, id, st);
     }
   },
 
@@ -87,10 +159,14 @@ export const statuses = {
     else this.heal(u, amount, st.h);
   },
 
-  statusView(id, st) {
-    return { s: id, until: st.song ? null : r3(st.until), v: r3(strength(st)), ...(id === 'oath' && { by: st.h.id }) };
+  statusList(u) {
+    return [...u.statuses].map(([id, st]) => ({ ...this.statusView(id, st), ...(!st.song && { span: r3(st.until - st.since) }) }));
   },
-  tellStatus(h, id, st) {
-    this.emit('st', { id: h.id, ...this.statusView(id, st) });
+  statusView(id, st) {
+    return { s: id, until: st.song ? null : r3(st.until), v: r3(strength(st)), ...((id === 'oath' || (st.h && STATUSES[id].bad)) && { by: st.h.id }) };
+  },
+  tellStatus(u, id, st) {
+    st.told = st.until;
+    this.emit('st', { id: u.id, ...this.statusView(id, st) });
   },
 };

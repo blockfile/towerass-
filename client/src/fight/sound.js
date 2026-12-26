@@ -123,6 +123,50 @@ const SKILL_SOUND = {
 };
 /** When something called from the sky arrives. */
 const LANDING = { starfall: () => { boom(100, 0.42); bells([1047, 1319, 1568], 0.04, 0.08); }, cataclysm: () => { boom(70, 0.7); noise(1200, { to: 90, dur: 0.9, vol: 0.4, q: 0.4 }); }, judgement: () => { boom(120, 0.34); glass(784); }, daybreak: () => bells([523, 659, 784, 1047], 0.05, 0.1), lullaby: () => chord([587, 494, 392, 330], 0.11, { vol: 0.09, dur: 0.7 }), execute: () => boom(100, 0.45) };
+const zap = (vol = 0.34, delay = 0) => {
+  noise(5200, { to: 900, dur: 0.2, vol, q: 0.6, delay });
+  tone(1500, { to: 90, dur: 0.16, vol: vol * 0.5, type: 'sawtooth', delay });
+};
+const hiss = (dur, vol = 0.34, delay = 0) => noise(4600, { to: 1700, dur, vol: vol * 1.3, q: 0.4, delay });
+const whoosh = (vol = 0.4, delay = 0) => noise(280, { to: 1500, dur: 0.42, vol, q: 0.6, delay });
+const cutting = (delay = 0) => {
+  noise(2600, { to: 7200, dur: 0.13, vol: 0.34, q: 1.6, delay });
+  tone(2350, { to: 2300, dur: 0.5, vol: 0.13, type: 'triangle', delay: delay + 0.04 });
+};
+const crackle = (n, f, gap, vol = 0.24) => {
+  for (let i = 0; i < n; i++) noise(f * (0.7 + Math.random() * 0.7), { dur: 0.04, vol: vol * (1 - i / (n + 2)), q: 3, delay: i * gap * (0.6 + Math.random() * 0.8) });
+};
+/** Every combo has a voice of its own, by the ids of COMBOS: first what strikes, then what it does to the effect. */
+const COMBO_SOUND = {
+  overload: () => { zap(0.42); [1760, 2217, 2637].forEach((f, i) => tone(f, { dur: 0.3, vol: 0.08, delay: 0.05 + i * 0.075 })); zap(0.24, 0.09); zap(0.18, 0.18); },
+  shatter: () => { boom(120, 0.34); noise(6400, { to: 2400, dur: 0.34, vol: 0.4, q: 1.2 }); for (let i = 0; i < 9; i++) tone(1700 + Math.random() * 2600, { dur: 0.16 + Math.random() * 0.2, vol: 0.085, type: 'triangle', delay: 0.02 + i * 0.032 }); },
+  thaw: () => { hiss(0.4, 0.2); crackle(7, 900, 0.05, 0.3); tone(880, { to: 420, dur: 0.4, vol: 0.09 }); },
+  discharge: () => { zap(0.46); boom(85, 0.34); crackle(10, 3600, 0.035); noise(900, { to: 260, dur: 0.4, vol: 0.24, q: 1 }); },
+  flashFreeze: () => { noise(1400, { to: 7000, dur: 0.16, vol: 0.28, q: 1.4 }); [1320, 1760, 2349, 3136].forEach((f, i) => tone(f, { dur: 0.34, vol: 0.1, type: 'triangle', delay: 0.07 + i * 0.024 })); noise(4200, { dur: 0.07, vol: 0.4, q: 2, delay: 0.09 }); },
+  prism: () => bells([1047, 1319, 1568, 1976, 2349, 2637], 0.045, 0.1),
+  explosion: () => { boom(64, 0.62); noise(1300, { to: 120, dur: 0.65, vol: 0.42, q: 0.4 }); crackle(6, 700, 0.06, 0.28); },
+  wildfire: () => { whoosh(0.46); chord([330, 415, 494, 659], 0.06, { vol: 0.09, dur: 0.6 }); whoosh(0.26, 0.2); },
+  steam: () => { hiss(0.95, 0.42); noise(700, { to: 300, dur: 0.5, vol: 0.2, q: 0.6 }); },
+  combustion: () => { whoosh(0.5); tone(140, { to: 420, dur: 0.4, vol: 0.2, type: 'sawtooth' }); noise(900, { to: 2600, dur: 0.6, vol: 0.28, q: 0.5, delay: 0.08 }); crackle(8, 1500, 0.06); },
+  thunderclap: () => { noise(2600, { to: 90, dur: 0.75, vol: 0.52, q: 0.35 }); boom(70, 0.6); zap(0.26, 0.1); },
+  cascade: () => { zap(0.24); [880, 1109, 1397, 1760].forEach((f, i) => tone(f, { to: f * 1.12, dur: 0.26, vol: 0.11, type: 'triangle', delay: i * 0.07 })); },
+  bloodScent: () => { cutting(); tone(330, { to: 120, dur: 0.55, vol: 0.16, type: 'sawtooth', delay: 0.05 }); noise(400, { to: 1300, dur: 0.4, vol: 0.2, q: 2, delay: 0.14 }); },
+  taint: () => { noise(420, { to: 180, dur: 0.3, vol: 0.44, q: 3.5 }); tone(196, { to: 139, dur: 0.4, vol: 0.16, type: 'sawtooth' }); crackle(5, 500, 0.07, 0.3); },
+  cleanCut: () => { cutting(); tone(3136, { dur: 0.6, vol: 0.1, delay: 0.05 }); boom(150, 0.22); },
+  rudeAwakening: () => { chord([494, 523, 740], 0, { vol: 0.17, dur: 0.5 }); noise(3000, { to: 1200, dur: 0.24, vol: 0.28, q: 2 }); bells([1976, 1568], 0.05, 0.08); },
+  pyre: () => { whoosh(0.5); crackle(12, 1100, 0.045, 0.34); boom(90, 0.24); },
+  crush: () => { boom(58, 0.7); crackle(6, 420, 0.03, 0.5); },
+  blindside: () => { noise(500, { to: 300, dur: 0.12, vol: 0.2, q: 0.8 }); cutting(0.05); },
+  fromTheDark: () => { tone(98, { to: 62, dur: 0.5, vol: 0.32, type: 'sawtooth' }); for (const delay of [0.09, 0.125, 0.16]) noise(2000, { to: 5200, dur: 0.09, vol: 0.24, q: 1.6, delay }); },
+  unravel: () => { crackle(5, 3000, 0.04, 0.3); [1568, 1245, 988, 740, 587].forEach((f, i) => tone(f, { to: f * 0.86, dur: 0.3, vol: 0.1, type: 'triangle', delay: i * 0.055 })); },
+  // The quiet before it is the sound of it.
+  silentKill: () => { tone(72, { to: 48, dur: 0.24, vol: 0.4 }); noise(3800, { to: 8200, dur: 0.07, vol: 0.16, q: 2, delay: 0.19 }); tone(1480, { dur: 0.7, vol: 0.05, delay: 0.21 }); },
+  exorcism: () => { bells([523, 784, 1047, 1568], 0.05, 0.12); tone(233, { to: 932, dur: 0.6, vol: 0.09, type: 'sawtooth' }); },
+  graveChill: () => { tone(147, { to: 139, dur: 0.7, vol: 0.2, type: 'sawtooth' }); glass(1175, 0.16); noise(3600, { to: 1500, dur: 0.5, vol: 0.2, q: 2.4, delay: 0.08 }); },
+  cutDown: () => { heavySwish(); cutting(0.04); boom(110, 0.3); },
+  reckoning: () => { bells([784, 988, 1175], 0, 0.13); boom(105, 0.34); noise(5000, { to: 9000, dur: 0.4, vol: 0.12, q: 0.8 }); },
+  panic: () => { tone(622, { to: 1245, dur: 0.3, vol: 0.14, type: 'sawtooth' }); tone(659, { to: 1175, dur: 0.34, vol: 0.12, type: 'square', delay: 0.02 }); chord([311, 330, 466], 0.02, { dur: 0.5, vol: 0.09 }); },
+};
 /** Allies are heard, but never over the two cues that ask for an answer. */
 function heard(own, play) {
   level = own ? 1 : 0.3;
@@ -138,7 +182,35 @@ export const sfx = {
     glass(740, 0.3);
     noise(3400, { to: 1500, dur: 0.16, vol: 0.3, q: 1.6 });
   }),
+  combo: (id, own) => heard(own, COMBO_SOUND[id]),
+  /** A blow that the enemy hardly feels. */
+  dull(own) {
+    const t = performance.now();
+    if (t - lastHit < 70) return;
+    lastHit = t;
+    heard(own, () => {
+      tone(118, { to: 82, dur: 0.09, vol: 0.24 });
+      noise(260, { to: 140, dur: 0.09, vol: 0.26, q: 0.6, type: 'lowpass' });
+    });
+  },
   boon: () => bells([659, 880], 0.06, 0.05),
+  /** A breath drawn in, and notes that sink away. */
+  vanish: (own) => heard(own, () => {
+    noise(3200, { to: 260, dur: 0.5, vol: 0.3, q: 1.1 });
+    [784, 622, 466].forEach((f, i) => tone(f, { to: f * 0.94, dur: 0.42, vol: 0.07, delay: 0.05 + i * 0.09 }));
+  }),
+  /** They have seen you again. */
+  found() {
+    tone(392, { dur: 0.1, vol: 0.12, type: 'triangle' });
+    tone(554, { dur: 0.2, vol: 0.13, type: 'triangle', delay: 0.08 });
+  },
+  /** A heartbeat, then the blade. */
+  ambush: (own) => heard(own, () => {
+    tone(88, { to: 44, dur: 0.3, vol: 0.5 });
+    cutting(0.03);
+    tone(1245, { to: 2490, dur: 0.2, vol: 0.12, type: 'triangle', delay: 0.03 });
+    noise(700, { to: 180, dur: 0.3, vol: 0.28, q: 0.7, delay: 0.05 });
+  }),
   curse: () => tone(262, { to: 185, dur: 0.24, vol: 0.14, type: 'sawtooth' }),
   raise: () => bells([392, 523, 659, 784], 0.08, 0.1),
   /** Gold rings high, red knocks low, so the answer can be chosen by ear. */

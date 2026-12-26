@@ -54,7 +54,7 @@ export const FX = {
     hit: (v, t, c) => { v.flare(c.at, '#c8f08a', 2.8 * c.big, 0.26); v.ring(c.at, c.color, { to: 1.3 * c.big, life: 0.3, vertical: true, width: 0.16 }); v.puff(c.at, '#5f9a4a', { n: 5, r: 0.6 * c.big, spread: 0.5 }); splash(v, c, 44, { dir: null, speed: 6.5, up: 3, size: 0.07, life: 0.7 }); } },
   execute: { color: '#ffd9cc', spark: '#ff8a6a',
     cast: (v, c) => (c.s.kind === 'cone' ? swing(v, c, '#ffd9cc', { life: 0.36, power: 2 }) : null),
-    land: (v, c) => { v.ring(high(c.spot, 0.07), '#e8dccf', { to: c.s.r * 1.15, life: 0.42, width: 0.13 }); v.rubble(c.spot, 10, c.s.r); v.crack(c.spot, c.s.r * 0.95); },
+    land: (v, c) => { v.ring(high(c.spot, 0.07), '#e8dccf', { to: c.s.r, life: 0.42, width: 0.13 }); v.rubble(c.spot, 10, c.s.r); v.crack(c.spot, c.s.r * 0.95); },
     hit: (v, t, c) => { cut(v, c, 1.5, { roll: 0.5, life: 0.34 }); cut(v, c, 1.4, { roll: 2.1, life: 0.34, delay: 0.05 }); v.flare(c.at, c.color, 2.6); splash(v, c, 32, { speed: 6.5, life: 0.75, size: 0.065 }); } },
   whirl: { color: '#f6ead6', spark: '#ffc890', cast: (v, c) => { spin(v, c, '#f6ead6'); if (!c.i) v.ring(flat(c.a), '#d9d2c6', { to: c.s.r, life: 0.4, width: 0.06, power: 0.7 }); },
     hit: (v, t, c) => { cut(v, c, 0.95, { roll: 1.3 }); splash(v, c, 12); } },
@@ -70,7 +70,7 @@ export const FX = {
 
   // ================================================================ weight
   impact: { color: '#ffe2bd', spark: '#ffab6a',
-    cast: (v, c) => { v.streak(c.at, c.a, '#ffe2bd', { width: 0.6, life: 0.36, power: 1 }); v.puff(high(c.at, 0.2), '#8d8198', { n: 3, r: 0.5, spread: 0.3, life: 0.6, opacity: 0.5 }); },
+    cast: (v, c) => { v.streak(c.at, c.a, '#ffe2bd', { width: c.s.w * 0.45, life: 0.36, power: 1 }); v.puff(high(c.at, 0.2), '#8d8198', { n: 3, r: 0.5, spread: 0.3, life: 0.6, opacity: 0.5 }); },
     hit: (v, t, c) => { v.flare(c.at, c.color, 2.4 * c.big); v.ring(c.at, c.color, { to: 1.1 * c.big, life: 0.24, vertical: true, width: 0.16 }); v.rubble(t.object.position, 5, t.radius); splash(v, c, 26, { speed: 6 }); } },
   quake: { color: '#e3d8c8', spark: '#b7a48c',
     cast: (v, c) => { v.ring(flat(c.a), '#d8cdbd', { to: c.s.r, life: 0.5, width: 0.2, power: 1.2 }); v.ring(flat(c.a), '#b8aac0', { to: c.s.r * 0.7, life: 0.5, width: 0.1, delay: 0.09 }); v.crack(c.at, c.s.r * 0.95, { life: 2.2 }); v.rubble(c.at, 18, c.s.r * 1.3); v.puff(c.a.at(0.1), '#8d8198', { n: 8, r: 0.9, spread: c.s.r * 0.6, life: 0.9, opacity: 0.5 }); },
@@ -80,8 +80,8 @@ export const FX = {
       const { range, w } = c.s;
       const [fx, fz] = forward(c.yaw);
       const start = ahead(c, 0.6, 0.75);
-      v.air.add('sweep', { at: start, reach: w * 1.05, a: 1.15, b: 1, c: 1.05, color: '#dfe8ff', power: 2.6 * v.gain, life: 0.34, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw), step: (o, k) => {
-        o.p.set(start.x + fx * range * k, 0.75, start.z + fz * range * k);
+      v.air.add('sweep', { at: start, reach: w * 0.55, a: 1.15, b: 1, c: 1.05, color: '#dfe8ff', power: 2.6 * v.gain, life: 0.34, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw), step: (o, k) => {
+        o.p.set(start.x + fx * (range - 1) * k, 0.75, start.z + fz * (range - 1) * k);
         o.fade = Math.min(1, (1 - k) * 3);
       } });
       v.beam(ahead(c, 0.4, 0.09), ahead(c, range, 0.09), '#9fb8ff', { width: w * 0.5, life: 0.75, power: 0.7, grow: 0.4 });
@@ -96,13 +96,13 @@ export const FX = {
 
   // ================================================================ venom and shadow
   venom: { color: '#b4f07a', spark: '#6fcf5a',
-    cast: (v, c) => { v.streak(c.at, c.a, '#9be36a', { width: 0.6, life: 0.45, power: 1.2 }); v.puff(high(c.at, 0.5), '#4f8a42', { n: 4, r: 0.5, spread: 0.4, life: 0.6 }); },
+    cast: (v, c) => { v.streak(c.at, c.a, '#9be36a', { width: c.s.w * 0.45, life: 0.45, power: 1.2 }); v.puff(high(c.at, 0.5), '#4f8a42', { n: 4, r: 0.5, spread: 0.4, life: 0.6 }); },
     hit: (v, t, c) => { cut(v, c, 0.95); splash(v, c, 18, { up: 2.6, gravity: 9, size: 0.06 }); } },
   dart: { color: '#d4f59a', spark: '#9be36a', shot: { look: 'blade', size: 0.85, trail: 1 },
     cast: (v, c) => v.flare(c.a.at(0.62), '#b4f07a', 0.8),
     hit: (v, t, c) => { v.ring(c.at, c.color, { to: 0.9 * c.big, life: 0.26, vertical: true }); v.puff(c.at, '#5f9a4a', { n: 2, r: 0.45, spread: 0.2, life: 0.6 }); splash(v, c, 14, { gravity: 7 }); } },
   needles: { color: '#c8f58a', spark: '#8fd85a', shot: { look: 'blade', size: 0.7, trail: 0.5 },
-    cast: (v, c) => { v.sweep(high(c.at, 0.8), '#c8f58a', { r: 2.2, arc: TAU, life: 0.3 }); v.ring(flat(c.a), '#9be36a', { to: 3, life: 0.4, width: 0.07 }); },
+    cast: (v, c) => { v.sweep(high(c.at, 0.8), '#c8f58a', { r: 2.2, arc: TAU, life: 0.3 }); v.ring(flat(c.a), '#9be36a', { to: c.s.range, life: 0.6, width: 0.05 }); },
     hit: (v, t, c) => splash(v, c, 10, { gravity: 7 }) },
   venomCloud: { color: '#8fdc6a', spark: '#6fbf5a', ground: '#7ccf62', field: 'venom',
     cast: (v, c) => v.wisp(c.a.at(0.7), high(c.spot, 0.2), '#a8e87a', { life: 0.2, size: 0.16 }),
@@ -114,7 +114,7 @@ export const FX = {
     cast: (v, c) => { v.puff(high(c.at, 0.7), '#3a2a66', { n: 6, r: 0.7, spread: 0.3 }); v.sweep(c.a.at(0.45), '#c3a4ff', { yaw: c.yaw, r: c.s.r, arc: 2, life: 0.28 }); },
     hit: (v, t, c) => { cut(v, c, 1.15, { roll: 0.3 }); cut(v, { ...c, color: c.spark }, 1.05, { roll: -1.1, delay: 0.06 }); splash(v, c, 22, { gravity: -0.5, drag: 3, life: 0.8, size: 0.07 }); } },
   smoke: { color: '#8f84bd', spark: '#6a5ca0',
-    cast: (v, c) => { v.puff(c.a.at(0.35), '#4a4070', { n: 16, r: 1, spread: 0.9, life: 1.2, rise: 0.9, opacity: 0.8 }); v.puff(c.a.at(0.2), '#7a6fa8', { n: 6, r: 0.6, spread: 1.2, life: 0.9 }); v.emit({ at: c.a.at(0.4), n: 18, color: '#8f84bd', speed: 2.4, up: 1, gravity: -0.4, drag: 2.5, life: 0.8, size: 0.05, spread: 0.5 }); } },
+    cast: (v, c) => { v.puff(c.a.at(0.35), '#4a4070', { n: 16, r: 1, spread: 0.9, life: 1.2, rise: 0.9, opacity: 0.8 }); v.puff(c.a.at(0.2), '#5a4f88', { n: 12, r: 0.9, spread: c.s.r * 0.62, life: 1, rise: 0.4, opacity: 0.6 }); v.emit({ at: c.a.at(0.4), n: 18, color: '#8f84bd', speed: 2.4, up: 1, gravity: -0.4, drag: 2.5, life: 0.8, size: 0.05, spread: 0.5 }); } },
 
   // ================================================================ fire and storm
   arcane: { color: '#cbb4ff', spark: '#9a7bff', shot: { look: 'gem', size: 0.85, trail: 1.5, halo: 3 },
@@ -140,11 +140,11 @@ export const FX = {
     hit: (v, t, c) => splash(v, c, 5, { dir: null, speed: 1.2, up: 2.4, gravity: -1 }) },
   starfall: { color: '#ffe9bd', spark: '#c9a0ff', ground: '#b79bff',
     fall: (v, c) => { for (let i = 0; i < 7; i++) v.after(i * 0.03, () => v.fall({ x: c.spot.x + Math.sin(i * 1.05) * (i ? c.s.r * 0.65 : 0), z: c.spot.z + Math.cos(i * 1.05) * (i ? c.s.r * 0.65 : 0) }, '#ffe9bd', '#c9a0ff', { size: i ? 0.2 : 0.34, life: 0.4 })); },
-    land: (v, c) => { v.ring(high(c.spot, 0.08), '#c9b0ff', { to: c.s.r * 1.08, life: 0.5, width: 0.16 }); v.pillar(c.spot, '#c9b0ff', { radius: c.s.r * 0.4, height: 7, life: 0.45, power: 0.7 }); v.flare(high(c.spot, 0.8), '#d4bcff', c.s.r * 1.3, 0.3); v.emit({ at: high(c.spot, 0.4), n: 44, color: '#d0acff', speed: 7, up: 3.5, life: 0.8, size: 0.065, spread: 1 }); v.crack(c.spot, c.s.r * 0.8); },
+    land: (v, c) => { v.ring(high(c.spot, 0.08), '#c9b0ff', { to: c.s.r, life: 0.5, width: 0.16 }); v.pillar(c.spot, '#c9b0ff', { radius: c.s.r * 0.4, height: 7, life: 0.45, power: 0.7 }); v.flare(high(c.spot, 0.8), '#d4bcff', c.s.r * 1.3, 0.3); v.emit({ at: high(c.spot, 0.4), n: 44, color: '#d0acff', speed: 7, up: 3.5, life: 0.8, size: 0.065, spread: 1 }); v.crack(c.spot, c.s.r * 0.8); },
     hit: (v, t, c) => splash(v, c, 16, { dir: null, speed: 5, up: 3, size: 0.06 }) },
   cataclysm: { color: '#ffd0b0', spark: '#b08cff', ground: '#9a7bff',
     fall: (v, c) => { v.fall(c.spot, '#fff', '#ffab7a', { shape: 'rock', size: 1.5, life: FALL, from: [-4.5, 13, -3] }); for (let i = 0; i < 8; i++) v.after(rnd(0, 0.3), () => v.fall({ x: c.spot.x + Math.sin(i * 0.8) * c.s.r * rnd(0.4, 0.95), z: c.spot.z + Math.cos(i * 0.8) * c.s.r * rnd(0.4, 0.95) }, '#ffcfa8', '#c08cff', { size: 0.26, life: 0.34 })); },
-    land: (v, c) => { v.flare(high(c.spot, 1), '#ffd0b0', c.s.r * 1.6, 0.42); v.ring(high(c.spot, 0.08), '#cbb4ff', { to: c.s.r * 1.1, life: 0.7, width: 0.18, power: 2 }); v.ring(high(c.spot, 0.08), '#ffe4cc', { to: c.s.r * 0.7, life: 0.6, width: 0.1, delay: 0.1 }); v.pillar(c.spot, '#c9b0ff', { radius: c.s.r * 0.35, height: 10, life: 0.7, power: 0.7 }); v.crack(c.spot, c.s.r, { life: 3 }); v.rubble(c.spot, 26, c.s.r * 1.2); v.puff(high(c.spot, 0.5), '#4a3a66', { n: 14, r: 1.6, spread: c.s.r * 0.6, life: 1.5, rise: 1.2 }); v.emit({ at: high(c.spot, 0.5), n: 90, color: '#ff9f6a', speed: 9, up: 5, life: 1, size: 0.085, spread: 1.5 }); v.glow(high(c.spot, 2.5), '#ffb88a', 36); },
+    land: (v, c) => { v.flare(high(c.spot, 1), '#ffd0b0', c.s.r * 1.6, 0.42); v.ring(high(c.spot, 0.08), '#cbb4ff', { to: c.s.r, life: 0.7, width: 0.18, power: 2 }); v.ring(high(c.spot, 0.08), '#ffe4cc', { to: c.s.r * 0.7, life: 0.6, width: 0.1, delay: 0.1 }); v.pillar(c.spot, '#c9b0ff', { radius: c.s.r * 0.35, height: 10, life: 0.7, power: 0.7 }); v.crack(c.spot, c.s.r, { life: 3 }); v.rubble(c.spot, 26, c.s.r * 1.2); v.puff(high(c.spot, 0.5), '#4a3a66', { n: 14, r: 1.6, spread: c.s.r * 0.6, life: 1.5, rise: 1.2 }); v.emit({ at: high(c.spot, 0.5), n: 90, color: '#ff9f6a', speed: 9, up: 5, life: 1, size: 0.085, spread: 1.5 }); v.glow(high(c.spot, 2.5), '#ffb88a', 36); },
     hit: (v, t, c) => splash(v, c, 14, { dir: null, speed: 5, up: 3, size: 0.07 }) },
 
   // ================================================================ ice and weave
@@ -158,9 +158,9 @@ export const FX = {
     cast: (v, c) => { v.pillar(c.spot, '#bfe4ff', { radius: c.s.r * 0.5, height: 7, life: 0.7, power: 0.5 }); v.ring(high(c.spot, 0.07), '#cdeeff', { to: c.s.r, life: 0.7, width: 0.12 }); },
     hit: (v, t, c) => splash(v, c, 6, { dir: null, speed: 1.8, gravity: 2 }) },
   ward: { color: '#a8f5e4', spark: '#5cc8b0',
-    cast: (v, c) => { seal(v, c.a.object.position, '#7fe6d2', 1.9); v.ring(c.a.at(0.5), '#a8f5e4', { from: 2, to: 1.1, life: 0.35, vertical: true, power: 1.2 }); lift(v, c.a, '#7fe6d2'); } },
+    cast: (v, c) => { seal(v, c.a.object.position, '#7fe6d2', 1.9); v.ring(c.a.at(0.5), '#a8f5e4', { from: 2, to: 1.1, life: 0.35, vertical: true, power: 1.2 }); lift(v, c.a, '#7fe6d2'); for (const { r } of c.s.aid) if (r) v.ring(flat(c.a), '#8ff0dc', { to: r, life: 0.8, width: 0.06, power: 1.2 }); } },
   weave: { color: '#b4c0ff', spark: '#8f9bff',
-    cast: (v, c) => { seal(v, c.a.object.position, '#a4b0ff', 3, 1.1, 1); for (const i of [0, 1, 2]) v.ring(flat(c.a), i % 2 ? '#8fd8ff' : '#b0a4ff', { to: 4 + i * 3, life: 0.8, width: 0.05, delay: i * 0.09, power: 1.1 }); lift(v, c.a, '#b4c0ff', 26); } },
+    cast: (v, c) => { seal(v, c.a.object.position, '#a4b0ff', 3, 1.1, 1); for (const i of [0, 1, 2]) v.ring(flat(c.a), i % 2 ? '#8fd8ff' : '#b0a4ff', { to: c.s.aid[0].r * (0.4 + i * 0.3), life: 0.8, width: 0.05, delay: i * 0.09, power: 1.1 }); lift(v, c.a, '#b4c0ff', 26); } },
 
   // ================================================================ warrior’s words
   oath: { color: '#bcd0ff', spark: '#8fb0ff',
@@ -181,15 +181,15 @@ export const FX = {
     cast: (v, c) => { v.pillar(c.a.object.position, '#fbf0d8', { radius: 0.7, height: 6, life: 0.6, power: 0.7 }); v.ring(flat(c.a), '#eef0ea', { to: c.s.r, life: 0.65, width: 0.16, power: 1.2 }); v.ring(flat(c.a), '#c4f8d2', { to: c.s.aid[0].r, life: 0.8, width: 0.05, delay: 0.08 }); v.emit({ at: c.a.at(0.7), n: 40, color: '#fff0cc', speed: 5, up: 2, gravity: 1.5, life: 0.8, size: 0.05 }); },
     hit: (v, t, c) => { v.flare(c.at, c.color, 1.6 * c.big, 0.2); splash(v, c, 12, { gravity: -0.5 }); } },
   bless: { color: '#fff4dc', spark: '#ffe4b0',
-    cast: (v, c) => { v.pillar(c.a.object.position, '#fff0d4', { radius: 0.6, height: 6, life: 0.7, power: 0.7 }); v.ring(flat(c.a), '#f0ecff', { to: 9, life: 0.8, width: 0.05 }); seal(v, c.a.object.position, '#f4eee0', 1.9, 0.9, 0.7); lift(v, c.a, '#fff0cc', 24); } },
+    cast: (v, c) => { v.pillar(c.a.object.position, '#fff0d4', { radius: 0.6, height: 6, life: 0.7, power: 0.7 }); v.ring(flat(c.a), '#f0ecff', { to: c.s.aid[0].r, life: 0.8, width: 0.05 }); seal(v, c.a.object.position, '#f4eee0', 1.9, 0.9, 0.7); lift(v, c.a, '#fff0cc', 24); } },
   aegis: { color: '#e8eeff', spark: '#b8c8ff', cast: (v, c) => { v.ring(c.a.at(0.55), '#dbe4ff', { from: 1.9, to: 0.7, life: 0.34, vertical: true }); seal(v, c.a.object.position, '#c4d2ff', 1.5, 0.6); } },
   judgement: { color: '#fffaf0', spark: '#ffe9bd', ground: '#dfe4ff',
     fall: (v, c) => v.fall(c.spot, '#ffedb8', '#fff0cc', { shape: 'sword', size: 1.3, life: 0.3, from: [0, 9, 0] }),
-    land: (v, c) => { v.ring(high(c.spot, 0.08), '#eceeff', { to: c.s.r * 1.08, life: 0.5, width: 0.16 }); v.pillar(c.spot, '#fff4dc', { radius: 0.9, height: 8, life: 0.6 }); v.flare(high(c.spot, 0.3), '#ffeec8', 3, 0.24); v.crack(c.spot, c.s.r * 0.7); v.emit({ at: high(c.spot, 0.3), n: 40, color: '#fff0cc', speed: 6, up: 3, life: 0.8, size: 0.06 }); },
+    land: (v, c) => { v.ring(high(c.spot, 0.08), '#eceeff', { to: c.s.r, life: 0.5, width: 0.16 }); v.pillar(c.spot, '#fff4dc', { radius: 0.9, height: 8, life: 0.6 }); v.flare(high(c.spot, 0.3), '#ffeec8', 3, 0.24); v.crack(c.spot, c.s.r * 0.7); v.emit({ at: high(c.spot, 0.3), n: 40, color: '#fff0cc', speed: 6, up: 3, life: 0.8, size: 0.06 }); },
     hit: (v, t, c) => splash(v, c, 14, { dir: null, speed: 4, up: 3 }) },
   daybreak: { color: '#fff0e4', spark: '#ffdcc4', ground: '#d8d0ff', field: 'light',
     fall: (v, c) => v.pillars.add({ at: c.spot, color: '#ffe0e4', power: 0.4 * v.gain, size: 1, life: FALL + 0.1, step: (o, k) => { o.s.set(c.s.r * (0.95 - 0.6 * k), 11, c.s.r * (0.95 - 0.6 * k)); o.fade = k; } }),
-    land: (v, c) => { v.pillar(c.spot, '#ffe0e4', { radius: c.s.r * 0.7, height: 11, life: 0.9, power: 0.5 }); v.ring(high(c.spot, 0.08), '#e4dcff', { to: c.s.r * 1.08, life: 0.7, width: 0.18 }); v.flare(high(c.spot, 1), '#ffe4dc', c.s.r * 1.1, 0.32); v.emit({ at: high(c.spot, 0.3), n: 60, color: '#ffe4d0', speed: 6, up: 4.5, gravity: 1.5, life: 1.1, size: 0.06, spread: c.s.r * 0.5 }); },
+    land: (v, c) => { v.pillar(c.spot, '#ffe0e4', { radius: c.s.r * 0.7, height: 11, life: 0.9, power: 0.5 }); v.ring(high(c.spot, 0.08), '#e4dcff', { to: c.s.r, life: 0.7, width: 0.18 }); v.flare(high(c.spot, 1), '#ffe4dc', c.s.r * 1.1, 0.32); v.emit({ at: high(c.spot, 0.3), n: 60, color: '#ffe4d0', speed: 6, up: 4.5, gravity: 1.5, life: 1.1, size: 0.06, spread: c.s.r * 0.5 }); },
     hit: (v, t, c) => splash(v, c, 14, { dir: null, speed: 4, up: 3 }) },
 
   // ================================================================ strings

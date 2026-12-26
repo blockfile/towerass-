@@ -1,22 +1,25 @@
 import { memo, useEffect, useRef } from 'react';
 import { STATUSES } from '@ascension/shared';
-import { StatusIcon } from '../components/icons.jsx';
+import { StatusIcon, statusColor } from '../components/icons.jsx';
 import { cx } from '../lib/format.js';
 
 /**
- * What helps or harms your own hero right now, each with the time it has left: large above your health, and small at the
- * hero's feet, where your eyes are in a fight. The clock writes straight to the page, without re-rendering React.
+ * What helps or harms someone right now, each with the time it has left: your own hero's large above your health, and
+ * small at the hero's feet, where your eyes are in a fight; a boss's on its plate. The clock writes straight to the page,
+ * without re-rendering React.
  */
 const SHIELD = { name: 'Shield', bad: false, desc: 'Takes the damage before your HP does.' };
 const about = (id) => STATUSES[id] ?? SHIELD;
-/** From here on it is about to run out. */
+/** From here on it is about to run out; what only lasts a few seconds, in its last third. On an enemy most things do. */
 const SOON = 3;
+const SOON_ON_FOE = 1;
 /** More would hide the ground around the hero. */
 const AT_FEET = 6;
 
 const Sign = memo(StatusIcon);
 
-function Worn({ game, id, until, span, v, song }) {
+function Worn({ game, id, until, span, v, song, foe = false, lit = false }) {
+  const soon = foe ? SOON_ON_FOE : Math.min(SOON, span / 3);
   const box = useRef(), text = useRef(), rest = useRef();
   useEffect(() => {
     if (until === null) return undefined;
@@ -26,14 +29,14 @@ function Worn({ game, id, until, span, v, song }) {
       const words = String(Math.ceil(left));
       if (text.current.textContent !== words) text.current.textContent = words;
       rest.current.style.transform = `scaleX(${Math.min(1, left / Math.max(span, 0.1)).toFixed(3)})`;
-      box.current.classList.toggle('is-ending', left < SOON);
+      box.current.classList.toggle('is-ending', left < soon);
     };
     game.watchers.add(tick);
     return () => game.watchers.delete(tick);
-  }, [game, until, span]);
-  const { name, desc, bad } = about(id);
+  }, [game, until, span, soon]);
+  const { name, desc, bad, boss } = about(id);
   return (
-    <li ref={box} className={cx('worn', bad && 'is-bad')} title={`${name}: ${desc}${song ? ' From a song.' : ''}`}>
+    <li ref={box} className={cx('worn', foe ? 'is-foe' : bad && 'is-bad', lit && 'is-lit')} style={foe ? { '--sign': statusColor(id) } : undefined} title={`${name}: ${(foe && boss) || desc}${song ? ' From a song.' : ''}`}>
       <span className="worn-top">
         <Sign id={id} title={name} />
         {id === 'aegis' && v > 1 && <b className="worn-count">{v}</b>}
@@ -50,6 +53,12 @@ const pressing = (list) => [...list].sort((a, b) => about(b.id).bad - about(a.id
 export function Statuses({ game, me, className }) {
   if (!me.statuses.length) return null;
   return <ul aria-label="Your statuses" className={cx('worn-row', className)}>{pressing(me.statuses).map((s) => <Worn key={s.id} game={game} {...s} />)}</ul>;
+}
+
+/** What a boss carries. One that a key of yours could use right now stands out in its own colour, like that key. */
+export function OnBoss({ game, statuses, className }) {
+  if (!statuses.length) return null;
+  return <ul aria-label="On the boss" className={cx('worn-row justify-center', className)}>{statuses.map((s) => <Worn key={s.id} game={game} foe {...s} />)}</ul>;
 }
 
 /** The same at the feet of the hero, following every step. */

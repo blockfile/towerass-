@@ -48,7 +48,7 @@ export const CLASSES = {
     starter: 'fireball',
     paths: [
       { id: 'ruin', name: 'Ruin', role: 'Damage', desc: 'Fire, lightning and falling stars.', skills: ['fireball', 'arcLightning', 'kindling', 'cinderfield', 'starfall', 'surge', 'cataclysm'] },
-      { id: 'rime', name: 'Rime', role: 'Control', desc: 'Slow the enemy, shield the party, quicken its spells.', skills: ['frostNova', 'manaWard', 'deepWell', 'icelance', 'spellweave', 'coldSnap', 'blizzard'] },
+      { id: 'rime', name: 'Rime', role: 'Control', desc: 'Slow the enemy, shield the party, quicken its spells.', skills: ['frostNova', 'icelance', 'deepWell', 'manaWard', 'spellweave', 'coldSnap', 'blizzard'] },
     ],
     passive: { id: 'arcaneFlow', name: 'Arcane flow', desc: 'Mana comes back twice as fast.' },
   },

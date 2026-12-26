@@ -69,6 +69,7 @@ export const missiles = {
       const p = this.posAt(h, t);
       if (Math.hypot(p.x - x, p.z - z) > s.r + PAD) continue;
       if (t <= h.parryUntil && t >= h.parryUntil - PARRY.window) {
+        this.reveal(h);
         this.reward(h, 'parry', false);
         this.freeAfterParry(h, t);
         this.addPoise(s.foe, 4);

@@ -3,7 +3,7 @@
  * formulas, so a swarm of them is one draw call.
  *
  * Warnings (telegraph.js) are red or gold with a hard edge. Friendly ground is neither: it is soft, broken into slowly
- * turning pale dashes at its rim, and always drawn below the warnings.
+ * turning pale dashes at its rim, and always drawn below the warnings, where it gives way to them (clear.js).
  *
  * look = [kind, reach, a, b]   state = [opacity, c, d, seed]. `reach` is the radius in world units.
  *   ring   a radius now, b thickness                        sweep  a half the arc, b direction; c how far it has come 0..1
@@ -12,24 +12,25 @@
  *   mark   over an enemy's head                             aim    c time gone until it lands 0..1
  *   venom, cinder, snow, light    fields                    song   c strength of the beat
  *   seal   a circle of signs                                feet   a ring round someone's feet, b dashes
- *   crack  broken ground
+ *   crack  broken ground                                    puddle, curse, mire    under someone wet, cursed or slowed
  */
 import * as THREE from 'three';
 import { ARENA_RADIUS } from '@ascension/shared';
+import { CLEAR, clearing } from './clear.js';
 import { Swarm } from './swarm.js';
 
-const NAMES = ['ring', 'sweep', 'disc', 'puff', 'beam', 'mark', 'aim', 'venom', 'cinder', 'snow', 'light', 'song', 'seal', 'feet', 'crack'];
+const NAMES = ['ring', 'sweep', 'disc', 'puff', 'beam', 'mark', 'aim', 'venom', 'cinder', 'snow', 'light', 'song', 'seal', 'feet', 'crack', 'puddle', 'curse', 'mire'];
 export const KIND = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 /** Room around round shapes for their soft edges. */
 const MARGIN = 1.14;
 
 const vertexShader = /* glsl */ `
   attribute vec4 look; attribute vec4 state;
-  varying vec2 p; varying vec2 w; flat varying vec3 tint; flat varying vec4 vLook; flat varying vec4 vState;
+  varying vec2 p; varying vec3 at; flat varying vec3 tint; flat varying vec4 vLook; flat varying vec4 vState;
   void main() {
     p = position.xz;
     vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
-    w = world.xz;
+    at = world.xyz;
     tint = instanceColor;
     vLook = look;
     vState = state;
@@ -38,7 +39,8 @@ const vertexShader = /* glsl */ `
 
 const fragmentShader = /* glsl */ `
   uniform float time;
-  varying vec2 p; varying vec2 w; flat varying vec3 tint; flat varying vec4 vLook; flat varying vec4 vState;
+  varying vec2 p; varying vec3 at; flat varying vec3 tint; flat varying vec4 vLook; flat varying vec4 vState;
+  ${CLEAR}
   const float PI = 3.14159265;
   const vec3 PALE = vec3(0.72, 0.84, 1.0);
 
@@ -57,6 +59,8 @@ const fragmentShader = /* glsl */ `
   }
 
   void main() {
+    vec2 w = at.xz;
+    float shown = vState.x * clearOf(at);
     int kind = int(vLook.x + 0.5);
     float reach = vLook.y;
     vec2 q = p * reach * ${MARGIN.toFixed(2)};
@@ -137,7 +141,7 @@ const fragmentShader = /* glsl */ `
       c = mix(vec3(0.05, 0.035, 0.085), glow, clamp(light, 0.0, 1.0));
       light *= 0.7;
       float edge = rim(r, reach, angle, 0.7) * 0.4;
-      gl_FragColor = vec4((c * paint + glow * light * 0.5 + PALE * edge) * vState.x, paint * vState.x);
+      gl_FragColor = vec4((c * paint + glow * light * 0.5 + PALE * edge) * shown, paint * shown);
       if (length(w) > ${(ARENA_RADIUS + 0.3).toFixed(1)}) discard;
       return;
     } else if (kind == 9) {
@@ -170,10 +174,50 @@ const fragmentShader = /* glsl */ `
       light = bump(s - 0.94, 0.02) + bump(s - 0.72, 0.014) * 0.8 + signs * 0.5 + bump(star - 0.36, 0.022) * step(s, 0.72) * 0.7;
     } else if (kind == 13) {
       light = bump(r - reach * 0.88, 0.055) * (vLook.z > 0.5 ? smoothstep(-0.2, 0.4, sin(angle * vLook.z + time * 2.2)) : 1.0) + bump(r - reach * 0.8, 0.2) * 0.16;
-    } else {
+    } else if (kind == 14) {
       float n = noise(vec2(angle * 2.2 + seed * 5.0, seed));
       float line = abs(sin(angle * 4.5 + (noise(vec2(r * 2.4, seed)) - 0.5) * 2.2));
       paint = (1.0 - smoothstep(0.0, 0.16 + 0.22 * (1.0 - r / reach), line * r / reach)) * (1.0 - smoothstep(reach * (0.55 + n * 0.45), reach, r)) * 0.8;
+    } else if (kind == 15) {
+      // Water: a dark sheet with a bright shore, and rings where drops fall into it.
+      float shore = reach * (0.8 + 0.16 * noise(vec2(cos(angle), sin(angle)) * 1.6 + seed));
+      float inside = smoothstep(shore, shore - 0.07, r);
+      paint = inside * 0.62;
+      light = bump(r - shore + 0.05, 0.05) * 0.55 * smoothstep(-0.6, 0.5, sin(angle + 0.9));
+      for (int i = 0; i < 3; i++) {
+        float beat = time * 0.9 + float(i) * 0.33 + seed;
+        float k = fract(beat);
+        vec2 at = (vec2(hash(vec2(floor(beat), float(i))), hash(vec2(float(i) + 4.0, floor(beat)))) - 0.5) * reach * 1.15;
+        light += bump(length(q - at) - k * 0.42, 0.03) * (1.0 - k) * inside * 0.6;
+      }
+      float sheen = smoothstep(0.62, 0.75, fog(q * 1.3 + vec2(time * 0.12, seed)));
+      light += sheen * inside * 0.22;
+      c = mix(vec3(0.05, 0.13, 0.24), c, clamp(light * 1.5, 0.0, 1.0));
+    } else if (kind == 16) {
+      // A seven-pointed sign, drawn by a hand that meant it, turning the wrong way.
+      float s = r / reach;
+      float a = angle - time * 0.35;
+      float star = 0.0;
+      for (int i = 0; i < 7; i++) {
+        float turn = float(i) * PI * 2.0 / 7.0;
+        vec2 way = vec2(cos(a + turn), sin(a + turn));
+        star = max(star, bump(way.x * s - 0.33, 0.028) * step(s, 0.86));
+      }
+      float claws = smoothstep(0.75, 1.0, cos(a * 7.0)) * smoothstep(0.84, 0.88, s) * smoothstep(1.02, 0.94, s);
+      float pulse = 0.8 + 0.2 * sin(time * 2.2 + seed);
+      light = (bump(s - 0.86, 0.025) + star * 0.7 + claws * 0.6) * pulse;
+      paint = smoothstep(0.98, 0.5, s) * 0.68;
+      c = mix(vec3(0.045, 0.015, 0.09), c, clamp(light * 1.6, 0.0, 1.0));
+    } else {
+      // Drag: a broken ring that creeps inward, and arrows in it that all point back at the feet.
+      float s = r / reach;
+      float a = mod(angle + PI * 0.25, PI * 0.5) - PI * 0.25;
+      vec2 v = vec2(sin(a), cos(a)) * s;
+      float slide = fract(time * 0.5 + seed) * 0.22;
+      float arrow = abs(v.y - 0.72 + slide - abs(v.x) * 0.8);
+      light = smoothstep(0.05, 0.02, arrow) * step(abs(v.x), 0.2) * smoothstep(0.0, 0.05, slide) * smoothstep(0.22, 0.14, slide) * 0.85;
+      light += bump(s - 0.92, 0.035) * smoothstep(-0.1, 0.4, sin(angle * 8.0)) * 0.8 + bump(s - 0.8, 0.2) * 0.12;
+      paint = light * 0.35;
     }
 
     // Friendly ground ends where the arena ends.
@@ -182,8 +226,7 @@ const fragmentShader = /* glsl */ `
       light *= inArena;
       paint *= inArena;
     }
-    float a = vState.x;
-    gl_FragColor = vec4(c * (light + paint) * a, min(1.0, paint) * a);
+    gl_FragColor = vec4(c * (light + paint) * shown, min(1.0, paint) * shown);
   }`;
 
 /** A flat square lying on the ground, from -1 to 1. */
@@ -192,7 +235,7 @@ const square = () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 export class Decals {
   /** `ground` ones lie under the warnings and hug the floor; the others hang in the air. */
   constructor(parent, max, { ground = false } = {}) {
-    this.uniforms = { time: { value: 0 } };
+    this.uniforms = { time: { value: 0 }, ...clearing };
     const material = new THREE.ShaderMaterial({
       uniforms: this.uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,

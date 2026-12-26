@@ -1,7 +1,7 @@
 /**
  * Everything that flies, on the room's clock. A hero's shots look like the skill they came from; an enemy's are red and
  * have a ring on the ground, because only what can hurt a hero does.
- *   shots.add(e, own, look)   from a 'shots' event, `look` from missileOf;  shots.take(id) removes one and returns it
+ *   shots.add(e, own, by)   from a 'shots' event, `by` the unit it comes from;  shots.take(id) removes one and returns it
  *   shots.update(now, dt, camera, vfx)   once a frame
  *   lob, showLanding   for what an enemy throws onto a place instead of at someone
  */
@@ -74,12 +74,15 @@ export class Shots {
     for (const m of this.meshes) m.count = on ? 1 : 0;
   }
 
-  add({ side, fx: name, r, born, until, list }, own, look) {
+  add({ side, fx: name, r, born, until, list }, own, by) {
     const foe = side === 'foe';
+    const look = by?.throws;
+    /** A skill learned well throws brighter things with a longer trail. */
+    const rich = by?.lastCast?.fx === name ? by.lastCast.rich : 0;
     const fx = foe ? null : fxOf(name);
     const kind = foe
       ? { foe, own, mesh: this.looks.gem, color: FOE, spark: look?.spark ?? FOE_SPARK, size: r * (look?.size ?? 1), stretch: 1.5, trail: (look?.trail ?? 0) * 0.6, halo: look ? r * 5.5 : 0, glow: look && new THREE.Color(look.tint).multiplyScalar(0.75), from: look?.mouth[0] ?? FLY_AT }
-      : { foe, own, fx: name, mesh: this.looks[fx.shot.look], color: new THREE.Color(fx.color).multiplyScalar(own ? 1.7 : 1.1), spark: fx.spark, size: r * fx.shot.size, stretch: 2.4, trail: fx.shot.trail * (own ? 1 : 0.4), halo: (fx.shot.halo ?? 0) * r, glow: new THREE.Color(fx.spark).multiplyScalar(own ? 0.8 : 0.4), from: FLY_AT };
+      : { foe, own, fx: name, rich, mesh: this.looks[fx.shot.look], color: new THREE.Color(fx.color).multiplyScalar(own ? 1.7 : 1.1), spark: fx.spark, size: r * fx.shot.size, stretch: 2.4, trail: fx.shot.trail * (own ? 1 : 0.4) * (1 + rich * 0.6), halo: ((fx.shot.halo ?? 0) + (rich ? 1.6 + rich * 0.7 : 0)) * r, glow: new THREE.Color(fx.spark).multiplyScalar(own ? 0.8 : 0.4), from: FLY_AT };
     for (const [id, x, z, vx, vz] of list) this.all.set(id, { ...kind, r, born, until, x, z, vx, vz });
   }
   take(id) {

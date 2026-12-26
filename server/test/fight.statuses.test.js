@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOCUS, GRACE, MANA_REGEN, PATTERNS, SKILLS, STATUS_ORDER, TICK, UNIT_FLAG, mitigation, moveSpeed, skillAt } from '@ascension/shared';
+import { FOCUS, GRACE, MANA_REGEN, PATTERNS, SKILLS, TICK, UNIT_FLAG, mitigation, moveSpeed, skillAt } from '@ascension/shared';
 import { BLOW, cast, duel, evenDice, of, press, run, sum, throwBlow, until } from './support/arena.js';
 
 const forever = Infinity;
@@ -60,10 +60,9 @@ describe('one status of each kind', () => {
 
   it('`lesser` statuses do not work on bosses', () => {
     for (const boss of [false, true]) {
-      const { fight, foe, h } = duel({ party: [['mage', { skills: { frostNova: 1 } }]] });
+      const { fight, foe, h } = duel();
       foe.boss = boss;
-      cast(fight, h, 'frostNova');
-      run(fight, 0.4);
+      fight.afflict(h, foe, [{ id: 'slow', time: 3, value: 0.2 }, { id: 'stun', time: 1, lesser: true }]);
       expect([foe.statuses.has('slow'), foe.statuses.has('stun')]).toEqual([true, !boss]);
     }
   });
@@ -150,14 +149,14 @@ describe('mark', () => {
     expect(of(run(fight, 1), 'dmg')[0].n).toBe(Math.round(turn));
   });
   it('is not wasted on ground that was already burning under the enemy', () => {
-    const { fight, foe, h } = duel({ party: [['mage', { skills: { cinderfield: 1 } }]], dice: evenDice });
+    const { fight, foe, h } = duel({ party: [['mage', { skills: { cinderfield: 1, arcLightning: 1 } }]], dice: evenDice });
     cast(fight, h, 'cinderfield');
     run(fight, 1);
     fight.give(foe, 'mark', { until: forever, value: 0.5 });
     run(fight, 2);
     expect(foe.statuses.has('mark')).toBe(true);
-    cast(fight, h, 'fireball');
-    expect(of(run(fight, 1), 'dmg', { s: 'fireball' })[0].n).toBe(Math.round(h.stats.atk * 2 * 1.5));
+    cast(fight, h, 'arcLightning');
+    expect(of(run(fight, 1), 'dmg', { s: 'arcLightning' })[0].n).toBe(Math.round(h.stats.atk * skillAt('arcLightning', 1).power * 1.5));
     expect(foe.statuses.has('mark')).toBe(false);
   });
   it('a skill that marks does not use its own mark', () => {
@@ -399,7 +398,7 @@ describe('what enemies leave on heroes', () => {
 });
 
 describe('what everyone sees', () => {
-  it('snapshots carry a bit per status and the shared unit flags', () => {
+  it('snapshots carry the shared unit flags, and no statuses', () => {
     const { fight, foe } = duel({ classes: ['warrior', 'mage'] });
     const [a, b] = fight.heroes;
     fight.give(a, 'veil', { until: forever });
@@ -408,7 +407,7 @@ describe('what everyone sees', () => {
     fight.fall(b);
     Object.assign(foe, { boss: true, wounded: true, brokenUntil: forever });
     const bits = Object.fromEntries(fight.snapshot().map((u) => [u[0], u[7]]));
-    expect(bits[1]).toBe((1 << STATUS_ORDER.indexOf('veil')) | (1 << STATUS_ORDER.indexOf('swift')));
+    expect(bits[1]).toBe(0);
     expect(bits[2]).toBe(UNIT_FLAG.down | UNIT_FLAG.offline);
     expect(bits[foe.id]).toBe(UNIT_FLAG.broken | UNIT_FLAG.wounded);
   });
@@ -430,8 +429,8 @@ describe('what everyone sees', () => {
     fight.give(h, 'guard', { until: fight.now + 2, value: 0.1 });
     fight.layField(h, skillAt('cinderfield', 2), 1, 1);
     const view = fight.view('h0');
-    expect(view.units[0].st).toEqual([{ s: 'might', until: null, v: skillAt('hymnOfValor', 3).aid[0].grant[0].value }, { s: 'guard', until: expect.any(Number), v: 0.1 }]);
-    expect(view.songs).toEqual([{ k: 'song', by: 1, s: 'hymnOfValor', l: 3, r: 9, born: expect.any(Number), until: expect.any(Number) }]);
-    expect(view.fields).toEqual([{ k: 'field', id: expect.any(Number), by: 1, s: 'cinderfield', l: 2, x: 1, z: 1, r: 3, born: expect.any(Number), until: expect.any(Number) }]);
+    expect(view.units[0].st).toEqual([{ s: 'might', until: null, v: skillAt('hymnOfValor', 3).aid[0].grant[0].value }, { s: 'guard', until: expect.any(Number), v: 0.1, span: 2 }]);
+    expect(view.songs).toEqual([{ k: 'song', by: 1, s: 'hymnOfValor', l: 3, r: skillAt('hymnOfValor', 3).r, born: expect.any(Number), until: expect.any(Number) }]);
+    expect(view.fields).toEqual([{ k: 'field', id: expect.any(Number), by: 1, s: 'cinderfield', l: 2, x: 1, z: 1, r: skillAt('cinderfield', 2).r, born: expect.any(Number), until: expect.any(Number) }]);
   });
 });

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { CLASSES, SKILLS, placeOfSkill, skillWords } from '@ascension/shared';
+import { CLASSES, ELEMENTS, SKILLS, STATUSES, isStrong, placeOfSkill, skillReactions, skillWords } from '@ascension/shared';
 import { cx, skillCost } from '../lib/format.js';
 import { useReducedMotion } from '../lib/hooks.js';
+import { ElementIcon, StatusIcon } from './icons.jsx';
 import { SkillTile } from './SkillTree.jsx';
 
 /** A path's name, what it makes of a hero in a party, and how it plays. */
@@ -21,6 +22,8 @@ function Brief({ id }) {
   const box = useRef(null);
   const calm = useReducedMotion();
   const { opens } = placeOfSkill(id);
+  const { element } = SKILLS[id];
+  const strong = skillReactions(id).combos.filter(isStrong);
   useEffect(() => {
     box.current.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   }, [id, calm]);
@@ -31,6 +34,12 @@ function Brief({ id }) {
         <strong className="block font-display text-2xl leading-none font-medium">{SKILLS[id].name}</strong>
         <p className="mt-1 text-sm text-dusk-300">{skillCost(id)}{opens > 1 && `, from level ${opens}`}</p>
         <p className="mt-1 leading-snug">{skillWords(id)}</p>
+        {element && (
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span className="flex items-center gap-1.5"><ElementIcon id={element} className="size-6" /><strong>{ELEMENTS[element].name}</strong></span>
+            {strong.length > 0 && <span className="flex flex-wrap items-center gap-x-2 gap-y-1">strong on {strong.map((k) => <span key={k.id} className="flex items-center gap-1"><StatusIcon id={k.on} className="size-5" />{STATUSES[k.on].name}</span>)}</span>}
+          </p>
+        )}
       </div>
     </div>
   );

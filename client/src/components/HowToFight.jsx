@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { leadOf } from '@ascension/shared';
+import { COMBOS, leadOf } from '@ascension/shared';
 import { useMedia } from '../lib/hooks.js';
 import { seconds } from '../lib/tower.js';
+import Combos from './Combos.jsx';
+import { ElementIcon, StatusIcon } from './icons.jsx';
 import { Button, Dialog } from './ui.jsx';
 
 const KEYS = [
@@ -32,7 +34,12 @@ function Key({ children }) {
   return <kbd className="slab inline-grid min-h-8 min-w-8 place-items-center px-2.5 font-body text-sm font-bold [--cut:6px] [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-700)]">{children}</kbd>;
 }
 
-function Guide({ open, onClose, onStart, floorId, label }) {
+/** One combo as it is seen in a fight. */
+const Example = ({ of: { on, with: element, name, x } }) => (
+  <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><StatusIcon id={on} className="size-7" /><ElementIcon id={element} className="size-7" /><strong className="ml-0.5">{name} <span className="text-gold">×{x}</span></strong></span>
+);
+
+function Guide({ open, onClose, onStart, onCombos, floorId, label }) {
   const touch = useMedia('(hover: none) and (pointer: coarse)');
   return (
     <Dialog
@@ -56,6 +63,12 @@ function Guide({ open, onClose, onStart, floorId, label }) {
         <strong>Wait for the flash, then answer.</strong> On floor {floorId} the blow lands {seconds(leadOf(floorId))} after it, and sooner the higher you climb. The faster you answer, the better: a perfect answer makes you hit harder for a while.
       </p>
       <p className="mt-2 text-bone-dim">Pressing before the flash fails, and a parry pressed too early cannot be tried again on that blow. Shots and rings have no flash, so step past them or dodge through them.</p>
+      <section className="mt-5 border-t border-dusk-700 pt-4">
+        <h3 className="text-2xl">Effects and combos</h3>
+        <p className="mt-2">Many skills leave an effect on the enemy: you see its sign and the seconds left above it, and those of a boss under its name. <strong>The right skill on top does much more damage, the same again only half.</strong> A key with a sign on top would do more right now.</p>
+        <p className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2"><Example of={COMBOS.overload} /><Example of={COMBOS.shatter} /></p>
+        <button type="button" className="mt-2 min-h-8 font-bold text-ember underline underline-offset-4" onClick={onCombos}>All combos</button>
+      </section>
       {touch ? (
         <p className="mt-5">Your left thumb moves. Attack, parry, dodge, skills and potions are the buttons on the right.</p>
       ) : (
@@ -71,6 +84,7 @@ function Guide({ open, onClose, onStart, floorId, label }) {
       <ul className="mt-5 grid gap-2">
         <li><strong>Six skills</strong> can come with you. Choose them on your hero’s page.</li>
         <li><strong>Ground with soft edges is yours.</strong> Clouds, fires and healing light from your party never hurt you.</li>
+        <li><strong>Unseen</strong> means no enemy finds you. They strike where you vanished, so step away. Your next blow is an ambush and shows you again, and so does being hit.</li>
         <li><strong>A song</strong> works while you stand inside the bard’s ring of notes.</li>
         <li><strong>The small icons</strong> next to your health show what you carry and for how long. Red edges are harmful: a cleric can take them off.</li>
       </ul>
@@ -102,6 +116,7 @@ const seen = () => {
  */
 export function useGuide(character, floorId = 1) {
   const [state, setState] = useState(null);
+  const [table, setTable] = useState(false);
   const fresh = !(character.skill?.fights || character.runs);
   const close = () => {
     remember();
@@ -111,6 +126,11 @@ export function useGuide(character, floorId = 1) {
     show: () => setState({}),
     /** Run it now, or after a first-timer has read the guide. `label` names what the guide's button then does. */
     before: (run, label = 'Start the fight') => (fresh && !seen() ? setState({ run, label }) : run()),
-    guide: <Guide open={!!state} onClose={close} floorId={floorId} label={state?.label} onStart={state?.run && (() => { close(); state.run(); })} />,
+    guide: (
+      <>
+        <Guide open={!!state} onClose={close} onCombos={() => setTable(true)} floorId={floorId} label={state?.label} onStart={state?.run && (() => { close(); state.run(); })} />
+        <Combos open={table} onClose={() => setTable(false)} c={character} />
+      </>
+    ),
   };
 }

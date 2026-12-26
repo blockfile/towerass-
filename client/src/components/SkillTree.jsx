@@ -1,6 +1,6 @@
-import { CLASSES, PATH_LEVELS, SKILLS, isActive, learnBlock, mainPath, placeOfSkill } from '@ascension/shared';
+import { CLASSES, ELEMENTS, PATH_LEVELS, SKILLS, isActive, learnBlock, mainPath, placeOfSkill } from '@ascension/shared';
 import { SLOT_KEYS, cx } from '../lib/format.js';
-import { Glyph, SKILL_COLOR, SkillIcon } from './icons.jsx';
+import { ElementIcon, Glyph, SKILL_COLOR, SkillIcon } from './icons.jsx';
 import { hasKey, useSpots } from './keys.js';
 import './skills.css';
 
@@ -47,10 +47,11 @@ function Status({ c, id, level, block }) {
   return <span className="text-dusk-300">Not learned</span>;
 }
 
-/** The tile of a skill, with a plus on its corner when a point can go into it. */
+/** The tile of a skill, its element on one corner and a plus on another when a point can go into it. */
 const Mark = ({ id, look, raised, open }) => (
   <span className="skill-mark">
     <SkillTile key={raised} id={id} look={look} className={raised && 'is-raised'} />
+    {SKILLS[id].element && <ElementIcon id={SKILLS[id].element} title={ELEMENTS[SKILLS[id].element].name} className={cx('skill-element', look === 'is-shut' && 'is-shut')} />}
     {open && <Plus />}
   </span>
 );

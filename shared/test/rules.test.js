@@ -103,7 +103,8 @@ test('floors get harder all the way up, and difficulties on each floor', () => {
     assert.ok(G.recommendedPower(f) >= G.recommendedPower(f - 1));
   }
   for (const f of [1, 50, 100]) for (let d = 1; d < 5; d++) assert.ok(of(f, G.DIFFICULTY_IDS[d]).hp > of(f, G.DIFFICULTY_IDS[d - 1]).hp);
-  assert.equal(of(100, 'normal', 1).hp, of(100, 'normal', 5).hp, 'a lone hero faces the full party HP');
+  const [alone, five] = [1, 5].map((n) => of(100, 'normal', n).hp);
+  assert.ok(alone < five && alone > five * 0.85, 'a lone hero faces the HP for five, less only what five do for each other');
   assert.ok(of(1, 'normal', 5).hp > of(1, 'normal', 1).hp * 4.9);
 });
 

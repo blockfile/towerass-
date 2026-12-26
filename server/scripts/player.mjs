@@ -6,6 +6,7 @@
  *   greed     chance of finishing an attack instead of stepping out of a warning
  *   craft     chance of choosing the best skill at a moment instead of any that is worth something
  *   twist     a bard who lets two songs overlap on purpose
+ *   combos    knows what effects do to skills and uses it; balance.mjs --combos=well
  * What the best skill is, tactics.mjs decides.
  */
 import { ARENA_RADIUS, DODGE, forward, inShape, yawTo } from '@ascension/shared';
@@ -48,6 +49,9 @@ export class Player {
     const prey = fight.nearestFoe(this.x, this.z);
     const ally = fight.heroes.find((o) => o.down && !o.gone && o !== h);
     if (prey) this.yaw = yawTo(this.x, this.z, prey.x, prey.z);
+
+    // Badly hurt and unseen, they keep out of the way until the last moment.
+    const low = prey && fight.hidden(h) && h.hp < h.stats.hp * 0.5 && h.statuses.get('veil').until - now > 0.4 && Math.hypot(prey.x - this.x, prey.z - this.z) < 7;
 
     // Decide once per blow how, and how fast, this player will answer it.
     let away = null;
@@ -118,6 +122,7 @@ export class Player {
         if (d > 1.4) dir = [(ally.x - this.x) / d, (ally.z - this.z) / d];
         else if (!h.reviving) this.send('revive', { target: ally.characterId, on: true });
       }
+      if (!dir && low) dir = unit(this.x - prey.x || 0.01, this.z - prey.z);
       if (!dir && prey && !h.reviving) {
         const d = Math.hypot(prey.x - this.x, prey.z - this.z) || 1;
         const want = prey.radius + RANGE[h.classId];
@@ -145,7 +150,7 @@ export class Player {
     // Heal, then attack.
     if (h.hp < h.stats.hp * 0.42 && h.potions.health && now >= h.potionAt) this.send('potion', { id: 'health' });
     else if (h.mana < h.stats.mana * 0.15 && h.potions.mana && now >= h.potionAt) this.send('potion', { id: 'mana' });
-    if (h.reviving || now < h.busyUntil || now < this.nextAct || !prey) return;
+    if (h.reviving || now < h.busyUntil || now < this.nextAct || !prey || low) return;
     const options = this.tactics.options(this, prey);
     this.nextAct = now + 0.04 + rng.next() * 0.08;
     if (!options.length) return;
