@@ -1,0 +1,289 @@
+/**
+ * One running fight. Pure: no sockets, database or clock; times are seconds of room time.
+ *
+ * Heroes move themselves and say when they pressed something; the engine caps the movement and decides everything else.
+ * Blows are settled GRACE seconds after they land, looking back at where heroes were and what they had pressed, so
+ * ordinary latency never turns a good answer into a hit.
+ *
+ * This file holds the state, the stages and what the room and the players see. The rest of the methods, by subject:
+ * heroes.js, skills.js, statuses.js, enemies.js, missiles.js.
+ *
+ * Events sent to players (`k` is the kind, `id` the unit it is about, all times in room time, `l` a skill's level):
+ *   stage   { stage: intro|wave|boss|won|lost, until? }      spawn { unit, at, wake }    die { id }      left { id }
+ *   warn    { by, s, t0, flash, hit, parry, track, clip, go?, sky? }   lock { id, s, go? }          cancel { ids }
+ *   shots   { by, side, r, born, until, fx, list: [[id, x, z, vx, vz]] }                            gone { id, x, z, blast? }
+ *   ring    { id, by, x, z, r0, speed, width, born, until }  blink { id, x, z, yaw }                phase { id }
+ *   cast    { id, s, l, at, hit, x, z, yaw, tx, tz, ready }  dodge { id, at, dx, dz }   parry { id, at }
+ *   evade   { id, perfect, ms }   parried { id, by, perfect, ms, blow? | shot? }   early { id }     broken { id, until }
+ *   dmg     { id, by, n, crit?, soaked?, dot?, s?, oath? }   `dot`: the status that did it   `oath`: taken for an ally
+ *   heal    { id, n, by? }        blocked { id, by }: aegis stopped a blow             potion { id, kind, left, ready }
+ *   field   { id, by, s, l, x, z, r, born, until }           fieldEnd { id }: before its time
+ *   song    { by, s, l, r, born, until }: starts, or its end changes                   songEnd { by, s }
+ *   st      { id, s, until, v, by? }: a hero got a status or it changed. `by`: who swore an oath. `until` is null while a song keeps it going and 0
+ *           when it was taken away early; `v` is its strength, or HP per second.
+ *   ward    { id, until }: a hero got a shield or it lasts longer; how much is left of it is in the snapshot
+ *   ready   { id, ready: { [skill]: time }, charges? }: cooldowns (or dodges) that changed outside a cast
+ *   down { id }   up { id }   grace { id }   pull { id, x, z }
+ *   deny    { id, what, why?, ready?, charges?, chargeAt? }   why: locked|busy|cooldown|mana|alone (nobody to help)
+ */
+import {
+  BREAK, CLASSES, ENEMIES, Rng, STATUS_ORDER, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, yawTo,
+} from '@ascension/shared';
+import { enemies } from './enemies.js';
+import { heroes } from './heroes.js';
+import { lerp, r2, r3 } from './measure.js';
+import { missiles } from './missiles.js';
+import { skills } from './skills.js';
+import { statuses } from './statuses.js';
+
+const INTRO = 1.6;
+const BOSS_INTRO = 2.4;
+const BREATH = 1.8;
+const WAVE_SHARE = 0.3;
+const BIT = Object.fromEntries(STATUS_ORDER.map((id, i) => [id, 1 << i]));
+
+export class Fight {
+  constructor({ floorId, difficultyId, heroes, seed }) {
+    this.floorId = floorId;
+    this.difficultyId = difficultyId;
+    this.floor = floorOf(floorId);
+    this.rng = new Rng(seed);
+    this.now = 0;
+    this.nextId = 10;
+    this.events = [];
+    this.foes = [];
+    this.blows = [];
+    this.shots = [];
+    this.rings = [];
+    this.effects = [];
+    this.result = null;
+    this.killed = 0;
+    this.waveSize = 0;
+    this.fields = [];
+    this.songs = [];
+    this.heroes = heroes.map((h, i) => ({
+      id: i + 1, characterId: String(h.characterId), name: h.name, classId: h.classId, level: h.level, stats: h.stats, look: h.look ?? {},
+      potions: { health: 0, mana: 0, ...h.potions }, used: { health: 0, mana: 0 },
+      basic: CLASSES[h.classId].basic, skills: h.skills, slots: cleanSlots(h.classId, h.skills, h.slots), mods: modsOf(h.skills), beatUntil: 0,
+      hp: h.stats.hp, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
+      x: (i - (heroes.length - 1) / 2) * 1.7, z: -6, yaw: 0, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
+      charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, ready: {}, potionAt: 0,
+      safe: [], mercyUntil: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true, reviving: null, revived: 0,
+      tally: { damage: 0, healing: 0, taken: 0 }, skill: { reaction: 0, samples: 0, best: null, perfectDodges: 0, dodges: 0, parries: 0, hits: 0 },
+    }));
+    this.setStage('intro', INTRO);
+  }
+
+  // ================================================================ what the room calls
+
+  input(characterId, m) {
+    const h = this.hero(characterId);
+    if (!h || h.gone || this.result) return;
+    if (m.t === 'in') this.move(h, m);
+    else if (m.t === 'dodge') this.dodge(h, m);
+    else if (m.t === 'parry') this.parry(h, m);
+    else if (m.t === 'cast') this.cast(h, m);
+    else if (m.t === 'potion') this.potion(h, m.id);
+    else if (m.t === 'revive') h.reviving = m.on && !h.down ? String(m.target) : null;
+  }
+
+  step(now) {
+    const dt = Math.min(0.1, now - this.now);
+    this.now = now;
+    if (!this.result && dt > 0) {
+      this.runStage();
+      for (const h of this.heroes) if (!h.gone) this.tickHero(h, dt);
+      for (const f of this.foes) this.tickFoe(f, dt);
+      this.runEffects();
+      this.tendFields();
+      this.tendSongs();
+      this.settleBlows();
+      this.flyShots();
+      this.spreadRings();
+      this.foes = this.foes.filter((f) => !f.dead);
+    }
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  /** [id, x, z, yaw, hp, shield, mana or break %, flags, revive %] for everyone still in the fight. */
+  snapshot() {
+    return [...this.heroes.filter((h) => !h.gone), ...this.foes].map((u) => {
+      const foe = !u.characterId;
+      let bits = 0;
+      for (const id of u.statuses.keys()) bits |= BIT[id];
+      if (u.down) bits |= UNIT_FLAG.down;
+      if (foe && u.brokenUntil > this.now) bits |= UNIT_FLAG.broken;
+      if (foe && u.wounded) bits |= UNIT_FLAG.wounded;
+      if (!foe && !u.online) bits |= UNIT_FLAG.offline;
+      const row = [u.id, r2(u.x), r2(u.z), r2(u.yaw), Math.ceil(u.hp), Math.round(u.shield ?? 0), foe ? Math.round((u.poise / u.poiseMax) * 100) : Math.floor(u.mana), bits];
+      if (u.revived) row.push(Math.round(u.revived * 100));
+      return row;
+    });
+  }
+
+  view(characterId) {
+    const me = this.hero(characterId);
+    return {
+      floorId: this.floorId, difficultyId: this.difficultyId, stage: this.stage, until: this.stageUntil,
+      units: [...this.heroes.filter((h) => !h.gone).map((h) => this.heroView(h)), ...this.foes.map((f) => this.foeView(f))],
+      u: this.snapshot(),
+      blows: this.blows.map((b) => this.blowView(b)),
+      shots: this.shots.map((s) => ({ k: 'shots', by: s.by, side: s.side, r: s.r, born: s.born, until: s.until, fx: s.fx, list: [[s.id, s.x, s.z, s.vx, s.vz]] })),
+      rings: this.rings.map((r) => this.ringView(r)),
+      fields: this.fields.map((f) => this.fieldView(f)),
+      songs: this.songs.map((s) => this.songView(s)),
+      me: me && {
+        id: me.id, stats: me.stats, skills: [me.basic, ...me.slots], levels: me.skills, mods: me.mods, ready: me.ready, charges: me.charges, maxCharges: me.maxCharges, chargeAt: me.chargeAt,
+        potions: me.potions, potionAt: me.potionAt, x: r2(me.x), z: r2(me.z),
+      },
+    };
+  }
+
+  setOnline(characterId, online) {
+    const h = this.hero(characterId);
+    if (!h) return;
+    h.online = online;
+    // Time passed while they were away must not turn into a stored-up sprint.
+    h.movedAt = Math.max(h.movedAt, this.now);
+    if (!online) h.reviving = null;
+  }
+
+  forfeit(characterId) {
+    const h = this.hero(characterId);
+    if (!h || h.gone) return;
+    h.gone = true;
+    h.down = true;
+    h.hp = 0;
+    h.statuses.clear();
+    this.effects = this.effects.filter((e) => e.h !== h);
+    for (const f of this.fields) if (f.h === h) this.emit('fieldEnd', { id: f.id });
+    this.fields = this.fields.filter((f) => f.h !== h);
+    for (const song of this.songs.filter((s) => s.h === h)) this.endSong(song);
+    this.emit('left', { id: h.id });
+    this.checkLost();
+  }
+
+  heroOutcome(characterId) {
+    return { won: false, progress: this.progress(), duration: r2(this.now), hero: this.heroResult(this.hero(characterId)), team: this.heroes.map((h) => this.heroResult(h)) };
+  }
+
+  // ================================================================ small helpers
+
+  emit(k, data) {
+    this.events.push({ k, ...data });
+  }
+  setStage(stage, lasts) {
+    this.stage = stage;
+    this.stageUntil = lasts === undefined ? null : r3(this.now + lasts);
+    this.emit('stage', { stage, until: this.stageUntil });
+  }
+
+  progress() {
+    if (this.stage === 'won') return 1;
+    const boss = this.boss;
+    const wave = this.waveSize ? WAVE_SHARE * (this.killed / this.waveSize) : 0;
+    return r3(boss ? WAVE_SHARE + (1 - WAVE_SHARE) * (1 - Math.max(0, boss.hp) / boss.maxHp) : Math.min(WAVE_SHARE, wave));
+  }
+
+  // ================================================================ stages
+
+  runStage() {
+    if (this.stageUntil === null || this.now < this.stageUntil) return;
+    if (this.stage === 'intro') {
+      this.setStage('wave');
+      const heads = Math.max(recommendedParty(this.floorId), this.heroes.length);
+      this.waveSize = Math.min(7, this.rng.int(2, this.floorId < 3 ? 2 : 3) + heads - 1);
+      this.company(this.waveSize).forEach((id, i) => {
+        const a = lerp(-1.1, 1.1, i / (this.waveSize - 1));
+        this.spawn(id, Math.sin(a) * 8, Math.cos(a) * 8);
+      });
+    } else if (this.stage === 'breath') {
+      this.setStage('boss');
+      for (const h of this.heroes) {
+        if (h.gone) continue;
+        if (h.down) this.raise(h);
+        else this.heal(h, h.stats.hp * 0.2);
+      }
+      this.boss = this.spawn(this.floor.boss, 0, 5.5, BOSS_INTRO);
+    }
+  }
+
+  /** Who comes in the wave: every kind of the floor before any comes twice. */
+  company(size) {
+    const kinds = [...this.floor.minions];
+    return Array.from({ length: size }, () => (kinds.length ? kinds.splice(this.rng.int(0, kinds.length - 1), 1)[0] : this.rng.pick(this.floor.minions)));
+  }
+
+  /** The wave is beaten: a moment of quiet before the boss. */
+  takeBreath() {
+    this.setStage('breath', BREATH);
+    this.shots = [];
+    this.rings = [];
+  }
+
+  spawn(enemyId, x, z, inert = 0.9) {
+    const def = ENEMIES[enemyId];
+    const heads = Math.max(1, this.heroes.filter((h) => !h.gone).length);
+    const s = foeStats(enemyId, this.floorId, this.difficultyId, heads);
+    const boss = def.rank === 'boss';
+    const foe = {
+      id: this.nextId++, enemyId, def, boss, x, z, yaw: yawTo(x, z, 0, -4), hp: s.hp, maxHp: s.hp, atk: s.atk, speed: s.speed, lead: s.lead, level: s.level,
+      radius: def.radius, poise: 0, poiseMax: boss ? BREAK.max * (1 + 0.55 * (Math.max(heads, 1) - 1)) : 26, poisedAt: 0, brokenUntil: 0, statuses: new Map(),
+      plan: null, want: null, target: null, motion: null, wounded: false, called: false, last: null, dead: false,
+      inertUntil: this.now + inert, restUntil: this.now + inert + (boss ? 0.4 : this.rng.range(0.2, 1.4)), side: this.rng.chance(0.5) ? 1 : -1,
+    };
+    this.foes.push(foe);
+    this.emit('spawn', { unit: this.foeView(foe), at: r3(this.now), wake: r3(foe.inertUntil) });
+    return foe;
+  }
+
+  // ================================================================ endings and views
+
+  finish(won) {
+    if (this.result) return;
+    const progress = won ? 1 : this.progress();
+    this.setStage(won ? 'won' : 'lost');
+    this.blows = [];
+    this.shots = [];
+    this.rings = [];
+    this.fields = [];
+    this.songs = [];
+    this.result = { won, progress, duration: r2(this.now), heroes: this.heroes.map((h) => this.heroResult(h)) };
+  }
+
+  heroResult(h) {
+    const k = h.skill;
+    const reactionMs = k.samples ? Math.round(k.reaction / k.samples) : null;
+    return {
+      characterId: h.characterId,
+      alive: !h.down && !h.gone,
+      potionsUsed: { ...h.used },
+      performance: this.performance(h, reactionMs),
+      skill: { reactionMs, samples: k.samples, bestReactionMs: k.best, perfectDodges: k.perfectDodges, dodges: k.dodges, parries: k.parries, hits: k.hits },
+      tally: { damage: Math.round(h.tally.damage), healing: Math.round(h.tally.healing), taken: Math.round(h.tally.taken) },
+    };
+  }
+
+  /** 0.85 to 1.3 from how few blows landed, how quick the answers were and how many blows were answered at all. */
+  performance(h, reactionMs) {
+    const k = h.skill;
+    const allowed = 4 + this.now / 25;
+    const clean = Math.max(0, 1 - k.hits / allowed);
+    const quick = reactionMs === null ? 0.3 : Math.min(1, Math.max(0, (480 - reactionMs) / 260));
+    const answers = k.dodges + k.parries;
+    const share = answers ? answers / (answers + k.hits) : clean;
+    const score = r2(0.85 + 0.45 * (0.5 * clean + 0.25 * quick + 0.25 * share));
+    return { score, grade: score >= 1.2 ? 'S' : score >= 1.1 ? 'A' : score >= 0.98 ? 'B' : 'C' };
+  }
+
+  heroView(h) {
+    return { id: h.id, kind: 'hero', characterId: h.characterId, name: h.name, classId: h.classId, level: h.level, look: h.look, maxHp: h.stats.hp, maxMana: h.stats.mana, speed: r2(moveSpeed(h.stats)), online: h.online, ward: h.shield ? r3(h.shieldUntil) : 0, st: [...h.statuses].map(([id, st]) => this.statusView(id, st)) };
+  }
+  foeView(f) {
+    return { id: f.id, kind: 'foe', enemyId: f.enemyId, boss: f.boss, maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius };
+  }
+}
+
+Object.assign(Fight.prototype, heroes, skills, statuses, enemies, missiles);

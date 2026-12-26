@@ -1,0 +1,265 @@
+import crypto from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
+import mongoose from 'mongoose';
+import {
+  DIFFICULTY_IDS, INVENTORY_LIMIT, ITEM_TEMPLATES, POTIONS_PER_RUN, classSkills, gainExp, heroStats, isUnlocked, learnBlock, powerOf, roleOf, salvageYield, skillPoints,
+} from '@ascension/shared';
+import { GameError } from '../lib/errors.js';
+import { log } from '../lib/logger.js';
+import { withTransaction } from '../lib/tx.js';
+import { Character, Fight, Item, RewardGrant } from '../models/index.js';
+import { buildOf, itemView } from './characters.js';
+import { bagCount, lockCharacter } from './inventory.js';
+
+const seed = () => crypto.randomBytes(4).readUInt32LE();
+const POTION_KINDS = ['health', 'mana'];
+
+/** What a hero visibly wears: { slot: { rarity, enhance, region } }. */
+export const lookOf = (items) =>
+  Object.fromEntries(items.map((i) => [i.slot, { rarity: i.rarity, enhance: i.enhance, region: ITEM_TEMPLATES[i.templateId].region }]));
+
+const equipped = (characterId, session = null) => Item.find({ characterId, equipped: true }).session(session).lean();
+
+/** A hero as other party members see them, plus `progress` for unlock checks. */
+export async function heroSummary(characterId) {
+  const [c, items] = await Promise.all([Character.findById(characterId).lean(), equipped(characterId)]);
+  if (!c) throw new GameError(404, 'no_character', 'That hero does not exist.');
+  const build = buildOf(c);
+  return {
+    characterId: String(c._id), name: c.name, classId: c.classId, level: c.level, role: roleOf(c.classId, build.skills),
+    power: powerOf(heroStats({ ...build, items })), look: lookOf(items), progress: build.progress,
+  };
+}
+
+/**
+ * Claim every hero, set their potions aside and record the fight, all or nothing.
+ * `leaderId` is the hero whose progress must allow the floor.
+ */
+export async function startFight({ characterIds, leaderId, floorId, difficultyId }) {
+  const _id = new mongoose.Types.ObjectId();
+  return withTransaction(async (session) => {
+    const heroes = [];
+    const members = [];
+    for (const id of characterIds) {
+      const c = await Character.findOneAndUpdate({ _id: id, fightId: null }, { $set: { fightId: _id } }, { session, returnDocument: 'after' });
+      if (!c) {
+        const other = await Character.findById(id).session(session).select('name fightId').lean();
+        if (!other) throw new GameError(404, 'no_character', 'That hero does not exist.');
+        throw new GameError(409, 'in_fight', characterIds.length > 1 ? `${other.name} is already in a fight.` : 'You are already in a fight.', { characterId: String(id), fightId: String(other.fightId) });
+      }
+      if (String(id) === String(leaderId) && !isUnlocked(c.progress ?? {}, floorId, difficultyId)) throw new GameError(403, 'locked', 'You have not unlocked that yet.');
+      const potions = Object.fromEntries(POTION_KINDS.map((k) => [k, Math.min(POTIONS_PER_RUN, c.potions[k])]));
+      for (const k of POTION_KINDS) c.potions[k] -= potions[k];
+      await c.save({ session });
+      const items = await equipped(id, session);
+      const base = { characterId: String(id), name: c.name, classId: c.classId, level: c.level };
+      const { skills, slots } = buildOf(c);
+      heroes.push({ ...base, stats: heroStats({ ...base, items, skills }), look: lookOf(items), potions, skills, slots });
+      members.push({ ...base, potions, seed: seed() });
+    }
+    const [fight] = await Fight.create([{ _id, floorId, difficultyId, seed: seed(), members }], { session });
+    return { id: String(_id), floorId, difficultyId, seed: fight.seed, heroes };
+  });
+}
+
+const emptyResult = (fight, extra) => ({
+  won: false, floorId: fight.floorId, difficultyId: fight.difficultyId, exp: 0, gold: 0, materials: {}, items: [], salvaged: {}, ...extra,
+});
+
+/**
+ * Close one hero's part in a fight: rewards, returned potions, records. Runs in one transaction and changes nothing
+ * if the hero was settled before, so it is safe to call again after any failure.
+ *
+ * `outcome` is { won, progress, duration, hero, team? }; null means the fight never counted: potions come back and
+ * nothing else changes. `roll` is rollRewards from the engine; it is only needed with an outcome.
+ */
+export async function settleHero(fightId, characterId, outcome, { roll } = {}) {
+  return withTransaction(async (session) => {
+    const fight = await Fight.findById(fightId).session(session).lean();
+    const member = fight?.members.find((m) => String(m.characterId) === String(characterId));
+    if (!member) throw new GameError(404, 'no_fight', 'That fight does not exist.');
+    if (member.result) return member.result;
+    const c = await lockCharacter(characterId, session);
+
+    let result;
+    if (!outcome) result = emptyResult(fight, { aborted: true });
+    else result = await payHero({ fight, member, c, outcome, roll, session });
+
+    const used = outcome?.hero.potionsUsed ?? {};
+    for (const k of POTION_KINDS) c.potions[k] += member.potions[k] - Math.min(member.potions[k], Math.max(0, Math.floor(used[k] ?? 0)));
+    if (String(c.fightId) === String(fightId)) c.fightId = null;
+    await c.save({ session });
+    await Fight.updateOne({ _id: fightId, 'members.characterId': characterId }, { $set: { 'members.$.result': result } }, { session });
+    return result;
+  });
+}
+
+/** How the others did, for the result screen. */
+function teamView(fight, { characterId, performance, skill, tally, alive }) {
+  const { name, classId } = fight.members.find((m) => String(m.characterId) === String(characterId));
+  return { characterId: String(characterId), name, classId, performance, skill, tally, alive };
+}
+
+async function payHero({ fight, member, c, outcome, roll, session }) {
+  const { floorId, difficultyId } = fight;
+  const { won, hero } = outcome;
+  const rank = DIFFICULTY_IDS.indexOf(difficultyId) + 1;
+  // A party can take a hero above what they have unlocked. They keep the loot, but earn progress only in order.
+  const eligible = isUnlocked(c.progress ?? {}, floorId, difficultyId);
+  const firstClear = won && eligible && (c.progress?.[floorId] ?? 0) < rank;
+  const before = { level: c.level, exp: c.exp };
+  const buildBefore = buildOf(c);
+  const reward = roll({
+    hero: { classId: c.classId, level: c.level }, floorId, difficultyId, won,
+    progress: outcome.progress, performance: hero.performance, firstClear, seed: member.seed,
+  });
+
+  Object.assign(c, gainExp(c, reward.exp));
+  c.gold += reward.gold;
+  for (const [k, n] of Object.entries(reward.materials)) c.materials[k] += n;
+  c.runs += 1;
+  if (won) c.wins += 1;
+  if (firstClear) {
+    c.progress = { ...c.progress, [floorId]: rank };
+    c.markModified('progress');
+  }
+  recordSkill(c, hero.skill);
+  const build = buildOf(c);
+
+  // Drops that do not fit in the bag are salvaged instead of lost.
+  const room = Math.max(0, INVENTORY_LIMIT - (await bagCount(c._id, session)));
+  const kept = reward.items.slice(0, room);
+  const salvaged = {};
+  for (const item of reward.items.slice(room)) {
+    for (const [k, n] of Object.entries(salvageYield(item))) {
+      c.materials[k] += n;
+      salvaged[k] = (salvaged[k] ?? 0) + n;
+    }
+  }
+  const items = kept.length
+    ? await Item.insertMany(kept.map((i) => ({ ...i, characterId: c._id, source: { kind: 'drop', floorId, difficultyId, fightId: fight._id } })), { session })
+    : [];
+  await RewardGrant.create([{
+    fightId: fight._id, characterId: c._id, floorId, difficultyId, outcome: won ? 'won' : 'lost',
+    exp: reward.exp, gold: reward.gold, materials: reward.materials, itemIds: items.map((i) => i._id), performance: hero.performance, firstClear,
+  }], { session });
+
+  return {
+    won,
+    floorId,
+    difficultyId,
+    exp: reward.exp,
+    gold: reward.gold,
+    materials: reward.materials,
+    items: items.map(itemView),
+    salvaged,
+    firstClear,
+    firstClearBonus: reward.firstClearBonus ?? null,
+    /** False when the floor was cleared in a party before this hero had unlocked it. */
+    progressed: !won || eligible,
+    reducedBy: reward.reducedBy ?? 0,
+    performance: hero.performance,
+    skill: hero.skill,
+    tally: hero.tally,
+    alive: hero.alive,
+    progress: outcome.progress,
+    duration: outcome.duration,
+    before,
+    after: { level: c.level, exp: c.exp },
+    newPoints: skillPoints(build) - skillPoints(buildBefore),
+    /** Skills this hero does not have yet, can learn now and could not before. */
+    opened: classSkills(c.classId).filter((id) => !build.skills[id] && !learnBlock(build, id) && learnBlock(buildBefore, id)),
+    team: (outcome.team ?? []).map((t) => teamView(fight, t)),
+  };
+}
+
+function recordSkill(c, skill) {
+  if (!skill) return;
+  const s = c.skill;
+  s.fights += 1;
+  s.perfectDodges += skill.perfectDodges ?? 0;
+  s.parries += skill.parries ?? 0;
+  if (skill.samples > 0 && Number.isFinite(skill.reactionMs)) {
+    s.samples += skill.samples;
+    s.reactionSum += skill.reactionMs * skill.samples;
+  }
+  if (Number.isFinite(skill.bestReactionMs)) s.bestReactionMs = Math.round(Math.min(s.bestReactionMs ?? Infinity, skill.bestReactionMs));
+}
+
+/** One hero's share of the engine's result. */
+function outcomeFor(outcome, characterId) {
+  const hero = outcome.heroes.find((h) => String(h.characterId) === String(characterId));
+  if (!hero) return null;
+  // Someone who walked out does not share the win.
+  return { won: outcome.won && !hero.forfeited, progress: outcome.progress, duration: outcome.duration, hero, team: outcome.heroes };
+}
+
+/**
+ * Pay everyone who has not been settled yet and close the fight. The outcome is saved first: if the server stops
+ * half way, recoverFight() finishes the job. The first outcome saved is the one that counts.
+ */
+export async function settleFight(fightId, outcome, options) {
+  await Fight.updateOne({ _id: fightId, status: 'active' }, { $set: { status: 'settling', outcome } });
+  const saved = (await Fight.findById(fightId).select('outcome').lean()).outcome ?? outcome;
+  return finish(fightId, saved, saved.won ? 'won' : 'lost', options);
+}
+
+/** End a fight that never counted: 'aborted' after an error, 'abandoned' after a restart. */
+export const voidFight = (fightId, status) => finish(fightId, null, status);
+
+async function finish(fightId, outcome, status, options) {
+  const fight = await Fight.findById(fightId).select('members.characterId members.result').lean();
+  const results = {};
+  for (const m of fight.members) {
+    const id = String(m.characterId);
+    results[id] = m.result ?? (await settleHero(fightId, id, outcome && outcomeFor(outcome, id), options));
+  }
+  // A closed fight keeps the ending it has.
+  await Fight.updateOne({ _id: fightId, status: { $in: ['active', 'settling'] } }, { $set: { status, outcome: null, endedAt: new Date() } });
+  return results;
+}
+
+/** Try again after a passing database problem. Everything passed here is safe to repeat. */
+export async function persistently(job, { tries = 7, delay = 250 } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      return await job();
+    } catch (err) {
+      if (i >= tries || err instanceof GameError) throw err;
+      log.warn(`saving a fight failed, attempt ${i}: ${err.message}`);
+      await sleep(delay * 2 ** (i - 1));
+    }
+  }
+}
+
+/** Close a fight that is not running any more: pay it if it was over, otherwise end it without penalty. */
+export async function recoverFight(id, options) {
+  const f = await Fight.findById(id).select('status outcome').lean();
+  if (f?.status === 'settling' && f.outcome) await settleFight(id, f.outcome, options);
+  else if (f?.status === 'active') await voidFight(id, 'abandoned');
+}
+
+/**
+ * Fights live in this process's memory, so at boot none of them can still be running.
+ * Run before accepting traffic, on a single server process.
+ */
+export async function recoverFights(options) {
+  const stuck = [];
+  for (const f of await Fight.find({ status: { $in: ['active', 'settling'] } }).select('_id').lean()) {
+    try {
+      await recoverFight(f._id, options);
+    } catch (err) {
+      stuck.push(f._id);
+      log.error(`could not recover fight ${f._id}: ${err.message}`);
+    }
+  }
+  await Character.updateMany({ fightId: { $nin: [null, ...stuck] } }, { $set: { fightId: null } });
+}
+
+/** A finished or running fight, as its member may see it. */
+export async function getFight(characterId, id) {
+  const f = await Fight.findOne({ _id: id, 'members.characterId': characterId }).select('floorId difficultyId status members.characterId members.result').lean();
+  if (!f) throw new GameError(404, 'no_fight', 'That fight does not exist.');
+  const { result } = f.members.find((m) => String(m.characterId) === String(characterId));
+  return { fight: { id: String(f._id), floorId: f.floorId, difficultyId: f.difficultyId, status: f.status, result } };
+}

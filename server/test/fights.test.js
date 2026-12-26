@@ -1,0 +1,164 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { INVENTORY_LIMIT, Rng, heroStats, rollItem } from '@ascension/shared';
+import { rollRewards } from '../src/game/loot.js';
+import { Character, Fight, Item, RewardGrant } from '../src/models/index.js';
+import { heroSummary, persistently, recoverFights, settleFight, settleHero, startFight, voidFight } from '../src/services/fights.js';
+import { fakeRoll } from './support/fakeFight.js';
+import { boost, database, hero, serve } from './support/harness.js';
+
+let stopDb;
+let s;
+beforeAll(async () => {
+  stopDb = await database();
+  s = await serve();
+});
+afterAll(async () => {
+  await s?.stop();
+  await stopDb?.();
+});
+
+const begin = async (...players) => (await startFight({ characterIds: players.map((p) => p.id), leaderId: players[0].id, floorId: 1, difficultyId: 'normal' })).id;
+const outcome = (won, ...players) => ({
+  won,
+  progress: won ? 1 : 0.4,
+  duration: 30,
+  heroes: players.map((p) => ({
+    characterId: p.id, alive: true, potionsUsed: { health: 1, mana: 0 }, performance: { score: 70, grade: 'B' },
+    skill: { reactionMs: 400, samples: 2, bestReactionMs: 350, perfectDodges: 1, dodges: 1, parries: 0, hits: 3 }, tally: { damage: 1, healing: 0, taken: 1 },
+  })),
+});
+const pay = { roll: fakeRoll };
+
+describe('settlement', () => {
+  it('pays once however often and however simultaneously it is asked', async () => {
+    const [a, b] = await Promise.all([s.player(), s.player()]);
+    const id = await begin(a, b);
+    const all = await Promise.all(Array.from({ length: 6 }, () => settleFight(id, outcome(true, a, b), pay)));
+    await settleFight(id, outcome(false, a, b), pay);
+    for (const r of all) expect(r).toEqual(all[0]);
+    expect(await RewardGrant.countDocuments({ fightId: id })).toBe(2);
+    for (const p of [a, b]) expect(await hero(p.id)).toMatchObject({ gold: 160, runs: 1, wins: 1, fightId: null, potions: { health: 1, mana: 1 }, skill: { fights: 1 } });
+    expect(await Fight.findById(id).lean()).toMatchObject({ status: 'won', outcome: null });
+  });
+
+  it('continues where a failure stopped it', async () => {
+    const [a, b] = await Promise.all([s.player(), s.player()]);
+    const id = await begin(a, b);
+    let calls = 0;
+    const roll = (x) => {
+      calls += 1;
+      if (calls === 2) throw new Error('the database went away');
+      return fakeRoll(x);
+    };
+    await persistently(() => settleFight(id, outcome(true, a, b), { roll }), { tries: 3, delay: 1 });
+    expect(calls).toBe(3);
+    for (const p of [a, b]) expect(await hero(p.id)).toMatchObject({ gold: 160, runs: 1 });
+  });
+
+  it('never returns more potions than were taken, nor takes more', async () => {
+    const p = await s.player({ potions: { health: 3, mana: 2 } });
+    const id = await begin(p);
+    expect((await hero(p.id)).potions).toMatchObject({ health: 0, mana: 0 });
+    const o = outcome(true, p);
+    o.heroes[0].potionsUsed = { health: 99, mana: -5 };
+    await settleFight(id, o, pay);
+    expect((await hero(p.id)).potions).toMatchObject({ health: 0, mana: 2 });
+  });
+
+  it('averages reactions over every sample and keeps the best', async () => {
+    const p = await s.player();
+    const run = async (skill) => {
+      const o = outcome(true, p);
+      Object.assign(o.heroes[0].skill, skill);
+      await settleFight(await begin(p), o, pay);
+    };
+    expect((await p.me()).character.skill).toEqual({ fights: 0, reactionMs: null, bestReactionMs: null, perfectDodges: 0, parries: 0 });
+    await run({ reactionMs: 400, samples: 1, bestReactionMs: 400 });
+    await run({ reactionMs: 200, samples: 3, bestReactionMs: 180 });
+    await run({ reactionMs: null, samples: 0, bestReactionMs: null });
+    expect((await p.me()).character.skill).toEqual({ fights: 3, reactionMs: 250, bestReactionMs: 180, perfectDodges: 3, parries: 0 });
+  });
+
+  it('salvages drops that do not fit in the bag', async () => {
+    const p = await s.player();
+    const one = rollItem(new Rng(2), { templateId: 'en.ring', rarity: 'common', level: 1 });
+    await Item.insertMany(Array.from({ length: INVENTORY_LIMIT - 1 }, () => ({ ...one, characterId: p.id })));
+    const roll = (x) => ({ ...fakeRoll(x), items: [one, one, one] });
+    const id = await begin(p);
+    const result = (await settleFight(id, outcome(true, p), { roll }))[p.id];
+    expect(result.items).toHaveLength(1);
+    expect(Object.values(result.salvaged).reduce((x, y) => x + y, 0)).toBeGreaterThan(0);
+    expect(await Item.countDocuments({ characterId: p.id, equipped: false })).toBe(INVENTORY_LIMIT);
+    expect(String((await Item.findById(result.items[0].id)).source.fightId)).toBe(id);
+  });
+
+  it('works with the real reward tables', async () => {
+    const p = await s.player();
+    const id = await begin(p);
+    const result = (await settleFight(id, outcome(true, p), { roll: rollRewards }))[p.id];
+    expect(result.exp).toBeGreaterThan(0);
+    expect((await hero(p.id)).gold).toBe(60 + result.gold);
+    expect((await p.me()).character.items).toHaveLength(2 + result.items.length);
+  });
+
+  it('takes skills and keys into the fight, and passive skills into the stats', async () => {
+    const skills = { strike: 2, shieldBash: 3, ironResolve: 2, thickSkin: 5, whirlwind: 1 };
+    const p = await s.player({ level: 20, skills, slots: ['whirlwind', 'shieldBash'] });
+    const fresh = await s.player({ classId: 'bard' });
+    await Character.updateOne({ _id: fresh.id }, { $unset: { skills: 1, slots: 1 } });
+    const fight = await startFight({ characterIds: [p.id, fresh.id], leaderId: p.id, floorId: 1, difficultyId: 'normal' });
+    const [a, b] = fight.heroes;
+    expect(a).toMatchObject({ skills, slots: ['whirlwind', 'shieldBash'] });
+    expect(a.stats.hp).toBeGreaterThan(heroStats({ classId: 'warrior', level: 20, items: (await p.me()).character.items }).hp);
+    expect(a.stats).toEqual((await p.me()).character.stats);
+    expect(b).toMatchObject({ skills: { chord: 1, hymnOfValor: 1 }, slots: ['hymnOfValor'] });
+    expect(await heroSummary(p.id)).toMatchObject({ role: 'Tank', power: (await p.me()).character.power });
+    // What is learned meanwhile counts for the next fight.
+    expect((await p.call('POST', '/skills/learn', { skillId: 'rend', from: 0 })).status).toBe(200);
+    expect(a.skills).toEqual(skills);
+    await voidFight(fight.id, 'aborted');
+  });
+
+  it('tells what a won fight lets a hero learn', async () => {
+    const play = async (p, floorId, won = true) => {
+      const { id } = await startFight({ characterIds: [p.id], leaderId: p.id, floorId, difficultyId: 'normal' });
+      return (await settleFight(id, outcome(won, p), pay))[p.id];
+    };
+    const p = await s.player({ exp: 100 });
+    expect(await play(p, 1)).toMatchObject({ after: { level: 2 }, newPoints: 1, opened: ['whirlwind'] });
+    expect(await play(p, 1)).toMatchObject({ after: { level: 2 }, newPoints: 0, opened: [] });
+    // The guardian of floor 5 teaches a point, once, and only a winner.
+    const q = await s.player({ level: 9, progress: { 1: 1, 2: 1, 3: 1, 4: 1 }, skills: { strike: 7, shieldBash: 1, whirlwind: 2 } });
+    expect(await play(q, 5, false)).toMatchObject({ newPoints: 0, opened: [] });
+    expect(await play(q, 5)).toMatchObject({ after: { level: 9 }, newPoints: 1, opened: ['ironResolve', 'rend'] });
+    expect(await play(q, 5)).toMatchObject({ newPoints: 0, opened: [] });
+    expect((await q.me()).character.points).toBe(1);
+  });
+
+  it('claims nobody when one of the party is busy', async () => {
+    const [a, b] = await Promise.all([s.player(), s.player()]);
+    const id = await begin(b);
+    await expect(begin(a, b)).rejects.toMatchObject({ code: 'in_fight', extra: { characterId: b.id, fightId: id } });
+    expect(await hero(a.id)).toMatchObject({ fightId: null, potions: { health: 2, mana: 1 } });
+    await voidFight(id, 'aborted');
+  });
+});
+
+it('recovers at boot: finished fights are paid, running ones end without penalty', async () => {
+  const [a, b, c, d] = await Promise.all([s.player(), s.player(), s.player(), s.player()]);
+  const finished = await begin(a, b);
+  const o = outcome(true, a, b);
+  // The server stopped after paying the first of two heroes.
+  await Fight.updateOne({ _id: finished }, { status: 'settling', outcome: o });
+  await settleHero(finished, a.id, { won: true, progress: 1, duration: 30, hero: o.heroes[0] }, pay);
+  const running = await begin(c);
+  await boost(d.id, { fightId: '0123456789abcdef01234567' }); // a claim whose fight is missing
+  await recoverFights(pay);
+  await recoverFights(pay);
+  for (const p of [a, b]) expect(await hero(p.id)).toMatchObject({ gold: 160, runs: 1, fightId: null });
+  expect((await Fight.findById(finished)).status).toBe('won');
+  expect((await Fight.findById(running)).status).toBe('abandoned');
+  expect(await hero(c.id)).toMatchObject({ gold: 60, runs: 0, fightId: null, potions: { health: 2, mana: 1 } });
+  expect((await hero(d.id)).fightId).toBeNull();
+  expect(await Character.countDocuments({ fightId: { $ne: null } })).toBe(0);
+});

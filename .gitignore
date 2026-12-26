@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+server/.data/
+.playwright-mcp/
+*.log
+.DS_Store

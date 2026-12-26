@@ -1,0 +1,302 @@
+/** What heroes do and suffer apart from their skills: moving, answering blows, potions, wounds, falling. Methods of Fight. */
+import {
+  ANSWER, DODGE, FOCUS, MANA_REGEN, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE, clampToArena, inShape, mitigation, moveSpeed,
+} from '@ascension/shared';
+import { PAD, dist, lerp, mod, r2, r3 } from './measure.js';
+
+/** Seconds in which nothing can hurt a hero again after a blow. */
+const MERCY = 0.5;
+/** How long a hero may still walk at their old speed after something slowed them. */
+const PATIENCE = 0.4;
+const BEAT_TIME = 6;
+const OVERHEAL = { most: 0.2, time: 8 };
+/** A shield that lasts less than this many seconds longer is not announced again. */
+const WORTH_TELLING = 0.5;
+
+export const heroes = {
+  hero(characterId) {
+    return this.heroes.find((h) => h.characterId === String(characterId));
+  },
+  standing() {
+    return this.heroes.filter((h) => !h.down && !h.gone);
+  },
+  /** Trust a press time only within the allowed window. */
+  timeOf(at) {
+    return Math.min(this.now + 0.1, Math.max(this.now - MAX_REWIND, at));
+  },
+  posAt(h, t) {
+    const { trail } = h;
+    for (let i = trail.length - 1; i >= 0; i--) {
+      if (trail[i].at > t) continue;
+      const a = trail[i];
+      const b = trail[i + 1];
+      if (!b) return a;
+      const k = (t - a.at) / (b.at - a.at);
+      return { x: lerp(a.x, b.x, k), z: lerp(a.z, b.z, k) };
+    }
+    return trail[0] ?? h;
+  },
+  safeAt(h, t) {
+    return h.safe.some(([a, b]) => t >= a && t <= b);
+  },
+
+  tickHero(h, dt) {
+    const last = h.trail.at(-1);
+    if (!last) h.trail.push({ at: this.now, x: h.x, z: h.z });
+    while (h.trail.length > 2 && h.trail[1].at < this.now - 0.6) h.trail.shift();
+    h.safe = h.safe.filter(([, b]) => b > this.now - 1);
+    if (h.shield && this.now >= h.shieldUntil) h.shield = 0;
+    if (h.down) {
+      const helper = this.standing().find((o) => o.reviving === h.characterId && dist(o, h) <= REVIVE.range);
+      h.revived = Math.max(0, h.revived + (helper ? dt / REVIVE.time : -dt / REVIVE.time));
+      if (h.revived >= 1) this.raise(h);
+      return;
+    }
+    this.tickStatuses(h);
+    const speed = moveSpeed(h.stats, this.value(h, 'swift'), this.value(h, 'slow'));
+    if (speed < h.speed) Object.assign(h, { fast: this.now < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed, fastUntil: this.now + PATIENCE });
+    h.speed = speed;
+    if (h.charges < h.maxCharges && this.now >= h.chargeAt) {
+      h.charges += 1;
+      h.chargeAt += DODGE.recharge;
+    }
+    this.fillMana(h, MANA_REGEN * (h.classId === 'mage' ? 2 : 1) * (1 + this.value(h, 'flow') + mod(h, 'regenMana')) * dt);
+  },
+  /** `share` of maximum mana. */
+  fillMana(h, share) {
+    h.mana = Math.min(h.stats.mana, h.mana + h.stats.mana * share);
+  },
+
+  move(h, m) {
+    if (h.down) return;
+    const at = Math.max(h.movedAt, this.timeOf(m.at));
+    const speed = at < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed;
+    h.slack = Math.min(speed * 0.4, h.slack + speed * 1.08 * (at - h.movedAt));
+    if (at > h.extraUntil) h.extra = 0;
+    const [tx, tz] = clampToArena(m.x, m.z);
+    const want = Math.hypot(tx - h.x, tz - h.z);
+    const may = h.slack + h.extra;
+    const k = want > may + 0.05 ? may / want : 1;
+    h.x += (tx - h.x) * k;
+    h.z += (tz - h.z) * k;
+    // What the tolerance let through is owed: it comes off the next steps.
+    const used = k < 1 ? may : want;
+    const leapt = Math.min(h.extra, Math.max(0, used - h.slack));
+    h.extra -= leapt;
+    h.slack -= used - leapt;
+    h.movedAt = at;
+    if (m.yaw !== undefined) h.yaw = m.yaw;
+    h.trail.push({ at, x: h.x, z: h.z });
+    if (k < 1) this.emit('pull', { id: h.id, x: r2(h.x), z: r2(h.z) });
+  },
+  /** Let the hero cover `distance` more than walking allows, for a dash or a leap. */
+  allow(h, distance, at) {
+    h.extra = Math.max(h.extra, 0) + distance;
+    h.extraUntil = at + 0.9;
+  },
+
+  // ---------------------------------------------------------------- answering blows
+
+  /** Blows on their way that would touch this hero now. */
+  threats(h, at) {
+    const p = this.posAt(h, at);
+    return this.blows.filter((b) => b.shape && !b.parried && at >= b.t0 && at <= b.hit && inShape(b.shape, p.x, p.z, PAD));
+  },
+  /** Record a good answer and pay for it. Returns whether it was perfect. */
+  answered(h, blow, at, kind) {
+    const ms = Math.round((at - blow.flash) * 1000);
+    const perfect = ms <= ANSWER.perfect * 1000;
+    h.skill.reaction += ms;
+    h.skill.samples += 1;
+    h.skill.best = Math.min(h.skill.best ?? Infinity, ms);
+    this.reward(h, kind, perfect);
+    return { ms, perfect };
+  },
+  reward(h, kind, perfect) {
+    if (kind === 'dodge') {
+      h.skill.dodges += 1;
+      if (perfect) h.skill.perfectDodges += 1;
+    } else h.skill.parries += 1;
+    if (!perfect) return;
+    this.give(h, 'focus', { until: this.now + FOCUS.time, value: FOCUS.bonus + mod(h, 'focusBonus'), h });
+    this.heal(h, h.stats.hp * ANSWER.heal * (kind === 'parry' && h.classId === 'warrior' ? 2 : 1));
+    if (kind === 'dodge' && h.charges < h.maxCharges) h.charges += 1;
+    this.fillMana(h, mod(h, 'perfectMana'));
+    const sooner = mod(h, 'perfectHaste');
+    if (sooner) this.makeReady(h, Object.keys(h.ready), sooner);
+    if (mod(h, 'beat')) h.beatUntil = this.now + BEAT_TIME;
+  },
+  /** Bring running cooldowns `sooner` seconds nearer, or end them. */
+  makeReady(h, ids, sooner = Infinity) {
+    const ready = {};
+    for (const id of ids) if (h.ready[id] > this.now) ready[id] = h.ready[id] = r3(Math.max(this.now, h.ready[id] - sooner));
+    if (Object.keys(ready).length) this.emit('ready', { id: h.id, ready });
+  },
+
+  dodge(h, m) {
+    this.move(h, m);
+    const at = this.timeOf(m.at);
+    if (h.down) return;
+    if (h.charges < 1 || at < h.lastDodge + DODGE.gap - 0.06) return void this.emit('deny', { id: h.id, what: 'dodge', charges: h.charges, chargeAt: r3(h.chargeAt) });
+    if (h.charges === h.maxCharges) h.chargeAt = at + DODGE.recharge;
+    h.charges -= 1;
+    h.lastDodge = at;
+    h.dodgePaid = false;
+    h.reviving = null;
+    h.safe.push([at, at + DODGE.iframes]);
+    this.allow(h, DODGE.distance + 0.2, at);
+    this.emit('dodge', { id: h.id, at: r3(at), dx: r2(m.dx), dz: r2(m.dz) });
+    let first = null;
+    for (const b of this.threats(h, at)) {
+      if (at < b.flash || b.answered.has(h.id)) continue;
+      b.answered.add(h.id);
+      if (!first || b.flash < first.flash) first = b;
+    }
+    if (first) {
+      h.dodgePaid = true;
+      this.emit('evade', { id: h.id, ...this.answered(h, first, at, 'dodge') });
+    }
+  },
+
+  parry(h, m) {
+    this.move(h, m);
+    const at = this.timeOf(m.at);
+    if (h.down || at < h.parryLock - 0.05) return;
+    h.reviving = null;
+    h.parryLock = at + PARRY.recover;
+    h.busyUntil = Math.max(h.busyUntil, h.parryLock);
+    h.parryUntil = at + PARRY.window;
+    this.emit('parry', { id: h.id, at: r3(at) });
+    let early = false;
+    let first = null;
+    for (const b of this.threats(h, at)) {
+      if (!b.parry || b.flinched.has(h.id)) continue;
+      if (at < b.flash) {
+        b.flinched.add(h.id);
+        early = true;
+      } else if (!first || b.flash < first.flash) first = b;
+    }
+    if (first) {
+      const { ms, perfect } = this.answered(h, first, at, 'parry');
+      first.parried = true;
+      this.freeAfterParry(h, at);
+      this.emit('parried', { id: h.id, by: first.foe.id, blow: first.id, perfect, ms });
+      this.addPoise(first.foe, (perfect ? PARRY.perfectPoise : PARRY.poise) * (first.step.poise ?? 1));
+      if (mod(h, 'riposte')) this.hit(h, first.foe, mod(h, 'riposte'), { s: 'riposte' });
+    } else if (early) this.emit('early', { id: h.id });
+  },
+  freeAfterParry(h, at) {
+    h.parryLock = at + 0.12;
+    h.busyUntil = at + 0.12;
+  },
+  /** A dodge that slipped through a shot or a ring. Well timed, it is as good as a perfect dodge. */
+  nearMiss(h, t) {
+    if (h.dodgePaid) return;
+    h.dodgePaid = true;
+    const perfect = t - h.lastDodge <= DODGE.near;
+    this.reward(h, 'dodge', perfect);
+    this.emit('evade', { id: h.id, perfect, ms: null });
+  },
+
+  // ---------------------------------------------------------------- HP
+
+  potion(h, kind) {
+    const p = POTIONS[kind];
+    if (h.down || h.potions[kind] < 1 || this.now < h.potionAt - 0.1) return void this.emit('deny', { id: h.id, what: kind });
+    h.potions[kind] -= 1;
+    h.used[kind] += 1;
+    h.potionAt = this.now + POTION_GAP;
+    if (p.manaPct) this.fillMana(h, p.manaPct);
+    this.emit('potion', { id: h.id, kind, left: h.potions[kind], ready: r3(h.potionAt) });
+    if (p.hpPct) this.heal(h, h.stats.hp * p.hpPct);
+  },
+
+  /** Restore HP. `by` is the hero whose skill heals, if one does: their healing passives count. */
+  heal(h, amount, by = null) {
+    if (h.down || h.gone) return;
+    const full = by ? amount * (1 + mod(by, 'healing')) : amount;
+    const n = Math.min(h.stats.hp - h.hp, full);
+    const over = by ? (full - n) * mod(by, 'overheal') : 0;
+    const most = h.stats.hp * OVERHEAL.most;
+    if (over && h.shield < most) this.shield(h, Math.min(most, h.shield + over), OVERHEAL.time);
+    if (n <= 0) return;
+    h.hp += n;
+    if (by) by.tally.healing += n;
+    if (n >= 0.5) this.emit('heal', { id: h.id, n: Math.round(n), ...(by && { by: by.id }) });
+  },
+  /** A hero has one shield: the larger one counts, and it lasts as long as the longer one. */
+  shield(h, amount, time) {
+    const had = h.shield > 0;
+    h.shieldUntil = Math.max(had ? h.shieldUntil : 0, this.now + time);
+    h.shield = Math.max(h.shield, amount);
+    // Healing that overflows makes it last a little longer many times a second: not every step is worth telling.
+    if (had && h.shieldUntil - h.shieldTold < WORTH_TELLING) return;
+    h.shieldTold = h.shieldUntil;
+    this.emit('ward', { id: h.id, until: r3(h.shieldUntil) });
+  },
+  raise(h, { hp = REVIVE.hp, mercy = 1.5 } = {}) {
+    Object.assign(h, { down: false, hp: h.stats.hp * hp, revived: 0, mercyUntil: this.now + mercy, movedAt: this.now });
+    this.emit('up', { id: h.id });
+  },
+
+  /** An enemy's blow, shot or ring reaches a hero. `inflict` is the status it leaves if it does any harm. */
+  hurt(h, blow, foe, at, inflict = null) {
+    if (h.down || h.gone || at < h.mercyUntil) return;
+    h.mercyUntil = at + MERCY;
+    const aegis = h.statuses.get('aegis');
+    if (aegis) return void this.block(h, aegis, foe);
+    let n = foe.atk * blow * (1 - mitigation(h.stats.def, foe.level)) * (1 - this.value(h, 'guard')) * (1 - this.value(foe, 'weaken')) * this.rng.range(0.96, 1.04);
+    if (h.classId === 'warrior' && h.hp < h.stats.hp / 2) n *= 0.8;
+    n = Math.max(1, Math.round(this.keepOath(h, n, foe)));
+    h.reviving = null;
+    h.skill.hits += 1;
+    this.lose(h, n, foe.id, { deadly: true });
+    if (h.hp >= 1) {
+      if (inflict) this.inflict(h, inflict, foe);
+      return;
+    }
+    if (h.graceLeft) {
+      h.graceLeft = false;
+      h.hp = h.stats.hp * 0.1;
+      h.mercyUntil = at + 1.5;
+      this.emit('grace', { id: h.id });
+      return;
+    }
+    this.fall(h);
+  },
+  block(h, aegis, foe) {
+    this.emit('blocked', { id: h.id, by: foe.id });
+    aegis.value -= 1;
+    if (aegis.value > 0) this.tellStatus(h, 'aegis', aegis);
+    else this.strip(h, 'aegis');
+  },
+  /** Whoever swore an oath for this hero takes their share, after their own guard. Returns what is left. */
+  keepOath(h, n, foe) {
+    const oath = h.statuses.get('oath');
+    if (!oath || oath.h === h || oath.h.down || oath.h.gone) return n;
+    this.lose(oath.h, n * oath.value * (1 - this.value(oath.h, 'guard')), foe.id, { oath: 1 });
+    return n * (1 - oath.value);
+  },
+  /** Lose HP, the shield first. Only a deadly loss takes the last one. */
+  lose(h, amount, by, { deadly = false, ...extra } = {}) {
+    const n = deadly ? amount : Math.min(amount, h.shield + h.hp - 1);
+    if (n <= 0) return;
+    const soaked = Math.min(h.shield, n);
+    h.shield -= soaked;
+    h.hp -= n - soaked;
+    h.tally.taken += n;
+    this.emit('dmg', { id: h.id, by, n: Math.max(1, Math.round(n)), ...(soaked >= 0.5 && { soaked: Math.round(soaked) }), ...extra });
+  },
+  fall(h) {
+    Object.assign(h, { hp: 0, down: true, shield: 0, revived: 0, reviving: null });
+    for (const id of h.statuses.keys()) this.strip(h, id);
+    this.effects = this.effects.filter((e) => e.h !== h);
+    for (const song of this.songs.filter((s) => s.h === h)) this.endSong(song);
+    this.emit('down', { id: h.id });
+    this.checkLost();
+  },
+
+  checkLost() {
+    if (!this.standing().length) this.finish(false);
+  },
+};

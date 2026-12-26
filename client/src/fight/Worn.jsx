@@ -1,0 +1,70 @@
+import { memo, useEffect, useRef } from 'react';
+import { STATUSES } from '@ascension/shared';
+import { StatusIcon } from '../components/icons.jsx';
+import { cx } from '../lib/format.js';
+
+/**
+ * What helps or harms your own hero right now, each with the time it has left: large above your health, and small at the
+ * hero's feet, where your eyes are in a fight. The clock writes straight to the page, without re-rendering React.
+ */
+const SHIELD = { name: 'Shield', bad: false, desc: 'Takes the damage before your HP does.' };
+const about = (id) => STATUSES[id] ?? SHIELD;
+/** From here on it is about to run out. */
+const SOON = 3;
+/** More would hide the ground around the hero. */
+const AT_FEET = 6;
+
+const Sign = memo(StatusIcon);
+
+function Worn({ game, id, until, span, v, song }) {
+  const box = useRef(), text = useRef(), rest = useRef();
+  useEffect(() => {
+    if (until === null) return undefined;
+    const tick = (now) => {
+      if (!box.current) return;
+      const left = Math.max(0, until - now);
+      const words = String(Math.ceil(left));
+      if (text.current.textContent !== words) text.current.textContent = words;
+      rest.current.style.transform = `scaleX(${Math.min(1, left / Math.max(span, 0.1)).toFixed(3)})`;
+      box.current.classList.toggle('is-ending', left < SOON);
+    };
+    game.watchers.add(tick);
+    return () => game.watchers.delete(tick);
+  }, [game, until, span]);
+  const { name, desc, bad } = about(id);
+  return (
+    <li ref={box} className={cx('worn', bad && 'is-bad')} title={`${name}: ${desc}${song ? ' From a song.' : ''}`}>
+      <span className="worn-top">
+        <Sign id={id} title={name} />
+        {id === 'aegis' && v > 1 && <b className="worn-count">{v}</b>}
+        <span ref={text} className="worn-left" />
+      </span>
+      <span className="worn-name" aria-hidden="true">{name}</span>
+      <i className="worn-rest"><b ref={rest} /></i>
+    </li>
+  );
+}
+
+const pressing = (list) => [...list].sort((a, b) => about(b.id).bad - about(a.id).bad);
+
+export function Statuses({ game, me, className }) {
+  if (!me.statuses.length) return null;
+  return <ul aria-label="Your statuses" className={cx('worn-row', className)}>{pressing(me.statuses).map((s) => <Worn key={s.id} game={game} {...s} />)}</ul>;
+}
+
+/** The same at the feet of the hero, following every step. */
+export function AtFeet({ game, me }) {
+  const row = useRef();
+  const any = me.statuses.length > 0 && !me.down;
+  useEffect(() => {
+    if (!any) return undefined;
+    const follow = () => {
+      const p = game.myPlace();
+      if (p && row.current) row.current.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, 0)`;
+    };
+    game.watchers.add(follow);
+    return () => game.watchers.delete(follow);
+  }, [game, any]);
+  if (!any) return null;
+  return <ul ref={row} aria-hidden="true" className="worn-row is-at-feet">{pressing(me.statuses).slice(0, AT_FEET).map((s) => <Worn key={s.id} game={game} {...s} />)}</ul>;
+}

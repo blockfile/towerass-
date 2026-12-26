@@ -1,0 +1,116 @@
+import { useState } from 'react';
+import { leadOf } from '@ascension/shared';
+import { useMedia } from '../lib/hooks.js';
+import { seconds } from '../lib/tower.js';
+import { Button, Dialog } from './ui.jsx';
+
+const KEYS = [
+  [['W', 'A', 'S', 'D'], 'Move'],
+  [['Space'], 'Dodge'],
+  [['Mouse'], 'Aim'],
+  [['1', '2', '3', '4', 'Q', 'R'], 'Skills'],
+  [['Left click'], 'Attack'],
+  [['Z', 'X'], 'Potions'],
+  [['Right click'], 'Parry'],
+  [['E'], 'Revive an ally'],
+];
+
+const FLOOR_MARK = 'polygon(50% 0, 85% 15%, 100% 50%, 85% 85%, 50% 100%, 15% 85%, 0 50%, 15% 15%)';
+/** A ground warning seen from above. gold: it can be parried. */
+export function Warning({ gold = false, className = 'size-20' }) {
+  const c = gold ? '#ffd166' : '#ff4d5e';
+  return (
+    <span aria-hidden="true" className={`relative block shrink-0 ${className}`}>
+      <span className="absolute inset-0" style={{ clipPath: FLOOR_MARK, background: c }} />
+      <span className="absolute inset-[4%]" style={{ clipPath: FLOOR_MARK, background: `color-mix(in oklab, ${c} 34%, #241b3d)` }} />
+      <span className="absolute inset-[30%]" style={{ clipPath: FLOOR_MARK, background: c }} />
+    </span>
+  );
+}
+
+function Key({ children }) {
+  return <kbd className="slab inline-grid min-h-8 min-w-8 place-items-center px-2.5 font-body text-sm font-bold [--cut:6px] [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-700)]">{children}</kbd>;
+}
+
+function Guide({ open, onClose, onStart, floorId, label }) {
+  const touch = useMedia('(hover: none) and (pointer: coarse)');
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="How to fight"
+      className="sm:w-[38rem] sm:max-w-[38rem]"
+      actions={onStart ? <><Button onClick={onClose}>Not yet</Button><Button variant="primary" onClick={onStart}>{label}</Button></> : <Button onClick={onClose}>Close</Button>}
+    >
+      <ul className="grid gap-4">
+        <li className="flex items-center gap-4">
+          <Warning className="size-16" />
+          <p><strong>Red means get away.</strong> The shape on the ground is where the blow lands. Step out of it or dodge through it.</p>
+        </li>
+        <li className="flex items-center gap-4">
+          <Warning gold className="size-16" />
+          <p><strong>Gold can be parried.</strong> Parry it to stop the blow and wear the boss down until it breaks.</p>
+        </li>
+      </ul>
+      <p className="mt-5">
+        <strong>Wait for the flash, then answer.</strong> On floor {floorId} the blow lands {seconds(leadOf(floorId))} after it, and sooner the higher you climb. The faster you answer, the better: a perfect answer makes you hit harder for a while.
+      </p>
+      <p className="mt-2 text-bone-dim">Pressing before the flash fails, and a parry pressed too early cannot be tried again on that blow. Shots and rings have no flash, so step past them or dodge through them.</p>
+      {touch ? (
+        <p className="mt-5">Your left thumb moves. Attack, parry, dodge, skills and potions are the buttons on the right.</p>
+      ) : (
+        <dl className="mt-5 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 sm:grid-cols-[auto_1fr_auto_1fr]">
+          {KEYS.map(([keys, what]) => (
+            <div key={what} className="contents">
+              <dt className="flex gap-1">{keys.map((k) => <Key key={k}>{k}</Key>)}</dt>
+              <dd>{what}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <ul className="mt-5 grid gap-2">
+        <li><strong>Six skills</strong> can come with you. Choose them on your hero’s page.</li>
+        <li><strong>Ground with soft edges is yours.</strong> Clouds, fires and healing light from your party never hurt you.</li>
+        <li><strong>A song</strong> works while you stand inside the bard’s ring of notes.</li>
+        <li><strong>The small icons</strong> next to your health show what you carry and for how long. Red edges are harmful: a cleric can take them off.</li>
+      </ul>
+    </Dialog>
+  );
+}
+
+const SEEN = 'ascension.guide';
+const remember = () => {
+  try {
+    localStorage.setItem(SEEN, '1');
+  } catch {
+    // Storage is blocked: the guide simply shows again next time.
+  }
+};
+const seen = () => {
+  try {
+    return !!localStorage.getItem(SEEN);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The guide and its one-time gate.
+ *   show()       open it to read
+ *   before(run)  run now, or after the guide when this hero has never fought and nobody here has read it
+ *   guide        element to render
+ */
+export function useGuide(character, floorId = 1) {
+  const [state, setState] = useState(null);
+  const fresh = !(character.skill?.fights || character.runs);
+  const close = () => {
+    remember();
+    setState(null);
+  };
+  return {
+    show: () => setState({}),
+    /** Run it now, or after a first-timer has read the guide. `label` names what the guide's button then does. */
+    before: (run, label = 'Start the fight') => (fresh && !seen() ? setState({ run, label }) : run()),
+    guide: <Guide open={!!state} onClose={close} floorId={floorId} label={state?.label} onStart={state?.run && (() => { close(); state.run(); })} />,
+  };
+}

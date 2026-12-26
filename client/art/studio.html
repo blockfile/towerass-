@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Picture studio (development only)</title>
+    <style>
+      body { margin: 0; padding: 16px; background: #1b1430; color: #f1e7d3; font: 15px 'Alegreya Sans', 'Segoe UI', sans-serif; }
+      form { margin-bottom: 12px; }
+      input { width: 24rem; padding: 6px 10px; border: 1px solid #6d5c93; background: #241b3d; color: inherit; font: inherit; }
+      pre { white-space: pre-wrap; }
+      canvas { display: block; max-width: none; margin-top: 16px; }
+    </style>
+    <script>
+      // Also hears what goes wrong before studio.js runs, such as a typing mistake in a file it needs.
+      const broken = async (text) => {
+        document.querySelector('pre').textContent += `${text}\n`;
+        if (!new URLSearchParams(location.search).has('save')) return;
+        await fetch('/save/failed', { method: 'POST', body: text });
+        await fetch('/save/done', { method: 'POST' });
+      };
+      addEventListener('error', (e) => broken(e.message ? `${e.message} (${e.filename}:${e.lineno})` : `Could not load ${e.target.src ?? e.target.href}`), true);
+      addEventListener('unhandledrejection', (e) => broken(e.reason?.stack ?? String(e.reason)));
+    </script>
+  </head>
+  <body>
+    <form><input name="filter" aria-label="Pictures to show" placeholder="en. fireball mage" /></form>
+    <pre></pre>
+    <script type="module" src="./studio.js"></script>
+  </body>
+</html>

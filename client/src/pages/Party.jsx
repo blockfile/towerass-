@@ -1,0 +1,285 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router';
+import { CLASSES, DIFFICULTIES, FLOORS, TOP_FLOOR, difficultyOf, floorOf, highestCleared, isUnlocked, recommendedParty, recommendedPower } from '@ascension/shared';
+import BossCard, { PartySize } from '../components/BossCard.jsx';
+import { floorOptions } from '../components/FloorPicker.jsx';
+import { useGuide } from '../components/HowToFight.jsx';
+import LineUp from '../components/LineUp.jsx';
+import { ClassIcon } from '../components/Shell.jsx';
+import UnspentPoints from '../components/UnspentPoints.jsx';
+import { Glyph } from '../components/icons.jsx';
+import { Button, Select, Slab, toast } from '../components/ui.jsx';
+import { cx, number } from '../lib/format.js';
+import { useKeysAhead } from '../fight/keys.js';
+import { useMedia, useTitle } from '../lib/hooks.js';
+import { useMe } from '../lib/me.js';
+import { PARTY_LIMIT, send, useParty } from '../lib/party.js';
+
+const top = (progress) => Math.min(highestCleared(progress) + 1, TOP_FLOOR);
+
+/** Floor and difficulty as two dropdowns, limited to what the leader has opened. */
+function Destination({ progress, floorId, difficultyId, onChange, disabled }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-[3fr_2fr]">
+      <Select
+        label="Floor"
+        value={floorId}
+        disabled={disabled}
+        onChange={(e) => {
+          const id = Number(e.target.value);
+          onChange({ floorId: id, difficultyId: isUnlocked(progress, id, difficultyId) ? difficultyId : 'normal' });
+        }}
+      >
+        {floorOptions(disabled ? FLOORS.length : top(progress))}
+      </Select>
+      <Select label="Difficulty" value={difficultyId} disabled={disabled} onChange={(e) => onChange({ floorId, difficultyId: e.target.value })}>
+        {DIFFICULTIES.map((d) => <option key={d.id} value={d.id} disabled={!disabled && !isUnlocked(progress, floorId, d.id)}>{d.name}</option>)}
+      </Select>
+    </div>
+  );
+}
+
+function Check({ children, ...rest }) {
+  return (
+    <label className="flex min-h-11 items-center gap-3">
+      <input type="checkbox" className="size-5 shrink-0 accent-ember" {...rest} />
+      <span>{children}</span>
+    </label>
+  );
+}
+
+function Offline({ replaced }) {
+  if (replaced) {
+    return (
+      <Slab role="status" className="mb-6 flex flex-wrap items-center justify-between gap-4 p-5 [--edge:var(--color-gold)]">
+        <p>{replaced}</p>
+        <Button size="sm" onClick={() => window.location.reload()}>Play here</Button>
+      </Slab>
+    );
+  }
+  return (
+    <Slab role="status" className="mb-6 p-5 [--edge:var(--color-gold)]">
+      <p className="font-bold">Connecting to other climbers</p>
+      <p className="text-bone-dim">Parties need a live connection. This page will catch up as soon as there is one.</p>
+    </Slab>
+  );
+}
+
+function Start({ me, online }) {
+  const { progress } = me.character;
+  const { state } = useLocation();
+  const [to, setTo] = useState(() => ({ floorId: state?.floorId ?? top(progress), difficultyId: state?.difficultyId ?? 'normal' }));
+  const [open, setOpen] = useState(true);
+  return (
+    <Slab as="form" className="grid gap-5 p-6 sm:p-7" onSubmit={(e) => { e.preventDefault(); send('party.create', { ...to, open }); }}>
+      <h2 className="text-3xl">Start a party</h2>
+      <Destination progress={progress} {...to} onChange={setTo} />
+      <Check checked={open} onChange={(e) => setOpen(e.target.checked)}>Let anyone join from the open list</Check>
+      <Button type="submit" variant="primary" size="lg" disabled={!online}>Start a party</Button>
+    </Slab>
+  );
+}
+
+function Join({ online }) {
+  const [code, setCode] = useState('');
+  return (
+    <Slab as="form" className="grid gap-4 p-6 sm:p-7" onSubmit={(e) => { e.preventDefault(); send('party.join', { code }); }}>
+      <h2 className="text-3xl">Join with a code</h2>
+      <div className="flex items-end gap-3">
+        <div className="min-w-0 flex-1">
+          <label htmlFor="code" className="mb-1.5 block font-bold">Party code</label>
+          <div className="slab slab-field [--cut:8px] [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-950)]">
+            <input id="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} minLength={5} maxLength={5} required autoComplete="off" autoCapitalize="characters" spellCheck={false} className="h-12 w-full bg-transparent px-4 text-lg font-bold tracking-[0.18em] outline-none" />
+          </div>
+        </div>
+        <Button type="submit" disabled={!online || code.length < 5}>Join</Button>
+      </div>
+    </Slab>
+  );
+}
+
+function OpenParties({ list, online }) {
+  useEffect(() => {
+    if (!online) return undefined;
+    const ask = () => document.visibilityState === 'visible' && send('party.list');
+    ask();
+    const timer = setInterval(ask, 8000);
+    return () => clearInterval(timer);
+  }, [online]);
+  return (
+    <section aria-labelledby="open-title">
+      <h2 id="open-title" className="mb-4 text-3xl">Open parties</h2>
+      {list?.length ? (
+        <ul className="grid gap-3">
+          {list.map((p) => {
+            const leader = p.members.find((m) => m.characterId === p.leaderId);
+            const full = p.members.length >= PARTY_LIMIT;
+            return (
+              <li key={p.code}>
+                <Slab className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-4 p-4 [--face:var(--color-dusk-800)]">
+                  <span className="text-center font-display text-4xl leading-none text-ember">{p.floorId}</span>
+                  <div className="min-w-0">
+                    <p className="truncate leading-tight font-bold">{floorOf(p.floorId).name}</p>
+                    <p className="text-sm text-bone-dim">{difficultyOf(p.difficultyId).name}, led by {leader?.name}</p>
+                    <p className="mt-1.5 flex items-center gap-1" aria-label={`${p.members.length} of ${PARTY_LIMIT}: ${p.members.map((m) => CLASSES[m.classId].name).join(', ')}`}>
+                      {p.members.map((m) => <ClassIcon key={m.characterId} id={m.classId} className="size-5" />)}
+                      {Array.from({ length: PARTY_LIMIT - p.members.length }, (_, i) => <span key={i} className="mx-1 size-2.5 rotate-45 bg-dusk-700" />)}
+                    </p>
+                    <p className="mt-1 text-sm">{rolesOf(p.members)}</p>
+                  </div>
+                  <Button size="sm" disabled={full || !online} aria-label={`Join ${leader?.name}’s party`} onClick={() => send('party.join', { code: p.code })}>{full ? 'Full' : 'Join'}</Button>
+                </Slab>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="max-w-md text-bone-dim">No party is open right now. Start one and leave it open, and others can find you here.</p>
+      )}
+    </section>
+  );
+}
+
+function Lobby({ me, online, list, replaced }) {
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 lg:px-8 lg:py-12">
+      <h1 className="text-5xl sm:text-6xl">Climb together</h1>
+      <p className="mt-3 mb-8 max-w-2xl text-lg text-bone-dim">Up to five heroes can take a floor. The higher floors are built for it.</p>
+      {!online && <Offline replaced={replaced} />}
+      <div className="grid gap-10 lg:grid-cols-[26rem_1fr] lg:gap-14">
+        <div className="grid content-start gap-5">
+          <Start me={me} online={online} />
+          <Join online={online} />
+        </div>
+        <OpenParties list={list} online={online} />
+      </div>
+    </div>
+  );
+}
+
+function Code({ code }) {
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast('Party code copied', 'good');
+    } catch {
+      toast('Copying is blocked here. Select the code instead.', 'bad');
+    }
+  };
+  return (
+    <div className="flex items-center gap-4">
+      <p>
+        <span className="block text-sm text-bone-dim">Party code</span>
+        <span className="font-display text-5xl leading-none tracking-wide text-ember select-all">{code}</span>
+      </p>
+      <Button size="sm" onClick={copy}>Copy</Button>
+    </div>
+  );
+}
+
+/** Two or more heroes of whom none looks after the others. Worth a word, never a rule. */
+const unsupported = (members) => members.length > 1 && !members.some((m) => m.role === 'Healer' || m.role === 'Buffer');
+/** "2 Damage, Tank" */
+const rolesOf = (members) => {
+  const n = {};
+  for (const m of members) n[m.role] = (n[m.role] ?? 0) + 1;
+  return Object.entries(n).map(([role, k]) => (k > 1 ? `${k} ${role}` : role)).join(', ');
+};
+
+const standing = (m, leaderId) => (!m.online ? ['Disconnected', 'text-blood'] : m.characterId === leaderId ? ['Leader', 'text-ember'] : m.ready ? ['Ready', 'text-verdigris'] : ['Not ready', 'text-dusk-300']);
+
+function Member({ m, party, heroId }) {
+  const [words, tone] = standing(m, party.leaderId);
+  return (
+    <div className="grid grid-cols-[1fr_auto] gap-x-4 sm:block">
+      <p className="truncate pb-0.5 font-display text-2xl leading-none">{m.name}</p>
+      <p className={cx('font-bold sm:hidden', tone)}>{words}</p>
+      <p className="text-bone max-sm:hidden">{m.role}</p>
+      <p className="text-sm text-bone-dim"><span className="text-bone sm:hidden">{m.role}. </span>Level {m.level} {CLASSES[m.classId].name.toLowerCase()}<span className="sm:hidden">, {number(m.power)} power</span></p>
+      <p className="text-sm text-bone-dim max-sm:hidden">{number(m.power)} power</p>
+      <p className={cx('mt-1 font-bold max-sm:hidden', tone)}>{words}</p>
+      {party.leaderId === heroId && m.characterId !== heroId && (
+        <button type="button" className="min-h-8 text-sm text-bone-dim underline max-sm:text-right sm:mt-1 underline-offset-4 hover:text-bone" aria-label={`Remove ${m.name} from the party`} onClick={() => send('party.kick', { characterId: m.characterId })}>Remove</button>
+      )}
+    </div>
+  );
+}
+
+function InParty({ me, party, online }) {
+  const c = me.character;
+  const guide = useGuide(c, party.floorId);
+  const leading = party.leaderId === c.id;
+  const mine = party.members.find((m) => m.characterId === c.id);
+  const waiting = party.members.filter((m) => m.characterId !== party.leaderId && !(m.ready && m.online));
+  const size = recommendedParty(party.floorId);
+  const places = Array.from({ length: PARTY_LIMIT }, (_, i) => party.members[i] ?? null);
+  const locked = !isUnlocked(c.progress, party.floorId, party.difficultyId);
+  const wanted = recommendedPower(party.floorId, party.difficultyId);
+  const narrow = useMedia('(max-width: 639px)');
+
+  return (
+    <div className="mx-auto grid w-full max-w-[1500px] flex-1 gap-8 px-4 py-6 lg:grid-cols-[1fr_27rem] lg:px-6">
+      <section aria-labelledby="party-title" className="flex min-w-0 flex-col">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h1 id="party-title" className="text-5xl">{leading ? 'Your party' : `${party.members.find((m) => m.characterId === party.leaderId)?.name}’s party`}</h1>
+          <Code code={party.code} />
+        </div>
+        {!online && <div className="mt-5"><Offline /></div>}
+        <div className="relative mt-4 aspect-[2.1] bg-[radial-gradient(50%_60%_at_50%_58%,#4a3568_0%,transparent_100%)] sm:aspect-[2.5] lg:mt-auto" aria-hidden="true">
+          <LineUp heroes={places.filter((m, i) => m || !narrow || i < 2).map((m) => m && { classId: m.classId, look: m.look, lit: m.ready || m.characterId === party.leaderId, clip: m.ready ? 'guard' : undefined, clipKey: m.ready })} />
+        </div>
+        <ul className="grid gap-4 max-sm:mt-3 sm:grid-cols-5 sm:gap-0 sm:text-center">
+          {places.map((m, i) => (
+            <li key={m?.characterId ?? `empty-${i}`} className={cx('min-w-0 sm:px-2', !m && 'hidden sm:block')}>
+              {m ? <Member m={m} party={party} heroId={c.id} /> : <p className="pt-1 text-dusk-300">Open place</p>}
+            </li>
+          ))}
+        </ul>
+        <p role="status" className="mt-5 min-h-6 text-bone-dim sm:text-center lg:mb-auto">{unsupported(party.members) && 'Nobody here is a healer or a buffer, so everyone has to look after themselves.'}</p>
+      </section>
+
+      <Slab as="section" aria-labelledby="plan-title" className="flex flex-col gap-6 self-start p-6 lg:p-7">
+        <h2 id="plan-title" className="text-3xl">Where to</h2>
+        <Destination progress={c.progress} floorId={party.floorId} difficultyId={party.difficultyId} disabled={!leading} onChange={(to) => send('party.set', to)} />
+        <BossCard floorId={party.floorId} />
+        <PartySize floorId={party.floorId} />
+        <p>
+          {number(wanted)} power recommended for each hero.{' '}
+          {party.members.length < size && <span className="text-gold">You are {size - party.members.length} short of the party it was built for.</span>}
+        </p>
+        {locked && <p className="text-bone-dim">You have not opened this floor yourself yet. You still earn EXP, Gold and gear here, but clearing it will not count for you.</p>}
+        {leading && <Check checked={party.open} onChange={(e) => send('party.set', { open: e.target.checked })}>Let anyone join from the open list</Check>}
+        <div className="grid gap-3">
+          <UnspentPoints c={c} />
+          {leading ? (
+            <>
+              <Button variant="primary" size="lg" disabled={!online || party.fighting || waiting.length > 0} onClick={() => guide.before(() => send('party.start'))}>Start the fight</Button>
+              {party.fighting && <p role="status" className="text-sm text-bone-dim">Your party is still in a fight.</p>}
+              {!party.fighting && waiting.length > 0 && <p role="status" className="text-sm text-bone-dim">Waiting for {waiting.map((m) => m.name).join(', ')} to be ready.</p>}
+            </>
+          ) : (
+            <Button variant={mine?.ready ? 'quiet' : 'primary'} size="lg" disabled={!online} aria-pressed={!!mine?.ready} onClick={() => (mine?.ready ? send('party.ready', { ready: false }) : guide.before(() => send('party.ready', { ready: true }), 'Ready'))}>
+              {mine?.ready ? <><Glyph id="check" className="size-5 text-verdigris" />You are ready</> : 'Ready'}
+            </Button>
+          )}
+          <div className="flex items-center justify-between gap-4">
+            <Button size="sm" onClick={() => send('party.leave')}>Leave the party</Button>
+            <button type="button" className="min-h-8 font-bold text-ember underline underline-offset-4" onClick={guide.show}>How to fight</button>
+          </div>
+          {leading && <Link to={`/tower?floor=${party.floorId}`} className="text-sm text-bone-dim underline underline-offset-4">Look at this floor on the tower</Link>}
+        </div>
+      </Slab>
+      {guide.guide}
+    </div>
+  );
+}
+
+export default function Party() {
+  useTitle('Party');
+  const { data: me } = useMe();
+  useKeysAhead(me.character);
+  const { party, list, online, error } = useParty();
+  // Every other error is already shown as a toast by the connection itself.
+  const replaced = error?.code === 'replaced' ? error.message : null;
+  return party ? <InParty me={me} party={party} online={online} /> : <Lobby me={me} online={online} list={list} replaced={replaced} />;
+}

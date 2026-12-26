@@ -1,0 +1,208 @@
+/*
+ * The two paths of a class: levels in the middle, a trunk of active skills on either side of them, and the skills
+ * that are always active on twigs that point outwards. Rows are shared, so every row is one hero level.
+ * Where there is room the pictures grow with the height of the screen, so that all rows stay in sight above the keys.
+ */
+.tree {
+  --row: 4.25rem;
+  --tile: 3.25rem;
+  --twig: 0.25rem;
+  --rail: 1.875rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--rail) minmax(0, 1fr);
+  grid-template-rows: auto auto repeat(7, minmax(var(--row), auto));
+  column-gap: 0.375rem;
+}
+@media (max-width: 359px) {
+  .tree { --tile: 2.625rem; --twig: 0rem; --rail: 1.5rem; }
+}
+@media (min-width: 640px) {
+  .tree { --row: 5rem; --tile: 4.25rem; --twig: 1.5rem; --rail: 3.25rem; column-gap: 0.75rem; }
+}
+@media (min-width: 1024px) {
+  .tree {
+    --row: clamp(4.25rem, (100dvh - 26rem) / 7, 5.75rem);
+    --tile: calc(var(--row) - 0.5rem);
+    --twig: 1.25rem;
+    --rail: 4rem;
+  }
+}
+@media (min-width: 1280px) {
+  .tree { --twig: 2.25rem; --rail: 4.5rem; column-gap: 1.25rem; }
+}
+.tree-path,
+.tree-path > ol,
+.tree-levels {
+  display: grid;
+  grid-template-rows: subgrid;
+}
+.tree-path { grid-row: 1 / -1; }
+.tree-path > ol,
+.tree-levels { grid-row: 3 / -1; }
+.tree-path.is-left { text-align: right; }
+.tree-levels > li { display: grid; align-items: center; }
+
+.tree-path > ol > li { position: relative; isolation: isolate; display: grid; align-items: stretch; }
+/* The trunk, above and below this row's tile, and the twig to a skill that is always active. */
+.tree-path > ol > li::before,
+.tree-path > ol > li::after,
+.tree-twig {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: calc(var(--tile) / 2 - 1.5px);
+  width: 3px;
+  background: var(--color-dusk-700);
+  pointer-events: none;
+}
+.tree-path.is-left > ol { direction: rtl; }
+.tree-path.is-left .skill-node > * { direction: ltr; }
+.tree-path > ol > li::before { top: 0; bottom: 50%; }
+.tree-path > ol > li::after { top: 50%; bottom: 0; }
+.tree-path > ol > li:first-child::before,
+.tree-path > ol > li:last-child::after { display: none; }
+.tree-path > ol > li.is-reached::before,
+.tree-path > ol > li.is-leading::after,
+.tree-twig.is-reached { background: var(--color-dusk-300); }
+.tree-twig { top: calc(50% - 1.5px); width: calc(var(--tile) / 2 + var(--twig)); height: 3px; }
+
+.skill-node {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-width: 0;
+  text-align: inherit;
+  outline: none;
+  touch-action: manipulation;
+  user-select: none;
+}
+.skill-node.is-passive { padding-inline-start: calc(var(--tile) / 2 + var(--twig)); }
+.skill-mark { position: relative; z-index: 2; flex: none; width: var(--tile); }
+.skill-node.is-passive .skill-mark { width: calc(var(--tile) * 0.85); }
+.skill-words { overflow-wrap: anywhere; }
+.skill-node.tree-root { display: grid; grid-area: 2 / 1 / auto / -1; grid-template-columns: subgrid; gap: 0; padding-bottom: 0.5rem; }
+.tree-root .skill-name { padding-inline-end: calc((var(--tile) - var(--rail)) / 2 + 0.25rem); text-align: right; }
+.tree-root .skill-level { padding-inline-start: calc((var(--tile) - var(--rail)) / 2 + 0.25rem); }
+.tree-root .skill-mark { justify-self: center; }
+.skill-node:hover .skill-name { color: #fff; }
+.skill-node[aria-pressed='true'] { background: linear-gradient(to right, var(--color-dusk-800), transparent); }
+.is-left .skill-node[aria-pressed='true'] { background: linear-gradient(to left, var(--color-dusk-800), transparent); }
+.tree-root[aria-pressed='true'] { background: radial-gradient(closest-side, var(--color-dusk-800), transparent); }
+@media (min-width: 1024px) {
+  .skill-node { gap: 0.875rem; }
+  .skill-node.tree-root { display: flex; flex-direction: column; grid-area: 1 / 2; align-self: start; padding-bottom: 0.75rem; }
+  .tree-root .skill-mark { order: -1; }
+  .tree-root .skill-name,
+  .tree-root .skill-level { padding: 0; font-size: var(--text-sm); white-space: nowrap; }
+}
+
+/* One skill in cut stone, its picture filling the face. --tint is its own colour. */
+.skill-tile {
+  --cut: 16%;
+  --lean: 0.266;
+  --edge: color-mix(in oklab, var(--tint) 55%, var(--color-dusk-700));
+  --face: color-mix(in oklab, var(--tint) 17%, var(--color-dusk-900));
+  container-type: inline-size;
+  display: grid;
+  flex: none;
+  place-items: center;
+  aspect-ratio: 1;
+}
+.skill-tile > svg.slab-fill { inset: 19%; width: 62%; height: 62%; clip-path: none; }
+/* Skills that are always active are eight-sided at any size. */
+.skill-tile.is-passive { --cut: 29.3%; --lean: 0; }
+.skill-tile.is-open { --edge: var(--color-ember); --line: 3px; }
+.skill-tile.is-waiting { --edge: var(--color-dusk-500); --face: var(--color-dusk-900); }
+/* In its colours, but dark: only a point is missing. */
+.skill-tile.is-waiting > .slab-fill { opacity: 0.62; }
+/* Not yet woken: the picture keeps its shapes and takes the colour of the stone it is cut in. */
+.skill-tile.is-shut { --edge: var(--color-dusk-700); --face: var(--color-dusk-700); }
+.skill-tile.is-shut > .slab-fill { opacity: 0.62; mix-blend-mode: luminosity; }
+/* In the cut corner, so that it covers next to nothing of the picture. */
+.skill-plus { position: absolute; top: -5px; right: -5px; width: clamp(16px, 28%, 24px); height: auto; }
+.skill-lock { position: absolute; top: 7%; right: 7%; width: clamp(14px, 30cqi, 28px); height: auto; padding: 0.15rem; color: var(--color-dusk-300); background: var(--color-dusk-950); clip-path: polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%); }
+.is-passive > .skill-lock { top: 13%; right: 13%; }
+.skill-node[aria-pressed='true'] .skill-tile { --line: 3px; --edge: var(--color-bone); }
+.skill-node:focus-visible .skill-name { text-decoration: underline; text-underline-offset: 4px; }
+
+/* A skill that has just gone up is struck, and its picture lights up. */
+.skill-tile.is-raised { animation: forge-strike 0.42s var(--ease-stone); }
+.skill-tile.is-raised > .slab-fill { animation: skill-wake 0.8s ease-out; }
+@keyframes skill-wake { from { filter: brightness(2.6) saturate(0.4); } }
+
+/* The selected skill, large. It stands before the stage on which the hero shows it. */
+.skill-tile.is-new { animation: settle 0.2s var(--ease-stone); }
+.skill-head { position: relative; z-index: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; column-gap: 1.25rem; margin-top: -2.75rem; pointer-events: none; }
+.skill-head > .skill-tile { width: 7.5rem; --cut: 12%; --lean: 0.346; }
+.skill-head > .skill-tile.is-passive { --cut: 29.3%; --lean: 0; }
+@media (min-width: 1280px) {
+  .skill-head { margin-top: -4.5rem; }
+  .skill-head > .skill-tile { width: 9.5rem; }
+}
+
+/* A class to choose, shown by its first skill. The picture runs into the stone: downwards on a phone, else towards the name. */
+.class-card { --cut: 10px; display: flex; flex-direction: column; text-align: center; }
+.class-card > .class-art {
+  flex: none;
+  width: calc(100% - 2 * var(--line));
+  height: auto;
+  margin: var(--line);
+  aspect-ratio: 1;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut));
+  mask-image: linear-gradient(to bottom, #000 68%, transparent);
+}
+@media (min-width: 1024px) {
+  .class-card { flex-direction: row; align-items: center; height: clamp(4.5rem, 11dvh, 6.5rem); text-align: left; }
+  .class-card > .class-art {
+    width: auto;
+    height: calc(100% - 2 * var(--line));
+    margin: 0 var(--line);
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+    mask-image: linear-gradient(to right, #000 68%, transparent);
+  }
+}
+
+/* A skill to try out, where nothing can be learned yet */
+.skill-pick { display: block; width: 100%; outline: none; }
+.skill-pick:hover .skill-tile { --edge: var(--tint); }
+.skill-pick.is-chosen .skill-tile { --edge: var(--color-ember); --line: 2.5px; }
+
+/* The keys of a fight */
+.key-slot { position: relative; padding-bottom: 0.9rem; touch-action: none; user-select: none; outline: none; }
+.key-slot .skill-tile { width: var(--tile, 3.25rem); }
+.key-slot .skill-tile.is-empty { --edge: var(--color-dusk-700); --face: var(--color-dusk-950); }
+.key-slot.is-asked .skill-tile { --edge: var(--color-ember); }
+.key-slot.is-over .skill-tile { --edge: var(--color-ember); --line: 3px; --face: var(--color-dusk-700); transform: scale(1.14); }
+.key-slot.is-chosen .skill-tile { --edge: var(--color-bone); --line: 2.5px; }
+.key-slot kbd {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 1;
+  min-width: 1.7em;
+  padding: 1px 6px;
+  font: 700 0.875rem/1.3 var(--font-body);
+  text-align: center;
+  color: var(--color-bone);
+  background: var(--color-dusk-700);
+  transform: translateX(-50%);
+}
+.is-lifted > .skill-tile { opacity: 0.3; }
+
+/* Focus is a white edge with a dark gap inside it, so it is not taken for the selected skill. */
+:is(.skill-node, .skill-pick, .key-slot):focus-visible .skill-tile { --edge: #fff; --face: var(--color-dusk-950); --line: 3px; }
+:is(.skill-node, .skill-pick, .key-slot):focus-visible .slab-fill { --line: 5.5px; }
+
+@media (forced-colors: active) {
+  .skill-node[aria-pressed='true'] .skill-tile,
+  .is-chosen .skill-tile,
+  .class-card:has(:checked) { border: 4px solid Highlight; }
+  :is(.skill-node, .skill-pick, .key-slot):focus-visible .skill-tile { outline: 3px solid Highlight; outline-offset: 2px; }
+}
+
+/* The picture that is being dragged: larger than its place, and sinking into the key it would go to. */
+.skill-ghost { position: fixed; top: 0; left: 0; z-index: 50; width: 4.75rem; pointer-events: none; filter: drop-shadow(0 10px 10px rgb(10 6 22 / 0.65)); }
+.skill-ghost > .skill-tile { --edge: var(--color-bone); --line: 2.5px; rotate: -5deg; scale: 1; transition: scale 0.14s var(--ease-stone), rotate 0.14s var(--ease-stone); }
+.skill-ghost.is-over { filter: none; }
+.skill-ghost.is-over > .skill-tile { scale: 0.8; rotate: 0deg; }
