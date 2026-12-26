@@ -1,6 +1,8 @@
-/** Head shots of any hero or enemy, rendered once from the real model and cached as images. */
+/** Pictures of any hero or enemy, rendered once from the real model and cached as images. */
 import * as THREE from 'three';
+import { ENEMIES } from '@ascension/shared';
 import { Actor } from './actor.js';
+import { loadFoe } from './foes/index.js';
 
 const SIZE = 128;
 const cache = new Map();
@@ -23,24 +25,35 @@ export function getStudio() {
 }
 
 /** Where the face is, as a share of height, and how much of the body to show. */
-const FRAME = { warrior: [0.86, 0.62], assassin: [0.86, 0.6], mage: [0.8, 0.78], cleric: [0.87, 0.62], bard: [0.86, 0.72], hollow: [0.87, 0.62], gatekeeper: [0.86, 0.72], antlerPriest: [0.8, 0.95] };
+const FRAME = { warrior: [0.86, 0.62], assassin: [0.86, 0.6], mage: [0.8, 0.78], cleric: [0.87, 0.62], bard: [0.86, 0.72], hollow: [0.87, 0.62] };
 
-export function portrait(kind, look) {
+/** Resolves to the address of the picture, or to '' where there is no WebGL. */
+export async function portrait(kind, look) {
   const key = `${kind}:${JSON.stringify(look ?? {})}`;
   if (cache.has(key)) return cache.get(key);
   let url = '';
+  if (ENEMIES[kind]) await loadFoe(kind);
   try {
     const { renderer, scene, camera } = getStudio();
     const actor = new Actor(kind, { look }).place(0, 0, 0.45);
     actor.shadow.visible = false;
     actor.update(0, 0.6);
     scene.add(actor.object);
-    const [face, zoom] = FRAME[kind] ?? [0.55, 1.15];
-    const span = FRAME[kind] ? actor.height * zoom * 0.75 : Math.max(actor.height, actor.radius * 2.2) * zoom;
-    const y = actor.height * face;
+    const [face, zoom] = FRAME[kind] ?? [];
+    let span = actor.height * zoom * 0.75;
+    const mid = new THREE.Vector3(0, actor.height * face, 0);
+    if (!face) {
+      // The whole body as it is: its height and radius say where the health bar hangs and what it bumps into.
+      const box = new THREE.Box3();
+      actor.object.updateMatrixWorld(true);
+      actor.object.traverseVisible((o) => o.isMesh && box.expandByObject(o, true));
+      const size = box.getSize(new THREE.Vector3());
+      box.getCenter(mid);
+      span = Math.max(size.x, size.y) * 1.08 + size.z * 0.23;
+    }
     const d = span / 2 / Math.tan(THREE.MathUtils.degToRad(13));
-    camera.position.set(0, y + d * 0.06, d);
-    camera.lookAt(0, y, 0);
+    camera.position.set(mid.x, mid.y + d * 0.06, mid.z + d);
+    camera.lookAt(mid);
     renderer.render(scene, camera);
     url = renderer.domElement.toDataURL('image/png');
     actor.dispose();

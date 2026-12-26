@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FLOORS, GRACE, recommendedParty } from '@ascension/shared';
+import { FLOORS, GRACE, PATTERNS, inShape, recommendedParty } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
-import { BLOW, duel, hero, run, throwBlow, until } from './support/arena.js';
+import { BLOW, duel, hero, of, press, run, throwBlow, until } from './support/arena.js';
 
 const wave = (floorId, size, seed) => {
   const fight = new Fight({ floorId, difficultyId: 'normal', heroes: Array.from({ length: size }, (_, i) => hero(i)), seed });
@@ -10,18 +10,68 @@ const wave = (floorId, size, seed) => {
 };
 
 describe('who comes in a wave', () => {
-  it('two different kinds, or all three of the floor as soon as there are three enemies', () => {
+  it('every kind of the floor before any comes twice', () => {
     const sizes = new Set();
     for (const f of FLOORS) for (let seed = 1; seed <= 6; seed++) {
       const foes = wave(f.id, seed % 3 ? recommendedParty(f.id) : 1, seed);
       sizes.add(foes.length);
       expect(foes.every((id) => f.minions.includes(id))).toBe(true);
-      expect(new Set(foes).size, `floor ${f.id}: ${foes}`).toBe(Math.min(3, foes.length));
+      expect(new Set(foes).size, `floor ${f.id}: ${foes}`).toBe(Math.min(f.minions.length, foes.length));
     }
     expect([...sizes].sort()).toEqual([2, 3, 4, 5, 6, 7]);
   });
   it('is not always the same pair in the same places', () => {
-    expect(new Set(Array.from({ length: 30 }, (_, seed) => wave(1, 1, seed).join())).size).toBe(6);
+    const kinds = FLOORS[3].minions.length;
+    expect(kinds).toBe(3);
+    expect(new Set(Array.from({ length: 60 }, (_, seed) => wave(4, 1, seed).slice(0, 2).join())).size).toBe(kinds * (kinds - 1));
+  });
+});
+
+describe('attacks of lesser enemies', () => {
+  const LESSER = Object.keys(PATTERNS).filter((id) => !PATTERNS[id].hint);
+  /** One enemy that knows a single attack, against a hero who cannot fall. `each` runs every tick. */
+  const spar = (id, floorId, seconds, each = () => {}) => {
+    const { fight, foe, h } = duel({ floorId, seed: 3 });
+    Object.assign(foe, { restUntil: 0, speed: 3.5, radius: 0.55, def: { ...foe.def, patterns: [id] } });
+    h.graceLeft = false;
+    h.stats = { ...h.stats, def: 0, hp: 1e9 };
+    const events = [];
+    for (const end = fight.now + seconds; fight.now < end;) {
+      h.hp = 1e9;
+      each(fight, h, foe);
+      events.push(...run(fight, 0.034));
+    }
+    return { foe, lost: of(events, 'dmg', { id: h.id }).reduce((n, e) => n + e.n, 0) / foe.atk / seconds };
+  };
+
+  it('are about equally strong on a hero who only stands there, at the bottom and at the top', () => {
+    for (const id of LESSER) for (const floorId of [1, 100]) {
+      const { lost } = spar(id, floorId, 90);
+      expect(lost, `${id} on floor ${floorId}`).toBeGreaterThan(0.07);
+      expect(lost, `${id} on floor ${floorId}`).toBeLessThan(0.24);
+    }
+  });
+  it('do nothing to a hero who answers every flash in time, even on the last floor', () => {
+    const onTheGround = LESSER.filter((id) => PATTERNS[id].steps.every((s) => s.shape && !s.wave));
+    expect(onTheGround.length).toBeGreaterThan(20);
+    for (const id of onTheGround) {
+      const done = new Set();
+      const { lost } = spar(id, 100, 60, (fight, h, foe) => {
+        h.charges = 2;
+        for (const b of fight.blows) {
+          if (done.has(b.id) || fight.now < b.flash + 0.13 || !inShape(b.shape, h.x, h.z)) continue;
+          done.add(b.id);
+          press(fight, h, b.parry ? 'parry' : 'dodge', fight.now, b.parry ? { yaw: Math.atan2(foe.x - h.x, foe.z - h.z) } : { dx: 1 });
+        }
+      });
+      expect(lost, id).toBe(0);
+    }
+  });
+  it('a small ring ends after a few steps', () => {
+    const d = duel();
+    throwBlow(d, PATTERNS.ripple.steps[0]);
+    const [ring] = of(run(d.fight, 2), 'ring');
+    expect(ring.r0 + ring.speed * (ring.until - ring.born)).toBeCloseTo(6.5, 1);
   });
 });
 

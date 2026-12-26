@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { DIFFICULTIES, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, entryBlock, floorOf, hardestFor, highestCleared, isUnlocked, levelFor, levelsShort, recommendedPower, regionOf, winPays } from '@ascension/shared';
-import BossCard, { PartySize } from '../components/BossCard.jsx';
+import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import FloorPicker from '../components/FloorPicker.jsx';
 import { coloursOf } from '../components/floors/TowerDrawing.jsx';
 import { useGuide } from '../components/HowToFight.jsx';
@@ -177,6 +177,7 @@ function FloorDetail({ me, floorId }) {
           <p className="fd-lore mt-1.5 leading-snug text-bone-dim italic">{floor.lore}</p>
         </header>
         <BossCard floorId={floorId} />
+        <Company floorId={floorId} />
         <PartySize floorId={floorId} />
 
         <div className="fd-choice">

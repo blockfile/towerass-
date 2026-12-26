@@ -1,9 +1,8 @@
 /**
  * Development page for looking at models without playing. Not part of the production build.
- *   /gallery.html?kind=wolf,golem&clip=attack&t=0.3     freeze a clip at a time; omit t to loop
+ *   /gallery.html?kind=cellarRat,golem&clip=attack&t=0.3   freeze a clip at a time; omit t to loop. Kinds: classes, enemy ids
  *   &rarity=epic&region=forest  gear for heroes   &yaw=0.6  &dist=7  &y=1
  *   &pitch=50&dist=13           look down, as the fight camera does
- *   &palette=main,dark,accent,glow (hex without #)  &adorn=crown,wings   recolour and dress monsters
  *   &pose=attack:-1,heavy:1;hit:1   drive animate() directly, one pose per slot   &stats=1 prints triangles and draw calls
  */
 import { useMemo } from 'react';
@@ -12,7 +11,7 @@ import { useFrame } from '@react-three/fiber';
 import { Actor } from './three/actor.js';
 import { ENEMIES } from '@ascension/shared';
 import { disposeTree } from './three/kit.js';
-import { MONSTERS } from './three/monsters.js';
+import { bodyOf, loadFoe } from './three/foes/index.js';
 import Stage from './three/Stage.jsx';
 import './gallery.css';
 
@@ -22,15 +21,12 @@ const num = (k, d) => Number(q.get(k) ?? d);
 const gear = { rarity: q.get('rarity') ?? 'uncommon', region: q.get('region') ?? 'entrance', enhance: num('enhance', 0) };
 const look = q.get('bare') ? {} : { weapon: gear, armor: gear, helmet: gear, gloves: gear, boots: gear };
 
-const paletteParam = q.get('palette')?.split(',').map((c) => `#${c}`);
-const variant = { palette: paletteParam && Object.fromEntries(['main', 'dark', 'accent', 'glow'].map((k, i) => [k, paletteParam[i]])), adorn: q.get('adorn')?.split(',') };
 const poses = q.get('pose')?.split(';').map((set) => Object.fromEntries(set.split(',').map((x) => x.split(':')).map(([k, v]) => [k, Number(v)])));
 
 /** A monster straight from its builder, without an Actor. */
 function rawMonster(kind, i) {
-  const e = ENEMIES[kind];
-  const m = MONSTERS[e?.model ?? kind]({ palette: variant.palette ?? e?.palette, adorn: variant.adorn ?? e?.adorn });
-  m.object.scale.setScalar(e?.scale ?? 1);
+  const m = bodyOf(kind)();
+  m.object.scale.setScalar(m.size ?? 1);
   m.update = (dt, time) => m.animate({ time, attack: 0, heavy: false, cast: 0, guard: 0, hit: 0, death: 0, ...poses?.[i % poses.length] });
   m.place = (x, z, yaw) => {
     m.object.position.set(x, 0, z);
@@ -46,11 +42,11 @@ function rawMonster(kind, i) {
       calls++;
       tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3;
     });
-    console.warn(`${kind}: ${tris} triangles, ${calls} meshes, height ${m.height}, radius ${m.radius}`);
+    console.warn(`${kind}: ${tris} triangles, ${calls} meshes, height ${m.height}, radius ${m.radius ?? ENEMIES[kind].radius}`);
   }
   return m;
 }
-const build = (k, i) => (MONSTERS[ENEMIES[k]?.model ?? k] && (poses || paletteParam || variant.adorn || q.get('stats')) ? rawMonster(k, i) : new Actor(k, { look, elite: !!q.get('elite') }));
+const build = (k, i) => (ENEMIES[k] && !bodyOf(k)().humanoid && (poses || q.get('stats')) ? rawMonster(k, i) : new Actor(k, { look, elite: !!q.get('elite') }));
 
 function Lineup() {
   const actors = useMemo(() => kinds.map((k, i) => build(k, i).place((i - (kinds.length - 1) / 2) * num('gap', 1.7), 0, num('yaw', 0.45))), []);
@@ -75,6 +71,7 @@ const y = num('y', 1);
 const dist = num('dist', 6 + kinds.length * 0.8);
 const pitch = q.has('pitch') ? (num('pitch', 50) * Math.PI) / 180 : null;
 const eye = pitch === null ? [0, y + 0.7, dist] : [0, y + Math.sin(pitch) * dist, Math.cos(pitch) * dist];
+await Promise.all(kinds.filter((k) => ENEMIES[k]).map(loadFoe));
 createRoot(document.getElementById('root')).render(
   <Stage camera={{ position: eye, fov: 32 }} onCreated={({ camera }) => camera.lookAt(0, y, 0)}>
     <color attach="background" args={['#3a2d58']} />

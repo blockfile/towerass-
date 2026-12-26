@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { CLASSES, DIFFICULTIES, difficultyOf, entryBlock, floorOf, highestFor, isUnlocked, levelFor, levelsShort, recommendedParty, recommendedPower, winPays, withinReach } from '@ascension/shared';
-import BossCard, { PartySize } from '../components/BossCard.jsx';
+import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import { floorOptions } from '../components/FloorPicker.jsx';
 import { useGuide } from '../components/HowToFight.jsx';
 import LineUp from '../components/LineUp.jsx';
@@ -260,6 +260,7 @@ function InParty({ me, party, online }) {
         <h2 ref={plan} id="plan-title" tabIndex={-1} className="text-3xl">Where to</h2>
         <Destination c={c} floorId={party.floorId} difficultyId={party.difficultyId} disabled={!leading} onChange={(to) => send('party.set', to)} />
         <BossCard floorId={party.floorId} />
+        <Company floorId={party.floorId} />
         <PartySize floorId={party.floorId} />
         <p>
           {low.length ? `A power of ${number(wanted)} is recommended.` : `Every hero needs level ${needed}, and ${number(wanted)} power is recommended.`}{' '}

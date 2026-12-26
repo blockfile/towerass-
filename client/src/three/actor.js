@@ -1,12 +1,16 @@
 /**
  * An Actor is any creature on screen: it owns a model, plays clips, moves, flashes when hit and dissolves when it dies.
  *
- * Models come from two builders:
- *   humanoid.js  jointed rigs posed by keyframes
- *   monsters.js  MONSTERS[model]() -> { object, materials, height, radius, animate(p) }
+ * Heroes are built by humanoid.js: jointed rigs posed by keyframes. Enemies come from foes/, one file per floor, and
+ * loadFloor or loadFoe must have settled before an Actor of one is made. bodyOf(id)() -> {
  *     object     THREE.Group with its feet at y = 0, facing +Z
  *     materials  lit materials (their emissive is used for hit flashes)
- *     height     top of the model, for name plates;  radius: footprint on the ground
+ *     height     top of the model, for name plates;  radius: footprint on the ground, if it is not the one in its data
+ *     size       display size of the whole, 1 if it is missing;  humanoid: true when humanoid.js poses it, instead of animate
+ *     throws     look of its shots and casts, if it has one of its own:
+ *       tint   the glow around what flies;  spark  the colour of its trail and of the bits it breaks into
+ *       size   times the usual shot;  trail  particles for each frame of flight
+ *       mouth  [height, ahead]: where it leaves the body;  lands  what a cast leaves where it hits: splash | spores
  *     animate(p) poses the model every frame. p = {
  *       time     seconds, for idle motion
  *       attack   -1 = fully wound up, +1 = moment of impact, 0 = rest
@@ -19,19 +23,16 @@
  *       past     0..1 how much of the time after the impact is over; 0 before it
  *       walk     0..1 how briskly it is on its way
  *       stride   way covered on the ground so far, in the model's own units: feet that follow it do not skate
- *     }
+ *     } }
  */
 import * as THREE from 'three';
 import { ENEMIES, ITEM_TEMPLATES } from '@ascension/shared';
+import { bodyOf } from './foes/index.js';
 import { circleShadow } from './textures.js';
-import { buildGatekeeper, buildHero, buildHollow, buildPriest, clipOf, poseHumanoid, windupOf } from './humanoid.js';
+import { buildHero, clipOf, poseHumanoid, windupOf } from './humanoid.js';
 import { damp, disposeTree, ease } from './kit.js';
-import { MONSTERS } from './monsters.js';
 
-const HUMANOIDS = { hollow: buildHollow, gatekeeper: buildGatekeeper, priest: buildPriest };
 export const CLASS_MODELS = ['warrior', 'assassin', 'mage', 'cleric', 'bard'];
-/** Display size of the humanoid enemies, before the scale each enemy brings itself. */
-const SCALE = { gatekeeper: 1.2, priest: 1.2 };
 /** No boss may hide the arena behind itself. */
 const TALLEST = 4.7;
 const WIDEST = 2.4;
@@ -71,17 +72,10 @@ export function lookOf(items = []) {
 
 function buildModel(kind, look) {
   if (CLASS_MODELS.includes(kind)) return { humanoid: true, ...buildHero(kind, look), size: 1 };
-  const e = ENEMIES[kind];
-  const model = e?.model ?? kind;
-  const style = { palette: e?.palette, adorn: e?.adorn };
-  const built = CLASS_MODELS.includes(model) ? { humanoid: true, ...buildHero(model, BOSS_GEAR, style) }
-    : HUMANOIDS[model] ? { humanoid: true, ...HUMANOIDS[model](style) }
-      : MONSTERS[model](style);
-  const size = (SCALE[model] ?? 1) * (e?.scale ?? 1);
-  return { ...built, size: Math.min(size, TALLEST / built.height, WIDEST / (built.radius ?? 0.45)) };
+  const built = bodyOf(kind)();
+  const radius = built.radius ?? ENEMIES[kind].radius;
+  return { ...built, radius, size: Math.min(built.size ?? 1, TALLEST / built.height, WIDEST / radius) };
 }
-const worn = { rarity: 'epic', enhance: 10, region: 'unknown' };
-const BOSS_GEAR = { weapon: worn, armor: worn, helmet: worn, gloves: worn, boots: worn };
 
 const FLASH = new THREE.Color();
 
@@ -131,6 +125,8 @@ export class Actor {
     this.pivot.add(this.model.object);
     this.height = this.model.height * s;
     this.radius = (this.model.radius ?? 0.45) * s;
+    const { throws } = this.model;
+    this.throws = throws && { ...throws, mouth: throws.mouth.map((n) => n * s) };
     this.shadow.scale.setScalar(this.radius * 3.2);
     this.base = this.model.materials.map((m) => ({ m, color: m.emissive.clone(), power: m.emissiveIntensity }));
     if (this.elite) for (const b of this.base) Object.assign(b, { color: new THREE.Color('#ff5a2c'), power: 0.16 });

@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import * as G from '../src/index.js';
-
-const MODELS = ['bat', 'golem', 'slime', 'wolf', 'sprout', 'spider', 'wisp', 'colossus', 'broodmother', 'treant', 'wyrm', 'serpent', 'scarab', 'seraph', 'reaper', 'orrery', 'king', 'hollow', 'gatekeeper', 'priest', 'rat', 'candle', 'toad', 'snail', 'mimic', 'crab', 'crow', 'bellcap', 'moth', 'boar', 'warrior', 'assassin', 'mage', 'cleric', 'bard'];
-const ADORN = ['crown', 'horns', 'halo', 'spikes', 'wings', 'chains', 'crystals', 'banner'];
 
 test('drop chances total 100% and match the document, with Mythic folded into Legendary', () => {
   assert.ok(Math.abs(G.RARITIES.reduce((s, r) => s + r.chance, 0) - 1) < 1e-9);
@@ -21,13 +19,12 @@ test('100 floors in the document’s 8 regions, with no gap', () => {
   assert.equal(new Set(G.FLOORS.map((f) => f.name)).size, 100);
 });
 
-test('100 different bosses: id, name, title, look and attacks', () => {
+test('100 different bosses: id, name, title and attacks', () => {
   assert.equal(G.BOSSES.length, 100);
   const distinct = (f) => new Set(G.BOSSES.map(f)).size;
   assert.equal(distinct((b) => b.id), 100);
   assert.equal(distinct((b) => b.name), 100);
   assert.equal(distinct((b) => b.title), 100);
-  assert.equal(distinct((b) => JSON.stringify([b.model, b.palette, b.adorn])), 100);
   assert.equal(distinct((b) => JSON.stringify([[...b.patterns].sort(), [...b.later].sort()])), 100);
 });
 
@@ -35,12 +32,12 @@ test('every reference resolves', () => {
   const lesser = Object.values(G.ENEMIES).filter((e) => e.rank === 'minion');
   assert.equal(Object.keys(G.ENEMIES).length, 100 + lesser.length);
   for (const e of lesser) assert.ok(G.FLOORS.some((f) => f.minions.includes(e.id)), `${e.id} lives nowhere`);
+  for (const f of G.FLOORS) for (const id of f.minions) assert.equal(G.ENEMIES[id]?.rank, 'minion', `floor ${f.id}: ${id}`);
   for (const p of Object.values(G.PATTERNS)) for (const s of p.steps) if (s.inflict) assert.ok(G.STATUSES[s.inflict.id]?.bad, p.name);
   for (const e of Object.values(G.ENEMIES)) {
-    assert.ok(MODELS.includes(e.model), `${e.id} ${e.model}`);
-    for (const a of e.adorn) assert.ok(ADORN.includes(a), `${e.id} ${a}`);
     for (const p of [...e.patterns, ...(e.later ?? [])]) assert.ok(G.PATTERNS[p], `${e.id} ${p}`);
-    assert.ok(e.speed > 0, e.id);
+    assert.ok(e.speed > 0 && e.hp > 0, e.id);
+    assert.ok(e.radius >= 0.3 && e.radius <= (e.rank === 'boss' ? 2.1 : 1), `${e.id} is ${e.radius} wide`);
   }
   for (const r of Object.values(G.REGIONS)) {
     for (const c of Object.values(G.CLASSES)) assert.equal(G.ITEM_TEMPLATES[`${r.prefix}.${c.weapon}`].weapon, c.weapon);
@@ -49,13 +46,42 @@ test('every reference resolves', () => {
   for (const t of Object.values(G.ITEM_TEMPLATES)) if (t.boss) assert.equal(G.regionOf(G.ENEMIES[t.boss].floorId).id, t.region, t.id);
 });
 
-test('every floor has three kinds of lesser enemies, and never the same three as the floor below', () => {
+// ------------------------------------------------------------------ every floor its own enemies
+
+const BODIES = new URL('../../client/src/three/foes/', import.meta.url);
+/** Builders a floor file exports, read from its text. */
+const buildersOf = (floorId) => {
+  const file = new URL(`f${String(floorId).padStart(3, '0')}.js`, BODIES);
+  return existsSync(file) ? [...readFileSync(file, 'utf8').matchAll(/^export (?:const|function) (\w+)/gm)].map((m) => m[1]) : [];
+};
+/** While stand-ins exist, floors may still be open. Without them all this holds for every floor. */
+const building = existsSync(new URL('standins.js', BODIES));
+const own = Object.values(G.ENEMIES).filter((e) => e.floorId);
+const list = (all) => all.map((e) => `${e.id} (floor ${e.floorId})`).join(', ');
+/** Groups of enemies that share something they should not. */
+const doubles = (all, of) => [...Map.groupBy(all, of).values()].filter((g) => g.length > 1).map(list);
+
+test('floors without two lesser enemies of their own: none, once the stand-ins are gone', (t) => {
+  t.diagnostic(`${G.OPEN_FLOORS.length} open floors: ${G.OPEN_FLOORS.join(' ')}`);
+  if (!building) assert.deepEqual(G.OPEN_FLOORS, []);
+  for (const f of G.FLOORS) assert.ok(new Set(f.minions).size >= 2 && new Set(f.minions).size === f.minions.length, `floor ${f.id}`);
+});
+
+test('every enemy lives on one floor and shares neither its name nor its set of attacks', () => {
+  const written = readdirSync(new URL('../src/foes/', import.meta.url)).filter((f) => /^f\d/.test(f)).flatMap((f) => [...readFileSync(new URL(`../src/foes/${f}`, import.meta.url), 'utf8').matchAll(/\bid: '(\w+)'/g)].map((m) => m[1]));
+  assert.deepEqual(written.filter((id, i) => written.indexOf(id) !== i), [], 'on two floors');
+  assert.deepEqual(doubles(own, (e) => e.name.toLowerCase()), [], 'same name');
+  assert.deepEqual(doubles(own.filter((e) => e.rank === 'minion'), (e) => [...new Set(e.patterns)].sort().join(' ')), [], 'same attacks');
+});
+
+test('bodies stand in the file of the floor their enemy lives on', () => {
   for (const f of G.FLOORS) {
-    assert.equal(new Set(f.minions).size, 3, `floor ${f.id}`);
-    for (const id of f.minions) assert.equal(G.ENEMIES[id].rank, 'minion', id);
-    if (f.id > 1) assert.notDeepEqual([...f.minions].sort(), [...G.floorOf(f.id - 1).minions].sort(), `floor ${f.id}`);
+    const here = own.filter((e) => e.floorId === f.id);
+    const built = buildersOf(f.id);
+    const bodiless = here.filter((e) => !built.includes(e.id) && !(building && e.rank === 'boss'));
+    assert.deepEqual(bodiless.map((e) => e.id), [], `floor ${f.id}: enemies without a body`);
+    assert.deepEqual(built.filter((id) => !here.some((e) => e.id === id)), [], `floor ${f.id}: bodies without an enemy`);
   }
-  assert.ok(new Set(G.FLOORS.slice(0, 5).flatMap((f) => f.minions)).size >= 12, 'the first five floors show a dozen different enemies');
 });
 
 test('reaction windows shrink from 0.65 s to 0.33 s and always leave room for a dodge', () => {

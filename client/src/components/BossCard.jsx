@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
-import { bossOf, recommendedParty } from '@ascension/shared';
+import { ENEMIES, bossOf, floorOf, recommendedParty } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { Glyph } from './icons.jsx';
 
-/** Picture of a boss, drawn from its real model once the page has settled. */
+/** Picture of an enemy, drawn from its real model once the page has settled. */
 function useFace(id) {
   const [face, setFace] = useState({ id: null, src: '' });
   useEffect(() => {
     let live = true;
     const wait = setTimeout(async () => {
       const { portrait } = await import('../three/portrait.js');
-      if (live) setFace({ id, src: portrait(id) });
+      const src = await portrait(id).catch(() => '');
+      if (live) setFace({ id, src });
     }, 120);
     return () => {
       live = false;
@@ -20,21 +21,45 @@ function useFace(id) {
   return face.id === id ? face.src : '';
 }
 
+function Face({ id, className, glyph }) {
+  const face = useFace(id);
+  return (
+    <div className={cx('slab grid shrink-0 place-items-center overflow-hidden [--edge:var(--color-dusk-500)] [--face:#43305f]', className)}>
+      {face ? <img src={face} alt="" className="size-full animate-[settle_0.3s] object-cover" /> : <Glyph id="crown" className={cx('text-dusk-500', glyph)} />}
+    </div>
+  );
+}
+
 /** Who waits on a floor, and how they fight. `--boss-face` sets the size of the picture. */
 export default function BossCard({ floorId, className }) {
   const boss = bossOf(floorId);
-  const face = useFace(boss.id);
   return (
     <div className={cx('flex items-start gap-4', className)}>
-      <div className="slab grid size-[var(--boss-face,6rem)] shrink-0 place-items-center overflow-hidden [--edge:var(--color-dusk-500)] [--face:#43305f]">
-        {face ? <img src={face} alt="" className="size-full animate-[settle_0.3s] object-cover" /> : <Glyph id="crown" className="size-9 text-dusk-500" />}
-      </div>
+      <Face id={boss.id} className="size-[var(--boss-face,6rem)]" glyph="size-9" />
       <div className="min-w-0">
         <h2 className="boss-name text-[1.75rem]">{boss.name}</h2>
         <p className="boss-title mt-0.5 leading-snug text-bone-dim">{boss.title}</p>
         <p className="boss-words mt-1.5 leading-snug">{boss.desc}</p>
       </div>
     </div>
+  );
+}
+
+/** The lesser enemies of a floor: the wave before its boss. */
+export function Company({ floorId, className }) {
+  const { minions } = floorOf(floorId);
+  return (
+    <section aria-labelledby="company" className={cx('company', className)}>
+      <h2 id="company" className="mb-1.5 font-body text-sm font-normal text-bone-dim">Before the boss</h2>
+      <ul className={cx('grid grid-cols-2 gap-x-3 gap-y-2', minions.length > 2 && 'sm:grid-cols-3')}>
+        {minions.map((id) => (
+          <li key={id} className="flex min-w-0 items-center gap-2.5">
+            <Face id={id} className="size-[var(--company-face,2.75rem)]" glyph="size-5" />
+            <span className="leading-tight font-bold">{ENEMIES[id].name}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -48,7 +73,7 @@ export function PartySize({ floorId, className }) {
       </span>
       <p className="text-sm text-bone-dim">
         <strong className="text-base leading-none text-bone">{size === 1 ? 'Built for one hero.' : `Built for ${size} heroes.`}</strong>{' '}
-        {size === 1 ? 'A party can enter too. Its enemies grow to match.' : `Fewer can enter, even one alone, but the boss keeps the strength meant for ${size}.`}
+        <span className={size === 1 ? 'party-more' : undefined}>{size === 1 ? 'A party can enter too. Its enemies grow to match.' : `Fewer can enter, even one alone, but the boss keeps the strength meant for ${size}.`}</span>
       </p>
     </div>
   );

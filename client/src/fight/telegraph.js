@@ -90,7 +90,7 @@ export class Mark {
       cover(s.r * 2.1, s.r * 2.1);
     } else if (s.k === 'donut') {
       u.q.value.set(s.r0, s.r1, 0, 0);
-      u.depth.value = 14;
+      u.depth.value = s.r1 > ARENA_RADIUS ? 14 : (s.r1 - s.r0) / 2;
       cover(whole, whole);
     } else if (s.k === 'cone') {
       u.q.value.set(s.r, s.arc / 2, 0, 0);
