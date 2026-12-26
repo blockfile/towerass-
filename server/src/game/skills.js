@@ -1,5 +1,5 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, SKILLS, TAKES, WEAK, WRONG, barred, forward, givesWay, haste, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { BREAK, SKILLS, TAKES, WEAK, WRONG, barred, forward, givesWay, haste, spellTiming, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { dist, mod, r2, r3 } from './measure.js';
 
 /** An ally this close to the aim point is the one that is meant. */
@@ -34,7 +34,7 @@ export const skills = {
       if (step == null && !answer && !again && !paid) continue;
       const [kind, until] = step != null ? ['chain', h.chain.until] : answer ? ['answer', h.answerUntil]
         : again ? ['repeat', again.until] : ['paid', h.paid.until];
-      casts[id] = { id: skill.id, name: skill.name ?? SKILLS[id].name, until: r3(until), kind, level: skill.level };
+      casts[id] = { id: skill.id, name: skill.name ?? SKILLS[id].name, until: r3(until), kind, level: skill.level, ...(answer && { wind: skill.wind, dur: skill.dur }) };
     }
     return casts;
   },
@@ -63,7 +63,7 @@ export const skills = {
     if (!this.usable(h, m.skill)) return void this.emit('deny', { id: h.id, what: m.skill, why: 'locked', ready: 0 });
     const { skill, free, step, answer, run, again } = this.meant(h, m.skill, at);
     const available = skill.id === h.basic ? h.busyUntil : Math.min(h.busyUntil, h.givesWay);
-    if (at < available - 0.08) return void no('busy');
+    if (h.casting || at < available - 0.08) return void no('busy');
     if (skill.mirror && !(h.mirror && at <= h.mirror.at + skill.mirror.time)) return void no('nothing');
     if (!free && at < (h.ready[skill.id] ?? 0) - 0.08) return void no('cooldown');
     const paid = !free && h.paid?.n > 0 && at <= h.paid.until && skill.cd && !skill.paid ? h.paid : null;
@@ -80,22 +80,26 @@ export const skills = {
     [tx, tz] = this.ground.place(tx, tz);
     const job = { h, skill, yaw, tx, tz, x: from.x, z: from.z, judged: new Map(), struck: new Map(), splashed: new Set(), run: run ?? this.nextId++, again, extra: 0 };
     if (skill.kind === 'aid' && !skill.aid.some((a) => this.receivers(a, job).length)) return void no('alone');
-    const pace = haste(h.stats, this.value(h, 'swift'));
-    const hit = at + skill.wind / pace;
+    const swift = this.value(h, 'swift');
+    const { wind, dur } = spellTiming(skill, h.stats, swift);
+    const hit = at + wind;
     if (landsTooSoon(skill, hit, this.foes.filter((f) => !f.dead).map((f) => (f.boss ? f.inertUntil : 0)))) return void no('asleep');
     this.prepare(h, job);
 
     if (!free && !paid) h.mana -= skill.mana;
     if (paid) { paid.n -= 1; job.extra += paid.value; }
-    this.beginWay(h, skill, job, at);
+    if (!skill.castTime) this.beginWay(h, skill, job, at);
     if (answer) h.answerUntil = 0;
     if (again) h.again = null;
     h.reviving = null;
     // What was cut off, or begun a little early, is still owed: nobody gets more done by it.
-    h.busyUntil = Math.max(at, h.busyUntil) + skill.dur / pace;
-    h.givesWay = skill.id === h.basic ? at + givesWay(skill, pace) : Infinity;
-    if (step === undefined && h.chainOf?.of === skill.id) h.chain = { x: from.x, z: from.z, of: skill.id, next: 0, run: job.run, until: at + skill.dur / pace + CHAIN_TIME + 0.004 * (h.attrs?.dex ?? 0) };
-    else if (step === 0) Object.assign(h.chain, { next: 1, until: at + skill.dur / pace + CHAIN_TIME + 0.004 * (h.attrs?.dex ?? 0) });
+    const priorBusy = h.busyUntil;
+    h.busyUntil = Math.max(at, priorBusy) + dur;
+    h.givesWay = skill.id === h.basic ? at + givesWay(skill, haste(h.stats, swift)) : Infinity;
+    const until = at + dur + CHAIN_TIME + 0.004 * (h.attrs?.dex ?? 0);
+    const chain = step === undefined && h.chainOf?.of === skill.id
+      ? { x: from.x, z: from.z, of: skill.id, next: 0, run: job.run, until } : null;
+    if (step === 0) Object.assign(h.chain, { next: 1, until });
     else if (step === 1) {
       if (skill.back) {
         const [x, z] = this.ground.place(h.chain.x, h.chain.z);
@@ -106,6 +110,49 @@ export const skills = {
       this.makeReady(h, [h.master], SOONER.chain);
     }
     if (skill.cd && !free) h.ready[skill.id] = r3(at + skill.cd * (1 - 0.001 * (h.attrs?.dex ?? 0)) / (1 + this.value(h, 'tempo')) - (job.inTime ?? 0));
+    const event = { id: h.id, key: m.skill, s: skill.id, l: skill.level, at: r3(at), hit: r3(hit), x: r2(from.x), z: r2(from.z), yaw: r2(yaw), tx: r2(tx), tz: r2(tz), ready: h.ready[skill.id] ?? 0 };
+    if (skill.castTime) {
+      // Reserve the cost now. No shot, damage, heat or follow-up exists until release.
+      h.casting = { event, at, hit, job, chain, paid, priorBusy };
+    } else {
+      if (chain) h.chain = chain;
+      this.launch(h, skill, job, hit, at);
+    }
+    this.emit('cast', event);
+  },
+
+  cancelCast(h, at) {
+    const cast = h.casting;
+    if (!cast || (at != null && (at < cast.at || at >= cast.hit))) return;
+    h.casting = null;
+    const { skill } = cast.job;
+    if (cast.paid) {
+      cast.paid.n += 1;
+      h.freeKey = null; // The local key was consumed even when another paid charge kept the same offer open.
+    } else h.mana = Math.min(h.stats.mana, h.mana + skill.mana);
+    h.ready[skill.id] = 0;
+    h.busyUntil = Math.max(cast.priorBusy, h.parryLock);
+    return cast.event;
+  },
+
+  tellCancel(h, event) {
+    this.emit('castCancel', { id: h.id, s: event.s, at: event.at, busy: r3(h.busyUntil), mana: Math.floor(h.mana) });
+  },
+
+  releaseSpells() {
+    for (const h of this.heroes) {
+      const cast = h.casting;
+      if (!cast || this.now < cast.hit) continue;
+      h.casting = null;
+      if (h.down || h.gone) continue;
+      const { job, hit, chain } = cast;
+      if (chain) h.chain = chain;
+      this.beginWay(h, job.skill, job, hit);
+      this.launch(h, job.skill, job, hit, hit);
+    }
+  },
+
+  launch(h, skill, job, hit, at) {
     if (skill.ends) this.effects.push({
       h, at: hit + skill.ends.after, first: true,
       job: { ...job, skill: skill.ends, axe: skill.ends.from && this.axeOf(job), judged: new Map(), struck: new Map(), splashed: new Set() },
@@ -114,13 +161,12 @@ export const skills = {
     if (skill.kind === 'dash' || skill.kind === 'leap') this.allow(h, skill.range + 0.4, at);
     if (skill.kind === 'blink') {
       this.allow(h, skill.range + 4, at);
-      job.prey = this.nearestFoe(tx, tz);
+      job.prey = this.nearestFoe(job.tx, job.tz);
     }
     if (!this.boundBlow(h, job, hit)) {
       if (skill.kind === 'shot') this.shoot(h, job, hit);
       else for (let i = 0; i < skill.hits; i++) this.effects.push({ h, job, at: hit + (skill.delay ?? 0) + i * skill.every, first: i === 0 });
     }
-    this.emit('cast', { id: h.id, key: m.skill, s: skill.id, l: skill.level, at: r3(at), hit: r3(hit), x: r2(from.x), z: r2(from.z), yaw: r2(yaw), tx: r2(tx), tz: r2(tz), ready: h.ready[skill.id] ?? 0 });
   },
 
   runEffects() {

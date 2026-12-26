@@ -204,16 +204,16 @@ export default function Landing() {
         {canDraw() && <Suspense fallback={null}><Vista climb={climb} calm={calm} /></Suspense>}
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(27_20_48/0.86)_0%,rgb(27_20_48/0.68)_34%,transparent_66%)] max-sm:bg-[linear-gradient(90deg,rgb(27_20_48/0.8),rgb(27_20_48/0.56))]" />
       </div>
-      <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
-        <Glyph id="tower" className="size-9 text-ember" />
+      <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-5 sm:px-8 lg:px-[7vw] lg:py-8">
+        <Glyph id="tower" className="size-9 text-gold" />
         <Button size="sm" to="/enter">Sign in</Button>
       </header>
       <Altitude floor={floor} />
       <main className="px-5 pr-24 sm:px-8 sm:pr-40 lg:px-[7vw] [&_:is(p,dd)]:[text-shadow:0_0_6px_#1b1430,0_0_12px_#1b1430]">
-        <section data-climb="-1" className="flex min-h-dvh flex-col justify-center pt-20 pb-10">
-          <h1 className="text-[clamp(4.25rem,13vw,11rem)] leading-[0.78]">The<br />Ascension</h1>
-          <p className="mt-8 max-w-[26rem] text-2xl leading-snug">One tower. A hundred floors. Your ascension begins at the bottom.</p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3"><Begin /><Online /></div>
+        <section data-climb="-1" className="flex min-h-dvh flex-col justify-center pt-20 pb-10 max-sm:-mr-16">
+          <h1 className="text-[min(20vw,6rem)] leading-[0.84] drop-shadow-[0_4px_12px_#10091a85] sm:text-[clamp(5rem,12vw,11rem)]"><span className="text-gold">The</span><br />Ascension</h1>
+          <p className="mt-6 max-w-[26rem] text-xl leading-snug text-bone-dim sm:mt-8 sm:text-2xl">One tower. A hundred floors. Your ascension begins at the bottom.</p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 sm:mt-8"><Begin /><Online /></div>
         </section>
         <Town />
         {REGION_LIST.map((r, i) => {

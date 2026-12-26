@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { CHARACTER_LIMIT, CLASSES, floorOf, levelsShort, shortAddress } from '@ascension/shared';
 import { api } from '../lib/api.js';
-import { cx } from '../lib/format.js';
+import { cx, number } from '../lib/format.js';
 import { setMe, useMe } from '../lib/me.js';
 import { send, tooLowWords, useParty } from '../lib/party.js';
 import { net } from '../net/socket.js';
@@ -15,10 +15,11 @@ import { Glyph, ItemIcon } from './icons.jsx';
 import { Bar, Button, Loading, Money, Slab, toast } from './ui.jsx';
 
 /** What a hero has with them everywhere. The Tower, the forge and the market are places: their doors are in town. */
-const LINKS = [['/party', 'Party', 'party'], ['/hero', 'Hero', 'hero']];
+const LINKS = [['/town', 'Town', 'town'], ['/party', 'Party', 'party'], ['/hero', 'Hero', 'hero']];
 /** The house in town a page belongs to, seen behind it. The Tower, the town and the Vault draw their own picture. */
 const ROOMS = { '/party': hall, '/hero': inn, '/still': market, '/market': market, '/forge': forge };
 const WEAPON = { warrior: 'en.sword', assassin: 'en.daggers', mage: 'en.staff', cleric: 'en.mace', bard: 'en.lute' };
+const COMPACT_GOLD_AT = 100_000_000;
 
 export const ClassIcon = ({ id, className = 'size-7' }) => <ItemIcon item={{ templateId: WEAPON[id], rarity: 'common' }} className={className} style={{ color: 'var(--color-bone)' }} />;
 
@@ -70,41 +71,45 @@ function HeroMenu({ me }) {
   }, [open]);
 
   return (
-    <div ref={box} className="relative" onBlur={(e) => e.relatedTarget && !box.current.contains(e.relatedTarget) && setOpen(false)}>
-      <button ref={trigger} type="button" className="slab slab-btn flex h-11 items-center gap-2.5 px-3 [--cut:8px]" aria-label={`Your heroes: ${c.name}, level ${c.level}`} aria-expanded={open} aria-controls="hero-menu" onClick={() => setOpen(!open)}>
-        <ClassIcon id={c.classId} className="size-6" />
-        <span className="hidden max-w-36 truncate font-bold sm:block">{c.name}</span>
-        <span className="text-sm whitespace-nowrap text-bone-dim">
-          <span className="sr-only">, level </span>
-          <span className="hidden sm:inline md:hidden xl:inline" aria-hidden="true">Level </span>
-          {c.level}
+    <div ref={box} className="relative shrink-0" onBlur={(e) => e.relatedTarget && !box.current.contains(e.relatedTarget) && setOpen(false)}>
+      <button ref={trigger} type="button" className="slab slab-btn hero-switch flex min-h-11 items-center gap-1.5 px-2 text-left sm:gap-2.5 sm:px-3" aria-label={`Your heroes: ${c.name}, level ${c.level}`} aria-expanded={open} aria-controls="hero-menu" onClick={() => setOpen(!open)}>
+        <ClassIcon id={c.classId} className="size-5 shrink-0 sm:size-7" />
+        <span className="leading-none">
+          <span className="hidden max-w-28 truncate font-bold min-[30rem]:block md:max-w-24 lg:max-w-32 xl:max-w-40">{c.name}</span>
+          <span className="text-sm whitespace-nowrap text-gold"><span className="hidden min-[30rem]:inline">Level </span><span className="min-[30rem]:hidden">Lv </span>{c.level}</span>
         </span>
+        <svg aria-hidden="true" className={cx('size-3 text-bone-dim transition-transform', open && 'rotate-180')} viewBox="0 0 12 12"><path d="m1 4 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
       </button>
       {open && (
-        <Slab id="hero-menu" className="absolute right-0 z-30 mt-2 flex max-h-[calc(100dvh-9rem-env(safe-area-inset-bottom))] w-76 flex-col md:max-h-[calc(100dvh-5rem)] [--edge:var(--color-dusk-500)]">
+        <Slab id="hero-menu" className="absolute top-full right-0 z-30 mt-3.5 flex max-h-[calc(100dvh-9rem-env(safe-area-inset-bottom))] w-[min(21rem,100vw-2rem)] flex-col md:max-h-[calc(100dvh-5rem)] [--edge:var(--color-brass)]">
           <div className="scroll-thin min-h-0 overflow-y-auto p-4">
-            <h2 className="mb-3 text-2xl">Your heroes</h2>
+            <h2 className="mb-3 text-3xl">Your heroes</h2>
+            {c.gold >= COMPACT_GOLD_AT && <Money amount={c.gold} className="mb-3 lg:hidden" />}
             <ul className="grid gap-2">
               {me.characters.map((h) => (
                 <li key={h.id}>
                   <button type="button" aria-pressed={h.id === c.id} disabled={select.isPending} onClick={() => (h.id === c.id ? setOpen(false) : select.mutate(h.id))} className="slab slab-btn flex min-h-12 w-full items-center gap-3 px-3 text-left">
                     <ClassIcon id={h.classId} className="size-7" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate leading-tight font-bold">{h.name}</span>
+                    <span className="min-w-0 flex-1 py-2">
+                      <span className="block leading-tight font-bold wrap-anywhere">{h.name}</span>
                       <span className="block text-sm text-bone-dim">
                         Level {h.level} {CLASSES[h.classId].name.toLowerCase()}
                       </span>
+                      {h.id === c.id && <span className="block text-sm text-gold">{c.expToNext ? `${number(c.exp)} / ${number(c.expToNext)} EXP` : 'Highest level reached'}</span>}
                     </span>
+                    {h.id === c.id && <Glyph id="check" className="size-5 text-verdigris" />}
                   </button>
                 </li>
               ))}
             </ul>
-            <div className="mt-4 grid gap-2">
+            <div className="mt-4 grid gap-2 border-t border-dusk-700 pt-4">
               {me.characters.length < CHARACTER_LIMIT && <Button to="/create" size="sm">Create another hero</Button>}
               <Button to="/vault" size="sm" onClick={() => setOpen(false)}>Open the Vault</Button>
-              <Button size="sm" busy={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</Button>
             </div>
-            <p className="mt-3 truncate text-sm text-dusk-300">{me.email ?? me.wallets.map((w) => shortAddress(w.address)).join(', ')}</p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p className="min-w-0 wrap-anywhere text-dusk-300">{me.email ?? me.wallets.map((w) => shortAddress(w.address)).join(', ')}</p>
+              <Button size="sm" className="shrink-0" busy={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</Button>
+            </div>
           </div>
         </Slab>
       )}
@@ -119,7 +124,7 @@ function PartyStrip({ party, heroId }) {
   const waiting = party.members.filter((m) => m.characterId !== party.leaderId && !m.ready).length;
   const low = tooLowWords(party, heroId);
   return (
-    <section aria-label="Your party" className="relative z-10 flex items-center justify-between gap-x-5 bg-dusk-900 px-4 py-2 sm:justify-center">
+    <section aria-label="Your party" className="relative z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-b border-verdigris/30 bg-dusk-900 px-4 py-2 max-sm:text-center">
       <ul className="hidden gap-1.5 sm:flex">
         {party.members.map((m) => (
           <li key={m.characterId} title={m.name} className={cx(!m.online && 'opacity-40')}>
@@ -151,7 +156,19 @@ function Waiting({ n, what, className }) {
   );
 }
 
-const navClass = ({ isActive }) => cx('relative flex items-center justify-center gap-2 px-3 no-underline lg:px-4 transition-colors', isActive ? 'text-bone' : 'text-dusk-300 hover:text-bone');
+function MainNav({ waiting, mobile = false }) {
+  return (
+    <nav aria-label="Main" className={mobile ? 'game-dock fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 pb-[env(safe-area-inset-bottom)] md:hidden' : 'hidden h-full md:flex'}>
+      {LINKS.map(([to, label, icon]) => (
+        <NavLink key={to} to={to} className="game-link">
+          <Glyph id={icon} className="size-6 md:size-5 lg:size-6" />
+          <span>{label}</span>
+          <Waiting {...waiting[to]} className="absolute top-1 left-[calc(50%+0.6rem)] md:static" />
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
 
 /** `wallet` is shown in the header, left of the hero: a button at most 44 px wide on a phone. */
 export default function Shell({ wallet = null }) {
@@ -171,28 +188,15 @@ export default function Shell({ wallet = null }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only z-50 bg-bone px-4 py-2 text-dusk-950 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
-      <header className="sticky top-0 z-20 bg-dusk-950">
-        <div className="flex h-16 items-center gap-3 px-4 max-[22rem]:gap-2 max-[22rem]:px-3 lg:px-6">
-          <Link to="/town" className="flex items-center gap-2.5 text-bone no-underline" aria-label="The Ascension, back to town">
-            <Glyph id="tower" className="size-8 text-ember" />
-            <span className="hidden font-display text-[1.75rem] leading-none whitespace-nowrap xl:block">The Ascension</span>
+      <header className="game-header sticky top-0 z-20">
+        <div className="mx-auto flex h-16 max-w-[112rem] items-center gap-2 px-3 sm:gap-4 sm:px-4 lg:px-6 xl:gap-8">
+          <Link to="/town" className="flex shrink-0 items-center gap-2.5 text-bone no-underline" aria-label="The Ascension, back to town">
+            <Glyph id="tower" className="size-8 text-gold sm:size-9" />
+            <span className="hidden font-display text-[1.875rem] leading-none whitespace-nowrap xl:block">The Ascension</span>
           </Link>
-          {pathname !== '/town' && <Button to="/town" size="sm" className="max-md:hidden xl:ml-4"><Glyph id="town" className="size-5 text-ember" />Back to town</Button>}
-          <nav aria-label="Main" className="ml-auto hidden h-full md:flex">
-            {LINKS.map(([to, label]) => (
-              <NavLink key={to} to={to} className={navClass}>
-                {({ isActive }) => (
-                  <>
-                    <span className="text-lg">{label}</span>
-                    <Waiting {...waiting[to]} />
-                    {isActive && <span className="absolute bottom-0 left-1/2 h-2 w-4 -translate-x-1/2 bg-ember [clip-path:polygon(50%_0,100%_100%,0_100%)]" />}
-                  </>
-                )}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="flex items-center gap-3 max-md:ml-auto max-[22rem]:gap-2 lg:gap-4">
-            <Money amount={c.gold} className="text-lg" />
+          <MainNav waiting={waiting} />
+          <div className="ml-auto flex items-center gap-2 sm:gap-3 lg:gap-4">
+            <Money amount={c.gold} compact={c.gold >= COMPACT_GOLD_AT} className="sm:text-lg" />
             {wallet}
             <HeroMenu me={me} />
           </div>
@@ -206,23 +210,13 @@ export default function Shell({ wallet = null }) {
         </div>
       )}
       {party && !me.fight && pathname !== '/party' && <PartyStrip party={party} heroId={c.id} />}
-      <main id="main" tabIndex={-1} className="relative isolate flex flex-1 flex-col pb-20 outline-none md:pb-0">
+      <main id="main" tabIndex={-1} className="relative isolate flex flex-1 flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:pb-0">
         {room && <div key={room} className="room" aria-hidden="true"><img src={room} alt="" onLoad={(e) => e.currentTarget.classList.add('is-here')} /></div>}
         <Suspense fallback={<Loading />}>
           <Outlet />
         </Suspense>
       </main>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 bg-dusk-900 pb-[env(safe-area-inset-bottom)] md:hidden">
-        {[['/town', 'Town', 'town'], ...LINKS].map(([to, label, icon]) => (
-          <NavLink key={to} to={to} className={({ isActive }) => cx('flex h-16 flex-col items-center justify-center gap-0.5 no-underline outline-offset-[-4px]', isActive ? 'text-ember' : 'text-dusk-300')}>
-            <span className="relative">
-              <Glyph id={icon} className="size-6" />
-              <Waiting {...waiting[to]} className="absolute -top-1 left-full -ml-1" />
-            </span>
-            <span className="text-sm">{label}</span>
-          </NavLink>
-        ))}
-      </nav>
+      <MainNav waiting={waiting} mobile />
     </div>
   );
 }

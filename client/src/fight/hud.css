@@ -1,0 +1,209 @@
+/* Keep the centre of the arena clear. The HUD scales independently of the 3D camera. */
+.combat-hud {
+  --scale: 1;
+  --gap: clamp(8px, 1.3vw, 24px);
+  --top: max(env(safe-area-inset-top), var(--gap));
+  --left: max(env(safe-area-inset-left), var(--gap));
+  --right: max(env(safe-area-inset-right), var(--gap));
+  --key: min(7.1vw, 10vh, calc(var(--scale) * clamp(54px, 4.45vw, 84px)));
+  --ink: #181229f2;
+  --rim: #b18b58;
+  --plate: linear-gradient(130deg, #372849f5, #1d162ef7 60%, #291e3bea);
+  --light: #f8db94;
+  --text: clamp(13px, calc(15px * var(--scale)), 18px);
+  font-variant-numeric: tabular-nums;
+  isolation: isolate;
+}
+.combat-hud[data-size="Compact"] { --scale: .85; }
+.combat-hud[data-size="Large"] { --scale: 1.16; }
+.hud-hero, .combat-hud .boss-plate, .hud-keys, .hud-route, .hud-tool-row {
+  background: var(--plate);
+  border: 1px solid var(--rim);
+  border-radius: 6px;
+  box-shadow: inset 0 1px #f0dfa82e, inset 0 -3px #100d1e88, 0 2px 0 1px #160d26b0, 0 5px 16px #0d081c42;
+}
+.hud-party {
+  position: absolute;
+  left: var(--left);
+  top: var(--top);
+  width: min(24vw, calc(316px * var(--scale)));
+  display: grid;
+  gap: 8px;
+}
+.hud-hero { display: flex; align-items: center; gap: 12px; padding: 9px 12px 11px; position: relative; }
+.hud-hero .hero-rank {
+  width: 2.9em;
+  aspect-ratio: 1;
+  flex: none;
+  font-size: var(--text);
+  text-align: center;
+  background: radial-gradient(#574270, #221732 71%);
+  color: var(--light);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #efcb7e, 0 0 0 4px #161127, 0 0 0 5px #947551;
+  display: grid;
+  align-content: center;
+  margin-inline: 4px 2px;
+  line-height: 1;
+}
+.hero-rank small { font: 800 .69em/1 var(--font-body); letter-spacing: .09em; }
+.hero-rank strong { font-size: 1.4em; }
+.hud-hero .hero-name { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; line-height: 1.1; margin-bottom: 5px; font-size: calc(var(--text) * 1.15); }
+.hud-hero .hero-name span { color: var(--light); font-size: .8em; }
+.hud-vital { display: flex; gap: 6px; align-items: center; }
+.hud-vital + .hud-vital { margin-top: 4px; }
+.hud-vital b { font-size: calc(var(--text) * .8); line-height: 1; width: 1.5em; color: #ff9da9; }
+.hud-vital + .hud-vital b { color: #94cdff; }
+.hud-vital .bar { height: calc(var(--text) * 1.15); }
+.hud-vital .bar > span, .boss-health > span { font-size: calc(var(--text) * .9); }
+.hero-shield { position: absolute; right: 8px; top: calc(100% - 5px); color: #b0e1ff; font-size: .8rem; background: #21192c; padding: 0 6px; }
+.hud-party > ul:not(.worn-row) { max-width: 100%; background: #19112cd9; border-left: 2px solid #c9b082; padding: 6px 9px; border-radius: 3px; }
+.combat-hud .boss-plate {
+  width: min(45vw, calc(610px * var(--scale)));
+  position: absolute;
+  inset: var(--top) auto auto 50%;
+  transform: translateX(-50%);
+  padding: 6px 21px 7px;
+  border-color: #bd9764;
+  text-align: center;
+  background: linear-gradient(115deg, #201529ee, #371b32fa 42%, #201529ed);
+}
+.combat-hud .boss-plate::before, .combat-hud .boss-plate::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  top: 50%;
+  left: -1px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #a32e50;
+  border: 2px solid #f9c879;
+  box-shadow: 0 0 0 3px #241729;
+}
+.combat-hud .boss-plate::after { left: 100%; }
+.boss-plate .boss-title { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: #fff0d0; }
+.boss-title h2 { font-size: clamp(21px, calc(var(--text) * 2), 36px); line-height: 1.08; }
+.boss-title strong { color: #ffd587; font-size: var(--text); }
+.boss-health { height: calc(var(--text) * 1.25); margin-top: 4px; }
+.boss-health::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #3019265c calc(10% - 1px) 10%); }
+.boss-health > span { z-index: 1; }
+.boss-poise { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: calc(var(--text) * .8); line-height: 1; color: var(--light); margin-top: 4px; }
+.boss-poise > div { height: 6px; background: #0f0b1e; box-shadow: inset 0 0 0 1px #b18b5844; }
+.boss-effects { position: absolute; left: 0; right: 0; top: calc(100% + 7px); }
+.hud-tools { position: absolute; right: var(--right); top: var(--top); z-index: 12; }
+.hud-tool-row { display: flex; width: fit-content; margin-left: auto; pointer-events: auto; align-items: center; padding: 2px; }
+.hud-tool-row button {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  min-width: 39px;
+  height: 38px;
+  padding: 0 10px;
+  color: #ffe8bc;
+  font: 700 var(--text)/1 var(--font-body);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.hud-tool-row button:hover, .hud-tool-row button:focus-visible { background: #6b528e88; }
+.hud-tool-row button:last-child:hover { background: #8a3d5e; }
+.hud-tool-row button[aria-pressed=false] { color: #b5a7c8; }
+.hud-tool-row svg { fill: none; width: 19px; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.hud-floor, .hud-bound {
+  width: fit-content;
+  margin: 7px 0 0 auto;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 3px 9px;
+  background: #19122bd9;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: bold;
+  color: var(--light);
+}
+.hud-floor span { color: #ffa77a; margin-right: 6px; }
+.hud-bound { position: absolute; display: block; top: calc(var(--top) + 82px); right: var(--right); font-size: 12px; text-align: right; }
+.hud-route { position: absolute; top: calc(var(--top) + 85px); right: var(--right); width: min(32vw, 160px); padding: 7px; font-size: 14px; text-align: center; }
+.hud-route + .hud-bound { top: calc(var(--top) + 158px); }
+.hud-directions { background: var(--ink); padding: 10px; border-radius: 7px; border: 1px solid #a18460; }
+.hud-directions button[aria-pressed=true] { --edge: var(--light); --face: #473555; }
+.hud-dock {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(14px, env(safe-area-inset-bottom));
+  --space: calc(var(--key) * .15);
+}
+.hud-keys, .hud-keys > div { display: flex; gap: var(--space); align-items: center; position: relative; }
+.hud-keys { padding: var(--space) calc(var(--space) * 1.4) calc(14px + var(--space)); gap: calc(var(--space) * 2.2); width: max-content; }
+.hud-keys .skill { --size: var(--key); flex: none; pointer-events: auto; }
+.hud-keys .key-draught { --size: calc(var(--key) * .84); }
+.hud-keys .is-empty { opacity: .35; pointer-events: none; }
+.hud-keys .hint { background: #241c39; color: #fff1ce; border-radius: 4px; border: 1px solid #826c65; box-shadow: 0 2px #0c081a; bottom: -12px; font-size: clamp(11px, calc(var(--key) * .22), 17px); }
+.hud-keys .skill[data-down] .hint { background: #e6bb72; color: #211832; }
+.hud-keys .key-draught .hint { bottom: calc(-12px - var(--key) * .08); }
+.hud-defense .pips { position: absolute; top: calc(-1 * var(--space) - 7px); right: 0; width: var(--key); justify-content: center; gap: 6px; }
+.hud-defense .pip { width: 11px; height: 11px; box-shadow: 0 0 0 4px #19112b; }
+.hud-keys .hud-pot::after, .hud-keys .hud-defense::before {
+  content: ''; position: absolute; width: 1px; height: 88%; background: linear-gradient(transparent,#e1b77d,transparent);
+}
+.hud-pot::after { right: calc(-1.1 * var(--space)); }
+.hud-defense::before { left: calc(-1.1 * var(--space)); }
+.hud-dock .spell-cast { bottom: calc(100% + 10px); right: 50%; transform: translateX(50%); width: min(68vw, 19rem); }
+.combat-hud .thumb { transform-origin: bottom right; transform: scale(var(--scale)); right: max(12px, env(safe-area-inset-right)); }
+.combat-hud .thumb .skill { filter: drop-shadow(0 2px 3px #130b24ad); }
+.combat-hud .fight-banner h2 { font-size: clamp(28px, min(7vw, 10vh), 92px); }
+@media (max-width: 1000px), (max-height: 590px) {
+  .hud-tool-row button span, .hud-hero .hero-rank { display: none; }
+  .hud-tool-row button { padding: 0; }
+  .hud-party { width: 24vw; }
+  .hud-hero { padding: 6px 8px 8px; }
+  .combat-hud .boss-plate { padding: 6px 11px; width: 44vw; }
+  .hud-hero .hero-name span { display: none; }
+  .combat-hud { --text: clamp(12px, calc(13px * var(--scale)), 14px); }
+  .hud-bound { max-width: 25vw; }
+}
+@media (max-width: 700px) and (min-height: 521px), (max-width: 550px) {
+  .combat-hud .boss-plate { top: calc(var(--top) + 81px); width: calc(100% - 44px); }
+  .combat-hud .boss-title h2 { font-size: 22px; }
+  .hud-party { width: min(56vw, calc(100vw - 148px)); }
+  .has-boss .hud-party > ul { transform: translateY(120px); }
+  .hud-hero { padding: 6px 7px 7px; }
+  .hud-floor { margin-top: 3px; font-size: 12px; }
+  .has-boss .hud-bound { top: calc(var(--top) + 192px); max-width: 42vw; }
+  .hud-directions { bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(100% - 16px); }
+  .hud-directions button { padding: 6px; }
+}
+@media (max-width: 620px) {
+  .combat-hud { --key: min(12vw, calc(var(--scale) * 53px), 11vh); }
+  .hud-keys { display: grid; grid-template-columns: 2fr 1fr 2fr; row-gap: 22px; padding-top: 12px; }
+  .hud-spells { grid-area: 1/1/2/-1; }
+  .hud-defense { justify-self: end; }
+  .hud-keys > div { justify-content: center; }
+  .hud-keys .hud-pot::after, .hud-keys .hud-defense::before { display: none; }
+  .hud-defense .pips { top: -3px; }
+}
+@media (max-width: 425px) {
+  .combat-hud .thumb { transform: scale(clamp(.82, calc(.94 * var(--scale)), 1)); }
+  .combat-hud.uses-touch .spell-cast { bottom: 46%; }
+}
+@media (max-width: 375px) {
+  .combat-hud .thumb { transform: scale(clamp(.78, calc(.83 * var(--scale)), .87)); }
+  .combat-hud .pad:not(.thumb) > div > div { width: 96px; height: 96px; }
+  .combat-hud .pad:not(.thumb) > div > div > div { inset: 22px; }
+}
+@media (max-height: 520px) {
+  .combat-hud .thumb { transform: scale(clamp(.78, calc(.87 * var(--scale)), .96)); }
+  .combat-hud .boss-plate { padding-block: 4px; }
+  .combat-hud .boss-title h2 { font-size: 20px; }
+  .hud-vital .bar, .boss-health { height: 14px; }
+  .hud-party { gap: 4px; }
+  .hud-party > ul:not(.worn-row) { font-size: 12px; padding: 3px; gap: 3px; }
+  .hud-floor { margin-top: 2px; padding-block: 0; }
+  .hud-route { width: 112px; top: calc(var(--top) + 67px); }
+  .hud-route + .hud-bound, .has-boss .hud-bound { left: 50%; top: auto; bottom: 8px; transform: translateX(-50%); }
+}
+@media (max-height: 365px) {
+  .combat-hud .thumb { transform: scale(clamp(.72, calc(.78 * var(--scale)), .81)); }
+}

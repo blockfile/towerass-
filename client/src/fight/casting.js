@@ -5,15 +5,20 @@ import { FALL, fxOf } from '../three/spells.js';
 import { COMBO_FX } from '../three/vfxCombos.js';
 import { GRAND, richness } from '../three/vfxGrand.js';
 import { sfx } from './sound.js';
+import { trackCast } from './castClock.js';
 
 /** `e` is a cast event: { x, z, yaw, tx, tz, hit }. */
 export function showCast(game, u, s, e) {
   const { vfx } = game;
   const a = u.actor;
   const own = u === game.me.u;
-  const clip = a.play(s.clip);
-  // Fit the clip to the skill: it must reach its impact when the skill does.
-  a.clipTime = Math.max(0, clip.at - Math.max(0.02, e.hit - net.now()));
+  if (s.castTime && e.hit > net.now()) {
+    trackCast(game, u, s, e);
+    a.threaten(s.clip, e.at, e.at, e.hit);
+  } else {
+    const clip = a.play(s.clip);
+    a.clipTime = Math.max(0, clip.at - Math.max(0.02, e.hit - net.now()));
+  }
   const fx = fxOf(s.fx);
   const rich = richness(s.level);
   /** What flies is announced by itself and looks like the skill it came from. */
@@ -25,7 +30,7 @@ export function showCast(game, u, s, e) {
   const travels = s.kind === 'dash' || s.kind === 'blink' || s.kind === 'leap';
   const context = (i) => ({ a, at: travels ? start : a.object.position.clone().setY(0), spot, yaw: e.yaw, s, i, rich, color: fx.color, spark: fx.spark, ground: fx.ground ?? fx.color });
   const grand = (i) => rich && GRAND[s.kind]?.(vfx, context(i));
-  const at = (t, fn) => game.at(t, () => !game.closed && fn());
+  const at = (t, fn) => game.at(t, () => !game.closed && !e.cancelled && fn());
   const times = (each) => {
     for (let i = 0; i < s.hits; i++) at(e.hit + (s.delay ?? 0) + i * s.every, () => each(i));
   };
@@ -37,9 +42,9 @@ export function showCast(game, u, s, e) {
       const now = net.now();
       o.state[1] = Math.min(1, (now - from) / (land - from));
       o.fade = Math.min(1, (now - from) / 0.12);
-      o.gone = now >= land;
+      o.gone = !!e.cancelled || now >= land;
     } });
-    for (let i = 0; i < s.hits; i++) at(land + i * s.every - FALL, () => show(() => fx.fall?.(vfx, context(i))));
+    for (let i = 0; i < s.hits; i++) at(land + i * s.every - (s.castTime ? Math.min(FALL, s.delay) : FALL), () => show(() => fx.fall?.(vfx, context(i))));
     times((i) => {
       show(() => {
         vfx.dimly(i ? 0.7 : 1, i ? 0.6 : 1, () => fx.land(vfx, context(i)));

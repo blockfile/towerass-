@@ -1,6 +1,7 @@
 /** What heroes do and suffer apart from their skills: moving, answering blows, potions, wounds, falling. Methods of Fight. */
 import {
-  ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, MANA_REGEN, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE, inShape, mitigation, moveSpeed,
+  ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, MANA_REGEN, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE,
+  evasion, inShape, mitigation, moveSpeed, perfectBonus, statFactor, statsOf,
 } from '@ascension/shared';
 import { PAD, dist, lerp, mod, r2, r3 } from './measure.js';
 
@@ -108,7 +109,10 @@ export const heroes = {
    */
   answered(h, blow, at, kind, said) {
     const ms = Math.round((at - blow.flash) * 1000);
-    const perfect = ms <= ANSWER.perfect * 1000;
+    // LUK adds fractions of a millisecond. Keep the recorded reaction and parry threshold unchanged.
+    const perfect = kind === 'dodge' && h.dodgeBonus != null
+      ? at <= blow.flash + (ANSWER.perfect + h.dodgeBonus)
+      : ms <= ANSWER.perfect * 1000;
     if (perfect) h.mirror = { shape: blow.shape, dmg: blow.step?.dmg ?? 1, at: this.now };
     this.reward(h, kind, perfect);
     if (at < h.steadyAt || at < said) return { ms: null, perfect };
@@ -149,9 +153,11 @@ export const heroes = {
     // The last step was a moment ago: a charge may have come since.
     if (h.charges < h.maxCharges && at >= h.chargeAt) this.recharge(h);
     if (h.charges < 1 || at < h.lastDodge + DODGE.gap - 0.06) return void this.emit('deny', { id: h.id, what: 'dodge', charges: h.charges, chargeAt: r3(h.chargeAt) });
+    const cancelled = this.cancelCast(h, at);
     if (h.charges === h.maxCharges) h.chargeAt = at + DODGE.recharge * (1 - 0.002 * (h.attrs?.agi ?? 0));
     h.charges -= 1;
     h.lastDodge = at;
+    h.dodgeBonus = perfectBonus(h.attrs);
     h.dodgePaid = false;
     h.reviving = null;
     let first = null;
@@ -161,6 +167,7 @@ export const heroes = {
       if (!first || b.flash < first.flash) first = b;
     }
     this.boundDodge(h, m, first, at);
+    if (cancelled) this.tellCancel(h, cancelled);
     if (first) {
       h.dodgePaid = true;
       this.emit('evade', { id: h.id, ...this.answered(h, first, at, 'dodge', m.at) });
@@ -195,18 +202,19 @@ export const heroes = {
       this.emit('parried', { id: h.id, by: first.foe.id, blow: first.id, perfect, ms });
       this.addPoise(first.foe, (perfect ? PARRY.perfectPoise : PARRY.poise) * (first.step.poise ?? 1) * (perfect && h.bound.parry?.id === 'coldHandshake' ? h.bound.parry.poise : 1));
       this.boundParry(h, first.foe, perfect);
-      if (mod(h, 'riposte')) this.hit(h, first.foe, mod(h, 'riposte'), { s: 'riposte' });
+      const riposte = mod(h, 'riposte');
+      if (riposte) this.hit(h, first.foe, riposte * statFactor(h.attrs ?? {}, statsOf('riposte')), { s: 'riposte' });
     } else if (early && at >= m.at) this.emit('early', { id: h.id });
   },
   freeAfterParry(h, at) {
     h.parryLock = at + PARRY.free;
-    h.busyUntil = at + PARRY.free;
+    if (!h.casting) h.busyUntil = h.parryLock;
   },
   /** A dodge that slipped through a shot or a ring. Well timed, it is as good as a perfect dodge. */
   nearMiss(h, t) {
-    if (h.dodgePaid) return;
+    if (h.dodgePaid || t < h.lastDodge) return;
     h.dodgePaid = true;
-    const perfect = t - h.lastDodge <= DODGE.near;
+    const perfect = t <= h.lastDodge + (DODGE.near + (h.dodgeBonus ?? 0));
     if (perfect) h.mirror = { dmg: 1, at: this.now };
     this.reward(h, 'dodge', perfect);
     this.emit('evade', { id: h.id, perfect, ms: null });
@@ -260,6 +268,8 @@ export const heroes = {
   /** An enemy's blow, shot or ring reaches a hero. `inflict` is the status it leaves if it does any harm. */
   hurt(h, blow, foe, at, inflict = null) {
     if (h.down || h.gone || at < h.mercyUntil) return;
+    const chance = foe.boss ? 0 : evasion(h.attrs);
+    if (chance > 0 && this.rng.chance(chance)) return void this.emit('evade', { id: h.id, passive: true });
     h.mercyUntil = at + MERCY;
     this.reveal(h);
     const aegis = h.statuses.get('aegis');
@@ -307,6 +317,7 @@ export const heroes = {
     this.emit('dmg', { id: h.id, by, n: Math.max(1, Math.round(n)), ...(soaked >= 0.5 && { soaked: Math.round(soaked) }), ...extra });
   },
   fall(h) {
+    h.casting = null;
     Object.assign(h, { hp: 0, down: true, shield: 0, revived: 0, reviving: null });
     for (const id of h.statuses.keys()) this.strip(h, id);
     this.effects = this.effects.filter((e) => e.h !== h);

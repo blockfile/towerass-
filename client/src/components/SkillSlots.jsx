@@ -103,14 +103,14 @@ export default function SkillSlots({ ref, slots, points, ask, note, rest, drag, 
     e.preventDefault();
   };
   return (
-    <div ref={ref} className="pointer-events-none sticky bottom-16 z-10 bg-[linear-gradient(transparent,var(--color-dusk-950)_1.25rem)] pt-3 pb-2 md:bottom-0 md:pb-4">
+    <div ref={ref} className="skill-dock">
       <Slab as="section" aria-label={`What goes on which ${s.one}`} className={cx('key-bar pointer-events-auto', (ask || held) && 'is-asking')}>
         <div className="key-row">
           <p className="flex w-11 shrink-0 flex-col items-center self-center">
             <strong className={cx('font-display text-4xl leading-none font-medium lg:text-5xl', points ? 'text-ember' : 'text-dusk-300')}>{points}</strong>
             <span className="text-sm leading-tight text-bone-dim">{points === 1 ? 'point' : 'points'}</span>
           </p>
-          <div className="grid flex-1 grid-cols-6 gap-1 sm:flex sm:gap-2.5">
+          <div className="key-grid">
             {SLOT_KEYS.map((key, i) => {
               const id = slots[i];
               const struck = note?.struck.includes(i);
@@ -140,7 +140,7 @@ export default function SkillSlots({ ref, slots, points, ask, note, rest, drag, 
         </div>
         <div className="key-text">
           <div className="text-sm leading-snug text-bone-dim" aria-hidden="true">
-            <strong className={cx('min-[90rem]:block', ask || held ? 'text-ember' : 'text-bone')}>{said.title}</strong>{' '}
+            <strong className={ask || held ? 'text-ember' : 'text-bone'}>{said.title}</strong>{' '}
             {said.list?.length > 0 && <ul className="my-1 flex flex-wrap gap-x-3 gap-y-1">{said.list.map((i) => <li key={i} className="flex items-center gap-1.5"><Cap i={i} s={s} />{SKILLS[slots[i]].name}</li>)}</ul>}
             {said.text}
           </div>
@@ -149,8 +149,8 @@ export default function SkillSlots({ ref, slots, points, ask, note, rest, drag, 
         </div>
         {rest.length > 0 && (
           <div role="group" aria-label={`Learned, on no ${s.one}`} className="key-rest">
-            <p className="text-sm leading-tight text-bone-dim">On no {s.one}</p>
-            <div className="flex flex-wrap gap-1.5">
+            <p className="text-sm leading-tight text-bone-dim">Unassigned</p>
+            <div className="scroll-thin key-unassigned">
               {rest.map((id) => (
                 <button key={id} type="button" aria-label={SKILLS[id].name} title={SKILLS[id].name} onClick={(e) => e.detail < 2 && onLoose(id)} onPointerDown={grab(id)} className={cx('skill-pick', ask?.id === id && 'is-chosen')}>
                   <SkillTile id={id} className="w-full" />

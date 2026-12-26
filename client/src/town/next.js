@@ -12,7 +12,11 @@ function climb(c) {
   const next = Math.min(highestCleared(c.progress) + 1, TOP_FLOOR);
   const difficultyId = DIFFICULTY_IDS[c.progress[next] ?? 0];
   if (!difficultyId) return null;
-  if (!entryBlock(c, next, difficultyId)) return { id: 'climb', place: 'gate', words: `Next: ${placeName({ floorId: next, difficultyId })}, ${floorOf(next).name}` };
+  if (!entryBlock(c, next, difficultyId)) {
+    const destination = floorOf(next).name;
+    const floor = placeName({ floorId: next, difficultyId });
+    return { id: 'climb', place: 'gate', floor, destination, words: `Next: ${floor}, ${destination}` };
+  }
   // A hero from before floors needed a level can lack it for one they have cleared: that one comes first.
   const floorId = Math.min(next, highestFor(c) + 1);
   const way = wayInto(c, floorId, difficultyId);

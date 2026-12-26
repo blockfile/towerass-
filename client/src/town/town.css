@@ -8,7 +8,7 @@
   -webkit-user-select: none;
   overscroll-behavior: none;
 }
-@media (min-width: 768px) {
+@media (min-width: 48rem) {
   .town { bottom: 0; }
 }
 .town-scene { touch-action: none; }
@@ -17,49 +17,115 @@
 
 /* ---- over the scene: two columns at the sides, and the middle left free ---- */
 .town-hud {
+  --gutter: clamp(0.625rem, 2vmin, 1.75rem);
+  --gap: clamp(0.5rem, 1.3vmin, 1rem);
+  --brass: #edc78a;
+  --rim: #907c87;
+  --stone: linear-gradient(165deg, #372e50, #1d1931 80%);
   position: absolute;
-  inset: 0;
+  inset: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   pointer-events: none;
+  background: linear-gradient(#150f30a1, transparent min(32%, 11rem), transparent 78%, #120e233d);
   transition: opacity 0.3s;
 }
 .town-hud.is-away { opacity: 0; visibility: hidden; }
 .town-hud button, .town-hud a, .town-hud .town-panel, .town-hud .town-speech, .town-hud .town-chat.is-open { pointer-events: auto; }
 .town-west, .town-east {
   position: absolute;
+  inset-block: var(--gutter);
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--gap);
 }
-.is-wide .town-west { top: 1.25rem; bottom: 1.25rem; left: 1.5rem; width: 21rem; }
-.is-wide .town-east { top: 1.25rem; bottom: 1.25rem; right: 1.5rem; width: 20rem; align-items: flex-end; }
-.is-wide .town-hands { margin-top: auto; display: grid; gap: 0.75rem; width: 100%; justify-items: end; }
-.is-wide .town-south { position: absolute; bottom: 5rem; left: 24rem; right: 23rem; display: grid; justify-items: center; }
+.town-west { left: var(--gutter); }
+.town-east { right: var(--gutter); align-items: flex-end; }
+.town-hands { display: flex; flex-direction: column; align-items: flex-end; margin-top: auto; gap: var(--gap); width: 100%; min-height: 0; }
+.town-hands > :not(.town-panel) { flex: none; }
+.town-south { position: absolute; bottom: var(--gutter); display: grid; justify-items: center; }
+.is-wide .town-west { width: min(23rem, 31vw); }
+.is-wide .town-east { width: min(22rem, 33vw); }
+.is-wide .town-south { bottom: clamp(3.5rem, 8vh, 6rem); left: min(26rem, 34vw); right: min(25rem, 36vw); }
 
 /* Names in the scene must not shine through what is being read. */
-.town-hud .slab-glass { --face: color-mix(in oklab, var(--color-dusk-950) 97%, transparent); }
-/* Whatever stands behind it, a pale sign or a lit window, the corner with the town's name stays dark. */
-.town-title { position: relative; text-shadow: 0 1px 2px #1b1430, 0 0 10px #1b1430, 0 0 22px #1b1430; }
-.town-title::before { content: ''; position: absolute; z-index: -1; inset: -3rem -5rem -3rem -6rem; background: radial-gradient(closest-side, rgb(27 20 48 / 0.9) 58%, transparent); }
+.town-hud .slab-glass {
+  --face: linear-gradient(155deg, #2b2342fa, #161327fa 80%);
+  --edge: var(--rim);
+}
+.town-title {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: fit-content;
+  min-height: 2.75rem;
+  text-shadow: 0 2px 3px #100c21;
+}
+.town-title::before { content: ''; position: absolute; z-index: -1; inset: -1.25rem -3rem -1rem -3rem; background: radial-gradient(closest-side, #150e28ee 56%, transparent); }
+.town-title h1 { font-size: clamp(1.75rem, 2.6vw, 2.5rem); line-height: 0.98; color: #fff0ce; }
+.town-presence { font-size: var(--text-sm); line-height: 1.25; color: #eee6f3; }
+.town-presence::before {
+  content: '';
+  display: inline-block;
+  width: 0.45rem;
+  aspect-ratio: 1;
+  margin: 0 0.45rem 0.1rem 0.1rem;
+  border-radius: 50%;
+  background: var(--color-verdigris);
+  box-shadow: 0 0 0.45rem var(--color-verdigris);
+}
+.town-presence.is-offline { --color-verdigris: var(--color-gold); color: var(--color-gold); }
+.town-crest {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: clamp(2.375rem, 3.4vw, 3.25rem);
+  flex: none;
+  aspect-ratio: 1;
+  color: var(--brass);
+  clip-path: polygon(50% 0, 95% 20%, 95% 64%, 50% 100%, 5% 64%, 5% 20%);
+  background: linear-gradient(120deg, #ffdea2, #a47c4b 70%, #eec588);
+}
+.town-crest::before { content: ''; position: absolute; inset: 2px; clip-path: inherit; z-index: -1; background: var(--stone); }
+.town-crest svg { width: 58%; height: auto; margin-bottom: 8%; }
 
 /* ---- what to do next ---- */
-.town-next { display: grid; gap: 0.375rem; justify-items: start; }
+.town-next { display: grid; gap: 0.375rem; justify-items: start; max-width: min(100%, 22rem); }
 .town-step {
-  --cut: 9px;
-  --face: rgb(36 27 61);
-  --edge: var(--color-dusk-500);
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 2.25rem;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  min-width: 0;
   max-width: 100%;
-  padding: 0.3rem 0.85rem 0.35rem 0.6rem;
+  padding: 0.45rem 0.875rem;
   text-align: left;
   font-size: var(--text-sm);
   line-height: 1.25;
-  color: var(--color-bone-dim);
+  color: var(--color-bone);
 }
-.town-step.is-lit { --face: #4a2b3c; --edge: var(--color-ember); min-height: 2.75rem; font-size: var(--text-base); font-weight: 700; color: #ffe6c9; }
-.town-step .town-flame { width: 1.125rem; height: 1.5rem; }
+.town-step::after {
+  content: '';
+  width: 0.475rem;
+  aspect-ratio: 1;
+  flex: none;
+  border: solid var(--brass);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+  margin-inline: auto 0.125rem;
+}
+.town-step.is-lit {
+  --edge: #e99e5b;
+  --face: linear-gradient(105deg, #733a33, #412438 33%, #251d34);
+  min-width: min(100%, 15rem);
+  font-size: clamp(1.0625rem, 1.3vw, 1.25rem);
+  line-height: 1.15;
+  font-weight: 700;
+  color: #fff3de;
+}
+.town-floor { display: block; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.09em; color: #ffca80; }
+.town-step .town-flame { width: 1.6rem; height: 2rem; filter: drop-shadow(0 0 5px #ff883768); }
 /* Where the column is low, an open chat needs the room. */
 @media (max-height: 48rem) {
   .is-wide .town-west:has(.town-chat.is-open) .town-climb { display: none; }
@@ -76,20 +142,37 @@
   padding: 0 0.4em;
   font: 700 0.875rem/1.5 var(--font-body);
   color: var(--color-bone);
-  background: var(--color-dusk-700);
-  box-shadow: 0 2px 0 var(--color-dusk-500);
+  background: #171228;
+  border: 1px solid #756489;
+  border-radius: 0.25rem;
+  box-shadow: 0 1px 0 #756489;
+}
+.town-tools { display: flex; gap: 0.375rem; flex: none; }
+.town-tool, .town-thumb, .town-step {
+  --cut: 0.5625rem;
+  --edge: var(--rim);
+  --face: var(--stone);
+  touch-action: manipulation;
 }
 .town-tool {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   min-width: 2.75rem;
   padding: 0 0.75rem;
-  font-size: var(--text-sm);
+  font-size: 1rem;
+  font-weight: 700;
 }
-.town-tool[aria-expanded='true'], .town-thumb[aria-expanded='true'] { --edge: var(--color-ember); --face: var(--color-dusk-700); }
+.town-help { width: 1.25rem; border-radius: 50%; border: 1.5px solid currentColor; font: 700 1rem/1.0625rem var(--font-body); }
+.town-tool svg, .town-thumb svg, .town-help, .town-step svg { color: var(--brass); }
+.town-tool[data-opens='people'] svg { color: var(--color-verdigris); }
+.town-tool[aria-expanded='true'], .town-thumb[aria-expanded='true'] { --edge: var(--color-ember); --face: linear-gradient(160deg, #643536, #382134); color: #ffe9c5; }
+@media (hover: hover) {
+  .town-tool:hover, .town-thumb:hover, .town-step:hover, .town-prompt:hover { --edge: var(--brass); --face: linear-gradient(160deg, #554564, #322641); }
+  .town-step.is-lit:hover { --edge: #ffd992; --face: linear-gradient(105deg, #8e4431, #502938); }
+}
 .town-close {
   display: grid;
   place-items: center;
@@ -109,8 +192,15 @@
   min-height: 0;
   animation: town-in 0.18s var(--ease-stone);
 }
+.town-panel > header, .town-chat > header {
+  flex: none;
+  color: #ffe4b9;
+  background: linear-gradient(90deg, #cd97521a, transparent);
+  border-bottom: 1px solid #b899673d;
+}
+.town-panel > header + p { margin-top: 0.125rem; }
 @media (max-width: 1279px) {
-  .town-places { width: 15rem; }
+  .town-places:not(.is-low) { width: min(100%, 16rem); }
 }
 .town-invite { --edge: var(--color-ember); flex: 0 1 auto; }
 /* Its buttons stay in reach on the lowest screens too: the text scrolls, and a phone held sideways puts the tools away. */
@@ -129,7 +219,12 @@
   padding: 0.375rem 0.625rem;
   text-align: left;
 }
-.town-row:hover { background: rgb(109 92 147 / 0.32); }
+.town-row:hover, .town-row:focus-visible { background: rgb(109 92 147 / 0.32); }
+.town-places li + li { border-top: 1px solid #c1a6db1c; }
+.town-places.is-low li:nth-child(2) { border: none; }
+.town-places .town-row { height: 100%; }
+.town-places .town-row svg { color: var(--brass); }
+.town-places li:first-child svg { color: var(--color-ember); }
 
 /* ---- fights going on in the Tower ---- */
 .town-climb {
@@ -156,6 +251,17 @@
   background: rgb(27 20 48 / 0.84);
 }
 .town-climb-mark small { margin-left: 0.5rem; font: 500 0.9375rem/1.5 var(--font-body); color: var(--color-bone-dim); }
+/* A lone active floor needs no vertical scale. */
+.town-climb:has(:only-child.town-climb-mark) {
+  flex: none;
+  min-height: 1.5rem;
+  background: none;
+  box-shadow: none;
+}
+.town-climb:has(:only-child.town-climb-mark)::before,
+.town-climb:has(:only-child.town-climb-mark)::after { display: none; }
+.town-climb-mark:only-child { top: 50%; width: 0.5rem; height: 0.5rem; translate: 0 -50%; border-radius: 50%; }
+.town-climb-mark:only-child > span { left: 1rem; }
 
 /* ---- chat ---- */
 .is-wide .town-chat { margin-top: auto; }
@@ -164,12 +270,14 @@
 .town-lines button { font-weight: 700; }
 .town-lines button:disabled { cursor: default; }
 /* Closed, only the last lines are seen. The others stay in the list, so that opening it is no news to a screen reader. */
+.town-chat:not(.is-open) { display: flex; flex-direction: column; align-items: flex-start; min-height: 0; }
 .town-chat:not(.is-open) .town-lines { margin-bottom: 0.5rem; }
+.town-chat:not(.is-open) > button { flex: none; }
 .town-chat:not(.is-open) .town-lines li { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .is-wide .town-chat:not(.is-open) li:nth-last-child(n + 6), .is-compact .town-chat:not(.is-open) li:nth-last-child(n + 4) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 .town-chat:not(.is-open) .town-lines button { pointer-events: none; }
 .town-chat:not(.is-open) .town-lines li { animation: town-fade 16s linear both; }
-.town-chat:not(.is-open) .town-lines li > span, .town-note, .town-speak {
+.town-chat:not(.is-open) .town-lines li > span, .town-note {
   padding: 0.1rem 0.5rem;
   background: rgb(27 20 48 / 0.84);
   box-decoration-break: clone;
@@ -177,8 +285,10 @@
 }
 @keyframes town-fade { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }
 .town-chat.is-open { --cut: 12px; display: flex; flex-direction: column; min-height: 0; animation: settle 0.16s var(--ease-stone); }
-.town-chat.is-open .town-lines { overflow-y: auto; min-height: 5rem; max-height: 15rem; padding: 0.25rem 1rem; align-content: start; }
-.town-chat.is-hidden { opacity: 0; }
+.town-chat.is-open .town-lines { overflow-y: auto; min-height: 0; flex: 1 1 5rem; max-height: 15rem; padding: 0.5rem 1rem; align-content: start; }
+.town-chat.is-open { height: fit-content; }
+.town-chat.is-open form { flex: none; }
+.town-chat.is-hidden { visibility: hidden; }
 .town-field {
   display: block;
   width: 100%;
@@ -193,11 +303,9 @@
   -webkit-user-select: text;
 }
 .town-field::placeholder { color: var(--color-dusk-300); }
-.town-speak { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 2.5rem; padding: 0 0.9rem 0 0.6rem; color: var(--color-bone-dim); }
-.town-speak:hover { color: var(--color-bone); }
 
 /* ---- doors and townsfolk ---- */
-.town-prompt { --edge: var(--color-ember); --face: rgb(36 27 61); display: flex; align-items: center; gap: 0.75rem; min-height: 3.75rem; padding: 0.4rem 1.15rem 0.4rem 0.9rem; animation: settle 0.18s var(--ease-stone); }
+.town-prompt { --edge: var(--color-ember); --face: var(--stone); display: flex; align-items: center; gap: 0.75rem; min-height: 3.75rem; padding: 0.4rem 1.15rem 0.4rem 0.9rem; animation: settle 0.18s var(--ease-stone); }
 /* A message must not lie on the button of a door the hero stands at. */
 body:has(.town-hud.is-wide .town-prompt) .toasts { bottom: 9.5rem; }
 /* On a phone the thumbs need the foot of the screen for walking. */
@@ -209,30 +317,82 @@ body:has(.town-hud.is-compact) .toasts { top: 8.75rem; bottom: auto; }
 }
 
 /* ---- small screens and thumbs: one column, controls in the lower corners ---- */
-.is-compact .town-west { top: 0.75rem; left: 0.75rem; right: 0.75rem; pointer-events: none; }
-.is-compact .town-title { max-width: calc(100% - 11rem); }
+.is-compact .town-west { right: var(--gutter); }
+.is-compact .town-title { max-width: calc(100% - 10.5rem); }
+.is-compact .town-tool { padding: 0 0.5rem; gap: 0.25rem; }
+.is-compact .town-step.is-lit { min-width: min(100%, 13.5rem); }
+.is-compact .town-step { padding: 0.375rem 0.75rem; }
 .is-compact .town-chat { width: min(100%, 24rem); }
 .is-compact .town-chat:not(.is-open) .town-lines { max-width: 80%; }
 .is-compact .town-chat:not(.is-open) .town-lines li { -webkit-line-clamp: 2; }
 .is-compact .town-chat.is-open .town-lines { max-height: min(15rem, 26dvh); }
-.is-compact .town-east { inset: 0.75rem; align-items: flex-end; }
+.is-compact .town-east { left: var(--gutter); }
 .is-compact .town-panel { max-width: 24rem; }
-.is-compact .town-hands { margin-top: auto; display: grid; gap: 0.75rem; justify-items: end; max-width: 13.5rem; }
-.is-compact .town-hands:has(.town-panel) { width: 100%; max-width: 24rem; }
-.is-compact .town-hands.is-gone { display: none; }
-@media (hover: none) {
-  .town-hud .slab-btn:not(.btn-primary):not([aria-expanded='true']):hover { --face: var(--color-dusk-800); --edge: var(--color-dusk-700); }
-  .town-hud .town-prompt:hover { --edge: var(--color-ember) !important; }
+.is-compact .town-hands { max-width: 13.5rem; }
+.is-compact .town-hands:has(.town-panel) { max-width: 24rem; }
+@media (max-aspect-ratio: 1/1) {
+  .is-compact .town-hands:has(.town-panel) { flex: 1; justify-content: space-between; }
 }
-.town-thumb { display: grid; place-items: center; width: 3.75rem; height: 3.75rem; }
-.is-compact .town-south { position: absolute; inset: auto 0.75rem 0.75rem; display: grid; justify-items: center; }
+.is-compact .town-hands.is-gone { display: none; }
+.town-thumb { --cut: 0.875rem; display: grid; place-items: center; width: clamp(3rem, 14vw, 3.75rem); aspect-ratio: 1; }
+.is-compact .town-south { inset-inline: var(--gutter); max-height: calc(100% - 2.75rem - var(--gap) - 2 * var(--gutter)); grid-template-rows: minmax(0, auto); }
+.is-compact .town-speech { min-height: 0; overflow-y: auto; }
+.town-hands .town-panel > ul { min-height: 0; overflow-y: auto; }
 .town-skip { position: absolute; bottom: 1.25rem; left: 50%; translate: -50% 0; }
-.town-stick { --rest: calc(4rem + 22px); position: absolute; inset: auto 0 0; height: 44%; pointer-events: none; }
+.town-stick { --rest: calc(4rem + var(--gutter)); position: absolute; inset: auto 0 0; height: max(44%, 9rem); pointer-events: none; }
 .town-stick > div { pointer-events: auto; }
+.town-stick > div > div {
+  border-color: #eac68e9c;
+  background: radial-gradient(circle, #17112366 50%, #1b1630ad);
+  box-shadow: inset 0 0 0 5px #2119335c, inset 0 0 0 6px #ffe5be36;
+}
+.town-stick > div > div > div {
+  background: radial-gradient(ellipse at 50% 20%, #f6d9a9, #ad855de0 74%);
+  border: 2px solid #fee4afaf;
+  box-shadow: 0 3px 9px #1e122e80, inset 0 0 0 3px #30203357;
+}
 /* Over the ring of the stick, which is 8 rem high. */
 .town-first { position: fixed; left: 1rem; bottom: calc(env(safe-area-inset-bottom) + var(--rest) + 8.375rem); }
-@media (min-width: 768px) {
-  .town-stick { --rest: 34px; }
+@media (min-width: 48rem) {
+  .town-stick { --rest: var(--gutter); }
+}
+@media (max-width: 24rem) {
+  .town-crest { display: none; }
+  .town-places.is-low .town-row { gap: 0.375rem; padding-inline: 0.375rem; font-size: 1rem; }
+  .is-compact .town-prompt { padding-inline: 0.625rem; gap: 0.5rem; max-width: calc(100vw - 10.5rem); }
+  .is-compact .town-prompt svg { display: none; }
+}
+@media (max-height: 520px) {
+  .town-hud { --gutter: 0.5rem; --gap: 0.375rem; }
+  .town-title h1 { font-size: 1.625rem; }
+  .town-crest { width: 2.25rem; }
+  .town-controls { padding-bottom: 0.375rem; }
+  .town-controls p { padding-block: 0.25rem; }
+  .town-controls dl { row-gap: 0.125rem; }
+  .town-thumb { width: 3rem; }
+  .town-first { display: none; }
+  .town-step small { display: none; }
+  .is-compact .town-west:has(.town-chat.is-open) .town-title { display: none; }
+  .is-compact .town-chat.is-open { width: min(24rem, 100% - 10.5rem); height: 100%; }
+  .is-compact .town-chat.is-open .town-lines { max-height: none; }
+  .town-field { max-height: 3.5rem; }
+  .town-climb { display: none; }
+}
+@media (max-width: 32rem) and (max-height: 520px) {
+  .is-compact .town-chat.is-open { width: 100%; }
+  .is-compact:has(.town-chat.is-open) .town-tools { display: none; }
+}
+@media (max-height: 400px) {
+  .town-stick > div > div { scale: 0.8; }
+  .is-compact .town-step.is-lit { min-width: 0; font-size: 1rem; }
+  .is-compact .town-floor { display: inline; letter-spacing: 0; margin-right: 0.375rem; }
+}
+@media (max-height: 22rem) and (orientation: landscape) {
+  .is-compact .town-next { position: absolute; bottom: 0; left: 9rem; max-width: calc(100% - 16rem); }
+  .is-compact .town-hands:has(.town-panel) > :last-child { display: none; }
+  .is-compact .town-east:has(.town-controls) .town-tools { display: none; }
+  .town-controls p { padding-top: 0.125rem; }
+  .town-controls { padding-bottom: 0.125rem; }
 }
 
 /* ---- arriving: the lamps are lit one after another, up to the gate ---- */

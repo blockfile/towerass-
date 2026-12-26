@@ -58,7 +58,7 @@ export const SUPERIOR_ROWS = [
     five: ['Falls on a wider circle.', (s) => { s.r *= 1.2; }], ten: ['Burns for 8 s.', (s) => { s.to[0].time = 8; }] },
   { id: 'cloudburst', stats: ['int', 'dex'], name: 'Cloudburst', text: 'Rain within {r} m of the aim point for {time} s makes enemies wet and does {power%} damage per second. Then lightning: {ends.power%} damage.', element: 'arcane', kind: 'field', range: 12, r: 4.6, time: 3, every: 0.5, wind: 0.16, dur: 0.45, power: 0.3, poise: 2, mana: 32, cd: 13, to: [{ id: 'wet', time: 4 }], ends: { after: 3, element: 'lightning', kind: 'zone', r: 4.6, power: 3.6, poise: 10, fx: 'lightning' }, clip: 'castBig', fx: 'blizzard',
     five: ['The rain is wider.', (s) => { s.r *= 1.2; s.ends.r *= 1.2; }], ten: ['The lightning strikes a second sooner.', (s) => { s.time = 2; s.ends.after = 2; }] },
-  { id: 'skyAnswers', master: true, stats: ['int', 'dex'], name: 'The sky answers', text: '{hits} bolts strike within {r} m of the aim point for {power%} lightning damage in total.', element: 'lightning', kind: 'zone', range: 13, r: 5, wind: 0.3, delay: 0.5, dur: 0.85, power: 12, hits: 7, every: 0.16, poise: 22, mana: 60, cd: 70, clip: 'castBig', fx: 'cataclysm',
+  { id: 'skyAnswers', master: true, stats: ['int', 'dex'], name: 'The sky answers', text: '{hits} bolts strike within {r} m of the aim point for {power%} lightning damage in total.', element: 'lightning', kind: 'zone', range: 13, r: 5, castTime: true, wind: 0.8, delay: 0.1, dur: 1, power: 12, hits: 7, every: 0.16, poise: 22, mana: 60, cd: 70, clip: 'castBig', fx: 'cataclysm',
     five: ['Wider still.', (s) => { s.r *= 1.2; }], ten: ['Two more bolts.', (s) => { s.hits = 9; s.power *= 1.12; }] },
   // ================================================================ Winterwright (mage, Rime)
   { id: 'iceAndAnvil', kind: 'chain', name: 'Ice and anvil', of: 'icelance', steps: ['splinter', 'iceHammer'] },
@@ -68,7 +68,7 @@ export const SUPERIOR_ROWS = [
     five: ['A larger hammer.', (s) => { s.r *= 1.2; }], ten: ['Leaves enemies wet for 5 s.', (s) => { s.to.push({ id: 'wet', time: 5 }); }] },
   { id: 'mirrorCut', stats: ['int', 'agi'], name: 'Mirror cut', text: 'Glide {range} m through everything for {power%} blade damage, untouchable for {iframes} s. Enemies are wet for {to.0.time} s.', element: 'blade', kind: 'dash', range: 6, w: 2.2, wind: 0.12, dur: 0.42, power: 4.4, iframes: 0.4, poise: 5, mana: 26, cd: 12, to: [{ id: 'wet', time: 6 }], clip: 'attack', fx: 'lance',
     five: ['You gain a shield worth 60% attack.', (s) => { s.aid.push({ who: 'self', shield: { power: 0.6, time: 5 } }); }], ten: ['Ice lance is ready again at once.', again('icelance')] },
-  { id: 'midwinter', master: true, stats: ['int', 'agi'], name: 'Midwinter', text: 'Everything within {r} m takes {power%} ice damage and is frozen for {to.0.time} s. Then the ice comes down: {ends.power%} blunt damage.', element: 'ice', kind: 'nova', r: 9, wind: 0.25, dur: 0.7, power: 3, poise: 8, mana: 60, cd: 70, to: [{ id: 'frozen', time: 2.5 }], ends: { after: 1.8, element: 'blunt', kind: 'nova', r: 9, power: 5.6, poise: 20, fx: 'frost' }, clip: 'castBig', fx: 'frost',
+  { id: 'midwinter', master: true, stats: ['int', 'agi'], name: 'Midwinter', text: 'Everything within {r} m takes {power%} ice damage and is frozen for {to.0.time} s. Then the ice comes down: {ends.power%} blunt damage.', element: 'ice', kind: 'nova', r: 9, castTime: true, wind: 1, dur: 1.2, power: 3, poise: 8, mana: 60, cd: 70, to: [{ id: 'frozen', time: 2.5 }], ends: { after: 1.8, element: 'blunt', kind: 'nova', r: 9, power: 5.6, poise: 20, fx: 'frost' }, clip: 'castBig', fx: 'frost',
     five: ['Allies near you gain a shield worth 60% of your attack.', (s) => { s.aid.push({ who: 'allies', r: 9, shield: { power: 0.6, time: 6 } }); }], ten: ['Leaves enemies wet for 6 s.', (s) => { s.ends.to.push({ id: 'wet', time: 6 }); }] },
   // ================================================================ Wellkeeper (cleric, Mercy)
   { id: 'overflow', kind: 'chain', name: 'Three cups', of: 'mend', steps: ['secondCup', 'lastCup'] },
@@ -116,7 +116,7 @@ export const SUPERIOR_ROWS = [
 export const CLASS_ANSWER = {
   warrior: { skill: 'shieldBash', text: 'Shield bash is free and fills twice as much of the Break bar.', change: (s) => { s.poise *= 2; } },
   assassin: { skill: 'venomBlade', text: 'Venom blade is free and leaves a bleeding wound too.', change: (s) => { s.to.push({ id: 'bleed', time: 4, power: 0.2 }); } },
-  mage: { skill: 'fireball', text: 'Fireball is free and flies at once.', change: (s) => { s.wind = 0.02; } },
+  mage: { skill: 'fireball', text: 'Fireball is free and flies at once.', change: (s) => { s.castTime = false; s.wind = 0.02; s.dur = 0.45; } },
   cleric: { skill: 'mend', text: 'Mend is free and gives a shield worth 4% of maximum HP too.', change: (s) => { s.aid[0].shield = { hpPct: 0.04, time: 4 }; } },
   bard: { skill: 'chord', text: 'The next Struck chord bursts within 2.5 m for more than twice the damage.', change: (s) => { s.power *= 2.2; s.blast = 2.5; s.poise = 4; } },
 };

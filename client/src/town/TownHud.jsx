@@ -27,13 +27,16 @@ function World({ counts, offline, fighting, brief }) {
   const inside = fights(counts.climbing).reduce((sum, [, n]) => sum + n, 0);
   return (
     <div className="town-title">
-      <h1 className="text-3xl sm:text-4xl">{TOWN_NAME}</h1>
-      {offline ? <p className={brief ? 'sr-only' : 'town-note mt-1.5 inline-block text-sm font-bold text-gold'} role="alert">{fighting ? 'You are alone here until your fight is over' : 'Connecting…'}</p> : (
-        <p className={brief ? 'sr-only' : 'mt-1 text-sm leading-snug'}>
-          {counts.online > 1 ? `${counts.online} online` : 'Only you are online'}
-          {inside > 0 && `, ${inside} in the Tower`}
-        </p>
-      )}
+      <span className="town-crest" aria-hidden="true"><Glyph id="town" /></span>
+      <div>
+        <h1>{TOWN_NAME}</h1>
+        {offline ? <p className={brief ? 'sr-only' : 'town-presence is-offline'} role="alert">{fighting ? 'You are alone here until your fight is over' : 'Connecting…'}</p> : (
+          <p className={brief ? 'sr-only' : 'town-presence'}>
+            {Math.max(1, counts.online)} online
+            {inside > 0 && ` · ${inside} in the Tower`}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -41,9 +44,12 @@ function World({ counts, offline, fighting, brief }) {
 /** One lit line for the way up and at most one quiet one under it. Pressing one walks there and goes in. */
 function Next({ ref, lit, quiet, onGo }) {
   const line = (step, picture, more) => (
-    <button type="button" className={cx('town-step slab slab-btn', step === lit && 'is-lit')} title={`Walk to ${inSentence(placeOf(step.place).name)} and go in`} onClick={() => onGo(step)}>
+    <button type="button" className={cx('town-step slab slab-btn', step === lit && 'is-lit')} aria-label={step.destination ? step.words : undefined} title={`Walk to ${inSentence(placeOf(step.place).name)} and go in`} onClick={() => onGo(step)}>
       {picture}
-      <span className="min-w-0">{step.words}{more && <small>{more}</small>}</span>
+      <span className="min-w-0">
+        {step.destination ? <><span className="town-floor">Next · {step.floor}</span>{step.destination}</> : step.words}
+        {more && <small>{more}</small>}
+      </span>
     </button>
   );
   return (
@@ -225,14 +231,26 @@ export default function TownHud({ town }) {
   const busy = compact && (hero || s.map || panel || s.invite);
   const lines = (lit || quiet) && !busy && !(compact && chatting);
   useEffect(() => {
-    // On a small upright screen the lines lie over the middle of the picture, where the gate is.
+    // Reflow from a new viewport, font or wrapped title can move the gate label.
     const box = compact && upright && next.current;
-    town.mark(lit?.place, box ? box.offsetParent.offsetTop + box.offsetTop + box.offsetHeight : 0);
+    if (!box) {
+      town.mark(lit?.place, 0);
+      return undefined;
+    }
+    // An observer can deliver a final resize while the route is being removed.
+    const mark = () => {
+      if (box.offsetParent) town.mark(lit?.place, box.offsetParent.offsetTop + box.offsetTop + box.offsetHeight);
+    };
+    mark();
+    const observer = new ResizeObserver(mark);
+    observer.observe(box);
+    observer.observe(box.previousElementSibling);
+    return () => observer.disconnect();
   }, [town, lit, quiet, lines, compact, upright]);
   const low = compact && upright;
   const map = s.map && !hero && <Places low={low} sales={sales} byKeys={byKeys} onPick={(id) => { shut('map'); town.goTo(id); }} onClose={() => shut('map')} />;
   /** On a small screen these lie where the thumbs' controls are, which make way. */
-  const below = compact && (s.line || (low && map));
+  const below = compact && (s.line || (low && map) || chatting);
   /** And in a low one there is no room for them under a panel. */
   const crowded = below || (compact && flat && (hero || s.map || s.invite || panel === 'people' || panel === 'controls'));
 
@@ -258,10 +276,10 @@ export default function TownHud({ town }) {
         </div>
 
         <div className="town-east">
-          <div className="flex gap-2">
+          <div className="town-tools" role="group" aria-label="Town tools">
             {tool('people', panel === 'people', `Who is here: ${heroes(here)}`, <><Glyph id="party" className="size-5" /><span>{compact ? here : `${here} here`}</span></>)}
-            {tool('map', s.map, 'Map', <><Glyph id="map" className="size-5" />{!compact && <span>Map</span>}</>)}
-            {tool('controls', panel === 'controls', 'Controls', compact ? <span className="font-bold">?</span> : <span>Controls</span>)}
+            {tool('map', s.map, 'Map', <><Glyph id="map" className="size-5" />{!compact && <><span>Map</span><Key>M</Key></>}</>)}
+            {tool('controls', panel === 'controls', 'Controls', <><span className="town-help" aria-hidden="true">?</span>{!compact && <span>Controls</span>}</>)}
           </div>
           {s.invite && <Invitation key={s.invite.code} invite={s.invite} />}
           {compact && s.invite ? null
@@ -272,7 +290,7 @@ export default function TownHud({ town }) {
             : null}
           <div className={cx('town-hands', crowded && 'is-gone')}>
             {panel === 'gestures' && !hero && !s.map && <Gestures touch={touch} byKeys={byKeys} onPick={(id) => { town.emote(id); shut('gestures'); }} onClose={() => shut('gestures')} />}
-            {compact && prompt}
+            {compact && !busy && prompt}
             <div className="flex gap-2">
               {compact && <button type="button" className="slab slab-btn town-thumb" aria-label="Chat" onClick={() => (chatting ? shut('chat') : chat())}><Glyph id="chat" className="size-7" /></button>}
               <button type="button" data-opens="gestures" className={cx('slab slab-btn', compact ? 'town-thumb' : 'town-tool')} aria-expanded={panel === 'gestures'} aria-label="Gestures" onClick={() => (panel === 'gestures' ? shut('gestures') : open('gestures'))}>

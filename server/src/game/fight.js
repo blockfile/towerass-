@@ -14,6 +14,7 @@
  *   shots   { by, side, r, born, until, fx, list: [[id, x, z, vx, vz]] }                            gone { id, x, z, blast? }
  *   ring    { id, by, x, z, r0, speed, width, born, until }  blink { id, x, z, yaw }                phase { id }
  *   cast    { id, s, l, at, hit, x, z, yaw, tx, tz, ready }  dodge { id, at, dx, dz }   parry { id, at }
+ *   castCancel { id, s, at, busy, mana }      evade { id, passive: true } for an automatic evade
  *   evade   { id, perfect, ms }   parried { id, by, perfect, ms, blow? | shot? }   early { id }     broken { id, until }
  *   dmg     { id, by, n, crit?, soaked?, dot?, s?, oath?, e?, up?, low?, c?, a? }
  *           `dot`: the status that did it, also `cursed`   `oath`: taken for an ally   `e`: the element of a skill's blow
@@ -139,6 +140,7 @@ export class Fight {
       if (this.stage === 'way') this.runWay(dt);
       for (const h of this.heroes) if (!h.gone) this.tickHero(h, dt);
       for (const f of this.foes) this.tickFoe(f, dt);
+      this.releaseSpells();
       this.runEffects();
       this.tickBound();
       this.tendFields();
@@ -203,6 +205,7 @@ export class Fight {
       songs: this.songs.map((s) => this.songView(s)),
       me: me && {
         id: me.id, bound: me.bound, stats: me.stats, skills: [me.basic, ...me.slots], keys: [me.basic, ...me.keys], freeCasts: this.freeCasts(me), levels: me.skills, mods: me.mods, ready: me.ready, charges: me.charges, maxCharges: me.maxCharges, chargeAt: me.chargeAt,
+        ...(me.casting && { casting: me.casting.event, busy: r3(me.busyUntil) }),
         potions: me.potions, potionAt: me.potionAt, x: r2(me.x), z: r2(me.z),
       },
     };
@@ -221,6 +224,7 @@ export class Fight {
   forfeit(characterId) {
     const h = this.hero(characterId);
     if (!h || h.gone) return;
+    h.casting = null;
     h.gone = true;
     h.down = true;
     h.hp = 0;

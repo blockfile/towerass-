@@ -73,12 +73,28 @@ The 100 floors use daily layouts that change at midnight UTC. Walk with the move
 
 Certain Mythical and Legendary pieces on floors 50–100 change an existing control when equipped. For example, the floor 50 boss can drop **Wings of the vacant heaven**, which lets you teleport with Space or the Dodge button. Read the item card for its tradeoff. For two powers on the same control, rarity wins, then item level, then enhancement.
 
+## Combat stats and the HUD
+
+Under **Hero → Job & stats**, preview the values before spending any points. A skill shows which stats it uses. Single-stat attacks gain 0.6% per point. Hybrids gain 0.4% per point in each listed stat.
+
+| Stat | Combat benefit |
+| --- | --- |
+| STR | Melee damage, HP and Break damage |
+| INT | Spell damage, mana and attack-based healing or shields |
+| DEX | Physical ranged damage, 0.1% shorter cooldowns per point, 0.2% faster cast preparation per point up to 20% less time, and longer chain windows |
+| AGI | Faster basic attacks, movement and dodge recharge. Each point adds 0.1 percentage point of automatic evasion against non-boss hits, up to 10% |
+| LUK | Critical chance and damage, plus up to 30 ms more time for a manual Perfect Dodge |
+
+Use the **HUD size** button beside the sound control to cycle through Auto, Large and Compact. Your browser remembers the setting. The controls adapt to the space available.
+
+A cast bar shows the time left until a spell releases. Dodge before release to cancel and recover the mana and cooldown. The server must receive the dodge before the spell launches, so allow extra time on a slow connection. A falling spell can still land after release.
+
 ## How a fight works
 
 - A shape on the floor shows where a blow will land. **Red** can only be avoided. **Gold** can also be parried.
 - Wait for the **flash**, then dodge or parry before the blow lands. Pressing before the flash fails.
 - The time after the flash shrinks from 0.65 s on floor 1 to 0.33 s on floor 100.
-- An answer within 0.27 s of the flash is perfect: it restores some HP and raises your damage by 30% for a few seconds.
+- A Perfect Dodge or parry restores some HP and raises your damage by 30% for a few seconds. The base window is 270 ms after a flash or 160 ms from dodging through a shot or ring. Passive evasion grants no Perfect Dodge rewards.
 - Parries fill the gold Break bar. A broken boss is helpless and takes 50% more damage.
 - In a party, a fallen hero can be revived by an ally. Pay is for those who take part: whoever only stands by gets nothing.
 - Skills leave **effects** on enemies: frozen, wet, shocked, burning and more. The signs above an enemy, or under a boss's name, show which and for how many seconds.

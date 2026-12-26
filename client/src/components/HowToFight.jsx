@@ -64,6 +64,8 @@ function Guide({ open, onClose, onStart, onCombos, floorId, label }) {
         <strong>Wait for the flash, then answer.</strong> On floor {floorId} the blow lands {seconds(leadOf(floorId))} after it, and sooner the higher you climb. The faster you answer, the better: a perfect answer makes you hit harder for a while.
       </p>
       <p className="mt-2 text-bone-dim">Pressing before the flash fails, and a parry pressed too early cannot be tried again on that blow. Shots and rings have no flash, so step past them or dodge through them.</p>
+      <p className="mt-2 text-bone-dim">Luck gives you more time for a Perfect Dodge. Agility speeds up attacks and movement. It also gives you a chance to evade ordinary enemy attacks automatically, without earning Perfect Dodge rewards.</p>
+      <p className="mt-3"><strong>Watch the cast bar.</strong> Dodge before it fills to cancel the spell and recover its mana. Once released, a spell can still land while you dodge. Dexterity shortens casts and cooldowns.</p>
       <section className="mt-5 border-t border-dusk-700 pt-4">
         <h3 className="text-2xl">Effects and combos</h3>
         <p className="mt-2">Many skills leave an effect on the enemy: you see its sign and the seconds left above it, and those of a boss under its name. <strong>The right skill on top does much more damage, the same again only half.</strong> A key with a sign on top would do more right now.</p>

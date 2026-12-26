@@ -211,6 +211,7 @@ export const bound = {
       h.safe.push([this.now, this.now + b.safe]);
       h.dodgePaid = false;
       h.lastDodge = this.now;
+      h.dodgeBonus = null; // Drink first uses the base timing even after a manual dodge.
       const blow = this.threats(h, this.now).find((o) => o.flash <= this.now && !o.answered.has(h.id));
       if (blow) {
         blow.answered.add(h.id);

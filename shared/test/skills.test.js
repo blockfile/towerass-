@@ -178,3 +178,8 @@ test('passive skills raise hero stats and never lower one', () => {
   for (const s of all.filter((x) => x.mods)) for (const [k, v] of Object.entries(s.mods)) assert.ok(v > 0, `${s.id} ${k}`);
   assert.ok(all.some((s) => s.mods && Object.keys(s.mods).some((k) => STAT_MODS.includes(k))));
 });
+
+test('cast descriptions show the actual delay from release to impact, even below 100 ms', () => {
+  assert.match(G.skillWords('cataclysm', 1), /0[.]45 s/);
+  assert.match(G.skillWords('starfall', 5), /0[.]05 s/);
+});

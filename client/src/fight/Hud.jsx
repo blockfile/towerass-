@@ -1,9 +1,9 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { BOUND, DODGE, PARRY, STATUSES, leadOf, skillAt, skillWords } from '@ascension/shared';
-import { PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR, statusColor } from '../components/icons.jsx';
+import { BOUND, CLASSES, DODGE, PARRY, STATUSES, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR, statusColor } from '../components/icons.jsx';
 import { Bar, Button, Dialog } from '../components/ui.jsx';
 import { FOE_SIGNS } from './signs.js';
-import { cx } from '../lib/format.js';
+import { cx, number } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { boundArt } from '../art/bound.js';
 import Route from './Route.jsx';
@@ -11,6 +11,7 @@ import { net } from '../net/socket.js';
 import { ARC } from './keys.js';
 import { setSound, soundOn, unlockSound } from './sound.js';
 import { useFight } from './store.js';
+import './hud.css';
 import { AtFeet, OnBoss, Statuses } from './Worn.jsx';
 
 /** The drawings and pictures never change, while the numbers around them do many times a second. */
@@ -79,7 +80,7 @@ function Action({ game, what, left, name, hint, count, short, lit, color, face, 
       {foot}
     </>
   );
-  const cls = cx('skill', lit && 'is-strong', short && 'is-short', count === 0 && 'is-gone');
+  const cls = cx('skill', bindKey && 'key-' + bindKey, lit && 'is-strong', short && 'is-short', count === 0 && 'is-gone');
   const glow = lit && { '--lit': statusColor(lit) };
   if (!place) return <div ref={ref} className={cls} style={glow || undefined} title={name}>{inner}</div>;
   // Around the thumb: [centre from the right edge, centre from the bottom edge, size].
@@ -196,14 +197,21 @@ function Pips({ me }) {
 
 function Boss({ game, boss, compact }) {
   return (
-    <div className="boss-plate mx-auto w-[min(92vw,620px)] text-center">
-      <h2 className="text-3xl leading-none sm:text-4xl [text-shadow:0_2px_0_#1b1430,0_0_14px_#1b1430]">{boss.name}</h2>
-      <Bar className="mt-1.5 h-4" value={boss.hp} max={boss.maxHp} label={boss.name} />
-      <div className="mt-1 h-2 bg-dusk-950/80 p-px" role="meter" aria-label="Break" aria-valuemin={0} aria-valuemax={100} aria-valuenow={boss.broken ? 100 : boss.brk}>
-        <i className={cx('block h-full origin-left bg-gold', boss.broken && 'animate-pulse')} style={{ transform: `scaleX(${boss.broken ? 1 : boss.brk / 100})` }} />
+    <div className="boss-plate">
+      <div className="boss-title">
+        <h2 className="truncate">{boss.name}</h2>
+        <strong>{Math.ceil(boss.hp / boss.maxHp * 100)}%</strong>
+      </div>
+      <Bar className="boss-health" value={boss.hp} max={boss.maxHp} label={boss.name} showValue />
+      <div className="boss-poise">
+        <span>Break</span>
+        <div className="grow" role="meter" aria-label="Break" aria-valuemin={0} aria-valuemax={100} aria-valuenow={boss.broken ? 100 : boss.brk}>
+          <i className={cx('block h-full origin-left bg-gold', boss.broken && 'animate-pulse')} style={{ transform: 'scaleX(' + (boss.broken ? 1 : boss.brk / 100) + ')' }} />
+        </div>
+        <span>{boss.broken ? 100 : boss.brk}%</span>
       </div>
       {(boss.broken || boss.searches || boss.statuses.length > 0) && (
-        <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        <div className="boss-effects flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           {boss.broken && <strong className={cx('text-gold [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Broken' : 'Broken: 50% more damage'}</strong>}
           {boss.searches && <strong className={cx('text-[#c9b8ff] [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Searching' : 'Searching for you'}</strong>}
           <OnBoss game={game} statuses={boss.statuses.slice(0, compact ? 5 - (boss.broken || boss.searches) : 8)} className={compact && 'is-small'} />
@@ -277,11 +285,85 @@ export function Stick({ game, area = 'inset-y-0 left-0 w-1/2', left = 14, rest =
   );
 }
 
-function Me({ me, className }) {
+const HUD_SIZES = ['Auto', 'Large', 'Compact'];
+const SIZE_KEY = 'ascension.hudSize';
+function readSize() {
+  try {
+    const value = localStorage.getItem(SIZE_KEY);
+    if (HUD_SIZES.includes(value)) return value;
+  } catch { /* Continue with automatic sizing when storage is disabled. */ }
+  return HUD_SIZES[0];
+}
+
+function Me({ me }) {
   return (
-    <div className={className}>
-      <Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label="Your HP" className="h-6" />
-      <Bar value={me.mana} max={me.maxMana} tone="mana" label="Your mana" className="mt-1.5 h-2.5" />
+    <div className="hud-hero">
+      <div className="hero-rank"><small>LV</small><strong>{me.level}</strong></div>
+      <div className="min-w-0 grow">
+        <div className="hero-name"><strong className="truncate">{me.name}</strong><span>{CLASSES[me.classId].name}</span></div>
+        <div className="hud-vital"><b>HP</b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label="Your HP" className="grow" /></div>
+        <div className="hud-vital"><b>MP</b><Bar value={me.mana} max={me.maxMana} showValue tone="mana" label="Your mana" className="grow" /></div>
+      </div>
+      {me.shield > 0 && <span className="hero-shield">+{number(me.shield)} shield</span>}
+    </div>
+  );
+}
+
+function HudTools({ floor, size, onSize, sound, onSound, onLeave, ping }) {
+  return (
+    <div className="hud-tools">
+      <div className="hud-tool-row">
+        <button type="button" onClick={onSize} aria-label={'HUD size: ' + size} title={'HUD size: ' + size + ' · Click to change'}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M8 9h8v6H8z" /></svg>
+          <span>{size}</span>
+        </button>
+        <button type="button" aria-pressed={sound} onClick={onSound} aria-label={sound ? 'Sound on' : 'Sound off'} title={sound ? 'Mute sound' : 'Enable sound'}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path d={sound ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'M16 9l6 6m0-6-6 6'} /></svg>
+        </button>
+        <button type="button" aria-label="Leave" title="Leave" onClick={onLeave}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H4v16h8M9 12h12m-5-5 5 5-5 5" /></svg><span>Leave</span>
+        </button>
+      </div>
+      <div className="hud-floor">{ping > 90 && <span>{ping} ms</span>}<Glyph id="tower" className="size-4" /> Floor {floor}</div>
+    </div>
+  );
+}
+
+/** Uses the same room clock and release time as the cast animation. */
+function CastBar({ game, touch }) {
+  const bar = useRef(null);
+  const label = useRef(null);
+  const remaining = useRef(null);
+  const fill = useRef(null);
+  useEffect(() => {
+    const tick = (now) => {
+      const cast = game.me?.u.casting;
+      const el = bar.current;
+      if (!el) return;
+      el.hidden = !cast || game.over || now >= cast.hit;
+      if (el.hidden) return;
+      const left = cast.hit - now;
+      const progress = Math.max(0, 1 - left / (cast.hit - cast.at));
+      const name = skillAt(cast.s).name;
+      if (label.current.textContent !== name) {
+        label.current.textContent = name;
+        el.setAttribute('aria-label', 'Casting ' + name);
+      }
+      remaining.current.textContent = left.toFixed(2) + ' s';
+      el.setAttribute('aria-valuenow', Math.round(progress * 100));
+      fill.current.style.transform = 'scaleX(' + progress + ')';
+    };
+    game.watchers.add(tick);
+    return () => game.watchers.delete(tick);
+  }, [game]);
+  return (
+    <div ref={bar} hidden role="progressbar" aria-label="Casting" aria-valuemin="0" aria-valuemax="100"
+      className={cx('spell-cast', touch && 'is-touch')}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate font-bold" ref={label} />
+        <span className="shrink-0 tabular-nums text-gold" ref={remaining} />
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/60"><div ref={fill} className="h-full origin-left" /></div>
     </div>
   );
 }
@@ -289,6 +371,12 @@ function Me({ me, className }) {
 export default function Hud({ game, leave }) {
   const s = useFight();
   const touch = useMedia('(hover: none) and (pointer: coarse)');
+  const [size, setSize] = useState(readSize);
+  const changeSize = () => {
+    const next = HUD_SIZES[(HUD_SIZES.indexOf(size) + 1) % HUD_SIZES.length];
+    setSize(next);
+    try { localStorage.setItem(SIZE_KEY, next); } catch { /* Session only. */ }
+  };
   const [asking, setAsking] = useState(false);
   const [sound, toggle] = useState(soundOn);
   const [ping, setPing] = useState(null);
@@ -312,33 +400,31 @@ export default function Hud({ game, leave }) {
   /** Nothing can be done: no key may look ready. */
   const idle = me.down || s.offline || me.statuses.some((x) => x.id === 'stun');
   return (
-    <div className="pointer-events-none absolute inset-0">
+    <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', s.boss && 'has-boss')} data-size={size}>
       <div className={cx('edge is-focus', me.focus && 'is-on')} />
       <div className={cx('edge is-unseen', me.statuses.some((x) => x.id === 'veil') && 'is-on')} />
       <AtFeet game={game} me={me} />
-      <div className="absolute inset-x-0 top-3 px-3 sm:top-5">{s.boss && <Boss game={game} boss={s.boss} compact={touch} />}</div>
+      {touch && <CastBar game={game} touch />}
+      {s.boss && <Boss game={game} boss={s.boss} compact={touch} />}
 
-      <div className={cx('absolute left-3 grid justify-items-start sm:top-5 sm:left-5', touch ? 'gap-2' : 'gap-3', s.boss ? 'top-32' : 'top-3')}>
-        {touch && <Me me={me} className="w-40 sm:w-52" />}
-        {touch && <Statuses game={game} me={me} className="is-small max-w-[62vw] sm:max-w-64" />}
+      <div className="hud-party">
+        <Me me={me} />
+        <Statuses game={game} me={me} className="is-small max-w-full" />
         {s.allies.length > 0 && <Allies allies={s.allies} compact={touch} />}
         <Songs songs={s.songs} compact={touch} className="grid gap-1.5" />
       </div>
       <Signs />
       <Route game={game} />
       {game.me && (!game.path || game.stage === 'wave') && (
-        <div className={cx('absolute max-w-[42vw] text-xs font-bold text-gold [text-shadow:0_1px_3px_black]', s.boss ? 'right-3 top-44 text-right' : touch ? 'left-3 top-36' : 'top-3 left-1/2 -translate-x-1/2 text-center')}>
+        <div className="hud-bound">
           {Object.entries(game.me.bound).map(([key, b]) => <div key={key}>{key === 'space' && !touch ? 'Space' : ({ space: 'Dodge', parry: 'Parry', blow: 'Attack', draught: 'Potion', help: 'Revive' })[key]} · {BOUND[b.id].name}</div>)}
         </div>
       )}
 
       {touch && <div className="pad pointer-events-auto absolute inset-0 z-0"><Stick game={game} /></div>}
 
-      <div className={cx('pointer-events-auto absolute right-3 z-10 flex items-center gap-2 sm:top-5 sm:right-5', s.boss ? 'top-32' : 'top-3')}>
-        {ping > 90 && <span className="text-sm font-bold text-gold [text-shadow:0_1px_3px_#1b1430]">{ping} ms delay</span>}
-        <Button size="sm" className="!px-3" aria-pressed={sound} onClick={() => { unlockSound(); setSound(!sound); toggle(!sound); }}>{sound ? 'Sound on' : 'Sound off'}</Button>
-        <Button size="sm" className="!px-3" onClick={() => setAsking(true)}>Leave</Button>
-      </div>
+      <HudTools floor={s.floorId} size={size} onSize={changeSize} sound={sound} ping={ping}
+        onSound={() => { unlockSound(); setSound(!sound); toggle(!sound); }} onLeave={() => setAsking(true)} />
 
       {s.reviving && !me.down && (
         <div className="fight-call text-xl font-bold [text-shadow:0_1px_4px_#1b1430]">
@@ -360,18 +446,13 @@ export default function Hud({ game, leave }) {
           {a.attack}
         </div>
       ) : (
-        <div className={cx('absolute inset-x-0 bottom-6 flex flex-col items-center gap-3', idle && 'is-idle')}>
-          <Statuses game={game} me={me} className="max-w-[min(94vw,720px)] justify-center" />
-          <Pips me={me} />
-          <Me me={me} className="w-[min(88vw,460px)]" />
-          <div className="mt-1 flex items-center gap-2.5 [&>.skill]:pointer-events-auto">
-            {a.potions}
-            <span className="w-3" />
-            {a.attack}
-            {a.skills}
-            <span className="w-3" />
-            {a.parry}
-            {a.dodge}
+        <div className={cx('hud-dock', idle && 'is-idle')}>
+          <CastBar game={game} />
+          <div className="hud-keys">
+            <div className="hud-pot">{a.potions}</div>
+            <div className="hud-attack">{a.attack}</div>
+            <div className="hud-spells">{a.skills}</div>
+            <div className="hud-defense">{a.parry}{a.dodge}<Pips me={me} /></div>
           </div>
         </div>
       )}

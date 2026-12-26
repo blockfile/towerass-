@@ -7,7 +7,7 @@
  *          zone (once at the aim point, after `delay`) | field (stays at the aim point for `time`, works every `every`)
  *          song (follows the hero for `time` or until the next song; works on everyone within `r`)
  *          aid (nothing but its `aid`) | passive (`mods` per level, always active, takes no slot)
- *   wind   delay from press to effect;  dur: how long the hero is busy. Haste shortens both.
+ *   wind   seconds from press to release. dur includes recovery. castTime marks spells that can be cancelled by dodging.
  *   power  damage as a multiple of attack, split over `hits` that are `every` apart. For a field: per second.
  *   poise  how much it fills an enemy's Break bar. For a field: per second.
  *   element what kind of damage it does, which decides what it is strong and weak against: see effects.js
@@ -27,6 +27,7 @@
  * numbers by `per`. At level 5 and 10 `five` and `ten` add something new: [what the player reads, change].
  * `clip` and `fx` are read only by the client.
  */
+import { haste } from './combat.js';
 import { reactionsOf, reacts } from './effects.js';
 import { SUPERIOR_ROWS } from './superior.js';
 import { WAY_ROWS, LOANS, LOAN_PRICE, lent } from './weave.js';
@@ -155,17 +156,17 @@ const list = [
   { id: 'arcaneBolt', name: 'Arcane bolt', text: 'A bolt for {power%} arcane damage, {range} m far. Recovers {gain} mana on hit.', element: 'arcane', kind: 'shot', n: 1, spread: 0, speed: 21, range: 13, size: 0.3, wind: 0.12, dur: 0.44, power: 0.96, poise: 1, gain: 4, clip: 'cast', fx: 'arcane',
     five: ['Recovers 6 mana on hit.', (s) => { s.gain = 6; }], ten: ['Goes through everything in its way.', (s) => { s.pierce = true; }] },
   // Ruin
-  { id: 'fireball', name: 'Fireball', text: 'Explodes for {power%} fire damage within {blast} m and burns for {to.0.power%} per second over {to.0.time} s.', element: 'fire', kind: 'shot', n: 1, spread: 0, speed: 16, range: 14, size: 0.42, blast: 2.5, wind: 0.18, dur: 0.45, power: 2, poise: 5, mana: 20, cd: 5.2, to: [{ id: 'burn', time: 4, power: 0.36 }], clip: 'cast', fx: 'fire',
+  { id: 'fireball', name: 'Fireball', text: 'Explodes for {power%} fire damage within {blast} m and burns for {to.0.power%} per second over {to.0.time} s.', element: 'fire', kind: 'shot', n: 1, spread: 0, speed: 16, range: 14, size: 0.42, blast: 2.5, castTime: true, wind: 0.4, dur: 0.55, power: 2, poise: 5, mana: 20, cd: 5.2, to: [{ id: 'burn', time: 4, power: 0.36 }], clip: 'cast', fx: 'fire',
     five: ['A larger explosion still.', (s) => { s.blast *= 1.18; }], ten: ['Two smaller fireballs fly beside it.', (s) => { s.n = 3; s.spread = 0.5; s.sides = 0.2; }] },
   { id: 'arcLightning', name: 'Arc lightning', text: 'A bolt through everything in a line {w} m wide for {power%} lightning damage. Shocks enemies for {to.1.time} s and stuns lesser ones for {to.0.time} s.', element: 'lightning', kind: 'line', range: 12, w: 1.3, wind: 0.14, dur: 0.42, power: 2.3, poise: 5, mana: 18, cd: 6.5, to: [{ id: 'stun', time: 0.8, lesser: true }, { id: 'shocked', time: 5 }], clip: 'cast', fx: 'lightning',
     five: ['A wider path still.', (s) => { s.w *= 1.36; }], ten: ['Strikes twice.', (s) => { s.hits = 2; s.every = 0.18; s.power *= 1.35; }] },
   { id: 'kindling', name: 'Kindling', text: '{mods.atkPct%} more attack, and burning does {mods.dot%} more damage.', kind: 'passive', mods: { atkPct: 0.02, dot: 0.05 } },
   { id: 'cinderfield', name: 'Cinderfield', text: 'The ground {r} m around the aim point burns for {time} s: {power%} fire damage per second to everything on it.', element: 'fire', kind: 'field', range: 12, r: 3, time: 6, every: 0.5, wind: 0.2, dur: 0.5, power: 0.85, poise: 2, mana: 32, cd: 13, to: [{ id: 'burn', time: 2, power: 0.2 }], clip: 'cast', fx: 'cinder',
     five: ['A larger fire still.', (s) => { s.r *= 1.12; }], ten: ['Burns for 9 s.', (s) => { s.time = 9; }] },
-  { id: 'starfall', name: 'Starfall', text: 'Call stars down within {r} m of the aim point for {power%} arcane damage after {delay} s.', element: 'arcane', kind: 'zone', range: 12, r: 3.8, wind: 0.2, delay: 0.7, dur: 0.6, power: 5.4, poise: 10, mana: 48, cd: 13, clip: 'castBig', fx: 'starfall',
-    five: ['The stars fall sooner, and their weight roots enemies for 2 s.', (s) => { s.delay = 0.45; s.to.push({ id: 'rooted', time: 2 }); }], ten: ['A second, smaller wave follows.', (s) => { s.hits = 2; s.every = 0.45; s.power *= 1.3; }] },
+  { id: 'starfall', name: 'Starfall', text: 'Call stars down within {r} m of the aim point for {power%} arcane damage {delay} s after release.', element: 'arcane', kind: 'zone', range: 12, r: 3.8, castTime: true, wind: 0.8, delay: 0.1, dur: 1, power: 5.4, poise: 10, mana: 48, cd: 13, clip: 'castBig', fx: 'starfall',
+    five: ['The stars fall sooner, and their weight roots enemies for 2 s.', (s) => { s.delay = 0.05; s.to.push({ id: 'rooted', time: 2 }); }], ten: ['A second, smaller wave follows.', (s) => { s.hits = 2; s.every = 0.45; s.power *= 1.3; }] },
   { id: 'surge', name: 'Arcane surge', text: 'A perfect dodge or parry restores {mods.perfectMana%} of your mana, and Focus gives {mods.focusBonus%} more damage.', kind: 'passive', mods: { perfectMana: 0.03, focusBonus: 0.04 } },
-  { id: 'cataclysm', name: 'Cataclysm', text: 'After {delay} s the sky comes down within {r} m of the aim point for {power%} fire damage.', element: 'fire', kind: 'zone', range: 13, r: 5.4, wind: 0.35, delay: 1.3, dur: 0.85, power: 9.4, poise: 20, mana: 80, cd: 32, to: [{ id: 'burn', time: 6, power: 0.4 }], clip: 'castBig', fx: 'cataclysm',
+  { id: 'cataclysm', name: 'Cataclysm', text: '{delay} s after release, the sky comes down within {r} m of the aim point for {power%} fire damage.', element: 'fire', kind: 'zone', range: 13, r: 5.4, castTime: true, wind: 1.2, delay: 0.45, dur: 1.4, power: 9.4, poise: 20, mana: 80, cd: 32, to: [{ id: 'burn', time: 6, power: 0.4 }], clip: 'castBig', fx: 'cataclysm',
     five: ['Wider still.', (s) => { s.r *= 1.05; }], ten: ['Leaves the ground burning for 5 s.', (s) => { s.leaves = 'cinderfield'; s.leavesTime = 5; }] },
   // Rime
   { id: 'frostNova', name: 'Frost nova', text: 'Deal {power%} ice damage within {r} m, freeze enemies for {to.1.time} s and slow them by {to.0.value%} for {to.0.time} s.', element: 'ice', kind: 'nova', r: 5, wind: 0.18, dur: 0.5, power: 1.6, poise: 8, mana: 24, cd: 10, to: [{ id: 'slow', time: 4, value: 0.22, up: 0.008 }, { id: 'frozen', time: 2, more: 0.06 }], clip: 'castBig', fx: 'frost',
@@ -178,7 +179,7 @@ const list = [
   { id: 'spellweave', name: 'Spellweave', text: 'For {aid.0.grant.0.time} s the skills of everyone within {aid.0.r} m are ready again {aid.0.grant.0.value%} sooner.', kind: 'aid', wind: 0.15, dur: 0.45, mana: 28, cd: 26, aid: [{ who: 'allies', r: 14, grant: [{ id: 'tempo', time: 10, value: 0.14, up: 0.004 }] }], clip: 'castBig', fx: 'weave',
     five: ['Mana comes back 60% faster too.', (s) => { s.aid[0].grant.push({ id: 'flow', time: 10, value: 0.6 }); }], ten: ['Lasts 14 s.', (s) => { for (const g of s.aid[0].grant) g.time = 14; }] },
   { id: 'coldSnap', name: 'Cold snap', text: '{mods.vsSlow%} more damage to slowed, frozen or stunned enemies.', kind: 'passive', mods: { vsSlow: 0.04 } },
-  { id: 'blizzard', name: 'Blizzard', text: 'A snowstorm rages within {r} m of the aim point for {time} s: {power%} ice damage per second, and enemies in it are wet and {to.0.value%} slower.', element: 'ice', kind: 'field', range: 13, r: 5, time: 7, every: 0.5, wind: 0.3, dur: 0.8, power: 1.35, poise: 3, mana: 68, cd: 30, to: [{ id: 'slow', time: 1.5, value: 0.3 }, { id: 'wet', time: 3 }], clip: 'castBig', fx: 'blizzard',
+  { id: 'blizzard', name: 'Blizzard', text: 'A snowstorm rages within {r} m of the aim point for {time} s: {power%} ice damage per second, and enemies in it are wet and {to.0.value%} slower.', element: 'ice', kind: 'field', range: 13, r: 5, time: 7, every: 0.5, castTime: true, wind: 1, dur: 1.2, power: 1.35, poise: 3, mana: 68, cd: 30, to: [{ id: 'slow', time: 1.5, value: 0.3 }, { id: 'wet', time: 3 }], clip: 'castBig', fx: 'blizzard',
     five: ['A wider storm still.', (s) => { s.r *= 1.06; }], ten: ['Allies inside take 15% less damage.', (s) => { s.aid.push({ who: 'allies', grant: [{ id: 'guard', time: 1.2, value: 0.15 }] }); }] },
 
   // ================================================================ Cleric
@@ -195,7 +196,7 @@ const list = [
   { id: 'sanctuary', name: 'Sanctuary', text: 'Give every ally within {aid.0.r} m a shield worth {aid.0.shield.power%} attack for {aid.0.shield.time} s, and heal them for {aid.0.grant.0.total%} attack in that time. Half the shield for yourself. Nobody casts a spell so near to it: enemies within {r} m are silenced for {to.0.time} s.', kind: 'aid', r: 4.5, wind: 0.15, dur: 0.45, mana: 30, cd: 22, to: [{ id: 'silenced', time: 3 }], aid: [{ who: 'allies', r: 9, shield: { power: 0.22, time: 6, self: 0.5 }, grant: [{ id: 'regen', time: 6, power: 0.02 }] }], clip: 'guard', fx: 'ward',
     five: ['Lasts 8 s.', (s) => { s.aid[0].shield.time = 8; s.aid[0].grant[0].time = 8; }], ten: ['Fills a fifth of everyone’s mana.', (s) => { s.aid[0].mana = 0.2; }] },
   { id: 'overflowing', name: 'Overflowing cup', text: '{mods.overheal%} of the healing beyond full HP becomes a shield.', kind: 'passive', mods: { overheal: 0.06 } },
-  { id: 'callBack', name: 'Call back', text: 'Revive a fallen ally from afar with {aid.0.raise.hp%} HP, and heal every ally for {aid.1.heal.power%} attack.', kind: 'aid', wind: 0.6, dur: 1, mana: 50, cd: 75, per: { cd: -2 }, aid: [{ who: 'allies', r: 24, raise: { hp: 0.4, n: 1, up: 0.01 } }, { who: 'allies', r: 24, heal: { power: 0.2, self: 0.5 } }], clip: 'castBig', fx: 'callback',
+  { id: 'callBack', name: 'Call back', text: 'Revive a fallen ally from afar with {aid.0.raise.hp%} HP, and heal every ally for {aid.1.heal.power%} attack.', kind: 'aid', castTime: true, wind: 0.6, dur: 1, mana: 50, cd: 75, per: { cd: -2 }, aid: [{ who: 'allies', r: 24, raise: { hp: 0.4, n: 1, up: 0.01 } }, { who: 'allies', r: 24, heal: { power: 0.2, self: 0.5 } }], clip: 'castBig', fx: 'callback',
     five: ['Those revived cannot be hurt for 4 s.', (s) => { s.aid[0].raise.mercy = 4; }], ten: ['Revives everyone who has fallen.', (s) => { s.aid[0].raise.n = 5; }] },
   // Dawn
   { id: 'radiance', name: 'Radiance', text: 'Light bursts from you: {power%} damage within {r} m, and enemies are blinded for {to.0.time} s. Heals allies within {aid.0.r} m for {aid.0.heal.power%} attack, half as much on yourself.', element: 'light', kind: 'nova', r: 5, wind: 0.2, dur: 0.55, power: 1.8, poise: 5, mana: 24, cd: 8, to: [{ id: 'blinded', time: 2 }], aid: [{ who: 'allies', r: 6, heal: { power: 0.07, self: 0.5 } }], clip: 'castBig', fx: 'radiance',
@@ -205,10 +206,10 @@ const list = [
   { id: 'devotion', name: 'Devotion', text: '{mods.hpPct%} more HP, defense and attack.', kind: 'passive', mods: { hpPct: 0.02, defPct: 0.02, atkPct: 0.02 } },
   { id: 'aegis', name: 'Aegis', text: 'The next blow against the ally you point at does no damage. Waits for {aid.0.grant.0.time} s.', kind: 'aid', wind: 0.1, dur: 0.35, mana: 20, cd: 28, per: { cd: -0.2 }, aid: [{ who: 'ally', r: 16, grant: [{ id: 'aegis', time: 4, value: 1 }] }], clip: 'guard', fx: 'aegis',
     five: ['Stops two blows.', (s) => { s.aid[0].grant[0].value = 2; }], ten: ['Protects every ally within 5.5 m of you as well.', (s) => { s.aid.push({ ...structuredClone(s.aid[0]), who: 'allies', r: 5.5 }); }] },
-  { id: 'judgement', name: 'Judgement', text: 'A blade of light strikes within {r} m of the aim point for {power%} damage after {delay} s. Enemies deal {to.0.value%} less damage and are cursed for {to.0.time} s.', element: 'light', kind: 'zone', range: 11, r: 2.8, wind: 0.2, delay: 0.5, dur: 0.6, power: 3.6, poise: 11, mana: 32, cd: 12, to: [{ id: 'weaken', time: 6, value: 0.1, up: 0.003 }, { id: 'cursed', time: 6, value: 0.3 }], clip: 'castBig', fx: 'judgement',
+  { id: 'judgement', name: 'Judgement', text: 'A blade of light strikes within {r} m of the aim point for {power%} damage {delay} s after release. Enemies deal {to.0.value%} less damage and are cursed for {to.0.time} s.', element: 'light', kind: 'zone', range: 11, r: 2.8, castTime: true, wind: 0.4, delay: 0.3, dur: 0.65, power: 3.6, poise: 11, mana: 32, cd: 12, to: [{ id: 'weaken', time: 6, value: 0.1, up: 0.003 }, { id: 'cursed', time: 6, value: 0.3 }], clip: 'castBig', fx: 'judgement',
     five: ['Strikes a wider area still.', (s) => { s.r *= 1.13; }], ten: ['Marks enemies: the next skill does 50% more damage.', (s) => { s.to.push({ id: 'mark', time: 8, value: 0.5 }); }] },
   { id: 'lastingLight', name: 'Lasting light', text: 'Everything good you give to others lasts {mods.buffTime%} longer.', kind: 'passive', mods: { buffTime: 0.06 } },
-  { id: 'daybreak', name: 'Daybreak', text: 'Dawn breaks within {r} m of the aim point for {power%} damage with its light, heals allies in it for {aid.0.heal.power%} attack and leaves enemies marked: the next skill does {to.0.value%} more damage.', element: 'light', kind: 'zone', range: 13, r: 4.6, wind: 0.3, delay: 0.6, dur: 0.8, power: 5.8, poise: 16, mana: 60, cd: 30, to: [{ id: 'mark', time: 10, value: 0.6 }], aid: [{ who: 'allies', heal: { power: 0.2, self: 0.5 } }], clip: 'castBig', fx: 'daybreak',
+  { id: 'daybreak', name: 'Daybreak', text: 'Dawn breaks within {r} m of the aim point for {power%} damage with its light, heals allies in it for {aid.0.heal.power%} attack and leaves enemies marked: the next skill does {to.0.value%} more damage.', element: 'light', kind: 'zone', range: 13, r: 4.6, castTime: true, wind: 0.6, delay: 0.3, dur: 0.85, power: 5.8, poise: 16, mana: 60, cd: 30, to: [{ id: 'mark', time: 10, value: 0.6 }], aid: [{ who: 'allies', heal: { power: 0.2, self: 0.5 } }], clip: 'castBig', fx: 'daybreak',
     five: ['Allies in it deal 12% more damage for 8 s.', (s) => { s.aid[0].grant = [{ id: 'might', time: 8, value: 0.12 }]; }], ten: ['The light stays for 5 s and keeps healing.', (s) => { s.lingers = { time: 5, heal: 0.05 }; }] },
 
   // ================================================================ Bard
@@ -241,6 +242,16 @@ const list = [
   { id: 'requiem', name: 'Requiem', text: '{hits} waves within {r} m for {power%} sound damage in total. Enemies take {to.0.value%} more damage for {to.0.time} s.', element: 'sound', kind: 'nova', r: 8, wind: 0.3, dur: 0.9, power: 7, hits: 5, every: 0.4, poise: 18, mana: 58, cd: 28, to: [{ id: 'sunder', time: 6, value: 0.1, up: 0.003 }], clip: 'strumBig', fx: 'requiem',
     five: ['Reaches far wider, and curses enemies for 8 s.', (s) => { s.r *= 1.2; s.to.push({ id: 'cursed', time: 8, value: 0.4 }); }], ten: ['Every wave heals allies who hear it for 6% attack.', (s) => { s.aid.push({ who: 'allies', r: s.r, everyHit: true, heal: { power: 0.06 } }); }] },
 ];
+
+/** DEX shortens spell preparation only. The projectile or falling strike still travels at its usual speed. */
+export const castReduction = (attrs) => Math.min(0.2, 0.002 * (attrs?.dex ?? 0));
+
+export function spellTiming(skill, stats, swift = 0) {
+  const pace = haste(stats, swift);
+  if (!skill.castTime) return { wind: skill.wind / pace, dur: skill.dur / pace };
+  const wind = skill.wind * (1 - castReduction(stats.attrs)) / (1 + swift);
+  return { wind, dur: wind + (skill.dur - skill.wind) / pace };
+}
 
 const BASE = { mana: 0, cd: 0, gain: 0, poise: 0, hits: 1, every: 0, to: [], aid: [] };
 /** Every skill at level 1. In a fight, use skillAt(id, level). */
@@ -333,7 +344,7 @@ const valueOf = (s, path, pct) => {
   if (typeof v !== 'number') throw new Error(`${s.id}: no number at ${path}`);
   const n = pct ? v * 100 : v;
   // Lengths are kept in steps of 5 cm: the text says what the table says.
-  const fine = LENGTHS.includes(path.split('.').at(-1)) ? 100 : n < 10 ? 10 : 1;
+  const fine = path === 'delay' || LENGTHS.includes(path.split('.').at(-1)) ? 100 : n < 10 ? 10 : 1;
   return `${Math.round(n * fine) / fine}${pct ? '%' : ''}`;
 };
 /**

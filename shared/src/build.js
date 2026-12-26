@@ -8,7 +8,7 @@ import { modsOfItem } from './items.js';
 import { SKILLS, skillAt } from './skills.js';
 import { SUPERIOR } from './superior.js';
 import { WAYS, WAY_LEVEL, LOANS, LOAN_LEVELS, LOAN_PRICE, lent } from './weave.js';
-import { JOB_MAX, BASIC_STATS, PATH_STATS, statFactor, HELP_SHARE } from './jobs.js';
+import { JOB_MAX, BASIC_STATS, statFactor, HELP_SHARE } from './jobs.js';
 
 export const SKILL_SLOTS = 6;
 /** The guardian of each region teaches two more points, once. */
@@ -17,6 +17,7 @@ export const GUARDIAN_FLOORS = [5, 10, 20, 30, 40, 50, 75, 100];
 /** Skill level each step of a path asks of the active skill before it. */
 const NEEDS = [0, 1, 1, 1, 1, 1, 1];
 const place = Object.create(null);
+const chainRoot = Object.create(null);
 for (const c of Object.values(CLASSES)) {
   place[c.basic] = { classId: c.id, path: null, step: -1, opens: 1, needs: null };
   for (const p of c.paths) p.skills.forEach((id, i) => {
@@ -27,19 +28,23 @@ for (const c of Object.values(CLASSES)) {
 for (const [job, j] of Object.entries(SUPERIOR)) {
   const row = (id, opens, needs = null) => { place[id] = { classId: j.classId, path: j.path, job, step: 9, opens, needs }; };
   row(j.craft, 31); row(j.chain, 35, { id: SKILLS[j.chain].of, level: 5 }); row(j.master, 45, { id: j.craft, level: 5 });
+  for (const step of SKILLS[j.chain].steps) chainRoot[step] = SKILLS[j.chain].of;
   for (const [w, root] of WAYS[job]) row(w, WAY_LEVEL, { id: root, level: 5 });
 }
 for (const id of Object.keys(LOANS)) place[lent(id)] = { classId: 'any', path: place[id].path, lent: true, opens: 20, needs: null };
-/** The stats a skill grows with. */
-export function statsOf(id) {
-  const s = SKILLS[id];
-  if (s.lent) return statsOf(s.lent);
+const sourceClass = (id) => place[SKILLS[id].lent ?? chainRoot[id] ?? id].classId;
+/** A perfect answer can change an attack's element and delivery. Loans keep the original class. */
+export function statsOf(id, s = SKILLS[id]) {
   if (s.stats) return s.stats;
-  const chain = s.step && Object.values(SUPERIOR).find((j) => SKILLS[j.chain].steps.includes(id));
-  const at = place[chain ? SKILLS[chain.chain].of : id];
-  if (!at) return [];
-  return at.path ? [PATH_STATS[at.path][0]] : BASIC_STATS[at.classId];
+  const classId = sourceClass(id);
+  // A mage's ice blade and hammer are spells. Poison darts and clouds use the assassin's ranged training.
+  if (classId === 'mage') return ['int'];
+  if (s.element === 'poison') return ['dex'];
+  if (s.element === 'blade' || s.element === 'blunt') return [s.kind === 'shot' ? 'dex' : 'str'];
+  return BASIC_STATS[classId];
 }
+/** A bard's blade strike can also heal. Only explicitly hybrid skills split the aid bonus. */
+export const helpStatsOf = (id) => SKILLS[id].stats ?? BASIC_STATS[sourceClass(id)];
 /** A skill as this hero casts it: skillAt() with what their stats add. Remembered on the hero, not in skillAt's cache. */
 export function skillOf(h, id, level, change, key = '') {
   const book = (h.book ??= new Map());
@@ -47,18 +52,24 @@ export function skillOf(h, id, level, change, key = '') {
   if (book.has(k)) return book.get(k);
   const s = structuredClone(skillAt(id, level));
   if (change) change(s);
-  if (h.attrs && statsOf(id).length) {
-    const st = statsOf(id);
-    const f = place[id]?.step === -1 ? Math.max(...st.map((x) => statFactor(h.attrs, [x]))) : statFactor(h.attrs, st);
-    const g = 1 + (f - 1) * HELP_SHARE;
-    if (s.power) s.power *= f;
+  if (h.attrs) {
+    const f = statFactor(h.attrs, statsOf(id, s));
+    const g = 1 + (statFactor(h.attrs, helpStatsOf(id)) - 1) * HELP_SHARE;
+    for (const part of [s, s.ends, s.again, s.jar, s.dare, s.stands?.answer]) {
+      if (!part) continue;
+      if (part.power) part.power *= f;
+      for (const x of part.to) if (x.power) x.power *= f;
+    }
     if (s.execute) s.execute.power *= f;
-    if (s.ends) s.ends.power *= f;
-    for (const k of ['again', 'jar', 'dare']) if (s[k]) { s[k].power *= f; for (const x of s[k].to) if (x.power) x.power *= f; }
-    if (s.stands) s.stands.answer.power *= f;
+    // Preview the passive here. A parry applies the same factor to the combined passive and gear bonus.
+    if (s.mods?.riposte) s.mods.riposte *= f;
     if (s.home) s.home.power *= g;
-    for (const x of s.to) if (x.power) x.power *= f;
-    for (const a of s.aid) { if (a.heal?.power) a.heal.power *= g; if (a.shield?.power) a.shield.power *= g; for (const x of a.grant ?? []) if (x.power) x.power *= g; }
+    for (const a of s.aid) {
+      if (a.heal?.power) a.heal.power *= g;
+      if (a.shield?.power) a.shield.power *= g;
+      for (const x of a.grant ?? []) if (x.power) x.power *= g;
+    }
+    if (s.wordHeal) s.wordHeal *= g;
     if (s.lingers) s.lingers.heal *= g;
   }
   book.set(k, s);

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CHAT_LIMIT } from '@ascension/shared';
+import { Glyph } from '../components/icons.jsx';
 import { Button } from '../components/ui.jsx';
 import { cx } from '../lib/format.js';
 import { net } from '../net/socket.js';
@@ -118,9 +119,10 @@ export default function Chat({ town, open, onOpen, onClose, onPick, compact, hid
         <>
           {error && <p className="town-note text-[#ff9aa9]" role="alert">{error}</p>}
           {!compact && (
-            <button type="button" className="town-speak" onClick={onOpen}>
+            <button type="button" className="slab slab-btn town-tool town-speak" onClick={onOpen}>
+              <Glyph id="chat" className="size-5" />
+              <span>{text ? 'Finish your message' : 'Town chat'}</span>
               <Key>Enter</Key>
-              {text ? 'Finish your message' : 'Say something'}
             </button>
           )}
         </>

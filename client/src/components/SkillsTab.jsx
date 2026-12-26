@@ -30,9 +30,9 @@ function Suggest({ c, path, busy, onClose, onConfirm }) {
       {/* It ends in the middle of a row, so that it is seen to go on. A row is 48 px and the gap 10. */}
       <ul className="scroll-thin grid max-h-[calc(round(down,45dvh,58px)+22px)] gap-2.5 overflow-y-auto">
         {gains.map((id) => (
-          <li key={id} className="flex items-center gap-3">
+          <li key={id} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-dusk-700 pb-2">
             <SkillTile id={id} eager className="w-12" />
-            <span className="flex-1 font-bold">{SKILLS[id].name}</span>
+            <span className="min-w-20 flex-1 font-bold">{SKILLS[id].name}</span>
             <span className="text-bone-dim">{c.skills[id] ? `level ${c.skills[id]} to ${after[id]}` : `new, level ${after[id]}`}</span>
             {slots.includes(id) && !c.slots.includes(id) && <span className="flex items-center gap-1.5 text-bone-dim">on <span className="sr-only">{s.at(slots.indexOf(id))}</span><span aria-hidden="true"><Cap i={slots.indexOf(id)} s={s} /></span></span>}
           </li>
@@ -62,7 +62,7 @@ function Unlearn({ c, open, busy, onClose, onConfirm }) {
 
 /** Everything about a hero's skills: both paths, the one selected in full, and the keys for the fight. */
 export default function SkillsTab({ c: hero, look }) {
-  const wide = useMedia('(min-width: 1024px)');
+  const wide = useMedia('(min-width: 64rem) and (min-height: 35rem)');
   const [shown, setShown] = useState(() => ({ id: first(hero), n: 0 }));
   const [open, setOpen] = useState(false); // the selected skill in a dialog, where there is no room beside the paths
   const [raised, setRaised] = useState(null);
@@ -227,18 +227,18 @@ export default function SkillsTab({ c: hero, look }) {
   const { passive } = CLASSES[c.classId];
 
   return (
-    <div onMouseDownCapture={early} onClickCapture={early} className="grid gap-x-12 gap-y-6 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)]">
+    <div onMouseDownCapture={early} onClickCapture={early} className="skill-layout">
       <h1 className="sr-only">{c.name}’s skills</h1>
       {wide && (
-        <aside aria-label="Selected skill" className="sticky top-20 flex max-h-[calc(100dvh-11rem)] flex-col self-start">
-          <Performance c={c} look={look} id={id} n={shown.n} className="ml-10 h-[clamp(10rem,100dvh-43rem,26rem)] shrink-0 xl:ml-14" />
+        <aside aria-label="Selected skill" className="hero-panel skill-inspector">
+          <Performance c={c} look={look} id={id} n={shown.n} className="skill-stage" />
           {head}
-          <div className="scroll-thin min-h-0 overflow-y-auto pt-4">{detail}</div>
+          <div key={id} className="scroll-thin min-h-0 overflow-y-auto pt-3">{detail}</div>
         </aside>
       )}
-      <div className="grid min-w-0 content-start gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-3xl">Job {c.jobLevel} · {SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name}</h2>
+      <div className="hero-panel skill-board">
+        <div className="skill-board-head">
+          <h2 className="text-3xl">{SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name} <span>Job {c.jobLevel}</span></h2>
           <Button size="sm" to="/hero?tab=job">Job &amp; stats</Button>
         </div>
         <SkillTree
@@ -247,7 +247,7 @@ export default function SkillsTab({ c: hero, look }) {
           raised={raised}
           onPick={pick}
           grab={drag.grab}
-          head={(p) => c.points > 0 && <Button size="sm" onClick={() => setPath(p)}>Choose for me</Button>}
+          head={(p) => c.points > 0 && <Button size="sm" aria-label={`Choose for me · ${p.name}`} onClick={() => setPath(p)}>Choose for me</Button>}
         />
         <JobSkills c={c} selected={id} raised={raised} onPick={pick} grab={drag.grab} />
         <Answer c={c} />
@@ -267,7 +267,7 @@ export default function SkillsTab({ c: hero, look }) {
       </div>
       {!wide && (
         <Dialog open={open} onClose={() => setOpen(false)} className="w-[92vw] max-w-md">
-          <Performance c={c} look={look} id={id} n={shown.n} className="-mt-3 ml-10 h-[clamp(9rem,24dvh,14rem)] [@media(max-height:520px)]:hidden" />
+          <Performance c={c} look={look} id={id} n={shown.n} className="skill-stage" />
           {head}
           <div className="pt-4">{detail}</div>
           <Button size="sm" className="mt-2.5 w-full" onClick={() => setOpen(false)}>Close</Button>

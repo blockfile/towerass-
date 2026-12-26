@@ -6,7 +6,7 @@ import { lookOf } from '../three/actor.js';
 import { loadWeapons } from '../three/forge/load.js';
 
 /** Under a thumb the keys are buttons in an arc around the attack. Centres from the right and bottom edge, then the size. */
-export const ARC = [[108, 108, 54], [207, 38, 54], [194, 101, 54], [158, 157, 54], [102, 194, 54], [39, 202, 54]];
+export const ARC = [[107, 114, 54], [207, 38, 54], [194, 101, 54], [164, 169, 54], [102, 194, 54], [39, 202, 54]];
 const ALL = ARC.map((_, i) => i);
 /** The keys that hold a skill, then the empty ones: a fight counts skills in the order of their keys, without gaps. */
 export const keyOrder = (slots) => [...ALL.filter((i) => slots[i]), ...ALL.filter((i) => !slots[i])];

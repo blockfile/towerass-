@@ -1,5 +1,9 @@
 import { Fragment, memo, useEffect, useRef } from 'react';
-import { COMBOS, ELEMENTS, GUARDIAN_FLOORS, JOB_MAX, LOAN_PRICE, CHAIN_TIME, skillOf, statsOf, SKILLS, STATUSES, WRONG, isActive, isStrong, placeOfSkill, reacts, skillAt, skillMilestones, skillReactions, skillText } from '@ascension/shared';
+import {
+  CHAIN_TIME, COMBOS, ELEMENTS, GUARDIAN_FLOORS, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS, STATUSES,
+  WRONG, helpStatsOf, isActive, isStrong, placeOfSkill, reacts, skillAt, skillMilestones, skillOf, skillReactions,
+  skillText, spellTiming, statFactor, statsOf,
+} from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { compare, gains } from '../lib/skillFacts.js';
 import HeroView from '../three/HeroView.jsx';
@@ -89,7 +93,7 @@ function Upgrade({ id, level, from = 0, lookup }) {
       {from > 0 && <h3 className="text-2xl text-verdigris">Raised to level {level}</h3>}
       {words.map((w) => <p key={w} className="my-1 font-bold">New: {w}</p>)}
       {told && <p>{skillText(id, from, lookup).map((p, i) => (typeof p === 'string' ? p : <Grows key={i} {...p} word="now" />))}</p>}
-      <div className="flex flex-col gap-x-5 gap-y-3 @min-[22rem]:flex-row-reverse @min-[22rem]:items-start">
+      <div className="flex flex-col gap-x-4 gap-y-3 @min-[24rem]:flex-row-reverse @min-[24rem]:items-start">
         {rows.length > 0 && (
           <table className="w-full self-start text-sm">
             <thead>
@@ -109,7 +113,7 @@ function Upgrade({ id, level, from = 0, lookup }) {
           </table>
         )}
         {area && (
-          <div className="flex items-center gap-4 @min-[22rem]:w-27 @min-[22rem]:flex-col @min-[22rem]:items-start @min-[22rem]:gap-2">
+          <div className="flex flex-wrap items-center gap-3 @min-[24rem]:w-27 @min-[24rem]:shrink-0 @min-[24rem]:flex-col @min-[24rem]:items-start @min-[24rem]:gap-2">
             <SkillArea id={id} level={base} next={plus} grow={from > 0} className="size-27 shrink-0" />
             <ul className="grid gap-0.5 text-sm leading-snug whitespace-nowrap text-bone-dim">
               <Swatch className="skill-ground">Level {base}</Swatch>
@@ -195,6 +199,44 @@ function OnKey({ c, id, onOff, onAsk }) {
   );
 }
 
+const pct = (n) => `${Math.round(n * 10000) / 100}%`;
+
+/** The skill text and the comparison already include this bonus. */
+function Scaling({ label, attrs, keys, share = 1 }) {
+  const hybrid = keys.length > 1;
+  const rate = (hybrid ? PER_POINT.two : PER_POINT.one) * share;
+  const bonus = (statFactor(attrs, keys) - 1) * share;
+  const source = keys.map((k) => `${k.toUpperCase()} ${attrs[k]}`).join(' + ');
+  return (
+    <p className="skill-scaling">
+      Includes <strong>+{pct(bonus)} {label}</strong> from {source} ({hybrid && share !== 1 ? '≈' : '+'}{pct(rate)} per rank{hybrid && ' in either stat'}).
+    </p>
+  );
+}
+
+/** Fixed buffs and effects based on maximum HP do not receive a stat multiplier. */
+function SkillStats({ s, stats }) {
+  const damage = [s, s.ends, s.again, s.jar, s.dare, s.stands?.answer].some((part) => part?.power || part?.to.some((x) => x.power));
+  const heal = s.wordHeal || s.lingers?.heal || s.aid.some((a) => a.heal?.power || a.grant?.some((x) => x.power));
+  const shield = s.home?.power || s.aid.some((a) => a.shield?.power);
+  const help = heal && shield ? 'healing and shielding' : heal ? 'healing' : 'shielding';
+  return (
+    <div className="mt-2 grid gap-2 text-sm text-bone-dim">
+      {(!s.step || s.delay > 0 || s.castTime) && (
+        <dl className="skill-costs">
+          {!s.step && <div><dt>Mana</dt><dd>{s.mana || 'Free'}</dd></div>}
+          {s.castTime && <div><dt>Cast time</dt><dd>{Math.round(spellTiming(s, stats).wind * 1000) / 1000} s</dd></div>}
+          {s.delay > 0 && <div><dt>Impact delay</dt><dd>{s.delay} s</dd></div>}
+          {s.cd > 0 && <div><dt>Cooldown</dt><dd>{s.cd} s</dd></div>}
+        </dl>
+      )}
+      {s.castTime && <p>Dodge before release to cancel the cast and refund your mana.</p>}
+      {damage && <Scaling label="damage" attrs={stats.attrs} keys={statsOf(s.id)} />}
+      {(heal || shield) && <Scaling label={'attack-based ' + help} attrs={stats.attrs} keys={helpStatsOf(s.id)} share={HELP_SHARE} />}
+    </div>
+  );
+}
+
 /**
  * What a skill does, what the next level brings and what can be done with it. SkillHead stands above it.
  *   onAsk   lets the player choose its key, onOff takes it off
@@ -206,7 +248,7 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
   const preview = { attrs: c.stats.attrs };
   const lookup = (key, rank) => {
     const skill = skillOf(preview, key, rank);
-    return { ...skill, cd: Math.round(skill.cd * (1 - 0.001 * (preview.attrs?.dex ?? 0)) * 100) / 100 };
+    return { ...skill, cd: Math.round(skill.cd * (1 - PER_POINT.cooldown * preview.attrs.dex) * 100) / 100 };
   };
   const rank = SKILLS[id].lent ? LOAN_PRICE : Math.max(1, level);
   const s = lookup(id, rank);
@@ -215,19 +257,20 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
   const milestones = skillMilestones(id);
   const words = skillText(id, rank, lookup);
   return (
-    <div className="grid gap-4">
+    <div className="skill-detail grid gap-4">
       <div>
         <p>{words.map((p, i) => (typeof p === 'string' ? <Fragment key={i}>{p}</Fragment> : <Grows key={i} now={p.now} next={level && !active ? p.next : null} />))}</p>
-        <p className="mt-1.5 text-sm text-bone-dim">
-          {s.steps ? 'Use the same key again within ' + (CHAIN_TIME + 0.004 * (preview.attrs?.dex ?? 0)).toFixed(2) + ' s.' : !active ? 'Always active, without a key.' : (
-            <>
-              {s.mana ? <><strong className="text-bone">{s.mana}</strong> mana</> : 'Costs no mana'}
-              {s.cd >= 1 && <>, ready again after <strong className="text-bone">{s.cd} s</strong></>}
-            </>
-          )}
-        </p>
-        {active && <p className="mt-2 text-sm text-verdigris">Scales with {statsOf(id).map((k) => k.toUpperCase()).join(placeOfSkill(id).step === -1 ? ' or ' : ' + ')} · Your stats are included.</p>}
-        {s.steps?.map((step) => <p key={step} className="mt-2"><strong className="block text-ember">{SKILLS[step].name}</strong> {skillText(step, rank, lookup).map((p, i) => typeof p === 'string' ? p : <Grows key={i} {...p} />)}</p>)}
+        {active ? <SkillStats s={s} stats={c.stats} /> : (
+          <p className="mt-1.5 text-sm text-bone-dim">
+            {s.steps ? 'Use the same key again within ' + (CHAIN_TIME + PER_POINT.chain * preview.attrs.dex).toFixed(3) + ' s.' : 'Always active, without a key.'}
+          </p>
+        )}
+        {s.steps?.map((step) => (
+          <div key={step} className="mt-2">
+            <p><strong className="block text-ember">{SKILLS[step].name}</strong> {skillText(step, rank, lookup).map((p, i) => typeof p === 'string' ? p : <Grows key={i} {...p} />)}</p>
+            <SkillStats s={lookup(step, rank)} stats={c.stats} />
+          </div>
+        ))}
         {s.steps && level < s.max && <p className="text-sm text-verdigris">Green numbers show the next rank.</p>}
         {!active && !s.steps && next && <p className="mt-1.5 text-sm text-verdigris">In green: at level {level + 1}.</p>}
       </div>
