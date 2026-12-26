@@ -1,8 +1,10 @@
 /**
  * What a modelled player casts next. Every skill they could use now is worth something, counted in multiples of attack:
  * damage as it is, help and hindrance by what they save or add for the party. The best worth per second wins.
+ * A player with `combos` also sees what effects make of a skill, theirs and their allies': they set up, wait a
+ * moment for a combo, leave it to the greatest blow and keep the wrong element back. Everyone else plays as if there were no combos.
  */
-import { CLASSES, STATUSES, forward, haste, inShape, skillAt } from '@ascension/shared';
+import { CLASSES, STATUSES, TAKES, UNSEEN, WEAK, forward, haste, inShape, isBehind, isStrong, meet, skillAt } from '@ascension/shared';
 
 /** Damage per second of an ordinary hero as a multiple of attack. */
 const DPS = 2.5;
@@ -10,6 +12,11 @@ const DPS = 2.5;
 const LIFE = 100;
 /** Share of maximum HP a hero loses per second in a normal fight. */
 const DRAIN = 0.012;
+
+/** What a second of each effect on [a lesser enemy, a boss] is worth, as a multiple of attack. */
+const HINDERS = { stun: [1.5, 0.4], frozen: [1.5, 0.5], frightened: [0.8, 0.2], rooted: [0.4, 0.2], blinded: [0.8, 0.5], silenced: [0.4, 0.3], shocked: [0.2, 0.2], wet: [0.1, 0.1] };
+/** Share of planned follow-ups that really happen: one's own, an ally's. */
+const FOLLOWS = [0.8, 0.4];
 
 const hpShare = (h) => h.hp / h.stats.hp;
 const near = (a, x, z) => Math.hypot(a.x - x, a.z - z);
@@ -26,8 +33,8 @@ function adds(fight, u, id, strength, time) {
 }
 
 export class Tactics {
-  constructor(fight, h, { twist }) {
-    Object.assign(this, { fight, h, twist });
+  constructor(fight, h, { twist, combos }) {
+    Object.assign(this, { fight, h, twist, combos });
     this.known = [CLASSES[h.classId].basic, ...h.slots].map((id) => skillAt(id, h.skills[id]));
     this.healer = this.known.some((s) => s.aid.some((a) => a.heal && a.who !== 'self') && s.kind === 'aid');
     this.songs = this.known.filter((s) => s.kind === 'song');
@@ -77,7 +84,7 @@ export class Tactics {
   inReach(skill, me, prey) {
     if (!prey) return false;
     const d = near(prey, me.x, me.z) - prey.radius;
-    return d < (['cone', 'nova', 'song'].includes(skill.kind) ? skill.r : (skill.range ?? 0));
+    return d < (['cone', 'nova', 'song', 'aid'].includes(skill.kind) ? skill.r : (skill.range ?? 0));
   }
 
   // ---------------------------------------------------------------- against enemies
@@ -100,7 +107,8 @@ export class Tactics {
       case 'field':
         return within({ k: 'circle', x: aim.x, z: aim.z, r: skill.r });
       case 'song':
-        return within({ k: 'circle', x: me.x, z: me.z, r: skill.r });
+      case 'aid':
+        return skill.r ? within({ k: 'circle', x: me.x, z: me.z, r: skill.r }) : [];
       case 'blink':
         return [[prey, 1]];
       case 'shot': {
@@ -126,18 +134,78 @@ export class Tactics {
     let worth = 0;
     for (const [foe, times] of this.targets(skill, me, aim, prey)) {
       const broken = foe.brokenUntil > fight.now;
-      const sure = [skill.critIf ?? []].flat().some((c) => (c === 'broken' ? broken : foe.statuses.has(c)));
-      const chance = sure ? 1 : Math.min(1, h.stats.crit / 100 + fight.value(h, 'keen'));
-      let power = skill.execute && foe.hp < foe.maxHp * skill.execute.below ? skill.execute.power : skill.power;
+      const met = this.combos ? meet(skill, foe.statuses) : null;
+      const sure = !met?.wrong && [skill.critIf ?? []].flat().some((c) => (c === 'broken' ? broken : foe.statuses.has(c)));
+      // The first blow out of hiding. Of a field it is only the first moment.
+      const sneak = fight.hidden(h) && skill.kind !== 'field' ? fight.value(h, 'veil') * (skill.kind === 'blink' || isBehind(foe, me.x, me.z) ? UNSEEN.behind : 1) : 0;
+      const chance = sure || sneak ? 1 : Math.min(1, h.stats.crit / 100 + fight.value(h, 'keen'));
+      let power = skill.execute && foe.hp < foe.maxHp * skill.execute.below ? skill.execute.power : (skill.power ?? 0);
       // Enemies walk out of a field sooner or later.
       if (skill.kind === 'field') power *= skill.time * (foe.boss ? 0.7 : 0.5);
-      let n = power * times * (1 + chance * (h.stats.critDmg / 100 - 1)) * (broken ? 1.5 : 1) * (skill.cd ? 1 + fight.value(foe, 'mark') : 1);
+      let n = power * times * (1 + sneak) * (1 + chance * (h.stats.critDmg / 100 - 1)) * (broken ? 1.5 : 1) * (skill.cd ? 1 + fight.value(foe, 'mark') : 1);
       if (skill.rupture) n += this.dueDamage(foe) * (skill.rupture + 0.25);
       // The long cooldowns wait for a stance that is about to break.
       if (skill.cd >= 20 && foe.boss && !broken && foe.poise > foe.poiseMax * 0.7) n *= 0.25;
+      if (met) n = met.wrong ? n * WEAK : this.comboWorth(n, power, met.combo, foe);
+      if (this.combos && skill.cd) n = Math.max(n * 0.05, n - this.patienceFor(skill, foe, met) * power * times) + this.setUp(skill, foe);
       worth += Math.min(n, (foe.hp / h.stats.atk) * 1.2) + this.hinder(skill, foe) + (skill.poise * times * (1 + (h.mods.poise ?? 0)) * (this.party.dps * 2 + 4)) / Math.max(60, foe.poiseMax);
     }
     return worth;
+  }
+  comboWorth(n, power, combo, foe) {
+    const { burst } = combo;
+    const others = burst ? Math.min(burst.n, this.fight.foes.filter((f) => f !== foe && !f.dead && near(f, foe.x, foe.z) <= burst.r + f.radius).length) : 0;
+    const st = combo.rest && foe.statuses.get(combo.on);
+    return n * combo.x + (burst ? others * burst.share * power : 0) + (st ? (st.dps * (st.until - st.paid)) / this.h.stats.atk / 2 : 0);
+  }
+  /** What casting this now throws away, as a share of its power: a combo it could make soon, or a greater one it would use up. */
+  patienceFor(skill, foe, met) {
+    const { fight, h } = this;
+    const { combo } = met ?? {};
+    const wait = (s) => Math.max(0, (h.ready[s.id] ?? 0) - fight.now);
+    const mine = combo ? combo.x - 1 : 0;
+    let most = 0;
+    for (const s of this.known) {
+      if (s === skill || !s.cd || h.mana < s.mana + skill.mana) continue;
+      if (combo && !combo.stays && s.element) {
+        const st = foe.statuses.get(combo.on);
+        const other = meet(s, new Set([combo.on]))?.combo;
+        if (other && st.until - fight.now > wait(s) + 0.6) most = Math.max(most, ((other.x - 1) * s.power) / skill.power - mine);
+      }
+      const delay = wait(s) + s.dur + 0.1;
+      if (combo || delay > 4) continue;
+      for (const e of s.to) {
+        if ((e.lesser && foe.boss) || this.lasting(foe, e) < 0.8) continue;
+        const then = meet(skill, new Set([e.id]))?.combo;
+        if (then) most = Math.max(most, then.x - 1 - (delay * 1.5) / skill.cd);
+      }
+    }
+    return most * 0.8;
+  }
+  /** What the effects a skill would leave are worth to the best skill that could follow it in time. */
+  setUp(skill, foe) {
+    const { fight, h, party } = this;
+    let best = 0;
+    for (const s of skill.to) {
+      if (foe.statuses.has(s.id) || (s.lesser && foe.boss)) continue;
+      const lasts = this.lasting(foe, s);
+      if (lasts < 0.5) continue;
+      for (const o of party.allies) {
+        const known = o === h ? this.known : o.slots.map((id) => skillAt(id, o.skills[id]));
+        for (const next of known) {
+          if (next === skill || o.mana < next.mana + (o === h ? skill.mana : 0) || (o.ready[next.id] ?? 0) > fight.now + skill.dur + lasts * 0.5) continue;
+          const combo = meet(next, new Set([...foe.statuses.keys(), s.id]))?.combo;
+          if (!combo || combo.on !== s.id || !isStrong(combo)) continue;
+          const power = next.power * (next.kind === 'field' ? next.time * 0.6 : 1) * (next.kind === 'shot' && !next.blast ? Math.min(next.n, foe.boss ? 4 : 2) : 1);
+          best = Math.max(best, (combo.x - 1) * power * (o.stats.atk / h.stats.atk) * FOLLOWS[+(o !== h)]);
+        }
+      }
+    }
+    return best;
+  }
+  /** Seconds an effect would really last on this enemy. */
+  lasting(foe, s, time = s.time) {
+    return TAKES[s.id] ? time * this.fight.patience(foe, TAKES[s.id].tires) : time;
   }
   /** Damage over time still to come, as a multiple of attack. */
   dueDamage(foe) {
@@ -153,12 +221,13 @@ export class Tactics {
     for (const s of skill.to) {
       if (s.lesser && foe.boss) continue;
       const strength = s.power ? this.strength(s) * (1 + (h.mods.dot ?? 0)) : (s.value ?? 0);
-      const time = Math.min(life, adds(fight, foe, s.id, strength, lasts ?? s.time));
+      const time = Math.min(life, adds(fight, foe, s.id, strength, this.lasting(foe, s, lasts ?? s.time)));
       if (s.power) worth += time * (strength / h.stats.atk);
       else if (s.id === 'sunder') worth += time * s.value * party.dps;
       else if (s.id === 'mark') worth += time > 1 ? s.value * 3 : 0;
       else if (s.id === 'weaken') worth += time * s.value * (foe.boss ? party.allies.length : 1) * LIFE * DRAIN * 1.5;
-      else if (s.id === 'stun') worth += time * 1.5;
+      else if (s.id === 'cursed') worth += (time * s.value) / 3;
+      else if (HINDERS[s.id]) worth += time * HINDERS[s.id][+foe.boss];
       else if (s.id === 'slow') worth += time * s.value;
     }
     return worth;
@@ -222,10 +291,22 @@ export class Tactics {
       case 'taunt':
         return party.allies.length > 1 && hpShare(h) > 0.4 && time > 0 ? 3 : 0;
       case 'veil':
-        return party.allies.length > 1 && hpShare(o) < 0.6 ? 4 : 0;
+        return this.hideWorth(s, o, time);
       default:
         return 0;
     }
+  }
+
+  /** Being unseen: some seconds in which nobody aims at them, and the ambush at the end of it. */
+  hideWorth(s, o, time) {
+    const { fight, h } = this;
+    const boss = fight.foes.find((f) => f.boss);
+    const lasts = time * Math.max(0, ...fight.foes.map((f) => fight.patience(f, 'unseen'))) * (boss ? UNSEEN.boss : 1);
+    if (o !== h || lasts < 0.5) return guardWorth(o, lasts * DRAIN);
+    const crit = h.stats.critDmg / 100;
+    const usual = 1 + (h.stats.crit / 100) * (crit - 1);
+    const best = Math.max(0, ...this.known.filter((k) => k.power && k.kind !== 'field' && (h.ready[k.id] ?? 0) < fight.now + lasts * 0.6).map((k) => k.power * (k.kind === 'shot' ? Math.min(k.n, 3) : 1)));
+    return guardWorth(o, lasts * DRAIN * 2) + best * ((1 + (s.value || UNSEEN.ambush)) * crit - usual);
   }
 
   // ---------------------------------------------------------------- songs

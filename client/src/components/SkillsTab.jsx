@@ -3,6 +3,7 @@ import { CLASSES, SKILLS, classSkills, isActive, learnBlock, placeOfSkill, point
 import { SLOT_KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { useChange } from '../lib/me.js';
+import Combos from './Combos.jsx';
 import SkillDetail, { Performance, SkillHead } from './SkillDetail.jsx';
 import SkillSlots, { placed, useSkillDrag } from './SkillSlots.jsx';
 import SkillTree, { SkillTile } from './SkillTree.jsx';
@@ -61,11 +62,12 @@ export default function SkillsTab({ c: hero, look }) {
   const [raised, setRaised] = useState(null);
   const [path, setPath] = useState(null);
   const [unlearning, setUnlearning] = useState(false);
+  const [table, setTable] = useState(false);
 
   const play = (id) => setShown((s) => ({ id, n: s.n + 1 }));
   const learn = useChange('/skills/learn', {
-    onDone: ({ skillId }) => {
-      setRaised((r) => ({ id: skillId, n: (r?.n ?? 0) + 1 }));
+    onDone: ({ skillId }, { from }) => {
+      setRaised((r) => ({ id: skillId, n: (r?.n ?? 0) + 1, from }));
       play(skillId);
     },
   });
@@ -92,6 +94,7 @@ export default function SkillsTab({ c: hero, look }) {
   const asking = usable(id) && !c.slots.includes(id);
   const put = (x, i) => keys.mutate({ slots: i === null ? c.slots.filter((s) => s !== x) : placed(c.slots, x, i) });
   const pick = (x) => {
+    if (raised?.id !== x) setRaised(null);
     play(x);
     if (!wide) setOpen(true);
   };
@@ -99,7 +102,7 @@ export default function SkillsTab({ c: hero, look }) {
 
   // The keys themselves work here too: press one to put the selected skill on it.
   useEffect(() => {
-    if (!usable(id) || path || unlearning) return undefined;
+    if (!usable(id) || path || unlearning || table) return undefined;
     const press = (e) => {
       const i = SLOT_KEYS.indexOf(e.key.toUpperCase());
       if (i < 0 || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest?.('input, select, textarea')) return;
@@ -114,8 +117,10 @@ export default function SkillsTab({ c: hero, look }) {
       c={c}
       id={id}
       busy={learn.isPending}
+      from={raised?.id === id && c.skills[id] === raised.from + 1 ? raised.from : 0}
       onLearn={raise}
-      onPick={play}
+      onPick={pick}
+      onTable={() => setTable(true)}
       onOff={() => put(id, null)}
       onAsk={wide ? undefined : () => setOpen(false)}
     />
@@ -128,7 +133,7 @@ export default function SkillsTab({ c: hero, look }) {
       <h1 className="sr-only">{c.name}’s skills</h1>
       {wide && (
         <aside aria-label="Selected skill" className="sticky top-20 flex max-h-[calc(100dvh-11rem)] flex-col self-start">
-          <Performance c={c} look={look} id={id} n={shown.n} className="ml-10 h-[clamp(10rem,100dvh-39rem,26rem)] shrink-0 xl:ml-14" />
+          <Performance c={c} look={look} id={id} n={shown.n} className="ml-10 h-[clamp(10rem,100dvh-43rem,26rem)] shrink-0 xl:ml-14" />
           {head}
           <div className="scroll-thin min-h-0 overflow-y-auto pt-4">{detail}</div>
         </aside>
@@ -156,12 +161,15 @@ export default function SkillsTab({ c: hero, look }) {
         />
         <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4 pb-4">
           <p className="max-w-xl text-bone-dim"><strong className="text-bone">{passive.name}</strong> comes with your class. {passive.desc}</p>
-          {pointsSpent(c.classId, c.skills) > 0 && <Button size="sm" onClick={() => setUnlearning(true)}>Unlearn everything</Button>}
+          <div className="flex flex-wrap gap-3">
+            <Button size="sm" onClick={() => setTable(true)}>All combos</Button>
+            {pointsSpent(c.classId, c.skills) > 0 && <Button size="sm" onClick={() => setUnlearning(true)}>Unlearn everything</Button>}
+          </div>
         </div>
       </div>
       {!wide && (
         <Dialog open={open} onClose={() => setOpen(false)} className="w-[92vw] max-w-md">
-          <Performance c={c} look={look} id={id} n={shown.n} className="-mt-3 ml-10 h-[clamp(9rem,24dvh,14rem)]" />
+          <Performance c={c} look={look} id={id} n={shown.n} className="-mt-3 ml-10 h-[clamp(9rem,24dvh,14rem)] [@media(max-height:520px)]:hidden" />
           {head}
           <div className="pt-4">{detail}</div>
           <Button size="sm" className="mt-2.5 w-full" onClick={() => setOpen(false)}>Close</Button>
@@ -169,6 +177,7 @@ export default function SkillsTab({ c: hero, look }) {
       )}
       <Suggest c={c} path={path} busy={suggest.isPending} onClose={() => setPath(null)} onConfirm={() => suggest.mutate({ path: path.id })} />
       <Unlearn c={c} open={unlearning} busy={reset.isPending} onClose={() => setUnlearning(false)} onConfirm={() => reset.mutate({ price: resetCost(c.level) })} />
+      <Combos open={table} onClose={() => setTable(false)} c={c} />
       {drag.ghost}
     </div>
   );

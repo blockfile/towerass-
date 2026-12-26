@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { DODGE, PARRY, STATUSES, leadOf, skillAt, skillWords } from '@ascension/shared';
-import { PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
+import { PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR, statusColor } from '../components/icons.jsx';
 import { Bar, Button, Dialog } from '../components/ui.jsx';
 import { FOE_SIGNS } from './signs.js';
 import { cx } from '../lib/format.js';
@@ -8,7 +8,7 @@ import { useMedia } from '../lib/hooks.js';
 import { net } from '../net/socket.js';
 import { setSound, soundOn, unlockSound } from './sound.js';
 import { useFight } from './store.js';
-import { AtFeet, Statuses } from './Worn.jsx';
+import { AtFeet, OnBoss, Statuses } from './Worn.jsx';
 
 /** The drawings and pictures never change, while the numbers around them do many times a second. */
 const Drawing = memo(SkillIcon);
@@ -25,9 +25,10 @@ const PRESS = 0.14;
  *   left(now)          [seconds until it is ready again, seconds in total]
  *   face               a picture that fills it; `children` stand on it
  *   short, count       not enough mana; how many are left
+ *   lit                the effect on an enemy that would make this skill a stronger combo right now
  *   place              only under a thumb, where a key is a button
  */
-function Action({ game, what, left, name, hint, count, short, color, face, place, foot, children }) {
+function Action({ game, what, left, name, hint, count, short, lit, color, face, place, foot, children }) {
   const ref = useRef();
   const shade = useRef();
   const text = useRef();
@@ -61,15 +62,17 @@ function Action({ game, what, left, name, hint, count, short, color, face, place
       <span className="glint" ref={glint} />
       <span className="left" ref={text} />
       {short && <ManaDrop />}
+      {lit && <span className="lure"><Sign id={lit} /></span>}
       {count !== undefined && <span className="count">{count}</span>}
       {hint && <span className="hint">{hint}</span>}
       {foot}
     </>
   );
-  const cls = cx('skill', short && 'is-short', count === 0 && 'is-gone');
-  if (!place) return <div ref={ref} className={cls} title={name}>{inner}</div>;
+  const cls = cx('skill', lit && 'is-strong', short && 'is-short', count === 0 && 'is-gone');
+  const glow = lit && { '--lit': statusColor(lit) };
+  if (!place) return <div ref={ref} className={cls} style={glow || undefined} title={name}>{inner}</div>;
   // Around the thumb: [centre from the right edge, centre from the bottom edge, size].
-  const style = { '--size': `${place[2]}px`, right: place[0] - place[2] / 2, bottom: place[1] - place[2] / 2 };
+  const style = { ...glow, '--size': `${place[2]}px`, right: place[0] - place[2] / 2, bottom: place[1] - place[2] / 2 };
   const down = (e) => {
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -78,7 +81,7 @@ function Action({ game, what, left, name, hint, count, short, color, face, place
     else game.input?.tap(what, e.timeStamp);
   };
   const up = () => hold && game.input?.hold(what, false);
-  return <button type="button" ref={ref} className={cls} style={style} aria-label={name} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>{inner}</button>;
+  return <button type="button" ref={ref} className={cls} style={style} aria-label={lit ? `${name} Strong now: ${STATUSES[lit].name}.` : name} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>{inner}</button>;
 }
 
 /**
@@ -92,7 +95,7 @@ const THUMB = {
 };
 
 /** Everything the hero can do. `touch` turns the row into buttons. */
-function actions(game, me, touch) {
+function actions(game, me, lit, touch) {
   const m = game.me;
   const at = (place) => (touch ? place : undefined);
   const picture = (id) => <Drawing id={id} art={game.painted} eager className="slab-fill" />;
@@ -100,7 +103,7 @@ function actions(game, me, touch) {
     const level = me.levels[id] ?? 1;
     const s = skillAt(id, level);
     const left = (now) => [(m.ready[id] ?? 0) - now, m.waits[id] || s.cd || s.dur];
-    return <Action key={id} game={game} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[i]} left={left} short={me.mana < s.mana} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[i])} />;
+    return <Action key={id} game={game} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[i]} left={left} short={me.mana < s.mana} lit={lit[id]} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[i])} />;
   });
   // A keyboard shows the keys that are still free; under a thumb they would only be in the way.
   if (!touch) for (const key of KEYS.slice(skills.length)) skills.push(<div key={key} className="skill is-empty"><span className="slab" /><span className="hint">{key}</span></div>);
@@ -109,7 +112,7 @@ function actions(game, me, touch) {
       <Flask id={id} art={game.painted} eager className="flask" />
     </Action>
   ));
-  const attack = <Action game={game} what="attack" name={skillAt(me.skills[0]).name} hint={touch ? null : 'Left'} left={() => [0, 1]} face={picture(me.skills[0])} place={at(THUMB.attack)} />;
+  const attack = <Action game={game} what="attack" name={skillAt(me.skills[0]).name} hint={touch ? null : 'Left'} left={() => [0, 1]} lit={lit[me.skills[0]]} face={picture(me.skills[0])} place={at(THUMB.attack)} />;
   const parry = (
     <Action game={game} what="parry" name="Parry" hint={touch ? null : 'Right'} left={(now) => [m.lockUntil - now, PARRY.recover]} color={SKILL_COLOR.parry} face={picture('parry')} place={at(THUMB.parry)} />
   );
@@ -119,7 +122,7 @@ function actions(game, me, touch) {
   return { skills, potions, attack, parry, dodge };
 }
 
-const LOOKS = [{ className: 'skill', 'data-down': '' }, { className: 'skill', 'data-cooling': '' }, { className: 'skill is-short' }, { className: 'skill is-gone' }];
+const LOOKS = [{ className: 'skill', 'data-down': '' }, { className: 'skill', 'data-cooling': '' }, { className: 'skill is-short' }, { className: 'skill is-gone' }, { className: 'skill is-strong', style: { '--lit': '#bfe9ff' } }];
 /**
  * Every picture and every look of a key, for the loading screen, too faint to see. The first one of its kind takes the
  * browser a tenth of a second, which a fight does not have.
@@ -135,6 +138,7 @@ export function KeysRehearsal({ skills }) {
           <span className="left">0.123456789</span>
           <ManaDrop />
           <span className="count">0</span>
+          <span className="lure"><Sign id="frozen" /></span>
           <span className="hint">Q</span>
         </div>
       ))}
@@ -173,7 +177,7 @@ function Pips({ me }) {
   );
 }
 
-function Boss({ boss }) {
+function Boss({ game, boss, compact }) {
   return (
     <div className="boss-plate mx-auto w-[min(92vw,620px)] text-center">
       <h2 className="text-3xl leading-none sm:text-4xl [text-shadow:0_2px_0_#1b1430,0_0_14px_#1b1430]">{boss.name}</h2>
@@ -181,15 +185,13 @@ function Boss({ boss }) {
       <div className="mt-1 h-2 bg-dusk-950/80 p-px" role="meter" aria-label="Break" aria-valuemin={0} aria-valuemax={100} aria-valuenow={boss.broken ? 100 : boss.brk}>
         <i className={cx('block h-full origin-left bg-gold', boss.broken && 'animate-pulse')} style={{ transform: `scaleX(${boss.broken ? 1 : boss.brk / 100})` }} />
       </div>
-      <div className="mt-1.5 flex min-h-7 flex-wrap items-center justify-center gap-x-3 gap-y-1">
-        {boss.broken && <strong className="text-lg text-gold [text-shadow:0_1px_3px_#1b1430]">Broken: 50% more damage</strong>}
-        {boss.statuses.map((s) => (
-          <span key={s} className={cx('flex items-center gap-1 text-sm font-bold [text-shadow:0_1px_3px_#1b1430]', s === 'mark' && 'text-lg text-[#f3b4ff]')} title={STATUSES[s].desc}>
-            <Sign id={s} className={s === 'mark' ? 'size-7' : 'size-6'} title={STATUSES[s].name} />
-            <span className={cx('max-sm:hidden', boss.broken && 'hidden')} aria-hidden="true">{STATUSES[s].name}</span>
-          </span>
-        ))}
-      </div>
+      {(boss.broken || boss.searches || boss.statuses.length > 0) && (
+        <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          {boss.broken && <strong className={cx('text-gold [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Broken' : 'Broken: 50% more damage'}</strong>}
+          {boss.searches && <strong className={cx('text-[#c9b8ff] [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Searching' : 'Searching for you'}</strong>}
+          <OnBoss game={game} statuses={boss.statuses.slice(0, compact ? 5 - (boss.broken || boss.searches) : 8)} className={compact && 'is-small'} />
+        </div>
+      )}
     </div>
   );
 }
@@ -289,16 +291,17 @@ export default function Hud({ game, leave }) {
   }, []);
   if (!s.me) return null;
   const { me } = s;
-  const a = actions(game, me, touch);
+  const a = actions(game, me, s.lit, touch);
   /** Nothing can be done: no key may look ready. */
   const idle = me.down || s.offline || me.statuses.some((x) => x.id === 'stun');
   return (
     <div className="pointer-events-none absolute inset-0">
       <div className={cx('edge is-focus', me.focus && 'is-on')} />
+      <div className={cx('edge is-unseen', me.statuses.some((x) => x.id === 'veil') && 'is-on')} />
       <AtFeet game={game} me={me} />
-      <div className="absolute inset-x-0 top-3 px-3 sm:top-5">{s.boss && <Boss boss={s.boss} />}</div>
+      <div className="absolute inset-x-0 top-3 px-3 sm:top-5">{s.boss && <Boss game={game} boss={s.boss} compact={touch} />}</div>
 
-      <div className={cx('absolute left-3 grid justify-items-start sm:top-5 sm:left-5', touch ? 'gap-2' : 'gap-3', s.boss ? 'top-28' : 'top-3')}>
+      <div className={cx('absolute left-3 grid justify-items-start sm:top-5 sm:left-5', touch ? 'gap-2' : 'gap-3', s.boss ? 'top-32' : 'top-3')}>
         {touch && <Me me={me} className="w-40 sm:w-52" />}
         {touch && <Statuses game={game} me={me} className="is-small max-w-[62vw] sm:max-w-64" />}
         {s.allies.length > 0 && <Allies allies={s.allies} compact={touch} />}
@@ -308,7 +311,7 @@ export default function Hud({ game, leave }) {
 
       {touch && <div className="pad pointer-events-auto absolute inset-0 z-0"><Stick game={game} /></div>}
 
-      <div className={cx('pointer-events-auto absolute right-3 z-10 flex items-center gap-2 sm:top-5 sm:right-5', s.boss ? 'top-28' : 'top-3')}>
+      <div className={cx('pointer-events-auto absolute right-3 z-10 flex items-center gap-2 sm:top-5 sm:right-5', s.boss ? 'top-32' : 'top-3')}>
         {ping > 90 && <span className="text-sm font-bold text-gold [text-shadow:0_1px_3px_#1b1430]">{ping} ms delay</span>}
         <Button size="sm" className="!px-3" aria-pressed={sound} onClick={() => { unlockSound(); setSound(!sound); toggle(!sound); }}>{sound ? 'Sound on' : 'Sound off'}</Button>
         <Button size="sm" className="!px-3" onClick={() => setAsking(true)}>Leave</Button>

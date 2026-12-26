@@ -6,28 +6,33 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA_RADIUS, BODY, DODGE, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, clampToArena, difficultyOf, floorOf, forward, haste, moveSpeed, skillAt, yawTo,
+  ARENA_RADIUS, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, clampToArena, difficultyOf, floorOf, forward, haste, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { Actor } from '../three/actor.js';
+import { keepClear } from '../three/clear.js';
 import { damp, ease, glowMaterial } from '../three/kit.js';
 import { missileOf } from '../three/monsters.js';
-import { fxOf, strikeWith } from '../three/spells.js';
+import { strikeWith } from '../three/spells.js';
 import { Vfx } from '../three/vfx.js';
 import { net } from '../net/socket.js';
 import { Auras } from './auras.js';
-import { showCast } from './casting.js';
+import { showBlast, showCast, showCombo, showResisted } from './casting.js';
+import { chances } from './chances.js';
 import { Shots, lob, showLanding } from './shots.js';
-import { ALLY_SIGNS, FOE_SIGNS } from './signs.js';
+import { statusColor } from '../components/icons.jsx';
+import { ALLY_SIGNS, signOrder } from './signs.js';
 import { sfx } from './sound.js';
 import { useFight } from './store.js';
 import { GOLD, Mark, RED } from './telegraph.js';
+import { Unseen } from './unseen.js';
 
-const has = (bits, status) => !!(bits & (1 << STATUS_ORDER.indexOf(status)));
 /** What a hero shouts out when something bad takes hold of them. */
 const SUFFER = { burn: 'Burning', poison: 'Poisoned', bleed: 'Bleeding', stun: 'Stunned', slow: 'Slowed', weaken: 'Weakened', sunder: 'Sundered', mark: 'Marked' };
 /** How close the pointer must be to someone to mean them. */
 const POINTING = 1.6;
-const STATUS_GLOW = { burn: '#ff8a3a', poison: '#7fd860', bleed: '#e0506a', slow: '#8fdcff', stun: '#fff0c8', guard: '#a4bcf0', aegis: '#dbe4ff', oath: '#a8c4ff', regen: '#7fe8a4', might: '#ffc49a', keen: '#fff0c8', swift: '#9fdcff', tempo: '#b9a8ff', flow: '#7fc0ff', taunt: '#d8b4c0', veil: '#8f84bd' };
+/** So many signs fit above the bar of a lesser enemy; on a phone one less. */
+const ABOVE_BAR = 4;
+const STATUS_GLOW = { burn: '#ff8a3a', poison: '#7fd860', bleed: '#e0506a', slow: '#8fdcff', stun: '#fff0c8', guard: '#a4bcf0', aegis: '#dbe4ff', oath: '#a8c4ff', regen: '#7fe8a4', might: '#ffc49a', keen: '#fff0c8', swift: '#9fdcff', tempo: '#b9a8ff', flow: '#7fc0ff', taunt: '#d8b4c0' };
 /** Drawn after everything solid and before the hero itself, and only where it is hidden. */
 const GHOST = new THREE.MeshBasicMaterial({ color: '#4fd6bd', depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false });
 const V = new THREE.Vector3();
@@ -36,20 +41,6 @@ const plane = new THREE.Plane(UP, 0);
 const ray = new THREE.Raycaster();
 const lerp = (a, b, k) => a + (b - a) * k;
 const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
-
-/** Half there, for a hero behind a veil. Its own shadow and outline stay. */
-function ghostly(actor, on) {
-  actor.object.traverse((o) => {
-    if (!o.isMesh || o === actor.shadow) return;
-    if (o.material === GHOST) return void (o.visible = !on);
-    const m = o.material;
-    const was = (m.userData.was ??= { transparent: m.transparent, opacity: m.opacity });
-    m.opacity = was.opacity * (on ? 0.45 : 1);
-    if (m.transparent === (on || was.transparent)) return;
-    m.transparent = on || was.transparent;
-    m.needsUpdate = true;
-  });
-}
 
 /** Seen from high up, a little behind: ground shapes stay readable and the arena fits. */
 const VIEW = new THREE.Vector3(0, 15.5, 11.6);
@@ -62,7 +53,9 @@ export class Game {
     this.root = new THREE.Group();
     this.vfx = new Vfx();
     this.root.add(this.vfx.object);
-    this.auras = new Auras(this.vfx);
+    this.vfx.calm = calm;
+    this.auras = new Auras(this.vfx, calm);
+    this.unseen = new Unseen(this);
     this.units = new Map();
     this.marks = new Map();
     this.shots = new Shots(this.root);
@@ -117,7 +110,7 @@ export class Game {
       return actor;
     });
     this.haunt(this.troupe[0]);
-    ghostly(this.troupe[1], true);
+    this.unseen.rehearse(this.troupe[1]);
     this.props = [new Mark({ k: 'circle', x: 0, z: 0, r: 2 }, RED)];
     this.props[0].uniforms.alpha.value = 1;
     this.root.add(this.props[0].object);
@@ -126,10 +119,10 @@ export class Game {
     this.footing.visible = true;
     this.vfx.rehearse(new THREE.Vector3(0, 0.5, 0));
     // The browser prepares styled text on first use as well.
-    this.words = ['damage', 'crit', 'hurt', 'heal', 'burn', 'poison', 'bleed', 'note', 'good', 'block', 'perfect'].map((tone, i) => {
+    this.words = ['damage', 'crit', 'hurt', 'heal', 'burn', 'poison', 'bleed', 'note', 'good', 'block', 'perfect', 'strong', 'low', 'combo', 'turn', 'unseen', 'seen', 'ambush'].map((tone, i) => {
       const el = document.createElement('div');
       el.className = `fight-float is-${tone}`;
-      el.style.cssText = `left: ${8 + i * 8}%; top: 60%; animation: none; opacity: 0.02`;
+      el.style.cssText = `left: ${8 + i * 5}%; top: 60%; animation: none; opacity: 0.02`;
       el.innerHTML = '0123456789<small>ms</small>';
       this.layer.append(el);
       return el;
@@ -144,6 +137,7 @@ export class Game {
     const c = gl.getContext();
     c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, new Uint8Array(4));
     this.vfx.settle();
+    this.unseen.settle();
     for (const a of this.troupe) {
       a.object.visible = false;
       a.object.traverse((o) => (o.frustumCulled = true));
@@ -177,6 +171,7 @@ export class Game {
     net.stopClock();
     clearTimeout(this.endTimer);
     this.clear();
+    this.unseen.close();
     for (const a of this.troupe ?? []) a.dispose();
     for (const p of this.props ?? []) p.dispose();
     this.vfx.dispose();
@@ -196,6 +191,7 @@ export class Game {
     this.rings.clear();
     this.shots.clear();
     this.auras.clear();
+    this.unseen.clear();
     this.frames = [];
     this.later = [];
   }
@@ -218,6 +214,8 @@ export class Game {
       potions: { ...m.potions }, potionAt: m.potionAt, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, lockUntil: 0, lastDodge: -9, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
     };
     this.auras.me = u;
+    this.order = signOrder(m.skills, (id) => this.skill(id));
+    this.chance = { keys: {}, on: {} };
     /** Skills that go to one ally: then it matters who the pointer is on. */
     this.me.helps = m.skills.some((id) => this.skill(id).aid.some((a) => a.who === 'ally' && !a.onHit));
     for (const b of fight.blows) this.warn(b);
@@ -233,6 +231,7 @@ export class Game {
     u.bar = null;
     this.footing.visible = true;
     this.haunt(u.actor);
+    this.unseen.expect(u);
     this.refreshHud(true);
   }
 
@@ -267,11 +266,7 @@ export class Game {
       this.auras.shield(u, share);
       u.shielded = share;
     }
-    const veiled = u.kind === 'hero' && !down && has(bits, 'veil');
-    if (veiled !== !!u.veiled) {
-      u.veiled = veiled;
-      ghostly(u.actor, veiled);
-    }
+    u.veiled = u.kind === 'hero' && !down && u.has('veil');
     u.actor.tired = u.kind === 'hero' ? (hp < u.maxHp * 0.3 && !down ? 1 : 0) : bits & UNIT_FLAG.broken ? 1 : 0;
     if (u.bar) {
       u.bar.fill.style.transform = `scaleX(${Math.max(0, hp / u.maxHp)})`;
@@ -295,10 +290,10 @@ export class Game {
     const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(hero ? v.classId : v.enemyId, { look: v.look, phase: v.id * 1.7 });
     actor.object.visible = true;
     const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, ward: v.ward ?? 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: hero ? null : missileOf(v.enemyId), down: false, name: hero ? v.name : ENEMIES[v.enemyId].name, override: null };
-    // Heroes' statuses come with their times; of an enemy only what it has is known.
+    // Statuses come with their times. One that runs out is not told.
     for (const s of v.st ?? []) u.st.set(s.s, { until: s.until, span: s.until - net.now(), v: s.v ?? 0, by: s.by });
     u.wardSpan = u.ward - net.now();
-    u.has = hero ? (id) => { const s = u.st.get(id); return !!s && (s.until === null || s.until > net.now()); } : (id) => has(u.bits, id);
+    u.has = (id) => { const s = u.st.get(id); return !!s && (s.until === null || s.until > net.now()); };
     u.value = (id) => (u.has(id) ? (u.st.get(id)?.v ?? 0) : 0);
     actor.object.position.set(u.x, 0, u.z);
     actor.object.rotation.y = u.yaw;
@@ -320,6 +315,7 @@ export class Game {
   }
   drop(u) {
     this.auras.forget(u);
+    this.unseen.forget(u);
     u.actor.dispose();
     u.bar?.el.remove();
   }
@@ -331,25 +327,43 @@ export class Game {
       name.textContent = u.name;
       el.append(name);
     }
-    const track = document.createElement('i');
-    const fill = document.createElement('b');
-    track.append(fill);
-    el.append(track);
     let signs = null;
     if (u.kind === 'foe') {
       signs = document.createElement('em');
       el.append(signs);
     }
+    const track = document.createElement('i');
+    const fill = document.createElement('b');
+    track.append(fill);
+    el.append(track);
     this.layer.append(el);
     return { el, fill, signs, shown: '' };
   }
-  /** Small icons under an enemy's bar. The drawings are in the page once, put there by the HUD. */
+  /** What an enemy carries, what one of the player's keys could use first: see lasting(). */
+  carried(u, now) {
+    const lit = this.chance?.on[u.id];
+    return this.lasting(u, now).sort((a, b) => this.order.indexOf(a.id) - this.order.indexOf(b.id)).map((s) => (lit?.has(s.id) ? { ...s, lit: true } : s));
+  }
+  /** Small signs above an enemy's bar, each with the seconds left. The drawings are in the page once, put there by the HUD. */
   signs(u) {
-    const list = FOE_SIGNS.filter((id) => has(u.bits, id));
-    const key = list.join();
-    if (key === u.bar.shown) return;
-    u.bar.shown = key;
-    u.bar.signs.innerHTML = list.map((id) => `<svg viewBox="0 0 24 24"><use href="#sign-${id}"/></svg>`).join('');
+    if (!this.order) return;
+    const now = net.now();
+    const { bar } = u;
+    const list = u.gone ? [] : this.carried(u, now).slice(0, ABOVE_BAR - (this.input?.touch ? 1 : 0));
+    const key = list.map((s) => s.id).join();
+    if (key !== bar.shown) {
+      bar.shown = key;
+      bar.signs.innerHTML = list.map(({ id }) => `<span style="--sign: ${statusColor(id)}"><svg viewBox="0 0 24 24"><use href="#sign-${id}"/></svg><small></small><s></s></span>`).join('');
+    }
+    list.forEach(({ until, span, lit }, i) => {
+      const el = bar.signs.children[i];
+      const [, text, rest] = el.children;
+      const left = until === null ? null : Math.max(0, until - now);
+      const words = left === null ? '' : String(Math.ceil(left));
+      if (text.textContent !== words) text.textContent = words;
+      rest.style.transform = `scaleX(${left === null ? 1 : Math.min(1, left / Math.max(span, 0.1)).toFixed(2)})`;
+      el.classList.toggle('is-lit', !!lit);
+    });
   }
 
   // ================================================================ events
@@ -427,15 +441,14 @@ export class Game {
         for (const id of e.ids) this.unwarn(id);
         break;
       case 'shots':
-        this.shots.add(e, e.by === this.me?.id, this.units.get(e.by)?.throws);
+        this.shots.add(e, e.by === this.me?.id, this.units.get(e.by));
         break;
       case 'gone': {
         const s = this.shots.take(e.id);
         const at = V.set(e.x, 0.9, e.z).clone();
         if (e.blast) {
           const own = s?.own ?? true;
-          this.vfx.dimly(own ? 0.8 : 0.35, own ? 1 : 0.4, () => fxOf(s?.fx ?? 'fire').burst(this.vfx, at, e.blast));
-          sfx.skill('burst', own);
+          showBlast(this, at, s, e.blast, own);
         } else this.vfx.emit({ at, n: 9, color: s?.spark ?? '#fff', speed: 3.5, up: 1, life: 0.35, size: 0.045 });
         break;
       }
@@ -507,6 +520,20 @@ export class Game {
       }
       case 'dmg':
         this.onDamage(e, u, mine);
+        break;
+      case 'combo':
+        if (!u) break;
+        showCombo(this, u, e);
+        this.sayCombo(e, u);
+        break;
+      case 'ambush':
+        if (u) this.unseen.ambush(e, u);
+        break;
+      case 'shrug':
+        if (u && net.now() > (u.shrugAt ?? 0)) {
+          u.shrugAt = net.now() + 1.5;
+          this.float(u, 'Used to it', 'shrug');
+        }
         break;
       case 'heal':
         if (u) this.onHeal(e, u, mine);
@@ -661,7 +688,13 @@ export class Game {
     }
     // A rain of needles or a storm hits many times in one moment: one spark for all of it.
     const now = performance.now();
-    if (by && e.s && now > (u.sparkAt ?? 0)) {
+    if (e.low) {
+      if (now > (u.sparkAt ?? 0)) showResisted(this, u, by);
+      u.sparkAt = now + 90;
+      if (own) this.tellBlow(e, u);
+      return void sfx.dull(own);
+    }
+    if (by && e.s && !e.c && now > (u.sparkAt ?? 0)) {
       u.sparkAt = now + (own ? 45 : 90);
       this.vfx.dimly(own ? 0.5 : 0.3, own ? 0.8 : 0.35, () => strikeWith(this.vfx, SKILLS[e.s].fx, by.actor, u.actor));
     }
@@ -670,9 +703,36 @@ export class Game {
     if (!u.view.boss && !u.actor.blow) u.actor.play('hit');
     // Everyone's numbers at once would bury the warnings: allies' hits only spark.
     if (!own) return;
-    this.float(u, String(e.n), e.crit ? 'crit' : 'damage');
+    this.tellBlow(e, u);
     if (e.crit) this.jolt(0.12);
     sfx.hit(e.crit || SKILLS[e.s]?.poise > 7);
+  }
+
+  /** The number of a blow, in the colour of its element: large when a combo or an ambush made it stronger, small and grey when the enemy resisted. */
+  tellBlow(e, u) {
+    const color = ELEMENTS[e.e ?? COMBOS[e.c]?.with]?.color;
+    const n = String(e.n);
+    if (!e.low) return void this.float(u, n, e.up || e.a ? 'strong' : e.crit ? 'crit' : 'damage', null, color);
+    // The word once for many hits.
+    const now = net.now();
+    const said = now < (u.resistAt ?? 0);
+    if (!said) u.resistAt = now + 0.8;
+    this.float(u, n, 'low', said ? null : 'Resisted');
+  }
+  /** The name of a combo over the enemy it happened to. One cast that sets off the same on many says it once. */
+  sayCombo({ c, by, with: helper, s }, u) {
+    const combo = COMBOS[c];
+    const me = this.me.id;
+    if (by !== me && helper !== me) return;
+    const key = `${c} ${by} ${s}`;
+    if (this.said?.key === key && net.now() < this.said.until) return;
+    this.said = { key, until: net.now() + 0.5 };
+    const ally = this.units.get(by === me ? helper : by)?.name;
+    const small = ally ? `with ${ally}` : combo.to ? STATUSES[combo.to.id].name : null;
+    // Two names on one enemy would cover each other.
+    u?.word?.remove();
+    const word = this.float(u, combo.name, by === me && isStrong(combo) ? 'combo' : 'turn', small, ELEMENTS[combo.with].color);
+    if (word) u.word = word;
   }
 
   onHeal(e, u, mine) {
@@ -695,11 +755,12 @@ export class Game {
     u.st.set(s, { until, span: until - net.now(), v, by });
     if (!fresh) return;
     if (STATUSES[s].bad) {
-      u.actor.flash(STATUS_GLOW[s] ?? '#d89ad0', 0.8);
+      u.actor.flash(STATUS_GLOW[s] ?? statusColor(s) ?? '#d89ad0', 0.8);
       if (!mine) return;
       this.float(u, SUFFER[s], 'note');
       sfx.curse();
-    } else if (until !== null && s !== 'focus') {
+    } else if (s === 'veil') this.unseen.vanish(u, mine);
+    else if (until !== null && s !== 'focus') {
       this.vfx.dimly(mine ? 0.8 : 0.4, mine ? 1 : 0.5, () => this.vfx.ring(u.actor.at(0).setY(0.06), STATUS_GLOW[s] ?? '#dbe4ff', { from: 1.3, to: 0.5, life: 0.45, width: 0.08, power: 1.1 }));
       if (mine) sfx.boon();
     }
@@ -800,10 +861,11 @@ export class Game {
     if (!m.foe) return;
     const color = m.gold ? '#ffc21f' : '#ff2f49';
     m.foe.actor.flash(color, 1.5);
+    m.foe.alarm = m.hit;
     if (m.sky && m.casts) lob(this.vfx, m.casts, m.foe, m.s, Math.max(0.05, m.hit - net.now()));
     if (m.clip) {
       const at = m.foe.actor.at(0.95);
-      this.vfx.flare(at, color, 2.4 + m.foe.radius * 1.4, 0.22);
+      this.vfx.alarm(at, color, 2.4 + m.foe.radius * 1.4, 0.22);
       if (now0 !== m.flash) sfx.flash(m.gold);
       now0 = m.flash;
     }
@@ -1024,12 +1086,21 @@ export class Game {
     this.updateMarks(now, time);
     this.shots.update(now, dt, camera, this.vfx);
     this.updateRings(now);
+    keepClear([...this.marks.values(), ...this.rings.values()].flatMap((m) => m.mark ?? []));
     this.auras.update(now, dt, this.units);
+    this.unseen.update(now, dt, time, size);
     for (const u of this.units.values()) for (const [tone, sum] of Object.entries(u.sums)) if (sum.n && now - sum.since > 0.85) this.pour(u, tone, sum);
     // A clean parry stops the animation, not the clock, for an instant.
     this.freeze = Math.max(0, (this.freeze ?? 0) - rawDt);
     const slow = this.freeze > 0 ? 0.08 : 1;
-    for (const u of this.units.values()) u.actor.update(dt * slow, time, now);
+    for (const u of this.units.values()) {
+      // Whoever is frozen, stunned or slowed also moves like it.
+      const tempo = this.auras.ailments.tempo(u);
+      u.lag = (u.lag ?? 0) + dt * (1 - tempo);
+      u.actor.update(dt * slow * tempo, time - u.lag, now);
+      if (tempo < 1) u.actor.dim(dt * slow * (1 - tempo));
+      this.auras.ailments.shiver(u, time);
+    }
     this.vfx.update(dt, time);
     this.moveCamera(dt, time);
     this.moveBars();
@@ -1072,10 +1143,11 @@ export class Game {
     [m.x, m.z] = clampToArena(m.x, m.z);
     m.u.actor.running = going > 0.15 ? 1 : 0;
 
+    const waits = this.unseen.waits(this.input);
     if (m.buffered) {
       if (now > m.buffered.until) m.buffered = null;
       else if (now >= m.busyUntil) this.cast(m.buffered.id, now);
-    } else if (this.input.held.has('attack') && now >= m.busyUntil) this.cast(m.skills[0], now);
+    } else if (this.input.held.has('attack') && !waits && now >= m.busyUntil) this.cast(m.skills[0], now);
     this.tendAllies();
     if (now - this.sentAt > 0.048) {
       this.sentAt = now;
@@ -1236,22 +1308,32 @@ export class Game {
     const v = p.project(this.camera);
     return { x: ((v.x + 1) / 2) * this.size.width, y: ((1 - v.y) / 2) * this.size.height };
   }
-  float(u, text, tone, small = null) {
+  float(u, text, tone, small = null, color = '') {
     if (!u || !this.camera || this.layer.childElementCount > 70) return;
-    const p = this.project(u.actor.at(tone === 'damage' || tone === 'crit' ? 0.75 : 1.05));
+    const number = ['damage', 'crit', 'strong', 'low'].includes(tone);
+    // The name of a combo stands at the feet of the enemy: clear of its number and of the signs above it.
+    const under = ['combo', 'turn', 'shrug'].includes(tone);
+    const p = this.project(u.actor.at(under ? 0 : number ? 0.75 : 1.05));
+    if (under) p.y += tone === 'shrug' ? 44 : 14;
+    else if (tone === 'ambush' && u.bar) p.y -= u.bar.shown ? 68 : 24;
+    // Clear of the damage that may be the reason for it.
+    else if (tone === 'seen') p.y -= 30;
+    else if (u.view.boss && !number) p.y = Math.max(p.y, (document.querySelector('.boss-plate')?.getBoundingClientRect().bottom ?? 0) + 62);
     const el = document.createElement('div');
     el.className = `fight-float is-${tone}`;
     el.textContent = text;
+    el.style.color = color;
     if (small) {
       const s = document.createElement('small');
       s.textContent = small;
       el.append(s);
     }
-    const loose = tone === 'damage' || tone === 'crit' ? 60 : 0;
+    const loose = number ? 60 : 0;
     el.style.left = `${(p.x + (Math.random() - 0.5) * loose).toFixed(0)}px`;
     el.style.top = `${(p.y + (Math.random() - 0.5) * loose * 0.4).toFixed(0)}px`;
     el.addEventListener('animationend', () => el.remove());
     this.layer.append(el);
+    return el;
   }
   moveBars() {
     for (const u of this.units.values()) {
@@ -1262,7 +1344,7 @@ export class Game {
   }
 
   /**
-   * What lasts on a hero: [{ id, until, span, v, song }], `span` being how long it was to last. What a song gives
+   * What lasts on someone: [{ id, until, span, v, song }], `span` being how long it was to last. What a song gives
    * lasts as long as the song. A shield is not a status, but it runs out like one.
    */
   lasting(u, now) {
@@ -1270,7 +1352,7 @@ export class Game {
     const list = STATUS_ORDER.filter((id) => u.has(id)).map((id) => {
       const { until, span, v } = u.st.get(id);
       if (until !== null) return { id, until, span, v };
-      const o = songs.find((x) => skillAt(x.s, x.l).aid.some((a) => a.grant?.some((s) => s.id === id)));
+      const o = songs.find((x) => [skillAt(x.s, x.l)].some(({ aid, to }) => [...aid.flatMap((a) => a.grant ?? []), ...to].some((s) => s.id === id)));
       return { id, until: o?.until ?? null, span: o ? o.until - o.born : 0, v, song: true };
     });
     if (u.shield > 0 && u.ward > now) list.push({ id: 'shield', until: u.ward, span: u.wardSpan });
@@ -1279,6 +1361,21 @@ export class Game {
   /** Where the player's own hero stands on the screen. */
   myPlace() {
     return this.me && this.camera ? this.project(this.me.u.actor.at(0)) : null;
+  }
+
+  /** Which keys would make a stronger combo now, and with what on whom. */
+  lookForChances(now) {
+    const m = this.me;
+    if (m.down || this.over || !this.input || m.u.has('stun')) return { keys: {}, on: {} };
+    const usable = m.skills.slice(1).map((id) => this.skill(id)).filter((s) => m.mana >= s.mana && now >= (m.ready[s.id] ?? 0));
+    const foes = this.foes().filter((f) => now >= (f.wakeAt ?? 0)).map((f) => ({
+      id: f.id, x: f.x, z: f.z, radius: f.radius,
+      lasts: (id) => (f.has(id) ? (f.st.get(id).until ?? Infinity) : 0),
+    }));
+    const found = chances(usable, m, foes.length ? this.aimPoint() : null, foes, now);
+    // Out of sight the next blow is an ambush, whichever it is.
+    if (m.u.veiled) for (const s of [this.skill(m.skills[0]), ...usable]) if (s.power) found.keys[s.id] ??= 'veil';
+    return found;
   }
 
   refreshHud(all = false) {
@@ -1293,15 +1390,17 @@ export class Game {
       const by = this.units.get(o.by);
       return { s: o.s, by: by?.name, mine: o.own, near: !!by && Math.hypot(by.x - u.x, by.z - u.z) <= o.r, until: o.until };
     });
+    this.chance = this.lookForChances(now);
     const next = {
+      lit: this.chance.keys,
       me: {
         id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, levels: m.levels, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,
-        charges: m.charges, maxCharges: m.maxCharges, health: m.potions.health, manaPotions: m.potions.mana, focus: has(u.bits, 'focus'), down: u.down, revive: u.revive,
+        charges: m.charges, maxCharges: m.maxCharges, health: m.potions.health, manaPotions: m.potions.mana, focus: u.has('focus'), down: u.down, revive: u.revive,
         statuses: this.lasting(u, now),
       },
       songs,
       allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
-      boss: boss && { name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), statuses: STATUS_ORDER.filter((s) => has(boss.bits, s)) },
+      boss: boss && { name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
     };
     // Only what changed is handed on, so the HUD is not drawn again for nothing.
     this.shown ??= {};

@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { SKILLS } from '@ascension/shared';
 import { stretch } from '../three/decals.js';
 import { fxOf } from '../three/spells.js';
+import { richness } from '../three/vfxGrand.js';
+import { Ailments } from './ailments.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const FORE = new THREE.Vector3(0, 0, 1);
@@ -16,16 +18,16 @@ const Q = new THREE.Quaternion();
 const E = new THREE.Euler();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp01 = (n) => Math.min(1, Math.max(0, n));
-/** Small lights that rise from someone with a blessing (or fall from a weakened enemy): colour, upward speed, gravity. */
+/** Small lights that rise from someone with a blessing: colour, upward speed, gravity. */
 const MOTES = {
   regen: ['#7fe8a4', 1.5, -0.8], might: ['#ffb47a', 1.7, -0.6], keen: ['#ffe6a8', 1.3, -0.6], swift: ['#9fdcff', 0.7, 0], tempo: ['#b9a8ff', 1.2, -0.5], flow: ['#7fc0ff', 1.2, -0.5], guard: ['#a4bcf0', 0.8, 0],
-  sunder: ['#ffb0a4', 0.6, 6], weaken: ['#d89ad0', 0.3, 4],
 };
 const MOTE_IDS = Object.keys(MOTES);
 
 export class Auras {
-  constructor(vfx) {
+  constructor(vfx, calm = false) {
     this.vfx = vfx;
+    this.ailments = new Ailments(vfx, calm);
     this.fields = new Map();
     this.songs = new Map();
     this.worn = new Map();
@@ -38,16 +40,17 @@ export class Auras {
     this.endField(e.id);
     const fx = fxOf(SKILLS[e.s].fx);
     const kind = fx.field ?? 'light';
-    const f = { ...e, kind, fx, own, parts: [], owed: 0 };
-    f.floor = this.vfx.ground.add(kind, { at: e, reach: e.r, color: kind === 'light' ? '#b4f0c8' : fx.ground, power: 1 });
-    if (kind === 'cinder') for (let i = 0; i < 7; i++) f.parts.push(...this.fire(f, i));
+    const rich = richness(e.l);
+    const f = { ...e, kind, fx, own, rich, parts: [], owed: 0 };
+    f.floor = this.vfx.ground.add(kind, { at: e, reach: e.r, color: kind === 'light' ? '#b4f0c8' : fx.ground, power: 1 + rich * 0.06 });
+    if (kind === 'cinder') for (let i = 0; i < 7 + rich * 2; i++) f.parts.push(...this.fire(f, i, 7 + rich * 2));
     if (kind === 'light') f.parts.push(this.vfx.pillars.add({ at: { x: e.x, y: 0, z: e.z }, color: '#d8fae0', power: 0.16, size: new THREE.Vector3(e.r * 0.95, 4.5, e.r * 0.95) }));
     this.fields.set(e.id, f);
   }
   /** One fire: three orange tongues close together and their bright heart before them. Fire stands up; what an enemy threatens lies flat. */
-  fire({ x, z, r }, i) {
+  fire({ x, z, r }, i, n) {
     const a = i * 2.4;
-    const d = r * 0.82 * Math.sqrt((i + 0.4) / 7);
+    const d = r * 0.82 * Math.sqrt((i + 0.4) / n);
     const at = { x: x + Math.sin(a) * d, y: 0, z: z + Math.cos(a) * d };
     const height = rnd(1.35, 1.75) * (1.15 - d / r / 2);
     const tongue = (color, power, tall, wide, dx, dz) => {
@@ -74,7 +77,7 @@ export class Auras {
   tendField(f, now, dt) {
     const fade = clamp01((now - f.born) / 0.35) * clamp01((f.until - now) / 0.5) * (f.own ? 1 : 0.75);
     for (const o of [f.floor, ...f.parts]) if (o) o.fade = Math.max(0.003, fade);
-    f.owed += dt * f.r * (f.own ? 1 : 0.5) * clamp01(fade * 2);
+    f.owed += dt * f.r * (f.own ? 1 : 0.5) * (1 + f.rich * 0.45) * clamp01(fade * 2);
     while (f.owed > 0.12) {
       f.owed -= 0.12;
       const a = rnd(0, Math.PI * 2);
@@ -101,7 +104,7 @@ export class Auras {
     const { color, ground } = fxOf(SKILLS[e.s].fx);
     const o = { ...e, own, color, owed: 0, turn: rnd(0, 6), beat: 0, fade: 0, notes: [] };
     o.floor = this.vfx.ground.add('song', { at: { x: 0, z: 0 }, reach: e.r, color: ground, power: own ? 1 : 0.8 });
-    for (let i = 0; i < 7; i++) o.notes.push(this.vfx.notes.add({ at: { x: 0, y: 0.5, z: 0 }, color: o.color, power: own ? 1.05 : 0.8, face: true, size: 0.26 }));
+    for (let i = 0; i < 7 + richness(e.l) * 3; i++) o.notes.push(this.vfx.notes.add({ at: { x: 0, y: 0.5, z: 0 }, color: o.color, power: own ? 1.05 : 0.8, face: true, size: 0.26 }));
     this.songs.set(key, o);
   }
   endSong(by, s) {
@@ -198,18 +201,10 @@ export class Auras {
     }
     const mark = this.keep(w, 'mark', on('mark'), () => this.vfx.air.add('mark', { at: a.at(1), reach: 0.36 + a.radius * 0.12, color: '#f0a0ff', power: 1.2, face: true }));
     if (mark) {
-      mark.p.set(a.object.position.x, a.object.position.y + a.height + (u.bar ? 1.7 : 0.55), a.object.position.z);
+      mark.p.set(a.object.position.x, a.object.position.y + a.height + (u.bar ? 2.3 : 0.55), a.object.position.z);
       mark.s.setScalar(mark.look[1] * 1.14 * (1 + 0.9 * Math.max(0, 1 - mark.age * 5)));
     }
-    for (let i = 0; i < 3; i++) {
-      const g = this.keep(w, `daze${i}`, on('stun'), () => this.vfx.gems.add({ at: a.at(1), color: '#fff0c8', power: 1.2, size: 0.09 }));
-      if (!g) continue;
-      const turn = w.turn * 3.4 + i * 2.1;
-      g.p.set(a.object.position.x + Math.sin(turn) * (a.radius + 0.1), a.object.position.y + a.height + 0.12, a.object.position.z + Math.cos(turn) * (a.radius + 0.1));
-      g.q.setFromAxisAngle(UP, turn * 2);
-    }
-    const mire = this.keep(w, 'mire', on('slow'), () => this.vfx.ground.add('feet', { at: u, reach: a.radius * 1.35 + 0.3, b: 9, a: 9, color: '#8fdcff', power: 0.75 }));
-    if (mire) mire.p.set(a.object.position.x, mire.p.y, a.object.position.z);
+    this.ailments.wear(u, w, this.keep, now, dt);
     this.bond(u, w, on('oath'), units);
 
     // One kind of mote at a time, in turn: enough to see that something is at work, too little to be noise.
@@ -221,7 +216,7 @@ export class Auras {
       if (!on(id)) continue;
       w.next = (w.next + i + 1) % MOTE_IDS.length;
       const [color, up, gravity] = MOTES[id];
-      this.vfx.emit({ at: a.at(gravity > 0 ? 0.6 : 0.12), n: 1.3, color, power: 1.5, speed: 0.25, up, gravity, life: 0.85, size: 0.04, spread: a.radius * 1.2 });
+      this.vfx.emit({ at: a.at(0.12), n: 1.3, color, power: 1.5, speed: 0.25, up, gravity, life: 0.85, size: 0.04, spread: a.radius * 1.2 });
       break;
     }
   }
@@ -239,6 +234,7 @@ export class Auras {
   }
 
   update(now, dt, units) {
+    this.ailments.shapes.update(dt);
     for (const f of [...this.fields.values()]) {
       if (now > f.until) this.endField(f.id);
       else this.tendField(f, now, dt);
@@ -246,9 +242,14 @@ export class Auras {
     for (const [key, o] of [...this.songs]) this.tendSong(key, o, now, dt, units);
     for (const u of units.values()) this.tendUnit(u, now, dt, units);
   }
+  /** Light runs through the ice of someone. */
+  charge(u) {
+    this.ailments.charge(this.wornBy(u));
+  }
   forget(u) {
     const w = this.worn.get(u);
     if (!w) return;
+    if (u.gone && w.ice) this.ailments.crumble(u, 1.6);
     for (const o of Object.values(w)) if (o && typeof o === 'object') o.gone = true;
     this.worn.delete(u);
   }

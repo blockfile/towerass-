@@ -284,10 +284,13 @@ export class Actor {
       this.shadow.material.opacity = 0.55 * (1 - gone);
       if (this.fade >= 1) this.object.visible = false;
     }
-    if (this.flashLevel > 0) {
-      this.flashLevel = Math.max(0, this.flashLevel - dt * 4.5);
-      this.applyFlash();
-    }
+    this.dim(dt);
+  }
+  /** Let the flash fade. For itself where a body is held still: its light goes out all the same. */
+  dim(dt) {
+    if (this.flashLevel <= 0) return;
+    this.flashLevel = Math.max(0, this.flashLevel - dt * 4.5);
+    this.applyFlash();
   }
 
   /** Free the GPU memory. Under React the scene removes the object itself, so ActorNode keeps it attached. */

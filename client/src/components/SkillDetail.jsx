@@ -1,8 +1,10 @@
-import { Fragment, memo } from 'react';
-import { GUARDIAN_FLOORS, MAX_LEVEL, SKILLS, isActive, placeOfSkill, skillAt, skillMilestones, skillText } from '@ascension/shared';
+import { Fragment, memo, useEffect, useRef } from 'react';
+import { COMBOS, ELEMENTS, GUARDIAN_FLOORS, MAX_LEVEL, SKILLS, STATUSES, WRONG, isActive, isStrong, placeOfSkill, reacts, skillAt, skillMilestones, skillReactions, skillText } from '@ascension/shared';
 import { SLOT_KEYS, cx } from '../lib/format.js';
+import { compare, gains } from '../lib/skillFacts.js';
 import HeroView from '../three/HeroView.jsx';
-import { Glyph, SKILL_COLOR } from './icons.jsx';
+import { ElementIcon, Glyph, SKILL_COLOR, StatusIcon } from './icons.jsx';
+import SkillArea, { hasArea } from './SkillArea.jsx';
 import { SkillTile, standing } from './SkillTree.jsx';
 import { Button } from './ui.jsx';
 
@@ -16,11 +18,11 @@ export const Performance = memo(function Performance({ c, look, id, n, className
   );
 });
 
-/** A number as it is, and in green what the next level makes of it. */
-const Grows = ({ now, next }) => (
+/** A number as it is, and in green what the next level makes of it, or has made of it. */
+const Grows = ({ now, next, word = 'next level' }) => (
   <>
     <strong className="text-bone">{now}</strong>
-    {next && <strong className="ml-1 bg-verdigris/15 px-1 text-verdigris"><span className="sr-only">, next level </span>{next}</strong>}
+    {next && <strong className="ml-1 bg-verdigris/15 px-1 text-verdigris"><span className="sr-only">, {word} </span>{next}</strong>}
   </>
 );
 
@@ -34,19 +36,122 @@ function Track({ level, max, id }) {
   );
 }
 
-/** The selected skill at a glance: its picture, large and always in colour, its name and how far it has come. `raised` strikes it. */
+/** The selected skill at a glance: its picture, large and always in colour, its name, its element and how far it has come. `raised` strikes it. */
 export function SkillHead({ c, id, raised }) {
   const level = c.skills[id] ?? 0;
-  const { name, max } = SKILLS[id];
+  const { name, max, element } = SKILLS[id];
   return (
     <div className="skill-head">
       <SkillTile key={`${id} ${raised}`} id={id} eager className={raised ? 'is-raised' : 'is-new'} />
       <div>
         <h2 className="text-3xl">{name}</h2>
-        <p className="mt-1 text-bone-dim" role="status">{level ? `Level ${level} of ${max}` : 'Not learned'}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3">
+          {element && <p className="flex items-center gap-1.5 font-bold"><ElementIcon id={element} className="size-5" />{ELEMENTS[element].name}</p>}
+          <p className="text-bone-dim" role="status">{level ? `Level ${level} of ${max}` : 'Not learned'}</p>
+        </div>
         <Track level={level} max={max} id={id} />
       </div>
     </div>
+  );
+}
+
+const Swatch = ({ className, children }) => <li className="flex items-center gap-2"><i className={cx('inline-block size-3.5 shrink-0', className)} />{children}</li>;
+
+/**
+ * What a level changes, in numbers and as an area on the ground. Before the skill is learned: what ten levels make of it.
+ * `from` is the level it has just come from: then what the point has bought stands beside what the next one would bring.
+ */
+function Upgrade({ id, level, from = 0 }) {
+  const { max } = SKILLS[id];
+  const ref = useRef(null);
+  // What the point has bought can lie below the button that bought it. Only the panel moves, not the page.
+  useEffect(() => {
+    const box = from && ref.current?.closest('.scroll-thin');
+    if (!box) return;
+    const at = ref.current.getBoundingClientRect(), view = box.getBoundingClientRect();
+    box.scrollTop += Math.max(0, Math.min(at.bottom + 88 - view.bottom, at.top - 12 - view.top));
+  }, [from, level]);
+  // What is drawn: the area as it was, and in green what the point adds or has added.
+  const base = from || Math.max(1, level);
+  const next = level && level < max ? level + 1 : null;
+  const levels = !level ? [1, max] : [from, level, next].filter(Boolean);
+  const rows = levels.length > 1 ? compare(id, levels) : [];
+  const words = from ? gains(id, from, level) : [];
+  const area = hasArea(id);
+  // Passives have no table. Their sentence says what has changed.
+  const told = from > 0 && !rows.length;
+  if (!rows.length && !area && !told) return null;
+  const plus = from ? level : next;
+  const fresh = (i) => (level ? levels[i] === (from ? level : next) : i > 0);
+  return (
+    <section ref={ref} className={cx('skill-upgrade @container', from > 0 && 'is-fresh')} style={{ '--tint': SKILL_COLOR[id] }} aria-live="polite">
+      {from > 0 && <h3 className="text-2xl text-verdigris">Raised to level {level}</h3>}
+      {words.map((w) => <p key={w} className="my-1 font-bold">New: {w}</p>)}
+      {told && <p>{skillText(id, from).map((p, i) => (typeof p === 'string' ? p : <Grows key={i} {...p} word="now" />))}</p>}
+      <div className="flex flex-col gap-x-5 gap-y-3 @min-[22rem]:flex-row-reverse @min-[22rem]:items-start">
+        {rows.length > 0 && (
+          <table className="w-full self-start text-sm">
+            <thead>
+              <tr className="text-dusk-300">
+                <td />
+                {levels.map((l) => <th key={l} scope="col" className={cx(l === level && 'text-bone')}>{l === level && !from ? 'Now' : `Level ${l}`}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ name, at }) => (
+                <tr key={name}>
+                  <th scope="row">{name}</th>
+                  {at.map((x, i) => <td key={levels[i]} className={cx(fresh(i) && x !== at[i - 1] ? 'font-bold text-verdigris' : i && x === at[i - 1] ? 'text-dusk-300' : 'text-bone')}>{x}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {area && (
+          <div className="flex items-center gap-4 @min-[22rem]:w-27 @min-[22rem]:flex-col @min-[22rem]:items-start @min-[22rem]:gap-2">
+            <SkillArea id={id} level={base} next={plus} grow={from > 0} className="size-27 shrink-0" />
+            <ul className="grid gap-0.5 text-sm leading-snug whitespace-nowrap text-bone-dim">
+              <Swatch className="skill-ground">Level {base}</Swatch>
+              {plus && <Swatch className="bg-verdigris">Level {plus} {from ? 'added' : 'adds'}</Swatch>}
+              {(plus ?? base) < max && <Swatch className="border-2 border-dashed border-dusk-300">Level {max}</Swatch>}
+            </ul>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const Effect = ({ id, children }) => <li className="flex items-center gap-1.5 whitespace-nowrap"><StatusIcon id={id} className="size-6 shrink-0" />{STATUSES[id].name}{children}</li>;
+
+/** What a skill is strong and weak against, and what it leaves for the next one. */
+function Reactions({ id, level, onTable }) {
+  const s = skillAt(id, Math.max(1, level));
+  const { combos, wrong } = skillReactions(id);
+  const leaves = [...new Set(s.to.map((t) => t.id))].filter((e) => WRONG[e]);
+  if (!s.element && !leaves.length) return null;
+  const line = 'flex flex-wrap items-center gap-x-4 gap-y-1.5';
+  return (
+    <section className="grid gap-3 border-t border-dusk-700 pt-3" aria-label="Combos">
+      {s.element && !reacts(s) && <p className="text-bone-dim">The basic attack makes no combos.</p>}
+      {(combos.length > 0 || leaves.length > 0) && (
+        <dl className="skill-reactions">
+          {combos.some(isStrong) && <><dt>Strong on</dt><dd><ul className={line}>{combos.filter(isStrong).map((k) => <Effect key={k.id} id={k.on}><strong className="text-gold">×{k.x}</strong></Effect>)}</ul></dd></>}
+          {combos.filter((k) => !isStrong(k)).map((k) => <Fragment key={k.id}><dt>Turns</dt><dd className={line}><ul className="contents"><Effect id={k.on} /></ul>into <ul className="contents"><Effect id={k.to.id} /></ul></dd></Fragment>)}
+          {wrong.length > 0 && <><dt>Weak on</dt><dd><ul className={line}>{wrong.map((e) => <Effect key={e} id={e}><strong className="text-dusk-300">×½</strong></Effect>)}</ul></dd></>}
+          {leaves.map((e) => (
+            <Fragment key={e}>
+              <dt>Leaves</dt>
+              <dd className={line}>
+                <ul className="contents"><Effect id={e} /></ul>
+                <span className="flex items-center gap-1.5">for {Object.values(COMBOS).filter((k) => k.on === e && isStrong(k)).map((k) => <ElementIcon key={k.id} id={k.with} title={ELEMENTS[k.with].name} className="size-6" />)}</span>
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+      <button type="button" className="min-h-8 justify-self-start font-bold text-ember underline underline-offset-4" onClick={onTable}>All combos</button>
+    </section>
   );
 }
 
@@ -86,30 +191,33 @@ function OnKey({ c, id, onOff, onAsk }) {
 
 /**
  * What a skill does, what the next level brings and what can be done with it. SkillHead stands above it.
- *   onAsk   given where the keys are out of sight: leads to them
+ *   onAsk     given where the keys are out of sight: leads to them
+ *   from      the level it had a moment ago, if a point has just gone into it
+ *   onTable   opens the table of combos
  */
-export default function SkillDetail({ c, id, busy, onLearn, onPick, onOff, onAsk }) {
+export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff, onAsk, onTable }) {
   const { level, block } = standing(c, id);
   const s = skillAt(id, Math.max(1, level));
   const next = level > 0 && level < s.max ? skillAt(id, level + 1) : null;
   const active = isActive(id);
   const milestones = skillMilestones(id);
   const words = skillText(id, Math.max(1, level));
-  const grows = next && (words.some((p) => p.next) || next.cd !== s.cd);
   return (
     <div className="grid gap-4">
       <div>
-        <p>{words.map((p, i) => (typeof p === 'string' ? <Fragment key={i}>{p}</Fragment> : <Grows key={i} now={p.now} next={level ? p.next : null} />))}</p>
+        <p>{words.map((p, i) => (typeof p === 'string' ? <Fragment key={i}>{p}</Fragment> : <Grows key={i} now={p.now} next={level && !active ? p.next : null} />))}</p>
         <p className="mt-1.5 text-sm text-bone-dim">
           {!active ? 'Always active, without a key.' : (
             <>
               {s.mana ? <><strong className="text-bone">{s.mana}</strong> mana</> : 'Costs no mana'}
-              {s.cd >= 1 && <>, ready again after <Grows now={`${s.cd} s`} next={next && next.cd !== s.cd ? `${next.cd} s` : null} /></>}
+              {s.cd >= 1 && <>, ready again after <strong className="text-bone">{s.cd} s</strong></>}
             </>
           )}
         </p>
-        {grows && <p className="mt-1.5 text-sm text-verdigris">In green: at level {level + 1}.</p>}
+        {!active && next && <p className="mt-1.5 text-sm text-verdigris">In green: at level {level + 1}.</p>}
       </div>
+      {(active || from > 0) && <Upgrade key={id} id={id} level={level} from={from} />}
+      {active && <Reactions id={id} level={level} onTable={onTable} />}
       {milestones.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-dusk-700 pt-3">
           {milestones.map(([at, what]) => (
@@ -124,7 +232,8 @@ export default function SkillDetail({ c, id, busy, onLearn, onPick, onOff, onAsk
       )}
       {level > 0 && active && placeOfSkill(id).path && <OnKey c={c} id={id} onOff={onOff} onAsk={onAsk} />}
       {block ? <Missing c={c} id={id} block={block} onPick={onPick} /> : (
-        <Button variant="primary" busy={busy} onClick={onLearn} className="!sticky bottom-0">{level ? `Raise to level ${level + 1}` : 'Learn'}</Button>
+        // Not disabled while it is busy: it would lose the focus, and the next point its place on the keyboard.
+        <div className="skill-raise"><Button variant="primary" aria-busy={busy || undefined} onClick={busy ? undefined : onLearn} className="w-full">{level ? `Raise to level ${level + 1}` : 'Learn'}</Button></div>
       )}
     </div>
   );

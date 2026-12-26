@@ -89,8 +89,8 @@ describe('every skill', () => {
 
   it('is built from parts the engine knows', () => {
     const known = {
-      skill: 'id name text kind r arc w range n spread speed size blast wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong',
-      aid: 'who r others onHit everyHit heal shield grant mana cleanse raise', heal: 'power hpPct self low', shield: 'power hpPct ownHpPct time self', raise: 'hp n mercy', status: 'id time value power lesser',
+      skill: 'id name text kind element r arc w range n spread speed size blast wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong',
+      aid: 'who r others onHit everyHit heal shield grant mana cleanse raise', heal: 'power hpPct self low', shield: 'power hpPct ownHpPct time self', raise: 'hp n mercy up', status: 'id time value power lesser',
     };
     const check = (what, o, id) => expect(Object.keys(o).filter((k) => !known[what].split(' ').includes(k)), `${id} ${what}`).toEqual([]);
     for (const id of Object.keys(SKILLS)) {
@@ -196,7 +196,7 @@ describe('special parts of skills', () => {
     const [cut, burst] = of(events, 'dmg', { s: 'rupture' });
     expect(cut.n).toBe(Math.round(h.stats.atk * skillAt('rupture', 1).power * 1.2));
     expect(burst.n / (h.stats.atk * (0.4 * 6 + 0.2 * 3) * 1.2)).toBeCloseTo(1, 1);
-    expect(foe.statuses.size).toBe(0);
+    expect([...foe.statuses.keys()], 'only the wound itself is left').toEqual(['bleed']);
   });
 
   it('rupture keeps a third of the poison from level 5 and passes it on from level 10', () => {
@@ -208,7 +208,7 @@ describe('special parts of skills', () => {
     fight.grant(foe, { id: 'bleed', time: 6, power: 0.4 }, h);
     cast(fight, h, 'rupture');
     run(fight, 0.2);
-    expect([...foe.statuses.keys()]).toEqual(['poison']);
+    expect([...foe.statuses.keys()]).toEqual(['poison', 'bleed']);
     expect(foe.statuses.get('poison').until - fight.now).toBeCloseTo(6 * 0.34, 0);
     expect(near.statuses.get('poison').dps).toBeCloseTo(h.stats.atk * 0.4);
     expect(near.statuses.get('poison').until - fight.now).toBeCloseTo(6, 0);
@@ -230,7 +230,7 @@ describe('special parts of skills', () => {
     cast(fight, h, 'cataclysm');
     const [field, ...more] = of(run(fight, 2.5), 'field');
     expect(more).toEqual([]);
-    expect(field).toMatchObject({ by: 1, s: 'cinderfield', l: 10, x: 0, z: 0, r: 3.8 });
+    expect(field).toMatchObject({ by: 1, s: 'cinderfield', l: 10, x: 0, z: 0, r: skillAt('cinderfield', 10).r });
     expect(field.until - field.born).toBeCloseTo(5);
   });
 
@@ -239,7 +239,7 @@ describe('special parts of skills', () => {
     const [, friend] = fight.heroes;
     cast(fight, h, 'daybreak', { x: 0, z: -2 });
     const first = run(fight, 1);
-    expect(of(first, 'field')[0]).toMatchObject({ s: 'daybreak', l: 10, r: 4.6 });
+    expect(of(first, 'field')[0]).toMatchObject({ s: 'daybreak', l: 10, r: skillAt('daybreak', 10).r });
     friend.hp = 1;
     h.hp = 1;
     run(fight, 6);

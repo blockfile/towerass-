@@ -179,6 +179,7 @@ export const heroes = {
     if (first) {
       const { ms, perfect } = this.answered(h, first, at, 'parry');
       first.parried = true;
+      this.reveal(h);
       this.freeAfterParry(h, at);
       this.emit('parried', { id: h.id, by: first.foe.id, blow: first.id, perfect, ms });
       this.addPoise(first.foe, (perfect ? PARRY.perfectPoise : PARRY.poise) * (first.step.poise ?? 1));
@@ -243,6 +244,7 @@ export const heroes = {
   hurt(h, blow, foe, at, inflict = null) {
     if (h.down || h.gone || at < h.mercyUntil) return;
     h.mercyUntil = at + MERCY;
+    this.reveal(h);
     const aegis = h.statuses.get('aegis');
     if (aegis) return void this.block(h, aegis, foe);
     let n = foe.atk * blow * (1 - mitigation(h.stats.def, foe.level)) * (1 - this.value(h, 'guard')) * (1 - this.value(foe, 'weaken')) * this.rng.range(0.96, 1.04);

@@ -80,6 +80,17 @@ describe('healing', () => {
     expect(healed(friend)).toBeCloseTo(each * 8, 3);
     expect(h.tally.healing).toBeCloseTo(healed(friend), 3);
   });
+  it('at level 10 renewal also works on everyone near, and still on the one far away it is meant for', () => {
+    const { fight, h } = wounded([['cleric', { skills: { renewal: 10 } }], 'warrior', 'mage', 'bard']);
+    const [, far, near, away] = fight.heroes;
+    Object.assign(h, { x: 0, z: 0 });
+    Object.assign(far, { x: 11, z: 0 });
+    Object.assign(near, { x: 0, z: 5 });
+    Object.assign(away, { x: -9, z: 0 });
+    cast(fight, h, 'renewal', far);
+    run(fight, 0.5);
+    expect([h, far, near, away].map((o) => o.statuses.has('regen'))).toEqual([true, true, true, false]);
+  });
   it('potions and perfect answers heal the same whatever a healer has learned', () => {
     const { fight, h } = wounded([['cleric', { skills: { gentleHands: 5, overflowing: 5 } }]]);
     fight.input('h0', { t: 'potion', id: 'health' });

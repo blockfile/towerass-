@@ -84,14 +84,16 @@ export function recommendedPower(floorId, difficultyId = 'normal') {
 /** 0 on the first floor, 1 on the last, rising faster at the start for a smaller `bend`. */
 const climb = (floorId, bend = 1) => ((floorId - 1) / (TOP_FLOOR - 1)) ** bend;
 /** Damage per second of a steady player before critical hits, as a multiple of attack. Measured by server/scripts/balance.mjs. */
-export const steadyDps = (floorId) => 1.9 + 2.9 * climb(floorId, 0.4) + 5.4 * climb(floorId, 1.9);
+export const steadyDps = (floorId) => 1.9 + 3.2 * climb(floorId, 0.4) + 5.8 * climb(floorId, 1.9);
 /** Share of the reference hero's HP lost to a normal blow. */
 export const blowShare = (floorId) => 0.17 + 0.24 * climb(floorId, 0.6);
+/** How much more everyone does for every further hero in the fight, because their skills meet each other's effects (see effects.js). */
+const TOGETHER = 0.03;
 /** Seconds a full recommended party of steady players needs for the boss. */
 export const bossSeconds = (floorId) => 40 + 50 * climb(floorId, 0.6);
 
 /**
- * Enemy stats. HP is set for the recommended party and never drops for a smaller one; a larger one raises it.
+ * Enemy stats. HP is set for the recommended party. A smaller one only lacks what they would do for each other; a larger one raises it.
  * Difficulty strength multiplies HP in full and damage by a smaller share, because blows are already heavy.
  */
 export function foeStats(enemyId, floorId, difficultyId, partySize = 1) {
@@ -100,7 +102,7 @@ export function foeStats(enemyId, floorId, difficultyId, partySize = 1) {
   const { strength } = difficultyOf(difficultyId);
   const dps = ref.atk * critFactor(ref) * steadyDps(floorId);
   const heads = Math.max(partySize, recommendedParty(floorId));
-  const seconds = e.rank === 'boss' ? bossSeconds(floorId) * e.hp : 4.2 * e.hp;
+  const seconds = e.rank === 'boss' ? bossSeconds(floorId) * e.hp * (1 + TOGETHER * (partySize - 1)) : 4.2 * e.hp;
   const harder = 1 + (strength - 1) * 0.35;
   return {
     hp: Math.round(dps * seconds * (e.rank === 'boss' ? heads : 1 + (heads - 1) * 0.5) * strength),

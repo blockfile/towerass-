@@ -27,6 +27,8 @@ describe('who comes in a wave', () => {
 
 describe('whom an enemy goes for', () => {
   const hide = (fight, h, time = 60) => fight.give(h, 'veil', { until: fight.now + time });
+  /** Out of the way of what was meant for others: being hit would show them. */
+  const aside = (h) => Object.assign(h, { x: -11, z: -2, trail: [] });
   const watch = (party, foes = 1) => {
     const d = duel({ classes: party, foes });
     for (const f of d.fight.foes) Object.assign(f, { restUntil: 0, speed: 3 });
@@ -44,20 +46,24 @@ describe('whom an enemy goes for', () => {
     return [...seen].sort();
   };
 
-  it('nobody picks a veiled hero while someone else stands', () => {
+  // More about being unseen, also alone, in fight.unseen.test.js.
+  it('nobody picks a hero they do not see while someone else stands', () => {
     const { fight, h } = watch(['assassin', 'warrior', 'mage'], 3);
     hide(fight, h);
+    aside(h);
     expect(targets(fight, 25)).toEqual([2, 3]);
   });
-  it('an enemy lets go of a hero who vanishes, but a blow on its way still falls', () => {
+  it('an enemy lets go of a hero who vanishes, but a blow on its way still falls where they were', () => {
     const d = duel({ party: [['assassin', { level: 60 }], ['warrior', { level: 60 }]] });
     const { fight, foe, h } = d;
     const b = throwBlow(d, { ...BLOW, shape: { k: 'cone', r: 3, arc: 1 }, track: true });
     run(fight, 0.2);
     hide(fight, h);
+    aside(h);
     until(fight, b.hit + GRACE + 0.05);
     expect(b.target).toBe(h);
-    expect(h.skill.hits).toBe(1);
+    expect(b.shape.yaw).toBeCloseTo(Math.PI, 1);
+    expect(h.skill.hits).toBe(0);
     Object.assign(foe, { plan: null, restUntil: Infinity });
     run(fight, 0.1);
     expect(foe.target.id).toBe(2);
@@ -71,25 +77,16 @@ describe('whom an enemy goes for', () => {
     fight.begin(foe, 'triple');
     expect(fight.blows[0].target).toBe(h);
     hide(fight, h);
+    aside(h);
+    fight.heroes[1].mercyUntil = Infinity;
     const meant = new Set();
     for (let i = 0; i < 150; i++) {
       run(fight, 0.01);
       for (const b of fight.blows) meant.add(`${b.id}:${b.target.id}`);
     }
-    expect([...meant].map((x) => x.split(':')[1])).toEqual(['1', '2', '2']);
+    expect([...meant].slice(0, 3).map((x) => x.split(':')[1])).toEqual(['1', '2', '2']);
   });
-  it('with everyone veiled, lesser enemies start nothing and a boss is not fooled', () => {
-    const { fight } = watch(['assassin'], 2);
-    hide(fight, fight.heroes[0], 6);
-    expect(targets(fight, 5.8)).toEqual([]);
-    expect(targets(fight, 6)).toEqual([1]);
-    const b = watch(['assassin']);
-    b.foe.boss = true;
-    b.foe.def = { ...b.foe.def, patterns: ['cleave'], later: [] };
-    hide(b.fight, b.h);
-    expect(targets(b.fight, 5)).toEqual([1]);
-  });
-  it('safe ground appears for everyone, also for the veiled', () => {
+  it('safe ground appears for everyone, also for those nobody sees', () => {
     const d = duel({ classes: ['assassin', 'warrior'] });
     const [a, b] = d.fight.heroes;
     Object.assign(a, { x: -9 });

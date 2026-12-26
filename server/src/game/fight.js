@@ -6,7 +6,7 @@
  * ordinary latency never turns a good answer into a hit.
  *
  * This file holds the state, the stages and what the room and the players see. The rest of the methods, by subject:
- * heroes.js, skills.js, statuses.js, enemies.js, missiles.js.
+ * heroes.js, skills.js, statuses.js, unseen.js, enemies.js, missiles.js.
  *
  * Events sent to players (`k` is the kind, `id` the unit it is about, all times in room time, `l` a skill's level):
  *   stage   { stage: intro|wave|boss|won|lost, until? }      spawn { unit, at, wake }    die { id }      left { id }
@@ -15,19 +15,34 @@
  *   ring    { id, by, x, z, r0, speed, width, born, until }  blink { id, x, z, yaw }                phase { id }
  *   cast    { id, s, l, at, hit, x, z, yaw, tx, tz, ready }  dodge { id, at, dx, dz }   parry { id, at }
  *   evade   { id, perfect, ms }   parried { id, by, perfect, ms, blow? | shot? }   early { id }     broken { id, until }
- *   dmg     { id, by, n, crit?, soaked?, dot?, s?, oath? }   `dot`: the status that did it   `oath`: taken for an ally
+ *   dmg     { id, by, n, crit?, soaked?, dot?, s?, oath?, e?, up?, low?, c?, a? }
+ *           `dot`: the status that did it, also `cursed`   `oath`: taken for an ally   `e`: the element of a skill's blow
+ *           `up`: 1, a combo made this blow stronger   `low`: 1, the enemy's effect made it weaker ("Resisted")
+ *           `c`: this damage is what a combo did on top (a burst on others, the rest of a poison), not a blow of its own
+ *           `a`: 1, the ambush of a hero nobody saw
+ *   ambush  { id, by, s, back? }: the first blow out of hiding met this enemy, `back`: 1 from behind. Once per enemy, before its `dmg`.
+ *           The hero is seen again: their `veil` ends in the same message, unless it had just run out.
+ *   combo   { id, by, c, s, with?, to? }: skill `s` of hero `by` met an effect on enemy `id`; `c` is a key of COMBOS, whose `on`
+ *           is gone now unless it `stays`, and whose `x` is 1 where one effect only turned into another. `with`: the other hero
+ *           who had put the effect there. `to`: the enemies the lightning, splinters, fire or fear went on to, nearest first.
+ *           Sent once per cast and enemy, right before the blow (`dmg` with `up`) and the effects that end and begin (`st`).
+ *   shrug   { id, s }: the enemy has had too much of this effect lately, and it did nothing ("Used to it")
  *   heal    { id, n, by? }        blocked { id, by }: aegis stopped a blow             potion { id, kind, left, ready }
  *   field   { id, by, s, l, x, z, r, born, until }           fieldEnd { id }: before its time
  *   song    { by, s, l, r, born, until }: starts, or its end changes                   songEnd { by, s }
- *   st      { id, s, until, v, by? }: a hero got a status or it changed. `by`: who swore an oath. `until` is null while a song keeps it going and 0
- *           when it was taken away early; `v` is its strength, or HP per second.
+ *   st      { id, s, until, v, by? }: a hero or an enemy got a status or it changed. `until` is null while a song keeps it going and 0 when it
+ *           was taken away early; one that simply runs out is not told. `v` is its strength, or HP per second. `by`: the hero who swore the
+ *           oath, or who put the effect on the enemy. A foe's times are final: shorter on a boss, and shorter when it is used to it.
+ *           An enemy that dies and a hero who leaves lose all of them without a word; of a hero who falls each is told.
  *   ward    { id, until }: a hero got a shield or it lasts longer; how much is left of it is in the snapshot
  *   ready   { id, ready: { [skill]: time }, charges? }: cooldowns (or dodges) that changed outside a cast
  *   down { id }   up { id }   grace { id }   pull { id, x, z }
- *   deny    { id, what, why?, ready?, charges?, chargeAt? }   why: locked|busy|cooldown|mana|alone (nobody to help)
+ *   deny    { id, what, why?, ready?, charges?, chargeAt? }
+ *           why: locked|busy|cooldown|mana|alone (nobody to help)|asleep (it would only hit a boss at its entrance, which cannot be hurt yet)
+ * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  BREAK, CLASSES, ENEMIES, Rng, STATUS_ORDER, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, yawTo,
+  BREAK, CLASSES, ENEMIES, Rng, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, yawTo,
 } from '@ascension/shared';
 import { enemies } from './enemies.js';
 import { heroes } from './heroes.js';
@@ -35,12 +50,12 @@ import { lerp, r2, r3 } from './measure.js';
 import { missiles } from './missiles.js';
 import { skills } from './skills.js';
 import { statuses } from './statuses.js';
+import { unseen } from './unseen.js';
 
 const INTRO = 1.6;
 const BOSS_INTRO = 2.4;
 const BREATH = 1.8;
 const WAVE_SHARE = 0.3;
-const BIT = Object.fromEntries(STATUS_ORDER.map((id, i) => [id, 1 << i]));
 
 export class Fight {
   constructor({ floorId, difficultyId, heroes, seed }) {
@@ -68,7 +83,7 @@ export class Fight {
       hp: h.stats.hp, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
       x: (i - (heroes.length - 1) / 2) * 1.7, z: -6, yaw: 0, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
       charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, ready: {}, potionAt: 0,
-      safe: [], mercyUntil: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true, reviving: null, revived: 0,
+      lastSeen: null, cover: 0, safe: [], mercyUntil: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true, reviving: null, revived: 0,
       tally: { damage: 0, healing: 0, taken: 0 }, skill: { reaction: 0, samples: 0, best: null, perfectDodges: 0, dodges: 0, parries: 0, hits: 0 },
     }));
     this.setStage('intro', INTRO);
@@ -107,12 +122,11 @@ export class Fight {
     return out;
   }
 
-  /** [id, x, z, yaw, hp, shield, mana or break %, flags, revive %] for everyone still in the fight. */
+  /** [id, x, z, yaw, hp, shield, mana or break %, UNIT_FLAG bits, revive %] for everyone still in the fight. Statuses are not in it: see `st`. */
   snapshot() {
     return [...this.heroes.filter((h) => !h.gone), ...this.foes].map((u) => {
       const foe = !u.characterId;
       let bits = 0;
-      for (const id of u.statuses.keys()) bits |= BIT[id];
       if (u.down) bits |= UNIT_FLAG.down;
       if (foe && u.brokenUntil > this.now) bits |= UNIT_FLAG.broken;
       if (foe && u.wounded) bits |= UNIT_FLAG.wounded;
@@ -230,8 +244,8 @@ export class Fight {
     const boss = def.rank === 'boss';
     const foe = {
       id: this.nextId++, enemyId, def, boss, x, z, yaw: yawTo(x, z, 0, -4), hp: s.hp, maxHp: s.hp, atk: s.atk, speed: s.speed, lead: s.lead, level: s.level,
-      radius: def.radius, poise: 0, poiseMax: boss ? BREAK.max * (1 + 0.55 * (Math.max(heads, 1) - 1)) : 26, poisedAt: 0, brokenUntil: 0, statuses: new Map(),
-      plan: null, want: null, target: null, motion: null, wounded: false, called: false, last: null, dead: false,
+      radius: def.radius, poise: 0, poiseMax: boss ? BREAK.max * (1 + 0.55 * (Math.max(heads, 1) - 1)) : 26, poisedAt: 0, brokenUntil: 0, statuses: new Map(), tired: {}, bittenAt: -9,
+      plan: null, want: null, target: null, hunt: null, motion: null, wounded: false, called: false, last: null, dead: false,
       inertUntil: this.now + inert, restUntil: this.now + inert + (boss ? 0.4 : this.rng.range(0.2, 1.4)), side: this.rng.chance(0.5) ? 1 : -1,
     };
     this.foes.push(foe);
@@ -279,11 +293,11 @@ export class Fight {
   }
 
   heroView(h) {
-    return { id: h.id, kind: 'hero', characterId: h.characterId, name: h.name, classId: h.classId, level: h.level, look: h.look, maxHp: h.stats.hp, maxMana: h.stats.mana, speed: r2(moveSpeed(h.stats)), online: h.online, ward: h.shield ? r3(h.shieldUntil) : 0, st: [...h.statuses].map(([id, st]) => this.statusView(id, st)) };
+    return { id: h.id, kind: 'hero', characterId: h.characterId, name: h.name, classId: h.classId, level: h.level, look: h.look, maxHp: h.stats.hp, maxMana: h.stats.mana, speed: r2(moveSpeed(h.stats)), online: h.online, ward: h.shield ? r3(h.shieldUntil) : 0, st: this.statusList(h) };
   }
   foeView(f) {
-    return { id: f.id, kind: 'foe', enemyId: f.enemyId, boss: f.boss, maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius };
+    return { id: f.id, kind: 'foe', enemyId: f.enemyId, boss: f.boss, maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
   }
 }
 
-Object.assign(Fight.prototype, heroes, skills, statuses, enemies, missiles);
+Object.assign(Fight.prototype, heroes, skills, statuses, unseen, enemies, missiles);
