@@ -79,12 +79,9 @@ function Difficulties({ progress, floorId, value, onPick }) {
           const done = (progress[floorId] ?? 0) > i;
           return (
             <label key={d.id} className={cx('slab slab-btn fd-way', done && 'is-cleared', !open && 'is-locked')} title={`${d.name}: ${terms(d)}`}>
-              <input type="radio" name="difficulty" value={d.id} checked={d.id === value} disabled={!open} onChange={() => onPick(d.id)} className="sr-only" />
+              <input type="radio" name="difficulty" value={d.id} checked={d.id === value} disabled={!open} onChange={() => onPick(d.id)} aria-label={[d.name, done ? 'cleared' : !open && 'locked', terms(d)].filter(Boolean).join(', ')} className="sr-only" />
               <span className="fd-glass" aria-hidden="true">{done ? <Glyph id="check" /> : open ? <i /> : <Glyph id="lock" />}</span>
-              <span className="fd-way-name font-bold">
-                {d.name}
-                <span className="sr-only">{done ? ', cleared' : open ? '' : ', locked'}, </span>
-              </span>
+              <span className="fd-way-name font-bold">{d.name}</span>
               <span className="fd-way-terms text-sm text-bone-dim">{terms(d)}</span>
             </label>
           );
@@ -155,11 +152,11 @@ function FloorDetail({ me, floorId }) {
 
           {me.fight ? (
             <div className="grid gap-2">
-              <p className="leading-snug">You are already fighting on floor {me.fight.floorId}, {floorOf(me.fight.floorId).name}.</p>
+              <p className="lg:text-sm">You are already fighting on floor {me.fight.floorId}, {floorOf(me.fight.floorId).name}.</p>
               <Button to={`/fight/${me.fight.id}`} variant="primary" size="lg" className="fd-go">Return to the fight</Button>
             </div>
           ) : !open ? (
-            <p className="flex items-center gap-3">
+            <p className="fd-go flex items-center gap-3">
               <Glyph id="lock" className="size-5 shrink-0 text-dusk-300" />
               Clear floor {floorId - 1} to open this one.
             </p>
@@ -220,7 +217,7 @@ export default function Tower() {
             <FloorPicker progress={progress} value={floorId} onPick={pick} className="flex-1" />
           </Slab>
         ) : (
-          <div className="pointer-events-none! flex h-[22rem] items-end pb-4 *:pointer-events-auto">
+          <div className="pointer-events-none! flex h-[min(22rem,60dvh)] items-end pb-4 *:pointer-events-auto">
             <div className="grid w-full grid-cols-[3.25rem_1fr_3.25rem] gap-2">
               <Button className="px-0 font-display text-3xl" aria-label="One floor down" disabled={floorId === 1} onClick={() => pick(floorId - 1)}><span aria-hidden="true">−</span></Button>
               <Button onClick={() => setChoosing(true)} className="font-bold">Floor {floorId}: choose another</Button>
