@@ -123,6 +123,19 @@ const SKILL_SOUND = {
 };
 /** When something called from the sky arrives. */
 const LANDING = { starfall: () => { boom(100, 0.42); bells([1047, 1319, 1568], 0.04, 0.08); }, cataclysm: () => { boom(70, 0.7); noise(1200, { to: 90, dur: 0.9, vol: 0.4, q: 0.4 }); }, judgement: () => { boom(120, 0.34); glass(784); }, daybreak: () => bells([523, 659, 784, 1047], 0.05, 0.1), lullaby: () => chord([587, 494, 392, 330], 0.11, { vol: 0.09, dur: 0.7 }), execute: () => boom(100, 0.45) };
+/** At the forge: the same blow of the hammer, and what comes of it. */
+const FORGE = {
+  up: () => bells([659, 880, 1319], 0.07, 0.09),
+  back: () => { tone(330, { to: 147, dur: 0.6, vol: 0.22, type: 'triangle', delay: 0.12 }); noise(500, { to: 160, dur: 0.4, vol: 0.18, q: 0.7, type: 'lowpass', delay: 0.14 }); },
+  /** Falls back as well. The crack comes when it is seen. */
+  crack: () => { FORGE.back(); noise(5200, { to: 2600, dur: 0.05, vol: 0.5, q: 2.4, delay: 0.5 }); noise(3800, { to: 1500, dur: 0.09, vol: 0.44, q: 2, delay: 0.6 }); tone(2093, { to: 1760, dur: 0.5, vol: 0.05, delay: 0.62 }); },
+  break: () => {
+    noise(4600, { to: 500, dur: 0.24, vol: 0.6, q: 0.8, delay: 0.1 });
+    tone(110, { to: 34, dur: 0.9, vol: 0.5, delay: 0.1 });
+    tone(415, { to: 104, dur: 1.1, vol: 0.18, type: 'sawtooth', delay: 0.14 });
+    [0.42, 0.55, 0.63, 0.78, 0.95].forEach((delay, i) => noise(3400 - i * 420, { to: 1300 - i * 150, dur: 0.07, vol: 0.24 - i * 0.03, q: 3, delay }));
+  },
+};
 /** Allies are heard, but never over the two cues that ask for an answer. */
 function heard(own, play) {
   level = own ? 1 : 0.3;
@@ -189,6 +202,12 @@ export const sfx = {
     tone(93, { to: 72, dur: 1.4, vol: 0.32, type: 'square', delay: 0.05 });
   },
   heal: () => tone(660, { to: 990, dur: 0.22, vol: 0.12 }),
+  /** `what` came of a blow at the forge: up, back, crack (back for the first time) or break. */
+  forge(what) {
+    noise(2100, { to: 900, dur: 0.07, vol: 0.4, q: 1.5 });
+    tone(784, { to: 740, dur: 0.4, vol: 0.14, type: 'square' });
+    FORGE[what]();
+  },
   down: () => tone(300, { to: 60, dur: 0.9, vol: 0.4, type: 'sawtooth' }),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, { dur: 0.5, vol: 0.2, type: 'triangle', delay: i * 0.11 })),
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, { dur: 0.6, vol: 0.2, type: 'triangle', delay: i * 0.18 })),

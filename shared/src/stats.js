@@ -23,11 +23,11 @@ function classStats(classId, level) {
   return s;
 }
 
-/** Final hero stats: class base + level growth + equipped items, then what passive skills add. */
+/** Final hero stats: class base + level growth + equipped items, then what passive skills and the powers of gear add. */
 export function heroStats({ classId, level, items = [], skills = {} }) {
   const s = classStats(classId, level);
   for (const item of items) for (const [k, v] of Object.entries(itemStats(item))) s[k] += v;
-  const mods = modsOf(skills);
+  const mods = modsOf(skills, items);
   for (const k of ['hp', 'mana', 'atk', 'def']) s[k] *= 1 + (mods[`${k}Pct`] ?? 0);
   for (const k of ['crit', 'critDmg', 'speed']) s[k] += mods[k] ?? 0;
   return tidy(s);
@@ -45,6 +45,17 @@ export function powerOf(s) {
   return Math.round(Math.sqrt(offense * defense) * 2);
 }
 
+/** [level, how much more], fitted to simulated climbs. It dips before floor 50, where the first Mythical pieces lie. */
+const USUAL_RARITY = [[1, 1.03], [10, 1.06], [20, 1.115], [30, 1.22], [49, 1.17], [70, 1.315]];
+/** How much more than its bare stats the gear of an ordinary climber is worth at this level: rarity, and enhancement. */
+export function usualRarity(level) {
+  const i = USUAL_RARITY.findIndex(([at]) => at >= level);
+  if (i < 1) return USUAL_RARITY.at(i)[1];
+  const [[from, low], [to, high]] = USUAL_RARITY.slice(i - 1, i + 1);
+  return low + ((high - low) * (level - from)) / (to - from);
+}
+export const usualEnhance = (level) => 1 + ENHANCE_STEP * (0.5 + level * 0.075);
+
 /**
  * The hero a floor is built around: floor level, a full set one or two floors old, rarity and enhancement rising with
  * the climb. Averaged over the classes. Enemies are scaled from this, so gear and floors can never drift apart.
@@ -53,17 +64,18 @@ const referenceCache = new Map();
 export function referenceHero(floorId) {
   if (referenceCache.has(floorId)) return referenceCache.get(floorId);
   // Fitted to simulated climbs: see server/scripts/career.mjs.
-  const gearLevel = Math.max(1, floorId * 0.97 - 1.5);
+  const gearLevel = Math.max(1, floorId * 1.005 - 1.85);
   const have = Math.min(1, 0.05 + floorId * 0.13); // share of slots filled on the first floors
-  const rarity = 1.04 + 0.32 * Math.min(1, floorId / 30);
-  const enhance = 1 + ENHANCE_STEP * (0.5 + floorId * 0.075);
+  const rarity = usualRarity(floorId);
+  const enhance = usualEnhance(floorId);
   const subs = 0.3 + 1.9 * Math.min(1, floorId / 30);
   const gear = {};
   for (const slot of Object.values(SLOTS)) {
+    const [main] = Object.values(slot.leans);
     const share = (slot.id === 'weapon' ? 1 : have) * enhance * rarity;
-    const spare = STAT_IDS.filter((s) => !(s in slot.main));
+    const spare = STAT_IDS.filter((s) => !(s in main));
     for (const stat of STAT_IDS) {
-      const mult = slot.main[stat] ?? (0.42 * subs) / spare.length;
+      const mult = main[stat] ?? (0.42 * subs) / spare.length;
       gear[stat] = (gear[stat] ?? 0) + (STATS[stat].base + STATS[stat].perLevel * gearLevel) * mult * share;
     }
   }

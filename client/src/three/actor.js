@@ -65,7 +65,7 @@ function envelope(c, t) {
 /** What a hero wears, reduced to what the model needs. */
 export function lookOf(items = []) {
   const look = {};
-  for (const i of items) if (i.equipped !== false) look[i.slot] = { rarity: i.rarity, enhance: i.enhance, region: ITEM_TEMPLATES[i.templateId].region };
+  for (const i of items) if (i.equipped !== false) look[i.slot] = { id: i.templateId, rarity: i.rarity, enhance: i.enhance, region: ITEM_TEMPLATES[i.templateId].region };
   return look;
 }
 

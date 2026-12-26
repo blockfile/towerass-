@@ -1,16 +1,12 @@
 import {
-  BASE_EXP, BASE_GOLD, CLASSES, ITEM_TEMPLATES, REGIONS, RARITIES, Rng, SLOT_IDS,
-  difficultyOf, floorOf, rollItem,
+  BASE_EXP, BASE_GOLD, CLASSES, Rng,
+  difficultyOf, floorOf, lootOf, relicOf, rollFind, rollItem, rollRarity,
 } from '@ascension/shared';
 
 /** Rewards shrink for heroes far above the content, so farming easy floors stops paying (section 10.4). */
 export function farmingFactor(heroLevel, floor, difficulty) {
   const over = heroLevel - (floor.level + difficulty.itemLevel) - 6;
   return over <= 0 ? 1 : Math.max(0.2, 1 - 0.07 * over);
-}
-
-function rollRarity(rng, luck, atLeast = 0) {
-  return rng.weighted(RARITIES.map((r, i) => ({ id: r.id, weight: i < atLeast ? 0 : r.chance * (i === 0 ? 1 : 1 + luck) }))).id;
 }
 
 /**
@@ -33,27 +29,28 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
   };
   if (!won) return out;
 
-  const { prefix } = REGIONS[floor.region];
-  const { weapon } = CLASSES[hero.classId];
+  const { classId } = hero;
   const level = floor.level + difficulty.itemLevel;
-  const template = (slot = rng.pick(SLOT_IDS)) => `${prefix}.${slot === 'weapon' ? weapon : slot}`;
-  const drop = (rarity, templateId) => out.items.push(rollItem(rng, { templateId, rarity, level }));
+  const finds = lootOf(floorId, CLASSES[classId].weapon);
+  /** `kind`: find, relic or first, see drops.js in the shared rules. */
+  const drop = (kind, template) => out.items.push(rollItem(rng, { templateId: template.id, rarity: rollRarity(rng, floorId, difficultyId, kind), level, classId }));
   const add = (id, n) => n > 0 && (out.materials[id] = (out.materials[id] ?? 0) + n);
 
   add('ember', Math.round(rng.range(2, 4) * difficulty.reward));
   if (floor.id > 5) add('resin', Math.round(rng.range(1, 2) * (1 + floor.id / 25) * difficulty.reward));
   if (floor.id > 10 && rng.chance(Math.min(1, 0.25 + floor.id / 80) * Math.min(1, difficulty.reward))) add('core', difficulty.reward >= 1.7 ? 2 : 1);
 
-  const relic = Object.values(ITEM_TEMPLATES).find((t) => t.boss === floor.boss);
-  if (relic && rng.chance(0.18 * (1 + difficulty.luck))) drop(rollRarity(rng, difficulty.luck, 2), relic.id);
-  else if (rng.chance(0.85)) drop(rollRarity(rng, difficulty.luck), template());
+  // A relic comes in place of an ordinary find.
+  const found = rollFind(rng, difficultyId);
+  if (found) drop(found, found === 'relic' ? relicOf(floor.boss) : rng.pick(finds));
 
   if (firstClear) {
     out.firstClearBonus = { exp: Math.round(BASE_EXP * worth), gold: Math.round(BASE_GOLD * worth) };
     out.exp += out.firstClearBonus.exp;
     out.gold += out.firstClearBonus.gold;
     if (floor.id % 5 === 0) add('core', floor.id > 50 ? 2 : 1);
-    drop(rollRarity(rng, difficulty.luck, 2), template(floor.id % 2 ? 'weapon' : undefined));
+    // The first clear always gives a Rare piece or better: the weapon where the floor has one.
+    drop('first', finds.find((t) => t.weapon) ?? rng.pick(finds));
   }
   return out;
 }

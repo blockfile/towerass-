@@ -254,6 +254,16 @@
       repeating-conic-gradient(from 9deg at 50% 44%, transparent, rgb(255 200 90 / 0.3) 1.2deg 11deg, transparent 12.2deg 36deg),
       var(--ground);
   }
+  /* What failed tries at the forge leave on a piece. Cracked: a fine line. Broken: two halves, and no light on it or behind it. */
+  .flawed { position: relative; display: block; }
+  .flawed > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .crack { fill: #150b29; }
+  /* The side the light falls on. */
+  .crack-edge { fill: #ffe9cf; transform: translate(1.3px, -0.7px); }
+  .half { position: absolute; inset: 0; filter: saturate(0.3) brightness(0.8); }
+  .half:first-child { clip-path: polygon(0 0, 28% 0, 41% 17%, 35% 31%, 52% 46%, 46% 59%, 62% 73%, 57% 85%, 69% 100%, 0 100%); transform: translate(-3%, 2.5%) rotate(-4deg); }
+  .half:last-child { clip-path: polygon(100% 0, 28% 0, 41% 17%, 35% 31%, 52% 46%, 46% 59%, 62% 73%, 57% 85%, 69% 100%, 100% 100%); transform: translate(3%, -2.5%) rotate(4deg); }
+  .item-tile:has(.is-broken) { --edge: color-mix(in oklab, var(--rarity) 55%, var(--color-dusk-700)); --face: radial-gradient(circle at 50% 44%, color-mix(in oklab, var(--rarity) 16%, var(--color-dusk-900)), var(--color-dusk-950) 78%); }
   /* Holds the place of a picture that takes its time. One from memory is there before this shows. */
   .art-hold {
     position: absolute;
@@ -288,8 +298,17 @@
   }
   .item-sign.is-worn { --tl: var(--corner); --br: 5px; top: var(--line); left: var(--line); }
   .item-sign.is-worn::before { content: ''; width: 46%; aspect-ratio: 1; background: var(--color-ember); transform: translate(8%, 8%) rotate(45deg); }
+  .item-sign.is-listed { --tl: var(--corner); --br: 5px; top: var(--line); left: var(--line); }
+  /* a price tag */
+  .item-sign.is-listed::before { content: ''; width: 62%; aspect-ratio: 1.25; background: var(--color-gold); clip-path: polygon(34% 0, 100% 0, 100% 100%, 34% 100%, 0 50%); }
   .item-sign.is-tick { --tr: var(--corner); --bl: 5px; top: var(--line); right: var(--line); color: var(--color-dusk-950); background: var(--color-ember); }
   .item-sign.is-tick > svg { width: 62%; transform: translate(-6%, 8%); }
+  /* Only where it has room; the picture tells it everywhere. */
+  .item-sign.is-word { --bl: var(--corner); --tr: 5px; display: none; left: var(--line); bottom: var(--line); width: auto; aspect-ratio: auto; padding: 0 6px 0 calc(var(--corner) * 0.5 + 2px); font: 700 clamp(0.8125rem, 11cqi, 1.125rem) / 1.35 var(--font-body); color: #ff9aa9; }
+  .item-sign.is-word.is-warning { color: var(--color-gold); }
+  @container (min-width: 4.75rem) {
+    .item-sign.is-word { display: block; }
+  }
   .item-sign.is-plus {
     --br: var(--corner);
     --tl: 5px;

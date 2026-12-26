@@ -5,11 +5,6 @@ import * as G from '../src/index.js';
 const MODELS = ['bat', 'golem', 'slime', 'wolf', 'sprout', 'spider', 'wisp', 'colossus', 'broodmother', 'treant', 'wyrm', 'serpent', 'scarab', 'seraph', 'reaper', 'orrery', 'king', 'hollow', 'gatekeeper', 'priest', 'rat', 'candle', 'toad', 'snail', 'mimic', 'crab', 'crow', 'bellcap', 'moth', 'boar', 'warrior', 'assassin', 'mage', 'cleric', 'bard'];
 const ADORN = ['crown', 'horns', 'halo', 'spikes', 'wings', 'chains', 'crystals', 'banner'];
 
-test('drop chances total 100% and match the document, with Mythic folded into Legendary', () => {
-  assert.ok(Math.abs(G.RARITIES.reduce((s, r) => s + r.chance, 0) - 1) < 1e-9);
-  assert.deepEqual(G.RARITIES.map((r) => r.chance), [0.65, 0.23, 0.09, 0.025, 0.005]);
-});
-
 test('difficulty multipliers match section 3.4', () => {
   assert.deepEqual(G.DIFFICULTIES.map((d) => [d.strength, d.reward]), [[1, 1], [1.5, 1.3], [2.2, 1.7], [3.2, 2.3], [4.5, 3]]);
 });
@@ -117,20 +112,6 @@ test('leveling and enhancing never lower a stat', () => {
   }
 });
 
-test('enhancement costs rise with level and stop at +15', () => {
-  const item = G.rollItem(new G.Rng(1), { templateId: 'en.sword', rarity: 'rare', level: 5 });
-  let prev = 0;
-  for (let enhance = 0; enhance < 15; enhance++) {
-    const cost = G.enhanceCost({ ...item, enhance });
-    assert.ok(cost.gold > prev);
-    prev = cost.gold;
-  }
-  assert.equal(G.enhanceCost({ ...item, enhance: 15 }), null);
-  assert.equal(G.enhanceChance({ ...item, enhance: 15 }), 0);
-  assert.ok(G.enhanceChance({ ...item, enhance: 12, failStreak: 3 }) > G.enhanceChance({ ...item, enhance: 12 }));
-  assert.equal(G.enhanceChance({ ...item, enhance: 14, failStreak: 99 }), 1);
-});
-
 test('rarer items are stronger and have more extra stats', () => {
   G.RARITIES.reduce((prev, r) => {
     const item = G.rollItem(new G.Rng(3), { templateId: 'fo.sword', rarity: r.id, level: 20 });
@@ -159,16 +140,4 @@ test('floors and difficulties unlock in order', () => {
 
 test('an account has room for a hero of every class', () => {
   assert.ok(G.CHARACTER_LIMIT >= G.CLASS_IDS.length);
-});
-
-test('buying gear and selling it back always loses Gold', () => {
-  const rng = new G.Rng(5);
-  for (let top = 0; top <= 100; top += 5) {
-    const progress = Object.fromEntries(G.FLOORS.filter((f) => f.id <= top).map((f) => [f.id, 1]));
-    for (const classId of G.CLASS_IDS) {
-      for (const s of G.shopStock({ classId, progress }).filter((x) => x.kind === 'gear')) {
-        assert.ok(G.sellValue(G.rollItem(rng, s)) < s.price, `${s.sku} at floor ${top}`);
-      }
-    }
-  }
 });

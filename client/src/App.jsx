@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
 import Shell from './components/Shell.jsx';
+import SaleNews from './components/market/SaleNews.jsx';
 import { Button, Loading, Problem, Toasts } from './components/ui.jsx';
 import { useMe } from './lib/me.js';
 import { onFightStart } from './net/socket.js';
@@ -18,7 +19,8 @@ const Tower = page('Tower');
 const Party = page('Party');
 const Hero = page('Hero');
 const Forge = page('Forge');
-const Shop = page('Shop');
+const Market = page('Market');
+const Still = page('Still');
 const Vault = page('Vault');
 const Fight = page('Fight');
 
@@ -92,7 +94,9 @@ export default function App() {
                 <Route path="/party" element={<Party />} />
                 <Route path="/hero" element={<Hero />} />
                 <Route path="/forge" element={<Forge />} />
-                <Route path="/shop" element={<Shop />} />
+                <Route path="/market" element={<Market />} />
+                <Route path="/still" element={<Still />} />
+                <Route path="/shop" element={<Navigate to="/market" replace />} />
                 {DOORS.vault && <Route path={DOORS.vault} element={<Vault />} />}
               </Route>
             </Route>
@@ -100,6 +104,7 @@ export default function App() {
           </Routes>
         </Suspense>
       </Catch>
+      <SaleNews />
       <Toasts />
     </>
   );

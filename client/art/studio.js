@@ -1,19 +1,31 @@
 /**
- * Shows pictures on two sheets: large, then at 88 and 44 px on tiles as in the game; and equipment on tiles of every rarity.
- * /art/studio.html?filter=en. mage  paints everything whose id or file begins with one of the words. make.mjs opens this page to save.
+ * Shows pictures on sheets: large, then at 88 and 44 px on tiles as in the game; equipment on tiles of every rarity; weapons in the hands
+ * of the heroes; the parts in the library.
+ * /art/studio.html?filter=en. mage 7  paints everything whose id or file begins with one of the words, or of the floor with this number.
+ * make.mjs opens this page to save.
  */
 import { CLASSES, ITEM_TEMPLATES, MATERIAL_IDS, POTION_IDS, RARITY_IDS, SKILLS } from '@ascension/shared';
 import { SKILL_COLOR } from '../src/components/icons.jsx';
 import { RARITY_COLOR } from '../src/three/gear.js';
+import { pictureOf } from './forged.js';
+import { heroes } from './heroes.js';
 import { createStage } from './stage.js';
 
 const query = new URLSearchParams(location.search);
-const words = (query.get('filter') ?? '').split(/[\s,]+/).filter(Boolean);
-document.querySelector('input').value = words.join(' ');
+const typed = (query.get('filter') ?? '').split(/[\s,]+/).filter(Boolean);
+document.querySelector('input').value = typed.join(' ');
+/** `7` and `11-17` are floors. */
+const floors = new Set(typed.flatMap((w) => { const [, a, b = a] = w.match(/^(\d+)(?:-(\d+))?$/) ?? []; return a ? Array.from({ length: b - a + 1 }, (_, i) => Number(a) + i) : []; }));
+const words = typed.filter((w) => !/^[\d-]+$/.test(w));
+
+/** The first set of each region and the first twelve relics have files of their own. Everything else belongs to its floor: weapons where the game finds them too. */
+const FIRST_RELICS = ['gatekeeper', 'lampkeeper', 'eldergrove', 'embermaw', 'kingBelow', 'winterQueen', 'firstAscender', 'kingAsh', 'kingRain', 'kingOfKings', 'regentOfNothing', 'theAscendant'];
+const fileOf = (t) => (/^[a-z]{2}\./.test(t.id) ? t.region : FIRST_RELICS.includes(t.boss) ? 'relics' : t.weapon ? `forge/floors/f${t.floor}` : `loot/f${t.floor}`);
+const PATHS = { items: (file) => (/\//.test(file) ? (file.startsWith('forge') ? `../src/three/${file}.js` : `./${file}.js`) : `./items/${file}.js`), things: (file) => `./things/${file}.js`, skills: (file) => `./skills/${file}.js` };
 
 /** Everything that needs a picture: [folder, file it belongs in, id]. */
 const WANTED = [
-  ...Object.values(ITEM_TEMPLATES).map((t) => ['items', t.boss ? 'relics' : t.region, t.id]),
+  ...Object.values(ITEM_TEMPLATES).map((t) => ['items', fileOf(t), t.id]),
   ...['gold', ...MATERIAL_IDS, ...POTION_IDS].map((id) => ['things', 'things', id]),
   ...['parry', 'dodge'].map((id) => ['skills', 'moves', id]),
   ...Object.values(CLASSES).flatMap((c) => [c.basic, ...c.paths.flatMap((p) => p.skills)].map((id) => ['skills', c.id, id])),
@@ -28,14 +40,20 @@ function say(text, kind = 'log') {
   return send(kind, text);
 }
 const fail = (text) => say(text, 'failed');
-const asked = ([folder, file, id]) => !words.length || words.some((w) => [id, file, `${folder}/${file}`].some((name) => name.startsWith(w)));
+const begins = (w, [folder, file, id]) => [id, file, `${folder}/${file}`].some((name) => name.startsWith(w));
+const asked = (x) => !typed.length || words.some((w) => begins(w, x)) || floors.has(ITEM_TEMPLATES[x[2]]?.floor);
 
-/** `folder/id` => how to paint it. A file with a mistake is reported and skipped, and so is a picture of something that does not exist. */
-async function painters() {
+/**
+ * `folder/id` => how to paint it, from the files these pictures belong in. A file with a mistake is reported and skipped, and so is a
+ * picture of something that does not exist.
+ */
+async function painters(list) {
   const known = new Set(WANTED.map(([folder, , id]) => `${folder}/${id}`));
   const all = new Map();
-  for (const [path, load] of Object.entries(import.meta.glob(['./items/*.js', './things/*.js', './skills/*.js']))) {
-    const folder = path.split('/')[1];
+  const files = import.meta.glob(['./items/*.js', './things/*.js', './skills/*.js', './loot/*.js', '../src/three/forge/floors/*.js']);
+  const needed = new Map(list.map(([folder, file]) => [PATHS[folder](file), folder]).filter(([path]) => files[path]));
+  for (const [path, folder] of needed) {
+    const load = files[path];
     let made;
     try {
       made = (await load()).default;
@@ -47,7 +65,7 @@ async function painters() {
       const name = `${folder}/${id}`;
       if (!known.has(name)) fail(`${path}: nothing in the game has the id "${id}".`);
       else if (all.has(name)) fail(`${path}: "${id}" is already painted in another file.`);
-      else all.set(name, make);
+      else all.set(name, folder === 'items' ? pictureOf(id, make) : make);
     }
   }
   return all;
@@ -96,9 +114,13 @@ function sheet(name, width, height) {
   return [g, async () => query.has(name) && send('sheet', await new Promise((done) => canvas.toBlob(done)), name)];
 }
 
-const all = await painters();
-for (const w of words) if (!WANTED.some(([folder, file, id]) => [id, file, `${folder}/${file}`].some((name) => name.startsWith(w)))) fail(`Nothing begins with "${w}". Give the start of an id (en. or fireball) or of a file (frost, skills/mage).`);
-const list = WANTED.filter(asked);
+/** `parts/BLADE` or `parts/HEAD.crook` shows the library instead. */
+const shelf = words.filter((w) => w.startsWith('parts/'));
+const parts = shelf.length ? Object.entries((await import('./parts/index.js')).PARTS).filter(([id]) => shelf.some((w) => `parts/${id}`.startsWith(w))) : [];
+for (const w of words) if (!shelf.includes(w) && !WANTED.some((x) => begins(w, x))) fail(`Nothing begins with "${w}". Give the start of an id (en. or fireball), of a file (frost, skills/mage), or the number of a floor (7, 11-17).`);
+const list = [...(shelf.length && shelf.length === typed.length ? [] : WANTED.filter(asked)), ...parts.map(([id]) => ['parts', '', id])];
+const all = await painters(list.filter(([folder]) => folder !== 'parts'));
+for (const [id, make] of parts) all.set(`parts/${id}`, pictureOf(id, make));
 const picture = createStage();
 const done = [];
 for (const [folder, , id] of list) {
@@ -111,7 +133,7 @@ for (const [folder, , id] of list) {
     const card = new OffscreenCanvas(image.width, image.height);
     card.getContext('2d').putImageData(image, 0, 0);
     done.push({ folder, id, card });
-    if (!query.has('save')) continue;
+    if (!query.has('save') || folder === 'parts') continue;
     let blob;
     for (let quality = 0.9; quality > 0.4 && (!blob || blob.size > LIMIT[folder] * 1024); quality -= 0.06) blob = await card.convertToBlob({ type: 'image/webp', quality });
     if (blob.size > LIMIT[folder] * 1024) throw new Error(`${(blob.size / 1024).toFixed(1)} KB even at the lowest quality, the limit is ${LIMIT[folder]}. Calm its smallest details.`);
@@ -124,19 +146,36 @@ for (const [folder, , id] of list) {
 
 if (done.length) {
   const columns = Number(query.get('columns') ?? Math.min(4, Math.ceil(Math.sqrt(done.length))));
-  const width = Math.max(columns * 272, 560) + 16;
+  const width = Math.max(columns * (Number(query.get('size') ?? 256) + 16), 560) + 16;
   const [wide, small] = [Math.floor((width - 16) / 100), Math.floor((width - 16) / 60)];
   const rows = [columns, wide, small].map((n) => Math.ceil(done.length / n));
-  const from = [16, 16 + rows[0] * 272 + 8, 16 + rows[0] * 272 + rows[1] * 100 + 16];
-  const [g, keep] = sheet('sheet', width, from[2] + rows[2] * 60 + 4);
+  const [step, big] = [Number(query.get('size') ?? 256) + 16, Number(query.get('size') ?? 256)];
+  const from = [16, 16 + rows[0] * (step + 14) + 8, 16 + rows[0] * (step + 14) + rows[1] * 100 + 16];
+  const library = done.every((d) => d.folder === 'parts');
+  const [g, keep] = sheet('sheet', width, library ? from[1] : from[2] + rows[2] * 60 + 4);
+  g.font = '13px "Alegreya Sans", "Segoe UI", sans-serif';
   done.forEach((d, i) => {
-    g.drawImage(d.card, 16 + (i % columns) * 272, from[0] + Math.floor(i / columns) * 272);
+    const [x, y] = [16 + (i % columns) * step, from[0] + Math.floor(i / columns) * (step + 14)];
+    g.drawImage(d.card, x, y, big, big);
+    g.fillStyle = '#d8ccec';
+    g.fillText(ITEM_TEMPLATES[d.id] ? `${d.id}  ${ITEM_TEMPLATES[d.id].name}` : d.id, x + 2, y + big + 11, big + 6);
+    if (library) return;
     tile(g, 16 + (i % wide) * 100, from[1] + Math.floor(i / wide) * 100, d.folder === 'skills' ? 88 : 96, d);
     tile(g, 16 + (i % small) * 60, from[2] + Math.floor(i / small) * 60, d.folder === 'skills' ? 44 : 48, d);
   });
   await keep();
 }
-const things = done.filter((d) => d.folder !== 'skills');
+const things = done.filter((d) => d.folder !== 'skills' && d.folder !== 'parts');
+if (query.has('hands')) {
+  const armed = done.map((d) => ITEM_TEMPLATES[d.id]).filter((t) => t?.weapon);
+  const [g, keep] = sheet('hands', 5 * 300, Math.max(1, Math.ceil(armed.length / 5)) * 400);
+  await heroes(armed, (canvas, i, label) => {
+    g.drawImage(canvas, (i % 5) * 300, Math.floor(i / 5) * 400, 300, 400);
+    g.fillStyle = '#d8ccec';
+    g.fillText(label, (i % 5) * 300 + 10, Math.floor(i / 5) * 400 + 390);
+  }, fail);
+  await keep();
+}
 if (things.length) {
   const [g, keep] = sheet('tiles', 5 * 104 + 5 * 60 + 40, things.length * 104 + 16);
   things.forEach((d, y) => RARITY_IDS.forEach((rarity, x) => {

@@ -1,13 +1,15 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { CLASS_IDS, DIFFICULTY_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
+import { CLASS_IDS, DIFFICULTY_IDS, FLAWS, POTION_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
 import { apiLimit, authLimit, body, hasCharacter, idParam, objectId, signedIn } from '../middleware/index.js';
+import { GameError } from '../lib/errors.js';
 import { Account } from '../models/index.js';
 import { SESSION_COOKIE, addEmail, login, readSession, register, sessionCookie, signIn } from '../services/auth.js';
 import { createCharacter, meView, selectCharacter } from '../services/characters.js';
 import { getFight } from '../services/fights.js';
-import { buy, dispose, enhance, equip, unequip } from '../services/inventory.js';
+import { buyDraught, dispose, enhance, equip, unequip } from '../services/inventory.js';
 import { learn, reset, setSlots, suggest } from '../services/skills.js';
+import { marketRoutes } from './market.js';
 import { forgetWallet, walletRoutes } from './wallet.js';
 
 const credentials = z.object({
@@ -75,18 +77,24 @@ export function apiRoutes(live) {
     res.json(await me(req));
   });
 
+  // Pages from before players had a market of their own still ask here.
+  r.post('/shop/buy', () => {
+    throw new GameError(410, 'reload', 'The shop has moved. Reload the page: the Still in the square sells draughts.');
+  });
+
   r.use(hasCharacter);
-  const change = (path, schema, run) =>
-    r.post(path, body(schema), async (req, res) => {
-      const outcome = await run(req.characterId, req.input);
-      live.heroChanged(req.characterId);
-      res.json(await me(req, { outcome: outcome ?? null }));
-    });
+  const changing = (run) => async (req, res) => {
+    const outcome = await run(req.characterId, req.input);
+    live.heroChanged(req.characterId);
+    res.json(await me(req, { outcome: outcome ?? null }));
+  };
+  const change = (path, schema, run) => r.post(path, body(schema), changing(run));
   change('/inventory/equip', itemRef, equip);
   change('/inventory/unequip', itemRef, unequip);
   change('/inventory/dispose', z.object({ itemIds: z.array(objectId).min(1, 'Choose at least one item.').max(100), mode: z.enum(['sell', 'salvage']) }), dispose);
-  change('/inventory/enhance', itemRef.extend({ from: z.number().int().min(0).max(15) }), enhance);
-  change('/shop/buy', z.object({ sku: z.string().max(60), quantity: z.number().int().min(1).max(20).default(1) }), buy);
+  change('/inventory/enhance', itemRef.extend({ from: z.number().int().min(0).max(15), flaw: z.enum(FLAWS).nullish() }), enhance);
+  change('/still/buy', z.object({ id: z.enum(POTION_IDS, 'The Still does not make that.'), quantity: z.number().int().min(1).max(20).default(1) }), buyDraught);
+  r.use('/market', marketRoutes({ live, change: changing }));
   change('/skills/learn', z.object({ skillId, from: z.number().int().min(0).max(99) }), learn);
   change('/skills/slots', z.object({ slots: z.array(skillId).max(SKILL_SLOTS, `There are ${SKILL_SLOTS} slots.`) }), setSlots);
   change('/skills/suggest', z.object({ path: z.string().max(40) }), suggest);

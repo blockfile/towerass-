@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { CLASS_IDS, DIFFICULTY_IDS, RARITY_IDS, SLOT_IDS, WALLET_KINDS } from '@ascension/shared';
+import { CLASS_IDS, CURRENCY_IDS, DIFFICULTY_IDS, FLAWS, MARKET_KINDS, RARITY_IDS, SLOT_IDS, WALLET_KINDS } from '@ascension/shared';
 
 const { Schema, model } = mongoose;
 const { ObjectId, Mixed } = Schema.Types;
@@ -85,11 +85,19 @@ const itemSchema = new Schema({
   level: { type: Number, required: true },
   stats: { type: Mixed, required: true },
   subs: { type: [{ _id: false, stat: String, value: Number }], default: [] },
+  /** One of POWERS, on epic and legendary finds. */
+  power: { type: String, default: undefined },
   enhance: { type: Number, default: 0, min: 0, max: 15 },
-  failStreak: count,
+  /** What failed tries at the forge left on it. Unset while it is whole. */
+  flaw: { type: String, enum: FLAWS, default: undefined },
   equipped: { type: Boolean, default: false },
   tradeStatus: { type: String, enum: ['tradable', 'bound', 'listed'], default: 'tradable' },
+  /** `shop` is on items from before players had a market of their own. */
   source: { _id: false, kind: { type: String, enum: ['starter', 'drop', 'shop'] }, floorId: Number, difficultyId: String, fightId: ObjectId },
+  /** When it was bought from another hero. */
+  ownedAt: { type: Date, default: undefined },
+  /** Hero level it takes since then: see levelToBuy in the shared rules. */
+  needs: { type: Number, default: undefined },
 }, { timestamps: { createdAt: true, updatedAt: true } });
 // The database itself guarantees one equipped item per slot.
 itemSchema.index({ characterId: 1, slot: 1 }, { unique: true, partialFilterExpression: { equipped: true } });
@@ -141,3 +149,83 @@ const grantSchema = new Schema({
 // Partial, so rows written before fights existed do not collide.
 grantSchema.index({ fightId: 1, characterId: 1 }, { unique: true, partialFilterExpression: { fightId: { $exists: true } } });
 export const RewardGrant = model('RewardGrant', grantSchema);
+
+/** What is for sale: one piece of gear, or a stack of a material or a draught. */
+const goods = {
+  kind: { type: String, enum: MARKET_KINDS, required: true },
+  /** The template of the gear, or the id of the material or draught. No two of them are the same. */
+  ware: { type: String, required: true },
+  itemId: { type: ObjectId },
+  /** A copy of the gear as it was listed. It cannot change while it is. */
+  item: { type: Mixed },
+  /** `floor`: draughts are only for heroes who have cleared no higher one. */
+  thing: { type: { _id: false, id: String, count, floor: Number }, default: undefined },
+  currency: { type: String, enum: CURRENCY_IDS, required: true },
+  price: { type: Number, required: true, min: 1, validate: Number.isInteger },
+};
+
+const listingSchema = new Schema({
+  ...goods,
+  sellerId: { type: ObjectId, required: true },
+  seller: { name: String, classId: String },
+  rarity: String,
+  level: { type: Number, default: 0 },
+  /** Numbers to order by: how strong it is for its slot; the price of one, in thousandths; level, then rarity; rarity, then level. */
+  strength: { type: Number, default: 0 },
+  each: { type: Number, required: true },
+  byLevel: { type: Number, default: 0 },
+  byRarity: { type: Number, default: 0 },
+  /** open: for sale. held: kept for one buyer who is paying outside the game; nothing sets it yet. The others are final. */
+  status: { type: String, enum: ['open', 'held', 'sold', 'cancelled', 'expired'], default: 'open' },
+  hold: { type: { _id: false, buyerId: ObjectId, until: Date }, default: undefined },
+  at: { type: Date, required: true },
+  until: { type: Date, required: true },
+  /** The sale is kept for ever; what became of the listing itself is of no interest after a while. */
+  closedAt: { type: Date, expires: 90 * 86400 },
+}, { versionKey: false });
+listingSchema.index({ sellerId: 1, status: 1, ware: 1, at: -1 });
+const open = { partialFilterExpression: { status: 'open' } };
+listingSchema.index({ until: 1 }, open);
+// The database itself guarantees that a thing is for sale only once.
+listingSchema.index({ itemId: 1 }, { unique: true, partialFilterExpression: { status: 'open', itemId: { $exists: true } } });
+/** What a list can be ordered by, and which way. */
+export const LISTING_ORDERS = { new: ['at', -1], cheap: ['price', 1], dear: ['price', -1], cheapEach: ['each', 1], dearEach: ['each', -1], level: ['byLevel', -1], rarity: ['byRarity', -1], best: ['strength', -1] };
+// The searches in services/market.js name these: one to count and to find what is rare, one to walk along each order.
+// All hold what people filter by, so that only what is shown has to be read.
+const filters = { kind: 1, ware: 1, rarity: 1, level: 1, strength: 1, price: 1, until: 1 };
+listingSchema.index({ ...filters }, { ...open, name: 'wares' });
+listingSchema.index({ kind: 1, each: 1, _id: 1, ware: 1, price: 1, until: 1 }, { ...open, name: 'by_each' });
+for (const field of ['at', 'price', 'byLevel', 'byRarity', 'strength']) listingSchema.index({ [field]: 1, _id: 1, ...filters, [field]: 1 }, { ...open, name: `by_${field}` });
+export const Listing = model('Listing', listingSchema);
+
+/** One row per sale, with everything about it. Written once; only `seen` ever changes. */
+const saleFields = {
+  ...goods,
+  listingId: { type: ObjectId, required: true, unique: true },
+  sellerId: { type: ObjectId, required: true },
+  buyerId: { type: ObjectId, required: true },
+  sellerAccountId: { type: ObjectId, required: true },
+  buyerAccountId: { type: ObjectId, required: true },
+  sellerName: { type: String },
+  buyerName: { type: String },
+  rarity: { type: String },
+  fee: { type: Number, required: true },
+  got: { type: Number, required: true },
+  /** Whether the price says something about what the thing is worth: see `counts` in services/market.js. */
+  counts: { type: Boolean, required: true },
+  at: { type: Date, required: true },
+};
+const saleSchema = new Schema({
+  ...Object.fromEntries(Object.entries(saleFields).map(([name, field]) => [name, { ...field, immutable: true }])),
+  seen: { type: Boolean, default: false },
+}, { versionKey: false });
+for (const op of ['deleteOne', 'deleteMany', 'findOneAndDelete', 'findOneAndReplace', 'replaceOne']) {
+  saleSchema.pre(op, () => {
+    throw new Error('Sales are never deleted or replaced.');
+  });
+}
+saleSchema.index({ sellerId: 1, at: -1, _id: -1 });
+saleSchema.index({ sellerId: 1 }, { name: 'unseen', partialFilterExpression: { seen: false } });
+saleSchema.index({ ware: 1, rarity: 1, currency: 1, at: -1 }, { partialFilterExpression: { counts: true } });
+saleSchema.index({ buyerAccountId: 1, ware: 1, at: -1 }, { partialFilterExpression: { counts: true } });
+export const Sale = model('Sale', saleSchema);

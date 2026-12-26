@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CHARACTER_LIMIT, Rng, enhanceCost, rollItem } from '@ascension/shared';
+import { CHARACTER_LIMIT, Rng, SAFE_ENHANCE, enhanceCost, enhanceOdds, itemStats, rollItem, sellValue } from '@ascension/shared';
 import { createApp } from '../src/app.js';
 import { ensureCollections, startEmbedded } from '../src/db/connect.js';
 import { log } from '../src/lib/logger.js';
@@ -106,10 +106,12 @@ describe('accounts and heroes', () => {
   });
 });
 
-describe('inventory and shop', () => {
+describe('inventory', () => {
   it('swaps equipment and updates stats', async () => {
     const { agent, id, me } = await player();
     const armor = await give(id);
+    expect((await agent.post('/api/inventory/equip').send({ itemId: armor }).expect(422)).body.error.code).toBe('level');
+    await boost(id, { level: 2 });
     const r = (await agent.post('/api/inventory/equip').send({ itemId: armor }).expect(200)).body.me.character;
     expect(r.items.filter((i) => i.equipped && i.slot === 'armor').map((i) => i.id)).toEqual([armor]);
     expect(r.stats.def).toBeGreaterThan(me.character.stats.def);
@@ -140,42 +142,161 @@ describe('inventory and shop', () => {
     expect((await Character.findById(id)).gold).toBe(60 + paid[0].body.outcome.gold);
   });
 
-  it('charges for enhancement, never lowers the item, and refuses a repeated click', async () => {
+});
+
+describe('the forge', () => {
+  const PLENTY = { gold: 1e9, 'materials.ember': 1e5, 'materials.resin': 1e5, 'materials.core': 1e5 };
+  /** A hero with plenty of everything and one piece of gear. */
+  async function smith(over = {}) {
     const { agent, id } = await player();
+    await boost(id, PLENTY);
     const itemId = await give(id);
-    await agent.post('/api/inventory/enhance').send({ itemId, from: 0 }).expect(200);
-    await agent.post('/api/inventory/enhance').send({ itemId, from: 0 }).expect(409);
-    await Item.updateOne({ _id: itemId }, { enhance: 14 });
-    await boost(id, { gold: 1e6, 'materials.resin': 999, 'materials.core': 999 });
-    const cost = enhanceCost(await Item.findById(itemId));
-    let spent = 0;
-    for (let i = 0; i < 20; i++) {
-      const { success, enhance } = (await agent.post('/api/inventory/enhance').send({ itemId, from: 14 }).expect(200)).body.outcome;
-      spent += cost.gold;
-      expect(enhance).toBe(success ? 15 : 14);
-      if (success) break;
+    await Item.updateOne({ _id: itemId }, { $set: over });
+    return { agent, id, itemId, item: () => Item.findById(itemId).lean() };
+  }
+  const strike = (agent, itemId, { enhance, flaw }) => agent.post('/api/inventory/enhance').send({ itemId, from: enhance, flaw });
+  const purse = async (id) => {
+    const { gold, materials } = await Character.findById(id).lean();
+    return { gold, ...materials };
+  };
+  const less = (before, { gold, materials }) => Object.fromEntries(Object.entries(before).map(([k, n]) => [k, n - (k === 'gold' ? gold : (materials[k] ?? 0))]));
+
+  it('always works up to +4', async () => {
+    const { agent, id, itemId, item } = await smith();
+    for (let enhance = 0; enhance < SAFE_ENHANCE; enhance++) {
+      const [before, cost] = [await purse(id), enhanceCost(await item())];
+      const { body } = await strike(agent, itemId, { enhance }).expect(200);
+      expect(body.outcome).toEqual({ result: 'up', first: false, enhance: enhance + 1 });
+      expect(await purse(id)).toEqual(less(before, cost));
     }
-    expect((await Item.findById(itemId)).enhance).toBe(15);
-    expect((await Character.findById(id)).gold).toBe(1e6 - spent);
-    expect((await agent.post('/api/inventory/enhance').send({ itemId, from: 15 }).expect(422)).body.error.code).toBe('max_enhance');
+    // Also for a piece that has come back from above, and it stays cracked.
+    await Item.updateOne({ _id: itemId }, { enhance: 2, flaw: 'cracked' });
+    for (const enhance of [2, 3]) expect((await strike(agent, itemId, { enhance, flaw: 'cracked' }).expect(200)).body.outcome).toEqual({ result: 'up', first: false, enhance: enhance + 1, flaw: 'cracked' });
   });
 
-  it('never overspends under simultaneous purchases', async () => {
-    const { agent, id } = await player();
-    await boost(id, { gold: 50 });
-    const replies = await Promise.all(Array.from({ length: 6 }, () => agent.post('/api/shop/buy').send({ sku: 'potion:health' })));
-    expect(replies.filter((r) => r.status === 200)).toHaveLength(2);
-    expect(await Character.findById(id)).toMatchObject({ gold: 6 });
-    await agent.post('/api/shop/buy').send({ sku: 'material:core' }).expect(404);
-    await agent.post('/api/shop/buy').send({ sku: 'potion:health', quantity: -5 }).expect(400);
+  it('says exactly what became of the piece, whatever that is, and always takes the cost', async () => {
+    const { agent, id, itemId, item } = await smith({ enhance: 13 });
+    const seen = new Set();
+    for (let tries = 0; tries < 300 && seen.size < 4; tries++) {
+      const old = await item();
+      if (!enhanceOdds(old)) {
+        await Item.updateOne({ _id: itemId }, { $set: { enhance: 13 }, $unset: { flaw: 1 } });
+        continue;
+      }
+      const before = await purse(id);
+      const { result, first, enhance, flaw } = (await strike(agent, itemId, old).expect(200)).body.outcome;
+      seen.add(first ? 'first' : result);
+      expect(enhance).toBe(old.enhance + { up: 1, back: -1, break: 0 }[result]);
+      expect(flaw).toBe({ up: old.flaw, back: 'cracked', break: 'broken' }[result]);
+      expect(first).toBe(result === 'back' && !old.flaw);
+      if (result === 'break') expect(old.flaw).toBe('cracked');
+      const now = await item();
+      expect(now).toEqual({ ...old, enhance, ...(flaw && { flaw }), updatedAt: now.updatedAt });
+      expect(await purse(id)).toEqual(less(before, enhanceCost(old)));
+    }
+    expect([...seen].sort()).toEqual(['back', 'break', 'first', 'up']);
   });
 
-  it('sells gear to the bag', async () => {
-    const { agent, id } = await player('assassin');
-    await boost(id, { gold: 500 });
-    const { me } = (await agent.post('/api/shop/buy').send({ sku: 'gear:en.daggers' }).expect(200)).body;
-    expect(me.character.items.find((i) => i.rarity === 'uncommon')).toMatchObject({ templateId: 'en.daggers', equipped: false });
-    await agent.post('/api/shop/buy').send({ sku: 'gear:en.staff' }).expect(404);
+  it('never breaks a whole piece, however high it is', async () => {
+    const { agent, itemId, item } = await smith();
+    for (let i = 0; i < 40; i++) {
+      await Item.updateOne({ _id: itemId }, { $set: { enhance: 14 }, $unset: { flaw: 1 } });
+      const { result } = (await strike(agent, itemId, { enhance: 14 }).expect(200)).body.outcome;
+      expect(['up', 'back']).toContain(result);
+      expect((await item()).flaw).toBe(result === 'up' ? undefined : 'cracked');
+    }
+  });
+
+  it('works where the chance says it does', async () => {
+    const { agent, itemId } = await smith();
+    const next = vi.spyOn(Rng.prototype, 'next');
+    const at = async (roll, more) => {
+      await Item.updateOne({ _id: itemId }, more.flaw ? { $set: more } : { $set: more, $unset: { flaw: 1 } });
+      next.mockReturnValue(roll);
+      return (await strike(agent, itemId, more).expect(200)).body.outcome.result;
+    };
+    // For +7, cracked: 80 works, 10 falls back, 10 breaks.
+    const cracked = { enhance: 6, flaw: 'cracked' };
+    try {
+      expect([await at(0.799, cracked), await at(0.801, cracked), await at(0.899, cracked), await at(0.901, cracked)]).toEqual(['up', 'back', 'back', 'break']);
+      expect([await at(0.799, { enhance: 6 }), await at(0.801, { enhance: 6 }), await at(0.9999, { enhance: 6 })]).toEqual(['up', 'back', 'back']);
+    } finally {
+      next.mockRestore();
+    }
+  });
+
+  it('can do nothing for a broken piece, which keeps its stats and is still of use', async () => {
+    const { agent, id, itemId, item } = await smith({ enhance: 6, flaw: 'broken' });
+    const before = await purse(id);
+    expect((await strike(agent, itemId, { enhance: 6, flaw: 'broken' }).expect(422)).body.error.code).toBe('broken');
+    expect(await purse(id)).toEqual(before);
+    await boost(id, { level: 20, progress: { 1: 1 } });
+    const stats = itemStats(await item());
+    const worn = (await agent.post('/api/inventory/equip').send({ itemId }).expect(200)).body.me.character;
+    expect(itemStats(worn.items.find((i) => i.id === itemId))).toEqual(stats);
+    expect(worn.items.find((i) => i.id === itemId)).toMatchObject({ enhance: 6, flaw: 'broken', equipped: true });
+    await agent.post('/api/inventory/unequip').send({ itemId }).expect(200);
+    const { listing } = (await agent.post('/api/market/list').send({ itemId, price: 5 }).expect(200)).body.outcome;
+    expect(listing.item).toMatchObject({ enhance: 6, flaw: 'broken' });
+    await agent.post('/api/market/cancel').send({ listingId: listing.id }).expect(200);
+    const { outcome } = (await agent.post('/api/inventory/dispose').send({ itemIds: [itemId], mode: 'sell' }).expect(200)).body;
+    expect(outcome.gold).toBe(sellValue({ rarity: 'rare', level: 5, enhance: 6 }));
+    const other = await give(id);
+    await Item.updateOne({ _id: other }, { enhance: 6, flaw: 'broken' });
+    await agent.post('/api/inventory/dispose').send({ itemIds: [other], mode: 'salvage' }).expect(200);
+  });
+
+  it('takes no try that the player was not shown', async () => {
+    const { agent, id, itemId } = await smith({ enhance: 6, flaw: 'cracked' });
+    const before = await purse(id);
+    // The page still shows it whole, or one level lower, or broken.
+    for (const shown of [{ enhance: 6 }, { enhance: 6, flaw: null }, { enhance: 5, flaw: 'cracked' }, { enhance: 6, flaw: 'broken' }]) {
+      expect((await strike(agent, itemId, shown).expect(409)).body.error.code).toBe('changed');
+    }
+    await strike(agent, itemId, { enhance: 6, flaw: 'dented' }).expect(400);
+    expect(await purse(id)).toEqual(before);
+    await Item.updateOne({ _id: itemId }, { enhance: 15 });
+    expect((await strike(agent, itemId, { enhance: 15, flaw: 'cracked' }).expect(422)).body.error.code).toBe('max_enhance');
+  });
+
+  it('counts one of five tries that come at once', async () => {
+    for (const shown of [{ enhance: 2 }, { enhance: 6 }, { enhance: 12, flaw: 'cracked' }]) {
+      const { agent, id, itemId, item } = await smith(shown);
+      const [before, cost] = [await purse(id), enhanceCost(await item())];
+      const replies = await Promise.all(Array.from({ length: 5 }, () => strike(agent, itemId, shown)));
+      const counted = replies.filter((r) => r.status === 200);
+      // One that broke is broken for the next, and any other result has changed the level.
+      expect(counted).toHaveLength(1);
+      expect(replies.filter((r) => r.status === 409)).toHaveLength(4);
+      expect(await item()).toMatchObject({ enhance: counted[0].body.outcome.enhance });
+      expect(await purse(id)).toEqual(less(before, cost));
+    }
+  });
+
+  it('takes pieces from before cracks as whole, however high they are and however often they failed', async () => {
+    const { agent, id, itemId } = await smith();
+    await Item.collection.updateOne({ _id: new mongoose.Types.ObjectId(itemId) }, { $set: { enhance: 9, failStreak: 3 }, $unset: { flaw: 1 } });
+    const shown = (await agent.get('/api/me').expect(200)).body.character.items.find((i) => i.id === itemId);
+    expect(shown).toMatchObject({ enhance: 9 });
+    expect(shown).not.toHaveProperty('flaw');
+    expect(shown).not.toHaveProperty('failStreak');
+    const next = vi.spyOn(Rng.prototype, 'next').mockReturnValue(0.9999);
+    try {
+      expect((await strike(agent, itemId, { enhance: 9 }).expect(200)).body.outcome).toEqual({ result: 'back', first: true, enhance: 8, flaw: 'cracked' });
+    } finally {
+      next.mockRestore();
+    }
+    expect(id).toBeTruthy();
+  });
+
+  it('refuses without the means, and changes nothing', async () => {
+    const { agent, id, itemId, item } = await smith({ enhance: 4 });
+    const before = await item();
+    await boost(id, { 'materials.resin': 0 });
+    expect((await strike(agent, itemId, { enhance: 4 }).expect(422)).body.error.code).toBe('no_materials');
+    await boost(id, { 'materials.resin': 9, gold: 1 });
+    expect((await strike(agent, itemId, { enhance: 4 }).expect(422)).body.error.code).toBe('no_gold');
+    expect(await item()).toEqual(before);
   });
 });
 
@@ -197,7 +318,7 @@ describe('the hero on the page', () => {
     const before = await Promise.all([Character.find().lean(), Item.find().lean()]);
     const changes = {
       '/skills/reset': { price: 0 }, '/skills/suggest': { path: 'bulwark' }, '/skills/learn': { skillId: 'strike', from: 1 }, '/skills/slots': { slots: [] },
-      '/shop/buy': { sku: 'potion:health' }, '/inventory/equip': { itemId }, '/inventory/unequip': { itemId }, '/inventory/enhance': { itemId, from: 0 },
+      '/still/buy': { id: 'health' }, '/market/list': { itemId, price: 5 }, '/market/buy': { listingId: itemId, price: 5 }, '/market/cancel': { listingId: itemId }, '/inventory/equip': { itemId }, '/inventory/unequip': { itemId }, '/inventory/enhance': { itemId, from: 0 },
       '/inventory/dispose': { itemIds: [itemId], mode: 'sell' }, '/fights': { floorId: 1, difficultyId: 'normal' },
     };
     for (const [path, input] of Object.entries(changes)) {
@@ -205,7 +326,7 @@ describe('the hero on the page', () => {
       expect([path, r.status, r.body.error?.code]).toEqual([path, 409, 'changed']);
     }
     expect(await Promise.all([Character.find().lean(), Item.find().lean()])).toEqual(before);
-    await agent.post('/api/shop/buy').set('X-Hero', chosen).send({ sku: 'potion:health' }).expect(200);
+    await agent.post('/api/still/buy').set('X-Hero', chosen).send({ id: 'health' }).expect(200);
     await agent.post('/api/fights').set('X-Hero', chosen).send({ floorId: 1, difficultyId: 'normal' }).expect(201);
   });
 

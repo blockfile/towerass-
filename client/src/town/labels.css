@@ -36,6 +36,7 @@
 
 .town-tag.is-place { font: 500 1.6rem/1 var(--font-display); -webkit-text-stroke-width: 5px; }
 .town-tag.is-place small { display: none; }
+.town-count { padding: 0.15em 0.5em; background: var(--color-ember); color: #1b1430; font: 700 1.0625rem/1.1 var(--font-body); -webkit-text-stroke: 0; text-shadow: none; clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); }
 .town-tag.is-place.is-lit .town-name { color: #ffb67d; }
 
 /* Speech */

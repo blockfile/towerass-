@@ -22,7 +22,8 @@ export const TOWN_BOUNDS = { x0: -54, x1: 54, z0: 22, z1: 126, corner: 16 };
 export const PLACES = [
   { id: 'gate', name: 'The Gate', does: 'Climb the Tower', door: [0, 26.4], reach: 4.6, out: [0, 39], yaw: 0 },
   { id: 'forge', name: 'The Forge', does: 'Strengthen your gear', door: [-20.5, 84], reach: 3, out: [-18.5, 84], yaw: Math.PI / 2 },
-  { id: 'market', name: 'The Market', does: 'Buy supplies and gear', door: [20.5, 84], reach: 3, out: [18.5, 84], yaw: -Math.PI / 2 },
+  { id: 'market', name: 'The Market', does: 'Trade with other heroes', door: [20.5, 84], reach: 3, out: [18.5, 84], yaw: -Math.PI / 2 },
+  { id: 'still', name: 'The Still', does: 'Buy draughts for a fight', door: [16.4, 94.5], reach: 2.6, out: [14.8, 93.6], yaw: -2.12 },
   { id: 'hall', name: 'Climbers’ Hall', does: 'Find a party', door: [-17, 107], reach: 3, out: [-15.4, 105], yaw: Math.PI * 0.75 },
   { id: 'vault', name: 'The Vault', does: 'Connect a wallet', door: [22, 57], reach: 3, out: [20, 58], yaw: -Math.PI / 2 },
   { id: 'inn', name: 'The Long Rest', does: 'See to your hero', door: [17, 107], reach: 3, out: [15.4, 105], yaw: -Math.PI * 0.75 },
@@ -33,7 +34,8 @@ export const placeOf = (id) => PLACES.find((p) => p.id === id);
 export const TOWNSFOLK = [
   { id: 'warden', name: 'Warden Isolde', role: 'Keeps the gate', model: 'warrior', x: -7.4, z: 36, yaw: 0.5, lines: ['The gate is open. It has always been open. That is what worries me.', 'Red on the ground means move. Gold means you may parry. Wait for the flash either way.', 'Past the twentieth floor, bring company.'] },
   { id: 'smith', name: 'Brannoc', role: 'Smith', model: 'warrior', x: -19.4, z: 80.4, yaw: 1.2, lines: ['Bring me embers and I will bring you an edge.', 'Failed today? The next strike has better odds. It always does.', 'Sell what you do not wear, or melt it down.'] },
-  { id: 'trader', name: 'Odile', role: 'Trader', model: 'mage', x: 19.2, z: 80.2, yaw: -1.2, lines: ['Potions first, pride later.', 'My stock gets better when you do.'] },
+  { id: 'trader', name: 'Odile', role: 'Trader', model: 'mage', x: 19.2, z: 80.2, yaw: -1.2, lines: ['Nothing on these tables is mine. Other climbers carried it down.', 'Name your price. The house keeps one part in forty, and only when it sells.', 'What you list waits here for seven days. Then you get it back.'] },
+  { id: 'brewer', name: 'Ysolt', role: 'Keeper of the Still', model: 'mage', x: 17.2, z: 91.2, yaw: -1.6, lines: ['Red closes wounds. Blue clears the head. Do not mix them.', 'Draughts first, pride later.', 'The higher you have climbed, the more I charge. You can afford it by then.'] },
   { id: 'herald', name: 'Teodric', role: 'Herald of the hall', model: 'cleric', x: -13.6, z: 108.6, yaw: 2.5, lines: ['Five to a party. The high floors are built for it.', 'See someone out there you like the look of? Ask them along.'] },
   { id: 'keeper', name: 'Maren', role: 'Keeper of the Vault', model: 'cleric', x: 19.4, z: 61.4, yaw: -1.9, lines: ['Connecting a wallet only proves it is yours. It moves nothing.', 'Nobody here will ever ask for your recovery phrase. If someone does, walk away.'] },
 ];
@@ -111,7 +113,6 @@ export const HOUSES = [
 export const FURNITURE = [
   { kind: 'climber', x: 29, z: 39, ry: -0.75, r: 1.8 },
   { kind: 'stall', sells: 'fruit', x: 17.4, z: 75, ry: -1.1, w: 3.4, d: 2.3 },
-  { kind: 'stall', sells: 'potions', x: 17.4, z: 93, ry: -2.04, w: 3.4, d: 2.3 },
   { kind: 'stall', sells: 'bread', x: -17.4, z: 93, ry: 2.04, w: 3.4, d: 2.3 },
   { kind: 'noticeBoard', x: -10.4, z: 69.4, ry: 0.55, w: 2.8, d: 0.7 },
   { kind: 'signpost', x: 10, z: 69.6, ry: 0, r: 0.6 },
@@ -157,6 +158,7 @@ export const TOWN_SOLIDS = [
   block(-22.6, 112.6, 13, 10, -Math.PI / 4),
   block(22.6, 112.6, 13, 10, Math.PI / 4),
   block(29, 57, 11, 10),
+  block(19.2, 96.2, 5, 4, -2.12),
   ...TOWNSFOLK.map((n) => disc(n.x, n.z, 0.5)),
   // The brook on both sides of the bridge, and the bridge's rails.
   disc(-42, 48.3, 1.1), disc(-42.3, 51, 1.7), disc(-47.4, 46.9, 1.4), disc(-49.4, 46.4, 1.4), disc(-51.4, 45.9, 1.4), disc(-53.4, 45.3, 1.4),

@@ -26,20 +26,21 @@ export const refreshMe = () => queryClient.fetchQuery({ queryKey: KEY, queryFn: 
 
 /**
  * A change to the hero: posts, stores the returned account, and reports failures.
- * `onDone(outcome, input)` runs after the account is updated.
+ * `onDone(outcome, input)` runs after the account is updated. `onFail(error, input)` may return true: then the screen says
+ * itself what happened.
  */
-export function useChange(path, { onDone } = {}) {
+export function useChange(path, { onDone, onFail } = {}) {
   return useMutation({
     mutationFn: (body) => api.post(path, body),
     onSuccess: (data, input) => {
       setMe(data.me);
       onDone?.(data.outcome, input);
     },
-    onError: (err) => {
+    onError: (err, input) => {
       if (err.status === 401) setMe(null);
       // The page was out of date: show the message, then catch up.
       else if (err.status === 404 || err.status === 409) refreshMe().catch(() => {});
-      toast(err.message, 'bad');
+      if (!onFail?.(err, input)) toast(err.message, 'bad');
     },
   });
 }

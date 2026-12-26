@@ -2,7 +2,7 @@
 const vault = Object.keys(import.meta.glob('../pages/Vault.jsx'));
 
 /** { [placeId]: path }. A door stays shut, and is missing here, until there is a page behind it. */
-export const DOORS = { gate: '/tower', forge: '/forge', market: '/shop', hall: '/party', ...(vault.length && { vault: '/vault' }), inn: '/hero' };
+export const DOORS = { gate: '/tower', forge: '/forge', market: '/market', still: '/still', hall: '/party', ...(vault.length && { vault: '/vault' }), inn: '/hero' };
 
 /**
  * The game always begins in town, whatever page was open when it was closed or reloaded. Only the Vault can be opened

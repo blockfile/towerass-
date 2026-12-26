@@ -100,6 +100,11 @@
 .fl-row > .fl-here { position: absolute; top: calc(50% - 20px); right: 11px; }
 .fl-row > .fl-here.is-low { top: calc(50% + 1px); }
 
+/* Two gems in the colours of the pieces that begin there. */
+.fl-fine { display: inline-flex; gap: 4px; margin-left: 9px; }
+.fl-fine i { width: 8px; height: 8px; rotate: 45deg; background: var(--color-rarity-epic); }
+.fl-fine i + i { background: var(--color-rarity-legendary); }
+
 .fl-panes { display: flex; gap: 2px; }
 .fl-panes i { width: 6px; height: 9px; background: #8a7ab2; clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
 .fl-panes i.is-lit { background: var(--light); }

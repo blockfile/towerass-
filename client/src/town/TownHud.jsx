@@ -10,7 +10,7 @@ import { useMe } from '../lib/me.js';
 import Chat from './Chat.jsx';
 import { DOORS } from './doors.js';
 import { Invitation, People, PlayerCard } from './People.jsx';
-import { Controls, Gestures, Places, SIGN, firstTime, seen } from './Panels.jsx';
+import { Controls, Gestures, Places, SIGN, firstTime, seen, soldWords } from './Panels.jsx';
 import { Close, Key } from './parts.jsx';
 import { useTown } from './store.js';
 
@@ -118,6 +118,8 @@ export default function TownHud({ town }) {
   const [back, setBack] = useState(null);
   const byKeys = useRef(false);
   const root = useRef(null);
+  const sales = me?.character?.unseenSales ?? 0;
+  useEffect(() => town.sold(sales), [town, sales]);
   const hero = s.people.find((p) => p.characterId === s.target);
 
   /** What Escape would close, the newest layer first. */
@@ -189,12 +191,12 @@ export default function TownHud({ town }) {
     <button type="button" data-opens={what} className="slab slab-btn town-tool" aria-expanded={on} aria-label={label} onClick={() => (on ? shut(what) : open(what))}>{children}</button>
   );
   const here = s.people.length + 1;
-  const door = s.place && DOORS[s.place] && { sign: SIGN[s.place], ...DOOR[s.place] };
+  const door = s.place && DOORS[s.place] && { sign: SIGN[s.place], ...DOOR[s.place], ...(s.place === 'market' && sales > 0 && { sub: soldWords(sales) }) };
   const ask = door || (s.folk && { title: `Talk to ${s.folk.name}`, sub: `${s.folk.role}, one of the townsfolk` });
   const prompt = ask && s.phase === 'live' && !s.line && <Prompt {...ask} touch={touch} onUse={() => town.use()} />;
   const busy = compact && (hero || s.map || panel || s.invite);
   const low = compact && upright;
-  const map = s.map && !hero && <Places low={low} byKeys={byKeys} onPick={(id) => { shut('map'); town.goTo(id); }} onClose={() => shut('map')} />;
+  const map = s.map && !hero && <Places low={low} sales={sales} byKeys={byKeys} onPick={(id) => { shut('map'); town.goTo(id); }} onClose={() => shut('map')} />;
   /** On a small screen these lie where the thumbs' controls are, which make way. */
   const below = compact && (s.line || (low && map));
   /** And in a low one there is no room for them under a panel. */

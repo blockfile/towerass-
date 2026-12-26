@@ -304,3 +304,22 @@ describe('rewards', () => {
     expect(rollRewards({ ...base, hero: { classId: 'mage', level: 60 } }).reducedBy).toBe(80);
   });
 });
+
+describe('taking part', () => {
+  const endWith = (...work) => {
+    const d = duel({ classes: work.map(() => 'warrior') });
+    work.forEach(([damage, healing], i) => Object.assign(d.fight.heroes[i].tally, { damage, healing }));
+    d.fight.finish(true);
+    return d.fight.result.heroes.map((h) => h.part);
+  };
+  it('is full for a quarter of an equal share, by damage or by healing, and falls below that', () => {
+    expect(endWith([1000, 0], [0, 200], [100, 0])).toEqual([1, 1, 0.923]);
+    expect(endWith([1000, 0], [0, 0])).toEqual([1, 0]);
+    expect(endWith([0, 0], [0, 0])).toEqual([1, 1]);
+    expect(endWith([5, 0])).toEqual([1]);
+  });
+  it('is full for every role in a party of equals', () => {
+    const { result } = playFight({ floorId: 40, classes: ['warrior:bulwark', 'cleric:mercy', 'bard:hymns', 'mage:ruin', 'assassin:shadow'], player: 'skilled', seed: 50, limit: 900 });
+    expect(result.heroes.map((h) => h.part)).toEqual([1, 1, 1, 1, 1]);
+  });
+});

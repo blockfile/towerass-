@@ -1,6 +1,6 @@
-import { REGIONS, floorOf, highestCleared } from './floors.js';
-import { ITEM_TEMPLATES, MAX_ENHANCE, SLOT_IDS, rarityOf, rarityRank } from './items.js';
-import { CLASSES, CLASS_IDS, MAX_LEVEL } from './classes.js';
+import { floorOf, highestCleared } from './floors.js';
+import { ITEM_TEMPLATES, MAX_ENHANCE, rarityOf, rarityRank } from './items.js';
+import { CLASS_IDS, MAX_LEVEL } from './classes.js';
 
 export const INVENTORY_LIMIT = 80;
 /** Heroes of one account: room for one of every class. */
@@ -28,32 +28,47 @@ export function gainExp({ level, exp }, amount) {
   return { level: l, exp: l >= MAX_LEVEL ? 0 : e };
 }
 
-const CHANCES = [1, 1, 1, 1, 0.9, 0.8, 0.75, 0.65, 0.6, 0.5, 0.42, 0.36, 0.3, 0.25, 0.2];
-export const FAIL_BONUS = 0.05;
+/** Up to here a try always works. */
+export const SAFE_ENHANCE = 4;
+/** What a failed try leaves on a piece for good. A cracked one can break, and a broken one is never enhanced again. */
+export const FLAWS = ['cracked', 'broken'];
+/**
+ * The tries that can fail, for +5 to +15, in percent: [works, falls back one level, breaks]. This is a cracked piece. A whole
+ * one never breaks: its first failure sets it back and leaves it cracked.
+ */
+const ODDS = [
+  [90, 5, 5], [86, 7, 7], [80, 10, 10], [74, 13, 13], [68, 16, 16], [60, 20, 20],
+  [50, 23, 27], [44, 23, 33], [38, 22, 40], [32, 20, 48], [26, 18, 56],
+];
 
-/** Chance that the next enhancement succeeds. Each failure in a row adds 5 points. */
-export function enhanceChance(item) {
-  if (item.enhance >= MAX_ENHANCE) return 0;
-  return Math.min(1, CHANCES[item.enhance] + FAIL_BONUS * (item.failStreak ?? 0));
+/** What the next try can do, in percent: { up, back, break }. Null when there is none: at the maximum, and for a broken piece. */
+export function enhanceOdds({ enhance, flaw }) {
+  if (enhance >= MAX_ENHANCE || flaw === 'broken') return null;
+  if (enhance < SAFE_ENHANCE) return { up: 100, back: 0, break: 0 };
+  const [up, back, broken] = ODDS[enhance - SAFE_ENHANCE];
+  return flaw ? { up, back, break: broken } : { up, back: back + broken, break: 0 };
 }
 
-/** Gold and materials for the next enhancement, or null at the maximum. */
+/** What becomes of a piece, for a `roll` from 0 to under 100: { result: up | back | break, enhance, flaw }. */
+export function enhanceResult(item, roll) {
+  const { up, back } = enhanceOdds(item);
+  if (roll < up) return { result: 'up', enhance: item.enhance + 1, flaw: item.flaw };
+  if (roll < up + back) return { result: 'back', enhance: item.enhance - 1, flaw: 'cracked' };
+  return { result: 'break', enhance: item.enhance, flaw: 'broken' };
+}
+
+/** Gold and materials for the next try, or null when there is none. Embers pay for the safe ones, resin and cores for the others. */
 export function enhanceCost(item) {
-  if (item.enhance >= MAX_ENHANCE) return null;
+  if (!enhanceOdds(item)) return null;
   const next = item.enhance + 1;
   const gold = Math.round((14 + 3 * item.level + 0.12 * item.level ** 2) * 1.3 ** item.enhance * (1 + 0.15 * rarityRank(item.rarity)));
-  const materials = {};
-  if (next <= 5) materials.ember = 1 + Math.floor(next / 2);
-  else if (next <= 10) materials.resin = next - 4;
-  else {
-    materials.resin = next - 4;
-    materials.core = next - 10;
-  }
+  const materials = next <= SAFE_ENHANCE ? { ember: 1 + Math.floor(next / 2) } : { resin: next - 4, ...(next > 10 && { core: next - 10 }) };
   return { gold, materials };
 }
 
+/** What the smith pays. An enhancement never brings back what it cost. */
 export function sellValue(item) {
-  return Math.round((6 + 2.4 * item.level + 0.12 * item.level ** 2) * rarityOf(item.rarity).value * (1 + 0.12 * (item.enhance ?? 0)));
+  return Math.round((6 + 2.4 * item.level + 0.12 * item.level ** 2) * rarityOf(item.rarity).value * (1 + 0.1 * (item.enhance ?? 0)));
 }
 
 export function salvageYield(item) {
@@ -63,29 +78,6 @@ export function salvageYield(item) {
   return out;
 }
 
-const potionPrice = (base, top) => Math.round(base * (1 + 0.2 * Math.max(0, top - 1)));
-
-/** Everything the shop sells to this character. Gear is Uncommon and follows the highest floor cleared. */
-export function shopStock({ classId, progress }) {
-  const top = highestCleared(progress);
-  const floor = floorOf(Math.max(1, top));
-  const { prefix } = REGIONS[floor.region];
-  const stock = [
-    { sku: 'potion:health', kind: 'potion', id: 'health', price: potionPrice(22, top) },
-    { sku: 'potion:mana', kind: 'potion', id: 'mana', price: potionPrice(18, top) },
-    { sku: 'material:ember', kind: 'material', id: 'ember', price: potionPrice(22, top) },
-  ];
-  if (top >= 5) stock.push({ sku: 'material:resin', kind: 'material', id: 'resin', price: potionPrice(40, top) });
-  for (const slot of SLOT_IDS) {
-    const templateId = slot === 'weapon' ? `${prefix}.${CLASSES[classId].weapon}` : `${prefix}.${slot}`;
-    stock.push({
-      sku: `gear:${templateId}`,
-      kind: 'gear',
-      templateId,
-      rarity: 'uncommon',
-      level: floor.level,
-      price: Math.round((30 + 9 * floor.level + 0.6 * floor.level ** 2) * (slot === 'weapon' ? 1.5 : 1)),
-    });
-  }
-  return stock;
-}
+const DRAUGHTS = { health: 22, mana: 18 };
+/** What the Still asks this hero for one draught. It follows the highest floor they cleared. */
+export const draughtPrice = (id, progress) => Math.round(DRAUGHTS[id] * (1 + 0.2 * Math.max(0, highestCleared(progress ?? {}) - 1)));

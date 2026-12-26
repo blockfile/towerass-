@@ -6,13 +6,16 @@ import { log } from '../lib/logger.js';
 import { Account } from '../models/index.js';
 import { SESSION_COOKIE, readSession } from '../services/auth.js';
 
-/** Validate a request part and replace it with the parsed value. */
-export const body = (schema) => (req, _res, next) => {
-  const r = schema.safeParse(req.body ?? {});
+/** Validate a request part and keep the parsed value. */
+const parsed = (schema, read) => (req, _res, next) => {
+  const r = schema.safeParse(read(req));
   if (!r.success) throw new GameError(400, 'invalid', r.error.issues[0].message, { field: r.error.issues[0].path.join('.') });
   req.input = r.data;
   next();
 };
+export const body = (schema) => parsed(schema, (req) => req.body ?? {});
+/** What follows the question mark. An empty value counts as none. */
+export const query = (schema) => parsed(schema, (req) => Object.fromEntries(Object.entries(req.query).filter(([, v]) => v !== '')));
 
 export const objectId = z.string().regex(/^[0-9a-f]{24}$/, 'Unknown id.');
 export const idParam = (req, _res, next) => {
@@ -45,15 +48,19 @@ export function hasCharacter(req, _res, next) {
   next();
 }
 
-const limiter = (windowMs, limit, message) =>
+const limiter = (windowMs, limit, message, keyGenerator) =>
   rateLimit({
     // On a developer's own machine every player shares one address.
     windowMs, limit: config.production ? limit : limit * 20, standardHeaders: 'draft-8', legacyHeaders: false,
-    skip: () => config.env === 'test',
+    skip: () => config.env === 'test', ...(keyGenerator && { keyGenerator }),
     handler: (_req, _res, next) => next(new GameError(429, 'slow_down', message)),
   });
 export const authLimit = limiter(10 * 60_000, 30, 'Too many attempts. Wait a few minutes and try again.');
 export const walletLimit = limiter(10 * 60_000, 40, 'Too many wallet requests. Wait a few minutes and try again.');
+// By account: people behind one address do not share these, and many addresses do not add up.
+const byAccount = (req) => String(req.account._id);
+export const marketLimit = limiter(60_000, 60, 'Too many trades at once. Wait a moment.', byAccount);
+export const marketSearchLimit = limiter(60_000, 150, 'Too many searches. Wait a moment.', byAccount);
 export const apiLimit = limiter(60_000, 300, 'Too many requests. Wait a moment.');
 
 export function errorHandler(err, _req, res, _next) {

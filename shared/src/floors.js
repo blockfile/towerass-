@@ -15,13 +15,13 @@ export const REGIONS = {
 export const REGION_IDS = Object.keys(REGIONS);
 export const regionOf = (floorId) => Object.values(REGIONS).find((r) => floorId >= r.floors[0] && floorId <= r.floors[1]);
 
-/** Strength and reward multipliers from section 3.4 of the design document. */
+/** Strength and reward multipliers from section 3.4 of the design document. `relic`: of a hundred wins, how many bring the relic of the boss. */
 export const DIFFICULTIES = [
-  { id: 'normal', name: 'Normal', strength: 1, reward: 1, itemLevel: 0, luck: 0 },
-  { id: 'hard', name: 'Hard', strength: 1.5, reward: 1.3, itemLevel: 4, luck: 0.25 },
-  { id: 'nightmare', name: 'Nightmare', strength: 2.2, reward: 1.7, itemLevel: 8, luck: 0.6 },
-  { id: 'abyssal', name: 'Abyssal', strength: 3.2, reward: 2.3, itemLevel: 12, luck: 1.1 },
-  { id: 'legendary', name: 'Legendary', strength: 4.5, reward: 3, itemLevel: 16, luck: 1.8 },
+  { id: 'normal', name: 'Normal', strength: 1, reward: 1, itemLevel: 0, relic: 15 },
+  { id: 'hard', name: 'Hard', strength: 1.5, reward: 1.3, itemLevel: 4, relic: 19 },
+  { id: 'nightmare', name: 'Nightmare', strength: 2.2, reward: 1.7, itemLevel: 8, relic: 24 },
+  { id: 'abyssal', name: 'Abyssal', strength: 3.2, reward: 2.3, itemLevel: 12, relic: 32 },
+  { id: 'legendary', name: 'Legendary', strength: 4.5, reward: 3, itemLevel: 16, relic: 42 },
 ];
 export const DIFFICULTY_IDS = DIFFICULTIES.map((d) => d.id);
 export const difficultyOf = (id) => DIFFICULTIES.find((d) => d.id === id);

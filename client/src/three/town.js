@@ -21,13 +21,14 @@ const P = () => new Prop();
 const SUN = new THREE.Vector3(-0.8, 0.5, 0.46).normalize();
 const EMBER = '#ffa850';
 
-/** Where each of the five places stands. Their solids are in TOWN_SOLIDS, their doors in PLACES. */
+/** Where each of the places stands. Their solids are in TOWN_SOLIDS, their doors in PLACES. */
 const SITES = {
   forge: { at: [-27.5, 0, 84], ry: Math.PI / 2 },
   market: { at: [27.5, 0, 84], ry: -Math.PI / 2 },
   hall: { at: [-22.6, 0, 112.6], ry: Math.PI * 0.75 },
   inn: { at: [22.6, 0, 112.6], ry: -Math.PI * 0.75 },
   vault: { at: [29, 0, 57], ry: -Math.PI / 2 },
+  still: { at: [19.2, 0, 96.2], ry: -2.12 },
 };
 
 // ---- walls
@@ -157,7 +158,7 @@ function furnish(yard) {
   }
   const make = {
     climber: () => Built.climber(yard),
-    stall: (f) => Built.stall(yard, { sells: f.sells, tints: { fruit: ['#4f8f86', '#e4d3b2'], potions: ['#6d5496', '#e4d3b2'], bread: ['#b8503f', '#e4d3b2'] }[f.sells] }),
+    stall: (f) => Built.stall(yard, { sells: f.sells, tints: { fruit: ['#4f8f86', '#e4d3b2'], bread: ['#b8503f', '#e4d3b2'] }[f.sells] }),
     noticeBoard: () => Built.noticeBoard(yard),
     signpost: () => Built.signpost(yard),
     well: () => Built.well(yard),
@@ -191,10 +192,11 @@ function raiseBuildings(yard) {
   for (const [id, { at, ry }] of Object.entries(SITES)) {
     const m = yard.put(Built[id](yard), { at, ry });
     const out = (p) => new THREE.Vector3(...p).applyMatrix4(m).toArray();
-    for (const h of Built.HEARTHS[id]) yard.lamp(out(h.at), { tint: h.color, power: h.power * 0.11, reach: h.reach, halo: 2.6, shine: 0.22 });
+    for (const h of Built.HEARTHS[id]) yard.lamp(out(h.at), { tint: h.color, power: h.power * 0.11, reach: h.reach, halo: id === 'still' ? 1.2 : 2.6, shine: 0.22 });
     for (const c of Built.CHIMNEYS[id]) smoke.push({ ...c, at: out(c.at) });
     const [x, z] = placeOf(id).door;
-    yard.lamp([x, 3.4, z], { tint: id === 'vault' ? '#7ff0d0' : EMBER, power: id === 'vault' ? 1.3 : 2.6, reach: 9, halo: 0 });
+    // The Still is small and has lights enough of its own.
+    if (id !== 'still') yard.lamp([x, 3.4, z], { tint: id === 'vault' ? '#7ff0d0' : EMBER, power: id === 'vault' ? 1.3 : 2.6, reach: 9, halo: 0 });
   }
   // A few of each kind of house, dealt out along the streets.
   const homes = new Map();

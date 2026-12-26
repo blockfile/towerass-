@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { DIFFICULTIES, TOP_FLOOR, bossOf, floorOf, recommendedParty } from '@ascension/shared';
+import { DIFFICULTIES, FINE_FLOOR, TOP_FLOOR, bossOf, floorOf, recommendedParty } from '@ascension/shared';
 import { cx } from '../../lib/format.js';
 import { floorRange } from '../../lib/tower.js';
 import { Glyph } from '../icons.jsx';
@@ -20,6 +20,9 @@ const Fighting = ({ here, className }) => (
   <span className={cx('fl-here', className)} title={`${heroes(here)} fighting here now`}><Glyph id="hero" className="size-3.5" />{here}</span>
 );
 
+/** Stands at the floor from which on there are Mythical and Legendary pieces. */
+const Fine = ({ id }) => id === FINE_FLOOR && <span className="fl-fine" title="Mythical and Legendary pieces begin here" aria-hidden="true"><i /><i /></span>;
+
 /** What every floor is to the list and to a screen reader. */
 function option(id, on, state, here) {
   return {
@@ -27,7 +30,7 @@ function option(id, on, state, here) {
     'data-floor': id,
     role: 'option',
     'aria-selected': on,
-    'aria-label': `Floor ${id}, ${floorOf(id).name}, ${bossOf(id).name}, ${state}${here ? `, ${heroes(here)} fighting here now` : ''}`,
+    'aria-label': `Floor ${id}, ${floorOf(id).name}, ${bossOf(id).name}, ${state}${id === FINE_FLOOR ? ', Mythical and Legendary pieces begin here' : ''}${here ? `, ${heroes(here)} fighting here now` : ''}`,
   };
 }
 
@@ -42,7 +45,7 @@ export const Row = memo(function Row({ id, done, on, here, rests }) {
         {done > 0 && <Windows lit={done} />}
       </span>
       <span>
-        <span className="fl-name">{name}</span>
+        <span className="fl-name">{name}<Fine id={id} /></span>
         <span className="fl-boss">{boss}</span>
       </span>
       {/* Beside the shorter of the two names, where there is always room. */}
@@ -73,7 +76,7 @@ export const Card = memo(function Card({ id, done, on, here, rests, small }) {
           {done > 0 && <Windows lit={done} />}
         </span>
       </span>
-      <span className="fl-name">{floorOf(id).name}</span>
+      <span className="fl-name">{floorOf(id).name}<Fine id={id} /></span>
       {!small && <Champion kind={bossOf(id).id} beaten={done > 0} />}
       <span className="fl-why">{reason(id, done)}</span>
     </div>

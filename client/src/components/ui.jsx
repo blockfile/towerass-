@@ -64,6 +64,8 @@ export function Dialog({ open, onClose, title, children, actions, className }) {
     const d = ref.current;
     if (open && !d.open) {
       d.showModal();
+      // On a touch screen the keyboard would jump up over what is to be read first.
+      if (document.activeElement.matches('input, textarea') && window.matchMedia('(pointer: coarse)').matches) body.current.focus();
       // The focus goes to the first button, which may be at the very end: a long text still starts at its beginning.
       body.current.scrollTop = 0;
     }
@@ -73,7 +75,7 @@ export function Dialog({ open, onClose, title, children, actions, className }) {
     <dialog ref={ref} className="sheet" aria-label={title} onClose={() => open && onClose?.()} onClick={(e) => e.target === ref.current && e.detail < 2 && ref.current.close()}>
       {open && (
         <Slab className={cx('flex max-h-[90dvh] max-w-full flex-col sm:max-w-[34rem]', className)}>
-          <div ref={body} className="scroll-thin min-h-0 overflow-y-auto p-6 sm:p-8">
+          <div ref={body} tabIndex={-1} className="scroll-thin min-h-0 overflow-y-auto p-6 outline-none sm:p-8">
             {title && <h2 className="mb-4 text-3xl">{title}</h2>}
             {children}
           </div>
@@ -106,7 +108,7 @@ export function Toasts() {
     ref.current.showPopover();
   }, [list.length]);
   return (
-    <div ref={ref} popover="manual" className="pointer-events-none fixed inset-x-0 top-auto bottom-20 m-0 flex w-full flex-col items-center gap-2 overflow-visible border-0 bg-transparent px-4 py-0 text-bone md:bottom-6" role="status" aria-live="polite">
+    <div ref={ref} popover="manual" className="toasts pointer-events-none fixed inset-x-0 top-auto bottom-20 m-0 flex w-full flex-col items-center gap-2 overflow-visible border-0 bg-transparent px-4 py-0 text-bone md:bottom-6" role="status" aria-live="polite">
       {list.map((t) => (
         <button key={t.id} type="button" onClick={() => dismiss(t.id)} style={{ '--edge': TOAST[t.tone], '--face': 'var(--color-dusk-800)' }} className="slab pointer-events-auto max-w-md animate-[settle_0.22s] px-5 py-3 text-left [--cut:9px]">
           {t.message}

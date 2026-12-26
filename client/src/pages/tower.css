@@ -50,6 +50,24 @@
   .fd-way-name { padding: 0.125rem 0 calc(0.3125rem - var(--line)); text-align: center; font-size: 0.9375rem; line-height: 1.2; }
 }
 
+/* ---- what can be found: the chance over the name, in the colours of the rarities ---- */
+.drops { display: flex; justify-content: space-between; gap: 0.25rem 0.5rem; margin-block: 0.375rem 0.25rem; }
+.drops li { font-size: 0.9375rem; line-height: 1.15; }
+.drops strong { display: block; font-size: 1.1875rem; line-height: 1.15; }
+.drops .drops-later { flex: 0 1 11rem; align-self: end; color: var(--color-bone-dim); text-wrap: balance; }
+@container (max-width: 21rem) {
+  .drops { flex-wrap: wrap; column-gap: 0.375rem; }
+  .drops li { font-size: 0.8125rem; }
+  .drops .drops-later { flex-basis: 7rem; }
+}
+.drop-table { width: 100%; margin-top: 0.5rem; }
+.drop-table :is(th, td) { padding: 0.25rem 0; border-bottom: 1px solid var(--color-dusk-700); text-align: right; font-weight: 500; }
+.drop-table thead :is(th, td) { font-size: 0.9375rem; color: var(--color-bone-dim); }
+.drop-table tbody th { text-align: left; font-weight: 700; }
+.drop-table tbody tr:last-child > * { border: 0; }
+/* The floor where they begin, until it is won. */
+.fd-fine { margin-top: 0.625rem; padding: 0.375rem 0.75rem; font-weight: 700; line-height: 1.25; color: #ffe3b0; background: linear-gradient(90deg, color-mix(in oklab, var(--color-rarity-epic) 34%, transparent), color-mix(in oklab, var(--color-rarity-legendary) 34%, transparent)); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+
 /* ---- the numbers ---- */
 .fd-power { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.75rem; }
 .fd-verdict { grid-column: 1 / -1; }
@@ -72,7 +90,7 @@
   .fd-place { container-type: size; }
   .fd {
     --side: 1.25rem;
-    --gap: clamp(0.3125rem, 11cqh - 3.4rem, 1.5rem);
+    --gap: clamp(0.3125rem, 11cqh - 4.5rem, 1.5rem);
     --window: clamp(2.75rem, 9cqh, 4.5rem);
     --go: clamp(2.875rem, 10cqh - 0.6rem, 3.5rem);
     display: flex;

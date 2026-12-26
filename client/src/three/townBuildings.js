@@ -1,17 +1,19 @@
 /**
  * The buildings of Lastlight. Each is (s, options) => Prop: front facing +Z, feet at y = 0, centred on its solid in
  * shared/src/town.js, with the doorway in the middle of the front.
- * Each of the five places has a shape and a colour of its own: a brick kiln with a fire, a yellow tent roof, a red hall with
- * dragons on its gables, a green dome, a crooked violet inn.
+ * Each of the places has a shape and a colour of its own: a brick kiln with a fire, a yellow tent roof, a red hall with
+ * dragons on its gables, a green dome, a crooked violet inn, a copper still.
  */
 import * as THREE from 'three';
 import { Prop, TAU, banner, brazier, mix, shade } from './arenaKit.js';
 import { box, cone, cyl, dodeca, ico, lerp, octa, part, plate, rough, smoothstep, solidMaterial, taper, torus } from './kit.js';
 import { curve, limb, taperRadii } from './sky.js';
-import { barrel, bench, crate, sack } from './townFurniture.js';
+import { barrel, bench, crate } from './townFurniture.js';
 import { BRASS, DARK, IRON, STONE, TEAL, WARM, WOOD, beam, bracket, canopy, chimney, door, gable, hat, hexa, lantern, pane, papers, quoins, rail, roof, sign, stones, wall, warp } from './townKit.js';
+import { STILL } from './townStill.js';
 
 export * from './townFurniture.js';
+export { still } from './townStill.js';
 
 const P = () => new Prop();
 const HALF = Math.PI / 2;
@@ -46,12 +48,14 @@ export const HEARTHS = {
     { at: [1.3, 2.6, 4.3], color: WARM, power: 9, reach: 8, flicker: 0 },
     { at: [4.6, 6.2, 5.2], color: WARM, power: 8, reach: 8, flicker: 0 },
   ],
+  still: STILL.hearths,
 };
 
 /** Chimney mouths, relative to the building, for chimneySmoke(). */
 export const CHIMNEYS = {
   forge: [{ at: [-1.95, 12.6, -1.9], k: 1.6, tint: '#5a4e64' }],
   inn: [{ at: [-5.7, 11.4, -1.4], k: 1 }, { at: [3, 11.4, -2.2], k: 0.8 }],
+  still: STILL.chimneys,
   hall: [], market: [], vault: [],
 };
 
@@ -192,7 +196,7 @@ export function forge(s) {
 
 // ---- the market
 
-/** Scales big enough to weigh a sack of flour, 1.9 high. */
+/** Scales for weighing coins and ore, 1.9 high. */
 function balance() {
   const p = P().add(cyl(0.34, 0.44, 0.14, 8), BRASS, { p: [0, 0.07, 0] }).add(cyl(0.05, 0.08, 1.6, 6), BRASS, { p: [0, 0.9, 0], ao: 0 }).add(octa(0.14), BRASS, { p: [0, 1.78, 0], s: [1, 1.5, 1], ao: 0 });
   beam(p, [-0.8, 1.68, 0], [0.8, 1.5, 0], 0.08, BRASS);
@@ -205,15 +209,40 @@ function balance() {
 const coins = (p, s, x, y, z, n) => {
   for (let i = 0; i < n; i++) { const h = s.range(0.05, 0.3); const a = i * 2.4; p.lit(cyl(0.09, 0.09, h, 6), '#ffb43c', s.range(0.6, 0.95), { p: [x + Math.cos(a) * 0.09 * Math.sqrt(i) * 1.6, y + h / 2, z + Math.sin(a) * 0.09 * Math.sqrt(i) * 1.6] }); }
 };
-/** Shelf with jars, w wide, seen against whatever is behind it. */
+const STEEL = '#a9aec4';
+/** Helmet, 0.62 high, on what it stands on. */
+function helmet(tint = STEEL, plume) {
+  const p = P().add(taper(0.36, 0.42, 0.3, 0.4, 0.46), tint, { p: [0, 0.17, 0], ao: 0.1 }).add(cone(0.27, 0.24, 6), shade(tint, 1.12), { p: [0, 0.44, 0], ao: 0 });
+  p.add(box(0.3, 0.06, 0.06), DARK, { p: [0, 0.23, 0.21], ao: 0 }).add(box(0.05, 0.3, 0.07), shade(tint, 1.3), { p: [0, 0.18, 0.23], ao: 0 }).add(box(0.46, 0.05, 0.5), BRASS, { p: [0, 0.32, 0], ao: 0 });
+  if (plume) p.add(taper(0.07, 0.1, 0.3, 0.42, 0.24, -0.1), plume, { p: [0, 0.6, -0.06], ao: 0 });
+  return p;
+}
+/** Round shield facing +Z, centred on its boss. */
+function shield(tint, r = 0.5) {
+  const p = P().add(cyl(r, r, 0.07, 12), tint, { r: [HALF, 0, 0], ao: 0.1 }).add(torus(r, 0.05, 12), BRASS, { p: [0, 0, 0.03], ao: 0 }).add(ico(r * 0.28), STEEL, { p: [0, 0, 0.05], s: [1, 1, 0.7], ao: 0 });
+  for (const a of [0, HALF]) p.add(box(r * 1.9, 0.09, 0.04), shade(tint, 1.35), { p: [0, 0, 0.045], r: [0, 0, a + 0.785], ao: 0 });
+  return p;
+}
+/** A breastplate and a helmet on a wooden stand, 2.2 high. */
+function armour(tint, plume) {
+  const p = P().add(cyl(0.34, 0.42, 0.12, 7), WOOD, { p: [0, 0.06, 0] }).add(cyl(0.06, 0.07, 1.5, 5), WOOD, { p: [0, 0.8, 0], ao: 0 });
+  p.add(taper(0.78, 0.5, 0.66, 0.46, 0.36), tint, { p: [0, 1.22, 0], ao: 0.15 }).add(box(0.54, 0.1, 0.4), DARK, { p: [0, 0.88, 0], ao: 0 }).add(box(0.12, 0.12, 0.05), BRASS, { p: [0, 0.88, 0.21], ao: 0 }).add(box(0.05, 0.56, 0.06), shade(tint, 1.35), { p: [0, 1.24, 0.22], ao: 0 });
+  for (const x of [-1, 0, 1]) p.add(taper(0.17, 0.24, 0.36, 0.05, 0.05), shade(tint, 0.8), { p: [x * 0.19, 0.68, 0.17], r: [-0.12, 0, x * 0.08], ao: 0 });
+  for (const x of [-1, 1]) p.add(ico(0.22), shade(tint, 1.15), { p: [x * 0.46, 1.48, 0], s: [1.1, 0.8, 1.1], ao: 0 });
+  return p.merge(helmet(tint, plume), { at: [0, 1.6, 0] });
+}
+/** Shelf w wide with draughts, helmets, boots and ore, seen against whatever is behind it. */
 function shelf(p, s, x, y, z, w) {
   p.add(box(w, 0.08, 0.36), WOOD, { p: [x, y, z] });
-  const n = Math.floor(w / 0.36);
+  const n = Math.floor(w / 0.42);
   for (let i = 0; i < n; i++) {
     const u = x + ((i + 0.5) / n - 0.5) * (w - 0.1);
     const k = s.rand();
-    if (k < 0.4) p.lit(cyl(0.05, 0.12, 0.28, 5), s.pick(['#ff5a5a', '#58b0ff', '#8ce07a', '#ffb648']), 0.95, { p: [u, y + 0.18, z] }).add(octa(0.06), '#d8cbd8', { p: [u, y + 0.35, z], ao: 0 });
-    else if (k < 0.8) p.add(cyl(0.12, 0.1, s.range(0.22, 0.38), 5), s.pick(['#b0725a', '#5c7f86', '#c0a070', '#7a5a86']), { p: [u, y + 0.2, z] });
+    if (k < 0.24) p.lit(cyl(0.05, 0.12, 0.28, 5), s.pick(['#ff5a5a', '#58b0ff']), 0.95, { p: [u, y + 0.18, z] }).add(octa(0.06), '#d8cbd8', { p: [u, y + 0.35, z], ao: 0 });
+    else if (k < 0.52) p.merge(helmet(s.pick([STEEL, '#c9a25a', '#7f8bb0'])), { at: [u, y + 0.04, z], ry: s.range(-0.4, 0.4), k: 0.78 });
+    else if (k < 0.7) p.merge(shield(s.pick(['#a8424e', '#4d6fa0', '#58806a']), 0.22), { at: [u, y + 0.27, z], rx: -0.15 });
+    else if (k < 0.84) for (const d of [-0.08, 0.08]) p.add(box(0.12, 0.3, 0.13), '#7a5140', { p: [u + d, y + 0.19, z - 0.04] }).add(box(0.12, 0.11, 0.27), '#6a4436', { p: [u + d, y + 0.1, z + 0.04], ao: 0 });
+    else p.add(octa(0.13), s.pick(['#8fd0e8', '#c58be8', '#e8b45e']), { p: [u, y + 0.17, z], r: [0.3, i, 0.2], ao: 0 });
   }
 }
 
@@ -223,7 +252,7 @@ export function market(s) {
   const stripes = [c.gold, c.cream];
 
   p.add(wall(12.8, 10.7, 0.22), shade(c.stone, 0.8), { p: [0, 0.11, 0], r: [-HALF, 0, 0], ao: 0 }).add(box(3, 0.1, 1.2), shade(c.stone, 1.2), { p: [0, 0.24, 4.6] });
-  // Shop: walls, corner posts, a glowing front behind shelves.
+  // House: walls, corner posts, a glowing front behind shelves.
   p.add(wall(10.4, 4.3, 6.4), c.wall, { p: [0, 2.3, -1.9], ao: 0.3 });
   stones(p, s, { w: 10.5, h: 0.9, d: 6.5, at: [0, 0.2, -1.9], tint: c.stone, n: 10, faces: [1, 3, 1, 3, 2] });
   for (const x of [-5.2, -1.45, 1.45, 5.2]) beam(p, [x, 0.2, 1.36], [x, 4.4, 1.36], 0.34, c.wood);
@@ -275,12 +304,16 @@ export function market(s) {
     p.add(box(3.95, 0.11, 1.3), shade('#a57a58', 1.1), { p: [side * 4.38, 1.16, 4.05] }).add(box(0.09, 0.86, 1.1), '#7a5340', { p: [side * 2.58, 0.68, 3.98] });
   }
   p.merge(balance(), { at: [-3.15, 1.22, 4.05], ry: 0.18, k: 0.92 });
-  p.merge(crate(s, { k: 0.86, h: 0.32, goods: '#cf4a3e' }), { at: [-4.45, 1.22, 4.1], rx: 0.1 }).merge(crate(s, { k: 0.86, h: 0.32, goods: '#8ea848' }), { at: [-5.45, 1.22, 4.1], ry: 0.1, rx: 0.1 });
+  // Left: helmets behind a row of blades. Right: coins, a chest of ore, a shield. In front: armour, a barrel of weapons.
+  p.merge(helmet('#c9a25a', '#a8424e'), { at: [-4.1, 1.22, 3.85], ry: 0.15, k: 1.15 }).merge(helmet(STEEL, '#4d6fa0'), { at: [-4.85, 1.22, 3.8], ry: -0.1, k: 1.15 }).merge(helmet('#7f8bb0'), { at: [-5.6, 1.22, 3.85], ry: 0.3, k: 1.15 });
+  [1.05, 0.8, 1.05].forEach((l, i) => blade(p, [-3.75 - i * 0.85, 1.27, 4.48], l, { r: [HALF, 0, HALF - 0.12 + i * 0.1] }));
   coins(p, s, 2.95, 1.22, 4.2, 7);
   coins(p, s, 3.6, 1.22, 4.35, 5);
-  for (let i = 0; i < 5; i++) p.add(cyl(0.15, 0.15, 1.1, 8), ['#a8424e', '#4d6fa0', '#6d5496', '#58806a', '#c46a3c'][i], { p: [4.6 + (i % 3) * 0.34 + Math.floor(i / 3) * 0.17, 1.37 + Math.floor(i / 3) * 0.27, 4.05], r: [HALF, 0, s.range(-0.08, 0.08)], ao: 0.12 });
-  p.merge(crate(s, { k: 0.95, goods: true }), { at: [-5.6, 0.2, 5], ry: 0.2, k: 0.9 }).merge(sack(s), { at: [5.6, 0.22, 5.05] }).merge(sack(s, { tint: '#c0a47c' }), { at: [4.9, 0.22, 5.1], ry: 2, k: 0.9 }).merge(barrel(s, { open: '#c98a3a' }), { at: [6, 0.2, 3.4] });
-  for (let i = 0; i < 5; i++) p.add(ico(0.14), i % 2 ? '#d8c2a0' : '#b0543c', { p: [-2.35 + 0.02 * i, 2.75 - i * 0.2, 5.22], s: [1, 0.9, 1], ao: 0.2 });
+  p.merge(crate(s, { k: 0.86, h: 0.32, goods: '#8fa6c8' }), { at: [4.5, 1.22, 4.1], rx: 0.1 }).merge(shield('#4d6fa0', 0.52), { at: [5.6, 1.7, 3.8], rx: -0.25, ry: 0.1 });
+  p.merge(armour('#8f98b8', '#a8424e'), { at: [-5.55, 0.2, 5.1], ry: 0.12 }).merge(armour('#c39a56'), { at: [5.55, 0.2, 5.1], ry: -0.12 });
+  p.merge(shield('#a8424e', 0.55), { at: [-3.5, 0.78, 4.68], rx: -0.12 }).merge(shield('#58806a', 0.55), { at: [3.6, 0.78, 4.68], rx: -0.12 });
+  p.merge(barrel(s, { open: '#4a3a36' }), { at: [6, 0.2, 3.4] });
+  for (const [x, z, a] of [[5.9, 3.45, 0.1], [6.15, 3.3, -0.14], [6.05, 3.6, -0.02]]) blade(p, [x, 1.9, z], 1.3, { r: [a, x * 3, a] });
 
   bracket(p, [0, 6.75, 1], 1.7);
   sign(p, 'scales', { at: [0, 6.7, 2.45], shape: 'round', board: '#5a2f2c', k: 1.02, drop: 0.3 });

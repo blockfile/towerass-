@@ -4,6 +4,7 @@
  *   slots  up to SKILL_SLOTS learned active skills, in the order of their keys
  */
 import { CLASSES, MAX_LEVEL, PATH_LEVELS } from './classes.js';
+import { modsOfItem } from './items.js';
 import { SKILLS, skillAt } from './skills.js';
 
 export const SKILL_SLOTS = 6;
@@ -53,13 +54,18 @@ export function cleanSlots(classId, skills, slots) {
   return [...new Set(slots)].filter((id) => place[id]?.classId === classId && id !== basic && isActive(id) && skills[id] > 0).slice(0, SKILL_SLOTS);
 }
 
-/** Everything passive skills add up to: { [mod]: amount }. */
-export function modsOf(skills) {
+/**
+ * Everything passive skills and the powers of worn gear add up to: { [mod]: amount }. `gear` lists items, of which only
+ * templateId, rarity and power count. Nothing needs a limit here: there is one piece per slot, and the tests hold what
+ * the powers of all slots can reach together.
+ */
+export function modsOf(skills, gear = []) {
   const out = {};
-  for (const [id, n] of Object.entries(skills)) {
-    if (!n || isActive(id)) continue;
-    for (const [k, v] of Object.entries(skillAt(id, n).mods)) out[k] = (out[k] ?? 0) + v;
-  }
+  const add = (mods) => {
+    for (const [k, v] of Object.entries(mods)) out[k] = (out[k] ?? 0) + v;
+  };
+  for (const [id, n] of Object.entries(skills)) if (n && !isActive(id)) add(skillAt(id, n).mods);
+  for (const item of gear) add(modsOfItem(item));
   return out;
 }
 

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router';
-import { DIFFICULTIES, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, floorOf, highestCleared, isUnlocked, recommendedPower, regionOf } from '@ascension/shared';
+import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, floorOf, highestCleared, isUnlocked, recommendedPower, regionOf } from '@ascension/shared';
 import BossCard, { PartySize } from '../components/BossCard.jsx';
+import { DropChances, findWords } from '../components/DropChances.jsx';
+import FloorLoot from '../components/FloorLoot.jsx';
 import FloorPicker from '../components/FloorPicker.jsx';
 import { coloursOf } from '../components/floors/TowerDrawing.jsx';
 import { useGuide } from '../components/HowToFight.jsx';
@@ -123,6 +125,7 @@ function FloorDetail({ me, floorId }) {
           <p className="fd-place-line text-bone-dim">Floor {floorId} of {TOP_FLOOR}, {regionOf(floorId).name}</p>
           <h1 id="floor-name" className="mt-0.5 text-[length:var(--title)]">{floor.name}</h1>
           <p className="fd-lore mt-1.5 leading-snug text-bone-dim italic">{floor.lore}</p>
+          {floorId === FINE_FLOOR && !progress[floorId] && <p className="fd-fine">Mythical and Legendary pieces begin here.</p>}
         </header>
         <BossCard floorId={floorId} />
         <PartySize floorId={floorId} />
@@ -135,10 +138,13 @@ function FloorDetail({ me, floorId }) {
               <p className="flex flex-wrap items-center gap-x-3">
                 <span>About {number(pay.exp * (first ? 2 : 1))} EXP</span>
                 <Money amount={pay.gold * (first ? 2 : 1)} />
-                <span>and gear</span>
               </p>
+              {!first && <p className="text-sm text-bone-dim">A cleaner fight pays more.</p>}
             </div>
-            <p className="text-sm text-bone-dim">{first ? 'Doubled for your first clear at this difficulty. ' : ''}A cleaner fight pays more.</p>
+            {first && <p className="text-sm text-bone-dim">Doubled for your first clear at this difficulty, which also brings a {floorId < FINE_FLOOR ? 'Rare piece' : 'piece that is Rare or better'}. A cleaner fight pays more.</p>}
+            <DropChances floorId={floorId} difficultyId={difficultyId} />
+            <p className="text-sm text-bone-dim">{findWords(difficultyId)}</p>
+            <FloorLoot floorId={floorId} difficultyId={difficultyId} classId={c.classId} />
           </div>
           <div className="fd-power">
             <dl className="contents">
