@@ -599,7 +599,7 @@ export class Site {
     return 12.66 + w - 0.05;
   }
 
-  /** Coursed wall on a circle. top(angle) is its height there; keeps clear of the gate and stays low in front. */
+  /** Coursed wall on a circle. top(angle) is its height there; tint is one colour or (angle, y). Keeps clear of the gate and stays low in front. */
   ringWall({ tint, r = 13.1, thick = 0.9, block = 1.7, course = 0.62, top, gate = 0.3, moss }) {
     const n = Math.round((TAU * r) / block);
     const max = 12;
@@ -612,7 +612,8 @@ export class Site {
         if ((c + 0.6) * course > limit) continue;
         const loose = (c + 1.6) * course > limit;
         const t = this.range(0.82, 1.14);
-        this.all.add(box(block * this.range(0.93, 0.98), course * 0.96, thick * this.range(0.9, 1.08)), moss && loose && this.rand() < 0.6 ? mix(tint, moss, 0.55) : shade(tint, t), {
+        const stone = typeof tint === 'function' ? tint(a, (c + 0.5) * course) : tint;
+        this.all.add(box(block * this.range(0.93, 0.98), course * 0.96, thick * this.range(0.9, 1.08)), moss && loose && this.rand() < 0.6 ? mix(stone, moss, 0.55) : shade(stone, t), {
           p: [x, (c + 0.5) * course, z], r: [0, -a + (loose ? this.range(-0.09, 0.09) : 0), loose ? this.range(-0.04, 0.04) : 0], ao: 0.3,
         });
       }
@@ -724,6 +725,61 @@ export class Site {
     mesh.receiveShadow = true;
     this.add(mesh);
     this.tick((t0) => (time.value = t0));
+  }
+
+  /** Water a finger deep on the paving: the stones show through. Each pool is a flat polygon. */
+  shallows(pools, { tint = '#0f3f46', opacity = 0.6 } = {}) {
+    const t = new Tris();
+    for (const p of pools) t.face(p, 0.016, () => color(tint));
+    const g = t.geometry();
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, solidMaterial({ roughness: 0.65, metalness: 0, transparent: true, opacity, depthWrite: false }));
+    mesh.receiveShadow = true;
+    this.add(mesh);
+  }
+  /** Rings that widen and fade where drops fall. spots: [x, y, z, size]. */
+  ripples(spots, { tint = '#8fe8dc', power = 0.5, pace = 0.3 } = {}) {
+    const mesh = new THREE.InstancedMesh(new THREE.RingGeometry(0.9, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), spots.length * 2);
+    mesh.frustumCulled = false;
+    this.add(mesh);
+    const [o, c] = [new THREE.Object3D(), color(tint)];
+    this.tick((t) => {
+      spots.forEach(([x, y, z, size], i) => {
+        for (const k of [0, 1]) {
+          const u = (t * pace + i * 0.37 + k * 0.3) % 1;
+          o.position.set(x, y, z);
+          o.scale.setScalar(0.1 + u * size);
+          o.updateMatrix();
+          mesh.setMatrixAt(i * 2 + k, o.matrix);
+          mesh.setColorAt(i * 2 + k, c.clone().multiplyScalar(power * (1 - u) ** 1.5));
+        }
+      });
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+    });
+  }
+  /** Water that pours down in threads. from: [x, top, z]; low: where it lands. */
+  pour(from, low, { tint = '#6fd8cc', power = 0.55, width = 0.7 } = {}) {
+    const n = 12;
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }), from.length * n);
+    mesh.frustumCulled = false;
+    const threads = from.flatMap((f) => Array.from({ length: n }, () => ({ f, u: this.range(-0.5, 0.5) * width, v: this.range(-0.12, 0.12), l: this.range(0.5, 1.3), p: this.rand(), s: this.range(0.8, 1.2) })));
+    threads.forEach((_, i) => mesh.setColorAt(i, shade(tint, power * this.range(0.7, 1.5))));
+    this.add(mesh);
+    const o = new THREE.Object3D();
+    this.tick((t) => {
+      threads.forEach(({ f, u, v, l, p, s }, i) => {
+        const fall = ((t * s * 1.1 + p) % 1) ** 1.6;
+        const a = Math.atan2(f[0], -f[2]);
+        const top = lerp(f[1], low, fall);
+        const h = Math.min(l * (0.5 + fall), Math.max(0.02, top - low));
+        o.position.set(f[0] + Math.cos(a) * u - Math.sin(a) * v, top - h / 2, f[2] + Math.sin(a) * u + Math.cos(a) * v);
+        o.rotation.y = -a;
+        o.scale.set(0.09, h, 0.05);
+        o.updateMatrix();
+        mesh.setMatrixAt(i, o.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    });
   }
 
   sky(o, stars) {

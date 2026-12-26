@@ -50,48 +50,75 @@ const chain = (p, a, b, tint, sag = 0.6) => {
 
 // ======================================================================== 1-5
 const HALLS = [
-  { stone: '#665f6c', accent: '#978a92', wall: '#5c5566', haze: '#2a1f3e', key: '#ffd2a8', lamp: '#ff9a4c' },
-  { stone: '#5a5868', accent: '#8a8090', wall: '#544e62', haze: '#241d3a', key: '#ffd9b4', lamp: '#ffa352' },
-  { stone: '#545f6c', accent: '#80909c', wall: '#4c5566', haze: '#1b2440', key: '#e6dcff', lamp: '#f2dcae' },
-  { stone: '#65656c', accent: '#8b9086', wall: '#605f68', haze: '#2a2a44', key: '#ffe0bf', lamp: '#a4e2f2' },
+  { stone: '#64527c', accent: '#b88b92', wall: '#584a70', haze: '#2a1f3e', key: '#ffc48e', lamp: '#ff9a4c' },
+  { stone: '#3a5f68', accent: '#6fb0a8', wall: '#40506a', haze: '#122a3a', key: '#ffe0b8', lamp: '#ffa352' },
+  { stone: '#526273', accent: '#80909c', wall: '#4c5566', haze: '#1b2440', key: '#e6dcff', lamp: '#f2dcae' },
+  { stone: '#6a6a58', accent: '#a3a582', wall: '#5e5c48', haze: '#2a2a44', key: '#ffcf8c', lamp: '#a4e2f2' },
   { stone: '#565b6e', accent: '#8890a8', wall: '#4c5064', haze: '#181a38', key: '#e2e4ff', lamp: '#62b4ff' },
 ];
+/** Half the width of the way that leads in from the gate of the first floor. */
+const WAY = 2.5;
 function entrance(s, floor, i) {
   const c = HALLS[i];
   s.flameColor = c.lamp;
   s.haze(c.haze, 20, 46);
   s.sky({ zenith: '#1d1538', mid: '#4a2f5e', horizon: '#b0607a', ground: c.haze, glow: '#ff9a62', sun: [0.1, 0.05, -1] });
   s.light({ hemi: ['#c8bee8', '#4a3b46', 1.35], key: [c.key, 2.7], rim: ['#7fc6d8', 1.1] });
-  const tint = (x, z) => banded(c.stone, mix(c.stone, c.accent, 0.35), 9.2, 10.6)(x, z);
+  const plain = banded(c.stone, mix(c.stone, c.accent, 0.35), 9.2, 10.6);
+  const tint = {
+    // The way in is paved lighter; the ring around the star lies in the dark.
+    1: (x, z) => (Math.abs(x) < WAY && z < -5.4 ? mix(c.stone, '#b8a4bc', 0.34) : shade(c.stone, 1.14 - 0.5 * smoothstep(Math.hypot(x, z), 7.8, 11))),
+    // Laid in two tones, like a drill floor.
+    3: (x, z) => shade(plain(x, z), [Math.round((x + z) / 1.6 / Math.SQRT2 - 0.5), Math.round((z - x) / 1.6 / Math.SQRT2 - 0.5)].reduce((a, b) => a + b) % 2 ? 0.86 : 1.18),
+    4: (x, z) => color(plain(x, z)).lerp(color('#3c6e54'), 0.85 * smoothstep(s.stain(x * 1.2, z * 1.2) + 0.25 * smoothstep(Math.hypot(x, z), 4, 11), 0.35, 0.8)),
+  }[floor] ?? plain;
   const beds = [
-    () => PAVING.courses(s.rand, { width: 1.32, length: [1.5, 2.8] }),
+    // Stones that cross the edge of the way in are cut there.
+    () => PAVING.courses(s.rand, { width: 1.32, length: [1.5, 2.8] }).flatMap((p) => {
+      const [[a, z], [b], [, y]] = p;
+      const at = [a, ...[-WAY, WAY].filter((x) => z < -6 && x > a + 0.1 && x < b - 0.1), b];
+      return at.slice(1).map((x, k) => [[at[k], z], [x, z], [x, y], [at[k], y]]);
+    }),
     () => PAVING.rings(s.rand, { width: 1.55, size: 2.1 }),
     () => PAVING.grid(s.rand, { size: 1.6, angle: Math.PI / 4 }),
     () => PAVING.flags(s.rand, { size: 1.7 }),
     () => PAVING.rings(s.rand, { width: 1.1, size: 1.5 }),
   ];
   s.pave(beds[i](), { tint, skip: i === 2 ? 0 : 0.05 });
+  s.lamp(c.key, floor === 3 ? 28 : 46, 13, [0, 5.5, -2]);
   const inlay = { tint: mix(c.stone, c.accent, 0.55), missing: 0.24 };
   [
-    () => s.inlay(INLAY.compass(s, 8, 6.6), { ...inlay, strength: 0.8 }),
+    () => {
+      s.inlay(INLAY.compass(s, 8, 6.6), { ...inlay, strength: 0.8 });
+      s.inlay({ lines: [-1, 1].map((x) => ({ pts: [[x * (WAY + 0.2), -11.3], [x * (WAY + 0.2), -6.8]], w: 0.16 })) }, { ...inlay, missing: 0.05 });
+    },
     () => s.inlay(INLAY.key(s, 8), inlay),
     () => s.inlay(INLAY.rings(s, [5, 5.5, 11]), inlay),
-    () => s.inlay(INLAY.rose(s, 6, 7), { ...inlay, missing: 0.42 }),
+    () => s.inlay(INLAY.rose(s, 6, 7), { ...inlay, missing: 0.1, strength: 0.8 }),
     () => s.inlay(INLAY.rays(s, 24), inlay),
   ][i]();
   s.cracks(5 + i, {});
-  if (floor !== 3) s.kerb({ tint: shade(c.wall, 1.05), gate: 0.42 });
+  if (floor !== 3) s.kerb({ tint: shade(c.wall, 1.05), gate: 0.42, missing: floor === 2 ? 0.3 : 0 });
 
   // The ground beyond the kerb.
   if (floor === 3) {
     s.kerb({ tint: shade(c.wall, 1.1), h: 0.16, missing: 0.12 });
     s.cliff({ tint: c.wall, depth: 3, spread: 1.02 });
     s.water({ y: -0.42, tint: '#162a3e', crest: '#3a6478', wave: 0.13 });
+  } else if (floor === 2) {
+    // The floor is an island: a step down, then still water that carries its own light.
+    s.kerb({ tint: '#2f5560', r: 12.62, w: 0.95, h: -0.14, size: 1.9 });
+    s.water({ y: -0.3, tint: '#0b3f48', crest: '#2f9a94', wave: 0.05, inner: 12.4, reach: 24, near: 20, rough: 0.55 });
+    // It laps over the rim.
+    const n = 90;
+    const shore = Array.from({ length: n }, (_, k) => { const a = (k / n) * TAU; return s.at(a, 11.3 - 0.9 * Math.max(0, Math.sin(a * 5 + 1) * Math.sin(a * 3 + 2.2)) + 0.3 * Math.sin(a * 11) - s.range(0, 0.1)); });
+    s.shallows(shore.map((p, k) => [p, s.at((k / n) * TAU, 12.08), s.at(((k + 1) / n) * TAU, 12.08), shore[(k + 1) % n]]), { tint: '#0a4652', opacity: 0.66 });
+    s.ribbon([...shore, shore[0]], 0.05, 0.05, (x, z) => mix('#2c6a70', '#4a8c8c', s.wear(x, z)), 0.017);
   } else {
     s.terrain({ inner: 11.6, tint: () => shade(c.wall, 0.62), height: (x, z, r) => -0.06 + 0.12 * Math.sin(x * 2) * Math.cos(z * 2) - (r > 22 ? 0.4 : 0), step: 1.3 });
   }
 
-  const wall = (h, gap = 0) => s.ringWall({ tint: c.wall, r: floor === 3 ? 17 : 14.4, top: (a) => h * (0.72 + 0.28 * Math.sin(a * 5 + i * 2) * Math.cos(a * 3.1)) * (gap && Math.abs(Math.sin(a * 2.5 + 1)) < gap ? 0.25 : 1), gate: 0.27, moss: '#4f6b4e' });
+  const wall = (h, gap = 0, tint = c.wall) => s.ringWall({ tint, r: { 2: 16.6, 3: 17 }[floor] ?? 14.4, top: (a) => h * (0.72 + 0.28 * Math.sin(a * 5 + i * 2) * Math.cos(a * 3.1)) * (gap && Math.abs(Math.sin(a * 2.5 + 1)) < gap ? 0.25 : 1), gate: 0.27, moss: '#4f6b4e' });
 
   if (floor === 1) {
     wall(5.2, 0.3);
@@ -103,27 +130,41 @@ function entrance(s, floor, i) {
       leaf.add(torus(0.34, 0.07, 8), '#8f8698', { p: [side * -2.7, 2.9, 0.3] });
       g.merge(leaf, { at: [side * 3.2, 0, 0.3], ry: side * -1.05 });
     }
-    for (let k = 0; k < 9; k++) g.lit(box(6.4, 1, 0.1), mix('#f09a80', '#7a4a7c', k / 8), 0.85 - k * 0.05, { p: [0, 0.5 + k * 0.95, -2.6] });
-    s.put(g, { at: [0, 0, -14.9] });
-    s.lamp('#ff9a78', 12, 9, [0, 3.2, -16]);
-    flank(s, [0.42, 1.15], 13.4, () => brazier(s, { size: 1.15 }));
-    flank(s, [0.8, 1.55], 13.6, () => column(s, { h: 5.2, r: 0.55, tint: c.stone }));
+    for (let k = 0; k < 9; k++) g.lit(box(6.4, 1, 0.1), mix('#8a5468', '#3a2c5e', k / 8), 0.7 - k * 0.04, { p: [0, 0.5 + k * 0.95, -2.6] });
+    s.put(g, { at: [0, 0, -14.1] });
+    s.lamp('#ff9a78', 12, 9, [0, 3.2, -15.2]);
+    // Fire on both sides of the way in, and again where the walls come round.
+    flank(s, [0.45, 1.08], 13.35, () => P().add(box(1.5, 0.3, 1.5), shade(c.wall, 0.9), { p: [0, 0.15, 0] }).add(box(1.1, 0.4, 1.1), shade(c.wall, 1.2), { p: [0, 0.5, 0] }).merge(brazier(s, { h: 0.6, size: 1.35 }), { at: [0, 0.65, 0], k: 1.35 }));
+    for (const x of [-1, 1]) s.lamp(c.lamp, 46, 9, [x * 11, 2.8, -5.6]);
+    flank(s, [0.76, 1.42], 13.6, () => column(s, { h: 5.2, r: 0.55, tint: c.stone }));
+    flank(s, [0.92, 1.25], 13.85, () => banner(s, { w: 1.5, h: 4, tint: '#3f4494', emblem: '#e0b888' }), 1, 4.8);
   }
   if (floor === 2) {
-    wall(6.4);
+    // The water lights the wall from below.
+    wall(6.4, 0, (a, y) => mix(c.wall, '#2f8f8c', (1 - smoothstep(y, 0, 3.4)) * smoothstep(Math.cos(a), -0.3, 0.2)));
     const g = arch(s, { w: 5.4, h: 5.6, depth: 2, pier: 1.8, tint: c.wall, trim: c.accent });
     for (let x = -2.4; x <= 2.41; x += 0.6) g.add(box(0.16, 6.4, 0.16), '#3c3a4e', { p: [x, 6.6, 0] }).add(cone(0.14, 0.44, 4), '#5a5870', { p: [x, 3.2, 0], r: [Math.PI, 0, 0] });
     for (let y = 4; y < 9; y += 0.9) g.add(box(5.2, 0.14, 0.22), '#3c3a4e', { p: [0, y, 0] });
     for (const x of [-1, 1]) chain(g, [x * 2.4, 6.2, 1.1], [x * 6.6, 7, 1.1], '#6e6a80', 0.9);
-    s.put(g, { at: [0, 0, -14.8] });
-    flank(s, [0.5, 0.88, 1.28], 13.75, () => banner(s, { w: 1.5, h: 4, tint: '#5a2b45', emblem: '#9a8a90' }), 1, 5.7);
-    flank(s, [0.69, 1.08], 13.7, () => {
+    s.put(g, { at: [0, 0, -16.6] });
+    // Slabs lead through the water to the gate.
+    for (let k = 0; k < 5; k++) s.all.add(box(s.range(3.8, 4.4), 0.4, 0.84), shade('#4a6c76', s.range(0.88, 1.1)), { p: [s.range(-0.15, 0.15), -0.24 - s.rand() * 0.06, -13 - k * 0.92], r: [0, s.range(-0.04, 0.04), 0], ao: 0.3 });
+    flank(s, [0.42, 0.78], 16, () => banner(s, { w: 1.5, h: 4, tint: '#5a2b45', emblem: '#9a8a90' }), 1, 5.7);
+    // Pillars that once carried a roof stand in the water. What still runs in, runs in between them.
+    flank(s, [0.52, 0.86, 1.2, 1.56], 14.6, () => column(s, { h: 6.4, r: 0.55, tint: '#4a6474', band: '#6fb0a8' }), 1, -0.5);
+    flank(s, [1.03], 13.75, () => P().add(box(1.1, 0.9, 1.1), '#3c5a68', { p: [0, 0.05, 0] }).add(box(1.3, 0.2, 1.3), '#5f8c90', { p: [0, 0.55, 0] }).merge(brazier(s, { h: 0.7, size: 1.35 }), { at: [0, 0.6, 0] }));
+    const mouths = [-1.03, -0.69, 0.69, 1.03].map((a) => s.at(a, 15.95));
+    for (const [x, z] of mouths) s.all.add(cyl(0.5, 0.5, 0.7, 8), '#26343f', { p: [x, 3, z], r: [Math.PI / 2, 0, 0] });
+    s.pour(mouths.map(([x, z]) => [x * 0.985, 3, z * 0.985]), -0.3);
+    s.ripples([...mouths.flatMap(([x, z]) => [[x * 0.98, -0.24, z * 0.98, 1.5], [x * 0.96, -0.24, z * 0.96, 2.2]]), ...[-1.3, -0.5, 0.45, 1.25].map((a) => { const [x, z] = s.at(a, 13.7); return [x, -0.24, z, 0.9]; })]);
+    // The garrison's racks stand where they were left.
+    flank(s, [1.38], 15.8, () => {
       const p = P().add(box(2, 0.12, 0.4), '#4b3a3a', { p: [0, 1.2, 0] }).add(box(2, 0.12, 0.4), '#4b3a3a', { p: [0, 0.35, 0] });
       for (const x of [-0.75, -0.25, 0.25, 0.75]) p.add(cyl(0.05, 0.05, 3.2, 5), '#6a5348', { p: [x, 1.6, 0.05], r: [-0.12, 0, 0] }).add(taper(0.02, 0.26, 0.5, 0.02, 0.05), '#a9aab8', { p: [x, 3.4, -0.15] });
       return p;
     });
-    flank(s, [0.36, 1.5], 13.4, () => brazier(s, { size: 1.1 }));
     s.lamp(c.lamp, 16, 9, [0, 3, -13.2]);
+    s.lamp('#4fd0c0', 30, 14, [0, 1, -15]);
   }
   if (floor === 3) {
     wall(5, 0.45);
@@ -139,14 +180,17 @@ function entrance(s, floor, i) {
       }
       s.put(p, { at: [x, -0.3, z], ry: ry + s.range(-0.3, 0.3) });
     }, { near: true });
-    flank(s, [0.42, 1.3], 13, () => {
+    for (const x of [-1, 1]) s.lamp('#ffd9a4', 16, 8, [x * 11.4, 2.6, -5.8]);
+    s.ripples([-1.35, -0.85, -0.6, 0.62, 0.95, 1.3].map((a, k) => { const [x, z] = s.at(a, 14.2 + (k % 3) * 0.8); return [x, -0.3, z, 1 + (k % 2) * 0.6]; }), { tint: '#8fc4e8', power: 0.4 });
+    flank(s, [0.42, 1.12], 13, () => {
       const p = P().add(cyl(0.08, 0.12, 3.4, 5), '#3f3a50', { p: [0, 1.3, 0] }).add(box(1, 0.1, 0.1), '#3f3a50', { p: [0.4, 2.95, 0] }).add(cone(0.32, 0.26, 6), '#5a556e', { p: [0.8, 2.75, 0] });
       return p.lit(octa(0.2), c.lamp, 1.7, { p: [0.8, 2.45, 0] });
     });
     s.motes({ count: 60, area: [15, 2, 15], center: [0, 1.5, -3], color: '#cfe6ff', power: 0.8, size: 0.07, rise: 0.05 });
   }
   if (floor === 4) {
-    wall(2.6, 0.55);
+    // The giant leans on the wall: where its hands lie there is no wall left.
+    s.ringWall({ tint: c.wall, r: 14.4, top: (a) => (Math.abs(Math.abs(a) - 1.04) < 0.2 ? 0 : 2.6 * (0.72 + 0.28 * Math.sin(a * 5 + i * 2) * Math.cos(a * 3.1)) * (Math.abs(Math.sin(a * 2.5 + 1)) < 0.55 ? 0.25 : 1)), gate: 0.44, moss: '#4f6b4e' });
     s.tufts(90, [12.5, 17], ['#4d6650', '#5c7358', '#66705a']);
     s.around(15, [13.2, 16.5], (x, z) => {
       const n = headroom(z) > 2 ? 5 : 2;
@@ -157,41 +201,65 @@ function entrance(s, floor, i) {
         y += w * 0.72;
       }
     });
-    // A buried giant: one hand reaching up beside the gate, its head on the other side.
-    const hand = P().add(taper(1.9, 1.5, 2.4, 1, 1.1), '#87848f', { p: [0, 1.1, 0], r: [0.1, 0, 0] });
-    for (let f = 0; f < 4; f++) for (let j = 0; j < 3; j++) hand.add(box(0.44, 1.02 - j * 0.12, 0.5), shade('#87848f', 0.95 + j * 0.06), { p: [-0.75 + f * 0.5, 2.7 + j * 0.8, 0.12 + j * j * 0.24], r: [0.25 + j * 0.42, 0, (f - 1.5) * -0.07] });
-    hand.add(box(0.5, 1.3, 0.5), '#87848f', { p: [1.3, 1.9, 0.35], r: [0.3, 0, -0.6] });
-    s.put(hand, { at: [-6.6, 0, -13.4], ry: 0.35, k: 1.25 });
-    const head = P().add(rough(box(2.6, 3, 2.6), 0.12, 6), '#87848f', { p: [0, 1.2, 0] }).add(box(2.3, 0.42, 0.6), '#7a7784', { p: [0, 1.75, 1.35] }).add(taper(0.4, 0.75, 1, 0.3, 0.7), '#918e99', { p: [0, 1.05, 1.5] }).add(box(1.4, 0.16, 0.2), '#4a4854', { p: [0, 0.22, 1.36] });
-    for (const x of [-0.68, 0.68]) head.add(box(0.6, 0.3, 0.2), '#3a3846', { p: [x, 1.4, 1.36] });
-    s.put(head, { at: [6.4, -0.3, -13.6], ry: -0.5, k: 1.2 });
-    s.put(arch(s, { w: 5.6, h: 4.4, tint: c.wall, keep: [0.3, 1], trim: c.accent }), { at: [0, 0, -15] });
-    flank(s, [0.36], 13.2, () => brazier(s, { size: 0.9 }));
+    // The colossus itself: both hands on the rim of the court, its face where a gate would be, looking in.
+    const skin = '#97958c';
+    const mossy = (k, from) => (x, y, z) => (y > from && Math.sin(x * 2.3 + z * 1.7) > -0.35 ? color('#4f7a4c') : shade(skin, k));
+    for (const side of [-1, 1]) {
+      const hand = P().add(rough(taper(2.4, 2.6, 1.1, 1.7, 2.1), 0.1, 3), mossy(0.94, 0.9), { p: [0, 0.72, -2.4], r: [0.14, 0, 0] });
+      const finger = (from, to, r, k) => {
+        const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+        const at = (u, y) => [from[0] + dx * u, y, from[1] + dz * u];
+        // Three stones to a finger, with a dark joint between them.
+        const joints = [at(0, 0.92), at(0.4, 1.16), at(0.78, 0.98), at(1, 0.4)];
+        for (let j = 0; j < 3; j++) {
+          const [a, b] = [joints[j], joints[j + 1]];
+          const on = (u) => a.map((v, q) => lerp(v, b[q], u));
+          hand.add(limb([on(0.04), on(0.5), on(0.94)], [r * 0.86, r * 1.08, r * 0.84].map((q) => q * (1 - j * 0.07)), { seg: 7, seed: 5 + j, knots: 0.05 }), shade(skin, k - j * 0.06), { ao: 0.3 });
+        }
+        hand.add(limb(joints, joints.map(() => r * 0.62), { seg: 5 }), shade(skin, 0.4), { ao: 0 });
+      };
+      [-1.02, -0.34, 0.34, 1.02].forEach((x, f) => finger([x, -1.6], [x * 1.42, [-0.2, 0.24, 0.16, -0.4][side > 0 ? f : 3 - f]], 0.35, 1 + (f % 2) * 0.08));
+      finger([-side * 1, -2.9], [-side * 2.5, -1.3], 0.4, 1);
+      const [x, z] = s.at(side * 1.06, 12.75);
+      s.put(hand, { at: [x, 0, z], ry: -side * 1.06, k: 1.12 });
+      const arm = curve([s.at(side * 1.06, 15), s.at(side * 1.02, 17.6), [side * 11, -17.5], [side * 4.5, -20.5]].map(([u, v], k) => [u, [0.25, 1.1, 3.6, 4.6][k], v]), 8);
+      s.all.add(limb(arm, taperRadii(8, 0.95, 2.4), { seg: 7, knots: 0.07, seed: 4 }), (px, py, pz) => (Math.sin(px * 1.3 + pz * 2.1) > 0.45 ? color('#4f7a4c') : color(skin)), { ao: 0.2 });
+    }
+    const head = P().add(rough(box(4.6, 5.6, 4), 0.22, 6), (x, y) => (y > 2 ? color('#557c4c') : color(skin)), { p: [0, 0, -2] });
+    head.add(rough(box(4.3, 0.8, 0.9), 0.08, 3), shade(skin, 0.95), { p: [0, 0.9, 0.35] }).add(taper(0.7, 1.4, 1.9, 0.5, 1.2), shade(skin, 1.12), { p: [0, -0.15, 0.55] }).add(box(2.4, 0.26, 0.3), '#3f3c3a', { p: [0, -1.55, 0.05] }).add(rough(box(3, 0.7, 0.8), 0.08, 5), shade(skin, 1.05), { p: [0, -2.05, 0.2] });
+    for (const x of [-1.2, 1.2]) head.add(box(1.15, 0.6, 0.3), '#2c2a30', { p: [x, 0.32, 0.05] }).lit(box(0.62, 0.26, 0.1), '#ffb05a', 1.9, { p: [x, 0.32, 0.24] });
+    s.put(head, { at: [0, 1.5, -14.6], rx: -0.72 });
+    for (const x of [-1, 1]) s.all.add(rough(ico(2.6, 1), 0.2, 8), mix(c.wall, '#4f7a4c', 0.4), { p: [x * 4.6, -0.3, -17], s: [1.2, 0.8, 1] });
+    s.lamp('#ffb05a', 16, 8, [0, 3.4, -12.6]);
   }
   if (floor === 5) {
     wall(6.6);
     s.put(stairs(s, { w: 7.4, n: 16, rise: 0.42, run: 0.68, tint: mix(c.wall, c.accent, 0.25), taperTo: 0.7 }), { at: [0, 0, -13] });
     for (const side of [-1, 1]) for (let k = 0; k < 5; k++) s.put(brazier(s, { h: 1 + k * 0.1, size: 1.05 }), { at: [side * (4.5 - k * 0.24), k * 1.24, -13 - k * 2.1] });
-    s.around(9, 13.3, (x, z, ry) => s.put(brazier(s, { h: Math.min(0.9, headroom(z) - 0.5), size: headroom(z) < 2 ? 0.55 : 1 }), { at: [x, 0, z], ry }), { jitter: 0, gate: 0.5 });
-    flank(s, [0.75, 1.2], 14, () => statue(s, { tint: c.wall, accent: c.accent }));
+    s.around(11, 13.3, (x, z, ry) => s.put(brazier(s, { h: Math.min(0.9, headroom(z) - 0.5), size: headroom(z) < 2 ? 0.55 : 1 }), { at: [x, 0, z], ry }), { jitter: 0, gate: 0.5 });
+    flank(s, [0.86, 1.42], 14, () => statue(s, { tint: c.wall, accent: c.accent }));
+    for (const x of [-1, 1]) s.lamp(c.lamp, 40, 9, [x * 11.4, 2.2, -5.2]);
     s.lamp(c.lamp, 24, 12, [0, 3, -14]);
     s.lamp(c.lamp, 12, 9, [-12.6, 2, 3]);
     s.motes({ count: 70, area: [14, 3, 12], center: [0, 3, -6], color: '#8fc8ff', power: 1.2, size: 0.09, rise: 0.35 });
   }
   if (floor !== 3) {
     s.around(8, [13, 14], (x, z) => s.rubble(x, z, 4, 1.1, 0.4, c.wall));
+  }
+  if (![2, 3].includes(floor)) {
     // Outside the wall: what fell off it, and what grew over that.
     s.around(20, [16, 22], (x, z, ry) => { if (z > -4) s.all.add(box(s.range(1, 2.6), 0.26, s.range(0.9, 1.5)), shade(c.wall, s.range(0.7, 0.95)), { p: [x, s.range(-0.08, 0.06), z], r: [s.range(-0.08, 0.08), ry + s.range(-0.8, 0.8), s.range(-0.08, 0.08)], ao: 0.4 }); });
     s.around(9, [16, 21], (x, z) => s.rubble(x, z, 5, 1.4, 0.55, c.wall));
     s.tufts(60, [15.6, 22], ['#4a5e4c', '#56684e', '#5f6654'], { h: [0.3, 0.75] });
   }
   s.mist({ color: mix(c.haze, '#c8b4ff', 0.3), opacity: 0.16, radius: [14, 20], y: [0.2, 0.8] });
-  if (i < 2) s.motes({ count: 60, area: [13, 2.5, 13], center: [0, 2.5, -2], color: '#d8c0b0', power: 0.55, size: 0.06, rise: 0.05 });
+  if (floor === 1) s.motes({ count: 70, area: [14, 3, 9], center: [0, 3, -5], color: '#ffb070', power: 1.1, size: 0.07, rise: 0.35 });
+  if (floor === 2) s.motes({ count: 60, area: [14, 2.5, 12], center: [0, 2.5, -3], color: '#8fe8dc', power: 0.7, size: 0.06, rise: 0.05 });
 }
 
 // ======================================================================== 6-10
 const WOODS = [
-  { soil: '#4a4a52', moss: '#4a5f55', bark: '#4d4258', leaf: ['#3f4a6e', '#584a7e', '#3a5a66'], haze: '#1c1c36', light: '#cdd4ff', spark: '#e8eeff' },
+  { soil: '#5a4a64', moss: '#416a60', bark: '#54406a', leaf: ['#3f4a86', '#64489a', '#3a6a7a'], haze: '#1c1c36', light: '#cdd4ff', spark: '#e8eeff' },
   { soil: '#3f4c50', moss: '#435c50', bark: '#454258', leaf: ['#2f5a5a', '#3b6e68', '#38506e'], haze: '#122a34', light: '#c4f0e8', spark: '#7fe8d8' },
   { soil: '#4c4a4c', moss: '#566448', bark: '#57483f', leaf: ['#4f6a48', '#6a7a4c', '#3f5a50'], haze: '#222a3a', light: '#e8ecff', spark: '#dfe8ff' },
   { soil: '#35424e', moss: '#3a5a5c', bark: '#393a4e', leaf: ['#2a4654', '#30566a'], haze: '#101e30', light: '#b4d0f0', spark: '#a8e8e0' },
@@ -203,7 +271,10 @@ function forest(s, floor, i) {
   s.sky({ zenith: '#0e1430', mid: '#22345a', horizon: '#4a6a80', ground: c.haze, sun: [0.3, 0.7, -0.6], glow: c.light, glowPower: 0.5 });
   s.light({ hemi: ['#b4d4f0', '#33403c', 1.35], key: [c.light, 2.6], rim: ['#7fe0c8', 1.1] });
   const [soil, moss] = [color(c.soil), color(c.moss)];
-  const turf = (x, z) => soil.clone().lerp(moss, smoothstep(s.stain(x * 1.3, z * 1.3), 0.35, 0.75)).multiplyScalar(1 - 0.5 * smoothstep(Math.hypot(x, z), 11.7, 12.9));
+  // On the first two floors the light falls into the middle of the clearing.
+  const clearing = (r) => (floor < 8 ? 1.12 - 0.42 * smoothstep(r, 6, 11.6) : 1);
+  const turf = (x, z) => soil.clone().lerp(moss, smoothstep(s.stain(x * 1.3, z * 1.3), 0.35, 0.75)).multiplyScalar(clearing(Math.hypot(x, z)) * (1 - 0.5 * smoothstep(Math.hypot(x, z), 11.7, 12.9)));
+  if (floor < 8) s.lamp(c.light, 46, 13, [0, 5.5, -2]);
   const hills = (x, z, r) => (z > 4 ? 0.2 : 0.2 + Math.max(0, r - 14) * 0.16) + Math.sin(x * 0.9) * Math.cos(z * 0.8) * 0.18;
   if (floor === 9) {
     s.terrain({ tint: turf, reach: 13.4, near: 13.4, height: () => -0.9, step: 1.05 });
@@ -270,10 +341,10 @@ function forest(s, floor, i) {
   }
 
   if (floor === 6) {
-    s.inlay(INLAY.web(s, 14), { tint: mix(c.soil, '#b8c0dc', 0.34), missing: 0.2, y: 0.016, width: 0.8 });
+    s.inlay(INLAY.web(s, 14), { tint: mix(c.soil, '#c0c8e8', 0.36), missing: 0.14, y: 0.016, width: 0.9 });
     roots(13);
     woods(13, [17.6, 22], { leaf: null, branches: 7, h: 9 });
-    const silk = (p, a, b, sag = 0.4, r = 0.035) => p.add(limb(curve([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - sag, (a[2] + b[2]) / 2], b], 6), taperRadii(6, r, r), { seg: 3 }), '#c4cae6', { ao: 0, vary: 0.03 });
+    const silk = (p, a, b, sag = 0.4, r = 0.035, tint = '#c4cae6') => p.add(limb(curve([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - sag, (a[2] + b[2]) / 2], b], 6), taperRadii(6, r, r), { seg: 3 }), tint, { ao: 0, vary: 0.03 });
     const web = P();
     for (let k = 0; k < 16; k++) {
       const a = (k / 16) * TAU;
@@ -285,6 +356,19 @@ function forest(s, floor, i) {
       }
     }
     s.put(web, { at: [0, 4.4, -15.8], rx: -0.12 });
+    // Smaller ones hang over the edge of the clearing, each with something in it that still glows.
+    for (const side of [-1, 1]) {
+      const snare = P();
+      for (let k = 0; k < 10; k++) {
+        const at = (q, r) => [Math.cos((q / 10) * TAU) * r, Math.sin((q / 10) * TAU) * r * 0.85, 0];
+        silk(snare, [0, 0, 0], at(k, 2.3), 0.03, 0.03, '#8f97c0');
+        for (const r of [0.7, 1.35, 1.95]) silk(snare, at(k, r), at(k + 1, r), 0.06, 0.02, '#8f97c0');
+      }
+      snare.add(rough(ico(0.42, 1), 0.06, 5), '#aab0ce', { p: [0.3, -0.5, 0.15], s: [0.8, 1.3, 0.8] }).lit(ico(0.2), '#c0b0ff', 1.1, { p: [0.3, -0.5, 0.42], s: [0.8, 1.3, 0.6] });
+      const [x, z] = s.at(side * 1.12, 13.9);
+      s.put(snare, { at: [x, 1.5, z], ry: -side * 0.7, rx: -0.6 });
+      s.lamp('#b8a4ff', 7, 8, [x * 0.92, 2, z * 0.92]);
+    }
     for (const side of [-1, 1]) s.put(tree(s, { h: 10, r: 1, bark: c.bark, branches: 5, moss: c.moss, lean: 0.05 }), { at: [side * 6.6, 0, -17.4], k: 0.95 });
     s.around(15, [13.2, 16.5], (x, z) => {
       const k = Math.min(s.range(0.7, 1.4), headroom(z) * 0.42);
@@ -297,8 +381,9 @@ function forest(s, floor, i) {
   }
   if (floor === 7) {
     roots(11, 0.3);
+    for (const x of [-1, 1]) s.lamp(c.spark, 14, 8, [x * 11.4, 2, -5.6]);
     // A processional ring of old flagstones.
-    s.pave(PAVING.rings(s.rand, { width: 1.5, size: 1.7 }).filter((p) => { const r = Math.hypot((p[0][0] + p[2][0]) / 2, (p[0][1] + p[2][1]) / 2); return (r > 6.6 && r < 8.2 && s.rand() < 0.9) || (r < 1.6) || (r < 9.4 && s.rand() < 0.1); }), { r: 9.6, tint: () => '#56646e', bed: 0.6, gap: 0.09, tone: 0.16 });
+    s.pave(PAVING.rings(s.rand, { width: 1.5, size: 1.7 }).filter((p) => { const r = Math.hypot((p[0][0] + p[2][0]) / 2, (p[0][1] + p[2][1]) / 2); return (r > 6.6 && r < 8.2 && s.rand() < 0.9) || (r < 1.6) || (r < 9.4 && s.rand() < 0.1); }), { r: 9.6, tint: () => '#6a7d86', bed: 0.42, gap: 0.09, tone: 0.16 });
     woods(13, [18.6, 22.5]);
     const mouths = [];
     s.around(11, 13.7, (x, z, ry) => {

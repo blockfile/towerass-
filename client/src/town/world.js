@@ -145,6 +145,8 @@ export class Town {
     /** Seconds between two frames of the server, as measured. */
     this.pace = TICK;
     this.usedAt = 0;
+    /** Units walked, until it is clear that the player knows how. */
+    this.walked = 0;
     this.off = [
       net.on('town.state', (m) => this.load(m)),
       net.on('town.join', ({ hero }) => this.join(hero, true)),
@@ -465,43 +467,70 @@ export class Town {
     this.map(false);
     this.walk(who.x, who.z, { who, stop: 1.9 });
   }
-  goTo(placeId) {
+  /**
+   * To a door and in. `wait`: only up to it, for whoever chose the building and not its name; the gate is always walked
+   * through. `search` and `state` go to whoever listens in onUse.
+   */
+  goTo(placeId, { wait = false, search, state } = {}) {
     const p = placeOf(placeId);
     if (!p) return;
     this.map(false);
-    // The gate is entered by walking on through it; at every other door the hero waits to be told.
-    if (placeId === 'gate') this.walk(0, 25.2, { yaw: Math.PI, mark: [0, 27.2], then: () => this.goIn('gate') });
-    else this.walk(...p.door, { yaw: p.yaw + Math.PI });
+    const door = { id: placeId, search, state };
+    if (placeId === 'gate') this.walk(0, 25.2, { yaw: Math.PI, mark: [0, 27.2], door });
+    else this.walk(...p.door, { yaw: p.yaw + Math.PI, door: wait ? null : door });
   }
-  walk(x, z, { who = null, stop = 0.06, yaw = null, then = null, mark = null } = {}) {
+  /** Leaves the flame over the name of a place, or takes it away. See labels.js. */
+  mark(placeId, under) {
+    this.labels.mark(placeId, under);
+  }
+  /**
+   * `door`: what to go in by at the end. The rest is for again(): `puts`, how often the server moved the hero without their
+   * getting nearer than `least`, and `freed`, whether they were stuck.
+   */
+  walk(x, z, { who = null, stop = 0.06, yaw = null, then = null, mark = null, door = null, puts = 0, least = Infinity, freed = false } = {}) {
     if (!this.live || this.leaving) return;
     const corners = townPath(this.me.x, this.me.z, x, z);
     if (!corners.length) return;
     const [gx, gz] = corners.at(-1);
-    this.way = { corners, who, stop, yaw, then, stuck: 0, planned: clock(), gx, gz };
+    this.later = null;
+    this.way = { x, z, corners, who, stop, yaw, then, mark, door, puts, least, freed, stuck: 0, planned: clock(), gx, gz };
     this.led = !!who || yaw !== null;
     this.goal.visible = !who && (!then || !!mark);
     this.goal.position.set(mark?.[0] ?? gx, townHeight(gx, mark?.[1] ?? gz) + 0.05, mark?.[1] ?? gz);
     this.goal.scale.setScalar(this.calm ? 1 : 2.2);
   }
+  /** The same way once more, from where the hero is now. */
+  again(way) {
+    const { x, z } = way.who ?? way;
+    const size = this.goal.scale.x;
+    this.stand();
+    this.walk(x, z, way);
+    this.goal.scale.setScalar(size);
+  }
   stand() {
     this.way = null;
+    this.later = null;
     this.goal.visible = false;
+  }
+  /** Whoever is on the way through a door thinks better of it. */
+  halt() {
+    if ((this.way ?? this.later?.way)?.door) this.stand();
   }
 
   use() {
     if (!this.live || this.leaving || this.view.arriving || clock() - this.usedAt < 0.25) return;
     this.usedAt = clock();
+    this.halt();
     if (this.near) this.talk(this.near);
     else if (this.place) this.goIn(this.place.id);
   }
   onUse(fn) {
     this.used = fn;
   }
-  goIn(id) {
+  goIn(id, door) {
     if (this.leaving) return;
     this.stand();
-    this.leaving = { id, t: 0 };
+    this.leaving = { id, door, t: 0 };
     if (this.here) net.send({ t: 'town.leave', via: id });
     if (id !== 'gate') return void this.gone();
     useTown.setState({ phase: 'entering' });
@@ -513,7 +542,7 @@ export class Town {
     this.leaving.told = true;
     // If nobody takes the hero elsewhere, they come back out.
     this.goneTimer = setTimeout(() => this.comeBack(), 4000);
-    this.used?.(this.leaving.id);
+    this.used?.(this.leaving.id, this.leaving.door);
   }
   comeBack() {
     if (this.closed) return;
@@ -533,8 +562,17 @@ export class Town {
     const far = Math.hypot(dx, dz) > 6;
     Object.assign(me, { x, z, ox: far ? 0 : dx, oz: far ? 0 : dz });
     this.sent = { ...this.sent, x: round(x), z: round(z) };
-    if (Math.hypot(dx, dz) > 0.5) this.stand();
+    // Whoever is on their way goes on from the new spot, but not for ever when that brings them no nearer.
+    const way = this.way ?? this.later?.way;
+    if (this.way) {
+      const left = Math.hypot(way.x - x, way.z - z);
+      Object.assign(way, left < way.least - 0.5 ? { puts: 0, least: left } : { puts: way.puts + 1 });
+    }
+    const on = way?.puts < 5;
+    if (on && !far) this.again(way);
+    else this.stand();
     if (!far) return;
+    if (on) this.later = { way, at: clock() + 0.3 };
     this.led = false;
     me.yaw = yaw;
     this.view.behind(x, z, yaw);
@@ -559,6 +597,7 @@ export class Town {
     }
     const [ix, iz] = this.view.arriving ? [0, 0] : this.input.move;
     const push = Math.hypot(ix, iz);
+    if (this.later && clock() > this.later.at) this.again(this.later.way);
     if (push > 0.12) {
       this.stand();
       this.led = false;
@@ -594,17 +633,19 @@ export class Town {
     [me.x, me.z] = [x, z];
     if (this.way) {
       this.way.stuck = gone < step * 0.3 ? this.way.stuck + dt : 0;
-      if (this.way.stuck > 0.5) this.stand();
+      if (this.way.stuck > 0.5) this.way.freed ? this.stand() : this.again({ ...this.way, freed: true });
     }
-    if (want && me.z < GATE.z && Math.abs(me.x) < GATE.half && me.dz < -0.2) this.goIn('gate');
+    if (this.walked < 2 && (this.walked += gone) >= 2) useTown.setState({ walked: true });
+    if (want && me.z < GATE.z && Math.abs(me.x) < GATE.half && me.dz < -0.2) this.goIn('gate', this.way?.door);
     // Pushing against a wall is not running.
     return gone / Math.max(dt, 0.001);
   }
   arrive() {
-    const { who, yaw, then } = this.way;
+    const { who, yaw, then, door } = this.way;
     this.stand();
     if (who) this.me.yaw = yawTo(this.me.x, this.me.z, who.x, who.z);
     else if (yaw !== null) this.me.yaw = yaw;
+    if (door) this.goIn(door.id, door);
     then?.();
   }
 
@@ -661,7 +702,7 @@ export class Town {
     const named = this.labels.hit(p)?.owner;
     if (named?.view) return { who: named };
     if (named?.folk) return { folk: this.folk.find((f) => f.id === named.folk) };
-    if (named?.place) return { place: named.place };
+    if (named?.place) return { place: named.place, named: true };
     if (!this.camera) return null;
     ray.setFromCamera({ x: (p.x / this.size.width) * 2 - 1, y: 1 - (p.y / this.size.height) * 2 }, this.camera);
     const { origin, direction } = ray.ray;
@@ -709,6 +750,7 @@ export class Town {
     if (!this.live || this.leaving) return;
     const it = this.pick(p);
     if (!it) return;
+    const above = this.view.mapOn;
     if (it.who) return void this.select(it.who.view.characterId);
     this.select(null);
     if (it.folk) {
@@ -718,7 +760,7 @@ export class Town {
         this.me.yaw = yawTo(this.me.x, this.me.z, f.x, f.z);
         this.talk(f);
       } else this.walk(f.x + Math.sin(f.home) * 1.7, f.z + Math.cos(f.home) * 1.7, { yaw: f.home + Math.PI, then: () => this.talk(f) });
-    } else if (it.place) this.goTo(it.place);
+    } else if (it.place) this.goTo(it.place, { wait: !it.named && !above });
     else {
       this.map(false);
       this.walk(it.x, it.z);
@@ -764,6 +806,8 @@ export class Town {
     const map = this.view.above;
     for (const s of this.signs) {
       s.tag.at.copy(map > 0.5 ? s.roof : s.high);
+      // From far away the gate's name stands over the arch and leaves its light free.
+      if (s.id === 'gate' && map <= 0.5) s.tag.at.y += Math.min(6, Math.max(0, s.tag.d - 34) * 0.2);
       // Whoever stands at a door has a prompt to read instead.
       s.tag.off = map <= 0.5 && this.place?.id === s.id;
     }

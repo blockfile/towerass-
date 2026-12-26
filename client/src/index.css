@@ -13,6 +13,7 @@
   --color-dusk-700: #413463;
   --color-dusk-500: #6d5c93;
   --color-dusk-300: #a99bc7;
+  --color-line: #8171ad;
   --color-bone: #f1e7d3;
   --color-bone-dim: #cdbfae;
   --color-ember: #ff9447;
@@ -162,6 +163,42 @@
     );
   }
 
+  /*
+   * The house a page belongs to, behind everything on it. The pictures are taken at dusk, their lights held low enough
+   * for words to stand on them. It stays where it is when the page scrolls or a phone's address bar comes and goes.
+   */
+  .room {
+    position: fixed;
+    z-index: -1;
+    top: 67px;
+    left: 0;
+    width: 100%;
+    height: calc(100lvh - 67px);
+    pointer-events: none;
+  }
+  .room > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 24%;
+    opacity: 0;
+    transition: opacity 0.35s;
+  }
+  .room > img.is-here { opacity: 1; }
+  .room::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 72% 84% at 50% 44%, transparent 20%, rgb(27 20 48 / 0.4)),
+      linear-gradient(rgb(27 20 48 / 0.3), transparent 22% 74%, rgb(27 20 48 / 0.4));
+  }
+  /* Behind the tree of skills it is almost night: there the lines and small words come first. */
+  .room:has(~ * .tree)::after { background: rgb(27 20 48 / 0.66); }
+  /* What stands on the picture itself, not on a board, is a little lighter and has a soft shadow. */
+  .room ~ * { --color-dusk-300: #c3b7dc; text-shadow: 0 1px 2px rgb(27 20 48 / 0.9), 0 0 12px rgb(27 20 48 / 0.85); }
+  :where(.room ~ *, dialog.sheet, .fight-over) .slab { --edge: var(--color-dusk-500); --color-dusk-300: #a99bc7; text-shadow: none; }
+
   /* Interactive slabs: buttons, tiles, options, fields. */
   .slab-btn {
     --cut: 9px;
@@ -175,6 +212,22 @@
   .slab-btn:where(:hover:not(:disabled)) {
     --face: var(--color-dusk-700);
     --edge: var(--color-dusk-500);
+  }
+  /* A quiet button. The rows of difficulties and the cards of the classes look after themselves. */
+  .slab-btn:where(:not(.fd-way, .class-card)) {
+    --face: var(--color-dusk-700);
+    --edge: var(--color-line);
+  }
+  :where(header) .slab-btn:where(:not(.slab *)) {
+    --face: #2c2148;
+    --edge: #5b4a86;
+  }
+  /* Not on a touch screen, where the last button tapped would stay lit. */
+  @media (hover: hover) {
+    .slab-btn:where(:not(.fd-way, .class-card):hover:not(:disabled)) {
+      --face: #54447c;
+      --edge: var(--color-dusk-300);
+    }
   }
   .slab-btn:focus-visible,
   .slab-field:focus-within {
@@ -191,7 +244,8 @@
   .slab-btn[aria-current='true'] {
     --line: 2.5px;
     --edge: var(--color-ember);
-    --face: var(--color-dusk-700);
+    /* Lit from below: the stone is the same as that of the buttons beside it. */
+    --face: radial-gradient(120% 90% at 50% 115%, #8a4f48, var(--color-dusk-700) 70%);
   }
   .btn-primary {
     --edge: #ffc08f;
@@ -338,6 +392,16 @@
     animation: settle 0.22s var(--ease-stone);
   }
 
+  /* Notes come from the top, clear of the keys: under the header, in a fight under the boss. */
+  .notes { top: calc(72px + env(safe-area-inset-top)); }
+  /* On a phone below the tabs of the hero, and below what the plaza says at its top. A party's code stays in sight. */
+  @media (max-width: 767px) {
+    .notes { top: calc(156px + env(safe-area-inset-top)); }
+    .notes.at-party { top: calc(72px + env(safe-area-inset-top)); }
+    .notes.at-town { top: calc(240px + env(safe-area-inset-top)); }
+  }
+  .notes.at-fight { top: calc(150px + env(safe-area-inset-top)); }
+
   .scroll-thin {
     scrollbar-width: thin;
     scrollbar-color: var(--color-dusk-500) transparent;
@@ -354,6 +418,12 @@
   from {
     opacity: 0;
     transform: translateY(10px);
+  }
+}
+@keyframes note {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
 @keyframes art-hold {

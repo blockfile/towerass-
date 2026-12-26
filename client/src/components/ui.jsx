@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { cx, number } from '../lib/format.js';
 import { dismiss, useToasts } from '../lib/toast.js';
 import { GoldIcon } from './icons.jsx';
@@ -26,9 +26,9 @@ export function Slab({ as: Tag = 'div', glass = false, className, children, ...r
   return <Tag className={cx('slab', glass && 'slab-glass', className)} {...rest}>{children}</Tag>;
 }
 
-const TONE = { hp: ['#c93f57', '#f0788b'], mana: ['#1f63d8', '#62acff'], rise: ['#2f9c89', '#6fdcc4'], exp: ['#c98a2c', '#f0c05a'] };
+const TONE = { hp: ['#c93f57', '#f0788b'], mana: ['#1f63d8', '#62acff'], rise: ['#2f9c89', '#6fdcc4'], exp: ['#c98a2c', '#f0c05a'], life: ['#2b8f7e', '#7fe0c8'], harm: ['#d02f4c', '#ff8d9b'] };
 
-/** tone: hp | mana | exp | rise (getting back up). `label` names it for screen readers; `showValue` prints the numbers on the bar. */
+/** tone: life (a hero's health) | harm (an enemy's) | hp | mana | exp | rise (getting back up). `label` names it for screen readers; `showValue` prints the numbers on the bar. */
 export function Bar({ value, max, shield = 0, tone = 'hp', label, showValue = false, className = 'h-3' }) {
   const share = Math.max(0, Math.min(1, value / (max || 1)));
   const guarded = Math.max(0, Math.min(1, shield / (max || 1)));
@@ -97,8 +97,11 @@ export function Select({ label, hideLabel = false, className, children, ...rest 
 }
 
 const TOAST = { info: 'var(--color-dusk-300)', good: 'var(--color-verdigris)', bad: 'var(--color-blood)' };
+/** Short notes under the header, the newest first. A click puts one away; in a fight every click belongs to the fight. */
 export function Toasts() {
   const list = useToasts((s) => s.list);
+  const page = useLocation().pathname.split('/')[1];
+  const inFight = page === 'fight';
   const ref = useRef(null);
   useEffect(() => {
     // Showing it again lifts it above any dialog opened since.
@@ -106,9 +109,9 @@ export function Toasts() {
     ref.current.showPopover();
   }, [list.length]);
   return (
-    <div ref={ref} popover="manual" className="pointer-events-none fixed inset-x-0 top-auto bottom-20 m-0 flex w-full flex-col items-center gap-2 overflow-visible border-0 bg-transparent px-4 py-0 text-bone md:bottom-6" role="status" aria-live="polite">
+    <div ref={ref} popover="manual" className={`notes at-${page} pointer-events-none fixed inset-x-0 bottom-auto m-0 flex w-full flex-col-reverse items-center gap-2 overflow-visible border-0 bg-transparent px-4 py-0 text-bone`} role="status" aria-live="polite">
       {list.map((t) => (
-        <button key={t.id} type="button" onClick={() => dismiss(t.id)} style={{ '--edge': TOAST[t.tone], '--face': 'var(--color-dusk-800)' }} className="slab pointer-events-auto max-w-md animate-[settle_0.22s] px-5 py-3 text-left [--cut:9px]">
+        <button key={t.id} type="button" onClick={() => dismiss(t.id)} style={{ '--edge': TOAST[t.tone], '--face': 'var(--color-dusk-800)' }} className={cx('slab max-w-md animate-[note_0.22s] px-5 py-2.5 text-left [--cut:9px]', !inFight && 'pointer-events-auto')}>
           {t.message}
           <span className="sr-only"> Dismiss</span>
         </button>

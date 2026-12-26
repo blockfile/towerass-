@@ -55,6 +55,12 @@ function ghostly(actor, on) {
 
 /** Seen from high up, a little behind: ground shapes stay readable and the arena fits. */
 const VIEW = new THREE.Vector3(0, 15.5, 11.6);
+/** Half the height of the picture for every unit between the camera and what it shows. */
+const HALF = Math.tan(THREE.MathUtils.degToRad(20));
+/** Pixels at the top and at the bottom of the screen where the boss's bar and the keys lie: with a keyboard, on a phone upright and on its side. */
+const COVERED = { keys: [100, 165], upright: [180, 250], aside: [70, 20] };
+/** Where the first enemies will come in, looked at before they do. */
+const HALL = { x: 0, z: -5.3 };
 
 export class Game {
   constructor({ fightId, layer, calm = false }) {
@@ -74,7 +80,11 @@ export class Game {
     this.watchers = new Set();
     /** When each key was last pressed, for the HUD. */
     this.pressed = {};
-    this.focus = new THREE.Vector3(0, 0, -3);
+    this.focus = new THREE.Vector3(0, 0, 5.35);
+    this.near = 1;
+    /** Whom the camera leans to and how much, and how far it moves on to have all in the picture that must be seen. */
+    this.lean = { x: 0, z: 0, share: 0, k: 0 };
+    this.shift = { x: 0, z: 0 };
     this.shake = 0;
     this.sentAt = 0;
     this.hudAt = 0;
@@ -488,7 +498,8 @@ export class Game {
         if (!u) break;
         this.banner({ title: `${u.name} is wounded`, sub: 'New attacks', tone: 'phase' });
         u.actor.flash('#ff5a2c', 1.4);
-        for (let i = 0; i < 4; i++) this.vfx.ring(u.actor.at(0.6), '#ff5a5a', { to: 3 + i, life: 0.7, width: 0.05, delay: i * 0.09, vertical: true });
+        // Over the floor, and not in red: that means a blow is coming.
+        for (let i = 0; i < 3; i++) this.vfx.ring(u.actor.at(0).setY(0.05), '#b48cff', { from: 1, to: 6, life: 0.5, width: 0.05, delay: i * 0.12 });
         this.jolt(0.6);
         sfx.boss();
         break;
@@ -1217,23 +1228,66 @@ export class Game {
     if (best) this.pointed.p.set(best.h.x, this.pointed.p.y, best.h.z);
   }
 
+  /**
+   * The view nearest to (x, z) from `far` that shows all these places [x, z, room around it] clear of the keys. It moves
+   * no further than it must and steps back only when moving is not enough.
+   */
+  fit(places, x, z, far) {
+    const { width, height } = this.size;
+    const [top, bottom] = COVERED[!this.input?.touch ? 'keys' : width > height ? 'aside' : 'upright'].map((px) => HALF * (1 - (2 * px) / height));
+    const [down, back] = [VIEW.y / VIEW.length(), VIEW.z / VIEW.length()];
+    const between = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
+    for (let k = far; ; k += 0.03) {
+      const d = VIEW.length() * k;
+      const zs = [Math.max(...places.map((p) => p[1] + p[2])) - (bottom * d) / (down + back * bottom), Math.min(...places.map((p) => p[1] - p[2])) + (top * d) / (down - back * top)];
+      const fz = between(z, ...zs);
+      const side = (p) => HALF * (width / height) * 0.96 * (d - back * (p[1] - fz)) - p[2];
+      const xs = [Math.max(...places.map((p) => p[0] - side(p))), Math.min(...places.map((p) => p[0] + side(p)))];
+      if ((zs[0] <= zs[1] && xs[0] <= xs[1]) || k > far * 1.5) return [between(x, ...xs), fz, k];
+    }
+  }
+
   moveCamera(dt, time) {
-    const { camera, size } = this;
+    const { camera, size, lean } = this;
     const sideways = size.width > size.height;
     const touch = this.input?.touch;
-    if (this.me) {
-      const lean = this.boss && !this.boss.gone ? this.boss : null;
-      const tx = lean ? lerp(this.me.x, lean.x, 0.36) : this.me.x * 0.85;
-      // Aim below the middle: the controls cover the bottom of the screen, most of all on a phone held upright.
-      const tz = (lean ? lerp(this.me.z, lean.z, 0.42) : this.me.z * 0.85) + (touch && !sideways ? 3.2 : 1.1);
-      this.focus.x = damp(this.focus.x, tx, 5, dt);
-      this.focus.z = damp(this.focus.z, tz, 5, dt);
-    }
     // Narrow screens step back so an attack from the side is still seen coming.
     const back = Math.min(1.5, Math.max(1, 1.25 / Math.max(0.5, size.width / size.height)));
+    if (this.me) {
+      const { me, shift } = this;
+      const foes = this.foes();
+      const boss = this.boss && !this.boss.gone ? this.boss : null;
+      const safe = [...this.marks.values()].find((m) => m.s?.k === 'safe');
+      // Whoever has just arrived is shown first.
+      const news = (boss ? [boss] : foes).filter((f) => net.now() < (f.wakeAt ?? 0) + 0.8);
+      const middle = (k) => news.reduce((a, f) => a + f[k], 0) / news.length;
+      const to = safe ? null : (boss ?? (news.length ? { x: middle('x'), z: middle('z') } : this.stage === 'intro' ? HALL : null));
+      // The first picture of a fight is in its place at once. After that all goes softly, also when a boss leaps across the arena.
+      const at = (from, goal, pace) => damp(from, goal, this.framed ? pace : 1e9, dt);
+      if (to) {
+        for (const k of ['x', 'z']) lean[k] = lean.k < 0.02 ? to[k] : at(lean[k], to[k], 6);
+        lean.share = boss ? 0.52 : 0.42;
+      }
+      lean.k = at(lean.k, to ? 1 : 0, 2.2);
+      const tx = lerp(me.x * 0.85, lerp(me.x, lean.x, 0.36), lean.k);
+      // Aim below the middle: the controls cover the bottom of the screen, most of all on a phone held upright, but not on its side.
+      const tz = Math.max(me.z - 3.8, lerp(me.z * 0.85, lerp(me.z, lean.z, lean.share), lean.k) + (!touch ? 1.1 : sideways ? 0 : 3.2));
+      // Newcomers, from the feet to the head, and the places where a blow does not reach must be seen, whatever it takes.
+      const show = safe ? safe.s.spots : news.flatMap((f) => [[f.x, f.z, f.radius], [f.x, f.z - f.actor.height * 0.75, 0.3]]);
+      const [x, z, far] = show.length ? this.fit([...show, [me.x, me.z, 0.6]], tx, tz, back) : [tx, tz, back];
+      shift.x = at(shift.x, x - tx, 4);
+      shift.z = at(shift.z, z - tz, 4);
+      // Close by when the whole fight is close by: 1 as soon as one enemy is 10 units away. A narrow screen has no room for that.
+      const reach = Math.max(0, ...foes.map((f) => Math.hypot(f.x - me.x, f.z - me.z))) || 10;
+      const near = sideways && !show.length ? lerp(0.85, 1, Math.min(1, Math.max(0, (reach - 4) / 6))) : far / back;
+      this.near = at(this.near, near, show.length ? 3 : 0.7);
+      this.focus.x = at(this.focus.x, tx + shift.x, 5);
+      this.focus.z = at(this.focus.z, tz + shift.z, 5);
+      this.framed ||= dt > 0;
+    }
     // On a phone held sideways the buttons cover the right side: keep the action left of them.
     const aside = touch && sideways ? 1.7 : 0;
-    camera.position.set(this.focus.x + aside + VIEW.x * back, VIEW.y * back, this.focus.z + VIEW.z * back);
+    camera.position.copy(VIEW).multiplyScalar(back * this.near).add(V.set(this.focus.x + aside, 0, this.focus.z));
     if (this.shake > 0.004) {
       camera.position.x += Math.sin(time * 71) * this.shake * 0.24;
       camera.position.y += Math.sin(time * 83 + 1) * this.shake * 0.2;
