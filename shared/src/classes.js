@@ -1,56 +1,89 @@
-/** Playable classes. `skills` are in unlock order; the first is the free basic attack. */
+/** Playable classes. Each has a free basic attack and two paths of seven skills, in the order they open. */
 export const MAX_LEVEL = 100;
-export const SKILL_UNLOCKS = [1, 1, 3, 6, 10];
+/** Hero level at which the skills of a path open, first to last. */
+export const PATH_LEVELS = [1, 3, 6, 10, 15, 22, 30];
 
 export const CLASSES = {
   warrior: {
     id: 'warrior',
     name: 'Warrior',
-    role: 'Frontline fighter',
-    summary: 'Forgiving and direct. Stays close, parries, breaks an enemy’s stance and finishes it with one leap.',
+    role: 'Tank or damage',
+    summary: 'Forgiving and direct. Stays close, parries, and either stands between the party and the boss or cuts it down.',
     weapon: 'sword',
     base: { hp: 135, mana: 60, atk: 15, def: 13, crit: 5, critDmg: 150, speed: 96 },
     growth: { hp: 17.5, mana: 2.2, atk: 2.85, def: 2.1 },
-    skills: ['strike', 'shieldBash', 'whirlwind', 'ironResolve', 'executioner'],
+    basic: 'strike',
+    starter: 'shieldBash',
+    paths: [
+      { id: 'bulwark', name: 'Bulwark', role: 'Tank', desc: 'Draw the enemy, take the blows, keep the others alive.', skills: ['shieldBash', 'ironResolve', 'thickSkin', 'oathguard', 'earthshaker', 'riposte', 'unbroken'] },
+      { id: 'warpath', name: 'Warpath', role: 'Damage', desc: 'Break its stance, then finish it with one leap.', skills: ['whirlwind', 'rend', 'weaponMaster', 'executioner', 'battleTrance', 'noQuarter', 'skysplitter'] },
+    ],
     passive: { id: 'secondWind', name: 'Second wind', desc: 'Take 20% less damage while below half HP. Perfect parries restore twice as much HP.' },
   },
   assassin: {
     id: 'assassin',
     name: 'Assassin',
-    role: 'Burst damage',
+    role: 'Damage or weakening',
     summary: 'Fastest and most fragile. Dashes through attacks, poisons, then ends it with a single marked cut.',
     weapon: 'daggers',
     base: { hp: 104, mana: 62, atk: 17, def: 8, crit: 18, critDmg: 170, speed: 118 },
     growth: { hp: 12.5, mana: 2, atk: 3, def: 1.35 },
-    skills: ['twinFangs', 'venomBlade', 'shadowstep', 'fanOfKnives', 'deathmark'],
+    basic: 'twinFangs',
+    starter: 'venomBlade',
+    paths: [
+      { id: 'venom', name: 'Venom', role: 'Weakener', desc: 'Poison it, numb it, and let time do the killing.', skills: ['venomBlade', 'numbingDart', 'toxicology', 'venomCloud', 'rupture', 'opening', 'thousandStings'] },
+      { id: 'shadow', name: 'Shadow', role: 'Damage', desc: 'Never where the blow lands, always behind its back.', skills: ['fanOfKnives', 'shadowstep', 'keenEdge', 'smokeVeil', 'deathmark', 'afterimage', 'moonless'] },
+    ],
     passive: { id: 'opportunist', name: 'Opportunist', desc: 'One more dodge charge, and 20% more damage to enemies suffering any harmful effect.' },
   },
   mage: {
     id: 'mage',
     name: 'Mage',
-    role: 'Area damage',
+    role: 'Area damage or control',
     summary: 'Fights from a distance and controls space. Every step you give up is a step the enemy gains.',
     weapon: 'staff',
     base: { hp: 98, mana: 100, atk: 18, def: 7, crit: 8, critDmg: 155, speed: 101 },
     growth: { hp: 13, mana: 5, atk: 3.1, def: 1.45 },
-    skills: ['arcaneBolt', 'fireball', 'frostNova', 'manaWard', 'starfall'],
+    basic: 'arcaneBolt',
+    starter: 'fireball',
+    paths: [
+      { id: 'ruin', name: 'Ruin', role: 'Damage', desc: 'Fire, lightning and falling stars.', skills: ['fireball', 'arcLightning', 'kindling', 'cinderfield', 'starfall', 'surge', 'cataclysm'] },
+      { id: 'rime', name: 'Rime', role: 'Control', desc: 'Slow the enemy, shield the party, quicken its spells.', skills: ['frostNova', 'manaWard', 'deepWell', 'icelance', 'spellweave', 'coldSnap', 'blizzard'] },
+    ],
     passive: { id: 'arcaneFlow', name: 'Arcane flow', desc: 'Mana comes back twice as fast.' },
   },
   cleric: {
     id: 'cleric',
     name: 'Cleric',
-    role: 'Healing and support',
+    role: 'Healer or buffer',
     summary: 'Keeps a party standing and can recover from mistakes alone. Light does the damage.',
     weapon: 'mace',
     base: { hp: 116, mana: 85, atk: 15, def: 11, crit: 6, critDmg: 150, speed: 98 },
     growth: { hp: 12.8, mana: 4, atk: 2.7, def: 1.5 },
-    skills: ['smite', 'mend', 'radiance', 'sanctuary', 'judgement'],
+    basic: 'smite',
+    starter: 'mend',
+    paths: [
+      { id: 'mercy', name: 'Mercy', role: 'Healer', desc: 'Close wounds, lift curses, bring back the fallen.', skills: ['mend', 'renewal', 'gentleHands', 'purify', 'sanctuary', 'overflowing', 'callBack'] },
+      { id: 'dawn', name: 'Dawn', role: 'Buffer', desc: 'Bless the party and stop blows before they land.', skills: ['radiance', 'blessing', 'devotion', 'aegis', 'judgement', 'lastingLight', 'daybreak'] },
+    ],
     passive: { id: 'grace', name: 'Grace', desc: 'Once per fight, survive a killing blow with 10% HP.' },
+  },
+  bard: {
+    id: 'bard',
+    name: 'Bard',
+    role: 'Buffer or weakener',
+    summary: 'Fights with a lute. One song at a time follows the bard, and everyone who hears it fights better, or worse.',
+    weapon: 'lute',
+    base: { hp: 112, mana: 90, atk: 15.5, def: 10, crit: 9, critDmg: 152, speed: 107 },
+    growth: { hp: 14.5, mana: 4.2, atk: 2.8, def: 1.65 },
+    basic: 'chord',
+    starter: 'hymnOfValor',
+    paths: [
+      { id: 'hymns', name: 'Hymns', role: 'Buffer', desc: 'Songs that make the whole party stronger, faster and harder to stop.', skills: ['hymnOfValor', 'quickstep', 'carryingVoice', 'hearthsong', 'crescendo', 'onTheBeat', 'anthem'] },
+      { id: 'dirges', name: 'Dirges', role: 'Weakener', desc: 'Songs the enemy would rather not hear.', skills: ['dissonance', 'lullaby', 'perfectPitch', 'dirgeOfDoubt', 'shatterpoint', 'heckler', 'requiem'] },
+    ],
+    passive: { id: 'encore', name: 'Encore', desc: 'A song keeps sounding for 5 s after you start another one.' },
   },
 };
 
 export const CLASS_IDS = Object.keys(CLASSES);
-
-export function unlockedSkills(classId, level) {
-  return CLASSES[classId].skills.filter((_, i) => level >= SKILL_UNLOCKS[i]);
-}

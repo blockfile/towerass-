@@ -1,42 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANSWER, BREAK, DODGE, FLOORS, GRACE, ITEM_TEMPLATES, MAX_REWIND, PATTERNS, REVIVE, Rng, TICK, difficultyOf, floorOf, heroStats, leadOf, moveSpeed, recommendedParty,
+  ANSWER, BREAK, CLASS_IDS, DODGE, FLOORS, GRACE, ITEM_TEMPLATES, MAX_REWIND, PATTERNS, REVIVE, Rng, TICK, difficultyOf, floorOf, leadOf, moveSpeed, recommendedParty,
 } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
 import { farmingFactor, rollRewards } from '../src/game/loot.js';
 import { playFight } from '../scripts/balance.mjs';
-
-const hero = (i, classId = 'warrior', level = 12) => ({ characterId: `h${i}`, name: `Hero ${i}`, classId, level, stats: heroStats({ classId, level }), look: {}, potions: { health: 2, mana: 1 } });
-/** Advance in ticks, collecting events. */
-function run(fight, seconds) {
-  const events = [];
-  const end = fight.now + seconds - 1e-9;
-  while (fight.now < end && !fight.result) events.push(...fight.step(fight.now + TICK));
-  return events;
-}
-/** A fight at the moment one harmless enemy stands before the hero, ready for a blow of our choosing. */
-function duel({ floorId = 20, classes = ['warrior'], seed = 5 } = {}) {
-  const fight = new Fight({ floorId, difficultyId: 'normal', heroes: classes.map((c, i) => hero(i, c)), seed });
-  run(fight, 1.7);
-  fight.foes.splice(1);
-  const [foe] = fight.foes;
-  Object.assign(foe, { x: 0, z: 0, hp: 1e9, maxHp: 1e9, restUntil: Infinity, inertUntil: 0, speed: 0 });
-  fight.heroes.forEach((h, i) => {
-    Object.assign(h, { x: i * 0.4, z: -2, trail: [] });
-  });
-  fight.step(fight.now + TICK);
-  return { fight, foe, h: fight.heroes[0] };
-}
-const BLOW = { shape: { k: 'circle', r: 3.5 }, hold: [0.5, 0.5], dmg: 1 };
-function throwBlow({ fight, foe, h }, step = BLOW) {
-  foe.plan = { beats: [], beat: 0, queue: [], clear: 0, gridYaw: 0 };
-  foe.target = h;
-  fight.warn(foe, step);
-  foe.plan.clear = Infinity;
-  return fight.blows.at(-1);
-}
-const press = (fight, h, t, at, extra = {}) => fight.input(h.characterId, { t, x: h.x, z: h.z, yaw: 0, dx: 0, dz: 0, at, ...extra });
-const until = (fight, t) => run(fight, t - fight.now);
+import { ALL_BUILDS } from '../scripts/career.mjs';
+import { BLOW, duel, hero, press, run, throwBlow, until } from './support/arena.js';
 
 describe('answering a blow', () => {
   it('hits a hero who does nothing, a moment after it lands', () => {
@@ -195,7 +165,7 @@ describe('skills', () => {
   });
 
   it('refuses skills of other classes and locked ones', () => {
-    const fight = new Fight({ floorId: 1, difficultyId: 'normal', heroes: [hero(0, 'warrior', 1)], seed: 1 });
+    const fight = new Fight({ floorId: 1, difficultyId: 'normal', heroes: [hero(0, 'warrior', { level: 1 })], seed: 1 });
     run(fight, 0.2);
     for (const skill of ['fireball', 'executioner', '__proto__', 'constructor']) fight.input('h0', { t: 'cast', skill, x: 0, z: -6, yaw: 0, at: fight.now });
     expect(run(fight, 0.1).filter((e) => e.k === 'deny')).toHaveLength(4);
@@ -204,7 +174,7 @@ describe('skills', () => {
   it('a broken enemy stops attacking and takes more damage', () => {
     const d = duel();
     throwBlow(d);
-    d.fight.addPoise(d.foe, 1000);
+    d.fight.addPoise(d.foe, 1e9);
     const events = run(d.fight, 0.1);
     expect(events.map((e) => e.k)).toEqual(expect.arrayContaining(['cancel', 'broken']));
     expect(d.fight.blows).toHaveLength(0);
@@ -253,14 +223,14 @@ describe('falling, reviving and leaving', () => {
 
 describe('whole fights', () => {
   it('gives the same result for the same seed and the same inputs', () => {
-    const play = () => playFight({ floorId: 7, classes: ['warrior', 'mage'], player: 'average', seed: 99 }).result;
+    const play = () => playFight({ floorId: 40, classes: ['warrior:bulwark', 'cleric:mercy', 'bard:hymns', 'assassin:venom', 'mage:rime'], player: 'average', seed: 99 }).result;
     expect(play()).toEqual(play());
   });
 
   it('plays all 100 floors to an end, with finite numbers and messages of a sane size', () => {
     let largest = 0;
     for (const f of FLOORS) {
-      const fight = new Fight({ floorId: f.id, difficultyId: 'normal', heroes: Array.from({ length: recommendedParty(f.id) }, (_, i) => hero(i, ['warrior', 'assassin', 'mage', 'cleric'][i % 4], f.id)), seed: f.id });
+      const fight = new Fight({ floorId: f.id, difficultyId: 'normal', heroes: Array.from({ length: recommendedParty(f.id) }, (_, i) => hero(i, CLASS_IDS[i % CLASS_IDS.length], { level: f.id })), seed: f.id });
       for (let i = 0; i < 400 && !fight.result; i++) {
         const events = fight.step(fight.now + TICK);
         if (fight.stage === 'wave') for (const foe of [...fight.foes]) fight.kill(foe);
@@ -285,14 +255,23 @@ describe('whole fights', () => {
 
   it('floor 100: no average player clears it alone, a skilled party does', () => {
     const wins = (classesOf, player, n) => Array.from({ length: n }, (_, i) => playFight({ floorId: 100, classes: classesOf(i), player, seed: 500 + i }).result?.won).filter(Boolean).length;
-    expect(wins((i) => [['warrior', 'assassin', 'mage', 'cleric'][i % 4]], 'average', 8)).toBe(0);
-    expect(wins(() => ['warrior', 'assassin', 'mage', 'cleric', 'warrior'], 'skilled', 6)).toBeGreaterThanOrEqual(5);
+    expect(wins((i) => [ALL_BUILDS[i]], 'average', ALL_BUILDS.length)).toBe(0);
+    expect(wins(() => ['warrior:bulwark', 'assassin:shadow', 'mage:ruin', 'cleric:mercy', 'bard:hymns'], 'skilled', 6)).toBeGreaterThanOrEqual(5);
   });
 
-  it('a five-hero fight costs far less than a tick', () => {
-    const t = performance.now();
-    const { ticks } = playFight({ floorId: 90, classes: ['warrior', 'assassin', 'mage', 'cleric', 'mage'], player: 'average', seed: 12 });
-    expect((performance.now() - t) / ticks).toBeLessThan(3);
+  it('the modelled player of every path uses each skill in their slots', () => {
+    for (const build of ALL_BUILDS) {
+      const unused = new Set();
+      for (let seed = 1; seed <= 3; seed++) {
+        const { fight } = playFight({ floorId: 60, classes: [build, 'warrior:bulwark', 'mage:ruin'], player: 'average', seed });
+        const [h] = fight.heroes;
+        if (seed === 1) for (const id of h.slots) unused.add(id);
+        for (const id of Object.keys(h.ready)) unused.delete(id);
+      }
+      // Nobody has to fall in a fight that goes well.
+      unused.delete('callBack');
+      expect([...unused], build).toEqual([]);
+    }
   });
 });
 

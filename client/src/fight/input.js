@@ -2,12 +2,12 @@
  * Keyboard, mouse and touch, turned into held state and presses.
  *   move   [x, z] of length 0..1 in screen directions     attack, revive: held
  *   aim    { x, y } in canvas pixels, or null to aim at the nearest enemy
- *   press(what, timeStamp) is called for dodge, parry, skill1..4, health, mana
+ *   press(what, timeStamp) is called for dodge, parry, skill1..6, health, mana
  */
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'dodge', ShiftLeft: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack', KeyE: 'revive',
-  Digit1: 'skill1', Digit2: 'skill2', Digit3: 'skill3', Digit4: 'skill4', KeyZ: 'health', KeyX: 'mana',
+  Digit1: 'skill1', Digit2: 'skill2', Digit3: 'skill3', Digit4: 'skill4', KeyQ: 'skill5', KeyR: 'skill6', KeyZ: 'health', KeyX: 'mana',
 };
 const HELD = new Set(['up', 'down', 'left', 'right', 'attack', 'revive']);
 

@@ -90,8 +90,8 @@ export function tones(palette, spec) {
 }
 
 /** Glow whose brightness can be driven per frame with level(k). */
-export function lamp(color, power) {
-  const m = glowMaterial(color, power);
+export function lamp(color, power, o) {
+  const m = glowMaterial(color, power, o);
   const base = m.color.clone();
   m.level = (k) => m.color.copy(base).multiplyScalar(Math.max(0.03, k));
   return m;

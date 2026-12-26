@@ -6,9 +6,10 @@ const blank = {
   problem: null,
   floorId: 1,
   difficultyId: 'normal',
-  boss: null, // { name, title, hp, maxHp, brk, broken, wounded }
-  me: null, // { classId, level, skills, hp, maxHp, mana, maxMana, shield, charges, maxCharges, potions, focus, down }
-  allies: [],
+  boss: null, // { name, title, hp, maxHp, brk, broken, wounded, statuses: [id] }
+  me: null, // { classId, level, skills, levels, hp, maxHp, mana, maxMana, shield, charges, maxCharges, potions, focus, down, statuses: [{ id, until, v }] }
+  allies: [], // { id, name, classId, level, hp, maxHp, shield, down, offline, revive, statuses: [id] }
+  songs: [], // { s: skill, by: name, mine, near, until }
   banner: null, // { key, title, sub, tone }
   reviving: null, // name of the ally in reach
   result: null,

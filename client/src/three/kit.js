@@ -163,6 +163,7 @@ export function lightbit(parent, geo, material, p = [0, 0, 0], r = [0, 0, 0]) {
 export function disposeTree(root) {
   root.traverse((o) => {
     o.geometry?.dispose();
+    o.skeleton?.dispose();
     for (const m of [].concat(o.material ?? [])) m.dispose();
   });
 }

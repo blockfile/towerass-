@@ -33,18 +33,18 @@ export const SLOTS = {
 };
 export const SLOT_IDS = Object.keys(SLOTS);
 
-/** Names per region, in the order: sword, daggers, staff, mace, helmet, armor, gloves, boots, ring, necklace, artifact. */
+/** Names per region, in the order: sword, daggers, staff, mace, lute, helmet, armor, gloves, boots, ring, necklace, artifact. */
 const SETS = {
-  entrance: ['en', 'Sentry’s blade', 'Drainwater knives', 'Lampkeeper’s staff', 'Chapel mace', 'Dented visor', 'Barracks mail', 'Gate-rope gloves', 'Wading boots', 'Sergeant’s band', 'Cold-lamp pendant', 'Unlit wick'],
-  forest: ['fo', 'Heartwood saber', 'Silkcutters', 'Listening branch', 'Moonbell mace', 'Bark crown', 'Mossplate', 'Briar grips', 'Quietstep boots', 'Growth ring', 'Firefly locket', 'Bottled echo'],
-  wastes: ['wa', 'Kesh’s falchion', 'Vulture talons', 'Glassblower’s rod', 'Salt gavel', 'Sunblind hood', 'Dunewalker plate', 'Pilgrim’s wraps', 'Red road sandals', 'Marrow ring', 'Dried rose', 'Jar of noon'],
-  abyss: ['ab', 'Tideglass sword', 'Eel fangs', 'Coral scepter', 'Anchor maul', 'Diver’s bell', 'Barnacle mail', 'Pearl-diver’s gloves', 'Lead-soled boots', 'Nacre loop', 'Drowned rosary', 'Lure-light'],
-  frost: ['fr', 'Icebound cutlass', 'Shiver and Shard', 'Aurora distaff', 'Frozen clapper', 'Rime helm', 'Hallfather’s hide', 'White fur mitts', 'Snowblind greaves', 'Census ring', 'Breath in amber', 'Unmelting flake'],
-  celestial: ['ce', 'Meridian blade', 'Twin crescents', 'Orrery staff', 'Comet mace', 'Circlet of small moons', 'Starchart mantle', 'Weightless gauntlets', 'Falling-stair boots', 'Orbit band', 'Unfinished star', 'Pocket constellation'],
-  kings: ['ki', 'Oath of the Eleventh', 'The Taster’s forks', 'Archivist’s rule', 'Royal Stamp', 'Borrowed crown', 'Coronation plate', 'Headsman’s gloves', 'Carpet-treaders', 'Signet of errors', 'Chain of office', 'Dynasty bust'],
-  unknown: ['un', 'Last argument', 'Left and Other', 'The Undecided bough', 'Therefore', 'Halo, used', 'Coat of corners', 'Someone’s hands', 'Boots facing back', 'Ring with no inside', 'Your first tooth', 'Blank drawing'],
+  entrance: ['en', 'Sentry’s blade', 'Drainwater knives', 'Lampkeeper’s staff', 'Chapel mace', 'Watchman’s lute', 'Dented visor', 'Barracks mail', 'Gate-rope gloves', 'Wading boots', 'Sergeant’s band', 'Cold-lamp pendant', 'Unlit wick'],
+  forest: ['fo', 'Heartwood saber', 'Silkcutters', 'Listening branch', 'Moonbell mace', 'Singing bough', 'Bark crown', 'Mossplate', 'Briar grips', 'Quietstep boots', 'Growth ring', 'Firefly locket', 'Bottled echo'],
+  wastes: ['wa', 'Kesh’s falchion', 'Vulture talons', 'Glassblower’s rod', 'Salt gavel', 'Bone-strung oud', 'Sunblind hood', 'Dunewalker plate', 'Pilgrim’s wraps', 'Red road sandals', 'Marrow ring', 'Dried rose', 'Jar of noon'],
+  abyss: ['ab', 'Tideglass sword', 'Eel fangs', 'Coral scepter', 'Anchor maul', 'Conch lyre', 'Diver’s bell', 'Barnacle mail', 'Pearl-diver’s gloves', 'Lead-soled boots', 'Nacre loop', 'Drowned rosary', 'Lure-light'],
+  frost: ['fr', 'Icebound cutlass', 'Shiver and Shard', 'Aurora distaff', 'Frozen clapper', 'Icicle harp', 'Rime helm', 'Hallfather’s hide', 'White fur mitts', 'Snowblind greaves', 'Census ring', 'Breath in amber', 'Unmelting flake'],
+  celestial: ['ce', 'Meridian blade', 'Twin crescents', 'Orrery staff', 'Comet mace', 'Strings of light', 'Circlet of small moons', 'Starchart mantle', 'Weightless gauntlets', 'Falling-stair boots', 'Orbit band', 'Unfinished star', 'Pocket constellation'],
+  kings: ['ki', 'Oath of the Eleventh', 'The Taster’s forks', 'Archivist’s rule', 'Royal Stamp', 'The Fool’s inheritance', 'Borrowed crown', 'Coronation plate', 'Headsman’s gloves', 'Carpet-treaders', 'Signet of errors', 'Chain of office', 'Dynasty bust'],
+  unknown: ['un', 'Last argument', 'Left and Other', 'The Undecided bough', 'Therefore', 'The lute that starts first', 'Halo, used', 'Coat of corners', 'Someone’s hands', 'Boots facing back', 'Ring with no inside', 'Your first tooth', 'Blank drawing'],
 };
-const KINDS = [['sword', 'weapon'], ['daggers', 'weapon'], ['staff', 'weapon'], ['mace', 'weapon'], ['helmet', 'helmet'], ['armor', 'armor'], ['gloves', 'gloves'], ['boots', 'boots'], ['ring', 'ring'], ['necklace', 'necklace'], ['artifact', 'artifact']];
+const KINDS = [['sword', 'weapon'], ['daggers', 'weapon'], ['staff', 'weapon'], ['mace', 'weapon'], ['lute', 'weapon'], ['helmet', 'helmet'], ['armor', 'armor'], ['gloves', 'gloves'], ['boots', 'boots'], ['ring', 'ring'], ['necklace', 'necklace'], ['artifact', 'artifact']];
 
 /** One relic per milestone boss. Slightly stronger than other items of the same rarity. */
 const RELICS = [

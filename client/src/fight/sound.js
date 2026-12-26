@@ -35,9 +35,12 @@ export function setSound(value) {
   }
 }
 
+/** Turned down while the sounds of allies are made. */
+let level = 1;
 function envelope(vol, dur, delay) {
   const t = ctx.currentTime + delay;
   const g = ctx.createGain();
+  vol *= level;
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -71,7 +74,73 @@ function noise(f, { to = f, dur = 0.15, vol = 0.3, q = 1, type = 'bandpass', del
 }
 
 let lastHit = 0;
+/** A plucked string: a bright start that settles into the note. */
+function pluck(f, { vol = 0.09, dur = 0.5, delay = 0 } = {}) {
+  tone(f, { dur, vol, type: 'triangle', delay });
+  tone(f * 2, { dur: dur * 0.45, vol: vol * 0.45, type: 'sawtooth', delay });
+}
+const chord = (notes, gap = 0.035, o = {}) => notes.forEach((f, i) => pluck(f, { delay: i * gap, ...o }));
+const SONG = {
+  hymnOfValor: [294, 370, 440, 587],
+  quickstep: [392, 494, 587, 784],
+  hearthsong: [262, 330, 392, 523],
+  dirgeOfDoubt: [220, 262, 311, 415],
+};
+const LUTE = [294, 330, 370, 440, 494];
+let pick = 0;
+const swish = () => noise(900, { to: 2600, dur: 0.11, vol: 0.1, q: 0.8 });
+const heavySwish = () => noise(520, { to: 1700, dur: 0.2, vol: 0.16, q: 0.7 });
+const spell = () => tone(420, { to: 880, dur: 0.18, vol: 0.09, type: 'triangle' });
+const boom = (f = 90, vol = 0.5) => {
+  tone(f, { to: 30, dur: 0.42, vol });
+  noise(300, { to: 70, dur: 0.4, vol: vol * 0.7, q: 0.5, type: 'lowpass' });
+};
+const glass = (f, vol = 0.12) => [1, 1.5, 2.02].forEach((k, i) => tone(f * k, { dur: 0.3 - i * 0.06, vol: vol / (i + 1), delay: i * 0.03 }));
+const bells = (notes, gap = 0.07, vol = 0.07) => notes.forEach((f, i) => tone(f, { dur: 0.5, vol, delay: i * gap }));
+/** By the look of a skill. What is not listed swishes or hums like any other. */
+const SKILL_SOUND = {
+  slash: swish, holy: swish, knives: swish, needles: heavySwish, dart: () => noise(2400, { to: 900, dur: 0.12, vol: 0.3, q: 3 }), rend: heavySwish, execute: heavySwish, whirl: swish, moonless: heavySwish, impact: heavySwish,
+  rupture: () => { heavySwish(); noise(700, { to: 200, dur: 0.3, vol: 0.22, q: 1.4, delay: 0.05 }); },
+  venom: () => { swish(); noise(600, { to: 300, dur: 0.2, vol: 0.3, q: 3 }); },
+  venomCloud: () => noise(500, { to: 220, dur: 0.6, vol: 0.4, q: 0.8 }),
+  shadow: () => noise(1800, { to: 300, dur: 0.22, vol: 0.4, q: 1.2 }),
+  smoke: () => noise(900, { to: 240, dur: 0.5, vol: 0.4, q: 0.6 }),
+  quake: () => boom(95), skysplit: () => { boom(120, 0.4); noise(1600, { to: 300, dur: 0.4, vol: 0.26, q: 0.8 }); },
+  fire: () => noise(500, { to: 1200, dur: 0.24, vol: 0.4, q: 0.7 }), cinder: () => noise(700, { to: 300, dur: 0.7, vol: 0.34, q: 0.5 }),
+  lightning: () => { noise(4200, { to: 700, dur: 0.26, vol: 0.34, q: 0.6 }); tone(180, { to: 60, dur: 0.2, vol: 0.2, type: 'sawtooth' }); },
+  frost: () => { glass(1400); noise(5200, { to: 2600, dur: 0.3, vol: 0.12, q: 2 }); }, lance: () => glass(1900, 0.1),
+  blizzard: () => noise(1500, { to: 700, dur: 1, vol: 0.2, q: 0.9 }),
+  ward: () => bells([523, 784], 0.05), aegis: () => glass(988), oath: () => bells([330, 494], 0.06), banner: () => { tone(196, { dur: 0.6, vol: 0.2, type: 'sawtooth' }); tone(294, { dur: 0.6, vol: 0.16, type: 'sawtooth', delay: 0.08 }); },
+  fury: () => tone(130, { to: 210, dur: 0.35, vol: 0.26, type: 'sawtooth' }),
+  weave: () => bells([587, 740, 880, 1109]), heal: spell, renew: spell, purify: () => bells([784, 988, 1319]), bless: () => bells([523, 659, 784]), radiance: () => bells([659, 988], 0.04),
+  callback: () => bells([392, 523, 659, 784, 1047], 0.09, 0.1),
+  note: () => pluck(LUTE[(pick = (pick + 1 + Math.floor(Math.random() * 2)) % LUTE.length)], { vol: 0.12, dur: 0.3 }),
+  dissonance: () => chord([330, 349, 466], 0.012, { dur: 0.35, vol: 0.1 }), shatter: () => { pluck(1175, { vol: 0.16, dur: 0.6 }); glass(2350, 0.08); },
+  requiem: () => { tone(110, { to: 98, dur: 0.5, vol: 0.26 }); chord([220, 262, 330], 0.02, { dur: 0.5, vol: 0.09 }); },
+  crescendo: () => chord([294, 370, 440, 587, 740, 880], 0.05, { vol: 0.08 }), anthem: () => chord([262, 330, 392, 523, 659, 784], 0.07, { vol: 0.09, dur: 0.9 }),
+  songValor: () => {}, songSwift: () => {}, songHearth: () => {}, songDoubt: () => {},
+  burst: () => { boom(130, 0.36); noise(900, { to: 200, dur: 0.3, vol: 0.3, q: 0.6 }); },
+};
+/** When something called from the sky arrives. */
+const LANDING = { starfall: () => { boom(100, 0.42); bells([1047, 1319, 1568], 0.04, 0.08); }, cataclysm: () => { boom(70, 0.7); noise(1200, { to: 90, dur: 0.9, vol: 0.4, q: 0.4 }); }, judgement: () => { boom(120, 0.34); glass(784); }, daybreak: () => bells([523, 659, 784, 1047], 0.05, 0.1), lullaby: () => chord([587, 494, 392, 330], 0.11, { vol: 0.09, dur: 0.7 }), execute: () => boom(100, 0.45) };
+/** Allies are heard, but never over the two cues that ask for an answer. */
+function heard(own, play) {
+  level = own ? 1 : 0.3;
+  play();
+  level = 1;
+}
+
 export const sfx = {
+  skill: (fx, own, moment) => heard(own, (moment === 'land' && LANDING[fx]) || SKILL_SOUND[fx] || spell),
+  song: (id, own) => heard(true, () => chord(SONG[id], 0.13, { vol: own ? 0.09 : 0.05, dur: 0.7 })),
+  /** A blow that the light stopped. */
+  block: (own) => heard(own, () => {
+    glass(740, 0.3);
+    noise(3400, { to: 1500, dur: 0.16, vol: 0.3, q: 1.6 });
+  }),
+  boon: () => bells([659, 880], 0.06, 0.05),
+  curse: () => tone(262, { to: 185, dur: 0.24, vol: 0.14, type: 'sawtooth' }),
+  raise: () => bells([392, 523, 659, 784], 0.08, 0.1),
   /** Gold rings high, red knocks low, so the answer can be chosen by ear. */
   flash(gold) {
     if (gold) {
@@ -82,8 +151,7 @@ export const sfx = {
       noise(2600, { dur: 0.05, vol: 0.16 });
     }
   },
-  swing: () => noise(900, { to: 2600, dur: 0.11, vol: 0.1, q: 0.8 }),
-  cast: () => tone(420, { to: 880, dur: 0.18, vol: 0.09, type: 'triangle' }),
+  swing: swish,
   hit(heavy) {
     const t = performance.now();
     if (t - lastHit < 45) return;

@@ -17,7 +17,7 @@ export async function bagCount(characterId, session) {
   return Item.countDocuments({ characterId, equipped: false }).session(session);
 }
 
-function pay(character, { gold = 0, materials = {} }) {
+export function pay(character, { gold = 0, materials = {} }) {
   if (character.gold < gold) throw illegal('no_gold', 'Not enough Gold.');
   for (const [id, n] of Object.entries(materials)) if (character.materials[id] < n) throw illegal('no_materials', 'Not enough materials.');
   character.gold -= gold;

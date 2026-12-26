@@ -1,17 +1,37 @@
 /**
- * Balance check with modelled players: how often does each kind of player, alone or in a party, clear a floor with
- * the level and gear of a normal climb (career.mjs)? Usage: node scripts/balance.mjs [fights per cell] [floors, comma separated] [classes [beginner|average|skilled|prodigy]]
+ * Balance check with modelled players: how often does each kind of player clear a floor with the level, gear and
+ * skills of a normal climb (career.mjs)? A hero is written class:path, for example cleric:mercy.
+ *
+ *   node scripts/balance.mjs [fights per cell] [floors, comma separated] [what] [beginner|average|skilled|prodigy] [--difficulty=hard]
+ *
+ * what:
+ *   all          every kind of player, alone and in the recommended party
+ *   paths        every path of every class alone
+ *   path:<class> both paths of one class alone
+ *   <line-up>    a party such as warrior:bulwark,cleric:mercy,bard:hymns; several with a + between them
+ *   roles        parties of five with and without a tank, a healer and a buffer
  */
 import os from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { CLASS_IDS, Rng, TICK, powerOf, recommendedParty, recommendedPower } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
-import { career } from './career.mjs';
+import { ALL_BUILDS, career, readBuild } from './career.mjs';
 import { PLAYERS, Player } from './player.mjs';
 
-/** A hero as they would arrive at this floor after climbing the ones below. */
-const climber = (classId, floorId, seed) => ({ ...career(classId, seed % 12)[floorId], potions: { health: 3, mana: 3 } });
+const ROLES = [
+  'assassin:shadow,mage:ruin,warrior:warpath,assassin:shadow,mage:ruin',
+  'warrior:bulwark,cleric:mercy,bard:hymns,mage:ruin,assassin:shadow',
+  'cleric:mercy,mage:ruin,warrior:warpath,assassin:shadow,mage:ruin',
+  'bard:hymns,mage:ruin,warrior:warpath,assassin:shadow,mage:ruin',
+  'warrior:bulwark,mage:ruin,warrior:warpath,assassin:shadow,mage:ruin',
+  'cleric:dawn,mage:ruin,warrior:warpath,assassin:shadow,mage:ruin',
+  'assassin:venom,mage:ruin,bard:dirges,assassin:shadow,mage:rime',
+];
 
+/** A hero as they would arrive at this floor after climbing the ones below. */
+const climber = (build, floorId, seed) => ({ ...career(build, seed % 12)[floorId], potions: { health: 3, mana: 3 } });
+
+/** `classes` lists heroes as class or class:path. */
 export function playFight({ floorId, difficultyId = 'normal', classes, player, seed, limit = 1500 }) {
   const rng = new Rng(seed ^ 0x5bd1e995);
   const heroes = classes.map((c, i) => ({ characterId: `h${i}`, name: `H${i}`, look: {}, ...climber(c, floorId, seed + i * 77) }));
@@ -25,43 +45,54 @@ export function playFight({ floorId, difficultyId = 'normal', classes, player, s
   return { fight, result: fight.result, power: powerOf(heroes[0].stats), ticks: tick };
 }
 
-const team = (n, i) => Array.from({ length: n }, (_, k) => CLASS_IDS[(i + k) % 4]);
+/** A changing party for the general table: five classes in turn, now one path, now the other. */
+const mixed = (n, i) => Array.from({ length: n }, (_, k) => ALL_BUILDS[((i + k) % CLASS_IDS.length) * 2 + ((i + k) >> 1) % 2]);
 
 if (!isMainThread) {
   parentPort.on('message', (job) => {
-    const out = { job, won: 0, time: 0, progress: 0, hits: 0, react: [], power: 0, dps: 0 };
+    const out = { job, won: 0, time: 0, progress: 0, hits: 0, down: 0, react: [], power: 0, dps: 0, heal: 0 };
     for (let i = 0; i < workerData.runs; i++) {
-      const { result, fight, power } = playFight({ floorId: job.floor, classes: job.classId ? [job.classId] : team(job.size, i), player: job.player, seed: 1000 * job.floor + 31 * i + job.size, difficultyId: job.difficulty });
-      const heroes = result?.heroes ?? [];
+      const { fight, result, power } = playFight({ floorId: job.floor, classes: job.team ?? mixed(job.size, i), player: job.player, seed: 1000 + i * 131 + job.floor, difficultyId: workerData.difficultyId });
+      const heroes = fight.heroes.map((h) => fight.heroResult(h));
+      const each = (f) => heroes.reduce((s, h, k) => s + f(h, fight.heroes[k]), 0) / heroes.length;
       out.won += result?.won ? 1 : 0;
       out.time += fight.now;
       out.progress += result?.progress ?? fight.progress();
-      out.hits += heroes.reduce((s, h) => s + h.skill.hits, 0) / job.size;
-      out.dps += heroes.reduce((s, h, k) => s + h.tally.damage / fight.heroes[k].stats.atk, 0) / job.size / fight.now;
+      out.hits += each((h) => h.skill.hits);
+      out.down += each((h) => (h.alive ? 0 : 1));
+      out.dps += each((h, k) => h.tally.damage / k.stats.atk) / fight.now;
+      out.heal += each((h, k) => h.tally.healing / k.stats.hp);
       out.react.push(...heroes.map((h) => h.skill.reactionMs).filter(Boolean));
       out.power += power;
     }
     parentPort.postMessage(out);
   });
 } else if (process.argv[1]?.endsWith('balance.mjs')) {
-  const runs = Number(process.argv[2] ?? 24);
-  const floors = (process.argv[3] ?? '1,3,5,10,20,30,40,60,80,100').split(',').map(Number);
-  const jobs = [];
-  const byClass = process.argv[4] === 'classes';
-  for (const floor of floors) {
-    if (byClass) {
-      for (const classId of CLASS_IDS) jobs.push({ floor, size: 1, player: process.argv[5] ?? (floor < 20 ? 'average' : 'skilled'), classId });
-      continue;
-    }
-    for (const player of ['beginner', 'average', 'skilled', 'prodigy']) jobs.push({ floor, size: 1, player });
+  const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  const difficultyId = process.argv.find((a) => a.startsWith('--difficulty='))?.split('=')[1] ?? 'normal';
+  const runs = Number(args[0] ?? 24);
+  const floors = (args[1] ?? '1,3,5,10,20,30,40,60,80,100').split(',').map(Number);
+  const [, , what = 'all', who] = args;
+  const jobs = floors.flatMap((floor) => {
+    const player = who ?? (floor < 20 ? 'average' : 'skilled');
+    const alone = (builds) => builds.map((b) => ({ floor, size: 1, player, team: [b] }));
+    if (what === 'paths') return alone(ALL_BUILDS);
+    if (what.startsWith('path:')) return alone(ALL_BUILDS.filter((b) => b.startsWith(`${what.slice(5)}:`)));
+    if (what !== 'all') return (what === 'roles' ? ROLES : what.split('+')).map((line) => line.split(',').map((b) => Object.values(readBuild(b)).join(':'))).map((team) => ({ floor, size: team.length, player, team }));
     const n = recommendedParty(floor);
-    if (n > 1) for (const player of ['beginner', 'average', 'skilled']) jobs.push({ floor, size: n, player });
-  }
+    const players = (list) => list.filter((p) => !who || p === who);
+    return [
+      ...players(['beginner', 'average', 'skilled', 'prodigy']).map((p) => ({ floor, size: 1, player: p })),
+      ...(n > 1 ? players(['beginner', 'average', 'skilled']).map((p) => ({ floor, size: n, player: p })) : []),
+    ];
+  });
   const t = performance.now();
   const results = new Map();
-  const queue = [...jobs].sort((a, b) => b.floor - a.floor);
-  await Promise.all(Array.from({ length: Math.max(2, os.availableParallelism() - 3) }, () => new Promise((resolve, reject) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { runs } });
+  const queue = [...jobs].sort((a, b) => b.floor * b.size - a.floor * a.size);
+  // Half of the computer stays free for whoever else is working on it.
+  const workers = Math.min(jobs.length, Math.max(1, Math.floor(os.availableParallelism() / 2)));
+  await Promise.all(Array.from({ length: workers }, () => new Promise((resolve, reject) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: { runs, difficultyId } });
     const next = () => {
       const job = queue.shift();
       if (job) w.postMessage(job);
@@ -74,11 +105,15 @@ if (!isMainThread) {
     w.on('error', reject);
     next();
   })));
-  console.log('floor size player    class     clear%  progress  time  hits  reaction  power/need  dps(xatk)');
+  console.log('floor size player    clear%  progress  time  hits  fallen  healed  reaction  power/need  dps(xatk)  who');
   for (const job of jobs) {
     const r = results.get(JSON.stringify(job));
+    const mean = (n) => n / runs;
     const ms = r.react.length ? Math.round(r.react.reduce((a, b) => a + b, 0) / r.react.length) : 0;
-    console.log(String(job.floor).padStart(5), String(job.size).padStart(4), job.player.padEnd(9), (job.classId ?? '').padEnd(9), String(Math.round((100 * r.won) / runs)).padStart(6), (r.progress / runs).toFixed(2).padStart(9), (r.time / runs).toFixed(0).padStart(5), (r.hits / runs).toFixed(1).padStart(5), String(ms).padStart(9), `${Math.round(r.power / runs)}/${recommendedPower(job.floor)}`.padStart(12), (r.dps / runs).toFixed(2).padStart(9));
+    console.log([
+      String(job.floor).padStart(5), String(job.size).padStart(4), job.player.padEnd(9), String(Math.round(100 * mean(r.won))).padStart(6), mean(r.progress).toFixed(2).padStart(9), mean(r.time).toFixed(0).padStart(5),
+      mean(r.hits).toFixed(1).padStart(5), mean(r.down).toFixed(2).padStart(7), mean(r.heal).toFixed(2).padStart(7), String(ms).padStart(9), `${Math.round(mean(r.power))}/${recommendedPower(job.floor)}`.padStart(12), mean(r.dps).toFixed(2).padStart(9), ` ${job.team?.join(' ') ?? 'changing'}`,
+    ].join(' '));
   }
   console.log(`${jobs.length * runs} fights in ${((performance.now() - t) / 1000).toFixed(1)} s`);
 }

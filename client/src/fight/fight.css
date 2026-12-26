@@ -38,6 +38,8 @@
 .fight-float.is-heal { color: #9deab4; }
 .fight-float.is-burn { font-size: 1.1rem; color: #ffae6b; }
 .fight-float.is-poison { font-size: 1.1rem; color: #b6ec85; }
+.fight-float.is-bleed { font-size: 1.1rem; color: #ff9aa8; }
+.fight-float.is-block { font-size: 1.5rem; color: #dbe4ff; animation-duration: 1s; }
 .fight-float.is-note { font-size: 1.15rem; color: var(--color-dusk-300); animation-duration: 1.1s; }
 .fight-float.is-good { font-size: 1.4rem; color: #b9f3e6; animation-duration: 1s; }
 .fight-float.is-perfect { font: 600 2.6rem/1 var(--font-display); color: #ffe08a; animation: fight-perfect 1.1s var(--ease-stone) both; }
@@ -77,6 +79,8 @@
   background: rgb(27 20 48 / 0.85);
 }
 .fight-bar b { display: block; height: 100%; transform-origin: left; background: #ff9447; }
+.fight-bar em { display: flex; justify-content: center; gap: 2px; margin-top: 2px; }
+.fight-bar em svg { width: 17px; height: 17px; filter: drop-shadow(0 1px 1px #1b1430); }
 .fight-bar.is-hero i { width: 66px; }
 .fight-bar.is-hero b { background: #6fe0a0; }
 .fight-bar.is-down { opacity: 0.55; }
@@ -102,6 +106,7 @@
 }
 .skill .left { position: absolute; font: 800 1.3rem/1 var(--font-body); text-shadow: 0 1px 3px #000, 0 0 6px #000; }
 .skill.is-poor svg { opacity: 0.35; }
+.skill.is-empty { opacity: 0.45; }
 .skill.is-back .slab { animation: skill-back 0.35s ease-out; }
 @keyframes skill-back { 0% { --edge: #fff; filter: brightness(2.2); } 100% { filter: none; } }
 .skill .hint {
@@ -136,9 +141,29 @@
 .edge.is-focus.is-on { opacity: 1; }
 .edge.is-hurt { background: radial-gradient(ellipse at center, transparent 45%, rgb(229 40 66 / 0.75) 100%); }
 
+/* Your own statuses: what helps has a quiet edge, what harms a red one */
+.worn { position: relative; width: 34px; padding: 3px 4px 1px; text-align: center; background: rgb(27 20 48 / 0.82); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-verdigris) 55%, transparent); }
+.worn.is-bad { box-shadow: inset 0 0 0 2px var(--color-blood); }
+.worn svg { display: block; margin-inline: auto; }
+.worn-left { display: block; min-height: 1.05rem; font: 800 0.875rem/1.2 var(--font-body); }
+.worn-count { position: absolute; top: 0; right: 3px; font: 800 0.8125rem/1.2 var(--font-body); text-shadow: 0 1px 2px #000; }
+.is-small .worn { width: 30px; padding: 2px 3px 0; }
+.is-small .worn > svg { width: 20px; height: 20px; }
+.is-small .worn-left { min-height: 1rem; font-size: 0.8125rem; }
+
+.fight-call { position: absolute; inset-inline: 0; bottom: 19rem; text-align: center; }
+/* A phone held sideways: controls on both sides, so the boss keeps to the middle and calls stand between the thumbs */
+@media (max-height: 520px) {
+  .boss-plate { width: min(620px, 100vw - 500px); }
+  .fight-call { inset-inline: 250px; bottom: 1.25rem; }
+}
+
 .pad { touch-action: none; }
-.pad .skill { --size: 60px; }
-.pad .skill.is-big { --size: 84px; }
+.thumb { width: 0; height: 0; }
+.thumb .skill { position: absolute; }
+.thumb .skill .slab { opacity: 0.8; }
+.thumb .pips { position: absolute; bottom: 9px; gap: 7px; }
+.thumb .pip { width: 8px; height: 8px; outline-width: 1.5px; }
 
 .fight-over { background: radial-gradient(ellipse at 50% 30%, rgb(27 20 48 / 0.55), rgb(27 20 48 / 0.93) 70%); }
 .fight-over > * { animation: over-in 0.45s var(--ease-stone) both; }

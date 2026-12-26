@@ -1,4 +1,4 @@
-/** Everything that fights heroes: minions shared by a region, and one boss per floor (see tower.js). */
+/** Everything that fights heroes: lesser enemies by floor and region, and one boss per floor (see tower.js). */
 import { PATTERNS } from './patterns.js';
 import { FLOOR_ROWS } from './tower.js';
 
@@ -38,12 +38,22 @@ const colors = (key) => {
 };
 
 /** Footprint of each model at scale 1, in world units. */
-const BODY_RADIUS = { bat: 0.45, golem: 0.6, slime: 0.55, wolf: 0.55, sprout: 0.45, spider: 0.6, wisp: 0.4, hollow: 0.42, gatekeeper: 0.55, priest: 0.5, colossus: 1.5, broodmother: 1.5, treant: 1.3, wyrm: 1.4, serpent: 1.2, scarab: 1.1, seraph: 0.8, reaper: 0.6, orrery: 0.9, king: 1.2, warrior: 0.42, assassin: 0.42, mage: 0.42, cleric: 0.42 };
+const BODY_RADIUS = { bat: 0.45, golem: 0.6, slime: 0.55, wolf: 0.55, sprout: 0.45, spider: 0.6, wisp: 0.4, hollow: 0.42, gatekeeper: 0.55, priest: 0.5, colossus: 1.5, broodmother: 1.5, treant: 1.3, wyrm: 1.4, serpent: 1.2, scarab: 1.1, seraph: 0.8, reaper: 0.6, orrery: 0.9, king: 1.2, warrior: 0.42, assassin: 0.42, mage: 0.42, cleric: 0.42, bard: 0.42, rat: 0.42, candle: 0.36, toad: 0.52, snail: 0.52, mimic: 0.55, crab: 0.6, crow: 0.42, bellcap: 0.44, moth: 0.42, boar: 0.62 };
 const radiusOf = (model, scale) => Math.min(2.1, Math.round(BODY_RADIUS[model] * scale * 100) / 100);
 
 const minion = (id, name, model, hp, speed, patterns, palette, scale = 1) => ({ id, name, model, rank: 'minion', hp, speed, patterns, palette: palette && colors(palette), adorn: [], scale, radius: radiusOf(model, scale) });
 
 const MINIONS = [
+  // The Forgotten Entrance: every floor has its own company
+  minion('cellarRat', 'Cellar rat', 'rat', 0.6, 5, ['gnaw', 'gnaw', 'hop']),
+  minion('coldCandle', 'Cold candle', 'candle', 0.75, 2.6, ['cinder', 'cinder', 'gnaw']),
+  minion('cisternToad', 'Cistern toad', 'toad', 1, 3, ['lash', 'hop', 'hop']),
+  minion('drainSnail', 'Drain snail', 'snail', 1.4, 1.5, ['glob', 'lash']),
+  minion('footlocker', 'Biting footlocker', 'mimic', 1.2, 2.8, ['snap', 'hop']),
+  minion('barracksCrab', 'Barracks crab', 'crab', 1.3, 3.2, ['pinch', 'pinch', 'smash']),
+  minion('graveCrow', 'Court crow', 'crow', 0.75, 4.6, ['dive', 'gnaw']),
+  minion('bellcap', 'Grave bellcap', 'bellcap', 0.95, 2.2, ['spores', 'spores', 'hop']),
+  minion('lampMoth', 'Lamp moth', 'moth', 0.7, 4, ['dust', 'gnaw']),
   minion('hollow', 'Hollow sentry', 'hollow', 1.1, 3.1, ['bite', 'bite', 'smash']),
   minion('gloomwing', 'Gloomwing', 'bat', 0.7, 4.6, ['bite', 'hop']),
   minion('golem', 'Rubble golem', 'golem', 1.6, 2.1, ['smash']),
@@ -52,36 +62,73 @@ const MINIONS = [
   minion('thornling', 'Thornling', 'sprout', 0.9, 2.8, ['bite', 'burst']),
   minion('weaver', 'Silk weaver', 'spider', 1, 3.8, ['bite', 'spit']),
   minion('wisp', 'Drowned lantern', 'wisp', 0.7, 3.2, ['spit', 'burst']),
+  minion('rootboar', 'Rootboar', 'boar', 1.4, 3.6, ['ram', 'ram', 'bite']),
+  minion('echoMoth', 'Echo moth', 'moth', 0.8, 4.2, ['dust', 'dive'], 'moss'),
+  minion('redcap', 'Redcap', 'bellcap', 1, 2.6, ['spores', 'smash'], 'blood'),
+  minion('lanternToad', 'Lantern toad', 'toad', 1.1, 3.2, ['lash', 'glob', 'hop'], 'moon'),
   minion('duneScarab', 'Dune scarab', 'scarab', 1.2, 3, ['bite', 'smash'], 'rust', 0.6),
   minion('redHollow', 'Red pilgrim', 'hollow', 1.1, 3.4, ['bite', 'hop'], 'blood'),
   minion('cinderBat', 'Cinder kite', 'bat', 0.7, 4.8, ['bite', 'spit'], 'rust'),
+  minion('saltCrab', 'Salt crab', 'crab', 1.4, 3.4, ['pinch', 'smash'], 'sand'),
+  minion('boneCrow', 'Bone crow', 'crow', 0.8, 5, ['dive', 'dive', 'gnaw'], 'bone'),
+  minion('dustRat', 'Red dune rat', 'rat', 0.7, 5.4, ['gnaw', 'hop'], 'rust'),
   minion('brineOoze', 'Brine ooze', 'slime', 1.1, 2.6, ['hop', 'burst'], 'brine'),
   minion('deepWeaver', 'Trench crawler', 'spider', 1.1, 4, ['bite', 'hop'], 'abyss'),
   minion('lure', 'Lure', 'wisp', 0.8, 3.4, ['spit', 'burst'], 'coral'),
+  minion('reefCrab', 'Reef crab', 'crab', 1.4, 3.6, ['pinch', 'lash'], 'coral'),
+  minion('nacreSnail', 'Nacre snail', 'snail', 1.6, 1.8, ['glob', 'burst'], 'brine'),
+  minion('anglerToad', 'Angler toad', 'toad', 1.2, 3.4, ['lash', 'glob'], 'abyss'),
   minion('rimeWolf', 'Rime wolf', 'wolf', 1, 5, ['bite', 'hop'], 'ice'),
   minion('frostGolem', 'Frost golem', 'golem', 1.7, 2.3, ['smash', 'spit'], 'glacier'),
   minion('paleWisp', 'Polar light', 'wisp', 0.8, 3.6, ['burst'], 'aurora'),
+  minion('rimeBoar', 'Rime boar', 'boar', 1.5, 4, ['ram', 'smash'], 'ice'),
+  minion('snowMoth', 'Snow moth', 'moth', 0.9, 4.4, ['dust', 'dive'], 'glacier'),
   minion('marbleGuard', 'Marble guard', 'hollow', 1.3, 3.4, ['bite', 'smash'], 'marble'),
   minion('starling', 'Starling', 'bat', 0.8, 5, ['hop', 'spit'], 'astral'),
   minion('orbiter', 'Orbiter', 'orrery', 1, 3, ['burst', 'spit'], 'dawn', 0.45),
+  minion('starTaper', 'Star taper', 'candle', 0.9, 3, ['cinder', 'burst'], 'astral'),
+  minion('moonSnail', 'Moon snail', 'snail', 1.6, 2, ['glob', 'burst'], 'dawn'),
   minion('courtier', 'Hollow courtier', 'hollow', 1.2, 3.8, ['bite', 'hop'], 'velvet'),
   minion('gilded', 'Gilded golem', 'golem', 1.8, 2.5, ['smash'], 'crown'),
   minion('hound', 'Royal hound', 'wolf', 1, 5.2, ['bite', 'hop', 'hop'], 'verdict'),
+  minion('courtRat', 'Court rat', 'rat', 0.8, 5.6, ['gnaw', 'dive'], 'velvet'),
+  minion('coffer', 'Royal coffer', 'mimic', 1.5, 3.2, ['snap', 'burst'], 'crown'),
+  minion('oathCandle', 'Oath candle', 'candle', 1, 3.2, ['cinder', 'spores'], 'verdict'),
   minion('voidling', 'Voidling', 'slime', 1.2, 3.2, ['hop', 'burst'], 'void'),
   minion('echo', 'Broken echo', 'wisp', 0.9, 4, ['burst', 'spit'], 'static'),
   minion('stalker', 'Stalker', 'spider', 1.2, 4.6, ['bite', 'hop'], 'eclipse'),
+  minion('wrongDoor', 'The wrong door', 'mimic', 1.4, 3, ['snap', 'snap', 'dive'], 'void'),
+  minion('staticMoth', 'Static moth', 'moth', 1, 4.8, ['dust', 'burst'], 'static'),
+  minion('lateCrow', 'Late crow', 'crow', 0.9, 5.4, ['dive', 'spit'], 'eclipse'),
 ];
 
-export const REGION_MINIONS = {
-  entrance: ['hollow', 'gloomwing', 'golem', 'ooze'],
-  forest: ['wolf', 'thornling', 'weaver', 'wisp'],
-  wastes: ['duneScarab', 'redHollow', 'cinderBat'],
-  abyss: ['brineOoze', 'deepWeaver', 'lure'],
-  frost: ['rimeWolf', 'frostGolem', 'paleWisp'],
-  celestial: ['marbleGuard', 'starling', 'orbiter'],
-  kings: ['courtier', 'gilded', 'hound'],
-  unknown: ['voidling', 'echo', 'stalker'],
+/** Who waits on the first floors, floor by floor. */
+const FIRST_FLOORS = [
+  ['cellarRat', 'coldCandle', 'hollow'],
+  ['cisternToad', 'ooze', 'drainSnail'],
+  ['footlocker', 'barracksCrab', 'hollow'],
+  ['golem', 'graveCrow', 'bellcap'],
+  ['lampMoth', 'gloomwing', 'coldCandle'],
+  ['weaver', 'echoMoth', 'thornling'],
+  ['wolf', 'rootboar', 'echoMoth'],
+  ['rootboar', 'redcap', 'thornling'],
+  ['wisp', 'lanternToad', 'echoMoth'],
+  ['thornling', 'wolf', 'redcap'],
+];
+/** Above them each region has its own, and every floor three of those. */
+const REGION_MINIONS = {
+  wastes: ['duneScarab', 'boneCrow', 'redHollow', 'saltCrab', 'cinderBat', 'dustRat'],
+  abyss: ['brineOoze', 'reefCrab', 'deepWeaver', 'nacreSnail', 'lure', 'anglerToad'],
+  frost: ['rimeWolf', 'frostGolem', 'snowMoth', 'paleWisp', 'rimeBoar'],
+  celestial: ['marbleGuard', 'starTaper', 'starling', 'moonSnail', 'orbiter'],
+  kings: ['courtier', 'courtRat', 'gilded', 'oathCandle', 'hound', 'coffer'],
+  unknown: ['voidling', 'wrongDoor', 'echo', 'staticMoth', 'stalker', 'lateCrow'],
 };
+export function minionsOf(floorId, regionId) {
+  if (floorId <= FIRST_FLOORS.length) return FIRST_FLOORS[floorId - 1];
+  const all = REGION_MINIONS[regionId];
+  return [0, 1, 3].map((step) => all[(floorId + step) % all.length]);
+}
 
 /** Walking speed of each model as a boss. */
 const BODY_SPEED = { bat: 4.6, golem: 2.6, slime: 2.8, wolf: 4.8, sprout: 3.2, spider: 4, wisp: 3.6, hollow: 3.6, gatekeeper: 2.9, priest: 3, colossus: 2.3, broodmother: 3.2, treant: 2.2, wyrm: 3.6, serpent: 3.2, scarab: 3.4, seraph: 3.8, reaper: 4, orrery: 3, king: 3, warrior: 4, assassin: 4.8, mage: 3.6, cleric: 3.6 };

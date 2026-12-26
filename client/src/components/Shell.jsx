@@ -10,7 +10,7 @@ import { Glyph, ItemIcon } from './icons.jsx';
 import { Bar, Button, Loading, Money, Slab, toast } from './ui.jsx';
 
 const LINKS = [['/town', 'Town', 'town'], ['/tower', 'Tower', 'tower'], ['/party', 'Party', 'party'], ['/hero', 'Hero', 'hero'], ['/forge', 'Forge', 'forge'], ['/shop', 'Shop', 'shop']];
-const WEAPON = { warrior: 'en.sword', assassin: 'en.daggers', mage: 'en.staff', cleric: 'en.mace' };
+const WEAPON = { warrior: 'en.sword', assassin: 'en.daggers', mage: 'en.staff', cleric: 'en.mace', bard: 'en.lute' };
 
 export const ClassIcon = ({ id, className = 'size-7' }) => <ItemIcon item={{ templateId: WEAPON[id], rarity: 'common' }} className={className} style={{ color: 'var(--color-bone)' }} />;
 
@@ -128,6 +128,17 @@ function PartyStrip({ party, heroId }) {
   );
 }
 
+/** What waits behind a menu entry, as a number on it. */
+function Waiting({ n, what, className }) {
+  if (!n) return null;
+  return (
+    <span className={cx('grid h-5 min-w-5 place-items-center bg-ember px-1 text-sm leading-none font-bold text-dusk-950 [clip-path:polygon(5px_0,calc(100%-5px)_0,100%_5px,100%_calc(100%-5px),calc(100%-5px)_100%,5px_100%,0_calc(100%-5px),0_5px)]', className)}>
+      {n}
+      <span className="sr-only"> {what}</span>
+    </span>
+  );
+}
+
 const navClass = ({ isActive }) => cx('relative flex items-center justify-center gap-2 px-3 no-underline lg:px-4 transition-colors', isActive ? 'text-bone' : 'text-dusk-300 hover:text-bone');
 
 /** `wallet` is shown in the header, left of the hero: a button at most 44 px wide on a phone. */
@@ -138,6 +149,7 @@ export default function Shell({ wallet = null }) {
   // When the session is over, the socket hears of it a moment before the route that leads to the sign-in page.
   if (!me) return null;
   const c = me.character;
+  const waiting = { '/hero': { n: c.points, what: c.points === 1 ? 'skill point to spend' : 'skill points to spend' } };
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only z-50 bg-bone px-4 py-2 text-dusk-950 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
@@ -153,6 +165,7 @@ export default function Shell({ wallet = null }) {
                 {({ isActive }) => (
                   <>
                     <span className="text-lg">{label}</span>
+                    <Waiting {...waiting[to]} />
                     {isActive && <span className="absolute bottom-0 left-1/2 h-2 w-4 -translate-x-1/2 bg-ember [clip-path:polygon(50%_0,100%_100%,0_100%)]" />}
                   </>
                 )}
@@ -182,7 +195,10 @@ export default function Shell({ wallet = null }) {
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 bg-dusk-900 pb-[env(safe-area-inset-bottom)] md:hidden">
         {LINKS.map(([to, label, icon]) => (
           <NavLink key={to} to={to} className={({ isActive }) => cx('flex h-16 flex-col items-center justify-center gap-0.5 no-underline outline-offset-[-4px]', isActive ? 'text-ember' : 'text-dusk-300')}>
-            <Glyph id={icon} className="size-6" />
+            <span className="relative">
+              <Glyph id={icon} className="size-6" />
+              <Waiting {...waiting[to]} className="absolute -top-1 left-full -ml-1" />
+            </span>
             <span className="text-sm">{label}</span>
           </NavLink>
         ))}

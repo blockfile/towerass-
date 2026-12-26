@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   CLASSES, INVENTORY_LIMIT, MATERIALS, POTIONS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
   canEquip, itemStats, leadOf, rarityRank, salvageYield, sellValue,
 } from '@ascension/shared';
 import { ItemDetail, ItemTile, fullName } from '../components/ItemCard.jsx';
-import SkillList from '../components/SkillList.jsx';
+import SkillsTab from '../components/SkillsTab.jsx';
 import { ItemIcon, MaterialIcon, PotionIcon } from '../components/icons.jsx';
 import { Bar, Button, Dialog, Money, Select, Slab, toast } from '../components/ui.jsx';
 import { cx, listOf, number, statValue } from '../lib/format.js';
@@ -80,8 +81,7 @@ function Record({ skill }) {
   );
 }
 
-function Sheet({ c, worn, picked, onPick }) {
-  const look = useMemo(() => lookOf(Object.values(worn)), [worn]);
+function Sheet({ c, look, worn, picked, onPick }) {
   const fromGear = useMemo(() => {
     const sum = {};
     for (const i of Object.values(worn)) for (const [k, v] of Object.entries(itemStats(i))) sum[k] = (sum[k] ?? 0) + v;
@@ -262,7 +262,7 @@ function Tabs({ value, onChange, tabs }) {
       {tabs.map(([id, name, note]) => (
         <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={`tab-${id}`} aria-controls="tab-panel" aria-selected={id === value} tabIndex={id === value ? 0 : -1} onClick={() => onChange(id)} className={cx('-mb-px flex items-baseline gap-3 border-b-3 pb-3', id === value ? 'border-ember' : 'border-transparent text-dusk-300 hover:text-bone')}>
           <span className="font-display text-3xl leading-none">{name}</span>
-          {note && <span className="text-sm text-bone-dim">{note}</span>}
+          {note}
         </button>
       ))}
     </div>
@@ -274,11 +274,13 @@ export default function Hero() {
   const { data: me } = useMe();
   const c = me.character;
   const roomy = useMedia('(min-width: 1280px)');
-  const [tab, setTab] = useState('bag');
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'skills' ? 'skills' : 'equipment';
   const [picked, setPicked] = useState(null);
   const [ask, setAsk] = useState(null);
   const worn = useMemo(() => Object.fromEntries(c.items.filter((i) => i.equipped).map((i) => [i.slot, i])), [c.items]);
   const bag = useMemo(() => c.items.filter((i) => !i.equipped), [c.items]);
+  const look = useMemo(() => lookOf(Object.values(worn)), [worn]);
   const item = c.items.find((i) => i.id === picked);
 
   const equip = useChange('/inventory/equip', { onDone: () => toast('Equipped', 'good') });
@@ -294,14 +296,12 @@ export default function Hero() {
   const onDispose = (mode, items) => setAsk({ mode, items });
   const detail = item && <Detail item={item} c={c} worn={worn} act={act} onDispose={onDispose} />;
 
-  return (
-    <div className="mx-auto grid w-full max-w-[1500px] gap-x-10 gap-y-10 px-4 py-6 max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[24rem_1fr] lg:px-6 xl:grid-cols-[25rem_1fr_21rem]">
-      <Sheet c={c} worn={worn} picked={picked} onPick={setPicked} />
-      <section aria-label="Belongings and skills" className="min-w-0">
-        <Tabs value={tab} onChange={setTab} tabs={[['bag', 'Bag', `${bag.length} of ${INVENTORY_LIMIT}`], ['skills', 'Skills']]} />
-        <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
-          {tab === 'bag' ? <Bag items={bag} picked={picked} onPick={setPicked} onDispose={onDispose} /> : <div className="max-w-2xl"><SkillList classId={c.classId} level={c.level} /></div>}
-        </div>
+  const equipment = () => (
+    <div className="grid gap-x-10 gap-y-10 max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[24rem_1fr] xl:grid-cols-[25rem_1fr_21rem]">
+      <Sheet c={c} look={look} worn={worn} picked={picked} onPick={setPicked} />
+      <section aria-labelledby="bag-title" className="min-w-0">
+        <h2 id="bag-title" className="mb-5 text-3xl">Bag <span className="ml-1 font-body text-sm text-bone-dim">{bag.length} of {INVENTORY_LIMIT}</span></h2>
+        <Bag items={bag} picked={picked} onPick={setPicked} onDispose={onDispose} />
       </section>
       {roomy ? (
         <aside aria-label="Selected item" className="min-w-0">
@@ -314,6 +314,16 @@ export default function Hero() {
         </Dialog>
       )}
       <DisposeDialog ask={ask} busy={dispose.isPending} onClose={() => setAsk(null)} onConfirm={() => dispose.mutate({ mode: ask.mode, itemIds: ask.items.map((i) => i.id) })} />
+    </div>
+  );
+  return (
+    <div className="mx-auto w-full max-w-[1500px] px-4 py-5 lg:px-6">
+      <Tabs
+        value={tab}
+        onChange={(id) => setParams(id === 'skills' ? { tab: id } : {}, { replace: true })}
+        tabs={[['equipment', 'Equipment'], ['skills', 'Skills', c.points > 0 && <span className="text-sm font-bold text-ember">{c.points === 1 ? 'One point' : `${c.points} points`} to spend</span>]]}
+      />
+      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>{tab === 'skills' ? <SkillsTab key={c.id} c={c} look={look} /> : equipment()}</div>
     </div>
   );
 }

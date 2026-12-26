@@ -11,10 +11,14 @@
  *       time     seconds, for idle motion
  *       attack   -1 = fully wound up, +1 = moment of impact, 0 = rest
  *       heavy    true while the running attack is a heavy one
+ *       leap     true while the running attack is a leap or a dash
  *       cast     0..1 how far into a spell gesture
  *       guard    0..1 bracing
  *       hit      0..1 recoil, 1 right after being struck
  *       death    0..1 collapse
+ *       past     0..1 how much of the time after the impact is over; 0 before it
+ *       walk     0..1 how briskly it is on its way
+ *       stride   way covered on the ground so far, in the model's own units: feet that follow it do not skate
  *     }
  */
 import * as THREE from 'three';
@@ -25,7 +29,7 @@ import { damp, disposeTree, ease } from './kit.js';
 import { MONSTERS } from './monsters.js';
 
 const HUMANOIDS = { hollow: buildHollow, gatekeeper: buildGatekeeper, priest: buildPriest };
-export const CLASS_MODELS = ['warrior', 'assassin', 'mage', 'cleric'];
+export const CLASS_MODELS = ['warrior', 'assassin', 'mage', 'cleric', 'bard'];
 /** Display size of the humanoid enemies, before the scale each enemy brings itself. */
 const SCALE = { gatekeeper: 1.2, priest: 1.2 };
 /** No boss may hide the arena behind itself. */
@@ -98,11 +102,16 @@ export class Actor {
     this.flashColor = new THREE.Color('#ffffff');
     this.move = null;
     this.moving = 0;
+    this.stride = 0;
+    this.trail = { x: 0, z: 0 };
     this.tired = 0;
     this.fade = 0;
     this.dead = false;
     this.blow = null;
     this.running = 0;
+    /** Set to true every frame while a bard's song sounds: the hands keep playing. */
+    this.song = false;
+    this.playing = 0;
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: circleShadow(), transparent: true, depthWrite: false, opacity: 0.55, color: '#0d0716' }));
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.y = 0.015;
@@ -230,6 +239,8 @@ export class Actor {
       if (m.t >= m.dur) this.move = null;
     }
     this.moving = damp(this.moving, this.move ? 1 : this.running, 14, dt);
+    this.playing = damp(this.playing, this.song ? 1 : 0, 6, dt);
+    this.song = false;
 
     let c = null;
     if (this.clip) {
@@ -245,14 +256,23 @@ export class Actor {
 
     if (this.model.humanoid) {
       const held = this.blow && now < this.blow.hit - 0.1 ? Math.sin(time * 46) * 0.012 : 0;
-      poseHumanoid(this.model, { time: t, clip: this.clip, clipTime: this.clipTime, tired: this.tired, moving: this.moving });
+      poseHumanoid(this.model, { time: t, clip: this.clip, clipTime: this.clipTime, tired: this.tired, moving: this.moving, song: this.playing });
       this.pivot.position.x = held;
       this.model.tick?.({ time: t, attack: this.blow ? (now < this.blow.hit ? -1 : 0) : 0, heavy: false, cast: 0, guard: 0, hit: this.clip === 'hit' ? 1 : 0, death: this.dead ? Math.min(1, this.clipTime) : 0 });
     } else {
-      const p = { time: t, attack: 0, heavy: !!c?.heavy, cast: 0, guard: 0, hit: 0, death: 0 };
-      if (c) p[c.drive] = envelope(c, this.clipTime);
+      const { x, z } = this.object.position;
+      this.stride += Math.hypot(x - this.trail.x, z - this.trail.z) / this.pivot.scale.x;
+      this.trail = { x, z };
+      const p = { time: t, attack: 0, heavy: !!c?.heavy, leap: !!c?.hop, cast: 0, guard: 0, hit: 0, death: 0, past: 0, walk: this.moving, stride: this.stride };
+      if (c) {
+        p[c.drive] = envelope(c, this.clipTime);
+        p.past = Math.max(0, (this.clipTime - c.at) / (c.dur - c.at));
+        // Carried through the air it is stretched out in mid-leap, not still crouching for it.
+        if (c.hop) p.attack += (1 - p.attack) * Math.min(1, Math.max(0, this.object.position.y * 1.5));
+      }
       this.model.animate(p);
-      this.pivot.position.y = c?.hop ? Math.sin(Math.min(1, this.clipTime / c.dur) * Math.PI) * c.hop : 0;
+      // In a fight the room moves a leaping body; anywhere else the leap goes up and down on the spot.
+      this.pivot.position.y = c?.hop && !this.blow ? Math.sin(Math.min(1, this.clipTime / c.dur) * Math.PI) * c.hop : 0;
       this.pivot.position.z = p.attack * 0.35 - p.hit * 0.22;
     }
 

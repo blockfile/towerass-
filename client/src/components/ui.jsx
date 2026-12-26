@@ -36,7 +36,7 @@ export function Bar({ value, max, shield = 0, tone = 'hp', label, showValue = fa
   return (
     <div className={cx('bar', className)} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(value)} aria-valuetext={`${number(value)} of ${number(max)}${shield ? `, shield ${number(shield)}` : ''}`}>
       <i style={{ transform: `scaleX(${share})`, background: `linear-gradient(${light}, ${deep} 65%)` }} />
-      {shield > 0 && <i style={{ transform: `scaleX(${guarded})`, background: 'linear-gradient(#e9f6ff, #9cc4e8)', height: '38%', opacity: 0.95 }} />}
+      {shield > 0 && <i style={{ transform: `scaleX(${guarded})`, background: '#cbe3f6', height: '38%' }} />}
       {showValue && (
         <span className="absolute inset-0 flex items-center justify-center text-[0.8125rem] leading-none font-bold text-white [text-shadow:0_1px_2px_#000,0_0_3px_#000]" aria-hidden="true">
           {number(value)} / {number(max)}
@@ -56,21 +56,28 @@ export function Money({ amount, short = false, className }) {
   );
 }
 
-/** Modal built on <dialog>: focus is trapped, Escape and the backdrop close it, focus returns afterwards. The second half of a double click that opened it does not close it. */
+/** Modal built on <dialog>: focus is trapped, Escape and the backdrop close it, focus returns afterwards. A long text scrolls, the actions stay in sight. The second half of a double click that opened it does not close it. */
 export function Dialog({ open, onClose, title, children, actions, className }) {
   const ref = useRef(null);
+  const body = useRef(null);
   useEffect(() => {
     const d = ref.current;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // The focus goes to the first button, which may be at the very end: a long text still starts at its beginning.
+      body.current.scrollTop = 0;
+    }
     if (!open && d.open) d.close();
   }, [open]);
   return (
     <dialog ref={ref} className="sheet" aria-label={title} onClose={() => open && onClose?.()} onClick={(e) => e.target === ref.current && e.detail < 2 && ref.current.close()}>
       {open && (
-        <Slab className={cx('max-w-full p-6 sm:max-w-[34rem] sm:p-8', className)}>
-          {title && <h2 className="mb-4 text-3xl">{title}</h2>}
-          {children}
-          {actions && <div className="mt-6 flex flex-wrap justify-end gap-3">{actions}</div>}
+        <Slab className={cx('flex max-h-[90dvh] max-w-full flex-col sm:max-w-[34rem]', className)}>
+          <div ref={body} className="scroll-thin min-h-0 overflow-y-auto p-6 sm:p-8">
+            {title && <h2 className="mb-4 text-3xl">{title}</h2>}
+            {children}
+          </div>
+          {actions && <div className="relative flex shrink-0 flex-wrap justify-end gap-3 px-6 pb-6 before:absolute before:inset-x-px before:bottom-full before:h-6 before:bg-linear-to-t before:from-(--face) before:to-transparent sm:px-8 sm:pb-8">{actions}</div>}
         </Slab>
       )}
     </dialog>

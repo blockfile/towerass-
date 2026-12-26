@@ -62,7 +62,7 @@ const inGate = ({ x, z }) => placeAt(x, z)?.id === 'gate';
 /**
  * Lastlight, in memory. A square is one copy of the town; heroes only ever hear about others in their own.
  *   gateway    { send, broadcast, accountOf }. broadcast returns the heroes it skipped
- *   load(id)   current { characterId, name, classId, level, power, look, progress }
+ *   load(id)   current { characterId, name, classId, role, level, power, look, progress }
  *   inFight(id), inParty(id), matesOf(id) -> ids of the others in the party
  *   world()    { online, climbing }
  *   invite(host, guest, together)   ask a hero into a party; together() throws when the two have parted
@@ -96,11 +96,11 @@ export function createTown({ gateway, load, inFight, inParty, matesOf, world, in
   const tell = (square, message, except) => gateway.broadcast(watching(square).filter((id) => id !== except), message);
   const row = (h) => [h.n, round(h.x), round(h.z), round(h.yaw)];
   const view = (h) => ({
-    n: h.n, characterId: h.characterId, name: h.name, classId: h.classId, level: h.level, power: h.power, look: h.look, top: h.top, party: h.party,
+    n: h.n, characterId: h.characterId, name: h.name, classId: h.classId, role: h.role, level: h.level, power: h.power, look: h.look, top: h.top, party: h.party,
     x: round(h.x), z: round(h.z), yaw: round(h.yaw),
   });
   /** The part of a hero that comes from the database. */
-  const facts = ({ name, classId, level, power, look, progress }) => ({ name, classId, level, power, look, top: highestCleared(progress) });
+  const facts = ({ name, classId, role, level, power, look, progress }) => ({ name, classId, role, level, power, look, top: highestCleared(progress) });
 
   function counts() {
     let town = 0;

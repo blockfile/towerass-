@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { MATERIALS, SKILLS, TOP_FLOOR, difficultyOf, expToNext, floorOf, isUnlocked } from '@ascension/shared';
+import { MATERIALS, SKILLS, TOP_FLOOR, difficultyOf, expToNext, floorOf, isUnlocked, skillWords } from '@ascension/shared';
 import { MaterialIcon, SkillIcon } from '../components/icons.jsx';
 import { ItemDetail, ItemTile } from '../components/ItemCard.jsx';
 import { Bar, Button, Dialog, Money, Slab } from '../components/ui.jsx';
@@ -24,7 +24,7 @@ const Fact = ({ name, children }) => (
 function Team({ team, allies, me }) {
   if (team.length < 2) return null;
   const names = new Map(allies.map((a) => [a.characterId, a]));
-  const total = team.reduce((s, h) => s + h.tally.damage, 0) || 1;
+  const most = Math.max(1, ...team.map((h) => h.tally.damage + h.tally.healing));
   return (
     <Slab className="p-5">
       <h2 className="text-2xl">The party</h2>
@@ -37,11 +37,36 @@ function Team({ team, allies, me }) {
                 <span className="truncate font-bold">{who?.name ?? 'Ally'}{h.characterId === me ? ' (you)' : ''}</span>
                 <span className="text-bone-dim">{h.skill.reactionMs ? `${h.skill.reactionMs} ms, ` : ''}{h.skill.hits} {h.skill.hits === 1 ? 'hit' : 'hits'} taken</span>
               </div>
-              <Bar value={h.tally.damage} max={total} tone="exp" label={`Share of damage: ${Math.round((h.tally.damage / total) * 100)}%`} className="mt-1 h-2" />
+              <Bar value={h.tally.damage + h.tally.healing} max={most} tone="exp" label="Damage dealt and HP healed" className="mt-1 h-2" />
+              <p className="mt-1 text-bone-dim">{number(h.tally.damage)} damage dealt{h.tally.healing > 0 && `, ${number(h.tally.healing)} HP healed`}</p>
             </li>
           );
         })}
       </ul>
+    </Slab>
+  );
+}
+
+function Learned({ points, opened }) {
+  return (
+    <Slab className="p-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <h2 className="text-2xl text-gold">{points === 1 ? 'One new skill point' : `${points} new skill points`}</h2>
+        <Button to="/hero?tab=skills">{points === 1 ? 'Spend it' : 'Spend them'}</Button>
+      </div>
+      {opened.length > 0 && (
+        <>
+          <p className="mt-3 text-bone-dim">You can learn {opened.length === 1 ? 'this' : points === 1 ? 'one of these' : 'these'} now.</p>
+          <ul className="mt-3 grid gap-x-8 gap-y-4 md:grid-cols-2">
+            {opened.map((id) => (
+              <li key={id} className="flex items-start gap-4">
+                <SkillIcon id={id} className="mt-1 size-11 shrink-0" />
+                <p><strong>{SKILLS[id].name}</strong><br /><span className="text-bone-dim">{skillWords(id)}</span></p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </Slab>
   );
 }
@@ -107,6 +132,7 @@ export default function Results({ result: r, allies }) {
               <Fact name="Perfect dodges">{k.perfectDodges}</Fact>
               <Fact name="Hits taken">{k.hits}</Fact>
               <Fact name="Damage dealt">{number(r.tally.damage)}</Fact>
+              {r.tally.healing > 0 && <Fact name="HP healed">{number(r.tally.healing)}</Fact>}
             </dl>
           </Slab>
 
@@ -124,16 +150,7 @@ export default function Results({ result: r, allies }) {
           </Slab>
         </div>
 
-        {r.newSkills.length > 0 && (
-          <Slab className="flex flex-wrap items-center gap-x-8 gap-y-4 p-5">
-            {r.newSkills.map((id) => (
-              <div key={id} className="flex items-center gap-4">
-                <SkillIcon id={id} className="size-12" />
-                <p><strong className="text-gold">New skill: {SKILLS[id].name}</strong><br />{SKILLS[id].desc}</p>
-              </div>
-            ))}
-          </Slab>
-        )}
+        {r.newPoints > 0 && <Learned points={r.newPoints} opened={r.opened} />}
 
         {r.items.length > 0 && (
           <Slab className="p-5">

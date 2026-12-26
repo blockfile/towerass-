@@ -17,7 +17,7 @@ import Stage from './three/Stage.jsx';
 import './gallery.css';
 
 const q = new URLSearchParams(location.search);
-const kinds = (q.get('kind') ?? 'warrior,assassin,mage,cleric').split(',');
+const kinds = (q.get('kind') ?? 'warrior,assassin,mage,cleric,bard').split(',');
 const num = (k, d) => Number(q.get(k) ?? d);
 const gear = { rarity: q.get('rarity') ?? 'uncommon', region: q.get('region') ?? 'entrance', enhance: num('enhance', 0) };
 const look = q.get('bare') ? {} : { weapon: gear, armor: gear, helmet: gear, gloves: gear, boots: gear };

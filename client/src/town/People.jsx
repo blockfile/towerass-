@@ -9,7 +9,7 @@ import { net } from '../net/socket.js';
 import { Panel } from './parts.jsx';
 import { useMuted, useTown } from './store.js';
 
-const rank = ({ level, classId }) => `Level ${level} ${CLASSES[classId].name.toLowerCase()}`;
+const rank = ({ level, classId, role }) => `Level ${level} ${CLASSES[classId].name.toLowerCase()}, ${role.toLowerCase()}`;
 
 /** Everyone who can be seen here. `back` is the hero whose card was open, so that the keyboard returns to their row. */
 export function People({ people, back, byKeys, onPick, onClose }) {
@@ -38,7 +38,7 @@ export function People({ people, back, byKeys, onPick, onClose }) {
                       {p.party && <Glyph id="party" className={near(p) ? 'size-4 shrink-0 text-verdigris' : 'size-4 shrink-0 text-dusk-300'} />}
                       {p.party && <span className="sr-only">{near(p) ? ', in your party' : ', in a party'}</span>}
                     </span>
-                    <span className="block text-sm leading-tight text-bone-dim">Level {p.level}, {number(p.power)} power</span>
+                    <span className="block text-sm leading-tight text-bone-dim">{p.role}, level {p.level}, {number(p.power)} power</span>
                   </span>
                   {muted[p.characterId] && <span className="text-sm text-[#ff9aa9]">Muted</span>}
                   <span className="sr-only">, best floor </span>

@@ -1,4 +1,4 @@
-import { ENEMIES, BOSSES, REGION_MINIONS } from './foes.js';
+import { ENEMIES, BOSSES, minionsOf } from './foes.js';
 import { FLOOR_ROWS } from './tower.js';
 
 /** Regions from section 2.4 of the design document. `prefix` names their equipment. */
@@ -37,7 +37,8 @@ export const FLOORS = FLOOR_ROWS.map(([name, lore], i) => {
     /** Floor multiplier of the reward formula. */
     reward: Math.round((1 + 0.25 * i + 0.012 * i * i) * 100) / 100,
     boss: BOSSES[i].id,
-    minions: REGION_MINIONS[region.id],
+    /** Three kinds of lesser enemies, different from the floors next to it. */
+    minions: minionsOf(id, region.id),
   };
 });
 export const TOP_FLOOR = FLOORS.length;

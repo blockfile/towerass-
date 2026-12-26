@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { CHARACTER_LIMIT, CLASSES, Rng, STARTING, expToNext, heroStats, powerOf, rollItem } from '@ascension/shared';
+import { CHARACTER_LIMIT, CLASSES, Rng, STARTING, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, rollItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { Account, Character, Fight, Item, WalletLink } from '../models/index.js';
@@ -22,9 +22,19 @@ function skillView(s = {}) {
   };
 }
 
+/**
+ * What decides a hero's skills, as shared/build.js wants it. A hero from before skills had levels starts like a new one, with
+ * every point unspent. A skill the game no longer has is left out, which gives its points back.
+ */
+export function buildOf({ classId, level, progress, skills, slots }) {
+  const known = Object.entries(skills ?? newSkills(classId)).filter(([id]) => placeOfSkill(id)?.classId === classId);
+  return { classId, level, progress: progress ?? {}, skills: Object.fromEntries(known), slots: (slots ?? newSlots(classId)).filter((id) => placeOfSkill(id)?.classId === classId) };
+}
+
 export async function characterView(character, session = null) {
+  const build = buildOf(character);
   const items = await Item.find({ characterId: character._id }).sort({ createdAt: -1, _id: -1 }).session(session).lean();
-  const stats = heroStats({ classId: character.classId, level: character.level, items: items.filter((i) => i.equipped) });
+  const stats = heroStats({ ...build, items: items.filter((i) => i.equipped) });
   const next = expToNext(character.level);
   return {
     id: String(character._id), name: character.name, classId: character.classId,
@@ -33,6 +43,7 @@ export async function characterView(character, session = null) {
     materials: { ember: character.materials.ember, resin: character.materials.resin, core: character.materials.core },
     potions: { health: character.potions.health, mana: character.potions.mana },
     progress: character.progress, runs: character.runs, wins: character.wins, skill: skillView(character.skill),
+    skills: build.skills, slots: build.slots, points: pointsLeft(build), role: roleOf(build.classId, build.skills),
     stats, power: powerOf(stats), items: items.map(itemView),
   };
 }
@@ -65,7 +76,7 @@ export async function createCharacter(account, { name, classId }) {
       if ((await Character.countDocuments({ accountId: locked._id }).session(session)) >= CHARACTER_LIMIT) {
         throw new GameError(409, 'character_limit', `An account can have ${CHARACTER_LIMIT} heroes.`);
       }
-      const [c] = await Character.create([{ accountId: account._id, name, nameKey: name.toLowerCase(), classId, ...structuredClone(STARTING) }], { session });
+      const [c] = await Character.create([{ accountId: account._id, name, nameKey: name.toLowerCase(), classId, skills: newSkills(classId), slots: newSlots(classId), ...structuredClone(STARTING) }], { session });
       await Item.insertMany(starter.map((i) => ({ ...i, characterId: c._id, equipped: true, source: { kind: 'starter' } })), { session });
       await Account.updateOne({ _id: account._id }, { characterId: c._id }, { session });
     });

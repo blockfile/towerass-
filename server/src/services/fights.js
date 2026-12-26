@@ -2,13 +2,13 @@ import crypto from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import {
-  DIFFICULTY_IDS, INVENTORY_LIMIT, ITEM_TEMPLATES, POTIONS_PER_RUN, gainExp, heroStats, isUnlocked, powerOf, salvageYield, unlockedSkills,
+  DIFFICULTY_IDS, INVENTORY_LIMIT, ITEM_TEMPLATES, POTIONS_PER_RUN, classSkills, gainExp, heroStats, isUnlocked, learnBlock, powerOf, roleOf, salvageYield, skillPoints,
 } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { log } from '../lib/logger.js';
 import { withTransaction } from '../lib/tx.js';
 import { Character, Fight, Item, RewardGrant } from '../models/index.js';
-import { itemView } from './characters.js';
+import { buildOf, itemView } from './characters.js';
 import { bagCount, lockCharacter } from './inventory.js';
 
 const seed = () => crypto.randomBytes(4).readUInt32LE();
@@ -24,9 +24,10 @@ const equipped = (characterId, session = null) => Item.find({ characterId, equip
 export async function heroSummary(characterId) {
   const [c, items] = await Promise.all([Character.findById(characterId).lean(), equipped(characterId)]);
   if (!c) throw new GameError(404, 'no_character', 'That hero does not exist.');
+  const build = buildOf(c);
   return {
-    characterId: String(c._id), name: c.name, classId: c.classId, level: c.level,
-    power: powerOf(heroStats({ classId: c.classId, level: c.level, items })), look: lookOf(items), progress: c.progress ?? {},
+    characterId: String(c._id), name: c.name, classId: c.classId, level: c.level, role: roleOf(c.classId, build.skills),
+    power: powerOf(heroStats({ ...build, items })), look: lookOf(items), progress: build.progress,
   };
 }
 
@@ -52,7 +53,8 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
       await c.save({ session });
       const items = await equipped(id, session);
       const base = { characterId: String(id), name: c.name, classId: c.classId, level: c.level };
-      heroes.push({ ...base, stats: heroStats({ classId: c.classId, level: c.level, items }), look: lookOf(items), potions });
+      const { skills, slots } = buildOf(c);
+      heroes.push({ ...base, stats: heroStats({ ...base, items, skills }), look: lookOf(items), potions, skills, slots });
       members.push({ ...base, potions, seed: seed() });
     }
     const [fight] = await Fight.create([{ _id, floorId, difficultyId, seed: seed(), members }], { session });
@@ -106,6 +108,7 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
   const eligible = isUnlocked(c.progress ?? {}, floorId, difficultyId);
   const firstClear = won && eligible && (c.progress?.[floorId] ?? 0) < rank;
   const before = { level: c.level, exp: c.exp };
+  const buildBefore = buildOf(c);
   const reward = roll({
     hero: { classId: c.classId, level: c.level }, floorId, difficultyId, won,
     progress: outcome.progress, performance: hero.performance, firstClear, seed: member.seed,
@@ -121,6 +124,7 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
     c.markModified('progress');
   }
   recordSkill(c, hero.skill);
+  const build = buildOf(c);
 
   // Drops that do not fit in the bag are salvaged instead of lost.
   const room = Math.max(0, INVENTORY_LIMIT - (await bagCount(c._id, session)));
@@ -162,7 +166,9 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
     duration: outcome.duration,
     before,
     after: { level: c.level, exp: c.exp },
-    newSkills: unlockedSkills(c.classId, c.level).filter((s) => !unlockedSkills(c.classId, before.level).includes(s)),
+    newPoints: skillPoints(build) - skillPoints(buildBefore),
+    /** Skills this hero does not have yet, can learn now and could not before. */
+    opened: classSkills(c.classId).filter((id) => !build.skills[id] && !learnBlock(build, id) && learnBlock(buildBefore, id)),
     team: (outcome.team ?? []).map((t) => teamView(fight, t)),
   };
 }

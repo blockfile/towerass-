@@ -64,10 +64,11 @@ function Turntable({ children, auto }) {
 /**
  * A hero (or monster) on a lit plinth. Transparent background, so the page shows through. Drag to turn.
  *   <HeroView classId="mage" look={lookOf(items)} clip="cast" clipKey={n} />
+ * `aim` is the height in the middle of the picture; raise it to leave room for a raised weapon.
  */
-export default function HeroView({ classId, look, clip, clipKey, plinth = true, auto = true, className, distance = 5.4 }) {
+export default function HeroView({ classId, look, clip, clipKey, plinth = true, auto = true, className, distance = 5.4, aim = 0.98 }) {
   return (
-    <Stage transparent className={className} camera={{ position: [0, 1.55, distance], fov: 32 }} onCreated={({ camera }) => camera.lookAt(0, 0.98, 0)}>
+    <Stage transparent className={className} camera={{ position: [0, 1.55, distance], fov: 32 }} onCreated={({ camera }) => camera.lookAt(0, aim, 0)}>
       <hemisphereLight args={['#b9a6ff', '#4a2a3a', 1.5]} />
       <directionalLight position={[3, 5, 4]} intensity={3} color="#ffd9b0" castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-2} shadow-camera-right={2} shadow-camera-top={3} shadow-camera-bottom={-1} shadow-bias={-0.0006} shadow-normalBias={0.03} />
       <directionalLight position={[-4, 3, -4]} intensity={4} color="#5cc8b0" />

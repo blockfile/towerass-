@@ -18,7 +18,7 @@ const highestOpen = (progress) => FLOORS.reduce((top, f) => (isUnlocked(progress
 /**
  * Parties, in memory.
  *   gateway   { send, broadcast, isOnline }
- *   load(characterId)   current { characterId, name, classId, level, power, look, progress }
+ *   load(characterId)   current { characterId, name, classId, level, role, power, look, progress }
  *   inFight(characterId)
  *   launch({ characterIds, leaderId, floorId, difficultyId }) -> fight id
  *   onChange(characterId)   joined or left a party
@@ -33,7 +33,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
 
   const ids = (p) => p.members.map((m) => m.characterId);
   const memberOf = (p, id) => p.members.find((m) => m.characterId === id);
-  const publicMember = ({ characterId, name, classId, level, power, look, ready, online }) => ({ characterId, name, classId, level, power, look, ready, online });
+  const publicMember = ({ characterId, name, classId, level, role, power, look, ready, online }) => ({ characterId, name, classId, level, role, power, look, ready, online });
   const view = (p) => ({ code: p.code, leaderId: p.leaderId, floorId: p.floorId, difficultyId: p.difficultyId, open: p.open, fighting: !!p.fightId, members: p.members.map(publicMember) });
   const tell = (p) => gateway.broadcast(ids(p), { t: 'party', party: view(p) });
   const unready = (p) => p.members.forEach((m) => (m.ready = false));
@@ -150,7 +150,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
     const t = now();
     invitations = invitations.filter((i) => i.rest > t);
     invitations.push({ host: id, guest: guest.characterId, name: guest.name, code: p.code, until: t + INVITE_LIFE, rest: t + INVITE_LIFE });
-    const from = { characterId: id, name: host.name, classId: host.classId, level: host.level };
+    const from = { characterId: id, name: host.name, classId: host.classId, role: host.role, level: host.level };
     gateway.send(guest.characterId, { t: 'party.invite', from, code: p.code, floorId: p.floorId, difficultyId: p.difficultyId });
     gateway.send(id, { t: 'party.invited', name: guest.name });
   }

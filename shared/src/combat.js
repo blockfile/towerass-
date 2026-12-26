@@ -16,9 +16,9 @@ export const MAX_REWIND = 0.25;
 export const ANSWER = { perfect: 0.27, heal: 0.025 };
 /** `iframes` covers what has no flash (shots and rings); evading one within `near` seconds of the press is perfect too. */
 export const DODGE = { time: 0.32, distance: 4.2, iframes: 0.3, near: 0.16, charges: 2, recharge: 1.8, gap: 0.38 };
-/** `window` is for shots. `recover` is how long a parry that met nothing leaves the hero unable to act. */
 /** Dodge charges per class: the Assassin has one more. */
 export const dodgeCharges = (classId) => DODGE.charges + (classId === 'assassin' ? 1 : 0);
+/** `window` is for shots. `recover` is how long a parry that met nothing leaves the hero unable to act. */
 export const PARRY = { window: 0.22, recover: 0.45, gap: 0.3, poise: 16, perfectPoise: 26 };
 export const FOCUS = { time: 3, bonus: 0.3 };
 export const BREAK = { time: 4, bonus: 0.5, max: 100 };
@@ -32,8 +32,9 @@ export const leadOf = (floorId) => 0.65 - 0.32 * ((floorId - 1) / 99) ** 0.75;
 /** Party size the floor's enemies are built for. */
 export const recommendedParty = (floorId) => Math.min(5, Math.ceil(floorId / 20));
 
-export const haste = (stats) => Math.min(1.6, 0.6 + 0.4 * (stats.speed / 100));
-export const moveSpeed = (stats) => 5.3 * haste(stats);
+/** How fast a hero acts. `swift` is the strength of that status, 0 without it. */
+export const haste = (stats, swift = 0) => Math.min(1.9, Math.min(1.6, 0.6 + 0.4 * (stats.speed / 100)) * (1 + swift));
+export const moveSpeed = (stats, swift = 0, slow = 0) => 5.3 * haste(stats, swift) * (1 - slow);
 
 export const forward = (yaw) => [Math.sin(yaw), Math.cos(yaw)];
 export const yawTo = (ax, az, bx, bz) => Math.atan2(bx - ax, bz - az);

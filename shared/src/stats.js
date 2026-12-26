@@ -1,3 +1,4 @@
+import { modsOf } from './build.js';
 import { CLASSES, CLASS_IDS } from './classes.js';
 import { leadOf, recommendedParty } from './combat.js';
 import { ENEMIES } from './foes.js';
@@ -22,10 +23,13 @@ function classStats(classId, level) {
   return s;
 }
 
-/** Final hero stats: class base + level growth + equipped items. */
-export function heroStats({ classId, level, items = [] }) {
+/** Final hero stats: class base + level growth + equipped items, then what passive skills add. */
+export function heroStats({ classId, level, items = [], skills = {} }) {
   const s = classStats(classId, level);
   for (const item of items) for (const [k, v] of Object.entries(itemStats(item))) s[k] += v;
+  const mods = modsOf(skills);
+  for (const k of ['hp', 'mana', 'atk', 'def']) s[k] *= 1 + (mods[`${k}Pct`] ?? 0);
+  for (const k of ['crit', 'critDmg', 'speed']) s[k] += mods[k] ?? 0;
   return tidy(s);
 }
 
@@ -80,9 +84,9 @@ export function recommendedPower(floorId, difficultyId = 'normal') {
 /** 0 on the first floor, 1 on the last, rising faster at the start for a smaller `bend`. */
 const climb = (floorId, bend = 1) => ((floorId - 1) / (TOP_FLOOR - 1)) ** bend;
 /** Damage per second of a steady player before critical hits, as a multiple of attack. Measured by server/scripts/balance.mjs. */
-export const steadyDps = (floorId) => 2.1 + 2.2 * climb(floorId, 0.6);
+export const steadyDps = (floorId) => 1.9 + 2.9 * climb(floorId, 0.4) + 5.4 * climb(floorId, 1.9);
 /** Share of the reference hero's HP lost to a normal blow. */
-export const blowShare = (floorId) => 0.17 + 0.27 * climb(floorId, 0.6);
+export const blowShare = (floorId) => 0.17 + 0.24 * climb(floorId, 0.6);
 /** Seconds a full recommended party of steady players needs for the boss. */
 export const bossSeconds = (floorId) => 40 + 50 * climb(floorId, 0.6);
 

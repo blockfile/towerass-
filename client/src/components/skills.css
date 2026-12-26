@@ -1,0 +1,126 @@
+/*
+ * The two paths of a class: levels in the middle, a trunk of active skills on either side of them, and the skills
+ * that are always active on twigs that point outwards. Rows are shared, so every row is one hero level.
+ */
+.tree {
+  --tile: 2.75rem;
+  --twig: 0.6rem;
+  --rail: 1.875rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--rail) minmax(0, 1fr);
+  grid-template-rows: auto auto repeat(7, minmax(4.25rem, auto));
+  column-gap: 0.375rem;
+}
+@media (min-width: 1024px) {
+  .tree { --tile: 3.25rem; --twig: 1.5rem; --rail: 3rem; column-gap: 0.75rem; }
+  .skill-node { gap: 0.875rem; }
+}
+@media (min-width: 1280px) {
+  .tree { --tile: 3.5rem; --twig: 2.25rem; --rail: 4rem; column-gap: 1.25rem; grid-template-rows: auto auto repeat(7, minmax(4.1rem, auto)); }
+}
+.tree-path,
+.tree-path > ol,
+.tree-levels {
+  display: grid;
+  grid-template-rows: subgrid;
+}
+.tree-path { grid-row: 1 / -1; }
+.tree-path > ol,
+.tree-levels { grid-row: 3 / -1; }
+.tree-path.is-left { text-align: right; }
+.tree-levels > li { display: grid; place-items: center; padding-block: 0.2rem; }
+
+.tree-path > ol > li { position: relative; isolation: isolate; display: grid; align-items: stretch; }
+/* The trunk, above and below this row's tile, and the twig to a skill that is always active. */
+.tree-path > ol > li::before,
+.tree-path > ol > li::after,
+.tree-twig {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: calc(var(--tile) / 2 - 1.5px);
+  width: 3px;
+  background: var(--color-dusk-700);
+  pointer-events: none;
+}
+.tree-path.is-left > ol { direction: rtl; }
+.tree-path.is-left .skill-node > * { direction: ltr; }
+.tree-path > ol > li::before { top: 0; bottom: 50%; }
+.tree-path > ol > li::after { top: 50%; bottom: 0; }
+.tree-path > ol > li:first-child::before,
+.tree-path > ol > li:last-child::after { display: none; }
+.tree-path > ol > li.is-reached::before,
+.tree-path > ol > li.is-leading::after,
+.tree-twig.is-reached { background: var(--color-dusk-300); }
+.tree-twig { top: calc(50% - 1.5px); width: calc(var(--tile) / 2 + var(--twig)); height: 3px; }
+
+.skill-node {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+  text-align: inherit;
+  outline: none;
+  touch-action: manipulation;
+  user-select: none;
+}
+.skill-node.is-passive { padding-inline-start: calc(var(--tile) / 2 + var(--twig)); }
+.skill-node .skill-tile { z-index: 2; width: var(--tile); }
+.skill-node.is-passive .skill-tile { width: calc(var(--tile) * 0.84); }
+.skill-node:hover .skill-name { color: #fff; }
+.skill-node[aria-pressed='true'] { background: linear-gradient(to right, var(--color-dusk-800), transparent); }
+.is-left .skill-node[aria-pressed='true'] { background: linear-gradient(to left, var(--color-dusk-800), transparent); }
+
+/* One skill in cut stone. --tint is its own colour. */
+.skill-tile {
+  --cut: 9px;
+  --edge: color-mix(in oklab, var(--tint) 55%, var(--color-dusk-700));
+  --face: color-mix(in oklab, var(--tint) 17%, var(--color-dusk-900));
+  display: grid;
+  flex: none;
+  place-items: center;
+  aspect-ratio: 1;
+}
+.skill-tile > svg { width: 62%; height: 62%; }
+.is-passive .skill-tile,
+.skill-tile.is-passive { --cut: 14px; }
+.skill-tile.is-open { --edge: var(--color-ember); --face: var(--color-dusk-900); --line: 2.5px; }
+.skill-tile.is-shut { --edge: var(--color-dusk-700); --face: var(--color-dusk-950); }
+.skill-tile.is-shut > svg { opacity: 0.42; filter: grayscale(0.8); }
+.skill-tile.is-waiting { --edge: var(--color-dusk-500); --face: var(--color-dusk-900); }
+.skill-tile.is-waiting > svg { opacity: 0.8; }
+.skill-node[aria-pressed='true'] .skill-tile { --line: 3px; --edge: var(--color-bone); }
+.skill-node:focus-visible .skill-tile { --line: 4px; --edge: #fff; }
+.skill-node:focus-visible .skill-name { text-decoration: underline; text-underline-offset: 4px; }
+
+.skill-tile.is-raised { animation: forge-strike 0.42s var(--ease-stone); }
+
+/* A skill to try out, where nothing can be learned yet */
+.skill-pick { display: block; width: 100%; outline: none; }
+.skill-pick:hover .skill-tile { --edge: var(--tint); }
+.skill-pick.is-chosen .skill-tile { --edge: var(--color-ember); --line: 2.5px; }
+.skill-pick:focus-visible .skill-tile { --edge: #fff; --line: 4px; }
+
+/* The keys of a fight */
+.key-slot { position: relative; padding-bottom: 0.7rem; touch-action: none; user-select: none; outline: none; }
+.key-slot .skill-tile { width: var(--tile, 3.25rem); }
+.key-slot .skill-tile.is-empty { --edge: var(--color-dusk-700); --face: var(--color-dusk-950); }
+.key-slot.is-asked .skill-tile { --edge: var(--color-ember); }
+.key-slot.is-over .skill-tile { --edge: var(--color-ember); --line: 3px; --face: var(--color-dusk-700); }
+.key-slot.is-chosen .skill-tile { --edge: var(--color-bone); --line: 2.5px; }
+.key-slot:focus-visible .skill-tile { --edge: #fff; --line: 4px; }
+.key-slot kbd {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 1;
+  min-width: 1.7em;
+  padding: 1px 6px;
+  font: 700 0.875rem/1.3 var(--font-body);
+  text-align: center;
+  color: var(--color-bone);
+  background: var(--color-dusk-700);
+  transform: translateX(-50%);
+}
+.is-lifted { opacity: 0.35; }

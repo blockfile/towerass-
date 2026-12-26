@@ -37,9 +37,9 @@ export default function Create() {
   };
 
   return (
-    <div className="min-h-dvh bg-[radial-gradient(90%_70%_at_50%_38%,#4a3568_0%,#2b2046_45%,#1b1430_100%)] lg:h-dvh lg:overflow-hidden">
+    <div className="min-h-dvh bg-[#2b2046] lg:bg-[radial-gradient(90%_70%_at_50%_38%,#4a3568_0%,#2b2046_45%,#1b1430_100%)] lg:h-dvh lg:overflow-hidden">
       <form
-        className="mx-auto grid max-w-[1500px] gap-x-8 px-4 pb-10 lg:h-full lg:grid-cols-[17rem_1fr_25rem] lg:px-8 lg:pb-0"
+        className="mx-auto max-w-[1500px] gap-x-8 px-4 pb-10 lg:grid lg:h-full lg:grid-cols-[14.5rem_1fr_23rem] xl:grid-cols-[17rem_1fr_25rem] lg:px-8 lg:pb-0"
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate();
@@ -49,14 +49,14 @@ export default function Create() {
           <div className="flex items-center justify-between gap-4">
             <h1 className="text-4xl lg:text-5xl">Choose your class</h1>
           </div>
-          <fieldset className="mt-5 grid grid-cols-4 gap-2 border-0 p-0 lg:mt-8 lg:grid-cols-1 lg:gap-3">
+          <fieldset className="mt-5 grid grid-cols-5 gap-2 border-0 p-0 lg:mt-8 lg:grid-cols-1 lg:gap-3">
             <legend className="sr-only">Class</legend>
             {CLASS_IDS.map((id) => (
-              <label key={id} className="slab slab-btn slab-field flex min-h-18 flex-col items-center justify-center gap-1 px-2 lg:flex-row lg:justify-start lg:gap-4 lg:px-5 lg:py-3" style={id === classId ? { '--edge': 'var(--color-ember)', '--face': 'var(--color-dusk-700)', '--line': '2.5px' } : undefined}>
+              <label key={id} className="slab slab-btn slab-field flex min-h-18 flex-col items-center justify-center gap-1 px-0.5 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3" style={id === classId ? { '--edge': 'var(--color-ember)', '--face': 'var(--color-dusk-700)', '--line': '2.5px' } : undefined}>
                 <input type="radio" name="class" value={id} checked={id === classId} onChange={() => pick(id)} className="sr-only" />
                 <ClassIcon id={id} className="size-7 lg:size-8" />
                 <span>
-                  <span className="block leading-tight font-bold lg:font-display lg:text-[1.75rem] lg:leading-none lg:font-medium">{CLASSES[id].name}</span>
+                  <span className="block leading-tight font-bold max-lg:text-sm lg:font-display lg:text-[1.75rem] lg:leading-none lg:font-medium">{CLASSES[id].name}</span>
                   <span className="hidden text-sm text-bone-dim lg:block">{CLASSES[id].role}</span>
                 </span>
               </label>
@@ -67,14 +67,15 @@ export default function Create() {
           </div>
         </div>
 
-        <div className="relative h-[44dvh] min-h-72 lg:h-full" role="img" aria-label={`A ${cls.name.toLowerCase()} in starting gear`}>
-          <HeroView classId={classId} look={STARTER} clip={shown.skill ? SKILLS[shown.skill].clip : undefined} clipKey={shown.n} />
+        {/* On a phone the hero stays in sight above the skills being tried. */}
+        <div className="relative h-[38dvh] min-h-64 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-mx-4 max-lg:bg-[radial-gradient(58%_62%_at_50%_55%,#54407a_0%,#2b2046_100%)] lg:h-full" role="img" aria-label={`A ${cls.name.toLowerCase()} in starting gear`}>
+          <HeroView classId={classId} look={STARTER} clip={shown.skill ? SKILLS[shown.skill].clip : undefined} clipKey={shown.n} distance={6.2} aim={1.22} />
         </div>
 
-        <div className="flex min-h-0 flex-col gap-5 lg:py-10">
+        <div className="flex min-h-0 flex-col gap-5 max-lg:pt-3 lg:py-10">
           <div className="scroll-thin min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-2">
-            <p className="mb-4 text-lg">{cls.summary}</p>
-            <p className="mb-2 text-sm text-dusk-300">Select a skill to see it.</p>
+            <p className="text-lg">{cls.summary}</p>
+            <p className="mt-2 mb-5 text-sm text-dusk-300">Select a skill to see it.</p>
             <SkillList classId={classId} onTry={(id) => setShown((s) => ({ skill: id, n: s.n + 1 }))} active={shown.skill} />
           </div>
           <Slab className="p-5 [--face:var(--color-dusk-800)]">

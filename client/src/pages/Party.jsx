@@ -123,6 +123,7 @@ function OpenParties({ list, online }) {
                       {p.members.map((m) => <ClassIcon key={m.characterId} id={m.classId} className="size-5" />)}
                       {Array.from({ length: PARTY_LIMIT - p.members.length }, (_, i) => <span key={i} className="mx-1 size-2.5 rotate-45 bg-dusk-700" />)}
                     </p>
+                    <p className="mt-1 text-sm">{rolesOf(p.members)}</p>
                   </div>
                   <Button size="sm" disabled={full || !online} aria-label={`Join ${leader?.name}’s party`} onClick={() => send('party.join', { code: p.code })}>{full ? 'Full' : 'Join'}</Button>
                 </Slab>
@@ -174,6 +175,15 @@ function Code({ code }) {
   );
 }
 
+/** Two or more heroes of whom none looks after the others. Worth a word, never a rule. */
+const unsupported = (members) => members.length > 1 && !members.some((m) => m.role === 'Healer' || m.role === 'Buffer');
+/** "2 Damage, Tank" */
+const rolesOf = (members) => {
+  const n = {};
+  for (const m of members) n[m.role] = (n[m.role] ?? 0) + 1;
+  return Object.entries(n).map(([role, k]) => (k > 1 ? `${k} ${role}` : role)).join(', ');
+};
+
 const standing = (m, leaderId) => (!m.online ? ['Disconnected', 'text-blood'] : m.characterId === leaderId ? ['Leader', 'text-ember'] : m.ready ? ['Ready', 'text-verdigris'] : ['Not ready', 'text-dusk-300']);
 
 function Member({ m, party, heroId }) {
@@ -182,7 +192,8 @@ function Member({ m, party, heroId }) {
     <div className="grid grid-cols-[1fr_auto] gap-x-4 sm:block">
       <p className="truncate pb-0.5 font-display text-2xl leading-none">{m.name}</p>
       <p className={cx('font-bold sm:hidden', tone)}>{words}</p>
-      <p className="text-sm text-bone-dim">Level {m.level} {CLASSES[m.classId].name.toLowerCase()}<span className="sm:hidden">, {number(m.power)} power</span></p>
+      <p className="text-bone max-sm:hidden">{m.role}</p>
+      <p className="text-sm text-bone-dim"><span className="text-bone sm:hidden">{m.role}. </span>Level {m.level} {CLASSES[m.classId].name.toLowerCase()}<span className="sm:hidden">, {number(m.power)} power</span></p>
       <p className="text-sm text-bone-dim max-sm:hidden">{number(m.power)} power</p>
       <p className={cx('mt-1 font-bold max-sm:hidden', tone)}>{words}</p>
       {party.leaderId === heroId && m.characterId !== heroId && (
@@ -215,13 +226,14 @@ function InParty({ me, party, online }) {
         <div className="relative mt-4 aspect-[2.1] bg-[radial-gradient(50%_60%_at_50%_58%,#4a3568_0%,transparent_100%)] sm:aspect-[2.5] lg:mt-auto" aria-hidden="true">
           <LineUp heroes={places.filter((m, i) => m || !narrow || i < 2).map((m) => m && { classId: m.classId, look: m.look, lit: m.ready || m.characterId === party.leaderId, clip: m.ready ? 'guard' : undefined, clipKey: m.ready })} />
         </div>
-        <ul className="grid gap-4 max-sm:mt-3 sm:grid-cols-5 sm:gap-0 sm:text-center lg:mb-auto">
+        <ul className="grid gap-4 max-sm:mt-3 sm:grid-cols-5 sm:gap-0 sm:text-center">
           {places.map((m, i) => (
             <li key={m?.characterId ?? `empty-${i}`} className={cx('min-w-0 sm:px-2', !m && 'hidden sm:block')}>
               {m ? <Member m={m} party={party} heroId={c.id} /> : <p className="pt-1 text-dusk-300">Open place</p>}
             </li>
           ))}
         </ul>
+        <p role="status" className="mt-5 min-h-6 text-bone-dim sm:text-center lg:mb-auto">{unsupported(party.members) && 'Nobody here is a healer or a buffer, so everyone has to look after themselves.'}</p>
       </section>
 
       <Slab as="section" aria-labelledby="plan-title" className="flex flex-col gap-6 self-start p-6 lg:p-7">

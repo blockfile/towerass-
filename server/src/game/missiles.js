@@ -1,0 +1,132 @@
+/** Shots of both sides, and the rings that spread from an enemy's slam. Methods of Fight. */
+import { ARENA_RADIUS, GRACE, PARRY, forward } from '@ascension/shared';
+import { PAD, r2, r3 } from './measure.js';
+
+export const missiles = {
+  shoot(h, job, born) {
+    const { skill, yaw } = job;
+    const from = this.posAt(h, this.now);
+    const until = born + skill.range / skill.speed;
+    const list = [];
+    for (let i = 0; i < skill.n; i++) {
+      const side = skill.n > 1 ? i / (skill.n - 1) - 0.5 : 0;
+      const [fx, fz] = forward(yaw + side * skill.spread);
+      const s = {
+        id: this.nextId++, by: h.id, h, job, side: 'hero', x: from.x + fx * 0.5, z: from.z + fz * 0.5, vx: fx * skill.speed, vz: fz * skill.speed, r: skill.size, born, until, fx: skill.fx,
+        share: side && skill.sides ? skill.sides : 1, through: skill.pierce ? new Set() : null,
+      };
+      this.shots.push(s);
+      list.push([s.id, r2(s.x), r2(s.z), r2(s.vx), r2(s.vz)]);
+    }
+    this.emit('shots', { by: h.id, side: 'hero', r: skill.size, born: r3(born), until: r3(until), fx: skill.fx, list });
+  },
+
+  /** An enemy's shots, wave after wave from the moment its blow lands. */
+  fire(foe, b, { shots: s, dmg, inflict, turn = 0 }) {
+    const waves = s.waves ?? 1;
+    for (let w = 0; w < waves; w++) {
+      const born = b.hit + w * (s.every ?? 0);
+      const list = [];
+      let until = 0;
+      for (let i = 0; i < s.n; i++) {
+        const round = s.spread >= Math.PI * 2;
+        const a = foe.yaw + turn + w * (s.spin ?? 0) + (s.n === 1 ? 0 : round ? (i / s.n) * s.spread : (i / (s.n - 1) - 0.5) * s.spread);
+        const [fx, fz] = forward(a);
+        const x = foe.x + fx * foe.radius * 0.8;
+        const z = foe.z + fz * foe.radius * 0.8;
+        // Flight ends at the edge of the arena.
+        const along = x * fx + z * fz;
+        const edge = -along + Math.sqrt(Math.max(0, along ** 2 - (x * x + z * z) + (ARENA_RADIUS + 0.4) ** 2));
+        const shot = { id: this.nextId++, by: foe.id, foe, side: 'foe', x, z, vx: fx * s.speed, vz: fz * s.speed, r: s.r, born, until: born + edge / s.speed, dmg, inflict, fx: 'foe' };
+        until = Math.max(until, shot.until);
+        this.shots.push(shot);
+        list.push([shot.id, r2(x), r2(z), r2(shot.vx), r2(shot.vz)]);
+      }
+      this.emit('shots', { by: foe.id, side: 'foe', r: s.r, born: r3(born), until: r3(until), fx: 'foe', list });
+    }
+  },
+
+  flyShots() {
+    if (!this.shots.length) return;
+    const gone = new Set();
+    for (const s of this.shots) {
+      // Enemy shots are judged a moment late, like blows, so late answers still count.
+      const t = s.side === 'foe' ? this.now - GRACE : this.now;
+      if (t < s.born) continue;
+      const x = s.x + s.vx * (t - s.born);
+      const z = s.z + s.vz * (t - s.born);
+      if (s.side === 'foe' ? this.shotAtHeroes(s, x, z, t) : this.shotAtFoes(s, x, z)) {
+        gone.add(s);
+        this.emit('gone', { id: s.id, x: r2(x), z: r2(z), ...(s.job?.skill.blast && { blast: s.job.skill.blast }) });
+      } else if (t >= s.until) gone.add(s);
+      if (this.result) return;
+    }
+    if (gone.size) this.shots = this.shots.filter((s) => !gone.has(s));
+  },
+  /** Returns whether the shot ends here. */
+  shotAtHeroes(s, x, z, t) {
+    for (const h of this.standing()) {
+      const p = this.posAt(h, t);
+      if (Math.hypot(p.x - x, p.z - z) > s.r + PAD) continue;
+      if (t <= h.parryUntil && t >= h.parryUntil - PARRY.window) {
+        this.reward(h, 'parry', false);
+        this.freeAfterParry(h, t);
+        this.addPoise(s.foe, 4);
+        this.emit('parried', { id: h.id, by: s.by, shot: s.id, perfect: false, ms: null });
+        return true;
+      }
+      if (this.safeAt(h, t)) this.nearMiss(h, t);
+      else if (t >= h.mercyUntil) {
+        this.hurt(h, s.dmg, s.foe, t, s.inflict);
+        return true;
+      }
+    }
+    return false;
+  },
+  shotAtFoes(s, x, z) {
+    const px = s.lastX ?? s.x;
+    const pz = s.lastZ ?? s.z;
+    s.lastX = x;
+    s.lastZ = z;
+    const lx = x - px;
+    const lz = z - pz;
+    // Closest approach on this tick's stretch of the flight: fast shots must not skip over a small body.
+    const along = (f) => Math.min(1, Math.max(0, ((f.x - px) * lx + (f.z - pz) * lz) / (lx * lx + lz * lz || 1)));
+    const touched = this.foes.filter((f) => {
+      if (f.dead || s.through?.has(f.id)) return false;
+      const k = along(f);
+      return Math.hypot(px + lx * k - f.x, pz + lz * k - f.z) <= s.r + f.radius + 0.1;
+    });
+    if (!touched.length) return false;
+    if (s.through) {
+      for (const f of touched) s.through.add(f.id);
+      this.strike(s.h, touched, s.job, s.share);
+      return false;
+    }
+    const { blast } = s.job.skill;
+    const first = touched.reduce((a, b) => (along(b) < along(a) ? b : a));
+    this.strike(s.h, blast ? this.foes.filter((o) => !o.dead && Math.hypot(o.x - x, o.z - z) <= blast + o.radius) : [first], s.job, s.share);
+    return true;
+  },
+
+  spreadRings() {
+    if (!this.rings.length) return;
+    const t = this.now - GRACE;
+    for (const r of this.rings) {
+      if (t < r.born || r.foe.dead) continue;
+      const radius = r.r0 + r.speed * (t - r.born);
+      for (const h of this.standing()) {
+        if (r.done.has(h.id)) continue;
+        const p = this.posAt(h, t);
+        if (Math.abs(Math.hypot(p.x - r.x, p.z - r.z) - radius) > r.width / 2 + PAD) continue;
+        if (this.safeAt(h, t)) this.nearMiss(h, t);
+        else {
+          r.done.add(h.id);
+          this.hurt(h, r.dmg, r.foe, t, r.inflict);
+          if (this.result) return;
+        }
+      }
+    }
+    this.rings = this.rings.filter((r) => t < r.until && !r.foe.dead);
+  },
+};

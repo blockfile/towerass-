@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INVENTORY_LIMIT, Rng, rollItem } from '@ascension/shared';
+import { INVENTORY_LIMIT, Rng, heroStats, rollItem } from '@ascension/shared';
 import { rollRewards } from '../src/game/loot.js';
 import { Character, Fight, Item, RewardGrant } from '../src/models/index.js';
-import { persistently, recoverFights, settleFight, settleHero, startFight, voidFight } from '../src/services/fights.js';
+import { heroSummary, persistently, recoverFights, settleFight, settleHero, startFight, voidFight } from '../src/services/fights.js';
 import { fakeRoll } from './support/fakeFight.js';
 import { boost, database, hero, serve } from './support/harness.js';
 
@@ -99,6 +99,40 @@ describe('settlement', () => {
     expect(result.exp).toBeGreaterThan(0);
     expect((await hero(p.id)).gold).toBe(60 + result.gold);
     expect((await p.me()).character.items).toHaveLength(2 + result.items.length);
+  });
+
+  it('takes skills and keys into the fight, and passive skills into the stats', async () => {
+    const skills = { strike: 2, shieldBash: 3, ironResolve: 2, thickSkin: 5, whirlwind: 1 };
+    const p = await s.player({ level: 20, skills, slots: ['whirlwind', 'shieldBash'] });
+    const fresh = await s.player({ classId: 'bard' });
+    await Character.updateOne({ _id: fresh.id }, { $unset: { skills: 1, slots: 1 } });
+    const fight = await startFight({ characterIds: [p.id, fresh.id], leaderId: p.id, floorId: 1, difficultyId: 'normal' });
+    const [a, b] = fight.heroes;
+    expect(a).toMatchObject({ skills, slots: ['whirlwind', 'shieldBash'] });
+    expect(a.stats.hp).toBeGreaterThan(heroStats({ classId: 'warrior', level: 20, items: (await p.me()).character.items }).hp);
+    expect(a.stats).toEqual((await p.me()).character.stats);
+    expect(b).toMatchObject({ skills: { chord: 1, hymnOfValor: 1 }, slots: ['hymnOfValor'] });
+    expect(await heroSummary(p.id)).toMatchObject({ role: 'Tank', power: (await p.me()).character.power });
+    // What is learned meanwhile counts for the next fight.
+    expect((await p.call('POST', '/skills/learn', { skillId: 'rend', from: 0 })).status).toBe(200);
+    expect(a.skills).toEqual(skills);
+    await voidFight(fight.id, 'aborted');
+  });
+
+  it('tells what a won fight lets a hero learn', async () => {
+    const play = async (p, floorId, won = true) => {
+      const { id } = await startFight({ characterIds: [p.id], leaderId: p.id, floorId, difficultyId: 'normal' });
+      return (await settleFight(id, outcome(won, p), pay))[p.id];
+    };
+    const p = await s.player({ exp: 100 });
+    expect(await play(p, 1)).toMatchObject({ after: { level: 2 }, newPoints: 1, opened: ['whirlwind'] });
+    expect(await play(p, 1)).toMatchObject({ after: { level: 2 }, newPoints: 0, opened: [] });
+    // The guardian of floor 5 teaches a point, once, and only a winner.
+    const q = await s.player({ level: 9, progress: { 1: 1, 2: 1, 3: 1, 4: 1 }, skills: { strike: 7, shieldBash: 1, whirlwind: 2 } });
+    expect(await play(q, 5, false)).toMatchObject({ newPoints: 0, opened: [] });
+    expect(await play(q, 5)).toMatchObject({ after: { level: 9 }, newPoints: 1, opened: ['ironResolve', 'rend'] });
+    expect(await play(q, 5)).toMatchObject({ newPoints: 0, opened: [] });
+    expect((await q.me()).character.points).toBe(1);
   });
 
   it('claims nobody when one of the party is busy', async () => {

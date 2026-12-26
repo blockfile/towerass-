@@ -212,7 +212,7 @@ export default function TownHud({ town }) {
           if (e.detail) e.target.closest('button')?.blur();
         }}
       >
-        {touch && !below && <div className="pad town-stick"><Stick game={town} area="inset-y-0 left-0 w-1/2" rest="var(--rest)" /></div>}
+        {touch && !below && <div className="pad town-stick"><Stick game={town} left={28} rest="var(--rest)" /></div>}
 
         <div className="town-west">
           <World counts={s.counts} offline={s.offline} fighting={!!me?.fight} brief={busy} />

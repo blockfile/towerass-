@@ -9,7 +9,7 @@ const FRESH = {
   offline: false,
   /** A sentence to show instead of the town, or null. */
   problem: null,
-  /** Everyone else here: { n, characterId, name, classId, level, power, look, top, party } */
+  /** Everyone else here: { n, characterId, name, classId, role, level, power, look, top, party } */
   people: [],
   /** Id of the place the hero stands at, or null. */
   place: null,
@@ -23,7 +23,7 @@ const FRESH = {
   /** The view from above. */
   map: false,
   counts: { online: 0, town: 0, climbing: {} },
-  /** An open invitation, or null: { from: { characterId, name, classId, level }, code, floorId, difficultyId } */
+  /** An open invitation, or null: { from: { characterId, name, classId, role, level }, code, floorId, difficultyId } */
   invite: null,
 };
 export const useTown = create(() => FRESH);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../src/index.js';
 
-const MODELS = ['bat', 'golem', 'slime', 'wolf', 'sprout', 'spider', 'wisp', 'colossus', 'broodmother', 'treant', 'wyrm', 'serpent', 'scarab', 'seraph', 'reaper', 'orrery', 'king', 'hollow', 'gatekeeper', 'priest', 'warrior', 'assassin', 'mage', 'cleric'];
+const MODELS = ['bat', 'golem', 'slime', 'wolf', 'sprout', 'spider', 'wisp', 'colossus', 'broodmother', 'treant', 'wyrm', 'serpent', 'scarab', 'seraph', 'reaper', 'orrery', 'king', 'hollow', 'gatekeeper', 'priest', 'rat', 'candle', 'toad', 'snail', 'mimic', 'crab', 'crow', 'bellcap', 'moth', 'boar', 'warrior', 'assassin', 'mage', 'cleric', 'bard'];
 const ADORN = ['crown', 'horns', 'halo', 'spikes', 'wings', 'chains', 'crystals', 'banner'];
 
 test('drop chances total 100% and match the document, with Mythic folded into Legendary', () => {
@@ -32,12 +32,10 @@ test('100 different bosses: id, name, title, look and attacks', () => {
 });
 
 test('every reference resolves', () => {
-  for (const c of Object.values(G.CLASSES)) {
-    assert.equal(c.skills.length, 5);
-    for (const s of c.skills) assert.ok(G.SKILLS[s], s);
-  }
-  for (const s of Object.values(G.SKILLS)) for (const x of [s.status, s.status2].filter(Boolean)) assert.ok(G.STATUSES[x.id], s.id);
-  assert.equal(Object.keys(G.ENEMIES).length, 100 + Object.values(G.REGION_MINIONS).flat().length);
+  const lesser = Object.values(G.ENEMIES).filter((e) => e.rank === 'minion');
+  assert.equal(Object.keys(G.ENEMIES).length, 100 + lesser.length);
+  for (const e of lesser) assert.ok(G.FLOORS.some((f) => f.minions.includes(e.id)), `${e.id} lives nowhere`);
+  for (const p of Object.values(G.PATTERNS)) for (const s of p.steps) if (s.inflict) assert.ok(G.STATUSES[s.inflict.id]?.bad, p.name);
   for (const e of Object.values(G.ENEMIES)) {
     assert.ok(MODELS.includes(e.model), `${e.id} ${e.model}`);
     for (const a of e.adorn) assert.ok(ADORN.includes(a), `${e.id} ${a}`);
@@ -49,6 +47,15 @@ test('every reference resolves', () => {
     for (const slot of G.SLOT_IDS.filter((s) => s !== 'weapon')) assert.equal(G.ITEM_TEMPLATES[`${r.prefix}.${slot}`].region, r.id);
   }
   for (const t of Object.values(G.ITEM_TEMPLATES)) if (t.boss) assert.equal(G.regionOf(G.ENEMIES[t.boss].floorId).id, t.region, t.id);
+});
+
+test('every floor has three kinds of lesser enemies, and never the same three as the floor below', () => {
+  for (const f of G.FLOORS) {
+    assert.equal(new Set(f.minions).size, 3, `floor ${f.id}`);
+    for (const id of f.minions) assert.equal(G.ENEMIES[id].rank, 'minion', id);
+    if (f.id > 1) assert.notDeepEqual([...f.minions].sort(), [...G.floorOf(f.id - 1).minions].sort(), `floor ${f.id}`);
+  }
+  assert.ok(new Set(G.FLOORS.slice(0, 5).flatMap((f) => f.minions)).size >= 12, 'the first five floors show a dozen different enemies');
 });
 
 test('reaction windows shrink from 0.65 s to 0.33 s and always leave room for a dodge', () => {

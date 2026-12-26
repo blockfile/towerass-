@@ -40,7 +40,7 @@ const make = (settings) =>
   createTown({
     gateway,
     async load(id) {
-      const hero = { characterId: id, name: `Hero ${id}`, classId: 'mage', level: 3, power: 120, look: { weapon: { rarity: 'rare', enhance: 2, region: 'forest' } }, progress: { 1: 2, 2: 1 }, ...facts.get(id) };
+      const hero = { characterId: id, name: `Hero ${id}`, classId: 'mage', role: 'Control', level: 3, power: 120, look: { weapon: { rarity: 'rare', enhance: 2, region: 'forest' } }, progress: { 1: 2, 2: 1 }, ...facts.get(id) };
       await hold.get(id);
       return hero;
     },
@@ -108,7 +108,7 @@ describe('entering', () => {
     expect(Math.hypot(a.x - TOWN_SPAWN.x, a.z - TOWN_SPAWN.z)).toBeLessThan(3.1);
     const b = await enter('b');
     expect(b.heroes).toEqual([{
-      n: 1, characterId: 'a', name: 'Hero a', classId: 'mage', level: 3, power: 120, look: { weapon: { rarity: 'rare', enhance: 2, region: 'forest' } }, top: 2, party: false, x: a.x, z: a.z, yaw: a.yaw,
+      n: 1, characterId: 'a', name: 'Hero a', classId: 'mage', role: 'Control', level: 3, power: 120, look: { weapon: { rarity: 'rare', enhance: 2, region: 'forest' } }, top: 2, party: false, x: a.x, z: a.z, yaw: a.yaw,
     }]);
     expect(gateway.read('a')).toEqual([{ t: 'town.join', hero: { ...b.heroes[0], n: 2, characterId: 'b', name: 'Hero b', x: b.x, z: b.z } }]);
     leave('b');

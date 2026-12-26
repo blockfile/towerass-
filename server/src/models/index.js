@@ -61,6 +61,9 @@ export const Character = model('Character', new Schema({
   progress: { type: Mixed, default: {} },
   runs: count,
   wins: count,
+  /** { [skillId]: level }, and the chosen ones in the order of their keys. Missing on heroes made before skills had levels: see buildOf(). */
+  skills: { type: Mixed, default: undefined },
+  slots: { type: [String], default: undefined },
   /** Lifetime reaction record. The average is reactionSum / samples. */
   skill: {
     fights: count,

@@ -6,31 +6,50 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA_RADIUS, BODY, DODGE, ENEMIES, PARRY, REVIVE, SKILLS, STATUS_ORDER, clampToArena, difficultyOf, floorOf, forward, haste, moveSpeed, yawTo,
+  ARENA_RADIUS, BODY, DODGE, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, clampToArena, difficultyOf, floorOf, forward, haste, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { Actor } from '../three/actor.js';
 import { damp, ease, glowMaterial } from '../three/kit.js';
-import { FX, Vfx } from '../three/vfx.js';
+import { missileOf } from '../three/monsters.js';
+import { fxOf, strikeWith } from '../three/spells.js';
+import { Vfx } from '../three/vfx.js';
 import { net } from '../net/socket.js';
+import { Auras } from './auras.js';
+import { showCast } from './casting.js';
+import { Shots, lob, showLanding } from './shots.js';
+import { ALLY_SIGNS, FOE_SIGNS } from './signs.js';
 import { sfx } from './sound.js';
 import { useFight } from './store.js';
 import { GOLD, Mark, RED } from './telegraph.js';
 
-const FLAG = { down: 1 << 12, broken: 1 << 13, offline: 1 << 14, wounded: 1 << 15 };
 const has = (bits, status) => !!(bits & (1 << STATUS_ORDER.indexOf(status)));
-const MAX_SHOTS = 260;
-const FOE_SHOT = new THREE.Color('#ff2f49').multiplyScalar(1.7);
+/** What a hero shouts out when something bad takes hold of them. */
+const SUFFER = { burn: 'Burning', poison: 'Poisoned', bleed: 'Bleeding', stun: 'Stunned', slow: 'Slowed', weaken: 'Weakened', sunder: 'Sundered', mark: 'Marked' };
+/** How close the pointer must be to someone to mean them. */
+const POINTING = 1.6;
+const STATUS_GLOW = { burn: '#ff8a3a', poison: '#7fd860', bleed: '#e0506a', slow: '#8fdcff', stun: '#fff0c8', guard: '#a4bcf0', aegis: '#dbe4ff', oath: '#a8c4ff', regen: '#7fe8a4', might: '#ffc49a', keen: '#fff0c8', swift: '#9fdcff', tempo: '#b9a8ff', flow: '#7fc0ff', taunt: '#d8b4c0', veil: '#8f84bd' };
 /** Drawn after everything solid and before the hero itself, and only where it is hidden. */
 const GHOST = new THREE.MeshBasicMaterial({ color: '#4fd6bd', depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false });
 const V = new THREE.Vector3();
-const M = new THREE.Matrix4();
-const Q = new THREE.Quaternion();
-const S = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const plane = new THREE.Plane(UP, 0);
 const ray = new THREE.Raycaster();
 const lerp = (a, b, k) => a + (b - a) * k;
 const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
+
+/** Half there, for a hero behind a veil. Its own shadow and outline stay. */
+function ghostly(actor, on) {
+  actor.object.traverse((o) => {
+    if (!o.isMesh || o === actor.shadow) return;
+    if (o.material === GHOST) return void (o.visible = !on);
+    const m = o.material;
+    const was = (m.userData.was ??= { transparent: m.transparent, opacity: m.opacity });
+    m.opacity = was.opacity * (on ? 0.45 : 1);
+    if (m.transparent === (on || was.transparent)) return;
+    m.transparent = on || was.transparent;
+    m.needsUpdate = true;
+  });
+}
 
 /** Seen from high up, a little behind: ground shapes stay readable and the arena fits. */
 const VIEW = new THREE.Vector3(0, 15.5, 11.6);
@@ -43,9 +62,10 @@ export class Game {
     this.root = new THREE.Group();
     this.vfx = new Vfx();
     this.root.add(this.vfx.object);
+    this.auras = new Auras(this.vfx);
     this.units = new Map();
     this.marks = new Map();
-    this.shots = new Map();
+    this.shots = new Shots(this.root);
     this.rings = new Map();
     this.frames = [];
     this.later = [];
@@ -57,7 +77,6 @@ export class Game {
     this.me = null;
     this.over = false;
     this.input = null;
-    this.buildShots();
     this.buildReticle();
     this.hurt = document.createElement('div');
     this.hurt.className = 'edge is-hurt';
@@ -83,7 +102,7 @@ export class Game {
    */
   rehearse(floorId) {
     const floor = floorOf(floorId);
-    const kinds = ['warrior', floor.boss, ...floor.minions];
+    const kinds = ['warrior', 'bard', floor.boss, ...floor.minions];
     this.troupe = kinds.map((kind, i) => {
       const actor = new Actor(kind, {});
       actor.object.position.set((i - kinds.length / 2) * 2, 0, -2);
@@ -92,19 +111,19 @@ export class Game {
       return actor;
     });
     this.haunt(this.troupe[0]);
+    ghostly(this.troupe[1], true);
     this.props = [new Mark({ k: 'circle', x: 0, z: 0, r: 2 }, RED)];
     this.props[0].uniforms.alpha.value = 1;
     this.root.add(this.props[0].object);
-    this.shotMesh.count = 1;
-    this.shotMarks.count = 1;
+    this.shots.rehearse(true);
     this.reticle.visible = true;
     this.footing.visible = true;
-    this.vfx.rehearse(this.troupe[0], this.troupe[1]);
+    this.vfx.rehearse(new THREE.Vector3(0, 0.5, 0));
     // The browser prepares styled text on first use as well.
-    this.words = ['damage', 'crit', 'hurt', 'heal', 'burn', 'poison', 'note', 'good', 'perfect'].map((tone, i) => {
+    this.words = ['damage', 'crit', 'hurt', 'heal', 'burn', 'poison', 'bleed', 'note', 'good', 'block', 'perfect'].map((tone, i) => {
       const el = document.createElement('div');
       el.className = `fight-float is-${tone}`;
-      el.style.cssText = `left: ${10 + i * 9}%; top: 60%; animation: none; opacity: 0.02`;
+      el.style.cssText = `left: ${8 + i * 8}%; top: 60%; animation: none; opacity: 0.02`;
       el.innerHTML = '0123456789<small>ms</small>';
       this.layer.append(el);
       return el;
@@ -126,8 +145,7 @@ export class Game {
     this.props[0].object.visible = false;
     for (const el of this.words) el.remove();
     this.hurt.style.opacity = '';
-    this.shotMesh.count = 0;
-    this.shotMarks.count = 0;
+    this.shots.rehearse(false);
     this.reticle.visible = false;
     this.footing.visible = false;
     this.enter();
@@ -156,11 +174,7 @@ export class Game {
     for (const a of this.troupe ?? []) a.dispose();
     for (const p of this.props ?? []) p.dispose();
     this.vfx.dispose();
-    for (const m of [this.shotMesh, this.shotMarks]) {
-      m.geometry.dispose();
-      m.material.dispose();
-      m.dispose();
-    }
+    this.shots.dispose();
     for (const m of [this.reticle, this.footing]) {
       m.geometry.dispose();
       m.material.dispose();
@@ -175,6 +189,7 @@ export class Game {
     for (const r of this.rings.values()) this.dropRing(r);
     this.rings.clear();
     this.shots.clear();
+    this.auras.clear();
     this.frames = [];
     this.later = [];
   }
@@ -193,12 +208,16 @@ export class Game {
     const u = this.units.get(fight.me.id);
     const m = fight.me;
     this.me = {
-      u, id: m.id, classId: u.view.classId, stats: m.stats, skills: m.skills, ready: { ...m.ready }, charges: m.charges, maxCharges: m.maxCharges, chargeAt: m.chargeAt,
+      u, id: m.id, classId: u.view.classId, stats: m.stats, skills: m.skills, levels: m.levels, ready: { ...m.ready }, waits: {}, charges: m.charges, maxCharges: m.maxCharges, chargeAt: m.chargeAt,
       potions: { ...m.potions }, potionAt: m.potionAt, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, lockUntil: 0, lastDodge: -9, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
-      pace: haste(m.stats), speed: moveSpeed(m.stats),
     };
+    this.auras.me = u;
+    /** Skills that go to one ally: then it matters who the pointer is on. */
+    this.me.helps = m.skills.some((id) => this.skill(id).aid.some((a) => a.who === 'ally' && !a.onHit));
     for (const b of fight.blows) this.warn(b);
     for (const s of [...fight.shots, ...fight.rings]) this.on(s);
+    for (const f of fight.fields) this.auras.field(f, f.by === m.id);
+    for (const s of fight.songs) this.auras.song(s, s.by === m.id);
     useFight.setState({
       phase: 'live', offline: false, problem: null, floorId: fight.floorId, difficultyId: fight.difficultyId, boss: null,
       ...(fight.stage === 'intro' && { banner: { key: 'intro', title: floor.name, sub: `Floor ${floor.id}${fight.difficultyId === 'normal' ? '' : `, ${difficultyOf(fight.difficultyId).name}`}`, tone: 'floor' } }),
@@ -229,21 +248,29 @@ export class Game {
   /** Everything in a snapshot except the position, which is played back smoothly in update(). */
   apply(u, [, , , yaw, hp, shield, res, bits, revive = 0]) {
     Object.assign(u, { hp, shield, res, bits, revive, rawYaw: yaw });
-    const down = !!(bits & FLAG.down);
+    const down = !!(bits & UNIT_FLAG.down);
     if (down !== u.down) {
       u.down = down;
-      if (down) u.actor.fall();
-      else u.actor.rise();
+      if (down) {
+        u.st.clear();
+        u.actor.fall();
+      } else u.actor.rise();
     }
     const share = shield / u.maxHp;
     if (share > 0 !== !!u.shielded || share > (u.shielded ?? 0) + 0.02) {
-      this.vfx.setShield(u.actor, share);
+      this.auras.shield(u, share);
       u.shielded = share;
     }
-    u.actor.tired = u.kind === 'hero' ? (hp < u.maxHp * 0.3 && !down ? 1 : 0) : bits & FLAG.broken ? 1 : 0;
+    const veiled = u.kind === 'hero' && !down && has(bits, 'veil');
+    if (veiled !== !!u.veiled) {
+      u.veiled = veiled;
+      ghostly(u.actor, veiled);
+    }
+    u.actor.tired = u.kind === 'hero' ? (hp < u.maxHp * 0.3 && !down ? 1 : 0) : bits & UNIT_FLAG.broken ? 1 : 0;
     if (u.bar) {
       u.bar.fill.style.transform = `scaleX(${Math.max(0, hp / u.maxHp)})`;
       u.bar.el.classList.toggle('is-down', down);
+      if (u.bar.signs) this.signs(u);
     }
   }
   place(u, [, x, z, yaw, ...rest]) {
@@ -261,7 +288,11 @@ export class Game {
     const spare = v.boss ? (this.troupe ?? []).findIndex((a) => a.kind === v.enemyId) : -1;
     const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(hero ? v.classId : v.enemyId, { look: v.look, phase: v.id * 1.7 });
     actor.object.visible = true;
-    const u = { id: v.id, kind: v.kind, view: v, actor, maxHp: v.maxHp, hp: v.maxHp, shield: 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, down: false, name: hero ? v.name : ENEMIES[v.enemyId].name, override: null };
+    const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: hero ? null : missileOf(v.enemyId), down: false, name: hero ? v.name : ENEMIES[v.enemyId].name, override: null };
+    // Heroes' statuses come with their times; of an enemy only what it has is known.
+    for (const s of v.st ?? []) u.st.set(s.s, { until: s.until, v: s.v ?? 0, by: s.by });
+    u.has = hero ? (id) => { const s = u.st.get(id); return !!s && (s.until === null || s.until > net.now()); } : (id) => has(u.bits, id);
+    u.value = (id) => (u.has(id) ? (u.st.get(id)?.v ?? 0) : 0);
     actor.object.position.set(u.x, 0, u.z);
     actor.object.rotation.y = u.yaw;
     this.root.add(actor.object);
@@ -281,7 +312,7 @@ export class Game {
     }
   }
   drop(u) {
-    this.vfx.domes.has(u.actor) && this.vfx.setShield(u.actor, 0);
+    this.auras.forget(u);
     u.actor.dispose();
     u.bar?.el.remove();
   }
@@ -297,8 +328,21 @@ export class Game {
     const fill = document.createElement('b');
     track.append(fill);
     el.append(track);
+    let signs = null;
+    if (u.kind === 'foe') {
+      signs = document.createElement('em');
+      el.append(signs);
+    }
     this.layer.append(el);
-    return { el, fill };
+    return { el, fill, signs, shown: '' };
+  }
+  /** Small icons under an enemy's bar. The drawings are in the page once, put there by the HUD. */
+  signs(u) {
+    const list = FOE_SIGNS.filter((id) => has(u.bits, id));
+    const key = list.join();
+    if (key === u.bar.shown) return;
+    u.bar.shown = key;
+    u.bar.signs.innerHTML = list.map((id) => `<svg viewBox="0 0 24 24"><use href="#sign-${id}"/></svg>`).join('');
   }
 
   // ================================================================ events
@@ -342,6 +386,7 @@ export class Game {
         u.actor.die();
         u.bar?.el.remove();
         this.vfx.shatter(u.actor);
+        this.auras.forget(u);
         if (u.view.boss) {
           this.jolt(1);
           this.vfx.ring(u.actor.at(0).setY(0.06), '#ffd9a0', { to: 10, life: 1.1, width: 0.2 });
@@ -375,19 +420,15 @@ export class Game {
         for (const id of e.ids) this.unwarn(id);
         break;
       case 'shots':
-        for (const [id, x, z, vx, vz] of e.list) this.shots.set(id, { x, z, vx, vz, r: e.r, born: e.born, until: e.until, foe: e.side === 'foe', color: e.side === 'foe' ? FOE_SHOT : new THREE.Color(FX[e.fx].color).multiplyScalar(2), spark: e.side === 'foe' ? '#ff4a5f' : FX[e.fx].spark, fx: e.fx });
+        this.shots.add(e, e.by === this.me?.id, this.units.get(e.by)?.throws);
         break;
       case 'gone': {
-        const s = this.shots.get(e.id);
-        this.shots.delete(e.id);
+        const s = this.shots.take(e.id);
         const at = V.set(e.x, 0.9, e.z).clone();
         if (e.blast) {
-          this.vfx.quietly(() => {
-            this.vfx.flare(at, s ? FX[s.fx].color : '#ffae52', 3.4, 0.3);
-            this.vfx.ring(at.clone().setY(0.06), '#ff7a3a', { to: e.blast, life: 0.4, width: 0.16 });
-          });
-          this.vfx.emit({ at, n: 34, color: '#ff6a2a', speed: 6, up: 2, gravity: 3, life: 0.6, size: 0.075 });
-          sfx.hit(true);
+          const own = s?.own ?? true;
+          this.vfx.dimly(own ? 0.8 : 0.35, own ? 1 : 0.4, () => fxOf(s?.fx ?? 'fire').burst(this.vfx, at, e.blast));
+          sfx.skill('burst', own);
         } else this.vfx.emit({ at, n: 9, color: s?.spark ?? '#fff', speed: 3.5, up: 1, life: 0.35, size: 0.045 });
         break;
       }
@@ -417,7 +458,7 @@ export class Game {
       case 'cast':
         if (mine) {
           if (e.ready) this.me.ready[e.s] = e.ready;
-        } else if (u) this.showCast(u, SKILLS[e.s], e);
+        } else if (u) showCast(this, u, skillAt(e.s, e.l), e);
         break;
       case 'dodge':
         if (!mine && u) {
@@ -449,7 +490,7 @@ export class Game {
         u.actor.play('hit');
         u.actor.flash('#ffd36a', 1.6);
         const at = u.actor.at(0.6);
-        this.vfx.flare(at, '#ffd36a', 5, 0.35);
+        this.vfx.flare(at, '#ffd36a', u.view.boss ? 5 : 2.8, 0.35);
         this.vfx.emit({ at, n: 50, color: '#ffc21f', speed: 6.5, up: 2.5, life: 0.9, size: 0.07 });
         this.vfx.ring(at, '#ffd36a', { to: 3.4, life: 0.5, vertical: true });
         this.float(u, 'Broken', 'perfect');
@@ -461,12 +502,31 @@ export class Game {
         this.onDamage(e, u, mine);
         break;
       case 'heal':
-        if (!u) break;
-        if (e.n > u.maxHp * 0.03) {
-          this.vfx.mend(u.actor);
-          this.float(u, `+${e.n}`, 'heal');
-          if (mine) sfx.heal();
-        }
+        if (u) this.onHeal(e, u, mine);
+        break;
+      case 'st':
+        if (u) this.onStatus(e, u, mine);
+        break;
+      case 'blocked':
+        if (u) this.onBlocked(e, u, mine);
+        break;
+      case 'ready':
+        if (!mine) break;
+        Object.assign(this.me.ready, e.ready);
+        if (e.charges !== undefined) this.me.charges = e.charges;
+        break;
+      case 'field':
+        this.auras.field(e, e.by === this.me?.id);
+        break;
+      case 'fieldEnd':
+        this.auras.endField(e.id);
+        break;
+      case 'song':
+        if (!this.auras.songs.has(`${e.by}:${e.s}`)) sfx.song(e.s, e.by === this.me?.id);
+        this.auras.song(e, e.by === this.me?.id);
+        break;
+      case 'songEnd':
+        this.auras.endSong(e.by, e.s);
         break;
       case 'potion':
         u?.actor.play('potion');
@@ -478,7 +538,7 @@ export class Game {
         break;
       case 'grace':
         if (!u) break;
-        this.vfx.pillar(u.actor.object.position, FX.holy.color, { radius: 0.8, height: 7, life: 1.1 });
+        this.vfx.pillar(u.actor.object.position, '#fff0cc', { radius: 0.8, height: 7, life: 1.1 });
         this.float(u, 'Grace', 'perfect');
         break;
       case 'down':
@@ -488,7 +548,9 @@ export class Game {
         break;
       case 'up':
         if (!u) break;
-        this.vfx.pillar(u.actor.object.position, FX.heal.color, { radius: 0.7, height: 6, life: 0.9 });
+        this.vfx.pillar(u.actor.object.position, '#dcf8dc', { radius: 0.7, height: 7, life: 1 });
+        this.vfx.mend(u.actor);
+        sfx.raise();
         if (mine) Object.assign(this.me, { x: u.x, z: u.z });
         break;
       case 'pull':
@@ -538,7 +600,7 @@ export class Game {
   onParried(e, u, mine) {
     const foe = this.units.get(e.by);
     if (e.blow) this.unwarn(e.blow);
-    if (e.shot) this.shots.delete(e.shot);
+    if (e.shot) this.shots.take(e.shot);
     if (!u) return;
     const at = u.actor.at(0.65);
     if (foe) at.lerp(V.set(foe.x, at.y, foe.z), Math.min(0.5, 0.9 / Math.max(1, Math.hypot(foe.x - u.x, foe.z - u.z))));
@@ -563,6 +625,12 @@ export class Game {
   onDamage(e, u, mine) {
     if (!u) return;
     const by = this.units.get(e.by);
+    if (u.kind === 'hero' && e.dot) {
+      this.vfx.tick(u.actor, e.dot);
+      u.actor.flash(STATUS_GLOW[e.dot], 0.5);
+      if (mine) this.gather(u, e.dot, e.n);
+      return;
+    }
     if (u.kind === 'hero') {
       u.actor.flash('#ff3b4e', 1.3);
       if (!u.actor.clip || u.actor.clip === 'hit') u.actor.play('hit');
@@ -577,13 +645,18 @@ export class Game {
     }
     const own = e.by === this.me?.id;
     if (e.dot) {
-      this.vfx.tick(u.actor, e.dot);
-      if (own) this.float(u, String(e.n), e.dot);
+      this.vfx.dimly(1, own ? 1 : 0.5, () => this.vfx.tick(u.actor, e.dot));
+      if (own) this.gather(u, e.dot, e.n);
       return;
     }
-    if (by && e.s) this.vfx.quietly(() => this.vfx.impact(SKILLS[e.s].fx, by.actor, u.actor));
+    // A rain of needles or a storm hits many times in one moment: one spark for all of it.
+    const now = performance.now();
+    if (by && e.s && now > (u.sparkAt ?? 0)) {
+      u.sparkAt = now + (own ? 45 : 90);
+      this.vfx.dimly(own ? 0.5 : 0.3, own ? 0.8 : 0.35, () => strikeWith(this.vfx, SKILLS[e.s].fx, by.actor, u.actor));
+    }
     // A boss is hit all the time: a strong flash would drown the one that has to be answered.
-    u.actor.flash('#ffffff', (e.crit ? 1.2 : 0.8) * (u.view.boss ? 0.35 : 1));
+    u.actor.flash('#ffffff', (e.crit ? 1 : 0.6) * (u.view.boss ? 0.35 : 1));
     if (!u.view.boss && !u.actor.blow) u.actor.play('hit');
     // Everyone's numbers at once would bury the warnings: allies' hits only spark.
     if (!own) return;
@@ -592,12 +665,69 @@ export class Game {
     sfx.hit(e.crit || SKILLS[e.s]?.poise > 7);
   }
 
+  onHeal(e, u, mine) {
+    const by = this.units.get(e.by);
+    // Who helped whom: a light flies from one to the other.
+    if (e.n > u.maxHp * 0.03) {
+      const own = mine || by === this.me.u;
+      this.vfx.dimly(own ? 0.8 : 0.4, own ? 1 : 0.5, () => {
+        if (by && by !== u) this.vfx.wisp(by.actor.at(0.75), u.actor.at(0.6), '#b6f5c8');
+        this.vfx.mend(u.actor);
+      });
+      if (own) sfx.heal();
+    }
+    if (mine || by === this.me.u) this.gather(u, 'heal', e.n);
+  }
+
+  onStatus({ s, until, v = 0, by }, u, mine) {
+    if (until === 0) return void u.st.delete(s);
+    const fresh = !u.has(s);
+    u.st.set(s, { until, v, by });
+    if (!fresh) return;
+    if (STATUSES[s].bad) {
+      u.actor.flash(STATUS_GLOW[s] ?? '#d89ad0', 0.8);
+      if (!mine) return;
+      this.float(u, SUFFER[s], 'note');
+      sfx.curse();
+    } else if (until !== null && s !== 'focus') {
+      this.vfx.dimly(mine ? 0.8 : 0.4, mine ? 1 : 0.5, () => this.vfx.ring(u.actor.at(0).setY(0.06), STATUS_GLOW[s] ?? '#dbe4ff', { from: 1.3, to: 0.5, life: 0.45, width: 0.08, power: 1.1 }));
+      if (mine) sfx.boon();
+    }
+  }
+
+  onBlocked(e, u, mine) {
+    const foe = this.units.get(e.by);
+    const at = u.actor.at(0.6);
+    if (foe) at.lerp(V.set(foe.x, at.y, foe.z), Math.min(0.4, 0.8 / Math.max(1, Math.hypot(foe.x - u.x, foe.z - u.z))));
+    this.vfx.dimly(mine ? 1 : 0.6, mine ? 1 : 0.6, () => {
+      this.vfx.flare(at, '#dbe4ff', 2.4, 0.2);
+      this.vfx.ring(at, '#eef2ff', { to: 1.7, life: 0.3, vertical: true, width: 0.14 });
+      this.vfx.emit({ at, n: 34, color: '#c4d2ff', speed: 5, up: 2, gravity: 7, life: 0.8, size: 0.075 });
+    });
+    this.float(u, 'Blocked', 'block');
+    sfx.block(mine);
+  }
+
+  /** Small amounts that keep coming are added up and shown about once a second. */
+  gather(u, tone, n) {
+    const sum = (u.sums[tone] ??= { n: 0, since: net.now() });
+    if (!sum.n) sum.since = net.now();
+    sum.n += n;
+    // A real blow of healing is shown at once.
+    if (tone === 'heal' && n > u.maxHp * 0.03) this.pour(u, tone, sum);
+  }
+  pour(u, tone, sum) {
+    this.float(u, tone === 'heal' ? `+${sum.n}` : String(sum.n), tone);
+    sum.n = 0;
+  }
+
   onDeny(e) {
     const m = this.me;
     if (e.what === 'dodge') Object.assign(m, { charges: e.charges, chargeAt: e.chargeAt });
     else if (SKILLS[e.what]) {
       m.ready[e.what] = e.ready;
       if (e.why === 'mana') this.float(m.u, 'Not enough mana', 'note');
+      else if (e.why === 'alone') this.float(m.u, 'Nobody to help here', 'note');
     }
   }
 
@@ -606,7 +736,7 @@ export class Game {
   warn(b) {
     const foe = this.units.get(b.by);
     const gold = !!b.parry;
-    const m = { ...b, foe, gold, track: !!b.track, turn: b.turn ?? 0, lit: false, landed: false, mark: b.s && new Mark(b.s, gold ? GOLD : RED, { gold }) };
+    const m = { ...b, foe, casts: b.clip?.startsWith('cast') ? foe?.throws : null, gold, track: !!b.track, turn: b.turn ?? 0, lit: false, landed: false, mark: b.s && new Mark(b.s, gold ? GOLD : RED, { gold }) };
     if (m.mark) this.root.add(m.mark.object);
     this.marks.set(b.id, m);
     if (foe && b.clip) foe.actor.threaten(b.clip, b.t0, b.flash, b.hit);
@@ -660,6 +790,7 @@ export class Game {
     if (!m.foe) return;
     const color = m.gold ? '#ffc21f' : '#ff2f49';
     m.foe.actor.flash(color, 1.5);
+    if (m.sky && m.casts) lob(this.vfx, m.casts, m.foe, m.s, Math.max(0.05, m.hit - net.now()));
     if (m.clip) {
       const at = m.foe.actor.at(0.95);
       this.vfx.flare(at, color, 2.4 + m.foe.radius * 1.4, 0.22);
@@ -671,11 +802,12 @@ export class Game {
   blowLands(m) {
     if (!m.s) return;
     const big = m.s.k !== 'line' && m.s.k !== 'cone';
-    if (m.s.k === 'cone' && m.foe) this.swipe(m.foe.x, m.foe.z, m.s.yaw, m.s.r, m.s.arc, '#ffd9c0');
+    if (m.s.k === 'cone' && m.foe) this.vfx.sweep(V.set(m.foe.x, 0.85, m.foe.z), '#ffd9c0', { yaw: m.s.yaw, r: m.s.r, arc: m.s.arc, life: 0.22 });
     if (m.s.k === 'circle') {
       V.set(m.s.x, 0, m.s.z);
       this.vfx.ring(V.clone().setY(0.07), '#ffb08a', { to: m.s.r, life: 0.32, width: 0.14 });
-      if (m.sky) {
+      if (m.casts?.lands) showLanding(this.vfx, m.casts, m.s, m.s.r);
+      else if (m.sky) {
         this.vfx.pillar(V, '#ffcf8a', { radius: m.s.r * 0.45, height: 9, life: 0.35 });
         this.vfx.emit({ at: V.clone().setY(0.4), n: 16, color: '#ffb066', speed: 6, up: 3, life: 0.55, size: 0.06 });
       } else this.vfx.rubble(V, 6, m.s.r);
@@ -747,9 +879,14 @@ export class Game {
     sfx.swing();
   }
 
+  /** A skill of this hero as they have learned it. */
+  skill(id) {
+    return skillAt(id, this.me.levels[id] ?? 1);
+  }
+
   cast(id, at, pressed = false) {
     const m = this.me;
-    const s = SKILLS[id];
+    const s = this.skill(id);
     const now = net.now();
     if (now < m.busyUntil) {
       // Pressed a moment too soon: do it as soon as the hero is free.
@@ -761,7 +898,11 @@ export class Game {
       if (pressed) this.float(m.u, 'Not enough mana', 'note');
       return false;
     }
-    const aim = this.aimPoint(s.range ?? 6);
+    if (s.kind === 'aid' && !s.aid.some((a) => this.canHelp(a))) {
+      if (pressed) this.float(m.u, 'Nobody to help here', 'note');
+      return false;
+    }
+    const aim = this.aimFor(s);
     const yaw = aim ? yawTo(m.x, m.z, aim.x, aim.z) : m.yaw;
     let [tx, tz] = aim ? [aim.x, aim.z] : [m.x + forward(yaw)[0] * 4, m.z + forward(yaw)[1] * 4];
     const reach = Math.hypot(tx - m.x, tz - m.z);
@@ -771,12 +912,13 @@ export class Game {
     m.yaw = yaw;
     m.mana -= s.mana;
     m.buffered = null;
-    if (s.cd) m.ready[id] = at + s.cd;
-    m.busyUntil = now + s.dur / m.pace;
-    const hit = at + s.wind / m.pace;
-    this.showCast(m.u, s, { x: m.x, z: m.z, yaw, tx, tz, at, hit });
+    m.waits[id] = s.cd / (1 + m.u.value('tempo'));
+    if (s.cd) m.ready[id] = at + m.waits[id];
+    const pace = haste(m.stats, m.u.value('swift'));
+    m.busyUntil = now + s.dur / pace;
+    const hit = at + s.wind / pace;
+    showCast(this, m.u, s, { x: m.x, z: m.z, yaw, tx, tz, hit });
     this.travel(s, yaw, tx, tz, hit);
-    (s.kind === 'cone' || s.kind === 'dash' ? sfx.swing : sfx.cast)();
     return true;
   }
 
@@ -804,57 +946,9 @@ export class Game {
       if (!prey || Math.hypot(prey.x - m.x, prey.z - m.z) > s.range + 3) return;
       const [fx, fz] = forward(prey.yaw);
       const back = prey.radius + 1;
-      this.puff(m.x, m.z, FX.shadow.spark, 22, 0.4);
       [m.x, m.z] = clampToArena(prey.x - fx * back, prey.z - fz * back);
       m.yaw = yawTo(m.x, m.z, prey.x, prey.z);
-      this.puff(m.x, m.z, FX.shadow.spark, 22, 0.4);
     }
-  }
-
-  /** Animation and effects of a hero's skill, on time for its effect. */
-  showCast(u, s, e) {
-    const a = u.actor;
-    const c = a.play(s.clip);
-    // Fit the clip to the skill: it must reach its impact when the skill does.
-    const lead = Math.max(0.02, e.hit - net.now());
-    a.clipTime = Math.max(0, c.at - lead);
-    const fx = FX[s.fx];
-    const spot = V.set(e.tx, 0, e.tz).clone();
-    if (s.kind === 'zone') {
-      const land = e.hit + s.delay;
-      const mark = new Mark({ k: 'circle', x: e.tx, z: e.tz, r: s.r }, new THREE.Color(fx.color), { order: 1 });
-      mark.uniforms.alpha.value = 0.55;
-      this.root.add(mark.object);
-      this.later.push({ t: land - 0.42, fn: () => {
-        const n = s.fx === 'starfall' ? 7 : 1;
-        for (let i = 0; i < n; i++) {
-          const r = i ? s.r * 0.7 : 0;
-          this.vfx.bolt(spot, new THREE.Vector3(e.tx + Math.sin(i * 1.05) * r, 0.3, e.tz + Math.cos(i * 1.05) * r), s.fx);
-        }
-      } });
-      this.later.push({ t: land, fn: () => {
-        mark.dispose();
-        this.vfx.ring(spot.clone().setY(0.08), fx.color, { to: s.r * 1.1, life: 0.55, width: 0.2 });
-        this.vfx.pillar(spot, fx.color, { radius: s.r * 0.4, height: 8, life: 0.55 });
-        this.vfx.emit({ at: spot.clone().setY(0.4), n: 40, color: fx.spark, speed: 7, up: 3.5, life: 0.8, size: 0.065 });
-        this.jolt(0.3);
-        sfx.slam();
-      } });
-      return;
-    }
-    this.at(e.hit, () => {
-      if (u.down || this.closed) return;
-      if (s.kind === 'cone') this.swipe(u.x, u.z, e.yaw, s.r, s.arc, fx.color, s.hits > 1);
-      else if (s.kind === 'nova') this.vfx.quietly(() => this.vfx.launch(s.fx, a, []));
-      else if (s.kind === 'dash') this.streak(e.x, e.z, u.x, u.z, fx.color);
-      else if (s.kind === 'leap') {
-        this.vfx.ring(spot.clone().setY(0.07), fx.color, { to: s.r * 1.1, life: 0.45, width: 0.2 });
-        this.vfx.rubble(spot, 9, s.r);
-        this.jolt(0.35);
-        sfx.slam();
-      } else if (s.kind === 'ally' || s.kind === 'allies') this.vfx.ring(a.at(0).setY(0.06), fx.color, { to: 2.6, life: 0.5, width: 0.08 });
-      else if (s.kind === 'self') this.vfx.ring(a.at(0.5), fx.color, { to: 1.7, life: 0.4, width: 0.1, vertical: true });
-    });
   }
 
   // ================================================================ aiming
@@ -880,6 +974,21 @@ export class Game {
     }
     return this.nearest(this.me.x, this.me.z);
   }
+  heroes() {
+    return [...this.units.values()].filter((u) => u.kind === 'hero');
+  }
+  /** Whether there is anyone this part of a skill's help could go to. */
+  canHelp(a) {
+    if (!a.others && !a.raise) return true;
+    return this.heroes().some((h) => h.down === !!a.raise && h !== this.me.u && Math.hypot(h.x - this.me.x, h.z - this.me.z) <= a.r);
+  }
+  /** Where a skill goes: to the pointer; without one, help goes to whoever needs it most. */
+  aimFor(s) {
+    const help = s.kind === 'aid' && s.aid.find((a) => a.who === 'ally');
+    if (this.input.aim || !help) return this.aimPoint();
+    const near = this.heroes().filter((h) => !h.down && !(help.others && h === this.me.u) && Math.hypot(h.x - this.me.x, h.z - this.me.z) <= help.r);
+    return near.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] ?? this.aimPoint();
+  }
 
   // ================================================================ every frame
 
@@ -902,8 +1011,10 @@ export class Game {
       this.follow(now, dt);
     }
     this.updateMarks(now, time);
-    this.updateShots(now);
+    this.shots.update(now, dt, camera, this.vfx);
     this.updateRings(now);
+    this.auras.update(now, dt, this.units);
+    for (const u of this.units.values()) for (const [tone, sum] of Object.entries(u.sums)) if (sum.n && now - sum.since > 0.85) this.pour(u, tone, sum);
     // A clean parry stops the animation, not the clock, for an instant.
     this.freeze = Math.max(0, (this.freeze ?? 0) - rawDt);
     const slow = this.freeze > 0 ? 0.08 : 1;
@@ -934,7 +1045,7 @@ export class Game {
       m.z += m.dash.z * m.dash.speed * dt;
     } else {
       m.dash = null;
-      const speed = m.speed * (now < m.lockUntil ? 0.35 : now < m.busyUntil ? 0.5 : 1) * (this.reviving ? 0 : 1);
+      const speed = moveSpeed(m.stats, m.u.value('swift'), m.u.value('slow')) * (now < m.lockUntil ? 0.35 : now < m.busyUntil ? 0.5 : 1) * (this.reviving ? 0 : 1);
       m.x += ix * speed * dt;
       m.z += iz * speed * dt;
       going = Math.hypot(ix, iz);
@@ -1031,22 +1142,38 @@ export class Game {
       this.reticle.position.set(p.x, 0.05, p.z);
       this.reticle.scale.setScalar((p.radius ?? 0.5) * 1.35);
     }
+    this.point(p, aim);
+  }
+  /** A pale ring under the ally the pointer is on, for heroes who can help one. */
+  point(p, aim) {
+    const m = this.me;
+    let best = null;
+    if (m.helps && p && aim) for (const h of this.heroes()) {
+      const d = Math.hypot(h.x - p.x, h.z - p.z);
+      if (h !== m.u && !h.down && d < (best?.d ?? POINTING)) best = { h, d };
+    }
+    if (!this.pointed) this.pointed = this.vfx.ground.add('feet', { at: m.u, reach: 0.95, color: '#c4f8d8', power: 1.2 });
+    if (!this.pointed) return;
+    this.pointed.fade = best ? 1 : 0;
+    if (best) this.pointed.p.set(best.h.x, this.pointed.p.y, best.h.z);
   }
 
   moveCamera(dt, time) {
     const { camera, size } = this;
+    const sideways = size.width > size.height;
+    const touch = this.input?.touch;
     if (this.me) {
       const lean = this.boss && !this.boss.gone ? this.boss : null;
       const tx = lean ? lerp(this.me.x, lean.x, 0.36) : this.me.x * 0.85;
-      // Aim a little below the middle: the controls cover the bottom of the screen.
-      const tz = (lean ? lerp(this.me.z, lean.z, 0.42) : this.me.z * 0.85) + 1.1;
+      // Aim below the middle: the controls cover the bottom of the screen, most of all on a phone held upright.
+      const tz = (lean ? lerp(this.me.z, lean.z, 0.42) : this.me.z * 0.85) + (touch && !sideways ? 3.2 : 1.1);
       this.focus.x = damp(this.focus.x, tx, 5, dt);
       this.focus.z = damp(this.focus.z, tz, 5, dt);
     }
     // Narrow screens step back so an attack from the side is still seen coming.
     const back = Math.min(1.5, Math.max(1, 1.25 / Math.max(0.5, size.width / size.height)));
     // On a phone held sideways the buttons cover the right side: keep the action left of them.
-    const aside = this.input?.touch && size.width > size.height ? 1.7 : 0;
+    const aside = touch && sideways ? 1.7 : 0;
     camera.position.set(this.focus.x + aside + VIEW.x * back, VIEW.y * back, this.focus.z + VIEW.z * back);
     if (this.shake > 0.004) {
       camera.position.x += Math.sin(time * 71) * this.shake * 0.24;
@@ -1058,34 +1185,6 @@ export class Game {
   }
   jolt(amount) {
     if (!this.calm) this.shake = Math.min(1.1, Math.max(this.shake, amount));
-  }
-
-  updateShots(now) {
-    let n = 0;
-    for (const [id, s] of this.shots) {
-      if (now > s.until) {
-        this.shots.delete(id);
-        continue;
-      }
-      if (now < s.born || n >= MAX_SHOTS) continue;
-      const age = now - s.born;
-      const x = s.x + s.vx * age;
-      const z = s.z + s.vz * age;
-      const speed = Math.hypot(s.vx, s.vz);
-      Q.setFromUnitVectors(UP, V.set(s.vx / speed, 0, s.vz / speed));
-      M.compose(V.set(x, 0.75, z), Q, S.set(s.r * 1.15, s.r * (s.foe ? 1.5 : 2.6), s.r * 1.15));
-      this.shotMesh.setMatrixAt(n, M);
-      this.shotMesh.setColorAt(n, s.color);
-      M.compose(V.set(x, 0.045, z), Q.identity(), S.setScalar(s.foe ? s.r * 1.25 : 0.0001));
-      this.shotMarks.setMatrixAt(n, M);
-      n++;
-    }
-    this.shotMesh.count = n;
-    this.shotMarks.count = n;
-    if (!n) return;
-    this.shotMesh.instanceMatrix.needsUpdate = true;
-    this.shotMesh.instanceColor.needsUpdate = true;
-    this.shotMarks.instanceMatrix.needsUpdate = true;
   }
 
   updateRings(now) {
@@ -1111,23 +1210,6 @@ export class Game {
 
   // ================================================================ small effects
 
-  buildShots() {
-    // Unlit, so that shots glow in any light; each face gets its own shade to keep them solid.
-    const gem = new THREE.OctahedronGeometry(1, 0);
-    const n = gem.attributes.normal;
-    gem.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: n.count * 3 }, (_, i) => {
-      const v = (i / 3) | 0;
-      return 0.75 + 0.35 * n.getY(v) + 0.3 * n.getZ(v) - 0.2 * n.getX(v);
-    }), 3));
-    this.shotMesh = new THREE.InstancedMesh(gem, new THREE.MeshBasicMaterial({ toneMapped: false, vertexColors: true }), MAX_SHOTS);
-    this.shotMarks = new THREE.InstancedMesh(new THREE.RingGeometry(0.72, 1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff2f49', transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }), MAX_SHOTS);
-    this.shotMesh.setColorAt(0, FOE_SHOT);
-    for (const m of [this.shotMesh, this.shotMarks]) {
-      m.count = 0;
-      m.frustumCulled = false;
-      this.root.add(m);
-    }
-  }
   buildReticle() {
     this.reticle = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f1e7d3', transparent: true, opacity: 0.55, depthWrite: false }));
     this.reticle.visible = false;
@@ -1135,36 +1217,6 @@ export class Game {
   }
   puff(x, z, color, n, spread) {
     this.vfx.emit({ at: new THREE.Vector3(x, 0.6, z), n, color, power: 1.5, speed: 2.4, up: 1.8, gravity: -0.4, drag: 2.4, life: 0.7, size: 0.06, spread });
-  }
-  /** The path of a blade: a flat sector sweeping across its arc. */
-  swipe(x, z, yaw, r, arc, color, twice = false) {
-    for (let i = 0; i < (twice ? 2 : 1); i++) {
-      const dir = i ? -1 : 1;
-      const geo = new THREE.RingGeometry(r * 0.45, r, 20, 1, Math.PI / 2 - arc / 2, arc).rotateX(-Math.PI / 2);
-      const mat = glowMaterial(color, 0.95, { transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(x, 0.85 + i * 0.12, z);
-      this.vfx.add(mesh, 0.2, (k) => {
-        const e = 1 - (1 - k) ** 2;
-        mesh.rotation.y = yaw + Math.PI + dir * arc * 0.35 * (1 - e);
-        const count = geo.index.count;
-        const n = Math.max(6, Math.floor((count * (0.35 + 0.65 * e)) / 6) * 6);
-        geo.setDrawRange(dir > 0 ? count - n : 0, n);
-        mat.opacity = 0.55 * (1 - k) ** 1.3;
-      }, i * 0.08);
-    }
-  }
-  streak(x0, z0, x1, z1, color) {
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    if (len < 0.3) return;
-    const mat = glowMaterial(color, 1, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, len).rotateX(-Math.PI / 2), mat);
-    mesh.position.set((x0 + x1) / 2, 0.8, (z0 + z1) / 2);
-    mesh.rotation.y = yawTo(x0, z0, x1, z1);
-    this.vfx.add(mesh, 0.28, (k) => {
-      mesh.scale.x = 1 - k;
-      mat.opacity = 0.8 * (1 - k);
-    });
   }
 
   // ================================================================ HTML over the scene
@@ -1203,17 +1255,32 @@ export class Game {
     if (!m) return;
     const u = m.u;
     m.mana = u.res;
-    const heroes = [...this.units.values()].filter((h) => h.kind === 'hero' && h !== u);
+    const now = net.now();
     const boss = [...this.units.values()].find((x) => x.view.boss && !x.gone) ?? null;
     if (all && boss) this.boss = boss;
-    useFight.setState({
-      me: {
-        id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,
-        charges: m.charges, maxCharges: m.maxCharges, health: m.potions.health, manaPotions: m.potions.mana, focus: has(u.bits, 'focus'), down: u.down, revive: u.revive,
-      },
-      allies: heroes.map((h) => ({ id: h.id, name: h.name, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & FLAG.offline), revive: h.revive })),
-      boss: boss && { name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & FLAG.broken), wounded: !!(boss.bits & FLAG.wounded), statuses: STATUS_ORDER.filter((s) => has(boss.bits, s)) },
+    const songs = [...this.auras.songs.values()].filter((o) => now < o.until).map((o) => {
+      const by = this.units.get(o.by);
+      return { s: o.s, by: by?.name, mine: o.own, near: !!by && Math.hypot(by.x - u.x, by.z - u.z) <= o.r, until: o.until };
     });
+    const next = {
+      me: {
+        id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, levels: m.levels, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,
+        charges: m.charges, maxCharges: m.maxCharges, health: m.potions.health, manaPotions: m.potions.mana, focus: has(u.bits, 'focus'), down: u.down, revive: u.revive,
+        statuses: STATUS_ORDER.filter((id) => u.has(id)).map((id) => ({ id, until: u.st.get(id).until, v: u.st.get(id).v })),
+      },
+      songs,
+      allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
+      boss: boss && { name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), statuses: STATUS_ORDER.filter((s) => has(boss.bits, s)) },
+    };
+    // Only what changed is handed on, so the HUD is not drawn again for nothing.
+    this.shown ??= {};
+    const changed = {};
+    for (const [k, v] of Object.entries(next)) {
+      const key = JSON.stringify(v);
+      if (all || this.shown[k] !== key) changed[k] = v;
+      this.shown[k] = key;
+    }
+    if (Object.keys(changed).length) useFight.setState(changed);
   }
 }
 /** Flashes that share a moment make one sound. */

@@ -56,7 +56,7 @@ On your own computer this works without any setting. Online, set `PUBLIC_ORIGIN`
 | --- | --- |
 | `npm run dev` | API and WebSocket on port 4100, client on port 5180 |
 | `npm test` | Tests of the rules, the fight engine, the API, parties and rewards |
-| `npm run balance` | Simulates players of four skill levels on ten floors and prints how often they win |
+| `npm run balance` | Simulates players of four skill levels on ten floors and prints how often they win. `npm run balance -- 24 40,100 roles` compares parties, `paths` the skill paths; see the top of `server/scripts/balance.mjs` |
 | `npm run build`, then `npm start` | Builds the client and serves the whole game from port 4100 |
 
 With the development server running, http://localhost:5180/gallery.html shows any character or boss on its own, for example `gallery.html?kind=warrior`. It is not part of the production build.

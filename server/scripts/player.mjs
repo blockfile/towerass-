@@ -4,23 +4,28 @@
  *   lapse     chance of not answering a blow at all
  *   nerves    chance per second of pressing too early while a warning is held
  *   greed     chance of finishing an attack instead of stepping out of a warning
+ *   craft     chance of choosing the best skill at a moment instead of any that is worth something
+ *   twist     a bard who lets two songs overlap on purpose
+ * What the best skill is, tactics.mjs decides.
  */
-import { ARENA_RADIUS, DODGE, SKILLS, forward, inShape, moveSpeed, yawTo } from '@ascension/shared';
+import { ARENA_RADIUS, DODGE, forward, inShape, yawTo } from '@ascension/shared';
+import { Tactics, carried } from './tactics.mjs';
 
 export const PLAYERS = {
-  beginner: { reaction: 0.36, spread: 0.07, lapse: 0.2, nerves: 0.12, greed: 0.5 },
-  average: { reaction: 0.285, spread: 0.045, lapse: 0.09, nerves: 0.05, greed: 0.3 },
-  skilled: { reaction: 0.245, spread: 0.032, lapse: 0.045, nerves: 0.02, greed: 0.15 },
-  prodigy: { reaction: 0.2, spread: 0.022, lapse: 0.012, nerves: 0.004, greed: 0.05 },
+  beginner: { reaction: 0.36, spread: 0.07, lapse: 0.2, nerves: 0.12, greed: 0.5, craft: 0.5 },
+  average: { reaction: 0.285, spread: 0.045, lapse: 0.09, nerves: 0.05, greed: 0.3, craft: 0.75 },
+  skilled: { reaction: 0.245, spread: 0.032, lapse: 0.045, nerves: 0.02, greed: 0.15, craft: 0.92, twist: true },
+  prodigy: { reaction: 0.2, spread: 0.022, lapse: 0.012, nerves: 0.004, greed: 0.05, craft: 1, twist: true },
 };
 /** Seconds a screen and mouse add to every reaction. */
 const SCREEN = 0.025;
-const RANGE = { warrior: 1.7, assassin: 1.5, mage: 7, cleric: 1.8 };
+const RANGE = { warrior: 1.7, assassin: 1.5, mage: 7, cleric: 1.8, bard: 6 };
 
 export class Player {
   constructor(fight, characterId, skill, rng) {
     Object.assign(this, { fight, characterId, skill, rng, plans: new Map(), nextAct: 0, dash: null, side: 1 });
     this.h = fight.hero(characterId);
+    this.tactics = new Tactics(fight, this.h, skill);
     this.sent = 0;
   }
   gauss() {
@@ -78,7 +83,7 @@ export class Player {
       return !this.plans.get(s.id).lapse;
     });
     if (seen.length) {
-      const walk = moveSpeed(h.stats) * (now < h.busyUntil ? 0.5 : 1);
+      const walk = h.speed * (now < h.busyUntil ? 0.5 : 1);
       const clear = (dx, dz) => {
         for (let t = 0; t <= 0.6; t += 0.06) {
           const [x, z] = [this.x + dx * walk * t, this.z + dz * walk * t];
@@ -102,7 +107,7 @@ export class Player {
     }
 
     // Move.
-    const speed = moveSpeed(h.stats) * (now < h.busyUntil ? 0.5 : 1);
+    const speed = h.speed * (now < h.busyUntil ? 0.5 : 1);
     let dir = away;
     if (this.dash && now < this.dash.until) {
       this.x += this.dash.x * dt;
@@ -141,26 +146,13 @@ export class Player {
     if (h.hp < h.stats.hp * 0.42 && h.potions.health && now >= h.potionAt) this.send('potion', { id: 'health' });
     else if (h.mana < h.stats.mana * 0.15 && h.potions.mana && now >= h.potionAt) this.send('potion', { id: 'mana' });
     if (h.reviving || now < h.busyUntil || now < this.nextAct || !prey) return;
-    const d = Math.hypot(prey.x - this.x, prey.z - this.z) - prey.radius;
-    const id = [...h.skills].reverse().find((s) => this.worth(SKILLS[s], d, now));
-    if (!id) return;
-    this.send('cast', { skill: id, tx: prey.x, tz: prey.z });
-    const s = SKILLS[id];
-    if (s.kind === 'dash' || s.kind === 'leap') {
-      const [fx, fz] = forward(this.yaw);
-      const go = Math.max(0, Math.min(s.range, d - 0.8));
-      this.dash = { x: (fx * go) / 0.25, z: (fz * go) / 0.25, until: now + 0.25 };
-    }
+    const options = this.tactics.options(this, prey);
     this.nextAct = now + 0.04 + rng.next() * 0.08;
-  }
-
-  worth(s, d, now) {
-    const { h } = this;
-    if (now < (h.ready[s.id] ?? 0) || h.mana < s.mana) return false;
-    if (s.kind === 'self') return h.hp < h.stats.hp * 0.75 || (s.manaPct > 0 && h.mana < h.stats.mana * 0.6);
-    if (s.kind === 'ally') return this.fight.standing().some((o) => o.hp < o.stats.hp * 0.65);
-    if (s.kind === 'allies') return this.fight.standing().some((o) => o.hp < o.stats.hp * 0.8);
-    return d < (s.kind === 'cone' || s.kind === 'nova' ? s.r : s.range);
+    if (!options.length) return;
+    const { skill: s, aim } = rng.chance(skill.craft) ? options[0] : rng.pick(options);
+    this.send('cast', { skill: s.id, tx: aim.x, tz: aim.z });
+    const go = carried(s, Math.hypot(prey.x - this.x, prey.z - this.z) - prey.radius, this.yaw);
+    if (go) this.dash = { ...go, until: now + 0.25 };
   }
 
   answer(b) {

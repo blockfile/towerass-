@@ -1,13 +1,14 @@
 /** Weapons, shields and armor colours. Rarity and region change what the player sees. */
 import { attach, box, cone, cyl, glowMaterial, joint, lightbit, octa, plate, part, taper, torus } from './kit.js';
+import { buildLute } from './lute.js';
 
 export const RARITY_COLOR = { common: '#b9b0c6', uncommon: '#7fce7a', rare: '#62a8ff', epic: '#c084fc', legendary: '#ffb347' };
 export const TRIM = { common: '#8a6a45', uncommon: '#6f9d5c', rare: '#5b8fd0', epic: '#9a6bd8', legendary: '#e9a640' };
 
 /** Metal, shadow and gem colours of each region's equipment. */
 export const METAL = { entrance: '#97a1b3', forest: '#8fa58c', wastes: '#c08a62', abyss: '#5f93a0', frost: '#a9c9de', celestial: '#dcd2c4', kings: '#c9a253', unknown: '#8d7fb5' };
-const DARK = { entrance: '#4b4a5c', forest: '#4a4238', wastes: '#6a342c', abyss: '#1f3a52', frost: '#3f5f86', celestial: '#6f63a6', kings: '#5a2436', unknown: '#231b3a' };
-const GEM = { entrance: '#a58bff', forest: '#7ff0c0', wastes: '#ff9a4a', abyss: '#4ff0e0', frost: '#a0e8ff', celestial: '#fff0b8', kings: '#ffd45a', unknown: '#ff7ab0' };
+export const DARK = { entrance: '#4b4a5c', forest: '#4a4238', wastes: '#6a342c', abyss: '#1f3a52', frost: '#3f5f86', celestial: '#6f63a6', kings: '#5a2436', unknown: '#231b3a' };
+export const GEM = { entrance: '#a58bff', forest: '#7ff0c0', wastes: '#ff9a4a', abyss: '#4ff0e0', frost: '#a0e8ff', celestial: '#fff0b8', kings: '#ffd45a', unknown: '#ff7ab0' };
 const WOOD = { entrance: '#5a4a55', forest: '#6b4d36' };
 const RANK = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
 
@@ -59,6 +60,8 @@ export function buildWeapon(parent, type, gear, solid) {
       ...[0, 1, 2, 3, 4, 5].map((i) => part(taper(0.03, 0.03, 0.2, 0.05, 0.11), trim, { p: [Math.sin((i * Math.PI) / 3) * 0.11, 0.55, Math.cos((i * Math.PI) / 3) * 0.11], r: [0, (i * Math.PI) / 3, 0] })),
     ], solid);
     if (rank >= 1) lightbit(g, torus(0.1, 0.014, 12), glow, [0, 0.67, 0], [Math.PI / 2, 0, 0]);
+  } else if (type === 'lute') {
+    buildLute(g, gear, solid, { metal, trim, gem: GEM[gear.region], rarity: RARITY_COLOR[gear.rarity], rank, bright: isBright(gear), glow });
   } else if (type === 'halberd') {
     attach(g, [
       part(cyl(0.032, 0.036, 2.1, 6), '#4a3a35', { p: [0, 0.25, 0] }),

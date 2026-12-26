@@ -23,7 +23,7 @@ export function getStudio() {
 }
 
 /** Where the face is, as a share of height, and how much of the body to show. */
-const FRAME = { warrior: [0.86, 0.62], assassin: [0.86, 0.6], mage: [0.8, 0.78], cleric: [0.87, 0.62], hollow: [0.87, 0.62], gatekeeper: [0.86, 0.72], antlerPriest: [0.8, 0.95] };
+const FRAME = { warrior: [0.86, 0.62], assassin: [0.86, 0.6], mage: [0.8, 0.78], cleric: [0.87, 0.62], bard: [0.86, 0.72], hollow: [0.87, 0.62], gatekeeper: [0.86, 0.72], antlerPriest: [0.8, 0.95] };
 
 export function portrait(kind, look) {
   const key = `${kind}:${JSON.stringify(look ?? {})}`;

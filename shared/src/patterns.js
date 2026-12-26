@@ -12,6 +12,8 @@
  *   shots   { n, spread, speed, r, waves, every, spin } fired at the moment of impact; shots can be parried or dodged
  *   wave    { speed, width } a ring that expands from the attacker at the moment of impact
  *   summon  number of minions
+ *   inflict a status for whoever it hits: { id, time, value } or, for damage over time, { id, time, power } with
+ *           power x the attacker's attack per second
  * `min`/`max` is the distance to the hero at which the attacker prefers the pattern.
  */
 const PI = Math.PI;
@@ -65,4 +67,17 @@ export const PATTERNS = {
   hop: { name: 'Pounce', hint: '', min: 2, max: 7, steps: [{ shape: circle(1.5), from: 'target', hold: [0.3, 0.6], dmg: 0.45, clip: 'leap', move: 'leap' }] },
   spit: { name: 'Spit', hint: '', min: 3, max: 12, steps: [{ hold: [0.3, 0.7], track: true, dmg: 0.4, clip: 'cast', shots: { n: 1, spread: 0, speed: 8.5, r: 0.32 } }] },
   burst: { name: 'Burst', hint: '', min: 2, max: 12, steps: [{ hold: [0.4, 0.8], track: true, dmg: 0.35, clip: 'cast', shots: { n: 3, spread: 0.6, speed: 7.5, r: 0.3 } }] },
+  gnaw: { name: 'Gnaw', hint: '', min: 0, max: 1.9, steps: [{ shape: cone(1.9, 1.3), track: true, hold: [0.12, 0.4], parry: true, dmg: 0.32, clip: 'attack' }] },
+  pinch: { name: 'Pincers', hint: '', min: 0, max: 2.4, steps: [
+    { shape: cone(2.3, 1.4), track: true, hold: [0.25, 0.5], parry: true, dmg: 0.32, clip: 'attack' },
+    { shape: cone(2.3, 1.4), track: true, hold: [0.05, 0.3], parry: true, dmg: 0.32, clip: 'attack' },
+  ] },
+  snap: { name: 'Snap', hint: '', min: 0, max: 3, steps: [{ shape: cone(2.9, 1.7), track: true, hold: [0.5, 1.15], parry: true, dmg: 0.6, clip: 'heavy' }] },
+  lash: { name: 'Lash', hint: '', min: 1.5, max: 5.2, steps: [{ shape: line(5.4, 0.9), track: true, hold: [0.35, 0.7], parry: true, dmg: 0.42, clip: 'attack' }] },
+  dive: { name: 'Dive', hint: '', min: 3, max: 10, steps: [{ shape: line(8, 1.4), track: true, hold: [0.35, 0.65], dmg: 0.45, clip: 'leap', move: 'dash' }] },
+  ram: { name: 'Ram', hint: '', min: 2.5, max: 9, steps: [{ shape: line(7.5, 1.7), track: true, hold: [0.5, 0.9], dmg: 0.6, clip: 'leap', move: 'dash' }] },
+  spores: { name: 'Spores', hint: '', min: 0, max: 3, steps: [{ shape: circle(2.7), hold: [0.6, 1], dmg: 0.28, clip: 'castBig', inflict: { id: 'poison', time: 4, power: 0.06 } }] },
+  glob: { name: 'Glob', hint: '', min: 2, max: 10, steps: [{ shape: circle(1.7), from: 'target', hold: [0.55, 0.85], dmg: 0.35, clip: 'cast', sky: true, inflict: { id: 'slow', time: 2.5, value: 0.3 } }] },
+  dust: { name: 'Dust', hint: '', min: 2, max: 9, steps: [{ hold: [0.4, 0.75], track: true, dmg: 0.25, clip: 'cast', inflict: { id: 'slow', time: 2, value: 0.25 }, shots: { n: 3, spread: 0.8, speed: 6, r: 0.36 } }] },
+  cinder: { name: 'Cinder', hint: '', min: 2.5, max: 11, steps: [{ hold: [0.35, 0.75], track: true, dmg: 0.3, clip: 'cast', inflict: { id: 'burn', time: 3, power: 0.06 }, shots: { n: 1, spread: 0, speed: 7.5, r: 0.34 } }] },
 };

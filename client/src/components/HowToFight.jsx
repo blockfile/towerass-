@@ -8,7 +8,7 @@ const KEYS = [
   [['W', 'A', 'S', 'D'], 'Move'],
   [['Space'], 'Dodge'],
   [['Mouse'], 'Aim'],
-  [['1', '2', '3', '4'], 'Skills'],
+  [['1', '2', '3', '4', 'Q', 'R'], 'Skills'],
   [['Left click'], 'Attack'],
   [['Z', 'X'], 'Potions'],
   [['Right click'], 'Parry'],
@@ -68,6 +68,12 @@ function Guide({ open, onClose, onStart, floorId, label }) {
           ))}
         </dl>
       )}
+      <ul className="mt-5 grid gap-2">
+        <li><strong>Six skills</strong> can come with you. Choose them on your hero’s page.</li>
+        <li><strong>Ground with soft edges is yours.</strong> Clouds, fires and healing light from your party never hurt you.</li>
+        <li><strong>A song</strong> works while you stand inside the bard’s ring of notes.</li>
+        <li><strong>The small icons</strong> next to your health show what you carry and for how long. Red edges are harmful: a cleric can take them off.</li>
+      </ul>
     </Dialog>
   );
 }

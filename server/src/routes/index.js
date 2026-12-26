@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { CLASS_IDS, DIFFICULTY_IDS, TOP_FLOOR } from '@ascension/shared';
+import { CLASS_IDS, DIFFICULTY_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
 import { apiLimit, authLimit, body, hasCharacter, idParam, objectId, signedIn } from '../middleware/index.js';
 import { Account } from '../models/index.js';
 import { SESSION_COOKIE, addEmail, login, readSession, register, sessionCookie, signIn } from '../services/auth.js';
 import { createCharacter, meView, selectCharacter } from '../services/characters.js';
 import { getFight } from '../services/fights.js';
 import { buy, dispose, enhance, equip, unequip } from '../services/inventory.js';
+import { learn, reset, setSlots, suggest } from '../services/skills.js';
 import { forgetWallet, walletRoutes } from './wallet.js';
 
 const credentials = z.object({
@@ -18,6 +19,7 @@ const newCharacter = z.object({
   classId: z.enum(CLASS_IDS, 'Choose a class.'),
 });
 const itemRef = z.object({ itemId: objectId });
+const skillId = z.enum(Object.keys(SKILLS), 'Unknown skill.');
 
 /** `live` is the real-time side: see net/live.js. */
 export function apiRoutes(live) {
@@ -77,6 +79,10 @@ export function apiRoutes(live) {
   change('/inventory/dispose', z.object({ itemIds: z.array(objectId).min(1, 'Choose at least one item.').max(100), mode: z.enum(['sell', 'salvage']) }), dispose);
   change('/inventory/enhance', itemRef.extend({ from: z.number().int().min(0).max(15) }), enhance);
   change('/shop/buy', z.object({ sku: z.string().max(60), quantity: z.number().int().min(1).max(20).default(1) }), buy);
+  change('/skills/learn', z.object({ skillId, from: z.number().int().min(0).max(99) }), learn);
+  change('/skills/slots', z.object({ slots: z.array(skillId).max(SKILL_SLOTS, `There are ${SKILL_SLOTS} slots.`) }), setSlots);
+  change('/skills/suggest', z.object({ path: z.string().max(40) }), suggest);
+  change('/skills/reset', z.object({}), reset);
 
   r.post('/fights', body(z.object({ floorId: z.number().int().min(1).max(TOP_FLOOR), difficultyId: z.enum(DIFFICULTY_IDS) })), async (req, res) => {
     res.status(201).json({ fight: { id: await live.startSolo(req.characterId, req.input) } });
