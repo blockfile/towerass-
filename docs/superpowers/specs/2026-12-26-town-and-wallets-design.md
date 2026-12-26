@@ -79,3 +79,78 @@ Copy: plain words, sentence case, buttons say what happens. No all-caps labels, 
 - Ready within 3 seconds in development on this PC.
 - Usable at 390 x 844, with a keyboard, and with reduced motion. Text contrast at least 4.5 to 1. Everything the town offers is also reachable from the menu.
 - Server: every message validated, rate limited and tested. A client cannot teleport, walk through walls, speak as someone else, or learn anything about heroes it cannot see.
+
+# Wallets
+
+A wallet proves who you are. It never pays, holds or moves anything in this version, and nothing in the game is an NFT.
+
+## What a player can do
+1. **Connect** a Solana wallet, and a Robinhood or other Ethereum-type wallet, to the account they already have (one of each kind).
+2. **Sign in** with a connected wallet instead of email and password.
+3. **Start a new account** with a wallet. A wallet nobody has used is never turned into an account silently: the player is asked "Start a new account" or "I already have an account".
+4. **Disconnect** a wallet, unless it is the only way into the account. An account that started with a wallet can add an email and password in the Vault.
+
+Where: a wallet button in the header, the Vault (`/vault`, the building in town), and the sign-in page.
+
+| Decision | Reason |
+|---|---|
+| Two kinds: `solana` and `evm` | Robinhood Wallet talks to websites only on Ethereum-type networks (Robinhood Chain is one). Phantom does both. |
+| Signing text, never a transaction | Free, moves nothing, and trains nobody to approve transactions in order to log in. |
+| The server writes the text, keeps it, and compares | Nothing to parse, nothing the client can change. |
+| No network calls to any chain | Nothing needs a balance yet. The Vault links to a public explorer instead. |
+| Normal key wallets only on `evm` | Contract wallets need a chain call to check. They get a clear message. |
+| Robinhood Wallet by QR code only when the owner has set `WALLETCONNECT_PROJECT_ID` | It is a phone app without a browser extension. The QR code goes through WalletConnect, which needs a free project id that only the owner can create. Without it the game explains the way that works today: open the game in Robinhood Wallet's own browser. |
+| Names in plain text only, no Robinhood logo | Trademark. "Not affiliated with Robinhood Markets, Inc." stands in the Vault where the name is used. |
+
+## Shared: `shared/src/wallet.js`
+`WALLET_KINDS = ['solana', 'evm']`; `siwsText(input, address)` (exact Sign-In With Solana text, used on both sides); `shortAddress(address)` (`7xKX…9fPq`, `0x12ab…89EF`); `ROBINHOOD_CHAIN` (id 4663, `0x1237`, ETH, explorer); `explorerUrl(kind, address)`.
+
+## Server
+Files: `server/src/services/wallets.js` (challenges, links), `server/src/lib/solana.js`, `server/src/lib/evm.js` (pure checks, no database), models `WalletChallenge`, `WalletLink`. Dependencies: `@noble/curves@2.5.2`, `@noble/hashes@2.5.1`, exact versions. Solana uses `node:crypto` only.
+
+**Origins.** `config.origins`: `PUBLIC_ORIGIN` (comma separated, required for wallets in production; without it wallet routes answer 503 `wallets_off`), plus the dev origins outside production. Every wallet POST needs an `Origin` header that is in this list, compared exactly. The domain and address in the signed text come from that list entry, never from the `Host` header: a site that copies ours and forwards requests must not be able to get its own name into a valid text.
+
+**Challenge.** One row per request: `_id` nonce (16 random bytes, hex), `purpose` `link | login`, `kind`, `holder` (account id for `link`; SHA-256 of the browser's `ascension_wallet` cookie for `login`), the exact text or input, `expiresAt` 5 minutes (TTL index, and checked in the query). Used up by an atomic `findOneAndDelete` before the signature is looked at, whether it is right or wrong. A new challenge replaces the holder's earlier one of the same purpose and kind.
+The `ascension_wallet` cookie is random, httpOnly, SameSite=Strict, secure in production, 15 minutes. It ties the answer to the browser that asked, so nobody can be signed in to somebody else's account by a link.
+
+**Solana check.** Address is base58 for 32 bytes and not one of the seven small-order keys (Node accepts forged signatures for those). Signed bytes must equal the text byte for byte, or be the version 1 off-chain wrapper of it with exactly this one signer. Signature 64 bytes, ed25519.
+**EVM check.** `personal_sign` over the ERC-4361 text; 65 bytes, v in 0, 1, 27, 28; high-s refused; the recovered EIP-55 address must be the one the challenge was made for. A longer signature answers 422 `contract_wallet`.
+
+**Link.** `WalletLink { accountId, kind, address, name, createdAt }`; unique `(kind, address)` and unique `(accountId, kind)`. `name` is the wallet's own name (at most 40 plain characters), shown only to its owner.
+**Account.** `email` and `passwordHash` become optional, both or neither. The unique email index becomes a partial one (`email` is a string). At start-up the new index is created first, then the old `email_1` is dropped, so uniqueness never lapses; running it twice does nothing. Existing accounts are untouched.
+
+| Route | Does |
+|---|---|
+| `GET /api/wallet/options` | `{ on, walletConnect: projectId or null }` |
+| `POST /api/wallet/challenge { kind, purpose, address?, chainId? }` | `{ nonce, input }` for Solana, `{ nonce, message }` for `evm` (address and chainId required). `link` needs a session, `login` sets the cookie. |
+| `POST /api/wallet/link { kind, nonce, signature, signedMessage?, name? }` | `{ me }`. 409 `wallet_taken` when it belongs to another account, 409 `has_wallet` when this account has one of this kind already. The same wallet again is fine. |
+| `POST /api/wallet/login` (same body) | A known wallet: session cookie and `{ me }`. An unknown one: `{ unknown: true, kind, address }`, and the proof is kept for 10 minutes for this browser only (`WalletChallenge` with purpose `join`). |
+| `POST /api/wallet/join {}` | Uses up that proof: new account, wallet linked, session, `{ me }`. |
+| `POST /api/wallet/unlink { kind }` | `{ me }`. 409 `last_way_in` when nothing else could sign in; safe against two at once. |
+| `POST /api/auth/email { email, password }` | Adds them to an account that has none. |
+
+`me` gains `wallets: [{ kind, address, name }]` and `hasPassword`; `email` may be null. Addresses are never sent to other players. Limits: 40 wallet requests per 10 minutes and address in production. Bodies validated with zod, signature and message lengths capped. Nothing about signatures or nonces is logged.
+Production CSP: only when a project id is set, `connect-src` also allows `wss://relay.walletconnect.org`, `wss://relay.walletconnect.com`, `https://*.walletconnect.org`, `https://*.walletconnect.com`.
+
+## Client: `client/src/wallet/`
+
+| File | Job |
+|---|---|
+| `solana.js` | Wallet Standard discovery (`@wallet-standard/app@1.1.1`), sign in, or connect and sign a message |
+| `evm.js` | EIP-6963 discovery (first announcement wins), `window.ethereum` only as a last resort, `personal_sign` |
+| `walletConnect.js` | `@walletconnect/ethereum-provider@2.26.2` and `qrcode@1.5.4`, both loaded only when somebody picks it; our own QR code; can be cancelled; the attribution its licence asks for |
+| `phone.js` | Phone browser or not, in a wallet's own browser or not, "open in Phantom / Solflare" links |
+| `flow.js` | `prove({ kind, wallet, purpose })`: challenge, signature, answer. One at a time, can be abandoned, one message per known error code |
+| `WalletDialog.jsx` | Choose a wallet: detected ones first with their own icon (only `data:image/` in an `<img>`), then what to do without one |
+| `WalletButton.jsx` | Header: "Connect wallet", or the short address. On a phone a 44 px icon button |
+| `pages/Vault.jsx` | Connected wallets, connect, copy address, explorer link, disconnect with confirmation, add email and password, what a wallet does and does not do |
+| `pages/Enter.jsx` | "Sign in with a wallet" beside the form; the question for an unknown wallet |
+
+Rules for the client: the challenge is fetched before the click that opens the wallet when it can be, so phones do not block the wallet window. Leaving the dialog abandons the request and a late answer is ignored. If the wallet's selected account changes, nothing happens in the game: the session belongs to the account, not to the wallet. After a wallet is connected the page never asks it for anything again.
+
+Words that must be there: "This is free and moves nothing." before signing; "The Ascension will never ask for your recovery phrase." in the dialog and the Vault.
+
+## Tests
+Server: real keys made in the test for both kinds; wrong key, changed text, replay, two answers at once, expiry, another browser, another account, small-order keys, high-s, wrong origin, forwarded host, unlink races, old email index migration with existing accounts.
+Browser: simulated wallets with real keys injected into the page (Wallet Standard and EIP-6963), covering connect, sign in, join, refuse, slow wallet, no wallet, phone size, keyboard only.
+Not possible here: real Phantom, Solflare, MetaMask or Robinhood Wallet, and a real WalletConnect connection. Say so in the README with a short list for the owner to try.
