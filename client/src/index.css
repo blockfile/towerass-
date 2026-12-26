@@ -7,21 +7,22 @@
 }
 
 @theme static {
-  --color-dusk-950: #1b1430;
-  --color-dusk-900: #241b3d;
-  --color-dusk-800: #30254d;
-  --color-dusk-700: #413463;
+  --color-dusk-950: #161226;
+  --color-dusk-900: #221b37;
+  --color-dusk-800: #302741;
+  --color-dusk-700: #45395d;
   --color-dusk-500: #6d5c93;
-  --color-dusk-300: #a99bc7;
-  --color-line: #8171ad;
-  --color-bone: #f1e7d3;
-  --color-bone-dim: #cdbfae;
-  --color-ember: #ff9447;
+  --color-dusk-300: #bdb1d4;
+  --color-line: #8c7da7;
+  --color-bone: #fff1da;
+  --color-bone-dim: #d7cbbc;
+  --color-ember: #ffb653;
   --color-ember-deep: #d9622b;
-  --color-verdigris: #5cc8b0;
+  --color-verdigris: #75dec0;
   --color-mana: #4a96ff;
   --color-blood: #e5566d;
-  --color-gold: #f0c05a;
+  --color-gold: #ffcf73;
+  --color-brass: #99764d;
   --color-rarity-common: #b9b0c6;
   --color-rarity-uncommon: #7fce7a;
   --color-rarity-rare: #62a8ff;
@@ -89,6 +90,56 @@
 }
 
 @layer components {
+  /* Keep the header and dock at four rem so the scene between them owns the remaining height. */
+  .game-header, .game-dock {
+    background: linear-gradient(105deg, #29203b, #191428 48%, #231b33);
+    box-shadow: 0 4px 16px #0b061940;
+  }
+  .game-dock { box-shadow: inset 0 1px #b28a5b66, 0 -5px 18px #10092055; }
+  .game-link {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    height: 4rem;
+    color: #cec4dd;
+    font-weight: 700;
+    font-size: var(--text-sm);
+    text-decoration: none;
+    outline-offset: -4px;
+    transition: color 0.15s, background-color 0.15s;
+  }
+  @media (min-width: 48rem) {
+    .game-link {
+      flex-direction: row;
+      gap: 0.5rem;
+      font-size: 1.125rem;
+      padding-inline: clamp(0.625rem, 1.45vw, 1.75rem);
+    }
+  }
+  .game-link:hover { color: var(--color-bone); background-color: #fff1da0b; }
+  .game-link[aria-current] {
+    color: var(--color-gold);
+    background: linear-gradient(to bottom, #e29d3829, transparent);
+  }
+  .game-link[aria-current]::before {
+    content: '';
+    position: absolute;
+    inset: 0 9% auto;
+    height: 3px;
+    background: var(--color-gold);
+    clip-path: polygon(0 0, 100% 0, 95% 100%, 5% 100%);
+  }
+  .game-header .hero-switch { --edge: var(--color-brass); --face: #362941; }
+  .hero-switch[aria-expanded='true'] { --edge: var(--color-gold); }
+  .game-header .bar {
+    background: #524056;
+    clip-path: none;
+  }
+  .game-header .bar > i { box-shadow: none; }
+
   /*
    * Cut stone. The element paints the edge colour, ::before paints the face just inside it with the same cut, so the
    * border follows the diagonal corners. clip-path hides outlines, so focus thickens and brightens the edge instead.
@@ -170,10 +221,10 @@
   .room {
     position: fixed;
     z-index: -1;
-    top: 67px;
+    top: calc(4rem + 3px);
     left: 0;
     width: 100%;
-    height: calc(100lvh - 67px);
+    height: calc(100lvh - 4rem - 3px);
     pointer-events: none;
   }
   .room > img {
@@ -190,14 +241,18 @@
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(ellipse 72% 84% at 50% 44%, transparent 20%, rgb(27 20 48 / 0.4)),
-      linear-gradient(rgb(27 20 48 / 0.3), transparent 22% 74%, rgb(27 20 48 / 0.4));
+      radial-gradient(ellipse 72% 84% at 50% 44%, transparent 20%, #100c247d),
+      linear-gradient(#130f26aa, #170f2838 30% 65%, #130f2699);
   }
   /* Behind the tree of skills it is almost night: there the lines and small words come first. */
   .room:has(~ * .tree)::after { background: rgb(27 20 48 / 0.66); }
   /* What stands on the picture itself, not on a board, is a little lighter and has a soft shadow. */
   .room ~ * { --color-dusk-300: #c3b7dc; text-shadow: 0 1px 2px rgb(27 20 48 / 0.9), 0 0 12px rgb(27 20 48 / 0.85); }
-  :where(.room ~ *, dialog.sheet, .fight-over) .slab { --edge: var(--color-dusk-500); --color-dusk-300: #a99bc7; text-shadow: none; }
+  :where(.room ~ *, dialog.sheet, .fight-over) .slab { --edge: #675575; --color-dusk-300: #bdb1d4; text-shadow: none; }
+  .slab-panel::before {
+    background: linear-gradient(150deg, #ffda9208, transparent 42%), var(--face);
+    box-shadow: inset 0 1px #fff1da12;
+  }
 
   /* Interactive slabs: buttons, tiles, options, fields. */
   .slab-btn {
@@ -215,18 +270,22 @@
   }
   /* A quiet button. The rows of difficulties and the cards of the classes look after themselves. */
   .slab-btn:where(:not(.fd-way, .class-card)) {
-    --face: var(--color-dusk-700);
-    --edge: var(--color-line);
+    --face: #3b3053;
+    --edge: #827198;
+  }
+  .slab-action::before {
+    background: linear-gradient(#ffefff09, transparent 45%, #160c262b), var(--face);
+    box-shadow: inset 0 1px #ffffff12, inset 0 -2px #180d2a35;
   }
   :where(header) .slab-btn:where(:not(.slab *)) {
-    --face: #2c2148;
-    --edge: #5b4a86;
+    --face: #30263f;
+    --edge: #655476;
   }
   /* Not on a touch screen, where the last button tapped would stay lit. */
   @media (hover: hover) {
     .slab-btn:where(:not(.fd-way, .class-card):hover:not(:disabled)) {
-      --face: #54447c;
-      --edge: var(--color-dusk-300);
+      --face: #51446b;
+      --edge: #c9b2d2;
     }
   }
   .slab-btn:focus-visible,
@@ -243,21 +302,24 @@
   .slab-btn[aria-selected='true'],
   .slab-btn[aria-current='true'] {
     --line: 2.5px;
-    --edge: var(--color-ember);
-    /* Lit from below: the stone is the same as that of the buttons beside it. */
-    --face: radial-gradient(120% 90% at 50% 115%, #8a4f48, var(--color-dusk-700) 70%);
+    --edge: var(--color-gold);
+    --face: radial-gradient(120% 115% at 50% 115%, #72473d, #382b4b 78%);
   }
   .btn-primary {
-    --edge: #ffc08f;
-    --face: var(--color-ember);
-    color: var(--color-dusk-950);
+    --edge: #ffda87;
+    --face: #ffc35d;
+    color: #2c1928;
+  }
+  .btn-primary:not(:disabled)::before {
+    background: linear-gradient(#ffe8a366, transparent 47%, #c360133d), var(--face);
+    box-shadow: inset 0 1px #fff7c6a6, inset 0 -2px #97451166;
   }
   .btn-primary:hover:not(:disabled) {
-    --edge: #ffe0c8;
-    --face: #ffa866;
+    --edge: #fff1bc;
+    --face: #ffd67e;
   }
   .btn-primary:focus-visible {
-    --face: #ffa866;
+    --face: #ffd67e;
   }
   .btn-danger {
     --edge: var(--color-blood);
@@ -379,13 +441,15 @@
   .bar {
     position: relative;
     overflow: hidden;
-    background: #150f27;
+    background: #100b20;
+    box-shadow: inset 0 0 0 1px #bba7df38;
     clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
   }
   .bar > i {
     position: absolute;
     inset: 0;
     transform-origin: left;
+    box-shadow: inset 0 1px #ffffff52, inset 0 -1px #120a244d;
     transition: transform 0.35s var(--ease-stone);
   }
 
@@ -401,12 +465,16 @@
     border: 0;
     background: transparent;
     color: inherit;
-    max-width: min(92vw, 38rem);
+    max-width: 92vw;
     max-height: 90dvh;
   }
   dialog.sheet::backdrop {
-    background: rgb(20 13 38 / 0.78);
+    background: rgb(13 8 27 / 0.8);
+    backdrop-filter: blur(3px);
   }
+  dialog.sheet > .slab-panel { --edge: var(--color-brass); }
+  dialog.sheet h2 { overflow-wrap: anywhere; }
+  .sheet-actions { border-top: 1px solid #d1af7840; background: #150e2340; }
   dialog.sheet[open] {
     animation: settle 0.22s var(--ease-stone);
   }
@@ -476,6 +544,7 @@
 
 /* Here the browser replaces every background, and edges are made of nothing else. So the stone gets real borders. */
 @media (forced-colors: active) {
+  .game-link[aria-current] { text-decoration: underline; }
   .slab {
     clip-path: none;
     border: 1px solid ButtonText;

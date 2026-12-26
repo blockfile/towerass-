@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, difficultyOf, floorOf, forward, givesWay, haste, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, difficultyOf, floorOf, forward, givesWay, haste, spellTiming, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { keyOrder } from './keys.js';
 import { leaveWay, loadWay, walk, wayEvent } from './way.js';
@@ -19,6 +19,7 @@ import { Vfx } from '../three/vfx.js';
 import { net } from '../net/socket.js';
 import { Auras } from './auras.js';
 import { showBlast, showCast, showCombo, showResisted } from './casting.js';
+import { stopCast } from './castClock.js';
 import { chances } from './chances.js';
 import { Shots, lob, showLanding } from './shots.js';
 import { statusColor } from '../components/icons.jsx';
@@ -247,6 +248,10 @@ export class Game {
       u, id: m.id, classId: u.view.classId, attrs: m.stats.attrs, bound: m.bound ?? {}, freeCasts: m.freeCasts ?? {}, stats: m.stats, skills: m.skills, levels: m.levels, ready: { ...m.ready }, waits: {}, charges: m.charges, maxCharges: m.maxCharges, chargeAt: m.chargeAt,
       potions: { ...m.potions }, potionAt: m.potionAt, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, givesWay: Infinity, lockUntil: 0, lastDodge: -9, rollAt: null, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
     };
+    if (m.casting && m.casting.hit > now) {
+      this.me.busyUntil = m.busy;
+      showCast(this, u, this.skill(m.casting.s), m.casting);
+    }
     if (m.keys && this.input) {
       this.input.order = keyOrder(m.keys.slice(1));
     }
@@ -299,7 +304,7 @@ export class Game {
     m.lastDodge = Math.min(m.lastDodge, now);
     m.chargeAt = Math.min(m.chargeAt, now + (DODGE.recharge * (1 - 0.002 * (m.stats.attrs?.agi ?? 0))));
     m.lockUntil = Math.min(m.lockUntil, now + PARRY.recover);
-    m.busyUntil = Math.min(m.busyUntil, now + 0.5);
+    if (!m.u.casting) m.busyUntil = Math.min(m.busyUntil, now + 0.5);
   }
 
   /** Everything in a snapshot except the position, which is played back smoothly in update(). */
@@ -567,7 +572,19 @@ export class Game {
       case 'cast':
         if (mine) {
           if (e.ready) this.me.ready[e.s] = e.ready;
+          const pending = u?.pendingSpells?.get(e.s);
+          if (pending) pending.at = e.at;
         } else if (u) showCast(this, u, skillAt(e.s, e.l), e);
+        break;
+      case 'castCancel':
+        stopCast(u, e);
+        if (mine) {
+          this.me.ready[e.s] = 0;
+          this.me.busyUntil = Math.max(this.me.lockUntil, e.busy);
+          this.me.mana = e.mana;
+          this.me.buffered = null;
+          this.float(u, 'Cast cancelled', 'note');
+        }
         break;
       case 'dodge':
         if (!mine && u) {
@@ -581,6 +598,10 @@ export class Game {
         break;
       case 'evade':
         if (!u) break;
+        if (e.passive) {
+          this.float(u, 'Evaded', 'good');
+          break;
+        }
         if (mine && e.perfect) this.me.charges = Math.min(this.me.maxCharges, this.me.charges + 1);
         if (e.perfect) this.vfx.ring(u.actor.at(0.45), '#8ff0dc', { to: 1.9, life: 0.35, width: 0.09, vertical: true });
         if (mine) this.answered(e, 'Dodged');
@@ -669,6 +690,7 @@ export class Game {
         break;
       case 'down':
         if (!u) break;
+        stopCast(u);
         this.float(u, mine ? 'You are down' : `${u.name} is down`, 'hurt');
         sfx.down();
         break;
@@ -741,7 +763,7 @@ export class Game {
     }
     if (!mine) return;
     this.me.lockUntil += PARRY.free - PARRY.recover;
-    this.me.busyUntil = this.me.lockUntil;
+    if (!this.me.u.casting) this.me.busyUntil = this.me.lockUntil;
     this.freeze = e.perfect ? 0.09 : 0.05;
     this.jolt(e.perfect ? 0.45 : 0.25);
     sfx.parry(e.perfect);
@@ -883,8 +905,10 @@ export class Game {
 
   onDeny(e) {
     const m = this.me;
-    if (e.what === 'dodge') Object.assign(m, { charges: e.charges, chargeAt: e.chargeAt });
-    else if (SKILLS[e.what]) {
+    if (e.what === 'dodge') {
+      Object.assign(m, { charges: e.charges, chargeAt: e.chargeAt });
+    } else if (SKILLS[e.what]) {
+      if (m.u.casting?.s === e.what) stopCast(m.u);
       m.ready[e.what] = e.ready;
       m.busyUntil = e.busy ?? m.busyUntil;
       if (e.why === 'mana') this.float(m.u, 'Not enough mana', 'note');
@@ -1075,7 +1099,8 @@ export class Game {
     const now = net.now();
     const free = m.freeCasts[id]?.until > now ? m.freeCasts[id] : null;
     const original = free ? skillOf(m, free.id, free.level ?? m.levels[id] ?? 1) : this.skill(id);
-    const s = free?.kind === 'repeat' ? original.again ?? original : original;
+    const s = free?.kind === 'answer' ? { ...original, castTime: false, wind: free.wind, dur: free.dur }
+      : free?.kind === 'repeat' ? original.again ?? original : original;
     const skips = free && free.kind !== 'paid';
     const basic = id === m.skills[0];
     // A skill cuts off the rest of a basic blow that has landed.
@@ -1110,12 +1135,13 @@ export class Game {
       m.waits[id] = s.cd * (1 - 0.001 * (m.stats.attrs?.dex ?? 0)) / (1 + m.u.value('tempo'));
       if (s.cd) m.ready[id] = at + m.waits[id];
     }
-    const pace = haste(m.stats, m.u.value('swift'));
-    m.busyUntil = Math.max(now, m.busyUntil) + s.dur / pace;
+    const swift = m.u.value('swift');
+    const { wind, dur } = spellTiming(s, m.stats, swift);
+    m.busyUntil = Math.max(at, m.busyUntil) + dur;
     m.stride = basic ? m.bound.blow?.pace : m.bound.blow?.skills;
-    m.givesWay = basic ? at + givesWay(s, pace) : Infinity;
-    const hit = at + s.wind / pace;
-    showCast(this, m.u, s, { x: m.x, z: m.z, yaw, tx, tz, hit });
+    m.givesWay = basic ? at + givesWay(s, haste(m.stats, swift)) : Infinity;
+    const hit = at + wind;
+    showCast(this, m.u, s, { s: s.id, at, x: m.x, z: m.z, yaw, tx, tz, hit });
     this.travel(s, yaw, tx, tz, hit);
     return true;
   }

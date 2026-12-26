@@ -331,3 +331,32 @@
   @keyframes fight-hold { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
   .fight-over > * { animation: none; }
 }
+
+.spell-cast {
+  position: absolute;
+  z-index: 8;
+  right: calc(100% + 16px);
+  bottom: -5px;
+  width: min(12rem, 36vw);
+  padding: 5px 10px 6px;
+  color: #fff4e1;
+  background: linear-gradient(110deg, #171125f5, #302044eb);
+  border: 1px solid #cfad747a;
+  border-radius: 7px;
+  box-shadow: 0 3px 14px #110a2180;
+  font-size: 16px;
+  line-height: 1.1;
+}
+.spell-cast .origin-left {
+  background: linear-gradient(90deg, #aa87ff, #ecdbff 75%, #ffd077);
+}
+.spell-cast.is-touch {
+  width: min(13rem, 55vw);
+  right: 50%;
+  transform: translateX(50%);
+  bottom: 45%;
+  font-size: 14px;
+}
+@media (max-height: 540px) {
+  .spell-cast.is-touch { bottom: 15%; top: auto; width: 26vw; }
+}

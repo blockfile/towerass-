@@ -42,19 +42,20 @@ export default function Enter() {
     <div className="relative flex min-h-dvh flex-col">
       <div className="fixed inset-0 -z-10" aria-hidden="true">
         <TowerView mode="gate" />
+        <div className="absolute inset-0 bg-linear-to-b from-dusk-950/65 via-transparent to-dusk-950/50 lg:bg-linear-to-r lg:from-dusk-950/80 lg:to-transparent" />
       </div>
       <header className="p-4 lg:p-6">
         <Link to="/" className="inline-flex items-center gap-2.5 text-bone no-underline">
-          <Glyph id="tower" className="size-8 text-ember" />
+          <Glyph id="tower" className="size-8 text-gold" />
           <span className="font-display text-[1.75rem] leading-none">The Ascension</span>
         </Link>
       </header>
-      <main className="flex flex-1 items-end justify-center p-4 pb-8 sm:items-center lg:justify-start lg:pl-[9vw]">
-        <Slab className="w-full max-w-md p-7 sm:p-9">
-          <h1 className="mb-6 text-5xl">{joining ? 'Create an account' : 'Sign in'}</h1>
+      <main className="flex flex-1 items-center justify-center px-4 pb-6 lg:justify-start lg:pb-20 lg:pl-[9vw]">
+        <Slab className="w-full max-w-md p-5 [--edge:var(--color-brass)] sm:p-9">
+          <h1 className="mb-4 border-b border-brass/50 pb-4 text-4xl sm:mb-6 sm:text-5xl">{joining ? 'Create an account' : 'Sign in'}</h1>
           {waiting && <p className="mb-5 border-l-3 border-verdigris pl-4">Sign in to the account you already have. That takes you to the Vault, where you can connect {shortAddress(waiting)}.</p>}
           <form
-            className="grid gap-5"
+            className="grid gap-3 sm:gap-5"
             onSubmit={(e) => {
               e.preventDefault();
               send.mutate();
@@ -68,8 +69,8 @@ export default function Enter() {
           </form>
           {wallets.on && <Button className="mt-3 w-full" aria-haspopup="dialog" onClick={() => setAsking(true)}>{joining ? 'Create account with a wallet' : 'Sign in with a wallet'}</Button>}
           {!wallets.on && wallets.origin && <p className="mt-5 text-sm text-bone-dim">To use a wallet, open the game at <a href={`${wallets.origin}/enter`} className="font-bold wrap-anywhere text-ember underline underline-offset-4">{wallets.origin}</a>.</p>}
-          <p className="mt-6 text-bone-dim">
-            {joining ? 'Already climbing? ' : 'New to the Tower? '}
+          <p className="mt-4 flex flex-wrap justify-center gap-x-1 text-bone-dim sm:mt-6">
+            {joining ? 'Already climbing?' : 'New to the Tower?'}
             <button type="button" className="font-bold text-ember underline underline-offset-4" onClick={swap}>{joining ? 'Sign in' : 'Create an account'}</button>
           </p>
         </Slab>

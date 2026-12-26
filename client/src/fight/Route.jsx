@@ -15,7 +15,7 @@ export default function Route({ game }) {
   const cell = (c, key, stroke) => <line key={key} x1={c.ax} y1={c.az} x2={c.bx} y2={c.bz} stroke={stroke} strokeWidth={2 * c.r} strokeLinecap="round" />;
   return (
     <>
-      <div className="absolute top-16 right-3 w-28 rounded-lg border border-white/20 bg-[#150e23df] p-2 text-center text-sm sm:top-20 sm:right-5 sm:w-40">
+      <div className="hud-route">
         <strong className="text-gold">{title}</strong>
         {walking && <svg viewBox={[m.x - 27, m.z - 34, 54, 54].join(' ')} className="mt-1 w-full" aria-label="Passages, treasure and party">
           {w.map.map((c, k) => cell(c, k, '#70657a'))}
@@ -26,7 +26,7 @@ export default function Route({ game }) {
         {gate?.by && <div>Gather in {Math.max(0, Math.ceil(gate.by - net.now()))}s</div>}
         {w.finds.length > 0 && <div className="capitalize text-xs text-bone-dim">{w.finds.join(' · ')}</div>}
       </div>
-      {walking && <div className="pointer-events-auto absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 mx-auto w-fit max-w-[96vw] text-center">
+      {walking && <div className="hud-directions pointer-events-auto absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 mx-auto w-fit max-w-[96vw] text-center">
         <div className="mb-1 text-sm font-bold [text-shadow:0_2px_4px_black]">{gate?.at ? 'Gate closing' : auto != null ? 'Following the path · move to steer' : 'Move freely or select a route'}</div>
         <div className="flex justify-center gap-2">
           {goals.map((g, k) => {

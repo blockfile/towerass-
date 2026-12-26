@@ -1,34 +1,186 @@
-/*
- * The two paths of a class: levels in the middle, a trunk of active skills on either side of them, and the skills
- * that are always active on twigs that point outwards. Rows are shared, so every row is one hero level.
- * Where there is room the pictures grow with the height of the screen, so that all rows stay in sight above the keys.
- */
+/* Job progression, stat training and skill panels share a fine metal edge. */
+.hero-panel,
+.job-answer {
+  --inset: clamp(.75rem, 2vw, 1.4rem);
+  --trim: color-mix(in oklab, var(--color-gold) 34%, var(--color-dusk-800));
+  min-width: 0;
+  padding: var(--inset);
+  border: 1px solid var(--trim);
+  background: radial-gradient(ellipse 90% 12rem at 0 0, #58467855, transparent), color-mix(in oklab, var(--color-dusk-950) 95%, transparent);
+  box-shadow: inset 0 1px #ffeab714, 0 6px 18px #0c091833;
+}
+.job-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1rem; }
+.job-profile { display: grid; gap: .75rem; }
+.job-profile header { display: flex; align-items: center; gap: .875rem; }
+.job-profile header > strong { margin-left: auto; white-space: nowrap; font-size: var(--text-lg); }
+.job-answer {
+  display: flex;
+  align-items: flex-start;
+  gap: .875rem;
+  border-color: color-mix(in oklab, var(--color-verdigris) 40%, var(--color-dusk-800));
+  background: linear-gradient(110deg, #28525166, transparent), var(--color-dusk-950);
+}
+.job-answer h3 { color: var(--color-verdigris); }
+.job-choice { padding: 1rem; border: 1px solid var(--color-dusk-700); background: linear-gradient(130deg, var(--color-dusk-900), transparent); }
+.job-choice.is-current { border-color: var(--color-verdigris); }
+@media (min-width: 64rem) {
+  .job-layout { grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); column-gap: 1.5rem; }
+  .training { grid-area: 1 / 2 / 3; }
+}
+@media (width < 26rem) {
+  .job-profile header { gap: .625rem; flex-wrap: wrap; }
+  .job-profile .skill-tile { width: 2.875rem; }
+  .job-profile h1 { font-size: 1.875rem; }
+  .job-profile header p { font-size: var(--text-sm); }
+  .job-profile header > strong { font-size: 1rem; }
+  .job-choice { padding: .75rem; }
+  .job-choice .slab-btn { width: 100%; padding-inline: .5rem; }
+  .job-answer { display: block; }
+  .job-answer .skill-tile { float: right; margin: 0 0 .5rem .5rem; }
+}
+
+.training { container: stats / inline-size; }
+.training-points { color: var(--color-ember); border-bottom: 1px solid var(--trim); }
+.path-preview { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .85rem; }
+.path-preview > span { margin-right: .25rem; }
+.path-preview .slab-btn { flex: auto; }
+.path-preview .slab-btn span span { font-size: .8125rem; }
+.training-guide { color: var(--color-bone-dim); font-size: var(--text-sm); }
+.training-guide summary { padding-block: .625rem; }
+.training-guide strong { color: var(--color-bone); }
+.training-rows { border-top: 1px solid var(--color-dusk-700); }
+.training-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .4rem .625rem;
+  padding: .875rem .5rem;
+  border-bottom: 1px solid var(--color-dusk-700);
+  scroll-margin-block: 6rem 12rem;
+}
+.training-row.is-drafted { background: linear-gradient(100deg, #ffb74512, transparent); box-shadow: inset 2px 0 var(--color-gold); }
+.training-label { display: flex; flex-wrap: wrap; gap: 0 .625rem; align-items: baseline; font-weight: bold; }
+.training-label strong { color: var(--color-ember); letter-spacing: .055em; }
+.training-label small { color: var(--color-dusk-300); font-weight: 500; font-size: var(--text-sm); }
+.training-controls { display: grid; grid-template-columns: 2.75rem 4.75rem 2.75rem; align-items: center; text-align: center; }
+.training-controls .slab-btn { padding: 0; min-height: 2.75rem; font-size: 1.35rem; }
+.training-controls button:last-child:enabled { color: var(--color-gold); --edge: var(--trim); }
+.training-controls strong { font-size: 1.25rem; }
+.training-controls strong span { font-size: 1rem; }
+.training-row.is-drafted .training-controls strong { color: var(--color-gold); }
+.training-effects { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem 1.25rem; font-size: var(--text-sm); }
+.training-effects > div { display: flex; align-items: baseline; gap: .35rem; justify-content: space-between; }
+.training-effects dt, .training-result dt { color: var(--color-bone-dim); }
+.training-effects dd { font-weight: bold; white-space: nowrap; }
+.training-result { padding-block: .875rem 0; scroll-margin-bottom: 5rem; }
+@container stats (width >= 38rem) {
+  .training-row { padding-block: .5rem; gap: .125rem 1.5rem; }
+  .training-controls { grid-column: 2; grid-row: 1 / 3; }
+  .training-effects { grid-column: 1; gap: 0 1rem; }
+  .training-effects > div { justify-content: start; flex-wrap: wrap; gap: 0 .5rem; }
+}
+.training-result dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); text-align: center; margin-bottom: .875rem; }
+.training-result dl > div + div { border-left: 1px solid var(--color-dusk-700); }
+.training-result dt { font-size: var(--text-sm); }
+.training-result dd { font-size: 1.25rem; line-height: 1.2; font-weight: bold; }
+.training-result small { display: block; font-size: var(--text-sm); color: var(--color-verdigris); }
+.training-result .slab-btn { flex: auto; }
+/* The action stays in one place as the first draft appears, even during rapid taps. */
+@media (min-width: 48rem) and (min-height: 38rem) {
+  .training-result {
+    position: sticky;
+    z-index: 5;
+    bottom: .5rem;
+    padding: .75rem;
+    background: var(--color-dusk-900);
+    border: 1px solid var(--trim);
+    box-shadow: 0 -6px 24px #09051477;
+  }
+  .training-result dl { margin-bottom: .375rem; min-height: 4rem; }
+}
+@container stats (width >= 38rem) {
+  .training-result { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .75rem; }
+  .training-result dl { margin-bottom: 0; align-items: center; }
+  .training-result .slab-btn { padding-inline: .875rem; }
+}
+@container stats (width < 30rem) {
+  .training-row { padding-inline: .25rem; }
+  .training-label { display: grid; line-height: 1.2; }
+  .training-effects > div { display: block; }
+  .training-effects { column-gap: .75rem; line-height: 1.25; }
+  .path-preview > span { width: 100%; }
+  .path-preview .slab-btn { flex: 1; padding: .25rem; }
+  .path-preview .slab-btn > span { display: grid; gap: 0; }
+  .training-result .slab-btn { padding-inline: .4rem; font-size: var(--text-sm); }
+  .training-result.is-drafted { background: var(--color-dusk-900); padding: .5rem; margin-inline: -.5rem; }
+  .training-result dd { font-size: 1.0625rem; }
+}
+@container stats (width < 19rem) {
+  .training-controls { grid-template-columns: 2.75rem 3.35rem 2.75rem; }
+  .training-label { font-size: var(--text-sm); }
+  .training-controls strong span { display: block; }
+}
+
+.skill-layout { display: grid; gap: clamp(1rem, 2vw, 1.625rem); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 64rem) and (min-height: 35rem) {
+  .skill-layout { grid-template-columns: minmax(21rem, 31%) minmax(0, 1fr); }
+}
+.skill-board { container: board / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; }
+.skill-board-head { display: flex; flex-wrap: wrap; gap: .25rem .5rem; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--trim); padding-bottom: .65rem; }
+.skill-board-head span { color: var(--color-verdigris); font: 700 1rem var(--font-body); margin-inline-start: .25rem; }
+.skill-board-head .slab-btn { padding-inline: .75rem; }
+.skill-inspector {
+  --face: var(--color-dusk-950);
+  position: sticky;
+  top: 5rem;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 11.5rem);
+  align-self: start;
+  padding-block: .5rem 1rem;
+}
+.skill-inspector > .scroll-thin { margin-right: -.625rem; padding-right: .625rem; scrollbar-gutter: stable; }
+.skill-inspector > .scroll-thin:focus-visible { outline-offset: -2px; }
+.skill-board .job-answer { padding: 1rem; }
+@media (width < 40rem) {
+  .skill-board { padding: .625rem; gap: .75rem; }
+}
+
+/* Both paths share rows with their job levels. Size the branches by the available panel width. */
 .tree {
   --row: 4.25rem;
-  --tile: 3.25rem;
-  --twig: 0.25rem;
+  --tile: 3rem;
+  --twig: 0rem;
   --rail: 1.875rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--rail) minmax(0, 1fr);
-  grid-template-rows: auto auto repeat(7, minmax(var(--row), auto));
-  column-gap: 0.375rem;
+  grid-template-rows: auto auto repeat(var(--levels), minmax(var(--row), auto));
+  column-gap: .5rem;
 }
-@media (max-width: 359px) {
-  .tree { --tile: 2.625rem; --twig: 0rem; --rail: 1.5rem; }
+.tree-path header { padding-bottom: .85rem; }
+.path-title { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
+.path-title .slab-btn { padding-inline: .5rem; }
+.is-left .path-title { align-items: flex-end; }
+@container board (width < 21rem) {
+  .tree { --tile: 2.5rem; --rail: 1.5rem; }
+  .tree-path .skill-node { flex-direction: column; align-items: center; justify-content: center; padding-block: .5rem; gap: .375rem; text-align: center; }
+  .tree-path .skill-node.is-passive { padding-inline-start: 0; }
+  .tree-path > ol > li::before, .tree-path > ol > li::after, .tree-twig { display: none; }
+  .tree-path > ol > li { border-top: 1px solid var(--color-dusk-700); }
+  .path-title > div { min-height: 4rem; }
 }
-@media (min-width: 640px) {
-  .tree { --row: 5rem; --tile: 4.25rem; --twig: 1.5rem; --rail: 3.25rem; column-gap: 0.75rem; }
+@container board (width >= 29rem) {
+  .tree { --row: 4.75rem; --tile: 3.75rem; --twig: .5rem; --rail: 3.125rem; column-gap: .75rem; }
 }
-@media (min-width: 1024px) {
+@container board (width >= 35rem) {
   .tree {
-    --row: clamp(4.25rem, (100dvh - 26rem) / 7, 5.75rem);
-    --tile: calc(var(--row) - 0.5rem);
-    --twig: 1.25rem;
-    --rail: 4rem;
+    --row: clamp(4.25rem, (100dvh - 31rem) / var(--levels), 5.75rem);
+    --tile: calc(var(--row) - .875rem);
+    --twig: clamp(.5rem, 2.5cqi, 2rem);
+    --rail: 5rem;
   }
-}
-@media (min-width: 1280px) {
-  .tree { --twig: 2.25rem; --rail: 4.5rem; column-gap: 1.25rem; }
+  .path-title { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .is-left .path-title { flex-direction: row-reverse; align-items: center; }
 }
 .tree-path,
 .tree-path > ol,
@@ -40,7 +192,11 @@
 .tree-path > ol,
 .tree-levels { grid-row: 3 / -1; }
 .tree-path.is-left { text-align: right; }
-.tree-levels > li { display: grid; align-items: center; }
+.tree-levels > li { display: grid; place-items: center; }
+.tree-levels .slab { height: min(2.75rem, var(--rail) * 1.6); width: min(3.25rem, 100%); }
+.tree-levels .is-unlocked .slab { --edge: var(--trim); --face: #3b2c37; color: var(--color-gold); }
+.tree-path > ol > li + li { border-top: 1px solid #9782bc20; }
+.tree-path .skill-node { scroll-margin-block: 6rem 12rem; }
 
 .tree-path > ol > li { position: relative; isolation: isolate; display: grid; align-items: stretch; }
 /* The trunk, above and below this row's tile, and the twig to a skill that is always active. */
@@ -63,7 +219,7 @@
 .tree-path > ol > li:last-child::after { display: none; }
 .tree-path > ol > li.is-reached::before,
 .tree-path > ol > li.is-leading::after,
-.tree-twig.is-reached { background: var(--color-dusk-300); }
+.tree-twig.is-reached { background: var(--color-brass); }
 .tree-twig { top: calc(50% - 1.5px); width: calc(var(--tile) / 2 + var(--twig)); height: 3px; }
 
 .skill-node {
@@ -86,15 +242,17 @@
 .tree-root .skill-level { padding-inline-start: calc((var(--tile) - var(--rail)) / 2 + 0.25rem); }
 .tree-root .skill-mark { justify-self: center; }
 .skill-node:hover .skill-name { color: #fff; }
+.skill-node[aria-pressed='true'] .skill-name { color: var(--color-gold); }
+.skill-node[aria-pressed='true'] .skill-mark { filter: drop-shadow(0 0 .4rem #f2b7624d); }
 .skill-node[aria-pressed='true'] { background: linear-gradient(to right, var(--color-dusk-800), transparent); }
 .is-left .skill-node[aria-pressed='true'] { background: linear-gradient(to left, var(--color-dusk-800), transparent); }
 .tree-root[aria-pressed='true'] { background: radial-gradient(closest-side, var(--color-dusk-800), transparent); }
-@media (min-width: 1024px) {
+@container board (width >= 35rem) {
   .skill-node { gap: 0.875rem; }
   .skill-node.tree-root { display: flex; flex-direction: column; grid-area: 1 / 2; align-self: start; padding-bottom: 0.75rem; }
   .tree-root .skill-mark { order: -1; }
   .tree-root .skill-name,
-  .tree-root .skill-level { padding: 0; font-size: var(--text-sm); white-space: nowrap; }
+  .tree-root .skill-level { padding: 0; font-size: var(--text-sm); text-align: center; }
 }
 
 /* One skill in cut stone, its picture filling the face. --tint is its own colour. */
@@ -128,7 +286,7 @@
 .skill-element.is-shut { opacity: 0.55; }
 .skill-lock { position: absolute; top: 7%; right: 7%; width: clamp(14px, 30cqi, 28px); height: auto; padding: 0.15rem; color: var(--color-dusk-300); background: var(--color-dusk-950); clip-path: polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%); }
 .is-passive > .skill-lock { top: 13%; right: 13%; }
-.skill-node[aria-pressed='true'] .skill-tile { --line: 3px; --edge: var(--color-bone); }
+.skill-node[aria-pressed='true'] .skill-tile { --line: 3px; --edge: var(--color-gold); }
 .skill-node:focus-visible .skill-name { text-decoration: underline; text-underline-offset: 4px; }
 
 /* A skill that has just gone up is struck, and its picture lights up. */
@@ -138,16 +296,39 @@
 
 /* The selected skill, large. It stands before the stage on which the hero shows it. */
 .skill-tile.is-new { animation: settle 0.2s var(--ease-stone); }
-.skill-head { position: relative; z-index: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; column-gap: 1.25rem; margin-top: -2.75rem; pointer-events: none; }
-.skill-head > .skill-tile { width: 7.5rem; --cut: 12%; --lean: 0.346; }
-.skill-head > .skill-tile.is-passive { --cut: 29.3%; --lean: 0; }
-@media (min-width: 1280px) {
-  .skill-head { margin-top: -4.5rem; }
-  .skill-head > .skill-tile { width: 9.5rem; }
+.skill-stage { height: clamp(8rem, 100dvh - 43rem, 17rem); flex: none; }
+.skill-stage canvas { max-width: 100%; }
+.skill-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .85rem;
+  align-items: center;
+  border-bottom: 1px solid var(--trim, var(--color-dusk-700));
+  padding-block: .5rem .875rem;
 }
-@media (max-height: 520px) {
-  .sheet .skill-head { margin-top: 0; }
-  .sheet .skill-head > .skill-tile { width: 5rem; }
+.skill-head > .skill-tile { width: clamp(4.25rem, 6.75vw, 6.75rem); --cut: 12%; --lean: .346; }
+.skill-head > .skill-tile.is-passive { --cut: 29.3%; --lean: 0; }
+.skill-head h2 { overflow-wrap: anywhere; }
+.skill-head p { font-size: var(--text-sm); }
+.skill-detail { grid-template-columns: minmax(0, 1fr); line-height: 1.4; }
+.skill-costs { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: .5rem .25rem; padding: .45rem; background: #7365a01c; text-align: center; }
+.skill-costs dd { color: var(--color-bone); font-weight: bold; font-size: 1rem; }
+.skill-scaling { padding-left: .625rem; border-left: 2px solid var(--color-brass); }
+.skill-scaling strong { color: var(--color-gold); }
+.sheet .skill-stage { height: clamp(8rem, 21dvh, 14rem); margin-top: -.5rem; }
+@media (height < 42rem) {
+  .skill-inspector { max-height: calc(100dvh - 10rem); }
+  .skill-inspector .skill-stage { height: 6rem; }
+}
+@media (height < 32.5rem) {
+  .sheet .skill-stage { display: none; }
+}
+@media (width < 25rem) {
+  .sheet:has(.skill-detail) .scroll-thin { padding: 1rem; }
+  .skill-head { gap: .65rem; }
+  .skill-head h2 { font-size: 1.6rem; }
+  .skill-detail .skill-reactions { gap: .5rem; font-size: var(--text-sm); }
+  .skill-detail .skill-upgrade :is(th, td) { padding-inline-start: .25rem; white-space: normal; }
 }
 
 /* What the next point changes. One that has just been spent stands in the light. */
@@ -163,7 +344,7 @@
 .skill-reactions > dt { color: var(--color-bone-dim); }
 
 /* Stays in sight while the rest scrolls beneath it, in a dialog down to its edge. */
-.skill-raise { position: sticky; bottom: 0; }
+.skill-raise { position: sticky; bottom: 0; background: var(--face, var(--color-dusk-950)); z-index: 1; }
 .skill-raise::before,
 .sheet .skill-raise::after { content: ''; position: absolute; inset-inline: 0; pointer-events: none; }
 .skill-raise::before { bottom: 100%; height: 1rem; background: linear-gradient(to top, var(--face, var(--color-dusk-950)), transparent); }
@@ -203,50 +384,64 @@ dialog.sheet:has(.combo-table) .scroll-thin:focus-visible { outline-offset: -5px
 .skill-pick:hover .skill-tile { --edge: var(--tint); }
 .skill-pick.is-chosen .skill-tile { --edge: var(--color-ember); --line: 2.5px; }
 
-/* The keys of a fight. Below 90rem the words stand above them, so that the keys stay where they are when the words change. */
-.key-bar { --edge: var(--color-dusk-500); --face: var(--color-dusk-800); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.625rem 1.5rem; padding: 0.625rem; }
+/* Keep all six controls visible. Extra learned skills scroll in a separate strip. */
+.skill-dock { position: sticky; bottom: .5rem; z-index: 10; pointer-events: none; filter: drop-shadow(0 -.375rem .875rem #110d1daa); }
+.key-bar {
+  --edge: var(--color-brass);
+  --face: var(--color-dusk-800);
+  --tile: clamp(2.75rem, 7.5cqi, 4rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: .5rem .875rem;
+  padding: .625rem;
+}
 .key-bar.is-asking { --edge: var(--color-ember); }
-.key-bar > * { flex: 1 0 100%; min-width: 0; }
-.key-row { display: flex; align-items: flex-end; gap: 0.5rem; }
-.key-text { order: -2; display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; padding-inline: 0.25rem; }
-.key-text > div { flex: 1 1 13rem; }
-.is-asking .key-text strong { margin-right: 0.15em; font-size: 1rem; }
-.key-rest { order: -1; display: grid; gap: 0.25rem; padding-inline: 0.25rem; }
-.key-rest .skill-pick { width: 2.75rem; }
-.key-link { min-height: 2rem; font-size: var(--text-sm); font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 4px; }
-@media (max-width: 79.99rem) {
-  .key-rest { grid-template-columns: auto 1fr; align-items: center; gap: 0.75rem; }
-  .key-rest > p { max-width: 3.5rem; }
+.key-row { display: flex; align-items: center; gap: .75rem; }
+.key-grid { display: grid; grid-template-columns: repeat(6, minmax(0, var(--tile))); gap: clamp(.25rem, 1cqi, .75rem); flex: auto; }
+.key-text { grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; column-gap: .75rem; }
+.key-text > div { flex: 1 1 10rem; }
+.is-asking .key-text strong { font-size: 1rem; }
+.key-rest { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .75rem; }
+.key-unassigned { display: flex; gap: .5rem; overflow-x: auto; padding: .125rem; }
+.key-rest .skill-pick { flex: none; width: 2.75rem; }
+.key-link { min-height: 2.25rem; font-size: var(--text-sm); font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 4px; }
+.key-slot { position: relative; padding-bottom: .9rem; touch-action: none; user-select: none; outline: none; }
+.key-slot .skill-tile { max-width: 100%; }
+.key-slot .skill-tile.is-empty::after { content: '+'; font-size: clamp(1rem, 3cqi, 1.5rem); color: var(--color-dusk-500); }
+.key-slot .skill-tile.is-guess::after { display: none; }
+@container board (width >= 35rem) {
+  .key-bar { grid-template-columns: auto minmax(0, 1fr); }
+  .key-row { grid-area: 1 / 1; }
+  .key-text { grid-area: 1 / 2; }
+  .key-text strong { display: block; font-size: 1.125rem; }
+  .key-rest { grid-column: 1 / -1; }
 }
-@media (min-width: 640px) {
-  .key-row { gap: 1.5rem; }
-  .key-text { flex: 1 1 16rem; min-height: 2.75rem; }
-  .key-rest { flex: none; }
-}
-@media (min-width: 1024px) {
-  .key-bar { padding: 0.625rem 1.25rem; }
-  .key-text strong { font-size: 1.125rem; }
-  .is-asking .key-text strong { font-size: 1.25rem; }
-}
-@media (min-width: 80rem) {
-  .key-row { flex: none; }
-  .key-text { flex: none; width: 100%; min-height: 0; }
-  .key-text > div { flex: none; max-width: 100%; }
-  .key-rest { order: 0; margin-left: auto; }
-}
-@media (min-width: 90rem) {
-  .key-bar { flex-wrap: nowrap; }
-  .key-text { order: 0; display: block; flex: 1; width: auto; align-self: center; }
-  .key-rest { align-self: center; }
+@container board (width < 35rem) {
+  .key-bar { --tile: 100%; }
+  .key-row { gap: .375rem; }
+  .key-row p { width: auto; }
 }
 @media (pointer: coarse) {
+  .key-slot { padding-bottom: 1.35rem; }
   .key-link { min-height: 2.75rem; }
 }
-
-.key-slot { --tile: 100%; position: relative; padding-bottom: 0.9rem; touch-action: none; user-select: none; outline: none; }
-@media (min-width: 640px) { .key-slot { --tile: 3.5rem; } }
-@media (min-width: 85rem) { .key-slot { --tile: 4rem; } }
-@media (pointer: coarse) { .key-slot { padding-bottom: 1.375rem; } }
+@media (width < 48rem) {
+  .skill-dock { bottom: calc(4.5rem + env(safe-area-inset-bottom)); margin-inline: -.5rem; }
+}
+@media (height < 34rem) {
+  .skill-dock { bottom: .25rem; }
+  .key-bar { padding-block: .375rem; }
+  .key-bar:has(.key-rest) .key-row { grid-row: 1 / 3; }
+  .key-rest { grid-column: 2; }
+  .key-bar { --tile: 2.75rem; }
+  .key-text { max-height: 4.875rem; overflow-y: auto; }
+}
+@media (height < 34rem) and (width < 48rem) {
+  .skill-dock { position: relative; bottom: auto; }
+  .key-bar:has(.key-rest) .key-row { grid-row: auto; }
+  .key-rest { grid-column: 1 / -1; }
+}
 .key-slot .skill-tile { width: var(--tile); }
 .key-slot .skill-tile.is-empty { --edge: var(--color-dusk-700); --face: var(--color-dusk-950); }
 .key-slot:hover .skill-tile { --edge: var(--color-bone); }

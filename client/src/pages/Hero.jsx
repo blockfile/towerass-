@@ -11,7 +11,7 @@ import SkillsTab from '../components/SkillsTab.jsx';
 import { SellDialog } from '../components/market/SellForm.jsx';
 import { Price } from '../components/market/parts.jsx';
 import { ThingIcon, Things, materialWords } from '../components/Things.jsx';
-import { ItemIcon } from '../components/icons.jsx';
+import { Glyph, ItemIcon } from '../components/icons.jsx';
 import { Bar, Button, Dialog, Money, Select, Slab, toast } from '../components/ui.jsx';
 import { aClass, capital, cx, listOf, number, statValue } from '../lib/format.js';
 import { useMedia, useTitle } from '../lib/hooks.js';
@@ -63,10 +63,10 @@ const Gain = ({ verb, things }) => (
 );
 
 function Slot({ slot, item, selected, onPick }) {
-  if (item) return <ItemTile item={item} selected={selected} onClick={() => onPick(item.id)} className="size-16 lg:size-20" label={`${SLOTS[slot].name}: ${fullName(item)}, ${rarityOf(item.rarity).name.toLowerCase()}, level ${item.level}${flawWords(item)}`} />;
+  if (item) return <ItemTile item={item} selected={selected} onClick={() => onPick(item.id)} className="size-(--slot-size)" label={`${SLOTS[slot].name}: ${fullName(item)}, ${rarityOf(item.rarity).name.toLowerCase()}, level ${item.level}${flawWords(item)}`} />;
   return (
-    <div role="img" aria-label={`${SLOTS[slot].name}: empty`} title={SLOTS[slot].name} className="slab grid size-16 place-items-center [--cut:14%] [--lean:0.306] lg:size-20 [--face:var(--color-dusk-950)]">
-      <ItemIcon slot={slot} className="size-1/2 text-dusk-700" />
+    <div role="img" aria-label={`${SLOTS[slot].name}: empty`} title={SLOTS[slot].name} className="slab grid size-(--slot-size) place-items-center [--cut:14%] [--lean:0.306] [--face:var(--color-dusk-950)]">
+      <ItemIcon slot={slot} className="size-1/2 text-dusk-500" />
     </div>
   );
 }
@@ -111,22 +111,22 @@ function Sheet({ c, look, worn, picked, onPick }) {
   }, [worn]);
   const slots = (list) => <div className="z-10 grid content-between gap-2">{list.map((s) => <Slot key={s} slot={s} item={worn[s]} selected={worn[s]?.id === picked} onPick={onPick} />)}</div>;
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
-      <div className="relative flex h-[19rem] justify-between bg-[radial-gradient(60%_55%_at_50%_52%,#54407a_0%,transparent_100%)] lg:h-[22rem]">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3.5">
+      <div className="relative mx-auto flex w-full max-w-md justify-between bg-[radial-gradient(55%_60%_at_50%_52%,#665389_0%,transparent_100%)] [--slot-size:clamp(3.25rem,16vw,4.25rem)] lg:[--slot-size:clamp(4rem,8.75dvh,5rem)]">
         {slots(LEFT)}
-        <div className="absolute inset-x-14 inset-y-0 lg:inset-x-18" role="img" aria-label={`${c.name} in current equipment`}>
+        <div className="absolute inset-x-[calc(var(--slot-size)-0.5rem)] inset-y-0" role="img" aria-label={`${c.name} in current equipment`}>
           <HeroView classId={c.classId} look={look} />
         </div>
         {slots(RIGHT)}
       </div>
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex items-center justify-between gap-3 border-b border-brass/50 pb-3">
         <div className="min-w-0">
-          <h1 className={cx('truncate pb-1', c.name.length > 11 ? 'text-3xl sm:text-4xl' : 'text-5xl')}>{c.name}</h1>
-          <p className="text-bone-dim">{SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name} · Base {c.level} · Job {c.jobLevel}</p>
+          <h1 className={cx('pb-1 leading-none wrap-anywhere', c.name.length > 11 ? 'text-[1.625rem] lg:text-3xl' : 'text-4xl lg:text-[2.65rem]')}>{c.name}</h1>
+          <p className="text-sm text-bone-dim">{SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name} · Base {c.level} · Job {c.jobLevel}</p>
         </div>
-        <p className="text-right">
-          <span className="block font-display text-5xl leading-none text-ember">{number(c.power)}</span>
-          <span className="text-bone-dim">Power</span>
+        <p className="shrink-0 text-right">
+          <span className="block font-display text-4xl leading-none text-gold lg:text-[2.65rem]">{number(c.power)}</span>
+          <span className="flex items-center justify-end gap-1 text-sm text-bone-dim"><Glyph id="power" className="size-4 text-gold" />Power</span>
         </p>
       </div>
       <div>
@@ -134,9 +134,9 @@ function Sheet({ c, look, worn, picked, onPick }) {
         <p className="mt-1.5 text-sm text-bone-dim">{c.expToNext ? `${number(c.exp)} of ${number(c.expToNext)} EXP to level ${c.level + 1}` : 'Highest level reached'}</p>
       </div>
       <JobBar c={c} />
-      <dl className="grid grid-cols-2 gap-x-8 gap-y-1">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 lg:gap-x-7">
         {STAT_ORDER.filter((s) => STAT_IDS.includes(s)).map((s) => (
-          <div key={s} className="flex justify-between gap-3" title={fromGear[s] ? `${statValue(s, fromGear[s])} from equipment` : undefined}>
+          <div key={s} className="flex flex-wrap justify-between gap-x-1.5 border-b border-dusk-500/35 py-0.5" title={fromGear[s] ? `${statValue(s, fromGear[s])} from equipment` : undefined}>
             <dt className="text-bone-dim">{STATS[s].name}</dt>
             <dd className="font-bold">{statValue(s, c.stats[s])}</dd>
           </div>
@@ -149,12 +149,12 @@ function Sheet({ c, look, worn, picked, onPick }) {
 function Supplies({ c }) {
   const things = Object.fromEntries([...POTION_IDS.map((id) => [id, c.potions[id] ?? 0]), ...MATERIAL_IDS.map((id) => [id, c.materials[id] ?? 0])]);
   return (
-    <section aria-labelledby="supplies-title" className="border-t border-dusk-700 pt-5">
-      <div className="mb-3 flex items-center justify-between gap-4">
-        <h2 id="supplies-title" className="text-2xl">Supplies</h2>
+    <section aria-labelledby="supplies-title" className="mt-7 border-t border-brass/50 pt-5">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 id="supplies-title" className="text-3xl">Supplies</h2>
         {Object.values(things).some(Boolean) && <Button size="sm" to="/market?tab=sell">Sell on the market</Button>}
       </div>
-      <Things things={things} className="grid grid-cols-5 gap-x-2" />
+      <Things things={things} className="grid grid-cols-3 gap-3 @sm:grid-cols-5" />
     </section>
   );
 }
@@ -282,9 +282,15 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
 
   if (!items.length) {
     return (
-      <div className="py-16 text-center">
+      <div className="flex flex-col items-center bg-[radial-gradient(ellipse,#191124a6,transparent)] py-6 text-center sm:py-10">
+        <svg aria-hidden="true" className="mb-4 size-16 text-gold" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" viewBox="0 0 56 56">
+          <path d="M18 13V9l4-4h12l4 4v4M9 27v17l5 5h28l5-5V27" />
+          <path d="M6 17l5-5h34l5 5v9l-5 4H11l-5-4Z" fill="#4d3944" />
+          <path d="M23 28l5-5 5 5v6l-5 5-5-5Z" fill="#221b37" />
+          <path d="M15 16h26M15 44h26" opacity=".4" />
+        </svg>
         <p className="font-display text-3xl">Your bag is empty</p>
-        <p className="mt-2 mb-6 text-bone-dim">Bosses drop gear, and other heroes sell theirs on the market.</p>
+        <p className="mt-2 mb-5 max-w-xs text-bone-dim">Bosses drop gear, and other heroes sell theirs on the market.</p>
         <div className="flex flex-wrap justify-center gap-3">
           <Button variant="primary" to="/town">Back to town</Button>
           <Button to="/market">Look at the market</Button>
@@ -320,12 +326,12 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
         <p className="py-12 text-center text-bone-dim">Nothing in your bag matches. <button type="button" className="font-bold text-ember underline underline-offset-4" onClick={() => { setSlot(''); setRarity(''); }}>Show everything</button></p>
       )}
       {marked && (
-        <Slab className="sticky bottom-20 z-10 mt-6 flex flex-wrap items-center gap-2.5 p-4 *:grow @xl:*:grow-0 [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-800)] md:bottom-4">
-          <div className="flex w-full flex-wrap gap-2.5 *:grow @xl:*:grow-0">
+        <Slab className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 mt-6 flex flex-wrap items-center gap-2 p-3 *:grow @xl:*:grow-0 [--edge:var(--color-brass)] [--face:var(--color-dusk-800)] md:bottom-4 [@media(max-height:28rem)]:static">
+          <div className="flex w-full flex-wrap gap-2 *:grow @xl:*:grow-0">
             {atOnce.map(([name, those], n) => <Button key={name} size="sm" variant={n ? 'quiet' : 'primary'} disabled={!those.length} onClick={() => setMarked((m) => new Set([...m, ...those.map((i) => i.id)]))}>{name}</Button>)}
           </div>
           {last && <button type="button" className="-my-2 min-h-10 w-full truncate text-left font-bold text-ember underline underline-offset-4" onClick={() => onPick(last.id)}>Look at {fullName(last)}</button>}
-          <p className="mr-auto" role="status">{chosen.length ? `${chosen.length} chosen` : 'Nothing chosen yet'}</p>
+          <p className="mr-auto text-sm" role="status">{chosen.length ? `${chosen.length} chosen` : 'None chosen'}</p>
           <Button size="sm" disabled={!chosen.length} onClick={() => dispose('sell')}>Sell {chosen.length > 0 && <Money amount={chosen.reduce((s, i) => s + sellValue(i), 0)} />}</Button>
           <Button size="sm" disabled={!chosen.length} onClick={() => dispose('salvage')}>Salvage</Button>
         </Slab>
@@ -337,19 +343,19 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
 function Tabs({ value, onChange, tabs }) {
   const refs = useRef({});
   const step = (e) => {
-    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!d) return;
-    e.preventDefault();
     const at = tabs.findIndex(([id]) => id === value);
-    const [id] = tabs[(at + d + tabs.length) % tabs.length];
+    const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    const [id] = tabs[(next + tabs.length) % tabs.length];
     onChange(id);
     refs.current[id].focus();
   };
   return (
-    <div role="tablist" aria-label="Hero" className="mb-6 flex justify-between gap-2 border-b sm:justify-start sm:gap-8 border-dusk-700" onKeyDown={step}>
+    <div role="tablist" aria-label="Hero" className="mb-4 flex justify-between border-b border-brass/60 sm:mb-6 sm:justify-start sm:gap-2" onKeyDown={step}>
       {tabs.map(([id, name, note]) => (
-        <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={`tab-${id}`} aria-controls="tab-panel" aria-selected={id === value} tabIndex={id === value ? 0 : -1} onClick={() => onChange(id)} className={cx('-mb-px flex flex-col items-start gap-1 border-b-3 pb-3 sm:flex-row sm:items-baseline sm:gap-3', id === value ? 'border-ember' : 'border-transparent text-dusk-300 hover:text-bone')}>
-          <span className="font-display text-2xl leading-none sm:text-3xl">{name}</span>
+        <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={`tab-${id}`} aria-controls="tab-panel" aria-selected={id === value} tabIndex={id === value ? 0 : -1} onClick={() => onChange(id)} className={cx('-mb-px flex min-h-12 grow flex-col items-center justify-center gap-0.5 border-b-3 py-2 sm:grow-0 sm:flex-row sm:gap-3 sm:px-5 sm:py-3', id === value ? 'border-gold bg-linear-to-t from-gold/15 text-gold' : 'border-transparent text-dusk-300 hover:text-bone')}>
+          <span className="font-display text-[clamp(1.25rem,6.4vw,1.625rem)] leading-none sm:text-3xl">{name}</span>
           {note}
         </button>
       ))}
@@ -401,16 +407,16 @@ export default function Hero() {
 
   const equipment = () => (
     // On a phone the bag comes right after the hero. Beside it, everything about the hero stands in one column.
-    <div className="grid gap-x-10 gap-y-9 max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[24rem_1fr] lg:grid-rows-[auto_1fr] lg:gap-y-5 xl:grid-cols-[25rem_1fr_21rem] xl:gap-x-8">
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-[19rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] lg:grid-cols-[24rem_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)_21rem] xl:gap-x-8">
       <Sheet c={c} look={look} worn={worn} picked={item?.id} onPick={setPicked} />
-      <section aria-labelledby="bag-title" className="@container min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <h2 id="bag-title" ref={bagTitle} className="mb-5 scroll-mt-24 text-3xl lg:scroll-mt-48">Bag <BagCount c={c} className="ml-1 font-body text-sm" /></h2>
-        <Bag items={bag} gains={gains} picked={item?.id} beside={roomy} makeRoom={makeRoom} onPick={setPicked} onDispose={onDispose} />
-      </section>
-      <div className="grid content-start gap-5 lg:col-start-1 lg:row-start-2">
+      <div className="@container min-w-0 md:col-start-2 md:row-span-2 md:row-start-1">
+        <section aria-labelledby="bag-title">
+          <h2 id="bag-title" ref={bagTitle} className="mb-4 flex scroll-mt-24 items-center justify-between border-b border-brass/50 pb-3 text-3xl lg:scroll-mt-48">Bag <BagCount c={c} className="font-body text-base" /></h2>
+          <Bag items={bag} gains={gains} picked={item?.id} beside={roomy} makeRoom={makeRoom} onPick={setPicked} onDispose={onDispose} />
+        </section>
         <Supplies c={c} />
-        <Record skill={c.skill} />
       </div>
+      <Record skill={c.skill} />
       {roomy ? c.items.length > 0 && (
         <aside aria-label="Selected item" className="col-start-3 row-span-2 row-start-1 min-w-0">
           {/* As tall as it can be where it stands before the page is scrolled. */}
@@ -429,7 +435,7 @@ export default function Hero() {
     </div>
   );
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 py-5 lg:px-6">
+    <div className="mx-auto w-full max-w-[1500px] px-4 pt-2 pb-5 lg:px-6">
       <Tabs
         value={tab}
         onChange={(id) => setParams(id !== 'equipment' ? { tab: id } : {}, { replace: true })}

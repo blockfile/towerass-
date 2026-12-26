@@ -89,15 +89,19 @@ export default function SkillTree({ c, selected, raised, onPick, grab, head }) {
   const main = cls.paths.find((p) => p.id === SUPERIOR[c.job]?.path) ?? mainPath(c.classId, c.skills);
   const node = (id) => ({ c, id, onPick, grab, selected: selected === id, raised: raised?.id === id ? raised.n : 0 });
   return (
-    <div className="tree">
+    <div className="tree" style={{ '--levels': PATH_LEVELS.length }}>
       <Root {...node(cls.basic)} />
       {cls.paths.map((p, side) => (
         <section key={p.id} aria-label={`${p.name}: ${p.role}`} className={cx('tree-path', side === 0 ? 'is-left col-start-1' : 'col-start-3')}>
-          <header className="relative pb-4">
-            <h2 className="text-3xl lg:text-4xl">{p.name}</h2>
-            <p className="mt-1 font-bold text-ember">{p.role}{p === main && <span className="font-medium text-bone-dim">, your role</span>}</p>
-            <p className="mt-1 text-sm text-bone-dim lg:text-base">{p.desc}</p>
-            <div className={cx('mt-3 lg:absolute lg:top-0 lg:mt-0', side === 0 ? 'lg:left-0' : 'lg:right-0')}>{head(p)}</div>
+          <header>
+            <div className="path-title">
+              <div>
+                <h2 className="text-3xl lg:text-4xl">{p.name}</h2>
+                <p className="text-sm font-bold text-ember">{p.role}{p === main && <span className="text-verdigris"> · Your role</span>}</p>
+              </div>
+              {head(p)}
+            </div>
+            <p className="mt-1 text-sm leading-tight text-bone-dim lg:text-base">{p.desc}</p>
           </header>
           <ol>
             {p.skills.map((id, i) => {
@@ -115,8 +119,8 @@ export default function SkillTree({ c, selected, raised, onPick, grab, head }) {
       ))}
       <ol className="tree-levels col-start-2" aria-label="Job level each row opens at">
         {PATH_LEVELS.map((n, i) => (
-          <li key={n}>
-            <span className={cx('slab grid h-13 w-full place-content-center text-center font-display text-xl leading-none [--cut:7px] lg:text-3xl', (c.jobLevel ?? c.level) >= n ? 'text-bone [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-700)]' : 'text-dusk-300 [--face:var(--color-dusk-950)]')}>
+          <li key={n} className={n <= (c.jobLevel ?? c.level) ? 'is-unlocked' : undefined}>
+            <span className={cx('slab grid w-full place-content-center text-center font-display text-xl leading-none [--cut:7px] lg:text-2xl', (c.jobLevel ?? c.level) >= n ? 'text-bone [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-700)]' : 'text-dusk-300 [--face:var(--color-dusk-950)]')}>
               {i === 0 && <span className="block font-body text-[0.75rem] leading-none font-medium text-bone-dim lg:text-sm lg:leading-none">Job</span>}
               {n}
             </span>

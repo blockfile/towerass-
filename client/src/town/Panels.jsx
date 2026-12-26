@@ -28,8 +28,8 @@ export const soldWords = (n) => (n === 1 ? 'One thing of yours was sold' : `${n}
 
 export function Places({ low, sales, byKeys, onPick, onClose }) {
   return (
-    <Panel title="Where to?" className={low ? undefined : 'town-places'} byKeys={byKeys} onClose={onClose} closeLabel="Close the map">
-      <ul className={cx('px-1.5 pt-1 pb-2', low ? 'grid grid-cols-2' : 'scroll-thin min-h-0 overflow-y-auto')}>
+    <Panel title="Where to?" className={cx('town-places', low && 'is-low')} byKeys={byKeys} onClose={onClose} closeLabel="Close the map">
+      <ul className={cx('scroll-thin min-h-0 overflow-y-auto px-1.5 pt-1 pb-2', low && 'grid grid-cols-2')}>
         {PLACES.map((p) => (
           <li key={p.id}>
             <button type="button" className="town-row" onClick={() => onPick(p.id)}>
@@ -55,24 +55,27 @@ const KEYS = [
   [['M'], 'Map'],
   [['1', '5'], 'Gestures'],
 ];
-const THUMBS = ['Stick or tap: walk', 'Drag: look around', 'Pinch: nearer or further away', 'Tap a hero: see who they are'];
+const THUMBS = [
+  [['Stick or tap'], 'Walk'],
+  [['Drag'], 'Look around'],
+  [['Pinch'], 'Zoom in or out'],
+  [['Tap a hero'], 'See who they are'],
+];
 
 export function Controls({ touch, byKeys, onClose }) {
   return (
     <Panel title="Getting around" byKeys={byKeys} onClose={onClose} closeLabel="Close the controls">
-      <p className="max-w-76 px-4 pt-1 text-sm leading-snug">The Tower is straight ahead: walk in through its gate. The forge, the market and everything else are on the map.</p>
-      {touch ? (
-        <ul className="px-4 pt-2 pb-4 text-sm">{THUMBS.map((t) => <li key={t}>{t}</li>)}</ul>
-      ) : (
-        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 px-4 pt-2 pb-4 text-sm">
-          {KEYS.map(([keys, what]) => (
+      <div className="town-controls scroll-thin min-h-0 overflow-y-auto px-4 pb-4 text-sm">
+        <p className="py-2 leading-snug text-bone-dim">Enter the gate to climb. Use the map to visit town.</p>
+        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
+          {(touch ? THUMBS : KEYS).map(([keys, what]) => (
             <div key={what} className="contents">
               <dt className="flex gap-1">{keys.map((k, i) => <span key={k} className="contents">{k === '5' && i > 0 && <span>to</span>}<Key>{k}</Key></span>)}</dt>
               <dd>{what}</dd>
             </div>
           ))}
         </dl>
-      )}
+      </div>
     </Panel>
   );
 }

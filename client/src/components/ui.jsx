@@ -11,8 +11,8 @@ const SIZE = { sm: 'min-h-10 px-4 text-sm', md: 'min-h-12 px-6', lg: 'min-h-14 p
 
 /** variant: primary | quiet | danger. `busy` keeps the label and blocks repeat clicks. `to` renders a link. */
 export function Button({ variant = 'quiet', size = 'md', busy = false, disabled, to, className, children, type = 'button', ...rest }) {
-  const cls = cx('slab slab-btn inline-flex items-center justify-center text-center leading-tight no-underline select-none', VARIANT[variant], SIZE[size], className);
-  const inner = <span className={cx('inline-flex items-center justify-center gap-2', busy && 'animate-[busy-pulse_1s_infinite]')}>{children}</span>;
+  const cls = cx('slab slab-btn slab-action inline-flex items-center justify-center text-center leading-tight no-underline select-none', VARIANT[variant], SIZE[size], className);
+  const inner = <span className={cx('inline-flex min-w-0 items-center justify-center gap-2', busy && 'animate-[busy-pulse_1s_infinite]')}>{children}</span>;
   if (to && !disabled) return <Link to={to} className={cls} {...rest}>{inner}</Link>;
   return (
     <button type={type} className={cls} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
@@ -23,7 +23,7 @@ export function Button({ variant = 'quiet', size = 'md', busy = false, disabled,
 
 /** Chamfered panel. `glass` is see-through, for use over 3D scenes. */
 export function Slab({ as: Tag = 'div', glass = false, className, children, ...rest }) {
-  return <Tag className={cx('slab', glass && 'slab-glass', className)} {...rest}>{children}</Tag>;
+  return <Tag className={cx('slab', glass ? 'slab-glass' : 'slab-panel', className)} {...rest}>{children}</Tag>;
 }
 
 const TONE = { hp: ['#c93f57', '#f0788b'], mana: ['#1f63d8', '#62acff'], rise: ['#2f9c89', '#6fdcc4'], exp: ['#c98a2c', '#f0c05a'], life: ['#2b8f7e', '#7fe0c8'], harm: ['#d02f4c', '#ff8d9b'] };
@@ -46,11 +46,14 @@ export function Bar({ value, max, shield = 0, tone = 'hp', label, showValue = fa
   );
 }
 
-export function Money({ amount, short = false, className }) {
+const compactGold = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+
+export function Money({ amount, short = false, compact = false, className }) {
   return (
     <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap', short ? 'text-blood' : 'text-gold', className)}>
       <GoldIcon className="size-[1.1em] shrink-0" />
-      <span className="self-baseline font-bold">{number(amount)}</span>
+      {compact && <span aria-hidden="true" title={number(amount)} className="font-bold lg:hidden">{compactGold.format(amount)}</span>}
+      <span className={cx('self-baseline font-bold', compact && 'max-lg:sr-only')}>{number(amount)}</span>
       <span className="sr-only">Gold{short ? ', not enough' : ''}</span>
     </span>
   );
@@ -75,11 +78,11 @@ export function Dialog({ open, onClose, title, children, actions, className }) {
     <dialog ref={ref} className="sheet" aria-label={title} onClose={() => open && onClose?.()} onClick={(e) => e.target === ref.current && e.detail < 2 && ref.current.close()}>
       {open && (
         <Slab className={cx('flex max-h-[90dvh] max-w-full flex-col sm:max-w-[34rem]', className)}>
-          <div ref={body} tabIndex={-1} className="scroll-thin min-h-0 overflow-y-auto p-6 outline-none sm:p-8">
+          <div ref={body} tabIndex={-1} className="scroll-thin min-h-0 overflow-y-auto overscroll-contain p-4 outline-none min-[24rem]:p-6 sm:p-8">
             {title && <h2 className="mb-4 text-3xl">{title}</h2>}
             {children}
           </div>
-          {actions && <div className="relative flex shrink-0 flex-wrap justify-end gap-3 px-6 pb-6 before:absolute before:inset-x-px before:bottom-full before:h-6 before:bg-linear-to-t before:from-(--face) before:to-transparent sm:px-8 sm:pb-8">{actions}</div>}
+          {actions && <div className="sheet-actions mx-px flex shrink-0 flex-wrap justify-end gap-2 p-4 sm:gap-3 sm:px-8 sm:py-5">{actions}</div>}
         </Slab>
       )}
     </dialog>

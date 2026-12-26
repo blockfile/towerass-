@@ -50,8 +50,8 @@ export function People({ people, back, byKeys, onPick, onClose }) {
           </ul>
         </>
       ) : (
-        <div className="grid gap-4 px-4 pt-3 pb-4">
-          <p className="text-bone-dim">Nobody else is in the square right now. Open parties are listed in Climbers’ Hall, wherever their heroes are.</p>
+        <div className="scroll-thin grid min-h-0 gap-3 overflow-y-auto px-4 pt-2 pb-3">
+          <p className="leading-snug text-bone-dim">You’re alone in the square. Visit Climbers’ Hall to find an open party.</p>
           <Button size="sm" to="/party">See open parties</Button>
         </div>
       )}

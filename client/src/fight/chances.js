@@ -1,5 +1,5 @@
 /** Which of the player's skills would make a stronger combo if they were used this very moment. */
-import { clampToArena, forward, inShape, isStrong, meet, reacts, yawTo } from '@ascension/shared';
+import { clampToArena, forward, inShape, isStrong, meet, reacts, spellTiming, yawTo } from '@ascension/shared';
 
 /** From the press to the server and into its next step, in seconds. */
 const LAG = 0.08;
@@ -60,9 +60,10 @@ export function chances(skills, me, aim, foes, now) {
   const on = {};
   for (const s of skills) {
     if (!reacts(s)) continue;
+    const wind = me.stats ? spellTiming(s, me.stats, me.u?.value('swift')).wind : s.wind;
     let best = null;
     for (const f of reached(s, me, aim, foes)) {
-      const lands = now + LAG + s.wind + (s.delay ?? 0) + (s.speed ? Math.hypot(f.x - me.x, f.z - me.z) / s.speed : 0);
+      const lands = now + LAG + wind + (s.delay ?? 0) + (s.speed ? Math.hypot(f.x - me.x, f.z - me.z) / s.speed : 0);
       const combo = meet(s, { has: (id) => f.lasts(id) > lands })?.combo;
       if (!combo || !isStrong(combo)) continue;
       (on[f.id] ??= new Set()).add(combo.on);

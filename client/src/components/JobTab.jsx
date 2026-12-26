@@ -1,21 +1,34 @@
 import { useState } from 'react';
 import {
-  ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CLASSES, CLASS_ANSWER, FIRST_JOB, JOB_BASE, JOB_MAX,
-  PATH_STATS, SKILLS, SUPERIOR, WAYS, canPromote, heroStats, jobBonus, jobChangeCost, jobsOf, powerOf, resetCost,
-  skillWords, spendStats, statCost, statPointsLeft, stepPrice,
+  ANSWER, ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CHAIN_TIME, CLASSES, CLASS_ANSWER, DODGE,
+  FIRST_JOB, HELP_SHARE, JOB_BASE, JOB_MAX, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, WAYS, attackRate, canPromote, castReduction,
+  evasion, heroStats, jobBonus, jobChangeCost, jobsOf, moveSpeed, perfectBonus, powerOf, resetCost, skillWords,
+  spendStats, statCost, statPointsLeft, stepPrice,
 } from '@ascension/shared';
 import { cx, number } from '../lib/format.js';
 import { useChange } from '../lib/me.js';
+import { Glyph } from './icons.jsx';
 import { SkillTile } from './SkillTree.jsx';
 import { Bar, Button, Dialog, Money, toast } from './ui.jsx';
 
-const traits = {
-  str: ['Strength', 'HP and Break damage'],
-  agi: ['Agility', 'Movement speed and dodge recovery'],
-  int: ['Intelligence', 'Mana'],
-  dex: ['Dexterity', 'Shorter cooldowns and more time for chains'],
-  luk: ['Luck', 'Critical chance and critical damage'],
-};
+const traits = { str: 'Strength', agi: 'Agility', int: 'Intelligence', dex: 'Dexterity', luk: 'Luck' };
+const pct = (n) => `${Math.round(n * 10000) / 100}%`;
+const ms = (n) => `${Math.round(n * 10000) / 10} ms`;
+
+/** Use the draft with job bonuses, even when those put an attribute above 100. */
+function effectsOf(stats, perfect, classId) {
+  const { attrs: a } = stats;
+  return {
+    str: [['Melee damage', '+' + pct(a.str * PER_POINT.one)], ['HP', '+' + pct(a.str * PER_POINT.hp)], ['Break damage', '+' + pct(a.str * PER_POINT.poise)]],
+    agi: [['Attack speed', attackRate(classId, stats).toFixed(3) + ' attacks/s'], ['Move speed', moveSpeed(stats).toFixed(2) + ' m/s'], ['Dodge recharge', (DODGE.recharge * (1 - a.agi * PER_POINT.dodge)).toFixed(3) + ' s'], ['Passive evasion', pct(evasion(a))]],
+    int: [['Magic damage', '+' + pct(a.int * PER_POINT.one)], ['Healing from attack', '+' + pct(a.int * PER_POINT.one * HELP_SHARE)], ['Mana', '+' + pct(a.int * PER_POINT.mana)]],
+    dex: [
+      ['Physical ranged damage', '+' + pct(a.dex * PER_POINT.one)], ['Cooldowns', '−' + pct(a.dex * PER_POINT.cooldown)],
+      ['Cast time', '−' + pct(castReduction(a))], ['Chain window', (CHAIN_TIME + a.dex * PER_POINT.chain).toFixed(3) + ' s'],
+    ],
+    luk: [['Crit chance', stats.crit + '%'], ['Crit damage', stats.critDmg + '%'], ['Perfect Dodge', '+' + ms(perfect)]],
+  };
+}
 
 export function JobBar({ c }) {
   const bank = !c.job && c.jobLevel === FIRST_JOB;
@@ -30,6 +43,26 @@ export function JobBar({ c }) {
   );
 }
 
+// Rank costs and the limits on time bonuses stay close to the live preview.
+function TrainingGuide({ perfect }) {
+  return (
+    <details className="training-guide">
+      <summary>How stats work</summary>
+      <div className="grid gap-2 pb-3 text-sm text-bone-dim">
+        <p>Gain 3 points per base level. The price rises by one point every 25 ranks. Every third job level grants a free bonus in green.</p>
+        <p>Single-stat attacks gain {pct(PER_POINT.one)} damage per rank. Hybrid attacks gain {pct(PER_POINT.two)} per rank in either stat.</p>
+        <p><strong>AGI</strong> speeds up basic attacks and movement. Each rank adds 0.1 percentage points of passive evasion against ordinary enemies only, up to 10%.</p>
+        <p><strong>DEX</strong> cuts spell cast time by {pct(castReduction({ dex: 1 }))} per rank, up to 20%.</p>
+        <p><strong>LUK</strong> extends the Perfect Dodge window by 0.3 ms per rank for manual dodges only, up to 30 ms.</p>
+        <p className="flex flex-wrap gap-x-4">
+          <span>After a flash {ms(ANSWER.perfect)} → <strong>{ms(ANSWER.perfect + perfect)}</strong></span>
+          <span>Projectiles {ms(DODGE.near)} → <strong>{ms(DODGE.near + perfect)}</strong></span>
+        </p>
+      </div>
+    </details>
+  );
+}
+
 function Training({ c }) {
   const [draft, setDraft] = useState(c.attrs);
   const [confirm, setConfirm] = useState(false);
@@ -40,51 +73,78 @@ function Training({ c }) {
   const spent = c.statPoints - left;
   const price = c.freeStats ? 0 : resetCost(c.level);
   const stats = heroStats({ ...c, attrs: draft, items: c.items.filter((i) => i.equipped) });
-  const preview = [['Power', powerOf(stats)], ['HP', stats.hp], ['Mana', stats.mana], ['Speed', stats.speed], ['Crit', stats.crit + '%'], ['Crit damage', stats.critDmg + '%']];
+  const perfect = perfectBonus(stats.attrs);
+  const effects = effectsOf(stats, perfect, c.classId);
+  const preview = [['Power', powerOf(stats), c.power], ['HP', stats.hp, c.stats.hp], ['Mana', stats.mana, c.stats.mana], ['Speed', stats.speed, c.stats.speed]];
   const suggest = (p) => {
     const [a, b] = PATH_STATS[p.id];
     setDraft(spendStats(c.statPoints, [[a, 2], [b, 1]], c.attrs));
   };
   return (
-    <section aria-labelledby="train-title" className="border border-dusk-700 bg-dusk-950/75 p-4 sm:p-6">
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
+    <section aria-labelledby="train-title" className="hero-panel training">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="train-title" className="text-4xl">Stats</h2>
-        <strong role="status" className="text-ember">{left} points left</strong>
+        <div className="flex items-center gap-3">
+          {spent > 0 && <a href="#training-result" className="text-sm text-verdigris underline underline-offset-4 md:hidden">Review</a>}
+          <strong role="status" className="training-points">{left} {left === 1 ? 'point' : 'points'} left</strong>
+        </div>
       </header>
-      <p className="mt-2 text-bone-dim">Gain 3 points per base level. Every third job level grants a bonus in green. The cost rises by one point every 25 ranks.</p>
-      <div className="my-4 divide-y divide-dusk-700 border-y border-dusk-700">
+      {c.statPoints > 0 && (
+        <div className="path-preview">
+          <span className="text-bone-dim">Preview a path</span>
+          {CLASSES[c.classId].paths.map((p) => (
+            <Button key={p.id} size="sm" onClick={() => suggest(p)}>
+              {p.name} <span className="text-dusk-300">{PATH_STATS[p.id].join(' / ').toUpperCase()}</span>
+            </Button>
+          ))}
+        </div>
+      )}
+      <TrainingGuide perfect={perfect} />
+      <div className="training-rows">
         {ATTRS.map((k) => {
           const value = draft[k], cost = stepPrice(value + 1);
           const raise = (delta) => setDraft({ ...draft, [k]: value + delta });
+          const changed = value > c.attrs[k];
           return (
-            <div key={k} className="flex items-center justify-between gap-3 py-3">
-              <div>
-                <p><strong className="text-ember">{k.toUpperCase()}</strong> {traits[k][0]}</p>
-                <p className="text-sm text-bone-dim">{traits[k][1]}</p>
+            <div key={k} className={cx('training-row', changed && 'is-drafted')}>
+              <div className="training-label">
+                <strong>{k.toUpperCase()}</strong>
+                <span>{traits[k]}</span>
+                <small>{value === ATTR_MAX ? 'Maximum' : cost === 1 ? '1 point' : cost + ' points'}</small>
               </div>
-              <div className="grid shrink-0 grid-cols-[2.5rem_4.5rem_2.5rem] items-center text-center">
-                <Button size="sm" disabled={value <= c.attrs[k]} onClick={() => raise(-1)} aria-label={'Undo ' + traits[k][0]}>−</Button>
-                <strong className={cx('tabular-nums', value > c.attrs[k] && 'text-gold')}>{value}{bonus[k] > 0 && <span className="text-verdigris"> +{bonus[k]}</span>}</strong>
-                <Button size="sm" disabled={value === ATTR_MAX || cost > left} onClick={() => raise(1)} aria-label={'Raise ' + traits[k][0]}>+</Button>
-                <small className="col-span-3 mt-1 text-dusk-300">{value === ATTR_MAX ? 'Maximum' : cost === 1 ? '1 point' : cost + ' points'}</small>
+              <div className="training-controls">
+                <Button size="sm" disabled={!changed} onClick={() => raise(-1)} aria-label={'Undo ' + traits[k]}>−</Button>
+                <strong className="tabular-nums">
+                  {value}{bonus[k] > 0 && <span className="text-verdigris" title="Job bonus"> +{bonus[k]}<span className="sr-only"> job bonus</span></span>}
+                </strong>
+                <Button size="sm" disabled={value === ATTR_MAX || cost > left} onClick={() => raise(1)} aria-label={'Raise ' + traits[k]}>+</Button>
               </div>
+              <dl className="training-effects">
+                {effects[k].map(([label, n]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{n}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           );
         })}
       </div>
-      {c.statPoints > 0 && (
+      <div id="training-result" className={cx('training-result', spent > 0 && 'is-drafted')}>
+        <dl aria-label="Stat preview">
+          {preview.map(([k, v, initial]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}{v !== initial && <small>+{Math.round((v - initial) * 10) / 10}</small>}</dd>
+            </div>
+          ))}
+        </dl>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-bone-dim">Preview a path</span>
-          {CLASSES[c.classId].paths.map((p) => <Button key={p.id} size="sm" onClick={() => suggest(p)}>{p.name}</Button>)}
+          <Button variant="primary" busy={apply.isPending} disabled={!spent} onClick={() => apply.mutate({ attrs: draft, from: c.attrs })}>{spent ? 'Spend ' + spent + (spent === 1 ? ' point' : ' points') : 'Apply stats'}</Button>
+          {spent > 0 && <Button onClick={() => setDraft(c.attrs)}>Undo changes</Button>}
+          {!spent && statCost(c.attrs) > 0 && <Button onClick={() => setConfirm(true)}>Reset stats{price ? '' : ' for free'}</Button>}
         </div>
-      )}
-      <dl className="my-5 grid grid-cols-3 gap-3 text-center">
-        {preview.map(([k, v]) => <div key={k}><dt className="text-sm text-bone-dim">{k}</dt><dd className="text-xl font-bold">{v}</dd></div>)}
-      </dl>
-      <div className="flex flex-wrap gap-3">
-        <Button variant="primary" busy={apply.isPending} disabled={!spent} onClick={() => apply.mutate({ attrs: draft, from: c.attrs })}>{spent ? 'Spend ' + spent + (spent === 1 ? ' point' : ' points') : 'Apply stats'}</Button>
-        {spent > 0 && <Button onClick={() => setDraft(c.attrs)}>Undo changes</Button>}
-        {!spent && statCost(c.attrs) > 0 && <Button onClick={() => setConfirm(true)}>Reset stats{price ? '' : ' for free'}</Button>}
       </div>
       <Dialog open={confirm} title="Reset your stats?" onClose={() => setConfirm(false)} actions={<><Button onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" busy={reset.isPending} disabled={c.gold < price} onClick={() => reset.mutate({ price, from: c.attrs })}>Reset stats</Button></>}>
         <p>Recover {statCost(c.attrs)} points and keep all job bonuses. {price ? <>This costs <Money amount={price} short={c.gold < price} />.</> : c.freeStats ? 'This uses your free reset from promotion.' : 'Free until base level 15.'}</p>
@@ -96,11 +156,14 @@ function Training({ c }) {
 export function Answer({ c }) {
   const answer = SUPERIOR[c.job]?.answer ?? CLASS_ANSWER[c.classId];
   return (
-    <div className="border-l-2 border-verdigris pl-4">
-      <h3 className="text-2xl">Perfect answer {c.jobLevel < ANSWER_LEVEL && '· Job ' + ANSWER_LEVEL}</h3>
-      <p className="mt-1 text-bone-dim">After a perfect dodge or parry, use <strong className="text-bone">{SKILLS[answer.skill].name}</strong> within {ANSWER_TIME} s to ignore its cost and cooldown. This opens every {ANSWER_GAP} s.</p>
-      <p className="mt-1">{answer.text}</p>
-      {!c.slots.includes(answer.skill) && CLASSES[c.classId].basic !== answer.skill && <p className="mt-1 text-sm text-ember">Put {SKILLS[answer.skill].name} on a key to use this answer.</p>}
+    <div className="job-answer">
+      <SkillTile id={answer.skill} className="w-12" />
+      <div>
+        <h3 className="text-2xl">Perfect answer {c.jobLevel < ANSWER_LEVEL && '· Job ' + ANSWER_LEVEL}</h3>
+        <p className="mt-1 text-bone-dim">After a perfect dodge or parry, use <strong className="text-bone">{SKILLS[answer.skill].name}</strong> within {ANSWER_TIME} s to ignore its cost and cooldown. This opens every {ANSWER_GAP} s.</p>
+        <p className="mt-1">{answer.text}</p>
+        {!c.slots.includes(answer.skill) && CLASSES[c.classId].basic !== answer.skill && <p className="mt-1 text-sm text-ember">Put {SKILLS[answer.skill].name} on a key to use this answer.</p>}
+      </div>
     </div>
   );
 }
@@ -114,24 +177,39 @@ export default function JobTab({ c }) {
   } });
   const title = SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name;
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
-      <div className="grid min-w-0 gap-6 bg-dusk-950/65 p-4 sm:p-6">
-        <section>
-          <h1 className="text-4xl">{title} <span className="text-verdigris">· Job {c.jobLevel}</span></h1>
-          <p className="mb-4 mt-2 text-bone-dim">Base {c.level} · {c.role} · {c.points} skill points left</p>
-          <JobBar c={c} />
-          <p className="mt-3 text-bone-dim">Job levels open skills and grant one point each. Win floors ending in 3 or 8 for triple job EXP. Each guardian grants two more skill points on your first victory.</p>
-        </section>
+    <div className="job-layout">
+      <section className="hero-panel job-profile">
+        <header>
+          <SkillTile id={SUPERIOR[c.job]?.craft ?? CLASSES[c.classId].basic} eager className="w-16" />
+          <div>
+            <h1 className="text-4xl">{title}</h1>
+            <p className="text-bone-dim">Base {c.level} · {c.role}</p>
+          </div>
+          <strong className="text-verdigris">Job {c.jobLevel}</strong>
+        </header>
+        <JobBar c={c} />
+        <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+          <details>
+            <summary className="py-2 font-bold text-bone-dim">Job rewards</summary>
+            <p className="mb-2 text-bone-dim">Job levels unlock skills and grant one point each. Win floors ending in 3 or 8 for triple job EXP. Your first victory over each guardian grants two more skill points.</p>
+          </details>
+          <Button size="sm" to="/hero?tab=skills">{c.points} skill {c.points === 1 ? 'point' : 'points'} left</Button>
+        </div>
+        {!c.job && canPromote(c) && <a className="text-verdigris underline underline-offset-4 lg:hidden" href="#superior-jobs">Choose a superior job</a>}
+      </section>
+      <Training key={JSON.stringify(c.attrs)} c={c} />
+      <div className="grid min-w-0 gap-4">
         <Answer c={c} />
-        <section>
+        <section id="superior-jobs" className="hero-panel scroll-mt-24">
           <h2 className="text-3xl">Superior jobs</h2>
           <p className="mt-2 text-bone-dim">{c.job ? 'You can switch jobs and keep your job level. Skills exclusive to your old job are refunded.' : <>Choose at base {JOB_BASE} and job {FIRST_JOB}. Extra job EXP waits for you, then counts toward your next levels up to {JOB_MAX}.</>}</p>
+          <p className="mt-2 text-sm text-bone-dim">Job skills below show level 1 before stat bonuses.</p>
           <div className="mt-4 grid gap-4">
             {jobsOf(c.classId).map((j) => (
-              <article key={j.id} className={cx('border bg-dusk-900/55 p-4', j.id === c.job ? 'border-verdigris' : 'border-dusk-700')}>
+              <article key={j.id} className={cx('job-choice', j.id === c.job && 'is-current')}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <h3 className="text-3xl">{j.name}</h3>
-                  <strong className="text-ember">{j.role} · {j.stats.join(' / ').toUpperCase()}</strong>
+                  <h3 className="flex items-center gap-2 text-3xl">{j.name}{j.id === c.job && <Glyph id="crown" className="size-5 text-gold" />}</h3>
+                  <strong className="text-sm text-ember">{j.role} · Job bonuses <span className="text-verdigris">{j.stats.join(' / ').toUpperCase()}</span></strong>
                 </div>
                 <p className="mt-3 flex items-center gap-3"><SkillTile id={j.craft} className="w-12 shrink-0" /><span><strong>{SKILLS[j.craft].name}</strong> · Free on promotion</span></p>
                 <p className="mt-2 text-bone-dim">{skillWords(j.craft)}</p>
@@ -146,7 +224,6 @@ export default function JobTab({ c }) {
           </div>
         </section>
       </div>
-      <Training key={JSON.stringify(c.attrs)} c={c} />
       <Dialog open={!!choice} title={'Become a ' + (choice?.name ?? '') + '?'} onClose={() => setChoice(null)} actions={<><Button onClick={() => setChoice(null)}>Cancel</Button><Button variant="primary" busy={change.isPending} disabled={price > c.gold} onClick={() => change.mutate({ job: choice.id, from: c.job, price })}>Confirm job</Button></>}>
         {choice && <><p>You gain {SKILLS[choice.craft].name}, one free stat reset and one free skill reset. Assign your new skill on the Skills tab.</p>
           {price > 0 && <p className="mt-3">This costs <Money amount={price} short={price > c.gold} />. Your old job skills and way are refunded. Your other skills and keys stay in place.</p>}</>}
