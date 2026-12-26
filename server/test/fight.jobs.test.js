@@ -92,6 +92,8 @@ it('shows five coals before a fire skill burns its caster', () => {
   expect(h.heat).toBe(5);
   const hp = h.hp;
   cast(fight, h, 'fireball');
+  expect(h.hp).toBe(hp);
+  run(fight, 0.5); // Heat is spent only when the spell actually leaves the caster.
   expect(h.hp).toBeLessThan(hp);
   expect(h.heat).toBe(0);
   expect(h.statuses.has('overheat')).toBe(false);

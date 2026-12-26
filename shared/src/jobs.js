@@ -57,10 +57,15 @@ export const ATTR_MAX = 100;
 export const statPoints = (level) => 3 * (level - 1);
 /** Points one step costs that ends at `n`: 1 up to 25, then 2, 3, 4. */
 export const stepPrice = (n) => 1 + Math.floor((n - 1) / 25);
-/** What the skills of a path grow with, and what goes well with it. */
-export const PATH_STATS = Object.fromEntries(Object.values(SUPERIOR).map((j) => [j.path, j.stats]));
-/** The basic attack takes the higher of two. */
-export const BASIC_STATS = { warrior: ['str', 'agi'], assassin: ['dex', 'agi'], mage: ['int', 'dex'], cleric: ['int', 'str'], bard: ['dex', 'int'] };
+/** Suggested training. Some paths need different stats for their regular attacks and their superior job skills. */
+export const PATH_STATS = {
+  ...Object.fromEntries(Object.values(SUPERIOR).map((j) => [j.path, j.stats])),
+  venom: ['dex', 'str'],
+  shadow: ['str', 'luk'],
+  hymns: ['int', 'dex'],
+};
+/** Each class's basic attack uses one stat. */
+export const BASIC_STATS = { warrior: ['str'], assassin: ['str'], mage: ['int'], cleric: ['int'], bard: ['int'] };
 const FIRST_BONUS = { warrior: ['str', 'agi', 'str', 'dex'], assassin: ['agi', 'dex', 'luk'], mage: ['int', 'dex', 'int', 'agi'], cleric: ['int', 'str', 'int', 'dex'], bard: ['dex', 'int', 'luk', 'agi'] };
 /** One point free with every third job level, beyond price and limit. */
 export function jobBonus(classId, jobLevel, job) {
@@ -84,7 +89,7 @@ export function spendStats(points, plan, from = Object.fromEntries(ATTRS.map((k)
 export const PER_POINT = { hp: 0.0015, poise: 0.003, speed: 0.3, dodge: 0.002, mana: 0.004, cooldown: 0.001, chain: 0.004, crit: 0.15, critDmg: 0.2, one: 0.006, two: 0.004 };
 /** Healing and shields grow a third as fast: HP hardly grows with stats, so healing would run away. */
 export const HELP_SHARE = 1 / 3;
-export const statFactor = (attrs, stats) => 1 + (stats.length > 1 ? stats.reduce((n, k) => n + attrs[k], 0) * PER_POINT.two : attrs[stats[0]] * PER_POINT.one);
+export const statFactor = (attrs, stats) => 1 + stats.reduce((n, k) => n + (attrs[k] ?? 0), 0) * (stats.length > 1 ? PER_POINT.two : PER_POINT.one);
 /** One Answer at a time: the first one of the class from job level 10, and in its place that of the superior job. */
 export const answersOf = (classId, job, jobLevel) => (jobLevel >= ANSWER_LEVEL ? [job ? SUPERIOR[job].answer : CLASS_ANSWER[classId]] : []);
 

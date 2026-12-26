@@ -1,5 +1,6 @@
-import { modsOf } from './build.js';
-import { ATTRS, spendStats, statPoints, statFactor, PATH_STATS, BASIC_STATS, jobBonus, totalAttrs } from './jobs.js';
+import { modsOf, statsOf } from './build.js';
+import { ATTRS, spendStats, statPoints, statFactor, PATH_STATS, jobBonus, totalAttrs } from './jobs.js';
+import { SKILLS, skillAt, spellTiming } from './skills.js';
 import { SUPERIOR } from './superior.js';
 import { CLASSES, CLASS_IDS } from './classes.js';
 import { leadOf, recommendedParty } from './combat.js';
@@ -8,6 +9,11 @@ import { TOP_FLOOR, difficultyOf, floorOf } from './floors.js';
 import { ENHANCE_STEP, SLOTS, STATS, STAT_IDS, canEquip, itemStats } from './items.js';
 
 export const CRIT_CAP = 75;
+
+/** Basic attack cycles per second. A multi-hit attack still takes one cycle. */
+export function attackRate(classId, stats) {
+  return 1 / spellTiming(skillAt(CLASSES[classId].basic), stats).dur;
+}
 
 const tidy = (s) => ({
   hp: Math.round(s.hp),
@@ -46,6 +52,19 @@ function classStats(classId, level) {
   return s;
 }
 
+/** For power estimates, average the basic attack and direct attacks. Actual hits use their own stat in skillOf. */
+function attackKnack(classId, attrs, skills) {
+  const { basic } = CLASSES[classId];
+  let sum = statFactor(attrs, statsOf(basic));
+  let count = 1;
+  for (const id of skills) {
+    if (id === basic || !SKILLS[id]?.power) continue;
+    sum += statFactor(attrs, statsOf(id));
+    count++;
+  }
+  return sum / count;
+}
+
 /** Final hero stats: class base + level growth + equipped items, then what passive skills and the powers of gear add. */
 export function heroStats(hero) {
   const { classId, level, items = [], skills = {} } = hero;
@@ -55,7 +74,7 @@ export function heroStats(hero) {
   const mods = modsOf(skills, items);
   for (const k of ['hp', 'mana', 'atk', 'def']) s[k] *= 1 + (mods[`${k}Pct`] ?? 0);
   for (const k of ['crit', 'critDmg', 'speed']) s[k] += mods[k] ?? 0;
-  if (attrs) applyAttrs(s, attrs, Math.max(...BASIC_STATS[classId].map((k) => statFactor(attrs, [k]))));
+  if (attrs) applyAttrs(s, attrs, attackKnack(classId, attrs, Object.keys(skills).filter((id) => skills[id])));
   return tidy(s);
 }
 
@@ -126,7 +145,8 @@ export function referenceHero(floorId) {
     for (const [job, j] of Object.entries(SUPERIOR)) {
       const a = usualAttrs(j.classId, j.path, level, usualJobLevel(floorId), floorId >= 34 ? job : null);
       for (const k of ATTRS) mean[k] += a[k] / 10;
-      knack += statFactor(a, [j.stats[0]]) / 10;
+      const path = CLASSES[j.classId].paths.find((p) => p.id === j.path);
+      knack += attackKnack(j.classId, a, path.skills) / 10;
     }
     applyAttrs(s, mean, knack);
   }

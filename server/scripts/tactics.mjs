@@ -4,7 +4,7 @@
  * A player with `combos` also sees what effects make of a skill, theirs and their allies': they set up, wait a
  * moment for a combo, leave it to the greatest blow and keep the wrong element back. Everyone else plays as if there were no combos.
  */
-import { CLASSES, STATUSES, TAKES, UNSEEN, WEAK, forward, haste, inShape, isBehind, isStrong, meet, skillAt, skillOf } from '@ascension/shared';
+import { CLASSES, STATUSES, TAKES, UNSEEN, WEAK, forward, spellTiming, inShape, isBehind, isStrong, meet, skillAt, skillOf } from '@ascension/shared';
 
 /** Damage per second of an ordinary hero as a multiple of attack. */
 const DPS = 2.5;
@@ -46,7 +46,7 @@ export class Tactics {
     const allies = fight.standing();
     const might = allies.reduce((n, o) => n + o.stats.atk, 0) / h.stats.atk;
     this.party = { allies, dps: might * DPS };
-    const pace = haste(h.stats, fight.value(h, 'swift'));
+    const swift = fight.value(h, 'swift');
     const out = [];
     for (const key of this.known) {
       const { skill, free } = fight.meant(h, key.id);
@@ -57,7 +57,8 @@ export class Tactics {
       if (skill.kind !== 'aid' && skill.kind !== 'song' && !harm && !(skill.kind === 'nova' && help)) continue;
       // Whoever keeps others standing does not spend the last mana on damage.
       if (!free && !help && skill.mana && this.reserve() > h.mana - skill.mana) continue;
-      const worth = (help + harm + (free ? 1.5 : 0) + (skill.ends?.power ?? 0)) / (Math.max(skill.dur, skill.wind) / pace + 0.08);
+      const { dur, wind } = spellTiming(skill, h.stats, swift);
+      const worth = (help + harm + (free ? 1.5 : 0) + (skill.ends?.power ?? 0)) / (Math.max(dur, wind) + 0.08);
       if (worth > 0) out.push({ skill: free ? { ...skill, key: key.id } : skill, worth, aim });
     }
     return out.sort((a, b) => b.worth - a.worth);
@@ -173,7 +174,7 @@ export class Tactics {
         const other = meet(s, new Set([combo.on]))?.combo;
         if (other && st.until - fight.now > wait(s) + 0.6) most = Math.max(most, ((other.x - 1) * s.power) / skill.power - mine);
       }
-      const delay = wait(s) + s.dur + 0.1;
+      const delay = wait(s) + spellTiming(s, h.stats, fight.value(h, 'swift')).dur + 0.1;
       if (combo || delay > 4) continue;
       for (const e of s.to) {
         if ((e.lesser && foe.boss) || this.lasting(foe, e) < 0.8) continue;
@@ -186,6 +187,7 @@ export class Tactics {
   /** What the effects a skill would leave are worth to the best skill that could follow it in time. */
   setUp(skill, foe) {
     const { fight, h, party } = this;
+    const { dur } = spellTiming(skill, h.stats, fight.value(h, 'swift'));
     let best = 0;
     for (const s of skill.to) {
       if (foe.statuses.has(s.id) || (s.lesser && foe.boss)) continue;
@@ -194,7 +196,7 @@ export class Tactics {
       for (const o of party.allies) {
         const known = o === h ? this.known : o.slots.map((id) => skillAt(id, o.skills[id]));
         for (const next of known) {
-          if (next === skill || o.mana < next.mana + (o === h ? skill.mana : 0) || (o.ready[next.id] ?? 0) > fight.now + skill.dur + lasts * 0.5) continue;
+          if (next === skill || o.mana < next.mana + (o === h ? skill.mana : 0) || (o.ready[next.id] ?? 0) > fight.now + dur + lasts * 0.5) continue;
           const combo = meet(next, new Set([...foe.statuses.keys(), s.id]))?.combo;
           if (!combo || combo.on !== s.id || !isStrong(combo)) continue;
           const power = next.power * (next.kind === 'field' ? next.time * 0.6 : 1) * (next.kind === 'shot' && !next.blast ? Math.min(next.n, foe.boss ? 4 : 2) : 1);

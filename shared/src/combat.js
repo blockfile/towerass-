@@ -16,6 +16,10 @@ export const MAX_REWIND = 0.25;
 export const ANSWER = { perfect: 0.27, heal: 0.025 };
 /** `iframes` covers what has no flash (shots and rings); evading one within `near` seconds of the press is perfect too. */
 export const DODGE = { time: 0.32, distance: 4.2, iframes: 0.3, near: 0.16, charges: 2, recharge: 1.8, gap: 0.38 };
+/** Chance to evade an ordinary hit without spending a charge or earning a dodge reward. */
+export const evasion = (attrs) => Math.min(0.1, 0.001 * Math.max(0, attrs?.agi ?? 0));
+/** Extra seconds for a manual Perfect Dodge, both after a flash and before a shot or ring. */
+export const perfectBonus = (attrs) => Math.min(0.03, 0.0003 * Math.max(0, attrs?.luk ?? 0));
 /** Dodge charges per class: the Assassin has one more. */
 export const dodgeCharges = (classId) => DODGE.charges + (classId === 'assassin' ? 1 : 0);
 /** `window` is for shots. `recover` is how long a parry that met nothing leaves the hero unable to act, `free` one that met a blow. */

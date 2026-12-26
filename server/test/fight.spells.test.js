@@ -1,0 +1,198 @@
+import { expect, it } from 'vitest';
+import { BOUND, attackRate, lent, startingAttrs } from '@ascension/shared';
+import { Tactics } from '../scripts/tactics.mjs';
+import { Fight } from '../src/game/fight.js';
+import { cast, duel, evenDice, hero, of, press, run } from './support/arena.js';
+
+function arena(id, dex = 0, extra = {}) {
+  const stats = { speed: 100, attrs: { ...startingAttrs(), dex } };
+  return duel({ dice: evenDice, party: [['mage', { level: 70, skills: { [id]: 1 }, slots: [id], stats, ...extra }]] });
+}
+
+it.each([
+  ['fireball', 0, 0.4, 5.2], ['fireball', 50, 0.36, 4.94], ['fireball', 100, 0.32, 4.68],
+  ['starfall', 100, 0.64, 11.7], ['blizzard', 100, 0.8, 27],
+  ['cataclysm', 0, 1.2, 32], ['cataclysm', 50, 1.08, 30.4], ['cataclysm', 100, 0.96, 28.8],
+  ['cataclysm', 110, 0.96, 28.48],
+])('%s with %i DEX separates release from cooldown', (id, dex, wind, cd) => {
+  const { fight, h } = arena(id, dex);
+  h.stats.speed = 130;
+  cast(fight, h, id);
+  const [event] = of(fight.events, 'cast');
+  expect(event.hit - event.at).toBeCloseTo(wind, 3);
+  expect(event.ready - event.at).toBeCloseTo(cd, 3);
+  expect(h.busyUntil).toBeGreaterThan(event.hit);
+  expect(fight.view('h0').me.casting).toMatchObject({ s: id, hit: event.hit });
+});
+
+it.each(['fireball', 'starfall', 'blizzard', 'cataclysm', 'skyAnswers', 'midwinter'])('a dodge during %s refunds mana without creating a shot, field or late hit', (id) => {
+  const { fight, h, foe } = arena(id);
+  cast(fight, h, id);
+  const events = run(fight, 0.1);
+  expect(h.mana).toBeLessThan(h.stats.mana);
+  press(fight, h, 'dodge');
+  expect(h.mana).toBe(h.stats.mana);
+  expect(h.ready[id]).toBeLessThanOrEqual(fight.now);
+  expect(h.busyUntil).toBeLessThanOrEqual(fight.now);
+  events.push(...run(fight, 4));
+  expect(of(events, 'castCancel')).toHaveLength(1);
+  expect(of(events, 'shots')).toEqual([]);
+  expect(of(events, 'field')).toEqual([]);
+  expect(foe.hp).toBe(foe.maxHp);
+});
+
+it('a failed dodge leaves the cast intact and a dodge after release cannot refund a falling spell', () => {
+  const { fight, h, foe } = arena('cataclysm', 100);
+  const at = fight.now;
+  cast(fight, h, 'cataclysm');
+  h.charges = 0;
+  h.chargeAt = at + 10;
+  run(fight, 0.3);
+  press(fight, h, 'dodge');
+  expect(of(run(fight, 0.7), 'deny')).toHaveLength(1);
+  h.charges = 1;
+  press(fight, h, 'dodge');
+  expect(h.ready.cataclysm - at).toBeCloseTo(28.8);
+  expect(h.mana).toBeLessThan(h.stats.mana);
+  run(fight, 0.4);
+  expect(foe.hp).toBe(foe.maxHp);
+  run(fight, 0.05);
+  expect(foe.hp).toBeLessThan(foe.maxHp);
+});
+
+it('a cancelled Fireball cannot open a Stormcaller chain or build heat', () => {
+  const { fight, h } = arena('fireball', 0, { job: 'stormcaller', jobLevel: 60, skills: { fireball: 5, threeFires: 1, whiteHeat: 2 } });
+  cast(fight, h, 'fireball');
+  run(fight, 0.1);
+  press(fight, h, 'dodge');
+  run(fight, 0.5);
+  expect(h.heat).toBe(0);
+  expect(fight.view('h0').me.freeCasts).toEqual({});
+  press(fight, h, 'cast', fight.now, { skill: 'fireball' });
+  run(fight, 0.5);
+  expect(h.heat).toBe(1);
+  expect(fight.view('h0').me.freeCasts.fireball.kind).toBe('chain');
+});
+
+it('a Perfect Dodge answer stays free and instant', () => {
+  const { fight, h } = arena('fireball', 100, { jobLevel: 30 });
+  fight.reward(h, 'dodge', true);
+  cast(fight, h, 'fireball');
+  const [event] = of(fight.events, 'cast');
+  expect(event.hit - event.at).toBeLessThan(0.03);
+  expect(h.mana).toBe(h.stats.mana);
+  expect(fight.view('h0').me.casting).toBeFalsy();
+});
+
+it('a borrowed Fireball uses the borrower’s DEX and stays interruptible', () => {
+  const id = lent('fireball');
+  const { fight, h } = duel({ party: [['warrior', { level: 65, skills: { [id]: 5 }, slots: [id], stats: { attrs: { ...startingAttrs(), dex: 50 } } }]] });
+  cast(fight, h, id);
+  const [event] = of(fight.events, 'cast');
+  expect(event.hit - event.at).toBeCloseTo(0.36, 3);
+  press(fight, h, 'dodge');
+  expect(of(run(fight, 1), 'shots')).toEqual([]);
+});
+
+it.each([['judgement', 0.32], ['daybreak', 0.48], ['callBack', 0.48]])('cleric %s can be interrupted and uses DEX', (id, wind) => {
+  const { fight, h } = duel({ party: [['cleric', { level: 70, skills: { [id]: 1 }, slots: [id], stats: { attrs: { ...startingAttrs(), dex: 100 } } }], 'mage'] });
+  if (id === 'callBack') fight.fall(fight.heroes[1]);
+  cast(fight, h, id);
+  const [event] = of(fight.events, 'cast');
+  expect(event.hit - event.at).toBeCloseTo(wind, 3);
+  press(fight, h, 'dodge');
+  expect(of(run(fight, 1), 'castCancel')).toHaveLength(1);
+  expect(fight.heroes[1].down).toBe(id === 'callBack');
+});
+
+it('a fallen caster cannot finish the cast after being raised', () => {
+  const { fight, h } = duel({ party: [['mage', { skills: { fireball: 1 } }], 'cleric'] });
+  cast(fight, h, 'fireball');
+  fight.fall(h);
+  fight.raise(h);
+  expect(of(run(fight, 1), 'shots')).toEqual([]);
+});
+
+it('a successful parry cannot shorten an ongoing spell below its release time', () => {
+  const { fight, h } = arena('cataclysm');
+  cast(fight, h, 'cataclysm');
+  fight.freeAfterParry(h, fight.now + 0.2);
+  expect(h.busyUntil).toBeGreaterThan(fight.now + 1.2);
+});
+
+it.each([
+  ['warrior', 2.142, 2.400], ['assassin', 3.156, 3.506], ['mage', 2.285, 2.555],
+  ['cleric', 2.069, 2.317], ['bard', 2.450, 2.733],
+])('%s attacks faster with AGI and matches the rate in the stat preview', (classId, low, high) => {
+  for (const [agi, rate] of [[1, low], [100, high]]) {
+    const { fight, h } = duel({ party: [[classId, { level: 99, jobLevel: 1, attrs: { ...startingAttrs(), agi } }]] });
+    cast(fight, h, h.basic);
+    expect(1 / (h.busyUntil - fight.now)).toBeCloseTo(rate, 3);
+    expect(attackRate(classId, h.stats)).toBeCloseTo(rate, 3);
+  }
+});
+
+it('cancelling a cast keeps the Elsewhere recovery on both sides', () => {
+  const { fight, h } = arena('blizzard');
+  h.bound.space = { id: 'elsewhere', ...BOUND.elsewhere.at };
+  cast(fight, h, 'blizzard');
+  run(fight, 0.15);
+  press(fight, h, 'dodge', fight.now, { dx: 1 });
+  const [cancel] = of(fight.events, 'castCancel');
+  expect(h.busyUntil - fight.now).toBeCloseTo(0.2);
+  expect(cancel.busy).toBeCloseTo(h.busyUntil, 3);
+});
+
+it('leaving a cleared labyrinth room ends a pending spell without a field in the corridor', () => {
+  const fight = new Fight({ floorId: 1, day: 20431, seed: 78, difficultyId: 'normal',
+    heroes: [hero(0, 'mage', { level: 70, skills: { blizzard: 1 }, slots: ['blizzard'] }), hero(1)] });
+  run(fight, 1.7);
+  fight.enter({ room: 0, list: [] });
+  run(fight, 1.2);
+  const [h] = fight.heroes;
+  cast(fight, h, 'blizzard', h);
+  expect(of(fight.events, 'cast')).toHaveLength(1);
+  for (const foe of fight.foes) fight.kill(foe);
+  const events = run(fight, 1.5);
+  expect(fight.stage).toBe('way');
+  expect(fight.fields.map((field) => field.skill.id)).toEqual([]);
+  expect(of(events, 'castCancel')).toHaveLength(1);
+  expect(h.mana).toBe(h.stats.mana);
+});
+
+it('restores a paid borrowed spell and tells the client it can be cast again without mana', () => {
+  const id = lent('fireball');
+  const { fight, h } = duel({ party: [['assassin', { level: 65, skills: { [id]: 5 }, slots: [id] }]] });
+  h.paid = { n: 3, until: fight.now + 5, value: 0.2 };
+  h.mana = 0;
+  run(fight, 0.1);
+  press(fight, h, 'cast', fight.now, { skill: id });
+  run(fight, 0.1);
+  expect(h.paid.n).toBe(2);
+  press(fight, h, 'dodge');
+  expect(h.paid.n).toBe(3);
+  const [free] = of(run(fight, 0.1), 'freeCasts');
+  expect(free?.freeCasts[id]?.kind).toBe('paid');
+  expect(h.mana).toBeLessThan(10);
+});
+
+it('a dodge received after the spell has already launched never duplicates a refund', () => {
+  const { fight, h } = arena('fireball');
+  const t = fight.now;
+  cast(fight, h, 'fireball');
+  const events = run(fight, 0.44);
+  press(fight, h, 'dodge', t + 0.37);
+  events.push(...run(fight, 0.3));
+  expect(of(events, 'shots')).toHaveLength(1);
+  expect(of(events, 'castCancel')).toEqual([]);
+  expect(h.ready.fireball).toBeGreaterThan(fight.now);
+});
+
+it('balance simulations prefer the same spell more when it takes less time to cast', () => {
+  function value(dex) {
+    const { fight, h, foe } = arena('cataclysm', dex);
+    const bot = new Tactics(fight, h, { combos: false });
+    return bot.options(h, foe).find((o) => o.skill.id === 'cataclysm').worth;
+  }
+  expect(value(100)).toBeGreaterThan(value(0));
+});
