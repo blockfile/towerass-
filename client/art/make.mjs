@@ -1,8 +1,10 @@
 /**
- * npm run art -w client -- [filter ...] [--sheet picture.png] [--tiles picture.png] [--columns n] [--dry]
+ * npm run art -w client -- [filter ...] [--sheet picture.png] [--tiles picture.png] [--hands picture.png] [--columns n] [--size n] [--dry]
  * Paints pictures for equipment, things and skills into src/art and lists what is still missing.
- *   filter   beginnings of ids or files: `en.`, `fireball`, `frost`, `skills/mage`. Without one it paints everything.
- *   --sheet  everything it painted, large and on tiles; --tiles: equipment on every rarity. Paths count from where you typed.
+ *   filter   beginnings of ids or files: `en.`, `fireball`, `frost`, `skills/mage`; floors: `7`, `11-17`; the library of parts:
+ *            `parts/BLADE`. Without one it paints everything.
+ *   --sheet  everything it painted, large (`--size` 256) and on tiles; --tiles: equipment on every rarity; --hands: the weapons among it
+ *            in the hands of the heroes. Paths count from where you typed.
  *   --dry    saves no pictures.   Needs an installed Chrome or Edge.
  */
 import { spawn } from 'node:child_process';
@@ -16,7 +18,7 @@ import { createServer } from 'vite';
 
 const client = fileURLToPath(new URL('..', import.meta.url));
 const cache = path.join(client, 'node_modules/.vite-art');
-const { values: { dry, columns, ...sheets }, positionals } = parseArgs({ allowPositionals: true, options: { sheet: { type: 'string' }, tiles: { type: 'string' }, dry: { type: 'boolean' }, columns: { type: 'string' } } });
+const { values: { dry, columns, size, ...sheets }, positionals } = parseArgs({ allowPositionals: true, options: { sheet: { type: 'string' }, tiles: { type: 'string' }, hands: { type: 'string' }, size: { type: 'string' }, dry: { type: 'boolean' }, columns: { type: 'string' } } });
 
 const BROWSERS = [
   ...[process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean).flatMap((d) => [path.join(d, 'Google/Chrome/Application/chrome.exe'), path.join(d, 'Microsoft/Edge/Application/msedge.exe')]),
@@ -60,6 +62,7 @@ const server = await createServer({
         const url = new URL(req.url, 'http://x');
         const body = [];
         for await (const part of req) body.push(part);
+        late.refresh();
         await save[url.pathname.slice(1)]?.(url.searchParams.get('name'), Buffer.concat(body));
         res.end();
       });
@@ -68,7 +71,7 @@ const server = await createServer({
 });
 await server.listen();
 
-const query = new URLSearchParams({ save: 1, filter: positionals.join(' '), ...Object.fromEntries(Object.keys(sheets).map((k) => [k, 1])), ...(columns && { columns }) });
+const query = new URLSearchParams({ save: 1, filter: positionals.join(' '), ...Object.fromEntries(Object.keys(sheets).map((k) => [k, 1])), ...(columns && { columns }), ...(size && { size }) });
 await mkdir(cache, { recursive: true });
 // A run that was killed could not clear up after itself.
 for (const old of (await readdir(cache)).filter((name) => name.startsWith('browser-')).map((name) => path.join(cache, name))) {
@@ -76,7 +79,8 @@ for (const old of (await readdir(cache)).filter((name) => name.startsWith('brows
 }
 const profile = await mkdtemp(path.join(cache, 'browser-'));
 const chrome = spawn(browser, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), `${server.resolvedUrls.local[0]}art/studio.html?${query}`], { stdio: 'ignore' });
-const late = setTimeout(() => { console.error('No answer from the browser after three minutes.'); process.exitCode = 1; finish(); }, 180_000);
+// Counted from the last thing it said: with several painters at once a batch can take longer than that.
+const late = setTimeout(() => { console.error('No answer from the browser for three minutes.'); process.exitCode = 1; finish(); }, 180_000);
 chrome.on('error', (e) => { console.error(`Could not start ${browser}: ${e.message}`); process.exitCode = 1; finish(); });
 
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.once(signal, () => { process.exitCode = 1; finish(); });

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { attach, box, cone, cyl, dodeca, ease, glowMaterial, ico, joint, lightbit, octa, part, plate, solidMaterial, taper, torus } from './kit.js';
 import { EMOTE_CLIPS } from './emotes.js';
-import { METAL, RARITY_COLOR, TRIM, buildShield, buildWeapon } from './gear.js';
+import { METAL, RARITY_COLOR, TRIM, buildShield, buildWeapon, edgeLight } from './gear.js';
 import { brim, halfCape, plume } from './finery.js';
 import { player } from './lute.js';
 import { dress, lamp, lights, lookFrom, shade, tones } from './monsters/common.js';
@@ -330,7 +330,7 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
   }
   const weapons = [main];
   if (classId === 'assassin') {
-    const off = buildWeapon(j.handL, type, weapon, metal);
+    const off = buildWeapon(j.handL, type, { ...weapon, side: 'L' }, metal);
     off.position.set(0, -0.05, 0.02);
     off.rotation.x = Math.PI / 2;
     weapons.push(off);
@@ -373,7 +373,7 @@ function surgeOf(classId, j, { weapons, halo, orb, tint }) {
   }
   const m = lamp(tint ?? (classId === 'warrior' ? '#cfe2ff' : '#7dffd0'), 1.6);
   const bits = [
-    ...weapons.map((w) => lightbit(w, plate(w.userData.edge, 0.02), m)),
+    ...weapons.map((w) => edgeLight(w, m)),
     ...(classId === 'assassin' ? [-1, 1].map((s) => lightbit(j.head, box(0.045, 0.022, 0.012), m, [s * 0.065, 0.19, 0.152])) : []),
   ];
   return (k) => {

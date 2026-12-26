@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { DIFFICULTIES, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, entryBlock, floorOf, hardestFor, highestCleared, isUnlocked, levelFor, levelsShort, recommendedPower, regionOf, winPays } from '@ascension/shared';
+import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, entryBlock, floorOf, hardestFor, highestCleared, isUnlocked, levelFor, levelsShort, recommendedPower, regionOf, winPays } from '@ascension/shared';
 import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
+import { DropChances, findWords } from '../components/DropChances.jsx';
+import FloorLoot from '../components/FloorLoot.jsx';
 import FloorPicker from '../components/FloorPicker.jsx';
 import { coloursOf } from '../components/floors/TowerDrawing.jsx';
 import { useGuide } from '../components/HowToFight.jsx';
@@ -176,12 +178,13 @@ function FloorDetail({ me, floorId }) {
           <p className={cx('lg:hidden', short ? 'font-bold text-[#ff9aa9]' : 'text-bone-dim')}>Needs level {needed}{difficultyId !== 'normal' && ` on ${difficultyOf(difficultyId).name}`}{short > 0 && `, you are level ${c.level}`}</p>
           <h1 ref={title} id="floor-name" tabIndex={-1} className="mt-0.5 text-[length:var(--title)]">{floor.name}</h1>
           <p className="fd-lore mt-1.5 leading-snug text-bone-dim italic">{floor.lore}</p>
+          {floorId === FINE_FLOOR && !c.progress[floorId] && <p className="fd-fine">Mythical and Legendary pieces begin here.</p>}
         </header>
         <BossCard floorId={floorId} />
         <Company floorId={floorId} />
         <PartySize floorId={floorId} />
 
-        <div className="fd-choice">
+        <div className="fd-rewards">
           <Difficulties ref={ways} c={c} floorId={floorId} value={difficultyId} onPick={setPicked} />
           <div>
             <div className="flex flex-wrap items-baseline gap-x-3">
@@ -189,14 +192,19 @@ function FloorDetail({ me, floorId }) {
               <p className="flex flex-wrap items-center gap-x-3">
                 <span>About {number(pay.exp)} EXP</span>
                 <Money amount={pay.gold} />
-                <span>and gear</span>
               </p>
             </div>
             <p className="text-sm text-bone-dim">
               {pay.first && `Your first win pays double${harder ? ` and opens ${harder.name}` : ''}. `}
+              {pay.first && `You also get a ${floorId < FINE_FLOOR ? 'Rare piece' : 'piece that is Rare or better'}. `}
               {pay.less > 0 ? `Your level is far above this floor, so it pays you ${Math.round(pay.less * 100)}% less.` : 'A cleaner fight pays more.'}
             </p>
+            <DropChances floorId={floorId} difficultyId={difficultyId} />
+            <p className="text-sm text-bone-dim">{findWords(difficultyId)}</p>
+            <FloorLoot floorId={floorId} difficultyId={difficultyId} classId={c.classId} />
           </div>
+        </div>
+        <div className="fd-choice">
           <div className="fd-power">
             <dl className="contents">
               {measures.map(([k, v]) => (

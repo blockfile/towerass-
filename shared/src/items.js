@@ -1,9 +1,18 @@
+import { MAX_LEVEL } from './classes.js';
+import { difficultyOf, regionOf } from './floors.js';
+import { LOOT_ROWS, WEAPON_KINDS } from './loot/index.js';
+import { POWERS, RELIC_ROWS, powerFrom } from './relics.js';
+
+/**
+ * `power` is how much of a power of the relics a find of this rarity brings along, in shares. A relic has its own instead.
+ * How often each is found: drops.js. Players read Mythical where the data says epic, because saved items carry that id.
+ */
 export const RARITIES = [
-  { id: 'common', name: 'Common', chance: 0.65, mult: 1, subs: 0, value: 1 },
-  { id: 'uncommon', name: 'Uncommon', chance: 0.23, mult: 1.14, subs: 1, value: 1.6 },
-  { id: 'rare', name: 'Rare', chance: 0.09, mult: 1.32, subs: 2, value: 3 },
-  { id: 'epic', name: 'Epic', chance: 0.025, mult: 1.55, subs: 3, value: 7 },
-  { id: 'legendary', name: 'Legendary', chance: 0.005, mult: 1.85, subs: 4, value: 16 },
+  { id: 'common', name: 'Common', mult: 1, subs: 0, value: 1 },
+  { id: 'uncommon', name: 'Uncommon', mult: 1.14, subs: 1, value: 1.6 },
+  { id: 'rare', name: 'Rare', mult: 1.32, subs: 2, value: 3 },
+  { id: 'epic', name: 'Mythical', mult: 1.55, subs: 3, value: 7, power: 0.5 },
+  { id: 'legendary', name: 'Legendary', mult: 1.85, subs: 4, value: 16, power: 1 },
 ];
 export const RARITY_IDS = RARITIES.map((r) => r.id);
 export const rarityOf = (id) => RARITIES.find((r) => r.id === id);
@@ -20,57 +29,64 @@ export const STATS = {
 };
 export const STAT_IDS = Object.keys(STATS);
 
-/** Fixed stats of each slot, as multiples of the stat's level curve. */
+/**
+ * The slots, and the ways a piece can lean in each: its fixed stats, as multiples of the stat's level curve, named after the
+ * stat it has more of than the others. All ways of a slot are worth the same (see the tests). The first is the plain one,
+ * which enemies are measured against.
+ */
 export const SLOTS = {
-  weapon: { id: 'weapon', name: 'Weapon', main: { atk: 2.3 } },
-  helmet: { id: 'helmet', name: 'Helmet', main: { hp: 1.1, def: 0.5 } },
-  armor: { id: 'armor', name: 'Armor', main: { def: 1.4, hp: 0.9 } },
-  gloves: { id: 'gloves', name: 'Gloves', main: { atk: 0.8, crit: 0.4 } },
-  boots: { id: 'boots', name: 'Boots', main: { speed: 1.6, def: 0.4 } },
-  ring: { id: 'ring', name: 'Ring', main: { crit: 1.5, atk: 0.3 } },
-  necklace: { id: 'necklace', name: 'Necklace', main: { mana: 1.5, hp: 0.7 } },
-  artifact: { id: 'artifact', name: 'Artifact', main: { critDmg: 1.6, atk: 0.35 } },
+  weapon: { id: 'weapon', name: 'Weapon', leans: { atk: { atk: 2.3 }, crit: { atk: 1.9, crit: 0.85 }, speed: { atk: 2.05, speed: 1.2 } } },
+  helmet: { id: 'helmet', name: 'Helmet', leans: { hp: { hp: 1.1, def: 0.5 }, mana: { mana: 0.9, def: 1 }, crit: { crit: 0.5, hp: 1, def: 0.3 } } },
+  armor: { id: 'armor', name: 'Armor', leans: { def: { def: 1.4, hp: 0.9 }, hp: { hp: 1.6, def: 0.5 }, speed: { speed: 0.8, hp: 1.1, def: 0.9 } } },
+  gloves: { id: 'gloves', name: 'Gloves', leans: { crit: { atk: 0.8, crit: 0.4 }, speed: { atk: 0.8, speed: 0.9 }, atk: { atk: 1 } } },
+  boots: { id: 'boots', name: 'Boots', leans: { speed: { speed: 1.6, def: 0.4 }, def: { def: 0.55, speed: 0.8 }, hp: { hp: 0.5, speed: 0.8 } } },
+  ring: { id: 'ring', name: 'Ring', leans: { crit: { crit: 1.5, atk: 0.3 }, critDmg: { critDmg: 1.3, atk: 0.4 }, mana: { mana: 0.8, atk: 0.2 } } },
+  necklace: { id: 'necklace', name: 'Necklace', leans: { mana: { mana: 1.5, hp: 0.7 }, hp: { hp: 0.95, mana: 1.1 }, def: { def: 0.85, mana: 1.1, hp: 0.3 } } },
+  artifact: { id: 'artifact', name: 'Artifact', leans: { critDmg: { critDmg: 1.6, atk: 0.35 }, crit: { crit: 1.6, atk: 0.35 }, atk: { atk: 0.75, critDmg: 0.4 } } },
 };
 export const SLOT_IDS = Object.keys(SLOTS);
 
-/** Names per region, in the order: sword, daggers, staff, mace, lute, helmet, armor, gloves, boots, ring, necklace, artifact. */
-const SETS = {
-  entrance: ['en', 'Sentry’s blade', 'Drainwater knives', 'Lampkeeper’s staff', 'Chapel mace', 'Watchman’s lute', 'Dented visor', 'Barracks mail', 'Gate-rope gloves', 'Wading boots', 'Sergeant’s band', 'Cold-lamp pendant', 'Unlit wick'],
-  forest: ['fo', 'Heartwood saber', 'Silkcutters', 'Listening branch', 'Moonbell mace', 'Singing bough', 'Bark crown', 'Mossplate', 'Briar grips', 'Quietstep boots', 'Growth ring', 'Firefly locket', 'Bottled echo'],
-  wastes: ['wa', 'Kesh’s falchion', 'Vulture talons', 'Glassblower’s rod', 'Salt gavel', 'Bone-strung oud', 'Sunblind hood', 'Dunewalker plate', 'Pilgrim’s wraps', 'Red road sandals', 'Marrow ring', 'Dried rose', 'Jar of noon'],
-  abyss: ['ab', 'Tideglass sword', 'Eel fangs', 'Coral scepter', 'Anchor maul', 'Conch lyre', 'Diver’s bell', 'Barnacle mail', 'Pearl-diver’s gloves', 'Lead-soled boots', 'Nacre loop', 'Drowned rosary', 'Lure-light'],
-  frost: ['fr', 'Icebound cutlass', 'Shiver and Shard', 'Aurora distaff', 'Frozen clapper', 'Icicle harp', 'Rime helm', 'Hallfather’s hide', 'White fur mitts', 'Snowblind greaves', 'Census ring', 'Breath in amber', 'Unmelting flake'],
-  celestial: ['ce', 'Meridian blade', 'Twin crescents', 'Orrery staff', 'Comet mace', 'Strings of light', 'Circlet of small moons', 'Starchart mantle', 'Weightless gauntlets', 'Falling-stair boots', 'Orbit band', 'Unfinished star', 'Pocket constellation'],
-  kings: ['ki', 'Oath of the Eleventh', 'The Taster’s forks', 'Archivist’s rule', 'Royal Stamp', 'The Fool’s inheritance', 'Borrowed crown', 'Coronation plate', 'Headsman’s gloves', 'Carpet-treaders', 'Signet of errors', 'Chain of office', 'Dynasty bust'],
-  unknown: ['un', 'Last argument', 'Left and Other', 'The Undecided bough', 'Therefore', 'The lute that starts first', 'Halo, used', 'Coat of corners', 'Someone’s hands', 'Boots facing back', 'Ring with no inside', 'Your first tooth', 'Blank drawing'],
+const pieceOf = (id, floor, name, kind, lean) => {
+  const weapon = WEAPON_KINDS.includes(kind);
+  return { id, name, slot: weapon ? 'weapon' : kind, region: regionOf(floor).id, floor, lean, ...(weapon && { weapon: kind }) };
 };
-const KINDS = [['sword', 'weapon'], ['daggers', 'weapon'], ['staff', 'weapon'], ['mace', 'weapon'], ['lute', 'weapon'], ['helmet', 'helmet'], ['armor', 'armor'], ['gloves', 'gloves'], ['boots', 'boots'], ['ring', 'ring'], ['necklace', 'necklace'], ['artifact', 'artifact']];
-
-/** One relic per milestone boss. Slightly stronger than other items of the same rarity. */
-const RELICS = [
-  ['b.gatekeeper', 'The First Key', 'artifact', 'entrance', 'gatekeeper'],
-  ['b.lampkeeper', 'Cold flame', 'necklace', 'entrance', 'lampkeeper'],
-  ['b.eldergrove', 'Heart of the Eldergrove', 'armor', 'forest', 'eldergrove'],
-  ['b.embermaw', 'Embermaw’s tooth', 'artifact', 'wastes', 'embermaw'],
-  ['b.kingBelow', 'Crown of the drowned', 'helmet', 'abyss', 'kingBelow'],
-  ['b.winterQueen', 'Her favourite season', 'ring', 'frost', 'winterQueen'],
-  ['b.regentOfNothing', 'Wings of the vacant heaven', 'boots', 'celestial', 'regentOfNothing'],
-  ['b.kingAsh', 'Hands of ash', 'gloves', 'kings', 'kingAsh'],
-  ['b.kingRain', 'Rain, collected', 'necklace', 'kings', 'kingRain'],
-  ['b.kingOfKings', 'The footstool', 'boots', 'kings', 'kingOfKings'],
-  ['b.firstAscender', 'Ysolde’s warning', 'ring', 'unknown', 'firstAscender'],
-  ['b.theAscendant', 'What the Tower held', 'artifact', 'unknown', 'theAscendant'],
-];
-
+/**
+ * Everything there is to wear: { id, name, slot, region, floor, lean, weapon?, boss?, power? }.
+ *   floor   the only one it is found on             lean   which of SLOTS[slot].leans it has
+ *   weapon  its kind, which decides the class       boss   who leaves this relic behind
+ *   power   mods the relic gives while worn, see relics.js
+ */
 export const ITEM_TEMPLATES = Object.fromEntries([
-  ...Object.entries(SETS).flatMap(([region, [prefix, ...names]]) =>
-    KINDS.map(([kind, slot], i) => ({ id: `${prefix}.${kind}`, name: names[i], slot, region, ...(slot === 'weapon' && { weapon: kind }) }))),
-  ...RELICS.map(([id, name, slot, region, boss]) => ({ id, name, slot, region, boss })),
+  ...Object.entries(LOOT_ROWS).flatMap(([floor, rows]) => rows.filter(([, name]) => name).map(([id, ...row]) => pieceOf(id, Number(floor), ...row))),
+  ...RELIC_ROWS.map(([boss, name, slot, lean, power], i) => ({ ...pieceOf(`b.${boss}`, i + 1, name, slot, lean), boss, power: powerFrom(power) })),
 ].map((x) => [x.id, x]));
 
+/** The relic a boss leaves behind. Slightly stronger than other items of the same rarity. */
+export const relicOf = (bossId) => ITEM_TEMPLATES[`b.${bossId}`];
+/** Chance that a win brings each hero this relic. */
+export const relicChance = (difficultyId) => difficultyOf(difficultyId).relic / 100;
+
+/** The place of a kind on this floor or on the nearest one of its region that has it, the lower one of two: [id, name, kind, leaning]. */
+export function nearestPlace(floorId, kind, ok = () => true) {
+  const [first, last] = regionOf(floorId).floors;
+  const near = Array.from({ length: last - first + 1 }, (_, i) => first + i).sort((a, b) => Math.abs(a - floorId) - Math.abs(b - floorId) || a - b);
+  for (const id of near) {
+    const row = LOOT_ROWS[id].find((r) => r[2] === kind && ok(r));
+    if (row) return row;
+  }
+  return null;
+}
+/** What can be found on a floor besides the relic of its boss. With `weapon`, only what the class with that weapon can use. */
+export const lootOf = (floorId, weapon) => LOOT_ROWS[floorId]
+  .map(([id, name, kind]) => ITEM_TEMPLATES[name ? id : nearestPlace(floorId, kind, (r) => r[1])[0]])
+  .filter((t) => !weapon || !t.weapon || t.weapon === weapon);
+
+/** What a hero visibly wears, reduced to what the model needs: { [slot]: { id, rarity, enhance, region } }. */
+export const lookOf = (items) => Object.fromEntries(items.map(({ slot, rarity, enhance, templateId }) => [slot, { id: templateId, rarity, enhance, region: ITEM_TEMPLATES[templateId].region }]));
+
 export const MATERIALS = {
-  ember: { id: 'ember', name: 'Ember shard', desc: 'Enhances gear to +5. Found on every floor.' },
-  resin: { id: 'resin', name: 'Echo resin', desc: 'Enhances gear past +5. Found from floor 6 up.' },
+  ember: { id: 'ember', name: 'Ember shard', desc: 'Enhances gear to +4. Found on every floor.' },
+  resin: { id: 'resin', name: 'Echo resin', desc: 'Enhances gear past +4. Found from floor 6 up.' },
   core: { id: 'core', name: 'Guardian core', desc: 'Enhances gear past +10. Bosses drop it from floor 11 up.' },
 };
 export const MATERIAL_IDS = Object.keys(MATERIALS);
@@ -85,13 +101,13 @@ export const POTIONS_PER_RUN = 3;
 const round = (stat, v) => (STATS[stat].pct || stat === 'speed' ? Math.round(v * 10) / 10 : Math.round(v));
 const curve = (stat, level) => STATS[stat].base + STATS[stat].perLevel * level;
 
-/** Roll a new item (no owner or id yet). */
-export function rollItem(rng, { templateId, rarity, level }) {
+/** Roll a new item (no owner or id yet). With `classId` the power of a rare find is one that this class can use. */
+export function rollItem(rng, { templateId, rarity, level, classId }) {
   const template = ITEM_TEMPLATES[templateId];
   const r = rarityOf(rarity);
-  const bonus = template.boss ? 1.1 : 1;
+  const bonus = template.boss ? 1.05 : 1;
   const stats = {};
-  for (const [stat, mult] of Object.entries(SLOTS[template.slot].main)) {
+  for (const [stat, mult] of Object.entries(SLOTS[template.slot].leans[template.lean])) {
     stats[stat] = round(stat, curve(stat, level) * mult * r.mult * bonus * rng.range(0.94, 1.06));
   }
   const pool = STAT_IDS.filter((s) => !(s in stats));
@@ -100,8 +116,12 @@ export function rollItem(rng, { templateId, rarity, level }) {
     const stat = pool.splice(rng.int(0, pool.length - 1), 1)[0];
     subs.push({ stat, value: Math.max(1, round(stat, curve(stat, level) * 0.42 * r.mult * rng.range(0.85, 1.15))) });
   }
-  return { templateId, slot: template.slot, rarity, level, stats, subs, enhance: 0, failStreak: 0 };
+  const power = r.power && !template.boss && rng.pick(Object.keys(POWERS).filter((id) => !POWERS[id].good || POWERS[id].good.includes(classId)));
+  return { templateId, slot: template.slot, rarity, level, stats, subs, ...(power && { power }), enhance: 0 };
 }
+
+/** What a piece does besides its stats: { [mod]: amount }, empty for most. */
+export const modsOfItem = ({ templateId, rarity, power }) => ITEM_TEMPLATES[templateId].power ?? (power ? powerFrom(power, rarityOf(rarity).power) : {});
 
 export const MAX_ENHANCE = 15;
 export const ENHANCE_STEP = 0.07;
@@ -121,3 +141,11 @@ export function canEquip(classWeapon, item) {
   const { weapon } = ITEM_TEMPLATES[item.templateId];
   return !weapon || weapon === classWeapon;
 }
+
+/**
+ * Hero level it takes to put a piece on: twelve below its own, or a quarter of its own where that is more. Whatever a hero
+ * finds on a floor and difficulty that is open to them, they can wear at once: `node scripts/career.mjs levels` in the server shows it.
+ */
+export const levelNeeded = (item) => Math.min(MAX_LEVEL, Math.max(1 + Math.floor(item.level / 4), item.level - 12));
+/** The highest item level a hero of this level can put on. */
+export const wearableLevel = (heroLevel) => (heroLevel >= MAX_LEVEL ? Infinity : Math.min(4 * heroLevel - 1, heroLevel + 12));

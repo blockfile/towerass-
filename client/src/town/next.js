@@ -5,7 +5,7 @@ import { placeName, wayInto } from '../lib/tower.js';
 
 const isFull = (c) => c.items.filter((i) => !i.equipped).length >= INVENTORY_LIMIT;
 /** The place that sells draughts. */
-const DRAUGHTS = 'market';
+const DRAUGHTS = 'still';
 
 /** The way up: the next floor, on the last one the next difficulty. Without the level for it, the floor where that is to be had. */
 function climb(c) {
@@ -30,7 +30,7 @@ function climb(c) {
 export function nextSteps({ character: c, fight }) {
   // The way back into a fight is over every page.
   if (fight) return [];
-  const gain = Math.max(0, ...c.items.filter((i) => !i.equipped).map((i) => gearChange(c, i)));
+  const gain = Math.max(0, ...c.items.filter((i) => !i.equipped && i.tradeStatus !== 'listed').map((i) => gearChange(c, i)));
   return [
     climb(c),
     isFull(c) && { id: 'bag', place: 'inn', state: { makeRoom: true }, words: 'Your bag is full: make room' },

@@ -2,16 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import {
   CLASSES, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
-  canEquip, gearChange, itemStats, leadOf, rarityOf, rarityRank, salvageYield, sellValue,
+  canEquip, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, salvageYield, sellBlock, sellValue,
 } from '@ascension/shared';
 import { BagCount } from '../components/BagRoom.jsx';
-import { ItemDetail, ItemTile, fullName } from '../components/ItemCard.jsx';
+import { ItemDetail, ItemTile, flawWords, fullName } from '../components/ItemCard.jsx';
 import SkillsTab from '../components/SkillsTab.jsx';
+import { SellDialog } from '../components/market/SellForm.jsx';
+import { Price } from '../components/market/parts.jsx';
 import { ThingIcon, Things, materialWords } from '../components/Things.jsx';
 import { ItemIcon } from '../components/icons.jsx';
 import { Bar, Button, Dialog, Money, Select, Slab, toast } from '../components/ui.jsx';
-import { cx, listOf, number, statValue } from '../lib/format.js';
+import { aClass, capital, cx, listOf, number, statValue } from '../lib/format.js';
 import { useMedia, useTitle } from '../lib/hooks.js';
+import { timeLeft, useCancel, useStall } from '../lib/market.js';
 import { useChange, useMe } from '../lib/me.js';
 import { floorForReaction } from '../lib/tower.js';
 import HeroView from '../three/HeroView.jsx';
@@ -59,7 +62,7 @@ const Gain = ({ verb, things }) => (
 );
 
 function Slot({ slot, item, selected, onPick }) {
-  if (item) return <ItemTile item={item} selected={selected} onClick={() => onPick(item.id)} className="size-16 lg:size-20" label={`${SLOTS[slot].name}: ${fullName(item)}, ${rarityOf(item.rarity).name.toLowerCase()}, level ${item.level}`} />;
+  if (item) return <ItemTile item={item} selected={selected} onClick={() => onPick(item.id)} className="size-16 lg:size-20" label={`${SLOTS[slot].name}: ${fullName(item)}, ${rarityOf(item.rarity).name.toLowerCase()}, level ${item.level}${flawWords(item)}`} />;
   return (
     <div role="img" aria-label={`${SLOTS[slot].name}: empty`} title={SLOTS[slot].name} className="slab grid size-16 place-items-center [--cut:14%] [--lean:0.306] lg:size-20 [--face:var(--color-dusk-950)]">
       <ItemIcon slot={slot} className="size-1/2 text-dusk-700" />
@@ -145,27 +148,58 @@ function Supplies({ c }) {
   const things = Object.fromEntries([...POTION_IDS.map((id) => [id, c.potions[id] ?? 0]), ...MATERIAL_IDS.map((id) => [id, c.materials[id] ?? 0])]);
   return (
     <section aria-labelledby="supplies-title" className="border-t border-dusk-700 pt-5">
-      <h2 id="supplies-title" className="mb-3 text-2xl">Supplies</h2>
+      <div className="mb-3 flex items-center justify-between gap-4">
+        <h2 id="supplies-title" className="text-2xl">Supplies</h2>
+        {Object.values(things).some(Boolean) && <Button size="sm" to="/market?tab=sell">Sell on the market</Button>}
+      </div>
       <Things things={things} className="grid grid-cols-5 gap-x-2" />
     </section>
   );
 }
 
-function Detail({ item, c, worn, act, onDispose }) {
+/** What stands in for all the other buttons while an item is for sale: it can do nothing else until it is taken back. */
+function OnMarket({ item, onReprice }) {
+  const stall = useStall();
+  const cancel = useCancel(() => toast('Back in your bag', 'good'));
+  const listing = stall.data?.listings.find((l) => l.item?.id === item.id);
+  return (
+    <div className="mt-6 low:mt-3">
+      <p className="text-lg font-bold">On the market</p>
+      <p className="mt-1 mb-4 min-h-12 text-bone-dim">{listing ? <>For <Price currency={listing.currency} amount={listing.price} />, {timeLeft(listing.until)} left. You cannot wear or change it until you take it back.</> : stall.isError ? 'The market cannot be reached right now.' : ''}</p>
+      <div className="grid grid-cols-2 gap-2.5">
+        <Button disabled={!listing} onClick={() => onReprice(listing)}>Change price</Button>
+        <Button disabled={!listing} busy={cancel.isPending} onClick={() => cancel.mutate({ listingId: listing.id })}>Take back</Button>
+      </div>
+    </div>
+  );
+}
+
+function Detail({ item, c, worn, act, onDispose, onMarket }) {
   const wearing = worn[item.slot];
   const fits = canEquip(CLASSES[c.classId].weapon, item);
+  const need = levelToWear(item);
   const busy = act.isPending;
+  const against = wearing && wearing.id !== item.id ? wearing : null;
+  if (item.tradeStatus === 'listed') return <ItemDetail item={item} against={against}><OnMarket item={item} onReprice={(listing) => onMarket({ goods: { item }, listing })} /></ItemDetail>;
   return (
-    <ItemDetail item={item} against={wearing && wearing.id !== item.id ? wearing : null}>
+    <ItemDetail item={item} against={against}>
       <div className="mt-6 grid gap-2.5 low:mt-3 low:gap-2 lg:low:[&_.slab-btn]:min-h-10">
         {item.equipped ? (
           <Button busy={busy} onClick={() => act.mutate({ itemId: item.id, on: false })}>Take off</Button>
+        ) : fits && c.level < need ? (
+          <p className="text-bone-dim">You can wear this from level {need}.</p>
         ) : fits ? (
           <Button variant="primary" busy={busy} onClick={() => act.mutate({ itemId: item.id, on: true })}>{wearing ? 'Equip instead' : 'Equip'}</Button>
         ) : (
-          <p className="text-bone-dim">A {CLASSES[c.classId].name.toLowerCase()} cannot use this weapon.</p>
+          <p className="text-bone-dim">{capital(aClass(c.classId))} cannot use this weapon.</p>
         )}
-        <Button to="/forge" state={{ itemId: item.id }}>Enhance at the forge</Button>
+        {/* Nothing can be done for a broken piece at the forge. */}
+        {sellBlock(item) ? item.flaw !== 'broken' && <Button to="/forge" state={{ itemId: item.id }}>Enhance at the forge</Button> : item.flaw === 'broken' ? <Button size="sm" className="min-h-12" onClick={() => onMarket({ goods: { item } })}>Sell on the market</Button> : (
+          <div className="grid grid-cols-2 gap-2.5">
+            <Button size="sm" className="min-h-12" to="/forge" state={{ itemId: item.id }}>Enhance</Button>
+            <Button size="sm" className="min-h-12 px-2" onClick={() => onMarket({ goods: { item } })}>Sell on the market</Button>
+          </div>
+        )}
         {!item.equipped && (
           <div className="grid grid-cols-2 gap-2.5">
             <Button size="sm" onClick={() => onDispose('sell', [item])}><Gain verb="Sell" things={{ gold: sellValue(item) }} /></Button>
@@ -222,9 +256,9 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
   const [rarity, setRarity] = useState('');
   const [sort, setSort] = useState('newest');
   const [marked, setMarked] = useState(() => (makeRoom ? new Set() : null)); // null: browsing. A Set of ids: choosing what to sell or salvage.
-  const shown = useMemo(() => items.filter((i) => (!slot || i.slot === slot) && (!rarity || i.rarity === rarity)).sort(SORT[sort][1]), [items, slot, rarity, sort]);
+  const shown = useMemo(() => items.filter((i) => (!marked || i.tradeStatus !== 'listed') && (!slot || i.slot === slot) && (!rarity || i.rarity === rarity)).sort(SORT[sort][1]), [items, slot, rarity, sort, marked]);
   const [touched, setTouched] = useState(null);
-  const chosen = marked ? items.filter((i) => marked.has(i.id)) : [];
+  const chosen = marked ? items.filter((i) => i.tradeStatus !== 'listed' && marked.has(i.id)) : [];
   const last = !beside && items.find((i) => i.id === touched);
   const toggle = (id) => setMarked((m) => {
     const next = new Set(m);
@@ -248,8 +282,11 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
     return (
       <div className="py-16 text-center">
         <p className="font-display text-3xl">Your bag is empty</p>
-        <p className="mt-2 mb-6 text-bone-dim">Bosses drop gear. The market in town sells a plain piece for every slot.</p>
-        <Button variant="primary" to="/town">Back to town</Button>
+        <p className="mt-2 mb-6 text-bone-dim">Bosses drop gear, and other heroes sell theirs on the market.</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button variant="primary" to="/town">Back to town</Button>
+          <Button to="/market">Look at the market</Button>
+        </div>
       </div>
     );
   }
@@ -273,7 +310,7 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
         <ul className="grid grid-cols-4 gap-2.5 @sm:grid-cols-5 @lg:grid-cols-6 @2xl:grid-cols-7 @3xl:grid-cols-8 @4xl:grid-cols-10">
           {shown.map((i) => (
             <li key={i.id}>
-              <ItemTile item={i} className="aspect-square w-full" selected={i.id === (marked && !beside ? touched : picked)} marked={marked?.has(i.id)} onClick={() => (marked ? mark(i) : onPick(i.id))} />
+              <ItemTile item={i} className="aspect-square w-full" listed={i.tradeStatus === 'listed'} selected={i.id === (marked && !beside ? touched : picked)} marked={marked?.has(i.id)} onClick={() => (marked ? mark(i) : onPick(i.id))} />
             </li>
           ))}
         </ul>
@@ -329,6 +366,8 @@ export default function Hero() {
   const tab = params.get('tab') === 'skills' ? 'skills' : 'equipment';
   const [picked, setPicked] = useState(null);
   const [ask, setAsk] = useState(null);
+  /** { goods, listing? }: the item a price is being named for */
+  const [selling, setSelling] = useState(null);
   const worn = useMemo(() => Object.fromEntries(c.items.filter((i) => i.equipped).map((i) => [i.slot, i])), [c.items]);
   const bag = useMemo(() => c.items.filter((i) => !i.equipped), [c.items]);
   const gains = useMemo(() => new Map(c.items.map((i) => [i.id, gearChange(c, i)])), [c]);
@@ -356,7 +395,7 @@ export default function Hero() {
     const items = ask.items.filter((i) => !kept.includes(i));
     setAsk(items.length ? { ...ask, items } : null);
   };
-  const detail = item && <Detail item={item} c={c} worn={worn} act={act} onDispose={onDispose} />;
+  const detail = item && <Detail item={item} c={c} worn={worn} act={act} onDispose={onDispose} onMarket={setSelling} />;
 
   const equipment = () => (
     // On a phone the bag comes right after the hero. Beside it, everything about the hero stands in one column.
@@ -374,16 +413,17 @@ export default function Hero() {
         <aside aria-label="Selected item" className="col-start-3 row-span-2 row-start-1 min-w-0">
           {/* As tall as it can be where it stands before the page is scrolled. */}
           <Slab className="sticky top-24 flex max-h-[calc(100dvh-10.75rem)] flex-col">
-            <div className="scroll-thin min-h-0 overflow-y-auto p-6">{detail ?? <p className="py-10 text-center text-bone-dim">Select an item to compare it with what you wear.</p>}</div>
+            <div className="scroll-thin min-h-0 overflow-y-auto p-6 [@media(max-height:52rem)]:px-5 [@media(max-height:52rem)]:py-3.5">{detail ?? <p className="py-10 text-center text-bone-dim">Select an item to compare it with what you wear.</p>}</div>
           </Slab>
         </aside>
       ) : (
-        <Dialog open={!!item && !ask} onClose={() => setPicked(null)} className="w-[92vw] max-w-md">
+        <Dialog open={!!item && !ask && !selling} onClose={() => setPicked(null)} className="w-[92vw] max-w-md">
           {detail}
           <Button size="sm" className="mt-2.5 w-full" onClick={() => setPicked(null)}>Close</Button>
         </Dialog>
       )}
       <DisposeDialog ask={ask} gains={gains} busy={dispose.isPending} onClose={() => setAsk(null)} onKeep={onKeep} onConfirm={() => dispose.mutate({ mode: ask.mode, itemIds: ask.items.map((i) => i.id) })} />
+      <SellDialog goods={selling?.goods} listing={selling?.listing} onClose={() => setSelling(null)} />
     </div>
   );
   return (

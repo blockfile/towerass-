@@ -1,0 +1,168 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../src/index.js';
+
+const rows = Object.entries(G.LOOT_ROWS).flatMap(([floor, list]) => list.map(([id, name, kind, lean]) => ({ floor: Number(floor), id, name, kind, lean, slot: G.WEAPON_KINDS.includes(kind) ? 'weapon' : kind })));
+const pieces = Object.values(G.ITEM_TEMPLATES);
+const open = G.openPlaces();
+
+test('every floor has the kinds the rule gives it, and three floors in a row bring every slot', () => {
+  assert.deepEqual(Object.keys(G.LOOT_ROWS).map(Number), G.FLOORS.map((f) => f.id));
+  assert.deepEqual(G.WEAPON_KINDS, G.CLASS_IDS.map((c) => G.CLASSES[c].weapon));
+  for (const f of G.FLOORS) {
+    assert.deepEqual(G.LOOT_ROWS[f.id].map((r) => r[2]).sort(), G.kindsOn(f.id).sort(), `floor ${f.id}`);
+    if (f.id > 98) continue;
+    const near = new Set(rows.filter((r) => r.floor >= f.id && r.floor < f.id + 3).map((r) => r.slot));
+    assert.equal(near.size, G.SLOT_IDS.length, `floors ${f.id} to ${f.id + 2}`);
+  }
+});
+
+test('nothing is found on two floors, and no two things share a name', () => {
+  assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
+  const seen = new Map();
+  for (const t of pieces) {
+    const name = t.name.toLowerCase();
+    assert.ok(!seen.has(name), `${t.id} and ${seen.get(name)} are both called ${t.name}`);
+    seen.set(name, t.id);
+    assert.ok(!/['"]/.test(t.name) && t.name === t.name.trim(), `${t.id}: ${t.name}`);
+  }
+  for (const r of rows) if (/^f\d/.test(r.id)) assert.equal(r.id, `f${r.floor}.${r.kind}`);
+});
+
+test('every id resolves, and what is in old bags is still there', () => {
+  assert.equal(pieces.length, rows.length - open.length + 100);
+  for (const [id, t] of Object.entries(G.ITEM_TEMPLATES)) {
+    assert.equal(t.id, id);
+    assert.equal(t.region, G.regionOf(t.floor).id, id);
+    assert.ok(G.SLOTS[t.slot].leans[t.lean], `${id} leans to ${t.lean}`);
+  }
+  for (const { prefix, id: region } of Object.values(G.REGIONS)) {
+    for (const set of [prefix, `${prefix}2`]) for (const kind of [...G.WEAPON_KINDS, ...G.SLOT_IDS.slice(1)]) assert.equal(G.ITEM_TEMPLATES[`${set}.${kind}`]?.region, region, `${set}.${kind}`);
+  }
+});
+
+test('a slot never leans the same way twice in a row on the way up', () => {
+  for (const slot of G.SLOT_IDS) {
+    const way = [...new Map(rows.filter((r) => r.slot === slot).map((r) => [r.floor, r])).values()];
+    way.reduce((below, r) => {
+      assert.notEqual(r.lean, below.lean, `${slot} on floors ${below.floor} and ${r.floor}`);
+      return r;
+    });
+    for (const lean of Object.keys(G.SLOTS[slot].leans)) assert.ok(way.filter((r) => r.lean === lean).length >= way.length / 4, `${slot} ${lean}`);
+  }
+  for (const f of G.FLOORS.filter((x) => x.id % 2)) assert.equal(new Set(rows.filter((r) => r.floor === f.id && r.slot === 'weapon').map((r) => r.lean)).size, 1, `weapons of floor ${f.id}`);
+});
+
+test('every boss leaves one relic, on its own floor, with a power somebody can use', () => {
+  const relics = pieces.filter((t) => t.boss);
+  assert.deepEqual(relics.map((t) => t.boss), G.BOSSES.map((b) => b.id));
+  assert.equal(new Set(relics.map((t) => JSON.stringify([t.slot, t.power]))).size, 100, 'no two relics are the same but for the name');
+  for (const t of relics) {
+    assert.equal(t.floor, G.ENEMIES[t.boss].floorId, t.id);
+    assert.equal(G.relicOf(t.boss), t);
+    assert.notEqual(t.slot, 'weapon');
+    assert.ok(G.powerFits(t.power)?.length !== 0, t.id);
+    assert.ok(Object.keys(t.power).every((mod) => G.POWERS[mod]) && G.powerWords(t.power).endsWith('.'), t.id);
+  }
+});
+
+test('the first seventeen floors are finished', () => {
+  for (let f = 1; f <= 17; f++) assert.ok(open.every((p) => p.floorId !== f), `floor ${f}`);
+});
+
+test('all loot is finished', { todo: open.length > 0 && `${open.length} places without a name` }, () => assert.equal(open.length, 0));
+
+test('a floor that is not finished lends the nearest piece of its region', () => {
+  for (const f of G.FLOORS) {
+    const loot = G.lootOf(f.id);
+    assert.deepEqual(loot.map((t) => t.weapon ?? t.slot), G.LOOT_ROWS[f.id].map((r) => r[2]), `floor ${f.id}`);
+    for (const t of loot) assert.ok(t.region === f.region && !t.boss, `floor ${f.id} ${t.id}`);
+    for (const c of G.CLASS_IDS) {
+      const mine = G.lootOf(f.id, G.CLASSES[c].weapon);
+      assert.equal(mine.length, f.id % 2 ? 3 : 5);
+      assert.equal(mine.filter((t) => t.weapon).length, f.id % 2);
+    }
+  }
+});
+
+// ---- worth
+
+const LEVELS = [5, 10, 20, 40, 70, 100];
+const SLOTS = Object.values(G.SLOTS);
+/** What one share of mana is worth in shares of HP. The number for power does not know mana. */
+const MANA = 0.78;
+const curve = (stat, level) => G.STATS[stat].base + G.STATS[stat].perLevel * level;
+/** Power of a hero in gear with these leanings: { [slot]: lean } */
+function powerIn(classId, level, leans) {
+  const items = SLOTS.map((s) => {
+    const { mana = 0, hp = 0, ...rest } = s.leans[leans[s.id]];
+    const stats = { ...rest, hp: hp + mana * MANA };
+    return { templateId: 'en.ring', stats: Object.fromEntries(Object.entries(stats).map(([k, m]) => [k, curve(k, level) * m * 1.7])) };
+  });
+  return G.powerOf(G.heroStats({ classId, level, items }));
+}
+const plain = Object.fromEntries(SLOTS.map((s) => [s.id, Object.keys(s.leans)[0]]));
+
+test('all ways a slot can lean are worth the same', () => {
+  const rng = new G.Rng(11);
+  const others = Array.from({ length: 40 }, () => Object.fromEntries(SLOTS.map((s) => [s.id, rng.pick(Object.keys(s.leans))])));
+  const mean = (slot, lean) => {
+    let sum = 0;
+    for (const classId of G.CLASS_IDS) for (const level of LEVELS) for (const o of others) sum += Math.log(powerIn(classId, level, { ...o, [slot]: lean }));
+    return Math.exp(sum / (G.CLASS_IDS.length * LEVELS.length * others.length));
+  };
+  for (const { id, leans } of SLOTS) {
+    const worth = Object.keys(leans).map((lean) => mean(id, lean));
+    assert.ok(Math.max(...worth) / Math.min(...worth) < 1.015, `${id}: ${worth.map(Math.round)}`);
+  }
+});
+
+test('no choice of leanings is much stronger than plain gear', () => {
+  const all = SLOTS.reduce((list, s) => list.flatMap((x) => Object.keys(s.leans).map((lean) => ({ ...x, [s.id]: lean }))), [{}]);
+  for (const level of [10, 50, 100]) {
+    const base = powerIn('warrior', level, plain);
+    const best = Math.max(...all.map((x) => powerIn('warrior', level, x)));
+    assert.ok(best < base * 1.12, `level ${level}: ${(best / base).toFixed(3)}`);
+  }
+});
+
+test('the best powers in every slot are worth about a tenth', () => {
+  for (const classId of G.CLASS_IDS) {
+    for (const level of LEVELS) {
+      const stats = (mods) => G.heroStats({ classId, level, items: mods.map((power, i) => ({ templateId: i ? 'en.ring' : 'en.sword', rarity: 'legendary', power, stats: { ...G.SLOTS[G.SLOT_IDS[i]].leans[plain[G.SLOT_IDS[i]]] } })) });
+      const none = stats(Array(8).fill(null));
+      for (const mod of Object.keys(G.POWERS)) {
+        const s = stats(Array(8).fill(mod));
+        const attack = (x) => x.atk * G.critFactor(x) * G.haste(x);
+        const staying = (x) => x.hp / (1 - G.mitigation(x.def, level));
+        assert.ok(attack(s) < attack(none) * 1.13, `${classId} ${level} ${mod}: ${(attack(s) / attack(none)).toFixed(3)} damage`);
+        assert.ok(staying(s) < staying(none) * 1.14, `${classId} ${level} ${mod}: ${(staying(s) / staying(none)).toFixed(3)} to live on`);
+      }
+    }
+  }
+});
+
+test('epic and legendary finds bring a power the finder can use, others none, and relics keep their own', () => {
+  const rng = new G.Rng(3);
+  const roll = (templateId, rarity, classId) => G.rollItem(rng, { templateId, rarity, level: 30, classId });
+  for (const classId of G.CLASS_IDS) {
+    for (let i = 0; i < 60; i++) {
+      for (const [rarity, share] of [['epic', 0.5], ['legendary', 1]]) {
+        const item = roll('wa.boots', rarity, classId);
+        const { good } = G.POWERS[item.power];
+        assert.ok(!good || good.includes(classId), `${classId} ${item.power}`);
+        assert.deepEqual(G.modsOfItem(item), { [item.power]: Math.round(G.POWERS[item.power].share * share * 1e4) / 1e4 });
+      }
+    }
+  }
+  for (const rarity of ['common', 'uncommon', 'rare']) assert.deepEqual(G.modsOfItem(roll('wa.boots', rarity, 'mage')), {});
+  const relic = roll('b.sunder', 'legendary', 'mage');
+  assert.equal(relic.power, undefined);
+  assert.deepEqual(G.modsOfItem(relic), G.ITEM_TEMPLATES['b.sunder'].power);
+  assert.ok(!G.POWERS[roll('wa.boots', 'epic').power].good, 'without a class, one for everybody');
+});
+
+test('the level a find needs rises with it, and wearableLevel is its other side', () => {
+  for (let level = 2; level <= 116; level++) assert.ok(G.levelNeeded({ level }) >= G.levelNeeded({ level: level - 1 }));
+  for (let hero = 1; hero <= 100; hero++) for (let level = 1; level <= 116; level++) assert.equal(G.levelNeeded({ level }) <= hero, level <= G.wearableLevel(hero), `${hero} ${level}`);
+});

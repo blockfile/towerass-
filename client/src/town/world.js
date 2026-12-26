@@ -40,13 +40,14 @@ const LINGER = 5;
 const GATE = { z: 25.9, half: 3.6 };
 const TALK = 2.9;
 /** Names stand over the painted signs of the buildings. */
-const SIGN = { gate: [0, 9.6, 23.5], forge: [-21.2, 7, 84], market: [21.9, 6.9, 84], hall: [-18.8, 6.4, 108.8], vault: [23.7, 6.2, 57], inn: [17.7, 5.7, 110.2] };
+const SIGN = { gate: [0, 9.6, 23.5], forge: [-21.2, 7, 84], market: [21.9, 6.9, 84], still: [17.2, 6.6, 95], hall: [-18.8, 6.4, 108.8], vault: [23.7, 6.2, 57], inn: [17.7, 5.7, 110.2] };
 /** What the townsfolk wear. Only the warden is armed. */
 const gear = (rarity, region) => ({ rarity, region, enhance: 0 });
 const DRESS = {
   warden: { armor: gear('rare', 'kings'), helmet: gear('rare', 'kings'), gloves: gear('rare', 'kings'), boots: gear('rare', 'kings'), weapon: gear('rare', 'kings') },
   smith: { gloves: gear('common', 'wastes'), boots: gear('common', 'wastes') },
   trader: { armor: gear('uncommon', 'forest'), boots: gear('uncommon', 'forest') },
+  brewer: { armor: gear('uncommon', 'wastes'), gloves: gear('uncommon', 'wastes') },
   herald: { armor: gear('legendary', 'celestial'), gloves: gear('legendary', 'celestial') },
   keeper: { armor: gear('rare', 'abyss'), helmet: gear('rare', 'abyss'), gloves: gear('rare', 'abyss') },
 };
@@ -734,6 +735,11 @@ export class Town {
     }
     if (best && (!floor || least < floor.d + 1)) return best;
     return floor && floor.d < 220 ? { x: floor.x, z: floor.z } : null;
+  }
+  /** So many sales nobody has looked at yet: it stands on the Market's door. */
+  sold(count) {
+    const { name, does } = PLACES.find((p) => p.id === 'market');
+    this.labels.set(this.signs.find((s) => s.id === 'market').tag, { name, sub: does, count });
   }
   hover(it) {
     const tagOf = (h) => h?.who?.tag ?? h?.folk?.tag ?? (h?.place ? this.signs.find((s) => s.id === h.place).tag : null);

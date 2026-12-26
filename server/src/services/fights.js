@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import {
-  DIFFICULTY_IDS, INVENTORY_LIMIT, ITEM_TEMPLATES, POTIONS_PER_RUN, classSkills, gainExp, heroStats, isUnlocked, learnBlock, levelsShort, powerOf, roleOf, skillPoints,
+  DIFFICULTY_IDS, INVENTORY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, heroStats, isUnlocked, learnBlock, levelsShort, lookOf, powerOf, roleOf, skillPoints,
 } from '@ascension/shared';
 import { checkEntry, othersTooLow } from '../lib/entry.js';
 import { GameError } from '../lib/errors.js';
@@ -14,10 +14,6 @@ import { bagCount, lockCharacter } from './inventory.js';
 
 const seed = () => crypto.randomBytes(4).readUInt32LE();
 const POTION_KINDS = ['health', 'mana'];
-
-/** What a hero visibly wears: { slot: { rarity, enhance, region } }. */
-export const lookOf = (items) =>
-  Object.fromEntries(items.map((i) => [i.slot, { rarity: i.rarity, enhance: i.enhance, region: ITEM_TEMPLATES[i.templateId].region }]));
 
 const equipped = (characterId, session = null) => Item.find({ characterId, equipped: true }).session(session).lean();
 
@@ -62,7 +58,7 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
       const items = await equipped(id, session);
       const base = { characterId: String(id), name: c.name, classId: c.classId, level: c.level };
       const { skills, slots } = buildOf(c);
-      heroes.push({ ...base, stats: heroStats({ ...base, items, skills }), look: lookOf(items), potions, skills, slots });
+      heroes.push({ ...base, stats: heroStats({ ...base, items, skills }), look: lookOf(items), gear: items.map(({ templateId, rarity, power }) => ({ templateId, rarity, power })), potions, skills, slots });
       members.push({ ...base, potions, seed: seed() });
     }
     if (low.length) throw othersTooLow(low, floorId, difficultyId);
@@ -109,19 +105,35 @@ function teamView(fight, { characterId, performance, skill, tally, alive }) {
   return { characterId: String(characterId), name, classId, performance, skill, tally, alive };
 }
 
+/** Below this share of taking part (see Fight.part) a hero only stood by. */
+const STOOD_BY = 0.2;
+
+/** Pay goes by taking part, or idle second accounts would earn for a strong hero. Finds are for everybody who did something. */
+function earned(reward, part) {
+  if (part >= 1) return reward;
+  const share = (n) => Math.round(n * part);
+  const bonus = reward.firstClearBonus;
+  return {
+    ...reward, exp: share(reward.exp), gold: share(reward.gold), items: part ? reward.items : [],
+    materials: Object.fromEntries(Object.entries(reward.materials).map(([id, n]) => [id, share(n)]).filter(([, n]) => n > 0)),
+    firstClearBonus: bonus && part ? { exp: share(bonus.exp), gold: share(bonus.gold) } : null,
+  };
+}
+
 async function payHero({ fight, member, c, outcome, roll, session }) {
   const { floorId, difficultyId } = fight;
   const { won, hero } = outcome;
   const rank = DIFFICULTY_IDS.indexOf(difficultyId) + 1;
   // A party can take a hero above what they have unlocked. They keep the loot, but earn progress only in order.
   const eligible = isUnlocked(c.progress ?? {}, floorId, difficultyId);
-  const firstClear = won && eligible && (c.progress?.[floorId] ?? 0) < rank;
+  const part = (hero.part ?? 1) < STOOD_BY ? 0 : (hero.part ?? 1);
+  const firstClear = won && eligible && part > 0 && (c.progress?.[floorId] ?? 0) < rank;
   const before = { level: c.level, exp: c.exp };
   const buildBefore = buildOf(c);
-  const reward = roll({
+  const reward = earned(roll({
     hero: { classId: c.classId, level: c.level }, floorId, difficultyId, won,
     progress: outcome.progress, performance: hero.performance, firstClear, seed: member.seed,
-  });
+  }), part);
 
   Object.assign(c, gainExp(c, reward.exp));
   c.gold += reward.gold;
@@ -156,6 +168,7 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
     /** False when the floor was cleared in a party before this hero had unlocked it. */
     progressed: !won || eligible,
     reducedBy: reward.reducedBy ?? 0,
+    part,
     performance: hero.performance,
     skill: hero.skill,
     tally: hero.tally,

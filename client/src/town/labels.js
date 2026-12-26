@@ -54,8 +54,10 @@ export class Labels {
     this.tags.add(t);
     return t;
   }
-  set(t, { name, sub, party }) {
+  /** `count` is news waiting behind a door. */
+  set(t, { name, sub, party, count = 0 }) {
     t.label.textContent = name;
+    if (count) t.label.append(make('b', 'town-count', count));
     if (party) t.label.insertAdjacentHTML('afterbegin', PARTY);
     t.small.textContent = sub;
     t.el.classList.toggle('is-party', !!party);

@@ -1,9 +1,14 @@
 import { CLASSES, STATS, skillAt } from '@ascension/shared';
 
 export const number = (n) => Math.round(n).toLocaleString('en-US');
+/** "62%", "2.5%" */
+export const percent = (n) => `${(Math.round(n * 10) / 10).toLocaleString('en-US')}%`;
 export const statValue = (id, v) => `${(Math.round(v * 10) / 10).toLocaleString('en-US')}${STATS[id].pct ? '%' : ''}`;
 export const signed = (id, v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${statValue(id, Math.abs(v))}`;
 export const className = (id) => CLASSES[id].name;
+/** "a warrior", "an assassin" */
+export const aClass = (id) => `${/^[AEIOU]/.test(CLASSES[id].name) ? 'an' : 'a'} ${CLASSES[id].name.toLowerCase()}`;
+export const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
 /** The keys of the skill slots, first to last. */
 export const SLOT_KEYS = ['1', '2', '3', '4', 'Q', 'R'];

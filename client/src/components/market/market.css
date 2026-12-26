@@ -1,0 +1,33 @@
+/* A stack of materials or draughts lies on the same kind of tile as gear, on plain ground. */
+.thing-tile { --rarity: var(--color-dusk-500); --ground: radial-gradient(circle at 50% 44%, #54447c, var(--color-dusk-800) 74%); }
+
+/* ---- what is for sale: picture on top, price at the foot, all of one height so that a list never moves ---- */
+.ware { --cut: 12px; display: flex; flex-direction: column; width: 100%; height: 20.25rem; text-align: left; }
+.ware-picture { display: grid; place-items: center; height: 7.5rem; margin: 0.5rem 0.5rem 0; --cut: 9px; }
+.ware-picture > * { grid-area: 1 / 1; }
+/* The ground is as wide as the card; the picture on it stays square. */
+.ware-picture .item-art { width: auto; height: 7.1rem; aspect-ratio: 1; }
+.ware.is-done .ware-picture { filter: saturate(0.25) brightness(0.7); }
+.ware-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-height: 2.6rem; font: 500 1.3125rem/1.3rem var(--font-display); text-wrap: balance; }
+.ware.is-empty { background: var(--color-dusk-800); }
+.ware.is-empty::before { background: var(--color-dusk-900); animation: ware-wait 1.4s infinite; }
+@keyframes ware-wait { 50% { background: var(--color-dusk-800); } }
+
+/* On a small phone the price of the first ones has to be in sight without scrolling. */
+@media (max-width: 639px) {
+  .ware { height: 17.25rem; }
+  .ware-picture { height: 5rem; margin: 0.375rem 0.375rem 0; }
+  .ware-picture .item-art { height: 4.8rem; }
+}
+
+/* ---- beside the list: as tall as the room below the tabs, before the page is scrolled ---- */
+.market-side { position: sticky; top: 5.5rem; display: flex; flex-direction: column; max-height: calc(100dvh - 10.5rem); }
+/* What one has to decide on stays in sight at the foot of it, and in a dialog; only the description scrolls. */
+.deal { --pad: 1.5rem; position: sticky; z-index: 1; bottom: calc(-1 * var(--pad)); margin: 1rem calc(2px - var(--pad)) calc(2px - var(--pad)); padding: 0.75rem calc(var(--pad) - 2px) calc(var(--pad) - 2px); border-top: 1px solid var(--color-dusk-700); background: var(--face); }
+@media (min-width: 640px) { dialog .deal { --pad: 2rem; } }
+
+/* ---- the kinds of things: a shelf beside the list, a strip above it on a small screen ---- */
+.kind { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 2.75rem; padding: 0.125rem 0.75rem 0.125rem 0.375rem; text-align: left; line-height: 1.15; }
+@media (max-width: 1023px) {
+  .kind { flex-direction: column; justify-content: center; gap: 0.125rem; width: 4.75rem; min-height: 4.75rem; padding: 0.25rem; text-align: center; font-size: 0.9375rem; }
+}

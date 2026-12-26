@@ -1,7 +1,9 @@
-/** What lies on a hero's six keys, and where. */
+/** The pictures on a hero's keys, and the weapon in the hero's hand. Pages that lead to a fight load them ahead, so that they are there when it starts. */
 import { useEffect } from 'react';
 import { CLASSES } from '@ascension/shared';
 import { loadArt, skillArt, thingArt } from '../art/index.js';
+import { lookOf } from '../three/actor.js';
+import { loadWeapons } from '../three/forge/load.js';
 
 /** Under a thumb the keys are buttons in an arc around the attack. Centres from the right and bottom edge, then the size. */
 export const ARC = [[108, 108, 54], [207, 38, 54], [194, 101, 54], [158, 157, 54], [102, 194, 54], [39, 202, 54]];
@@ -10,8 +12,10 @@ const ALL = ARC.map((_, i) => i);
 export const keyOrder = (slots) => [...ALL.filter((i) => slots[i]), ...ALL.filter((i) => !slots[i])];
 
 export const keySkills = ({ classId, slots }) => [CLASSES[classId].basic, ...slots.filter(Boolean)];
-/** The pictures. Pages that lead to a fight load them ahead, so that they are there when it starts. */
-export const loadKeys = (c) => loadArt([...[...keySkills(c), 'parry', 'dodge'].map(skillArt), thingArt('health'), thingArt('mana')]);
+export const loadKeys = (c) => Promise.all([
+  loadArt([...[...keySkills(c), 'parry', 'dodge'].map(skillArt), thingArt('health'), thingArt('mana')]),
+  loadWeapons([lookOf(c.items)]),
+]);
 export const useKeysAhead = (c) => {
   useEffect(() => {
     loadKeys(c);

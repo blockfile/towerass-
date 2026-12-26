@@ -5,7 +5,7 @@ import { DOORS } from './doors.js';
 import { Key, Panel } from './parts.jsx';
 
 /** The picture on each door, and on the map. */
-export const SIGN = { gate: 'tower', forge: 'forge', market: 'shop', hall: 'party', vault: 'vault', inn: 'rest' };
+export const SIGN = { gate: 'tower', forge: 'forge', market: 'market', still: 'still', hall: 'party', vault: 'vault', inn: 'rest' };
 
 export function Gestures({ touch, byKeys, onPick, onClose }) {
   return (
@@ -24,7 +24,9 @@ export function Gestures({ touch, byKeys, onPick, onClose }) {
 }
 
 /** `low`: along the bottom, under an upright map. Otherwise beside it, and no wider than the map leaves room for. */
-export function Places({ low, byKeys, onPick, onClose }) {
+export const soldWords = (n) => (n === 1 ? 'One thing of yours was sold' : `${n} things of yours were sold`);
+
+export function Places({ low, sales, byKeys, onPick, onClose }) {
   return (
     <Panel title="Where to?" className={low ? undefined : 'town-places'} byKeys={byKeys} onClose={onClose} closeLabel="Close the map">
       <ul className={cx('px-1.5 pt-1 pb-2', low ? 'grid grid-cols-2' : 'scroll-thin min-h-0 overflow-y-auto')}>
@@ -34,7 +36,7 @@ export function Places({ low, byKeys, onPick, onClose }) {
               <Glyph id={SIGN[p.id]} className="size-6 shrink-0 text-ember" />
               <span>
                 <span className="block leading-tight font-bold">{p.name}</span>
-                {!low && DOORS[p.id] && <span className="block text-sm leading-tight text-bone-dim">{p.does}</span>}
+                {p.id === 'market' && sales > 0 ? <span className="block text-sm leading-tight text-ember">{soldWords(sales)}</span> : !low && DOORS[p.id] && <span className="block text-sm leading-tight text-bone-dim">{p.does}</span>}
               </span>
             </button>
           </li>

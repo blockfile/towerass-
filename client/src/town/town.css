@@ -198,6 +198,10 @@
 
 /* ---- doors and townsfolk ---- */
 .town-prompt { --edge: var(--color-ember); --face: rgb(36 27 61); display: flex; align-items: center; gap: 0.75rem; min-height: 3.75rem; padding: 0.4rem 1.15rem 0.4rem 0.9rem; animation: settle 0.18s var(--ease-stone); }
+/* A message must not lie on the button of a door the hero stands at. */
+body:has(.town-hud.is-wide .town-prompt) .toasts { bottom: 9.5rem; }
+/* On a phone the thumbs need the foot of the screen for walking. */
+body:has(.town-hud.is-compact) .toasts { top: 8.75rem; bottom: auto; }
 .town-speech { --cut: 12px; width: min(36rem, 100%); animation: settle 0.18s var(--ease-stone); }
 /* Between the chat and the right-hand column there is no room to talk: go on underneath the latter. */
 @media (max-width: 1279px) {

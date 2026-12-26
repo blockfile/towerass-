@@ -173,6 +173,10 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
       const conn = online.get(characterId);
       if (conn) write(conn, message);
     },
+    /** To whichever hero of the account is connected. */
+    sendAccount(accountId, message) {
+      for (const conn of online.values()) if (conn.accountId === accountId) write(conn, message);
+    },
     /**
      * Same message to several heroes, encoded once. A droppable one is skipped for sockets that are falling behind.
      * Returns the heroes who did not get it.

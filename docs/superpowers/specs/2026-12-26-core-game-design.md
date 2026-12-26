@@ -50,7 +50,7 @@ The UI does not mention stages 2 to 4 as available.
 
 **Reaction time** is the delay from flash to a dodge or parry that answered it. The game shows the average after each fight and keeps it on the hero.
 
-**Performance (§5.3)** is graded S, A, B or C from hits taken, reaction time and the share of blows answered, and multiplies EXP and Gold by 0.85 to 1.3.
+**Performance (§5.3)** is graded S, A, B or C from hits taken, reaction time and the share of blows answered, and multiplies EXP and Gold by 0.85 to 1.3. In a party the pay also depends on having taken part: see the market design, "Pay by taking part".
 
 ## The level a floor needs
 

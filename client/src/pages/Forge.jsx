@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import { FAIL_BONUS, MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SLOTS, STATS, enhanceChance, enhanceCost, itemStats, rarityRank } from '@ascension/shared';
-import { ItemTile, fullName, rarityColor } from '../components/ItemCard.jsx';
+import { MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, enhanceCost, enhanceOdds, highestCleared, itemName, itemStats, rarityRank } from '@ascension/shared';
+import { ItemArt } from '../components/ItemArt.jsx';
+import { ItemTile, flawWords, fullName, rarityColor } from '../components/ItemCard.jsx';
 import { ThingIcon } from '../components/Things.jsx';
-import { ItemIcon } from '../components/icons.jsx';
 import { Button, Slab } from '../components/ui.jsx';
-import { cx, number, statValue } from '../lib/format.js';
+import { sfx, unlockSound } from '../fight/sound.js';
+import { cx, number, percent, statValue } from '../lib/format.js';
 import { useMedia, useTitle } from '../lib/hooks.js';
 import { useChange, useMe } from '../lib/me.js';
+import './forge.css';
 
 const TIER = ['var(--color-ember)', 'var(--color-verdigris)', 'var(--color-gold)'];
 const tierOf = (n) => TIER[Math.min(2, Math.floor((n - 1) / 5))];
-const pct = (x) => `${Math.round(x * 100)}%`;
+const about = (i) => `${SLOTS[i.slot].name}, level ${i.level}${i.equipped ? ', equipped' : ''}${flawWords(i)}`;
 
 /** Everything that can be worked on, what the hero wears first: rows beside the anvil, or a strip of pictures above it. */
 function Pieces({ items, picked, onPick }) {
@@ -36,7 +38,7 @@ function Pieces({ items, picked, onPick }) {
             <ItemTile item={{ ...i, enhance: 0 }} className="pointer-events-none size-15" label="" />
             <span className="min-w-0">
               <span className="block leading-tight font-bold" style={{ color: rarityColor(i.rarity) }}>{fullName(i)}</span>
-              <span className="block text-sm text-bone-dim">{SLOTS[i.slot].name}, level {i.level}{i.equipped ? ', equipped' : ''}</span>
+              <span className="block text-sm text-bone-dim">{about(i)}</span>
             </span>
           </button>
         </li>
@@ -45,33 +47,41 @@ function Pieces({ items, picked, onPick }) {
   );
 }
 
-/** The piece on the anvil, ringed by one mark per enhancement. `beat` { n, success } replays the strike. */
+/** Turned by `a` degrees, out to `d` hundredths of the anvil's width. */
+const SPARKS = Array.from({ length: 16 }, (_, i) => ({ '--a': `${i * 22.5 + ((i * 37) % 13)}deg`, '--d': `${-40 - ((i * 53) % 18)}cqi` }));
+/** What breaks off falls: from `x` to `to` across, `y` down, all in hundredths of the anvil's width, turning by `a`. */
+const CHIPS = Array.from({ length: 9 }, (_, i) => ({ '--x': `${-22 + i * 5.5}cqi`, '--to': `${-34 + i * 8.5 + ((i * 31) % 7)}cqi`, '--y': `${30 + ((i * 47) % 17)}cqi`, '--a': `${((i * 83) % 240) - 120}deg`, animationDelay: `${(i * 29) % 90}ms` }));
+
+/** The piece on the anvil, ringed by one mark per enhancement. `beat` { n, result, first } replays what the last blow did. */
 function Anvil({ item, beat }) {
-  // Turned by `a` degrees, out to `d` hundredths of the anvil's width.
-  const shards = useMemo(() => Array.from({ length: 16 }, (_, i) => ({ a: i * 22.5 + ((i * 37) % 13), d: -40 - ((i * 53) % 18) })), []);
-  const color = rarityColor(item.rarity);
+  const broken = item.flaw === 'broken';
+  const color = broken ? 'var(--color-dusk-500)' : rarityColor(item.rarity);
+  const mark = (n) => (n > item.enhance ? 'var(--color-dusk-800)' : broken ? 'var(--color-dusk-500)' : tierOf(n));
+  const place = (n) => `rotate(${((n - 1) * 360) / MAX_ENHANCE} 100 100)`;
+  const MARK = 'M100 5l7 8-7 12-7-12z';
   return (
-    <div className="@container relative mx-auto grid aspect-square w-full max-w-46 place-items-center lg:max-w-[clamp(16rem,100dvh-19rem,30rem)]">
-      <div className="absolute inset-0 bg-[radial-gradient(circle,var(--glow)_0%,transparent_66%)] opacity-40" style={{ '--glow': color }} />
-      <svg viewBox="0 0 200 200" className="absolute inset-0 size-full" aria-hidden="true">
-        {Array.from({ length: MAX_ENHANCE }, (_, i) => (
-          <path key={i} d="M100 5l7 8-7 12-7-12z" transform={`rotate(${(i * 360) / MAX_ENHANCE} 100 100)`} fill={i < item.enhance ? tierOf(i + 1) : 'var(--color-dusk-800)'} stroke={i < item.enhance ? 'none' : 'var(--color-dusk-700)'} />
-        ))}
+    <div className={cx('anvil @container relative mx-auto grid aspect-square w-full max-w-46 place-items-center lg:max-w-[clamp(16rem,100dvh-19rem,30rem)]', broken && 'is-cold', beat && `is-${beat.result}`, beat?.first && 'is-first')}>
+      <div key={`glow-${beat?.n ?? 0}`} className="anvil-glow" style={{ '--glow': rarityColor(item.rarity) }} />
+      <svg viewBox="0 0 200 200" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
+        {Array.from({ length: MAX_ENHANCE }, (_, i) => <path key={i} d={MARK} transform={place(i + 1)} fill={mark(i + 1)} stroke={i < item.enhance ? 'none' : 'var(--color-dusk-700)'} />)}
+        {beat?.result === 'back' && <g key={beat.n} className="anvil-lost"><path d={MARK} transform={place(item.enhance + 1)} fill={tierOf(item.enhance + 1)} /></g>}
       </svg>
-      <div className={cx('slab item-tile size-[68%] [--cut:27.3%] [--lean:0.04] [--line:2px]', `is-${item.rarity}`)} style={{ '--rarity': color }}>
-        <div key={`item-${item.id}-${beat?.n ?? 0}`} className="size-[82%]" style={beat ? { animation: `${beat.success ? 'forge-strike' : 'forge-fail'} 0.5s var(--ease-stone)` } : undefined}>
-          <ItemIcon item={item} art eager className="size-full" />
-        </div>
+      <div className={cx('slab item-tile size-[68%] [--cut:27.3%] [--lean:0.04] [--line:2px]', `is-${item.rarity}`)} style={{ '--rarity': rarityColor(item.rarity) }}>
+        <div key={`item-${item.id}-${beat?.n ?? 0}`} className="anvil-piece size-[82%]"><ItemArt item={item} eager className="size-full" /></div>
       </div>
-      {beat?.success && (
+      {beat?.result === 'up' && (
         <div key={`ring-${beat.n}`} className="pointer-events-none absolute inset-0 grid place-items-center motion-reduce:hidden">
           <svg viewBox="0 0 100 100" className="absolute size-1/2 animate-[forge-ring_0.6s_var(--ease-stone)_forwards] overflow-visible">
             <path d="M27 0h46l27 27v46l-27 27H27L0 73V27z" fill="none" stroke="var(--color-ember)" strokeWidth="2.5" />
           </svg>
-          {shards.map((s, i) => <span key={i} className="absolute h-7 w-2 animate-[forge-shard_0.75s_ease-out_forwards] bg-gold" style={{ '--a': `${s.a}deg`, '--d': `${s.d}cqi` }} />)}
+          {SPARKS.map((s, i) => <span key={i} className="absolute h-7 w-2 animate-[forge-shard_0.75s_ease-out_forwards] bg-gold" style={s} />)}
         </div>
       )}
-      <p className="slab absolute bottom-[8%] px-3 pt-0.5 pb-1 font-display text-2xl leading-none [--cut:8px] lg:bottom-[12.5%] lg:px-4 lg:pt-1 lg:pb-1.5 lg:text-3xl [--face:var(--color-dusk-950)]" style={{ '--edge': color }}>+{item.enhance}</p>
+      {beat?.result === 'break' && <div key={`chips-${beat.n}`} className="anvil-chips motion-reduce:hidden" style={{ '--rarity': rarityColor(item.rarity) }}>{CHIPS.map((s, i) => <i key={i} style={s} />)}</div>}
+      <p className="slab absolute bottom-[8%] px-3 pt-0.5 pb-1 font-display text-2xl leading-none [--cut:8px] lg:bottom-[12.5%] lg:px-4 lg:pt-1 lg:pb-1.5 lg:text-3xl [--face:var(--color-dusk-950)]" style={{ '--edge': color }}>
+        {beat?.result === 'back' && <span key={`old-${beat.n}`} aria-hidden="true" className="anvil-old">+{item.enhance + 1}</span>}
+        <span key={`level-${beat?.n ?? 0}`} className="anvil-level inline-block">+{item.enhance}</span>
+      </p>
     </div>
   );
 }
@@ -80,7 +90,7 @@ function Need({ id, name, need, have }) {
   const short = have < need;
   return (
     <li className="flex items-center gap-3">
-      <ThingIcon id={id} art className="-my-0.5 size-12" />
+      <ThingIcon id={id} art className="-my-0.5 size-12 low:size-9" />
       <span>{name}</span>
       <span className="ml-auto">
         <strong className={short ? 'text-blood' : undefined}>{number(need)}</strong>
@@ -90,25 +100,73 @@ function Need({ id, name, need, have }) {
   );
 }
 
+const COLOR = { up: 'var(--color-gold)', back: 'var(--color-dusk-300)', break: 'var(--color-blood)' };
+
+/** Everything the next try can do, with the chances the server rolls. The bar has one part for each. */
+function Outcomes({ item, odds }) {
+  const rows = [['up', `Becomes +${item.enhance + 1}`], ['back', `Falls back to +${item.enhance - 1}`], ['break', 'Breaks for good']].filter(([id]) => odds[id] > 0);
+  const note = item.enhance < SAFE_ENHANCE ? `Up to +${SAFE_ENHANCE} this always works.`
+    : item.flaw ? `If it breaks it stays at +${item.enhance}. You can still wear or sell it, but never enhance it again.`
+      : 'The first failure sets it back one level and leaves a crack. A cracked item can break.';
+  return (
+    <section aria-labelledby="outcomes" className="max-lg:-order-1">
+      <h3 id="outcomes" className="mb-1 font-body text-base font-bold">What can happen</h3>
+      {/* As high as with every row, so that the button stays where it is from one try to the next. */}
+      <ul className={cx('grid content-start', item.enhance >= SAFE_ENHANCE && 'min-h-25')}>
+        {rows.map(([id, words]) => (
+          <li key={id} className="flex items-baseline gap-2.5">
+            <span aria-hidden="true" className="size-2.5 shrink-0 -translate-y-px rotate-45" style={{ background: COLOR[id] }} />
+            <span className={cx(id === 'up' && 'font-bold')}>{words}<span className="sr-only">: </span></span>
+            <span className={cx('ml-auto font-display leading-none', id === 'up' ? 'text-4xl' : 'text-2xl leading-8')}>{percent(odds[id])}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="odds mt-2" aria-hidden="true">{rows.map(([id]) => <i key={id} style={{ flexGrow: odds[id], background: COLOR[id] }} />)}</div>
+      <p className={cx('mt-2 text-sm text-bone-dim', item.enhance >= SAFE_ENHANCE && 'min-h-[4.2em] xl:min-h-[2.8em]')}>{note}</p>
+    </section>
+  );
+}
+
+/** What the hero has too little of for the next try, in words, and where to get it. */
+function shortOf(c, { gold, materials }) {
+  const short = [c.gold < gold && 'Gold', ...Object.entries(materials).map(([k, n]) => (c.materials[k] ?? 0) < n && MATERIALS[k].name.toLowerCase())].filter(Boolean);
+  if (!short.length) return null;
+  const soon = short.includes('echo resin') && highestCleared(c.progress) < 6;
+  return `Not enough ${short.join(' or ')}. ${soon ? 'Echo resin is found from floor 6 up.' : 'Clear floors, sell or salvage gear, or look in at the market.'}`;
+}
+
 function Bench({ item, c, change }) {
-  const cost = enhanceCost(item);
-  const now = itemStats(item);
-  if (!cost) {
+  /** The chance to break that was agreed to. The yes holds for this piece until another is picked, unless the danger grows. */
+  const [agreed, setAgreed] = useState(0);
+  const [asked, setAsked] = useState(false);
+  const leave = useRef(null);
+  const odds = enhanceOdds(item);
+  const asks = asked && odds?.break > agreed;
+  useEffect(() => {
+    if (asks) leave.current.focus({ preventScroll: true });
+  }, [asks]);
+  if (!odds) {
+    const broken = item.flaw === 'broken';
     return (
       <Slab className="p-7">
-        <h2 className="text-3xl">As fine as it gets</h2>
-        <p className="mt-2 text-bone-dim">{fullName(item)} has every enhancement the forge can give.</p>
+        <h2 className="text-3xl">{broken ? 'Broken' : 'As fine as it gets'}</h2>
+        <p className="mt-2 text-bone-dim">{broken ? `${itemName(item)} stays at +${item.enhance}. You can wear, sell or salvage it, but never enhance it again.` : `${fullName(item)} has every enhancement the forge can give.`}</p>
       </Slab>
     );
   }
+  const cost = enhanceCost(item);
+  const now = itemStats(item);
   const then = itemStats({ ...item, enhance: item.enhance + 1 });
-  const chance = enhanceChance(item);
-  const bonus = Math.min(chance, FAIL_BONUS * (item.failStreak ?? 0));
-  const short = [c.gold < cost.gold && 'Gold', ...Object.entries(cost.materials).map(([k, n]) => (c.materials[k] ?? 0) < n && MATERIALS[k].name.toLowerCase())].filter(Boolean);
+  const short = shortOf(c, cost);
+  const strike = () => {
+    unlockSound();
+    setAsked(false);
+    change.mutate({ itemId: item.id, from: item.enhance, flaw: item.flaw ?? null });
+  };
   return (
-    <Slab className="grid gap-5 p-5 lg:gap-6 lg:p-7">
-      <h2 className="text-3xl max-lg:-order-2">Enhance to +{item.enhance + 1}</h2>
-      <dl className="grid grid-cols-[1fr_auto_auto] gap-x-5 gap-y-1">
+    <Slab className="grid gap-5 p-5 lg:p-6 xl:p-7 lg:low:gap-3 lg:low:p-5">
+      <h2 className="text-3xl max-lg:sr-only">Enhance to +{item.enhance + 1}</h2>
+      <dl className="grid grid-cols-[1fr_auto_auto] gap-x-5 gap-y-1 lg:low:gap-y-0 lg:low:leading-5.5">
         {Object.keys(then).map((s) => (
           <div key={s} className="contents">
             <dt className="text-bone-dim">{STATS[s].name}</dt>
@@ -117,22 +175,9 @@ function Bench({ item, c, change }) {
           </div>
         ))}
       </dl>
-      <div className="max-lg:-order-1">
-        <p className="flex items-baseline justify-between">
-          <span className="font-bold">Chance to succeed</span>
-          <span className="font-display text-4xl leading-none">{pct(chance)}</span>
-        </p>
-        <div className="bar mt-2 h-3" aria-hidden="true">
-          <i style={{ transform: `scaleX(${chance})`, background: 'var(--color-gold)' }} />
-          <i style={{ transform: `scaleX(${chance - bonus})`, background: 'var(--color-ember)' }} />
-        </div>
-        <p className="mt-2 text-sm text-bone-dim">
-          {chance >= 1 ? 'This one cannot fail.' : `A failure costs the materials, never the item, and adds ${pct(FAIL_BONUS)} to the next attempt.`}
-          {bonus > 0 && ` Includes ${pct(bonus)} from earlier failures.`}
-        </p>
-      </div>
+      <Outcomes item={item} odds={odds} />
       <div>
-        <h3 className="mb-2 font-body text-base font-bold">Cost</h3>
+        <h3 className="mb-2 font-body text-base font-bold lg:low:mb-0.5">{odds.up < 100 ? 'Cost, whatever happens' : 'Cost'}</h3>
         <ul className="grid gap-1.5">
           <Need id="gold" name="Gold" need={cost.gold} have={c.gold} />
           {Object.entries(cost.materials).map(([k, n]) => <Need key={k} id={k} name={MATERIALS[k].name} need={n} have={c.materials[k] ?? 0} />)}
@@ -140,11 +185,26 @@ function Bench({ item, c, change }) {
       </div>
       {/* On a phone the button waits above the menu, so the item and what becomes of it stay in sight. */}
       <div className="relative grid gap-3 max-lg:sticky max-lg:bottom-16 max-lg:-mb-5 max-lg:bg-(--face) max-lg:pb-5 max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:bottom-full max-lg:before:h-5 max-lg:before:bg-linear-to-t max-lg:before:from-(--face) max-lg:before:to-transparent">
-        <Button variant="primary" size="lg" busy={change.isPending} disabled={short.length > 0} onClick={() => change.mutate({ itemId: item.id, from: item.enhance })}>Enhance</Button>
-        {short.length > 0 && <p className="text-sm text-bone-dim">Not enough {short.join(' or ')}. Clear floors, sell or salvage gear, or look in at the market.</p>}
+        {asks ? (
+          <div className="grid grid-cols-2 gap-2.5">
+            <button ref={leave} type="button" className="slab slab-btn min-h-14 px-2 leading-tight" onClick={(e) => e.detail < 2 && setAsked(false)}>Leave it at +{item.enhance}</button>
+            {/* The second half of a double click is no answer. */}
+            <Button variant="danger" className="min-h-14 px-2" disabled={!!short} onClick={(e) => { if (e.detail > 1) return; setAgreed(odds.break); strike(); }}>Risk it, {percent(odds.break)} to break</Button>
+          </div>
+        ) : (
+          <Button variant="primary" size="lg" busy={change.isPending} disabled={!!short} onClick={() => (odds.break > agreed ? setAsked(true) : strike())}>Enhance</Button>
+        )}
+        {short && <p className="text-sm text-bone-dim">{short}</p>}
       </div>
     </Slab>
   );
+}
+
+/** What the last blow did, in words and their colour. */
+function saidOf({ result, first, enhance }) {
+  if (result === 'up') return [enhance >= MAX_ENHANCE ? 'Success. It can be made no finer.' : `Success. Now +${enhance}.`, 'text-verdigris'];
+  if (result === 'break') return [`It broke. It stays at +${enhance} and can never be enhanced again.`, 'text-[#ff9aa9]'];
+  return first ? [`It fell back to +${enhance}, and now it is cracked. From here on it can break.`, 'text-gold'] : [`It fell back to +${enhance}.`, 'text-bone-dim'];
 }
 
 export default function Forge() {
@@ -153,10 +213,16 @@ export default function Forge() {
   const c = me.character;
   const { state } = useLocation();
   const [picked, setPicked] = useState(state?.itemId ?? null);
+  /** What the last blow did: the answer of the server, and which blow it was. */
   const [beat, setBeat] = useState(null);
-  const items = useMemo(() => [...c.items].sort((a, b) => b.equipped - a.equipped || rarityRank(b.rarity) - rarityRank(a.rarity) || b.level - a.level), [c.items]);
+  const items = useMemo(() => c.items.filter((i) => i.tradeStatus !== 'listed').sort((a, b) => b.equipped - a.equipped || rarityRank(b.rarity) - rarityRank(a.rarity) || b.level - a.level), [c.items]);
   const item = items.find((i) => i.id === picked) ?? items[0];
-  const change = useChange('/inventory/enhance', { onDone: (out) => setBeat((b) => ({ n: (b?.n ?? 0) + 1, success: out.success })) });
+  const change = useChange('/inventory/enhance', {
+    onDone: (out) => {
+      sfx.forge(out.first ? 'crack' : out.result);
+      setBeat((b) => ({ n: (b?.n ?? 0) + 1, ...out }));
+    },
+  });
   const pick = (id) => {
     setPicked(id);
     setBeat(null);
@@ -171,7 +237,7 @@ export default function Forge() {
       </div>
     );
   }
-  const said = beat && (beat.success ? (item.enhance >= MAX_ENHANCE ? 'Success. It can be made no finer.' : `Success. Now +${item.enhance}.`) : `It did not take. The item is unharmed, and the next attempt is ${pct(FAIL_BONUS)} more likely.`);
+  const [said, tone] = beat ? saidOf(beat) : [];
   return (
     <div className="mx-auto grid w-full max-w-[1500px] gap-5 px-4 py-5 max-lg:grid-cols-[minmax(0,1fr)] lg:py-6 lg:h-[calc(100dvh-4rem-3px)] lg:grid-cols-[16rem_1fr_19rem] lg:gap-5 lg:px-6 xl:grid-cols-[20rem_1fr_23rem] xl:gap-8">
       <section aria-labelledby="forge-title" className="flex min-h-0 flex-col lg:col-start-1 lg:row-start-1">
@@ -181,12 +247,12 @@ export default function Forge() {
       {/* On a phone the words stand beside the anvil. */}
       <section aria-label="Anvil" className="max-lg:grid max-lg:grid-cols-[minmax(0,11.5rem)_minmax(0,1fr)] max-lg:content-center max-lg:gap-x-4 max-lg:*:col-start-2 lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col lg:items-center lg:justify-center">
         <h2 className="text-3xl max-lg:self-end lg:text-center lg:text-4xl" style={{ color: rarityColor(item.rarity) }}>{fullName(item)}</h2>
-        <p className="mt-1 text-bone-dim lg:hidden">{SLOTS[item.slot].name}, level {item.level}{item.equipped && ', equipped'}</p>
+        <p className="mt-1 text-bone-dim">{about(item)}</p>
         <div className="w-full max-lg:col-start-1! max-lg:row-span-3 max-lg:row-start-1"><Anvil item={item} beat={beat} /></div>
-        <p role="status" className={cx('max-w-sm leading-snug max-lg:mt-2 max-lg:min-h-18 lg:min-h-14 lg:text-center lg:text-lg', beat?.success ? 'text-verdigris' : 'text-bone-dim')}>{said}</p>
+        <p role="status" className={cx('max-w-sm leading-snug max-lg:mt-2 max-lg:min-h-18 lg:min-h-14 lg:text-center lg:text-lg', tone)}>{said}</p>
       </section>
       <section aria-label="Enhancement" className="lg:col-start-3 lg:row-start-1 lg:[align-self:safe_center]">
-        <Bench item={item} c={c} change={change} />
+        <Bench key={item.id} item={item} c={c} change={change} />
       </section>
       <section aria-label="Your materials" className="flex items-center justify-center gap-5 lg:col-start-2 lg:row-start-1 lg:self-end">
         <p className="text-sm text-dusk-300">You have</p>

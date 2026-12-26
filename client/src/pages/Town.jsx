@@ -31,11 +31,14 @@ function Visit({ from }) {
   const go = useNavigate();
   const calm = useReducedMotion();
   const [town, setTown] = useState(null);
+  const news = useMe().data.character.unseenSales > 0;
   const phase = useTown((s) => s.phase);
   const problem = useTown((s) => s.problem);
   useEffect(() => {
-    town?.onUse((place, { search = '', state } = {}) => DOORS[place] && go(DOORS[place] + search, { state: { ...state, door: place } }));
-  }, [town, go]);
+    // Whoever comes to the Market because something was sold wants to see what.
+    const path = (place) => (place === 'market' && news ? `${DOORS.market}?tab=stall` : DOORS[place]);
+    town?.onUse((place, { search = '', state } = {}) => DOORS[place] && go(search ? DOORS[place] + search : path(place), { state: { ...state, door: place } }));
+  }, [town, go, news]);
   const ready = !!town && phase !== 'loading';
 
   return (

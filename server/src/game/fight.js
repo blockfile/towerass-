@@ -86,7 +86,7 @@ export class Fight {
     this.heroes = heroes.map((h, i) => ({
       id: i + 1, characterId: String(h.characterId), name: h.name, classId: h.classId, level: h.level, stats: h.stats, look: h.look ?? {},
       potions: { health: 0, mana: 0, ...h.potions }, used: { health: 0, mana: 0 },
-      basic: CLASSES[h.classId].basic, skills: h.skills, slots: cleanSlots(h.classId, h.skills, h.slots), mods: modsOf(h.skills), beatUntil: 0,
+      basic: CLASSES[h.classId].basic, skills: h.skills, slots: cleanSlots(h.classId, h.skills, h.slots), mods: modsOf(h.skills, h.gear), beatUntil: 0,
       hp: h.stats.hp, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
       x: (i - (heroes.length - 1) / 2) * 1.7, z: 5, yaw: Math.PI, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
       charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, givesWay: Infinity, steadyAt: 0, ready: {}, potionAt: 0,
@@ -324,11 +324,22 @@ export class Fight {
     return {
       characterId: h.characterId,
       alive: !h.down && !h.gone,
+      part: this.part(h),
       potionsUsed: { ...h.used },
       performance: this.performance(h, reactionMs),
       skill: { reactionMs, samples: k.samples, bestReactionMs: k.best, perfectDodges: k.perfectDodges, dodges: k.dodges, parries: k.parries, hits: k.hits },
       tally: { damage: Math.round(h.tally.damage), healing: Math.round(h.tally.healing), taken: Math.round(h.tally.taken) },
     };
+  }
+
+  /**
+   * How much a hero had to do with it, by damage and healing: 0 for nothing, 1 from a quarter of an equal share on. Tanks,
+   * healers and buffers in a party of equals do at least a third of one.
+   */
+  part(h) {
+    const work = ({ tally }) => tally.damage + tally.healing;
+    const all = this.heroes.reduce((sum, x) => sum + work(x), 0);
+    return all ? r3(Math.min(1, work(h) / ((all / this.heroes.length) * 0.25))) : 1;
   }
 
   /** SCORE.worst to SCORE.best from how few blows landed, how quick the answers were and how many blows were answered at all. */

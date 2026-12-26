@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { seeded } from '../src/three/kit.js';
-import { resetGrain } from './kit.js';
+import { resetGrain } from '../src/three/forge/shapes.js';
 import { ground } from './light.js';
 import { createPainter } from './paint.js';
 
@@ -93,10 +93,11 @@ export function createStage() {
       /** A skill's ground in the colours of its path; what it can do is written at `ground` in light.js. Passive ones are dimmer. */
       ground: ({ glow = 1, ...o } = {}) => root.add(ground({ color: GROUND[path][0], deep: GROUND[path][1], lit: new THREE.Color(color).lerp(new THREE.Color('#fff2d8'), 0.25), seed: nameSeed(id) % 50, glow: glow * (quiet ? 0.55 : 0.75), ...o })),
       add: (...objects) => (root.add(...objects.flat()), objects[0]),
-      /** A lamp inside the picture: what glows should also light its neighbours. */
+      /** A lamp inside the picture: what glows should also light its neighbours. `at` counts in the finished frame, or is an object it stays with. */
       lamp(at, lampColor, power = 4, reach = 3) {
         const l = new THREE.PointLight(lampColor, power, reach, 1.6);
-        l.position.set(...at);
+        if (at.isObject3D) l.userData.at = at;
+        else l.position.set(...at);
         lamps.push(l);
         return l;
       },
@@ -122,6 +123,9 @@ export function createStage() {
       eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
       unit = 2 / s;
     }
+
+    // A lamp that belongs to a part of the object sits where that part has come to lie.
+    for (const l of lamps) l.userData.at?.getWorldPosition(l.position);
 
     const sun = (c, power, at) => {
       const l = new THREE.DirectionalLight(c, power);

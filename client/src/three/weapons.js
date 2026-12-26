@@ -24,9 +24,9 @@ function blade(rows, thick, side = 0) {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
 }
 /** Outline of rows, `out` wider on both sides. */
-const outline = (rows, out = 0) => [...rows.map(([y, l]) => [l - out, y]), ...rows.map(([y, , r]) => [r + out, y]).reverse()];
+export const outline = (rows, out = 0) => [...rows.map(([y, l]) => [l - out, y]), ...rows.map(([y, , r]) => [r + out, y]).reverse()];
 /** A thin line of light down the middle of a blade. */
-const seam = (rows, depth) => plate(outline(rows.slice(0, -1).map(([y, l, r]) => [y, (l + r) / 2 - (r - l) * 0.1, (l + r) / 2 + (r - l) * 0.1])), depth);
+export const seam = (rows, depth) => plate(outline(rows.slice(0, -1).map(([y, l, r]) => [y, (l + r) / 2 - (r - l) * 0.1, (l + r) / 2 + (r - l) * 0.1])), depth);
 const rod = (points, r, steps = 10, sides = 5) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(([x, y, z = 0]) => new THREE.Vector3(x, y, z))), steps, r, sides);
 const both = (half) => [...half, ...half.filter(([x]) => x).map(([x, y]) => [-x, y]).reverse()];
 const leaf = (l, w) => plate([[0, 0], [w, l * 0.4], [0, l], [-w, l * 0.4]], 0.014);

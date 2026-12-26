@@ -1,0 +1,48 @@
+/* What a blow does to the piece on the anvil. The ring and the sparks of a success are in index.css. */
+.anvil-glow { position: absolute; inset: 0; background: radial-gradient(circle, var(--glow), transparent 66%); opacity: 0.4; }
+.anvil.is-up .anvil-piece { animation: forge-strike 0.5s var(--ease-stone); }
+
+/* It falls back: the light sinks, a mark drops out of the ring, and the number goes down by one. */
+.anvil.is-back .anvil-glow { animation: anvil-sink 1.3s var(--ease-stone); }
+.anvil.is-back .anvil-piece { animation: anvil-sag 1.1s var(--ease-stone); }
+.anvil-lost { animation: anvil-lost 0.8s 0.08s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+.anvil-old { position: absolute; animation: anvil-old 0.45s 0.1s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+.anvil.is-back .anvil-level { animation: anvil-level 0.4s 0.42s var(--ease-stone) both; }
+@keyframes anvil-sink { 12% { opacity: 0.62; } 45% { opacity: 0.08; transform: translateY(24%) scale(0.8, 0.55); } }
+@keyframes anvil-sag { 10% { transform: scale(0.94); filter: brightness(1.5); } 32% { transform: translateY(8%) scale(0.95); filter: brightness(0.42) saturate(0.4); } 60% { transform: translateY(7%) scale(0.96); filter: brightness(0.55) saturate(0.5); } }
+@keyframes anvil-lost { 55% { opacity: 0.55; } to { transform: translateY(34px); opacity: 0; } }
+@keyframes anvil-old { to { transform: translateY(130%) rotate(16deg); opacity: 0; } }
+@keyframes anvil-level { from { transform: translateY(-110%); opacity: 0; } }
+
+/* The first time a crack runs into it, white hot, and cools. */
+.anvil.is-first .flawed > svg { animation: anvil-crack 0.3s 0.5s linear backwards; }
+.anvil.is-first .crack-edge { animation: anvil-cool 2.6s 0.5s ease-out; }
+@keyframes anvil-crack { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
+@keyframes anvil-cool {
+  0%, 26% { fill: #fff6da; stroke: #fff6da; stroke-width: 4; }
+  60% { fill: var(--color-ember); stroke: var(--color-ember); stroke-width: 2.6; }
+  100% { stroke: var(--color-ember); stroke-width: 0; }
+}
+
+/* It breaks: one white moment, then the halves part, the light is gone and stays gone. */
+.anvil.is-cold .anvil-glow { opacity: 0.05; }
+.anvil.is-cold .anvil-level { color: var(--color-dusk-300); }
+.anvil.is-break .anvil-glow { animation: anvil-out 1.1s ease-out; }
+.anvil.is-break .anvil-piece { animation: anvil-jolt 0.5s linear; }
+.anvil.is-break .half { animation: anvil-part 1.2s var(--ease-stone); }
+.anvil-chips { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.anvil-chips i { position: absolute; width: 4.5cqi; height: 3.4cqi; background: color-mix(in oklab, var(--rarity) 42%, var(--color-dusk-700)); clip-path: polygon(12% 0, 100% 34%, 58% 100%, 0 70%); opacity: 0; animation: anvil-chip 1s linear; }
+@keyframes anvil-out { 0% { opacity: 0.4; } 8% { opacity: 1; } 30% { opacity: 0.1; } }
+@keyframes anvil-jolt { 0% { transform: none; } 12% { transform: translate(-2.5%, 1%); } 26% { transform: translate(2.2%, -1%); } 42% { transform: translate(-1.4%, 0); } 60% { transform: translate(0.8%, 0); } }
+@keyframes anvil-part { 0% { transform: none; filter: none; } 9%, 20% { transform: none; filter: brightness(3.4) saturate(0.2); } 34% { filter: brightness(1.1) saturate(0.5); } }
+@keyframes anvil-chip {
+  0%, 16% { transform: translate(var(--x), 0) scale(0.6); opacity: 0; }
+  18% { opacity: 1; }
+  45% { transform: translate(calc((var(--x) + var(--to)) / 2), 4cqi) rotate(calc(var(--a) * 0.5)); }
+  80% { opacity: 1; }
+  100% { transform: translate(var(--to), var(--y)) rotate(var(--a)); opacity: 0; }
+}
+
+/* The chances of a try, one part each. */
+.odds { display: flex; gap: 2px; height: 0.75rem; background: #150f27; clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px); }
+.odds i { flex: 0 1 0; transition: flex-grow 0.35s var(--ease-stone); }

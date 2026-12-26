@@ -110,6 +110,10 @@ export function createLive({ Fight, roll, rooms: roomSettings, town: townSetting
       parties.refresh(String(characterId));
       town.refresh(String(characterId));
     },
+    /** Something of theirs was bought on the Market. */
+    sold: ({ accountId, ...news }) => gateway.sendAccount(accountId, { t: 'sold', ...news }),
+    /** Nobody bought it, and it is theirs again. */
+    returned: ({ accountId, ...news }) => gateway.sendAccount(accountId, { t: 'returned', ...news }),
     heroSwitched: (accountId) => gateway.dropAccount(accountId, [CLOSE.heroChanged, 'Another hero was selected']),
     signedOut: (accountId) => gateway.dropAccount(accountId, [CLOSE.signedOut, 'Signed out']),
     async close() {

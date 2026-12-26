@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { weaponHere } from '../three/forge/load.js';
 import { buildHero, clipOf, layFeathers, poseHumanoid } from '../three/humanoid.js';
 import { clamp, damp, lerp, smoothstep, solidMaterial } from '../three/kit.js';
 import { DISSOLVE } from '../three/townYard.js';
@@ -139,7 +140,7 @@ export class Wardrobe {
     return this.bodies.has(this.key(classId, look, armed));
   }
   key(classId, look, armed) {
-    return JSON.stringify([classId, armed, look ?? {}]);
+    return JSON.stringify([classId, armed, look ?? {}, weaponHere(look)]);
   }
   take(classId, look, armed) {
     const key = this.key(classId, look, armed);

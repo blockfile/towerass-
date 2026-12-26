@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { DIFFICULTIES, TOP_FLOOR, bossOf, floorOf, levelFor, recommendedParty } from '@ascension/shared';
+import { DIFFICULTIES, FINE_FLOOR, TOP_FLOOR, bossOf, floorOf, levelFor, recommendedParty } from '@ascension/shared';
 import { cx } from '../../lib/format.js';
 import { floorRange } from '../../lib/tower.js';
 import { Glyph } from '../icons.jsx';
@@ -22,6 +22,9 @@ const Fighting = ({ here, className }) => (
   <span className={cx('fl-here', className)} title={`${heroes(here)} fighting here now`}><Glyph id="hero" className="size-3.5" />{here}</span>
 );
 
+/** Stands at the floor from which on there are Mythical and Legendary pieces. */
+const Fine = ({ id }) => id === FINE_FLOOR && <span className="fl-fine" title="Mythical and Legendary pieces begin here" aria-hidden="true"><i /><i /></span>;
+
 /** What every floor is to the list and to a screen reader. */
 function option(id, on, state, able, here) {
   const next = DIFFICULTIES[Math.min(able, ALL - 1)];
@@ -31,7 +34,7 @@ function option(id, on, state, able, here) {
     'data-floor': id,
     role: 'option',
     'aria-selected': on,
-    'aria-label': `Floor ${id}, ${floorOf(id).name}, ${bossOf(id).name}, ${state}, ${level}${here ? `, ${heroes(here)} fighting here now` : ''}`,
+    'aria-label': `Floor ${id}, ${floorOf(id).name}, ${bossOf(id).name}, ${state}, ${level}${id === FINE_FLOOR ? ', Mythical and Legendary pieces begin here' : ''}${here ? `, ${heroes(here)} fighting here now` : ''}`,
   };
 }
 
@@ -46,7 +49,7 @@ export const Row = memo(function Row({ id, done, able, on, here, rests }) {
         {done > 0 ? <Windows id={id} lit={done} able={able} /> : <Level id={id} able={able} brief />}
       </span>
       <span>
-        <span className="fl-name">{name}</span>
+        <span className="fl-name">{name}<Fine id={id} /></span>
         <span className="fl-boss">{boss}</span>
       </span>
       {/* Beside the shorter of the two names, where there is always room. */}
@@ -79,7 +82,7 @@ export const Card = memo(function Card({ id, done, able, on, here, rests, small 
           {done > 0 ? <Windows id={id} lit={done} able={able} /> : able > 0 && <Level id={id} able={able} brief={small} />}
         </span>
       </span>
-      <span className="fl-name">{floorOf(id).name}</span>
+      <span className="fl-name">{floorOf(id).name}<Fine id={id} /></span>
       {!small && <Champion kind={bossOf(id).id} beaten={done > 0} />}
       <span className="fl-why">{reason(id, done, able)}</span>
     </div>

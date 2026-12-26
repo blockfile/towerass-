@@ -1,11 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { SKILLS, SLOTS, TOP_FLOOR, difficultyOf, entryBlock, expToNext, floorOf, levelFor, rarityOf, skillWords } from '@ascension/shared';
+import { FINE_FLOOR, SKILLS, SLOTS, TOP_FLOOR, canTrade, difficultyOf, entryBlock, expToNext, floorOf, levelFor, rarityOf, sellBlock, skillWords } from '@ascension/shared';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
-import { ItemDetail, ItemStats, ItemTile, fullName, rarityColor } from '../components/ItemCard.jsx';
+import { ItemDetail, ItemPower, ItemStats, ItemTile, fullName, rarityColor } from '../components/ItemCard.jsx';
 import { SkillTile } from '../components/SkillTree.jsx';
 import { Things } from '../components/Things.jsx';
+import { SellDialog } from '../components/market/SellForm.jsx';
 import { Bar, Button, Dialog, Slab } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
 import { cx, number } from '../lib/format.js';
@@ -80,8 +81,20 @@ const Called = ({ item }) => (
   </>
 );
 
-/** One or two drops are shown in full. Of more, the pictures: choosing one opens it. `worn` finds what the hero wears in a slot. */
-function Loot({ items, worn, onPick }) {
+/** From here straight to the market. `now` is the drop as the hero has it by this time. */
+function Offer({ now, onSell, className }) {
+  return (
+    <div className={cx('flex min-h-10 items-center', className)}>
+      {now?.tradeStatus === 'listed' ? <p className="text-bone-dim" role="status">On the market</p> : now && !sellBlock(now) && <Button size="sm" onClick={() => onSell(now)}>Sell on the market</Button>}
+    </div>
+  );
+}
+
+/**
+ * One or two drops are shown in full. Of more, the pictures: choosing one opens it. `worn` finds what the hero wears in a
+ * slot, and `offer` gives the way to the market.
+ */
+function Loot({ items, worn, offer, onPick }) {
   const few = items.length < 3;
   return (
     <Slab className="p-5">
@@ -91,8 +104,8 @@ function Loot({ items, worn, onPick }) {
           {items.map((i) => (
             <li key={i.id} className={cx('flex flex-wrap items-center gap-5', items.length === 1 && 'sm:flex-nowrap sm:gap-7')}>
               <ItemTile item={i} eager className={items.length === 1 ? 'size-44' : 'size-36'} label="" />
-              <div className="min-w-40 flex-1"><Called item={i} /></div>
-              <div className={cx('w-full', items.length === 1 && 'sm:w-80')}><ItemStats item={i} against={worn(i.slot)} /></div>
+              <div className="min-w-40 flex-1"><Called item={i} /><ItemPower item={i} className="mt-2 leading-snug" /></div>
+              <div className={cx('w-full', items.length === 1 && 'sm:w-80')}><ItemStats item={i} against={worn(i.slot)} />{offer(i, 'mt-4')}</div>
             </li>
           ))}
         </ul>
@@ -115,6 +128,7 @@ export default function Results({ result: r, allies }) {
   const { data: me } = useMe();
   const { party } = useParty();
   const [item, setItem] = useState(null);
+  const [selling, setSelling] = useState(null);
   const start = useMutation({
     mutationFn: (choice) => api.post('/fights', choice),
     onSuccess: ({ fight }) => navigate(`/fight/${fight.id}`, { replace: true }),
@@ -148,6 +162,7 @@ export default function Results({ result: r, allies }) {
   const full = !!me?.character && isFull(me.character);
   const reach = k.reactionMs ? floorForReaction(k.reactionMs) : 0;
   const worn = (slot) => me?.character?.items.find((i) => i.equipped && i.slot === slot) ?? null;
+  const offer = (drop, className) => me?.character && canTrade(me.character) && <Offer now={me.character.items.find((i) => i.id === drop.id)} onSell={setSelling} className={className} />;
   return (
     <div className="fight-over absolute inset-0 overflow-y-auto overscroll-contain px-4 py-8 select-text [touch-action:pan-y] sm:py-12">
       <div className="mx-auto grid max-w-4xl gap-6">
@@ -156,8 +171,9 @@ export default function Results({ result: r, allies }) {
             <h1 className="text-5xl sm:text-7xl">{r.won ? 'Floor cleared' : 'You have fallen'}</h1>
             <p className="mt-3 text-lg text-bone-dim">
               {r.won ? `${where}.` : `${where}. You got ${Math.round(r.progress * 100)}% of the way.`}
-              {r.firstClear && <strong className="text-gold"> First clear: double EXP and Gold.</strong>}
+              {r.firstClear && <strong className="text-gold"> First clear: {r.part < 1 ? 'more' : 'double'} EXP and Gold.</strong>}
             </p>
+            {r.firstClear && next === FINE_FLOOR && r.difficultyId === 'normal' && <p className="mt-1 text-lg font-bold text-rarity-legendary">Floor {FINE_FLOOR} is open. Mythical and Legendary pieces begin there.</p>}
           </div>
           {r.won && (
             <p className="flex items-end gap-3">
@@ -167,7 +183,7 @@ export default function Results({ result: r, allies }) {
           )}
         </header>
 
-        {r.items.length > 0 && <Loot items={r.items} worn={worn} onPick={setItem} />}
+        {r.items.length > 0 && <Loot items={r.items} worn={worn} offer={offer} onPick={setItem} />}
 
         <div className="grid gap-6 md:grid-cols-2">
           <Slab className="p-5">
@@ -194,8 +210,10 @@ export default function Results({ result: r, allies }) {
             <dl className="mt-4"><Fact name="EXP">{number(r.exp)}</Fact></dl>
             <p className="mt-2 mb-1 flex justify-between"><strong>Level {r.after.level}</strong>{levels > 0 && <strong className="text-gold">{levels === 1 ? 'Level up' : `${levels} levels up`}</strong>}</p>
             <Bar value={r.after.exp} max={Number.isFinite(expToNext(r.after.level)) ? expToNext(r.after.level) : 1} tone="exp" label="EXP to the next level" className="h-3" />
-            {r.reducedBy > 0 && <p className="mt-3 text-bone-dim">EXP and Gold were {r.reducedBy}% lower because your level is far above this floor.</p>}
-            {!r.progressed && <p className="mt-3 text-bone-dim">You have not unlocked this floor yourself yet, so it does not count as cleared for you.</p>}
+            {r.reducedBy > 0 && r.part !== 0 && <p className="mt-3 text-bone-dim">EXP and Gold were {r.reducedBy}% lower because your level is far above this floor.</p>}
+            {r.part === 0 && <p className="mt-3 text-gold">You did almost nothing in this fight, so there is no reward for you and the floor does not count as cleared. Attack or heal, and you get your share.</p>}
+            {r.part > 0 && r.part < 1 && <p className="mt-3 text-bone-dim">You did less than your part in this fight, so you got {Math.round(r.part * 100)}% of the EXP, Gold and materials.</p>}
+            {!r.progressed && r.part !== 0 && <p className="mt-3 text-bone-dim">You have not unlocked this floor yourself yet, so it does not count as cleared for you.</p>}
           </Slab>
         </div>
 
@@ -223,9 +241,10 @@ export default function Results({ result: r, allies }) {
           <Button size="lg" to="/town">Back to town</Button>
         </div>
       </div>
-      <Dialog open={!!item} onClose={() => setItem(null)} title="Loot" className="w-[92vw] max-w-md" actions={<Button onClick={() => setItem(null)}>Close</Button>}>
-        {item && <ItemDetail item={item} against={worn(item.slot)} />}
+      <Dialog open={!!item && !selling} onClose={() => setItem(null)} title="Loot" className="w-[92vw] max-w-md" actions={<Button onClick={() => setItem(null)}>Close</Button>}>
+        {item && <ItemDetail item={item} against={worn(item.slot)}>{offer(item, 'mt-6 *:grow')}</ItemDetail>}
       </Dialog>
+      <SellDialog goods={selling && { item: selling }} onClose={() => setSelling(null)} />
     </div>
   );
 }

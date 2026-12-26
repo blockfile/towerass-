@@ -4,6 +4,7 @@
  * people far away or out of sight are posed less often, and only the nearest few throw a real shadow.
  */
 import * as THREE from 'three';
+import { loadWeapons, weaponHere } from '../three/forge/load.js';
 import { damp, ease } from '../three/kit.js';
 import { circleShadow } from '../three/textures.js';
 import { HERO_SHADOW } from '../three/townYard.js';
@@ -49,6 +50,8 @@ export class Crowd {
     return b;
   }
   build(b) {
+    // A weapon whose shape is still on the way: put on again when it is here.
+    if (!weaponHere(b.look)) loadWeapons([b.look]).then(() => this.bodies.has(b) && weaponHere(b.look) && this.dress(b, b.look));
     b.fig = new Figure(this.wardrobe, b.classId, b.look, { armed: b.armed, phase: (b.id * 1.7) % 6 });
     b.fig.mesh.layers.enable(HERO_SHADOW);
     this.root.add(b.fig.mesh);

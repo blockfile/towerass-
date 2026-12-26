@@ -17,7 +17,7 @@ To play a party on one computer, sign in with a second account in a private wind
 
 ## The town and your hero
 
-An account has room for one hero of each class: Warrior, Assassin, Mage, Cleric and Bard. After signing in you stand in Lastlight, the town below the Tower, with everyone else who is online. The game always begins there. Its buildings are the doors to the forge, the market, the parties and the Vault, and the gate leads into the Tower. The header only holds what a hero has with them everywhere: the party, gear and skills, and the wallet.
+An account has room for one hero of each class: Warrior, Assassin, Mage, Cleric and Bard. After signing in you stand in Lastlight, the town below the Tower, with everyone else who is online. The game always begins there. Its buildings are the doors to the forge, the market, the Still, the parties and the Vault, and the gate leads into the Tower. The header only holds what a hero has with them everywhere: the party, gear and skills, and the wallet.
 
 | Action in town | Keyboard and mouse | Touch |
 | --- | --- | --- |
@@ -49,6 +49,12 @@ Every floor needs a level, and more on a harder difficulty. In a party every her
 
 Whoever clears one floor after the other almost always has the level for the next one. Whoever is a little short is told how much EXP is missing and what a win pays where they are: as a rule, one more is enough. Whoever is far short is told to climb on, and at about which floor the level comes. Anyone may join a party with too low a level, but cannot be ready before they have it or the leader picks another floor.
 
+The market sells only what players bring: gear, materials and draughts. A hero who has cleared floor 1 can put things up for Gold there, straight from the bag or from the loot after a fight, up to 20 at a time. Each stays for 7 days and then comes back. Bought gear needs a hero of the level it is worth, which its card says before you pay. The market keeps 2.5% of the price. The seller is paid at once, online or not, and the sign on the market's door counts the sales they have not seen yet. The Still, next to it, brews the health and mana draughts.
+
+Gear is Common, Uncommon, Rare, Mythical or Legendary. The last two lie only on the floors from 50 up. The page of a floor shows the chance of each in percent for the chosen difficulty, and the server rolls those same numbers.
+
+At the forge every try up to +4 works. After that a try can fail, and its chances stand beside the button. The first failure sets a piece back one level and leaves a crack for good. A cracked piece can break: it keeps its level and can still be worn or sold, but is never enhanced again.
+
 ## How a fight works
 
 - A shape on the floor shows where a blow will land. **Red** can only be avoided. **Gold** can also be parried.
@@ -56,7 +62,7 @@ Whoever clears one floor after the other almost always has the level for the nex
 - The time after the flash shrinks from 0.65 s on floor 1 to 0.33 s on floor 100.
 - An answer within 0.27 s of the flash is perfect: it restores some HP and raises your damage by 30% for a few seconds.
 - Parries fill the gold Break bar. A broken boss is helpless and takes 50% more damage.
-- In a party, a fallen hero can be revived by an ally.
+- In a party, a fallen hero can be revived by an ally. Pay is for those who take part: whoever only stands by gets nothing.
 - Skills leave **effects** on enemies: frozen, wet, shocked, burning and more. The signs above an enemy, or under a boss's name, show which and for how many seconds.
 - Most skills have an **element**. The right one on an effect is a **combo** and does about twice the damage: lightning or a blunt blow on a frozen enemy, for example. The same again, ice on ice, does half. A key that would make a combo right now has a second edge and the sign of the effect on top.
 - The whole table is under All combos, on the Skills page and in How to fight.
@@ -105,7 +111,7 @@ With the development server running, http://localhost:5180/gallery.html shows an
 | `shared/src` | Every rule and number: floors, bosses, attack patterns, classes, skills, items, prices. Used by both sides. |
 | `server/src/game` | The fight engine and loot. No network or database code. |
 | `server/src/net` | WebSocket connections, the town and its chat, parties and running fights |
-| `server/src/services`, `routes`, `models` | Accounts, heroes, shop, forge and rewards |
+| `server/src/services`, `routes`, `models` | Accounts, heroes, the market, forge and rewards |
 | `client/src/fight` | The fight on screen: input, prediction, warnings, sound, HUD |
 | `client/src/town` | The town on screen: walking, other heroes, camera, chat, map |
 | `client/src/three` | All 3D models, arenas and effects, built in code without model files |
@@ -131,4 +137,4 @@ The reverse proxy in front of the server must pass on WebSocket connections and 
 
 ## Not built yet
 
-These parts of the design document come later: the token economy, the marketplace, seasons, leaderboards and guilds.
+These parts of the design document come later: the token economy, seasons, leaderboards and guilds.

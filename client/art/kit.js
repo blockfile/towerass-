@@ -1,5 +1,5 @@
 /**
- * Shapes and surfaces for pictures: the game's geometry kit (../src/three/kit.js) plus what a closer look needs.
+ * Surfaces and placing for pictures. The shapes come from the game: ../src/three/kit.js and ../src/three/forge/shapes.js.
  *
  *   solid([part(shape, colour, { p, r, s }), ...], steel())   one object of one material; `parts` bake into one mesh
  *   group(a, b, ...)                                          several of them together
@@ -9,60 +9,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lit } from './light.js';
-import { part as plainPart, seeded } from '../src/three/kit.js';
-import { loft, mesh } from '../src/three/shapes.js';
+import { grain, loft, mirrored, oval, part, slab } from '../src/three/forge/shapes.js';
 
 export { box, cone, cyl, dodeca, glowMaterial, ico, octa, plate, rough, seeded, taper, torus } from '../src/three/kit.js';
-export { loft, sheet, slab, tube } from '../src/three/shapes.js';
-
-const V = (p) => (p.isVector3 ? p : new THREE.Vector3(...p));
-let grain = seeded(1);
-export const resetGrain = (seed) => (grain = seeded(seed));
-
-/** Normals averaged where corners meet. The surface shader leans towards them, so light runs over a facet instead of filling it. */
-function softNormals(g) {
-  g.computeVertexNormals();
-  const pos = g.attributes.position;
-  const n = g.attributes.normal;
-  const sums = new Map();
-  const key = (i) => `${Math.round(pos.getX(i) * 2000)},${Math.round(pos.getY(i) * 2000)},${Math.round(pos.getZ(i) * 2000)}`;
-  const at = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    const k = key(i);
-    if (!sums.has(k)) sums.set(k, new THREE.Vector3());
-    sums.get(k).add(at.fromBufferAttribute(n, i));
-  }
-  for (const s of sums.values()) s.normalize();
-  for (let i = 0; i < pos.count; i++) n.setXYZ(i, ...sums.get(key(i)));
-  return g;
-}
-
-/**
- * A shape in one colour, placed: p position, r rotation in radians, s scale. `tip`: colour at its upper end (before turning),
- * vary: how much facets differ, ao: how dark its lower end gets.
- */
-export function part(geo, color, { vary = 0.1, tip, ...o } = {}) {
-  let paint = color;
-  if (tip) {
-    geo.computeBoundingBox();
-    const { min, max } = geo.boundingBox;
-    const [a, b] = [new THREE.Color(color), new THREE.Color(tip)];
-    const pos = geo.attributes.position;
-    const share = Float32Array.from({ length: pos.count }, (_, i) => (pos.getY(i) - min.y) / (max.y - min.y || 1));
-    const order = geo.index ? geo.index.array : share.map((_, i) => i);
-    let n = 0;
-    const c = new THREE.Color();
-    paint = () => c.lerpColors(a, b, share[order[n++]]);
-  }
-  const g = plainPart(geo, paint, { ...o, vary: 0 });
-  const c = g.attributes.color;
-  for (let i = 0; i < c.count; i += 3) {
-    const k = 1 + (grain() - 0.5) * 2 * vary;
-    const h = (grain() - 0.5) * vary * 0.7;
-    for (let j = i; j < i + 3; j++) c.setXYZ(j, c.getX(j) * k * (1 + h), c.getY(j) * k, c.getZ(j) * k * (1 - h));
-  }
-  return softNormals(g);
-}
+export { blade, bowl, chain, cut, gem, lathe, loft, mirrored, oval, part, resetGrain, sheet, slab, strap, tube, wrap } from '../src/three/forge/shapes.js';
 
 export function solid(parts, material) {
   const m = new THREE.Mesh(mergeGeometries([parts].flat(3)), material);
@@ -83,42 +33,6 @@ export function put(o, { p = [0, 0, 0], r = [0, 0, 0], s = 1 } = {}) {
 /** A long thing on the diagonal: its top to the upper right (or left), turned about its own length so that it shows a side. */
 export function diagonal(o, { lean = -45, roll = 25, tilt = 0 } = {}) {
   return put(group(put(o, { r: [0, roll, 0] })), { r: [tilt, 0, lean] });
-}
-
-// ------------------------------------------------------------------ shapes
-
-/**
- * A blade from rows [y, left x, right x], bottom to top. `flat` is the share of its width that stays flat in the middle:
- * 0 gives a ridge, 0.5 a flat with a ground edge on each side.
- */
-export function blade(rows, thick = 0.05, flat = 0) {
-  const v = [];
-  const ring = ([y, l, r]) => {
-    const m = (l + r) / 2;
-    const w = ((r - l) / 2) * flat;
-    const t = Math.min(thick, (r - l) * 0.9) / 2;
-    return [[l, y, 0], [m - w, y, t], [m + w, y, t], [r, y, 0], [m + w, y, -t], [m - w, y, -t]];
-  };
-  const tri = (a, b, c) => v.push(...a, ...b, ...c);
-  for (let i = 0; i < rows.length - 1; i++) {
-    const [a, b] = [ring(rows[i]), ring(rows[i + 1])];
-    for (let k = 0; k < 6; k++) {
-      const n = (k + 1) % 6;
-      tri(a[k], a[n], b[n]);
-      tri(a[k], b[n], b[k]);
-    }
-  }
-  const foot = ring(rows[0]);
-  for (let k = 1; k < 5; k++) tri(foot[0], foot[k + 1], foot[k]);
-  const top = ring(rows.at(-1));
-  for (let k = 1; k < 5; k++) tri(top[0], top[k], top[k + 1]);
-  return mesh(v);
-}
-
-/** Turned on a lathe: profile of [radius, y], bottom to top. Bells, jars, rings, cups, gems. */
-export function lathe(profile, seg = 10, arc = Math.PI * 2) {
-  const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 1e-4), y)), seg, 0, arc).toNonIndexed();
-  return mesh([...g.attributes.position.array]);
 }
 /**
  * Broken ground lying flat, its top at y = 0: a middle stone and rings of blocks around it, as [outer radius, number of blocks].
@@ -145,70 +59,6 @@ export function paving(rings, colors, { gap = 0.03, deep = 0.16, lift = 0.04, va
     return part(loft([layer(k, -deep), layer(k, -0.03), layer(k - 0.035 / size, 0)]), colors[i % colors.length], { vary, tip, ao: 0.3 });
   });
 }
-/** Links along a curve, every other one turned on its side. */
-export function chain(points, { link = 0.09, thick = 0.02, color = '#c9a253', closed = false } = {}) {
-  const curve = new THREE.CatmullRomCurve3(points.map(V), closed);
-  const n = Math.max(2, Math.round(curve.getLength() / (link * 1.25)));
-  return Array.from({ length: n }, (_, i) => {
-    const t = (i + 0.5) / n;
-    const m = new THREE.Matrix4().compose(curve.getPointAt(t), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), curve.getTangentAt(t)), new THREE.Vector3(1, 1, 1));
-    m.multiply(new THREE.Matrix4().makeRotationX(i % 2 ? 1.35 : 0.2)).multiply(new THREE.Matrix4().makeScale(1.25, 0.85, 1));
-    return part(new THREE.TorusGeometry(link * 0.6, thick, 5, 8).applyMatrix4(m), color, { ao: 0 });
-  });
-}
-/** Cut stone, wide side up. */
-export const gem = (r, h = r * 1.5, seg = 6) => lathe([[0, -h * 0.6], [r, h * 0.05], [r * 0.95, h * 0.16], [r * 0.6, h * 0.4], [0, h * 0.4]], seg);
-/** Cord round a grip: n turns of radius r from y = a to b. */
-export const wrap = (r, a, b, n, color, thick = 0.016) => Array.from({ length: n }, (_, i) => part(new THREE.TorusGeometry(r, thick, 5, 8).rotateX(Math.PI / 2 + 0.22), color, { p: [0, a + ((b - a) * (i + 0.5)) / n, 0], ao: 0.1 }));
-
-/** Hollow back of an instrument, a boat, a leaf: the outline drawn in towards -Z, so that every rib is a facet. */
-export const bowl = (outline, depth) => loft([[1, 0], [0.9, 0.42], [0.66, 0.8], [0.3, 1]].map(([k, z]) => outline.map(([x, y]) => [x * k, y * k, -z * depth])));
-
-/** The same parts seen in a mirror: a left hand from a right one, the other boot of a pair. */
-export function mirrored(parts) {
-  return [parts].flat(3).map((part) => {
-    const g = part.clone();
-    for (const [name, a] of Object.entries(g.attributes)) for (let i = 0; i < a.count; i += 3) for (let k = 0; k < 3; k++) {
-      const flip = k === 0 && name !== 'color' ? -1 : 1;
-      a.setComponent(i, k, a.getComponent(i, k) * flip);
-      const [second, third] = [a.getComponent(i + 1, k), a.getComponent(i + 2, k)];
-      a.setComponent(i + 1, k, third * flip);
-      a.setComponent(i + 2, k, second * flip);
-    }
-    return g;
-  });
-}
-/** What is left of the parts on the side of a plane that `normal` points to. For things split, broken or sunk into another. */
-export function cut(parts, normal, at = 0) {
-  const n = V(normal).clone().normalize();
-  return [parts].flat(3).map((part) => {
-    const names = Object.keys(part.attributes);
-    const out = Object.fromEntries(names.map((k) => [k, []]));
-    const corner = (i) => ({ d: n.x * part.attributes.position.getX(i) + n.y * part.attributes.position.getY(i) + n.z * part.attributes.position.getZ(i) - at, v: names.map((k) => [0, 1, 2].map((c) => part.attributes[k].getComponent(i, c))) });
-    for (let i = 0; i < part.attributes.position.count; i += 3) {
-      const poly = [];
-      const tri = [corner(i), corner(i + 1), corner(i + 2)];
-      tri.forEach((a, k) => {
-        const b = tri[(k + 1) % 3];
-        if (a.d >= 0) poly.push(a.v);
-        if (a.d >= 0 !== b.d >= 0) { const t = a.d / (a.d - b.d); poly.push(a.v.map((x, j) => x.map((q, c) => q + (b.v[j][c] - q) * t))); }
-      });
-      for (let k = 1; k < poly.length - 1; k++) for (const v of [poly[0], poly[k], poly[k + 1]]) v.forEach((x, j) => out[names[j]].push(...x));
-    }
-    const g = new THREE.BufferGeometry();
-    for (const k of names) g.setAttribute(k, new THREE.Float32BufferAttribute(out[k], 3));
-    return g;
-  });
-}
-
-/** Outline of a limb: half width w, half depth d; `square` 1 is round, less is boxier. One ring for `loft`. */
-export const oval = (w, d, n = 8, square = 0.75) => Array.from({ length: n }, (_, i) => {
-  const a = ((i + 0.5) / n) * Math.PI * 2;
-  const p = (x) => Math.sign(x) * Math.abs(x) ** square;
-  return [p(Math.cos(a)) * w, 0, p(Math.sin(a)) * d];
-});
-/** A closed band round a limb: strap, bandage, cuff, belt. Its lower edge at y = 0, `flare` widens the upper one. */
-export const strap = (w, d, h, { flare = 1, lip = 0.012, n = 10 } = {}) => loft([[0, 0.94], [h * 0.12, 1], [h * 0.88, flare], [h, flare * 0.94]].map(([y, k], i) => oval((w + (i % 3 ? lip : 0)) * k, (d + (i % 3 ? lip : 0)) * k, n).map(([x, , z]) => [x, y, z])));
 
 /**
  * An open right hand, its palm to the viewer, fingers along +Y, thumb at +X, wrist at the origin, about 1 long. Turn it by 180 degrees

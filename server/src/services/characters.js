@@ -2,14 +2,17 @@ import crypto from 'node:crypto';
 import { CHARACTER_LIMIT, CLASSES, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, rollItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
-import { Account, Character, Fight, Item, WalletLink } from '../models/index.js';
+import { Account, Character, Fight, Item, Sale, WalletLink } from '../models/index.js';
 
 export const secureRng = () => new Rng(crypto.randomBytes(4).readUInt32LE());
 
+/** The gear a hero starts with stays theirs, also on items from before that was written down. */
+const tradeStatusOf = (i) => (i.source?.kind === 'starter' ? 'bound' : (i.tradeStatus ?? 'tradable'));
+
 export const itemView = (i) => ({
   id: String(i._id), templateId: i.templateId, slot: i.slot, rarity: i.rarity, level: i.level,
-  stats: i.stats, subs: i.subs.map(({ stat, value }) => ({ stat, value })), enhance: i.enhance, failStreak: i.failStreak,
-  equipped: i.equipped, tradeStatus: i.tradeStatus, createdAt: i.createdAt,
+  stats: i.stats, subs: i.subs.map(({ stat, value }) => ({ stat, value })), power: i.power, enhance: i.enhance, flaw: i.flaw,
+  equipped: i.equipped, needs: i.needs, tradeStatus: tradeStatusOf(i), createdAt: i.ownedAt ?? i.createdAt,
 });
 
 function skillView(s = {}) {
@@ -31,9 +34,12 @@ export function buildOf({ classId, level, progress, skills, slots }) {
   return { classId, level, progress: progress ?? {}, skills: Object.fromEntries(known), slots: (slots ?? newSlots(classId)).filter((id) => id === null || placeOfSkill(id)?.classId === classId) };
 }
 
-export async function characterView(character, session = null) {
+export async function characterView(character) {
   const build = buildOf(character);
-  const items = await Item.find({ characterId: character._id }).sort({ createdAt: -1, _id: -1 }).session(session).lean();
+  const [items, unseenSales] = await Promise.all([
+    Item.find({ characterId: character._id }).sort({ createdAt: -1, _id: -1 }).lean(),
+    Sale.countDocuments({ sellerId: character._id, seen: false }),
+  ]);
   const stats = heroStats({ ...build, items: items.filter((i) => i.equipped) });
   const next = expToNext(character.level);
   return {
@@ -44,7 +50,7 @@ export async function characterView(character, session = null) {
     potions: { health: character.potions.health, mana: character.potions.mana },
     progress: character.progress, runs: character.runs, wins: character.wins, skill: skillView(character.skill),
     skills: build.skills, slots: build.slots, points: pointsLeft(build), role: roleOf(build.classId, build.skills),
-    stats, power: powerOf(stats), items: items.map(itemView),
+    stats, power: powerOf(stats), items: items.map(itemView), unseenSales,
   };
 }
 
@@ -83,7 +89,7 @@ export async function createCharacter(account, { name, classId }) {
         throw new GameError(409, 'character_limit', `An account can have ${CHARACTER_LIMIT} heroes.`);
       }
       const [c] = await Character.create([{ accountId: account._id, name, nameKey, classId, skills: newSkills(classId), slots: newSlots(classId), ...structuredClone(STARTING) }], { session });
-      await Item.insertMany(starter.map((i) => ({ ...i, characterId: c._id, equipped: true, source: { kind: 'starter' } })), { session });
+      await Item.insertMany(starter.map((i) => ({ ...i, characterId: c._id, equipped: true, tradeStatus: 'bound', source: { kind: 'starter' } })), { session });
       await Account.updateOne({ _id: account._id }, { characterId: c._id }, { session });
     });
   } catch (err) {

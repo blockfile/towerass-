@@ -217,6 +217,9 @@ export function layGround(yard) {
   street([[-30.6, 118.6], [-22, 121.6], [-10, 118.4], [0, 117]], 2.6, { ...lane, keep: 0.75 });
   street([[30.6, 118.6], [22, 121.6], [10, 118.4], [0, 117]], 2.6, { ...lane, keep: 0.75 });
 
+  // Up to the Still, off the ring of the square.
+  street([[12.6, 92], [18.4, 95.7]], 4.2, main);
+
   // ---- garden paths; the boards of the deck are laid in townPark.js
   paved.push((x, z) => {
     const l = Math.hypot(POND.x, POND.z);

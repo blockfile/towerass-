@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "art": "node art/make.mjs"
+    "art": "node art/make.mjs",
+    "parts": "node art/reference.mjs"
   },
   "dependencies": {
     "@ascension/shared": "*",

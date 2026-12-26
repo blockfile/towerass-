@@ -17,7 +17,7 @@ import { Bar, Button, Loading, Money, Slab, toast } from './ui.jsx';
 /** What a hero has with them everywhere. The Tower, the forge and the market are places: their doors are in town. */
 const LINKS = [['/party', 'Party', 'party'], ['/hero', 'Hero', 'hero']];
 /** The house in town a page belongs to, seen behind it. The Tower, the town and the Vault draw their own picture. */
-const ROOMS = { '/party': hall, '/hero': inn, '/shop': market, '/market': market, '/forge': forge };
+const ROOMS = { '/party': hall, '/hero': inn, '/still': market, '/market': market, '/forge': forge };
 const WEAPON = { warrior: 'en.sword', assassin: 'en.daggers', mage: 'en.staff', cleric: 'en.mace', bard: 'en.lute' };
 
 export const ClassIcon = ({ id, className = 'size-7' }) => <ItemIcon item={{ templateId: WEAPON[id], rarity: 'common' }} className={className} style={{ color: 'var(--color-bone)' }} />;

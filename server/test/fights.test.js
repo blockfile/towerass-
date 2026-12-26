@@ -58,6 +58,21 @@ describe('settlement', () => {
     for (const p of [a, b]) expect(await hero(p.id)).toMatchObject({ gold: 160, runs: 1 });
   });
 
+  it('pays for taking part: little for little, and nothing for standing by', async () => {
+    const [a, b, c] = await Promise.all([s.player(), s.player(), s.player()]);
+    const id = await begin(a, b, c);
+    const o = outcome(true, a, b, c);
+    [1, 0.5, 0.05].forEach((part, i) => { o.heroes[i].part = part; });
+    const r = await settleFight(id, o, { roll: rollRewards });
+    expect(r[a.id]).toMatchObject({ part: 1, firstClear: true, progressed: true });
+    expect(r[b.id]).toMatchObject({ part: 0.5, firstClear: true, items: expect.any(Array) });
+    expect(r[b.id].gold / r[a.id].gold).toBeGreaterThan(0.4);
+    expect(r[b.id].gold / r[a.id].gold).toBeLessThan(0.6);
+    expect(r[c.id]).toMatchObject({ part: 0, exp: 0, gold: 0, materials: {}, items: [], firstClear: false, firstClearBonus: null });
+    expect(await hero(c.id)).toMatchObject({ gold: 60, exp: 0, level: 1, progress: {}, runs: 1, fightId: null });
+    expect((await hero(b.id)).progress).toEqual({ 1: 1 });
+  });
+
   it('never returns more potions than were taken, nor takes more', async () => {
     const p = await s.player({ potions: { health: 3, mana: 2 } });
     const id = await begin(p);
@@ -111,7 +126,7 @@ describe('settlement', () => {
     await fill(p, INVENTORY_LIMIT + 3);
     const { items } = (await p.me()).character;
     const refused = async (path, input) => expect((await p.call('POST', path, input)).body.error?.code).toBe('bag_full');
-    await refused('/shop/buy', { sku: 'gear:en.ring' });
+    expect((await p.call('POST', '/shop/buy', { sku: 'gear:en.ring' })).status).toBe(410);
     await refused('/inventory/unequip', { itemId: items.find((i) => i.equipped).id });
     await refused('/fights', { floorId: 1, difficultyId: 'normal' });
     expect(await bagSize(p)).toBe(INVENTORY_LIMIT + 3);

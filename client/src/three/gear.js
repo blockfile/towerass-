@@ -1,8 +1,9 @@
 /** Weapons, shields and armor colours. Rarity and region change what the player sees. */
-import { attach, cone, cyl, glowMaterial, joint, lightbit, octa, part, plate } from './kit.js';
+import { attach, cone, cyl, glowMaterial, joint, lightbit, octa, part, plate, torus } from './kit.js';
+import { forgedNow, isForged, loadForged } from './forge/load.js';
 import { buildLute } from './lute.js';
-import { lights } from './monsters/common.js';
-import { FORGED } from './weapons.js';
+import { lamp, lights } from './monsters/common.js';
+import { FORGED, outline, seam } from './weapons.js';
 
 export const RARITY_COLOR = { common: '#b9b0c6', uncommon: '#7fce7a', rare: '#62a8ff', epic: '#c084fc', legendary: '#ffb347' };
 export const TRIM = { common: '#8a6a45', uncommon: '#6f9d5c', rare: '#5b8fd0', epic: '#9a6bd8', legendary: '#e9a640' };
@@ -14,7 +15,52 @@ const RANK = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
 
 const isBright = (g) => RANK[g.rarity] >= 3 || (g.enhance ?? 0) >= 10;
 
-/** Weapon with its grip at the origin, pointing along +Y. */
+/** A stone turns by itself and grows with a great skill, so it is there from the start, however late its shape comes. */
+const NOTHING = () => octa(0.001);
+
+/**
+ * A weapon from its recipe (./forge/floors). Its file may still be on the way: then the hand stays empty for a moment, and
+ * what others hold on to (orb, strings, edge) gets its shape later.
+ */
+function buildForged(g, type, gear, solid, glow) {
+  const rank = RANK[gear.rarity];
+  const bright = isBright(gear);
+  const orb = type === 'staff' ? lightbit(g, NOTHING(), glowMaterial(GEM[gear.region], 2.4)) : null;
+  const strings = type === 'lute' ? lamp(bright ? RARITY_COLOR[gear.rarity] : '#f0e2c4', bright ? 1.9 : 0.85) : null;
+  Object.assign(g.userData, { orb, strings, edge: null });
+  const fill = ({ recipe, forgeForHand }) => {
+    const made = forgeForHand(gear.id, recipe, { trim: TRIM[gear.rarity], side: gear.side });
+    if (made.body) attach(g, made.body, solid);
+    if (made.light) lightbit(g, made.light, glowMaterial('#fff', 1, { vertexColors: true }));
+    if (strings && made.strings) lightbit(g, made.strings, strings);
+    if (orb && made.orb) {
+      orb.geometry.dispose();
+      orb.geometry = made.orb.geometry;
+      orb.position.set(...made.orb.at);
+      orb.material.color.set(made.orb.color).multiplyScalar(2.2);
+    }
+    if (made.rows) {
+      g.userData.edge = outline(made.rows, 0.016);
+      if (type === 'sword' ? bright : rank >= 1) lightbit(g, seam(made.spine, made.thick + 0.012), glow);
+    } else if (rank >= 1) lights(g, made.collars.map(([y, r]) => part(torus(r + 0.008, 0.01, 8), '#fff', { p: [0, y, 0], r: [Math.PI / 2, 0, 0] })), glow);
+    g.userData.shine?.();
+  };
+  const here = forgedNow(gear.id);
+  if (here) fill(here);
+  else loadForged(gear.id).then((made) => made && fill(made)).catch((e) => console.warn(`The shape of ${gear.id} did not load`, e));
+}
+/** The outline of a blade in light, for the moment a great skill builds up. */
+export function edgeLight(weapon, material) {
+  const shape = () => plate(weapon.userData.edge ?? [[0, 0], [0.001, 0], [0, 0.001]], 0.02);
+  const m = lightbit(weapon, shape(), material);
+  weapon.userData.shine = () => {
+    m.geometry.dispose();
+    m.geometry = shape();
+  };
+  return m;
+}
+
+/** Weapon with its grip at the origin, pointing along +Y. `gear.side`: 'L' for the dagger in the left hand. */
 export function buildWeapon(parent, type, gear, solid) {
   const g = joint(parent);
   const metal = METAL[gear.region];
@@ -22,7 +68,8 @@ export function buildWeapon(parent, type, gear, solid) {
   const rank = RANK[gear.rarity];
   const glow = glowMaterial(RARITY_COLOR[gear.rarity], 1.2 + rank * 0.35 + (gear.enhance ?? 0) * 0.05);
 
-  if (FORGED[type]) {
+  if (gear.id && isForged(gear.id)) buildForged(g, type, gear, solid, glow);
+  else if (FORGED[type]) {
     const { parts, glow: shine, lamp: gems, orb, edge } = FORGED[type][gear.region]({ trim, k: 1 + rank * 0.05 });
     attach(g, parts, solid);
     const gem = GEM[gear.region];
