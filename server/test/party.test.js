@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Fight, RewardGrant } from '../src/models/index.js';
+import { createParties } from '../src/net/parties.js';
 import { LateFight } from './support/fakeFight.js';
 import { cast, database, hero, pause, saved, serve, until } from './support/harness.js';
 
@@ -141,6 +142,49 @@ describe('forming a party', () => {
     await mate.p.call('POST', '/inventory/unequip', { itemId: weapon });
     const { party } = await lead.c.next('party', (m) => !m.party.members[1].look.weapon);
     expect(party.members[1].power).toBeLessThan(party.members[0].power);
+  });
+
+  it('keeps the newest of two changes that overtake each other', async () => {
+    const told = [];
+    let role = 'Tank';
+    let wait = null;
+    const parties = createParties({
+      gateway: { send() {}, isOnline: () => true, broadcast: (_ids, m) => told.push(m.party) },
+      inFight: () => false,
+      launch() {},
+      async load(characterId) {
+        const hero = { characterId, name: 'Ada', classId: 'cleric', level: 9, role, power: 1, look: {}, progress: {} };
+        await wait;
+        return hero;
+      },
+    });
+    const roles = () => told.splice(0).map((p) => p.members.find((m) => m.characterId === 'a')?.role);
+    await parties.handle('b', { t: 'party.create', floorId: 1, difficultyId: 'normal', open: false });
+    const [{ code }] = told;
+    await parties.handle('a', { t: 'party.join', code });
+    expect(roles()).toEqual([undefined, 'Tank']);
+    let open;
+    wait = new Promise((r) => (open = r));
+    role = 'Healer';
+    const slow = parties.refresh('a');
+    wait = null;
+    role = 'Buffer';
+    await parties.refresh('a');
+    open();
+    await slow;
+    expect(roles()).toEqual(['Buffer']);
+    // Who leaves and comes back while a change is loading is not given the old one either.
+    wait = new Promise((r) => (open = r));
+    role = 'Healer';
+    const late = parties.refresh('a');
+    wait = null;
+    role = 'Control';
+    parties.handle('a', { t: 'party.leave' });
+    await parties.handle('a', { t: 'party.join', code });
+    open();
+    await late;
+    parties.close();
+    expect(roles()).toEqual([undefined, 'Control']);
   });
 });
 

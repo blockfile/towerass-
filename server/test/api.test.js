@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Rng, enhanceCost, rollItem } from '@ascension/shared';
+import { CHARACTER_LIMIT, Rng, enhanceCost, rollItem } from '@ascension/shared';
 import { createApp } from '../src/app.js';
 import { ensureCollections, startEmbedded } from '../src/db/connect.js';
 import { log } from '../src/lib/logger.js';
@@ -82,11 +82,27 @@ describe('accounts and heroes', () => {
     await agent.post('/api/characters').send({ name: me.character.name.toUpperCase(), classId: 'mage' }).expect(409);
     await agent.post('/api/characters').send({ name: '<b>x</b>', classId: 'mage' }).expect(400);
     await agent.post('/api/characters').send({ name: 'Fine', classId: 'necromancer' }).expect(400);
-    const results = await Promise.all(Array.from({ length: 5 }, () => agent.post('/api/characters').send({ name: `B${unique()}`, classId: 'cleric' })));
-    expect(results.filter((r) => r.status === 201)).toHaveLength(3);
+    const results = await Promise.all(Array.from({ length: CHARACTER_LIMIT + 1 }, () => agent.post('/api/characters').send({ name: `B${unique()}`, classId: 'cleric' })));
+    expect(results.filter((r) => r.status === 201)).toHaveLength(CHARACTER_LIMIT - 1);
     await agent.post(`/api/characters/${me.character.id}/select`).expect(200);
     const other = await player();
     await other.agent.post(`/api/characters/${me.character.id}/select`).expect(404);
+  });
+
+  it('refuses names that cannot be seen or look like somebody else’s', async () => {
+    const { agent } = await player();
+    const call = (name) => agent.post('/api/characters').send({ name, classId: 'bard' });
+    for (const blank of ['\u3164\u3164', '\uffa0\uffa0', '\u115f\u1160', 'Ada\u3164', 'Ada\u200b', 'A\u00adda']) expect([blank, (await call(blank)).status]).toEqual([blank, 400]);
+    for (const folk of ['Warden Isolde', 'warden  isolde', 'BRANNOC', 'Ｍaren']) expect([folk, (await call(folk)).status]).toEqual([folk, 409]);
+    // A Cyrillic letter among Latin ones.
+    expect((await call('W\u0430rden Isolde')).status).toBe(400);
+    const own = `Q ${unique()}`.slice(0, 9);
+    expect((await call(`  ${own.replace(' ', '   ')} `).expect(201)).body.me.character.name).toBe(own);
+    await call(own).expect(409);
+    await call(own.replace('Q', 'Ｑ')).expect(409);
+    await call('Иванушка').expect(201);
+    await call('Zoë O’Dell').expect(400);
+    await call("Zoë O'Dell-3").expect(201);
   });
 });
 
@@ -160,6 +176,48 @@ describe('inventory and shop', () => {
     const { me } = (await agent.post('/api/shop/buy').send({ sku: 'gear:en.daggers' }).expect(200)).body;
     expect(me.character.items.find((i) => i.rarity === 'uncommon')).toMatchObject({ templateId: 'en.daggers', equipped: false });
     await agent.post('/api/shop/buy').send({ sku: 'gear:en.staff' }).expect(404);
+  });
+});
+
+describe('the hero on the page', () => {
+  /** An account with two heroes; the page still shows the first one, while the second was chosen elsewhere. */
+  async function two() {
+    const { agent, id: shown } = await player('mage');
+    await boost(shown, { level: 9, gold: 500 });
+    await agent.post('/api/skills/suggest').send({ path: 'ruin' }).expect(200);
+    const chosen = (await agent.post('/api/characters').send({ name: `C${unique()}`, classId: 'warrior' }).expect(201)).body.me.character.id;
+    await boost(chosen, { level: 40, gold: 1000 });
+    await agent.post('/api/skills/suggest').send({ path: 'bulwark' }).expect(200);
+    return { agent, shown, chosen };
+  }
+
+  it('is the only one a change can reach', async () => {
+    const { agent, shown, chosen } = await two();
+    const itemId = await give(chosen);
+    const before = await Promise.all([Character.find().lean(), Item.find().lean()]);
+    const changes = {
+      '/skills/reset': { price: 0 }, '/skills/suggest': { path: 'bulwark' }, '/skills/learn': { skillId: 'strike', from: 1 }, '/skills/slots': { slots: [] },
+      '/shop/buy': { sku: 'potion:health' }, '/inventory/equip': { itemId }, '/inventory/unequip': { itemId }, '/inventory/enhance': { itemId, from: 0 },
+      '/inventory/dispose': { itemIds: [itemId], mode: 'sell' }, '/fights': { floorId: 1, difficultyId: 'normal' },
+    };
+    for (const [path, input] of Object.entries(changes)) {
+      const r = await agent.post(`/api${path}`).set('X-Hero', shown).send(input);
+      expect([path, r.status, r.body.error?.code]).toEqual([path, 409, 'changed']);
+    }
+    expect(await Promise.all([Character.find().lean(), Item.find().lean()])).toEqual(before);
+    await agent.post('/api/shop/buy').set('X-Hero', chosen).send({ sku: 'potion:health' }).expect(200);
+    await agent.post('/api/fights').set('X-Hero', chosen).send({ floorId: 1, difficultyId: 'normal' }).expect(201);
+  });
+
+  it('pays for unlearning only what the page said', async () => {
+    const { agent, id } = await player('mage');
+    await boost(id, { level: 14, gold: 1000 });
+    await agent.post('/api/skills/suggest').send({ path: 'rime' }).expect(200);
+    await boost(id, { level: 15 });
+    expect((await agent.post('/api/skills/reset').send({ price: 0 }).expect(409)).body.error.code).toBe('changed');
+    await agent.post('/api/skills/reset').send({}).expect(400);
+    expect(await Character.findById(id)).toMatchObject({ gold: 1000, level: 15 });
+    expect((await agent.post('/api/skills/reset').send({ price: 300 }).expect(200)).body.me.character).toMatchObject({ gold: 700, points: 14 });
   });
 });
 
@@ -259,18 +317,19 @@ describe('skills', () => {
 
   it('unlearns everything for Gold, once', async () => {
     const { agent, id } = await player('mage');
-    expect((await agent.post('/api/skills/reset').send({}).expect(422)).body.error.code).toBe('nothing');
+    const reset = (price) => agent.post('/api/skills/reset').send({ price });
+    expect((await reset(0).expect(422)).body.error.code).toBe('nothing');
     await boost(id, { level: 9 });
     await agent.post('/api/skills/suggest').send({ path: 'rime' }).expect(200);
-    expect((await agent.post('/api/skills/reset').send({}).expect(200)).body).toMatchObject({
+    expect((await reset(0).expect(200)).body).toMatchObject({
       outcome: { returned: 8 }, me: { character: { gold: 60, points: 8, skills: { arcaneBolt: 1, fireball: 1 }, slots: ['fireball'] } },
     });
     await boost(id, { level: 20 });
     await agent.post('/api/skills/suggest').send({ path: 'rime' }).expect(200);
-    expect((await agent.post('/api/skills/reset').send({}).expect(422)).body.error.code).toBe('no_gold');
+    expect((await reset(400).expect(422)).body.error.code).toBe('no_gold');
     expect((await agent.get('/api/me')).body.character.points).toBe(0);
     await boost(id, { gold: 1000 });
-    const replies = await Promise.all([1, 2, 3].map(() => agent.post('/api/skills/reset').send({})));
+    const replies = await Promise.all([1, 2, 3].map(() => reset(400)));
     expect(replies.map((r) => r.status).sort()).toEqual([200, 422, 422]);
     expect(await Character.findById(id)).toMatchObject({ gold: 600 });
   });

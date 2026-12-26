@@ -3,11 +3,14 @@ import { useMutation } from '@tanstack/react-query';
 import { Navigate, useNavigate } from 'react-router';
 import { CHARACTER_LIMIT, CLASSES, CLASS_IDS, SKILLS } from '@ascension/shared';
 import SkillList from '../components/SkillList.jsx';
-import { ClassIcon, useSignOut } from '../components/Shell.jsx';
+import { useSignOut } from '../components/Shell.jsx';
+import { SkillIcon } from '../components/icons.jsx';
 import { Button, Slab } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
+import { cx } from '../lib/format.js';
 import { useTitle } from '../lib/hooks.js';
 import { setMe, useMe } from '../lib/me.js';
+import { net } from '../net/socket.js';
 import HeroView from '../three/HeroView.jsx';
 import { Field } from './Enter.jsx';
 
@@ -28,6 +31,7 @@ export default function Create() {
     onSuccess: (data) => {
       go('/town', { replace: true });
       setMe(data.me);
+      net.takeOver();
     },
   });
   if (me.characters.length >= CHARACTER_LIMIT) return <Navigate to="/town" replace />;
@@ -39,7 +43,7 @@ export default function Create() {
   return (
     <div className="min-h-dvh bg-[#2b2046] lg:bg-[radial-gradient(90%_70%_at_50%_38%,#4a3568_0%,#2b2046_45%,#1b1430_100%)] lg:h-dvh lg:overflow-hidden">
       <form
-        className="mx-auto max-w-[1500px] gap-x-8 px-4 pb-10 lg:grid lg:h-full lg:grid-cols-[14.5rem_1fr_23rem] xl:grid-cols-[17rem_1fr_25rem] lg:px-8 lg:pb-0"
+        className="mx-auto max-w-[1500px] gap-x-8 px-4 pb-10 lg:grid lg:h-full lg:grid-cols-[14.5rem_1fr_23rem] xl:grid-cols-[17rem_1fr_27rem] 2xl:grid-cols-[18rem_1fr_31rem] lg:px-8 lg:pb-0"
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate();
@@ -52,10 +56,10 @@ export default function Create() {
           <fieldset className="mt-5 grid grid-cols-5 gap-2 border-0 p-0 lg:mt-8 lg:grid-cols-1 lg:gap-3">
             <legend className="sr-only">Class</legend>
             {CLASS_IDS.map((id) => (
-              <label key={id} className="slab slab-btn slab-field flex min-h-18 flex-col items-center justify-center gap-1 px-0.5 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3" style={id === classId ? { '--edge': 'var(--color-ember)', '--face': 'var(--color-dusk-700)', '--line': '2.5px' } : undefined}>
+              <label key={id} className="slab slab-btn slab-field class-card" style={id === classId ? { '--edge': 'var(--color-ember)', '--face': 'var(--color-dusk-700)', '--line': '2.5px' } : undefined}>
                 <input type="radio" name="class" value={id} checked={id === classId} onChange={() => pick(id)} className="sr-only" />
-                <ClassIcon id={id} className="size-7 lg:size-8" />
-                <span>
+                <SkillIcon id={CLASSES[id].starter} art eager className="class-art" />
+                <span className="pb-1.5 lg:min-w-0 lg:pb-0 xl:pl-1.5">
                   <span className="block leading-tight font-bold max-lg:text-sm lg:font-display lg:text-[1.75rem] lg:leading-none lg:font-medium">{CLASSES[id].name}</span>
                   <span className="hidden text-sm text-bone-dim lg:block">{CLASSES[id].role}</span>
                 </span>
@@ -74,8 +78,11 @@ export default function Create() {
 
         <div className="flex min-h-0 flex-col gap-5 max-lg:pt-3 lg:py-10">
           <div className="scroll-thin min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-2">
-            <p className="text-lg">{cls.summary}</p>
-            <p className="mt-2 mb-5 text-sm text-dusk-300">Select a skill to see it.</p>
+            {/* Where there is no room for both, the class gives way to the skill being tried. */}
+            <div className={cx('mb-5', shown.skill && 'lg:max-xl:hidden')}>
+              <p className="text-lg">{cls.summary}</p>
+              <p className="mt-2 text-sm text-dusk-300">Select a skill to see it.</p>
+            </div>
             <SkillList classId={classId} onTry={(id) => setShown((s) => ({ skill: id, n: s.n + 1 }))} active={shown.skill} />
           </div>
           <Slab className="p-5 [--face:var(--color-dusk-800)]">

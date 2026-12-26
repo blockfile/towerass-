@@ -8,14 +8,19 @@ export class ApiError extends Error {
   }
 }
 
+/** Every change says which hero the page shows, so that the server can refuse one meant for another. me.js knows who it is. */
+let heroShown = () => null;
+export const askHero = (fn) => (heroShown = fn);
+
 async function send(method, path, body, signal) {
+  const hero = heroShown();
   let res;
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
       signal,
-      ...(method === 'POST' && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
+      ...(method === 'POST' && { headers: { 'Content-Type': 'application/json', ...(hero && { 'X-Hero': hero }) }, body: JSON.stringify(body ?? {}) }),
     });
   } catch {
     throw new ApiError(0, { code: 'offline', message: 'The server cannot be reached. Check your connection and try again.' });

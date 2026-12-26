@@ -1,4 +1,6 @@
+import net from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { config } from '../src/config/env.js';
 import { Fight, RewardGrant } from '../src/models/index.js';
 import { boost, cast, database, hero, pause, saved, serve, unique, until } from './support/harness.js';
 
@@ -17,7 +19,38 @@ afterAll(async () => {
   await stopDb?.();
 });
 
+/** Ask for a socket at any target, also one that is no address, and return the status of the answer. */
+const knock = (host, target) => new Promise((resolve, reject) => {
+  const [name, port] = host.split(':');
+  const socket = net.connect(Number(port), name, () => socket.write(`GET ${target} HTTP/1.1\r\nHost: ${host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`));
+  socket.setTimeout(3000, () => socket.destroy(new Error(`no answer to ${target}`)));
+  socket.once('data', (answer) => {
+    socket.destroy();
+    resolve(Number(String(answer).split(' ')[1]));
+  });
+  socket.once('error', reject);
+});
+
 describe('connecting', () => {
+  it('answers a request for no address at all, and lives on', async () => {
+    for (const target of ['//', 'http://', '//ws', '/ws/', '/other?x=/ws']) expect([target, await knock(s.host, target)]).toEqual([target, 404]);
+    expect(await knock(s.host, '/ws?x=1')).toBe(403);
+    expect((await s.api(null, 'GET', '/health')).body).toEqual({ ok: true });
+  });
+
+  it('opens from the public address, also behind a proxy that puts its own name in the Host', async () => {
+    const { origins } = config;
+    config.origins = ['https://play.example'];
+    const proxied = await serve().finally(() => (config.origins = origins));
+    try {
+      const { cookie } = await proxied.player();
+      await proxied.connect({ cookie, origin: 'https://play.example' });
+      await expect(proxied.connect({ cookie, origin: 'https://evil.example' })).rejects.toMatchObject({ status: 403 });
+    } finally {
+      await proxied.stop();
+    }
+  });
+
   it('refuses visitors, other sites, unknown paths and accounts without a hero', async () => {
     const { cookie } = await s.player();
     const bare = (await s.api(null, 'POST', '/auth/register', { email: `${unique()}@test.dev`, password: 'correct horse' })).cookie;

@@ -68,7 +68,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
   }
 
   function add(p, hero) {
-    const m = { ...hero, ready: false, online: gateway.isOnline(hero.characterId), timer: null };
+    const m = { ...hero, ready: false, online: gateway.isOnline(hero.characterId), timer: null, turn: 0 };
     p.members.push(m);
     partyOf.set(m.characterId, p);
     if (!m.online) expire(p, m);
@@ -243,13 +243,14 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
 
   /** Reload one member after their gear, level or progress changed. */
   async function refresh(id) {
-    const before = partyOf.get(id);
-    if (!before) return;
+    const p = partyOf.get(id);
+    if (!p) return;
+    const m = memberOf(p, id);
+    const turn = ++m.turn;
     try {
       const hero = await load(id);
-      const p = partyOf.get(id);
-      if (p !== before) return;
-      Object.assign(memberOf(p, id), hero);
+      if (partyOf.get(id) !== p || memberOf(p, id) !== m || m.turn !== turn) return;
+      Object.assign(m, hero);
       tell(p);
     } catch (err) {
       log.warn(`could not refresh party member ${id}: ${err.message}`);

@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { CLASSES, SKILLS, placeOfSkill, skillWords } from '@ascension/shared';
 import { cx, skillCost } from '../lib/format.js';
+import { useReducedMotion } from '../lib/hooks.js';
 import { SkillTile } from './SkillTree.jsx';
 
 /** A path's name, what it makes of a hero in a party, and how it plays. */
-export function PathHead({ path }) {
+function PathHead({ path }) {
   return (
     <div>
       <div className="flex items-baseline gap-3">
@@ -18,29 +19,31 @@ export function PathHead({ path }) {
 
 function Brief({ id }) {
   const box = useRef(null);
+  const calm = useReducedMotion();
   const { opens } = placeOfSkill(id);
   useEffect(() => {
-    box.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [id]);
+    box.current.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  }, [id, calm]);
   return (
-    <div ref={box} className="scroll-mt-[40dvh] pt-3 lg:scroll-mt-0" role="status">
-      <p className="flex flex-wrap items-baseline gap-x-3">
-        <strong className="text-lg">{SKILLS[id].name}</strong>
-        <span className="text-sm text-dusk-300">{skillCost(id)}{opens > 1 && `, from level ${opens}`}</span>
-      </p>
-      <p>{skillWords(id)}</p>
+    <div ref={box} className="flex scroll-mt-[40dvh] scroll-mb-4 items-start gap-4 pt-4 lg:scroll-mt-0" role="status">
+      <SkillTile key={id} id={id} eager className="is-new w-26 xl:w-30" />
+      <div className="min-w-0 flex-1">
+        <strong className="block font-display text-2xl leading-none font-medium">{SKILLS[id].name}</strong>
+        <p className="mt-1 text-sm text-dusk-300">{skillCost(id)}{opens > 1 && `, from level ${opens}`}</p>
+        <p className="mt-1 leading-snug">{skillWords(id)}</p>
+      </div>
     </div>
   );
 }
 
-/** Both paths of a class with their skills in the order they open. Choosing one plays it and shows its text. */
-export default function SkillList({ classId, active, onTry }) {
+/** Both paths of a class with their skills in the order they open. Choosing one plays it and shows it large, with its text. */
+export default function SkillList({ classId, active, onTry, className = 'grid gap-6' }) {
   return (
-    <div className="grid gap-6">
+    <div className={className}>
       {CLASSES[classId].paths.map((p) => (
-        <section key={p.id} aria-label={`${p.name}: ${p.role}`}>
+        <section key={p.id} aria-label={`${p.name}: ${p.role}`} className="@container">
           <PathHead path={p} />
-          <ul className="mt-3 grid grid-cols-7 gap-1.5">
+          <ul className="mt-3 grid grid-cols-4 gap-1.5 @min-[19rem]:grid-cols-7">
             {p.skills.map((id) => (
               <li key={id}>
                 <button type="button" aria-pressed={active === id} aria-label={SKILLS[id].name} title={SKILLS[id].name} onClick={() => onTry(id)} className={cx('skill-pick', active === id && 'is-chosen')}>

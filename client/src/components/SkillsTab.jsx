@@ -3,7 +3,7 @@ import { CLASSES, SKILLS, classSkills, isActive, learnBlock, placeOfSkill, point
 import { SLOT_KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { useChange } from '../lib/me.js';
-import SkillDetail, { Performance } from './SkillDetail.jsx';
+import SkillDetail, { Performance, SkillHead } from './SkillDetail.jsx';
 import SkillSlots, { placed, useSkillDrag } from './SkillSlots.jsx';
 import SkillTree, { SkillTile } from './SkillTree.jsx';
 import { Button, Dialog, Money } from './ui.jsx';
@@ -22,10 +22,11 @@ function Suggest({ c, path, busy, onClose, onConfirm }) {
       title={`Spend ${n} on ${path?.name}?`}
       actions={<><Button onClick={onClose}>Not now</Button><Button variant="primary" busy={busy} onClick={onConfirm}>Spend {n}</Button></>}
     >
-      <ul className="scroll-thin grid max-h-[45dvh] gap-2.5 overflow-y-auto">
+      {/* It ends in the middle of a row, so that it is seen to go on. A row is 48 px and the gap 10. */}
+      <ul className="scroll-thin grid max-h-[calc(round(down,45dvh,58px)+22px)] gap-2.5 overflow-y-auto">
         {gains.map((id) => (
           <li key={id} className="flex items-center gap-3">
-            <SkillTile id={id} className="w-10" />
+            <SkillTile id={id} eager className="w-12" />
             <span className="flex-1 font-bold">{SKILLS[id].name}</span>
             <span className="text-bone-dim">{c.skills[id] ? `level ${c.skills[id]} to ${after[id]}` : `new, level ${after[id]}`}</span>
           </li>
@@ -119,6 +120,7 @@ export default function SkillsTab({ c: hero, look }) {
       onAsk={wide ? undefined : () => setOpen(false)}
     />
   );
+  const head = <SkillHead c={c} id={id} raised={raised?.id === id ? raised.n : 0} />;
   const { passive } = CLASSES[c.classId];
 
   return (
@@ -126,7 +128,8 @@ export default function SkillsTab({ c: hero, look }) {
       <h1 className="sr-only">{c.name}’s skills</h1>
       {wide && (
         <aside aria-label="Selected skill" className="sticky top-20 flex max-h-[calc(100dvh-11rem)] flex-col self-start">
-          <Performance c={c} look={look} id={id} n={shown.n} className="h-[clamp(10rem,100dvh-37rem,26rem)] shrink-0" />
+          <Performance c={c} look={look} id={id} n={shown.n} className="ml-10 h-[clamp(10rem,100dvh-39rem,26rem)] shrink-0 xl:ml-14" />
+          {head}
           <div className="scroll-thin min-h-0 overflow-y-auto pt-4">{detail}</div>
         </aside>
       )}
@@ -158,13 +161,14 @@ export default function SkillsTab({ c: hero, look }) {
       </div>
       {!wide && (
         <Dialog open={open} onClose={() => setOpen(false)} className="w-[92vw] max-w-md">
-          <Performance c={c} look={look} id={id} n={shown.n} className="-mt-3 mb-3 h-[clamp(8rem,20dvh,13rem)]" />
-          {detail}
+          <Performance c={c} look={look} id={id} n={shown.n} className="-mt-3 ml-10 h-[clamp(9rem,24dvh,14rem)]" />
+          {head}
+          <div className="pt-4">{detail}</div>
           <Button size="sm" className="mt-2.5 w-full" onClick={() => setOpen(false)}>Close</Button>
         </Dialog>
       )}
       <Suggest c={c} path={path} busy={suggest.isPending} onClose={() => setPath(null)} onConfirm={() => suggest.mutate({ path: path.id })} />
-      <Unlearn c={c} open={unlearning} busy={reset.isPending} onClose={() => setUnlearning(false)} onConfirm={() => reset.mutate({})} />
+      <Unlearn c={c} open={unlearning} busy={reset.isPending} onClose={() => setUnlearning(false)} onConfirm={() => reset.mutate({ price: resetCost(c.level) })} />
       {drag.ghost}
     </div>
   );

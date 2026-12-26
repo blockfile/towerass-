@@ -6,6 +6,7 @@ import BossCard, { PartySize } from '../components/BossCard.jsx';
 import FloorPicker from '../components/FloorPicker.jsx';
 import { coloursOf } from '../components/floors/TowerDrawing.jsx';
 import { useGuide } from '../components/HowToFight.jsx';
+import UnspentPoints from '../components/UnspentPoints.jsx';
 import { Glyph, PotionIcon } from '../components/icons.jsx';
 import { Button, Dialog, Money, Slab, toast } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
@@ -15,6 +16,7 @@ import { refreshMe, setMe, useMe } from '../lib/me.js';
 import { send, useParty } from '../lib/party.js';
 import { payOf } from '../lib/tower.js';
 import TowerView from '../three/TowerView.jsx';
+import { useKeysAhead } from '../fight/keys.js';
 import './tower.css';
 
 /** The hardest difficulty open on a floor, which is the one still worth clearing. */
@@ -162,6 +164,7 @@ function FloorDetail({ me, floorId }) {
             </p>
           ) : (
             <div className="grid gap-2">
+              <UnspentPoints c={c} className="lg:text-sm" />
               <div className="grid grid-cols-2 items-center gap-3">
                 <Button variant="primary" size="lg" className="fd-go px-2 whitespace-nowrap max-sm:text-base" busy={enter.isPending} onClick={() => guide.before(() => enter.mutate({ floorId, difficultyId }), 'Enter alone')}>Enter alone</Button>
                 {party && !leading ? (
@@ -174,7 +177,7 @@ function FloorDetail({ me, floorId }) {
                 <span className="flex items-center gap-3">
                   {Object.keys(POTIONS).map((id) => (
                     <span key={id} className="flex items-center gap-1" title={POTIONS[id].name}>
-                      <PotionIcon id={id} className="size-5" />
+                      <PotionIcon id={id} art className="size-8" />
                       <span className="sr-only">{POTIONS[id].name}: </span>
                       {c.potions[id]}
                     </span>
@@ -195,6 +198,7 @@ function FloorDetail({ me, floorId }) {
 export default function Tower() {
   useTitle('The Tower');
   const { data: me } = useMe();
+  useKeysAhead(me.character);
   const { progress } = me.character;
   const [params, setParams] = useSearchParams();
   const [choosing, setChoosing] = useState(false);

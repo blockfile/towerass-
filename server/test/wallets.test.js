@@ -473,6 +473,8 @@ describe('where requests come from', () => {
       expect((await b.agent.get('/api/wallet/options').set({ ...names, Referer: 'http://127.0.0.1:5180/vault?x=1' }).expect(200)).body).toEqual({ on: true, origin: 'http://127.0.0.1:5180' });
       expect((await b.agent.get('/api/wallet/options').set({ Host: 'localhost:5180', Referer: 'https://evil.example/' }).expect(200)).body).toEqual({ on: false, origin: ORIGIN });
     }
+    // The browser only names the page it is on when our pages allow it.
+    expect((await request(`http://${s.host}`).get('/api/health')).headers['referrer-policy']).toBe('same-origin');
     config.origins = ['https://play.example', ...origins];
     const { input } = (await browser().post('/wallet/challenge', { kind: 'solana', purpose: 'login' }, { Origin: 'https://play.example' }).expect(200)).body;
     expect(input).toMatchObject({ domain: 'play.example', uri: 'https://play.example' });

@@ -51,10 +51,12 @@ export const suggest = (characterId, { path }) => relearn(characterId, (hero) =>
   return { ...next, outcome: { spent } };
 });
 
-/** Back to the two skills every hero starts with. Every point comes back. */
-export const reset = (characterId) => relearn(characterId, (hero, c) => {
+/** Back to the two skills every hero starts with. Every point comes back. `price` is what the player was shown. */
+export const reset = (characterId, { price }) => relearn(characterId, (hero, c) => {
   const returned = pointsSpent(hero.classId, hero.skills);
   if (!returned) throw illegal('nothing', 'There is nothing to unlearn yet.');
-  pay(c, { gold: resetCost(hero.level) });
+  const gold = resetCost(hero.level);
+  if (price !== gold) throw new GameError(409, 'changed', 'The price has changed. Check it and try again.');
+  pay(c, { gold });
   return { skills: newSkills(hero.classId), slots: newSlots(hero.classId), outcome: { returned } };
 });

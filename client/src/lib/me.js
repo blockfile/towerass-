@@ -1,5 +1,5 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
-import { api } from './api.js';
+import { api, askHero } from './api.js';
 import { toast } from './toast.js';
 
 export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
@@ -14,6 +14,8 @@ async function fetchMe() {
     throw err;
   }
 }
+
+askHero(() => queryClient.getQueryData(KEY)?.character?.id);
 
 export function useMe() {
   return useQuery({ queryKey: KEY, queryFn: fetchMe });

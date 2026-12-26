@@ -85,36 +85,94 @@
 .fight-bar.is-hero b { background: #6fe0a0; }
 .fight-bar.is-down { opacity: 0.55; }
 
-/* Skill buttons: the shade drains from top to bottom as the skill comes back */
+/*
+ * The keys. A ready one is in full colour with a bright edge. One that is not is drained and dim, and says why:
+ *   cooling          a shade that sinks as it comes back, and the seconds left
+ *   not enough mana  the colour of mana, and a drop
+ *   none left        grey glass and a red 0
+ *   nothing can be done (is-idle)   the whole row is grey
+ */
 .skill {
-  --cd: 0;
+  --size: 64px;
+  --tint: var(--color-dusk-300);
+  --cut: calc(var(--size) * 0.16);
+  --stone: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--size, 58px);
-  height: var(--size, 58px);
+  width: var(--size);
+  height: var(--size);
 }
-.skill .slab { position: absolute; inset: 0; --cut: 10px; --face: var(--color-dusk-900); --edge: var(--color-dusk-500); }
-.skill svg { position: relative; width: 62%; height: 62%; }
-.skill .shade {
+/* A dark rim holds the key together over any floor. It lights up under a press, wide enough to be seen around a thumb. */
+.skill::before {
+  content: '';
   position: absolute;
-  inset: 2px;
-  background: rgb(27 20 48 / 0.8);
-  transform: scaleY(var(--cd));
-  transform-origin: bottom;
-  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+  inset: -2.5px;
+  background: rgb(27 20 48 / 0.72);
+  clip-path: var(--stone);
 }
-.skill .left { position: absolute; font: 800 1.3rem/1 var(--font-body); text-shadow: 0 1px 3px #000, 0 0 6px #000; }
-.skill.is-poor svg { opacity: 0.35; }
-.skill.is-empty { opacity: 0.45; }
-.skill.is-back .slab { animation: skill-back 0.35s ease-out; }
-@keyframes skill-back { 0% { --edge: #fff; filter: brightness(2.2); } 100% { filter: none; } }
+.skill .slab {
+  --line: 2px;
+  --edge: color-mix(in oklab, var(--tint) 78%, var(--color-dusk-500));
+  --face: radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--tint) 30%, var(--color-dusk-900)), var(--color-dusk-900) 78%);
+  position: absolute;
+  inset: 0;
+}
+.skill > svg:not(.lack) { position: relative; width: 62%; height: 62%; }
+/* The symbol, where a picture did not load. */
+.skill svg.slab-fill { inset: 19%; width: 62%; height: 62%; clip-path: none; }
+.skill .flask { position: relative; width: 86%; height: 86%; }
+.skill .shade,
+.skill .glint { position: absolute; inset: 2px; clip-path: var(--stone); }
+.skill .shade { background: rgb(27 20 48 / 0.72); transform: scaleY(0); transform-origin: bottom; }
+.skill .glint { background: #fff6e0; opacity: 0; }
+.skill .left {
+  position: absolute;
+  font: 800 calc(var(--size) * 0.42)/1 var(--font-body);
+  color: #fff;
+  -webkit-text-stroke: 5px var(--color-dusk-950);
+  paint-order: stroke fill;
+}
+.skill[data-cooling] .slab { --edge: var(--color-dusk-500); }
+.skill[data-cooling] :is(img, svg:not(.lack)) { opacity: 0.7; filter: saturate(0.45); }
+
+.skill .lack { position: absolute; top: 3px; right: 3px; width: calc(var(--size) * 0.34); padding: 3px; color: #7cbcff; background: var(--color-dusk-950); clip-path: polygon(0 0, 55% 0, 100% 45%, 100% 100%, 30% 100%, 0 70%); }
+.skill.is-short .slab { --edge: color-mix(in oklab, var(--color-mana) 60%, var(--color-dusk-700)); --face: color-mix(in oklab, var(--color-mana) 38%, var(--color-dusk-950)); }
+.skill.is-short .slab-fill,
+.skill.is-gone .flask { opacity: 0.4; filter: grayscale(1); }
+
+.skill .count {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  padding: 1px 6px 1px 5px;
+  font: 800 1rem/1.2 var(--font-body);
+  background: var(--color-dusk-950);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 5px);
+}
+.skill[data-cooling] .count { opacity: 0.55; }
+.skill.is-gone .slab { --edge: var(--color-dusk-700); }
+.skill.is-gone .count { color: #ff8d9b; }
+
+.skill.is-empty { opacity: 0.5; }
+.skill.is-empty .slab { --edge: var(--color-dusk-500); --face: var(--color-dusk-950); }
+
+.is-idle .skill .slab { --edge: var(--color-dusk-700); --face: var(--color-dusk-950); }
+.is-idle .skill :is(img, svg:not(.lack)) { opacity: 0.32; filter: grayscale(1); }
+.is-idle .pip.is-full { background: var(--color-dusk-500); outline-color: var(--color-dusk-500); }
+
+.skill[data-down] { transform: scale(0.93); }
+/* The attack is held down for most of a fight, so it says so quietly. */
+.skill[data-held] .slab { --edge: var(--color-bone); }
+.skill[data-held] { transform: scale(0.96); }
+.skill[data-down]::before { transform: scale(1.07); background: var(--color-bone); }
+
 .skill .hint {
   position: absolute;
-  bottom: -9px;
+  bottom: -10px;
   left: 50%;
   transform: translateX(-50%);
-  min-width: 1.5em;
+  min-width: 1.6em;
   padding: 1px 6px;
   font: 700 0.8125rem/1.25 var(--font-body);
   text-align: center;
@@ -122,7 +180,6 @@
   color: var(--color-bone);
   background: var(--color-dusk-700);
 }
-.skill .count { position: absolute; top: 1px; right: 5px; font: 800 0.95rem/1.2 var(--font-body); text-shadow: 0 1px 3px #000; }
 
 .pip { width: 15px; height: 15px; transform: rotate(45deg); background: rgb(27 20 48 / 0.8); outline: 2px solid var(--color-dusk-500); }
 .pip.is-full { background: var(--color-verdigris); outline-color: #b9f3e6; }
@@ -161,7 +218,6 @@
 .pad { touch-action: none; }
 .thumb { width: 0; height: 0; }
 .thumb .skill { position: absolute; }
-.thumb .skill .slab { opacity: 0.8; }
 .thumb .pips { position: absolute; bottom: 9px; gap: 7px; }
 .thumb .pip { width: 8px; height: 8px; outline-width: 1.5px; }
 
@@ -176,5 +232,5 @@
   @keyframes fight-still { 0%, 70% { opacity: 1; transform: translate(-50%, -100%); } 100% { opacity: 0; transform: translate(-50%, -100%); } }
   .fight-banner { animation: fight-hold 2.6s linear both; }
   @keyframes fight-hold { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
-  .fight-over > *, .skill.is-back .slab { animation: none; }
+  .fight-over > * { animation: none; }
 }

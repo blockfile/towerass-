@@ -84,7 +84,13 @@
 @media (max-width: 1279px) {
   .town-places { width: 15rem; }
 }
-.town-invite { --edge: var(--color-ember); flex: none; }
+.town-invite { --edge: var(--color-ember); flex: 0 1 auto; }
+/* Its buttons stay in reach on the lowest screens too: the text scrolls, and a phone held sideways puts the tools away. */
+.town-invite > :first-child { min-height: 0; overflow-y: auto; }
+.town-invite > :last-child { flex: none; }
+@media (max-height: 520px) {
+  .is-compact .town-east:has(.town-invite) > :first-child { display: none; }
+}
 @keyframes town-in { from { opacity: 0; transform: translateX(10px); } }
 .town-row {
   display: flex;

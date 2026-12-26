@@ -1,13 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { MATERIALS, SKILLS, TOP_FLOOR, difficultyOf, expToNext, floorOf, isUnlocked, skillWords } from '@ascension/shared';
-import { MaterialIcon, SkillIcon } from '../components/icons.jsx';
-import { ItemDetail, ItemTile } from '../components/ItemCard.jsx';
-import { Bar, Button, Dialog, Money, Slab } from '../components/ui.jsx';
+import { SKILLS, SLOTS, TOP_FLOOR, difficultyOf, expToNext, floorOf, isUnlocked, rarityOf, skillWords } from '@ascension/shared';
+import { ItemDetail, ItemStats, ItemTile, fullName, rarityColor } from '../components/ItemCard.jsx';
+import { SkillTile } from '../components/SkillTree.jsx';
+import { ThingIcon, Things, materialWords } from '../components/Things.jsx';
+import { Bar, Button, Dialog, Slab } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
-import { number } from '../lib/format.js';
-import { useMe } from '../lib/me.js';
+import { cx, number } from '../lib/format.js';
+import { refreshMe, useMe } from '../lib/me.js';
 import { toast } from '../lib/toast.js';
 import { floorForReaction } from '../lib/tower.js';
 import { useParty } from '../net/socket.js';
@@ -60,12 +61,49 @@ function Learned({ points, opened }) {
           <ul className="mt-3 grid gap-x-8 gap-y-4 md:grid-cols-2">
             {opened.map((id) => (
               <li key={id} className="flex items-start gap-4">
-                <SkillIcon id={id} className="mt-1 size-11 shrink-0" />
+                <SkillTile id={id} className="mt-1 w-18" />
                 <p><strong>{SKILLS[id].name}</strong><br /><span className="text-bone-dim">{skillWords(id)}</span></p>
               </li>
             ))}
           </ul>
         </>
+      )}
+    </Slab>
+  );
+}
+
+const Called = ({ item }) => (
+  <>
+    <h3 className="text-2xl leading-7" style={{ color: rarityColor(item.rarity) }}>{fullName(item)}</h3>
+    <p className="text-sm text-bone-dim">{rarityOf(item.rarity).name} {SLOTS[item.slot].name.toLowerCase()}, level {item.level}</p>
+  </>
+);
+
+/** One or two drops are shown in full. Of more, the pictures: choosing one opens it. `worn` finds what the hero wears in a slot. */
+function Loot({ items, worn, onPick }) {
+  const few = items.length < 3;
+  return (
+    <Slab className="p-5">
+      <h2 className="text-2xl">Loot</h2>
+      {few ? (
+        <ul className={cx('mt-4 grid gap-x-10 gap-y-7', items.length > 1 && 'md:grid-cols-2')}>
+          {items.map((i) => (
+            <li key={i.id} className={cx('flex flex-wrap items-center gap-5', items.length === 1 && 'sm:flex-nowrap sm:gap-7')}>
+              <ItemTile item={i} eager className={items.length === 1 ? 'size-44' : 'size-36'} label="" />
+              <div className="min-w-40 flex-1"><Called item={i} /></div>
+              <div className={cx('w-full', items.length === 1 && 'sm:w-80')}><ItemStats item={i} against={worn(i.slot)} /></div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="mt-4 grid gap-5 sm:grid-cols-2 md:grid-cols-3">
+          {items.map((i) => (
+            <li key={i.id} className="flex items-center gap-4">
+              <ItemTile item={i} eager className="size-28" onClick={() => onPick(i)} />
+              <div className="min-w-0"><Called item={i} /></div>
+            </li>
+          ))}
+        </ul>
       )}
     </Slab>
   );
@@ -79,14 +117,17 @@ export default function Results({ result: r, allies }) {
   const start = useMutation({
     mutationFn: (choice) => api.post('/fights', choice),
     onSuccess: ({ fight }) => navigate(`/fight/${fight.id}`, { replace: true }),
-    onError: (err) => toast(err.message, 'bad'),
+    onError: (err) => {
+      if (err.status === 409) refreshMe().catch(() => {});
+      toast(err.message, 'bad');
+    },
   });
   if (r.aborted) {
     return (
       <div className="fight-over absolute inset-0 grid place-content-center gap-6 px-6 text-center">
         <h1 className="text-5xl">This fight did not count</h1>
         <p className="max-w-md">The server had to stop it. Nothing was lost and your potions were returned.</p>
-        <Button variant="primary" to="/tower">Back to the tower</Button>
+        <Button variant="primary" to="/town">Back to town</Button>
       </div>
     );
   }
@@ -95,9 +136,10 @@ export default function Results({ result: r, allies }) {
   const k = r.skill;
   const next = r.won && r.floorId < TOP_FLOOR && me?.character && isUnlocked(me.character.progress, r.floorId + 1, 'normal') ? r.floorId + 1 : null;
   const levels = r.after.level - r.before.level;
-  const materials = Object.entries(r.materials).filter(([, n]) => n > 0);
+  const things = { gold: r.gold, ...Object.fromEntries(Object.entries(r.materials).filter(([, n]) => n > 0)) };
   const inParty = party && party.members.length > 1;
   const reach = k.reactionMs ? floorForReaction(k.reactionMs) : 0;
+  const worn = (slot) => me?.character?.items.find((i) => i.equipped && i.slot === slot) ?? null;
   return (
     <div className="fight-over absolute inset-0 overflow-y-auto overscroll-contain px-4 py-8 select-text [touch-action:pan-y] sm:py-12">
       <div className="mx-auto grid max-w-4xl gap-6">
@@ -116,6 +158,14 @@ export default function Results({ result: r, allies }) {
             </p>
           )}
         </header>
+
+        {r.items.length > 0 && <Loot items={r.items} worn={worn} onPick={setItem} />}
+        {Object.keys(r.salvaged).length > 0 && (
+          <p className="text-bone-dim">
+            Your bag was full, so some loot was salvaged into{' '}
+            {Object.entries(r.salvaged).map(([id, n], i) => <Fragment key={id}>{i > 0 && ', '}<span className="whitespace-nowrap"><ThingIcon id={id} art className="mr-1 inline-block size-8" />{materialWords(id, n)}</span></Fragment>)}.
+          </p>
+        )}
 
         <div className="grid gap-6 md:grid-cols-2">
           <Slab className="p-5">
@@ -138,12 +188,9 @@ export default function Results({ result: r, allies }) {
 
           <Slab className="p-5">
             <h2 className="text-2xl">Rewards</h2>
-            <dl className="mt-3">
-              <Fact name="EXP">{number(r.exp)}</Fact>
-              <Fact name="Gold"><Money amount={r.gold} /></Fact>
-              {materials.map(([id, n]) => <Fact key={id} name={<span className="inline-flex items-center gap-2"><MaterialIcon id={id} className="size-5" />{MATERIALS[id].name}</span>}>{n}</Fact>)}
-            </dl>
-            <p className="mt-3 mb-1 flex justify-between"><strong>Level {r.after.level}</strong>{levels > 0 && <strong className="text-gold">{levels === 1 ? 'Level up' : `${levels} levels up`}</strong>}</p>
+            <Things things={things} className="mt-4 flex flex-wrap gap-x-3 gap-y-4 sm:gap-x-8" />
+            <dl className="mt-4"><Fact name="EXP">{number(r.exp)}</Fact></dl>
+            <p className="mt-2 mb-1 flex justify-between"><strong>Level {r.after.level}</strong>{levels > 0 && <strong className="text-gold">{levels === 1 ? 'Level up' : `${levels} levels up`}</strong>}</p>
             <Bar value={r.after.exp} max={Number.isFinite(expToNext(r.after.level)) ? expToNext(r.after.level) : 1} tone="exp" label="EXP to the next level" className="h-3" />
             {r.reducedBy > 0 && <p className="mt-3 text-bone-dim">EXP and Gold were {r.reducedBy}% lower because your level is far above this floor.</p>}
             {!r.progressed && <p className="mt-3 text-bone-dim">You have not unlocked this floor yourself yet, so it does not count as cleared for you.</p>}
@@ -152,13 +199,6 @@ export default function Results({ result: r, allies }) {
 
         {r.newPoints > 0 && <Learned points={r.newPoints} opened={r.opened} />}
 
-        {r.items.length > 0 && (
-          <Slab className="p-5">
-            <h2 className="text-2xl">Loot</h2>
-            <ul className="mt-3 flex flex-wrap gap-3">{r.items.map((i) => <li key={i.id}><ItemTile item={i} className="size-20" onClick={() => setItem(i)} /></li>)}</ul>
-          </Slab>
-        )}
-        {Object.keys(r.salvaged).length > 0 && <p className="text-bone-dim">Your bag was full, so some loot was salvaged into {Object.entries(r.salvaged).map(([id, n]) => `${n} ${MATERIALS[id].name.toLowerCase()}`).join(', ')}.</p>}
         <Team team={r.team ?? []} allies={allies} me={me?.character?.id} />
 
         <div className="flex flex-wrap gap-3 pb-6">
@@ -169,11 +209,11 @@ export default function Results({ result: r, allies }) {
             </>
           )}
           {r.items.length > 0 && <Button size="lg" to="/hero">Equip loot</Button>}
-          <Button size="lg" to="/tower">Back to the tower</Button>
+          <Button size="lg" to="/town">Back to town</Button>
         </div>
       </div>
-      <Dialog open={!!item} onClose={() => setItem(null)} title="Loot" actions={<Button onClick={() => setItem(null)}>Close</Button>}>
-        {item && <ItemDetail item={item} against={me?.character?.equipment?.[item.slot] ?? null} />}
+      <Dialog open={!!item} onClose={() => setItem(null)} title="Loot" className="w-[92vw] max-w-md" actions={<Button onClick={() => setItem(null)}>Close</Button>}>
+        {item && <ItemDetail item={item} against={worn(item.slot)} />}
       </Dialog>
     </div>
   );

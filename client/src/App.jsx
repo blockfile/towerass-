@@ -69,11 +69,11 @@ function NotFound() {
 
 export default function App() {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   useEffect(() => {
     onFightStart(navigate);
   }, [navigate]);
-  useEffect(() => visited(pathname), [pathname]);
+  useEffect(() => visited(pathname, state?.door), [pathname, state]);
   return (
     <>
       <Catch>

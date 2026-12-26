@@ -9,6 +9,7 @@ import { api } from '../lib/api.js';
 import { useTitle } from '../lib/hooks.js';
 import { setMe, useMe } from '../lib/me.js';
 import TowerView from '../three/TowerView.jsx';
+import { beginAt } from '../town/doors.js';
 import WalletDialog from '../wallet/WalletDialog.jsx';
 import { useWalletOptions } from '../wallet/options.js';
 
@@ -29,7 +30,7 @@ export default function Enter() {
     if (waiting) document.getElementById('email').focus();
   }, [waiting]);
   const send = useMutation({ mutationFn: () => api.post(joining ? '/auth/register' : '/auth/login', { email, password }), onSuccess: setMe });
-  if (me) return <Navigate to={me.character ? (waiting ? '/vault' : (state?.from ?? '/town')) : '/create'} replace />;
+  if (me) return <Navigate to={me.character ? (waiting ? '/vault' : beginAt(state?.from ?? '/town')) : '/create'} replace />;
 
   const swap = () => {
     setJoining(!joining);

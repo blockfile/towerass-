@@ -59,7 +59,8 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
   async function upgrade(req, socket, head) {
     const refuse = (status, text) => socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
     socket.on('error', () => socket.destroy());
-    if (new URL(req.url, 'http://local').pathname !== '/ws') return refuse(404, 'Not Found');
+    // Not through URL: a visitor can ask for something that is no address, and it would throw.
+    if (req.url.split('?')[0] !== '/ws') return refuse(404, 'Not Found');
     try {
       const who = await authenticate(req);
       if (socket.destroyed) return undefined;
@@ -161,7 +162,10 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
   pulse.unref();
 
   return {
-    attach: (server) => server.on('upgrade', upgrade),
+    attach: (server) => server.on('upgrade', (req, socket, head) => upgrade(req, socket, head).catch((err) => {
+      log.error('websocket upgrade failed', err);
+      socket.destroy();
+    })),
     isOnline: (characterId) => online.has(characterId),
     accountOf: (characterId) => online.get(characterId)?.accountId ?? null,
     size: () => online.size,

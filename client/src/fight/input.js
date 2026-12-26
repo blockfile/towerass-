@@ -25,13 +25,16 @@ export class Input {
     window.addEventListener('keyup', (e) => this.key(e, false), o);
     window.addEventListener('blur', () => this.clear(), o);
     document.addEventListener('visibilitychange', () => document.hidden && this.clear(), o);
-    el.addEventListener('contextmenu', (e) => e.preventDefault(), o);
-    el.addEventListener('pointermove', (e) => this.point(e), o);
+    // The keys lie over the arena and take the mouse only to say what they do. A click on one is meant for the arena.
+    const root = el.closest('.fight');
+    const onArena = (e) => el.contains(e.target) || e.target.closest('div.skill');
+    root.addEventListener('contextmenu', (e) => onArena(e) && e.preventDefault(), o);
+    root.addEventListener('pointermove', (e) => onArena(e) && this.point(e), o);
     window.addEventListener('pointerdown', (e) => (this.pointer = e.pointerType), { ...o, capture: true });
     // Mouse events, not pointer events: a second button pressed while the first is held fires no pointerdown, and
     // parrying in the middle of an attack must always register.
-    el.addEventListener('mousedown', (e) => {
-      if (this.pointer === 'touch') return;
+    root.addEventListener('mousedown', (e) => {
+      if (this.pointer === 'touch' || !onArena(e)) return;
       e.preventDefault();
       document.activeElement?.blur?.();
       if (e.button === 0) this.held.add('attack');

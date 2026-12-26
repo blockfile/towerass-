@@ -6,10 +6,12 @@ import { api } from '../lib/api.js';
 import { cx } from '../lib/format.js';
 import { setMe, useMe } from '../lib/me.js';
 import { send, useParty } from '../lib/party.js';
+import { net } from '../net/socket.js';
 import { Glyph, ItemIcon } from './icons.jsx';
 import { Bar, Button, Loading, Money, Slab, toast } from './ui.jsx';
 
-const LINKS = [['/town', 'Town', 'town'], ['/tower', 'Tower', 'tower'], ['/party', 'Party', 'party'], ['/hero', 'Hero', 'hero'], ['/forge', 'Forge', 'forge'], ['/shop', 'Shop', 'shop']];
+/** What a hero has with them everywhere. The Tower, the forge and the market are places: their doors are in town. */
+const LINKS = [['/party', 'Party', 'party'], ['/hero', 'Hero', 'hero']];
 const WEAPON = { warrior: 'en.sword', assassin: 'en.daggers', mage: 'en.staff', cleric: 'en.mace', bard: 'en.lute' };
 
 export const ClassIcon = ({ id, className = 'size-7' }) => <ItemIcon item={{ templateId: WEAPON[id], rarity: 'common' }} className={className} style={{ color: 'var(--color-bone)' }} />;
@@ -37,6 +39,7 @@ function HeroMenu({ me }) {
     mutationFn: (id) => api.post(`/characters/${id}/select`),
     onSuccess: ({ me: next }) => {
       setMe(next);
+      net.takeOver();
       setOpen(false);
       trigger.current?.focus();
       toast(`Now playing ${next.character.name}`, 'good');
@@ -64,37 +67,39 @@ function HeroMenu({ me }) {
     <div ref={box} className="relative" onBlur={(e) => e.relatedTarget && !box.current.contains(e.relatedTarget) && setOpen(false)}>
       <button ref={trigger} type="button" className="slab slab-btn flex h-11 items-center gap-2.5 px-3 [--cut:8px]" aria-expanded={open} aria-controls="hero-menu" onClick={() => setOpen(!open)}>
         <ClassIcon id={c.classId} className="size-6" />
-        <span className="hidden max-w-36 truncate font-bold sm:block md:hidden lg:block lg:max-w-20 xl:max-w-28 2xl:max-w-36">{c.name}</span>
+        <span className="hidden max-w-36 truncate font-bold sm:block">{c.name}</span>
         <span className="text-sm whitespace-nowrap text-bone-dim">
           <span className="sr-only">, level </span>
-          <span className="hidden sm:inline md:hidden 2xl:inline" aria-hidden="true">Level </span>
+          <span className="hidden sm:inline md:hidden xl:inline" aria-hidden="true">Level </span>
           {c.level}
         </span>
       </button>
       {open && (
-        <Slab id="hero-menu" className="absolute right-0 z-30 mt-2 w-76 p-4 [--edge:var(--color-dusk-500)]">
-          <h2 className="mb-3 text-2xl">Your heroes</h2>
-          <ul className="grid gap-2">
-            {me.characters.map((h) => (
-              <li key={h.id}>
-                <button type="button" aria-pressed={h.id === c.id} disabled={select.isPending} onClick={() => (h.id === c.id ? setOpen(false) : select.mutate(h.id))} className="slab slab-btn flex min-h-12 w-full items-center gap-3 px-3 text-left">
-                  <ClassIcon id={h.classId} className="size-7" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate leading-tight font-bold">{h.name}</span>
-                    <span className="block text-sm text-bone-dim">
-                      Level {h.level} {CLASSES[h.classId].name.toLowerCase()}
+        <Slab id="hero-menu" className="absolute right-0 z-30 mt-2 flex max-h-[calc(100dvh-9rem-env(safe-area-inset-bottom))] w-76 flex-col md:max-h-[calc(100dvh-5rem)] [--edge:var(--color-dusk-500)]">
+          <div className="scroll-thin min-h-0 overflow-y-auto p-4">
+            <h2 className="mb-3 text-2xl">Your heroes</h2>
+            <ul className="grid gap-2">
+              {me.characters.map((h) => (
+                <li key={h.id}>
+                  <button type="button" aria-pressed={h.id === c.id} disabled={select.isPending} onClick={() => (h.id === c.id ? setOpen(false) : select.mutate(h.id))} className="slab slab-btn flex min-h-12 w-full items-center gap-3 px-3 text-left">
+                    <ClassIcon id={h.classId} className="size-7" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate leading-tight font-bold">{h.name}</span>
+                      <span className="block text-sm text-bone-dim">
+                        Level {h.level} {CLASSES[h.classId].name.toLowerCase()}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-4 grid gap-2">
-            {me.characters.length < CHARACTER_LIMIT && <Button to="/create" size="sm">Create another hero</Button>}
-            <Button to="/vault" size="sm" onClick={() => setOpen(false)}>Open the Vault</Button>
-            <Button size="sm" busy={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</Button>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4 grid gap-2">
+              {me.characters.length < CHARACTER_LIMIT && <Button to="/create" size="sm">Create another hero</Button>}
+              <Button to="/vault" size="sm" onClick={() => setOpen(false)}>Open the Vault</Button>
+              <Button size="sm" busy={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</Button>
+            </div>
+            <p className="mt-3 truncate text-sm text-dusk-300">{me.email ?? me.wallets.map((w) => shortAddress(w.address)).join(', ')}</p>
           </div>
-          <p className="mt-3 truncate text-sm text-dusk-300">{me.email ?? me.wallets.map((w) => shortAddress(w.address)).join(', ')}</p>
         </Slab>
       )}
     </div>
@@ -159,7 +164,8 @@ export default function Shell({ wallet = null }) {
             <Glyph id="tower" className="size-8 text-ember" />
             <span className="hidden font-display text-[1.75rem] leading-none whitespace-nowrap xl:block">The Ascension</span>
           </Link>
-          <nav aria-label="Main" className="hidden h-full md:flex xl:ml-4">
+          {pathname !== '/town' && <Button to="/town" size="sm" className="max-md:hidden xl:ml-4"><Glyph id="town" className="size-5 text-ember" />Back to town</Button>}
+          <nav aria-label="Main" className="ml-auto hidden h-full md:flex">
             {LINKS.map(([to, label]) => (
               <NavLink key={to} to={to} className={navClass}>
                 {({ isActive }) => (
@@ -172,7 +178,7 @@ export default function Shell({ wallet = null }) {
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-3 max-[22rem]:gap-2 lg:gap-4">
+          <div className="flex items-center gap-3 max-md:ml-auto max-[22rem]:gap-2 lg:gap-4">
             <Money amount={c.gold} className="text-lg" />
             {wallet}
             <HeroMenu me={me} />
@@ -192,8 +198,8 @@ export default function Shell({ wallet = null }) {
           <Outlet />
         </Suspense>
       </main>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 bg-dusk-900 pb-[env(safe-area-inset-bottom)] md:hidden">
-        {LINKS.map(([to, label, icon]) => (
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 bg-dusk-900 pb-[env(safe-area-inset-bottom)] md:hidden">
+        {[['/town', 'Town', 'town'], ...LINKS].map(([to, label, icon]) => (
           <NavLink key={to} to={to} className={({ isActive }) => cx('flex h-16 flex-col items-center justify-center gap-0.5 no-underline outline-offset-[-4px]', isActive ? 'text-ember' : 'text-dusk-300')}>
             <span className="relative">
               <Glyph id={icon} className="size-6" />

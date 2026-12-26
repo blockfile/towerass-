@@ -5,12 +5,13 @@ import { floorOf } from '@ascension/shared';
 import { Button } from '../components/ui.jsx';
 import { useReducedMotion, useTitle } from '../lib/hooks.js';
 import { refreshMe } from '../lib/me.js';
-import { net } from '../net/socket.js';
+import { net, useParty } from '../net/socket.js';
 import Arena from '../three/Arena.jsx';
 import Stage from '../three/Stage.jsx';
 import { Game } from '../fight/game.js';
-import Hud from '../fight/Hud.jsx';
+import Hud, { KeysRehearsal } from '../fight/Hud.jsx';
 import { Input } from '../fight/input.js';
+import { keySkills, loadKeys } from '../fight/keys.js';
 import Results from '../fight/Results.jsx';
 import { unlockSound } from '../fight/sound.js';
 import { resetFight, useFight } from '../fight/store.js';
@@ -23,6 +24,11 @@ function Loop({ game }) {
   useFrame(({ gl }) => game.rendered(gl), 2);
   return <primitive object={game.root} />;
 }
+
+/** Longest wait for the pictures on the keys, in milliseconds. The party waits with this hero. */
+const PATIENCE = 1500;
+/** True once they are there. The Tower and the party page have asked for them already; if they are still missing, this fight shows symbols. */
+const keyPictures = (c) => Promise.race([loadKeys(c).then(() => true), new Promise((done) => setTimeout(done, PATIENCE, false))]);
 
 export default function Fight() {
   const { id } = useParams();
@@ -38,9 +44,11 @@ function Round({ id }) {
   const [names, setNames] = useState([]);
   /** null until known, 0 when this hero is not in this fight: then the server says what became of it. */
   const [floor, setFloor] = useState(null);
+  const [skills, setSkills] = useState([]);
   const phase = useFight((s) => s.phase);
   const floorId = useFight((s) => s.floorId);
   const problem = useFight((s) => s.problem);
+  const elsewhere = useParty().error?.code === 'replaced';
   const result = useFight((s) => s.result);
   useTitle(phase === 'loading' ? 'Entering' : floorOf(floorId).name);
 
@@ -54,11 +62,13 @@ function Round({ id }) {
     g.input = input;
     setGame(g);
     if (navigator.userActivation?.hasBeenActive) unlockSound();
-    refreshMe().then((me) => (me?.fight?.id === id ? me.fight.floorId : 0), () => 0).then((n) => {
+    refreshMe().then((me) => (me?.fight?.id === id ? me : null), () => null).then((me) => {
       if (g.closed) return;
-      if (n) g.rehearse(n);
-      else g.enter();
-      setFloor(n);
+      if (me) {
+        setSkills(keySkills(me.character));
+        g.rehearse(me.fight.floorId, keyPictures(me.character));
+      } else g.enter();
+      setFloor(me?.fight.floorId ?? 0);
     });
     if (import.meta.env.DEV) window.game = g;
     const wake = () => unlockSound();
@@ -99,12 +109,16 @@ function Round({ id }) {
         <div className="absolute inset-0 grid place-content-center gap-2 bg-dusk-950 px-6 text-center" role="status">
           <p className="font-display text-4xl sm:text-5xl">{floor ? floorOf(floor).name : 'Entering the Tower'}</p>
           {floor > 0 && <p className="text-lg text-bone-dim">Floor {floor}</p>}
+          {skills.length > 0 && <KeysRehearsal skills={skills} />}
         </div>
       )}
       {problem && phase !== 'over' && (
         <div className="absolute inset-0 grid place-content-center gap-6 bg-dusk-950/80 px-6 text-center" role="alert">
           <p className="max-w-md text-2xl">{problem}</p>
-          <Button variant="primary" to="/tower">Back to the tower</Button>
+          <div className="flex flex-wrap justify-center gap-3">
+            {elsewhere && <Button variant="primary" onClick={net.takeOver}>Play here</Button>}
+            <Button variant={elsewhere ? 'quiet' : 'primary'} to="/town">Back to town</Button>
+          </div>
         </div>
       )}
       {phase === 'over' && result && <Results result={result} allies={names} />}

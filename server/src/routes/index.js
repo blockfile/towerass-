@@ -14,8 +14,16 @@ const credentials = z.object({
   email: z.string().trim().toLowerCase().max(200).pipe(z.email('Enter a valid email address.')),
   password: z.string().min(8, 'Use at least 8 characters.').max(200, 'Use at most 200 characters.'),
 });
+const LOOKALIKES = [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u];
+const nameRule = 'Use 2 to 16 letters or numbers, starting with a letter.';
+const heroName = z.string().trim().transform((name) => name.replace(/ +/g, ' ')).pipe(
+  z.string().regex(/^[\p{L}][\p{L}\p{N}' -]{1,15}$/u, nameRule)
+    // Some letters draw nothing.
+    .refine((name) => !/\p{Default_Ignorable_Code_Point}/u.test(name), nameRule)
+    .refine((name) => LOOKALIKES.filter((script) => script.test(name)).length < 2, 'Use letters of one alphabet only.'),
+);
 const newCharacter = z.object({
-  name: z.string().trim().regex(/^[\p{L}][\p{L}\p{N}' -]{1,15}$/u, 'Use 2 to 16 letters or numbers, starting with a letter.'),
+  name: heroName,
   classId: z.enum(CLASS_IDS, 'Choose a class.'),
 });
 const itemRef = z.object({ itemId: objectId });
@@ -82,7 +90,7 @@ export function apiRoutes(live) {
   change('/skills/learn', z.object({ skillId, from: z.number().int().min(0).max(99) }), learn);
   change('/skills/slots', z.object({ slots: z.array(skillId).max(SKILL_SLOTS, `There are ${SKILL_SLOTS} slots.`) }), setSlots);
   change('/skills/suggest', z.object({ path: z.string().max(40) }), suggest);
-  change('/skills/reset', z.object({}), reset);
+  change('/skills/reset', z.object({ price: z.number().int().min(0) }), reset);
 
   r.post('/fights', body(z.object({ floorId: z.number().int().min(1).max(TOP_FLOOR), difficultyId: z.enum(DIFFICULTY_IDS) })), async (req, res) => {
     res.status(201).json({ fight: { id: await live.startSolo(req.characterId, req.input) } });

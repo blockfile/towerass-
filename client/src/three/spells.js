@@ -135,8 +135,8 @@ export const FX = {
       v.glow(ahead(c, 3, 1.6), '#a8bcff', 10);
     },
     hit: (v, t, c) => { v.flare(c.at, c.color, 2.2 * c.big, 0.18); splash(v, c, 18, { dir: null, speed: 6, gravity: 1, life: 0.35, size: 0.045 }); } },
-  cinder: { color: '#e8a8ff', spark: '#c97aff', ground: '#c884ff', field: 'cinder',
-    cast: (v, c) => { v.wisp(c.a.at(0.7), high(c.spot, 0.2), '#e8a8ff', { life: 0.2, size: 0.18 }); v.after(0.16, () => v.emit({ at: high(c.spot, 0.2), n: 34, color: '#d08aff', speed: 3, up: 3.4, gravity: 1, life: 0.7, size: 0.07, spread: c.s.r * 0.7 })); },
+  cinder: { color: '#ffb06a', spark: '#ff8a4a', ground: '#c884ff', field: 'cinder',
+    cast: (v, c) => { v.wisp(c.a.at(0.7), high(c.spot, 0.2), '#ffb06a', { life: 0.2, size: 0.18 }); v.after(0.16, () => v.emit({ at: high(c.spot, 0.2), n: 34, color: '#ff8a4a', speed: 3, up: 3.4, gravity: 1, life: 0.7, size: 0.07, spread: c.s.r * 0.7 })); },
     hit: (v, t, c) => splash(v, c, 5, { dir: null, speed: 1.2, up: 2.4, gravity: -1 }) },
   starfall: { color: '#ffe9bd', spark: '#c9a0ff', ground: '#b79bff',
     fall: (v, c) => { for (let i = 0; i < 7; i++) v.after(i * 0.03, () => v.fall({ x: c.spot.x + Math.sin(i * 1.05) * (i ? c.s.r * 0.65 : 0), z: c.spot.z + Math.cos(i * 1.05) * (i ? c.s.r * 0.65 : 0) }, '#ffe9bd', '#c9a0ff', { size: i ? 0.2 : 0.34, life: 0.4 })); },

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Actor } from './actor.js';
 import Stage from './Stage.jsx';
@@ -61,6 +61,19 @@ function Turntable({ children, auto }) {
   return <group ref={ref}>{children}</group>;
 }
 
+const FOV = 32;
+/** Half as wide as the plinth with a shield held out over its edge. */
+const REACH = 1.14;
+/** Puts the camera `distance` away, or further where the picture is so narrow that the plinth would be cut. */
+function Frame({ distance, aim }) {
+  const { camera, size } = useThree();
+  useLayoutEffect(() => {
+    camera.position.z = Math.max(distance, REACH / (Math.tan((FOV * Math.PI) / 360) * (size.width / size.height)));
+    camera.lookAt(0, aim, 0);
+  }, [camera, size, distance, aim]);
+  return null;
+}
+
 /**
  * A hero (or monster) on a lit plinth. Transparent background, so the page shows through. Drag to turn.
  *   <HeroView classId="mage" look={lookOf(items)} clip="cast" clipKey={n} />
@@ -68,7 +81,8 @@ function Turntable({ children, auto }) {
  */
 export default function HeroView({ classId, look, clip, clipKey, plinth = true, auto = true, className, distance = 5.4, aim = 0.98 }) {
   return (
-    <Stage transparent className={className} camera={{ position: [0, 1.55, distance], fov: 32 }} onCreated={({ camera }) => camera.lookAt(0, aim, 0)}>
+    <Stage transparent className={className} camera={{ position: [0, 1.55, distance], fov: FOV }}>
+      <Frame distance={distance} aim={aim} />
       <hemisphereLight args={['#b9a6ff', '#4a2a3a', 1.5]} />
       <directionalLight position={[3, 5, 4]} intensity={3} color="#ffd9b0" castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-2} shadow-camera-right={2} shadow-camera-top={3} shadow-camera-bottom={-1} shadow-bias={-0.0006} shadow-normalBias={0.03} />
       <directionalLight position={[-4, 3, -4]} intensity={4} color="#5cc8b0" />

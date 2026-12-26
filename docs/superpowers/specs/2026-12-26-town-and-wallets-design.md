@@ -11,7 +11,7 @@ Requested 2026-12-26, on top of the [core game](2026-12-26-core-game-design.md):
 |---|---|
 | Where you land | Signing in, creating a hero, and opening the site while signed in all lead to `/town`. Visitors still get the landing page, which now shows the same town at the Tower's foot. |
 | The town | "Lastlight": one real-scale 3D place at the foot of the real 400-unit Tower. Square with a fountain, a park with a pond, five usable buildings, houses. Seen from behind the hero with a free camera, plus a map view from above. |
-| Doors | Forge, Market, Climbers' Hall (party), Vault (wallet) and The Long Rest (hero) lead to the existing pages. The Tower is entered by walking through its gate, which opens the floor list. The menu stays, so nobody has to walk (keyboard and screen-reader use, haste). |
+| Doors | Forge, Market, Climbers' Hall (party), Vault (wallet) and The Long Rest (hero) lead to the existing pages. The Tower is entered by walking through its gate, which opens the floor list. The game always begins in town, also after a reload, and places have no menu entry (the owner's wish): the header holds only the party, the hero, the wallet and, away from town, "Back to town". The map in town lists every place and walks there, which also serves the keyboard and screen readers. Without WebGL the places are plain links. |
 | Other players | Walk, chat in speech bubbles, gesture, look at each other's level, power and best floor, invite to a party. 40 heroes see each other; then another copy of the town opens. |
 | Townsfolk | Five named characters with a role and a few lines. Always labelled as townsfolk. **No fake players, ever.** |
 | Chat safety | 140 characters, slow-down for floods, no links, no wallet addresses, invisible characters removed, mute per player. |
@@ -43,10 +43,10 @@ Server to client:
 | `town.say { n, characterId, name, text }`, `town.emote { n, id }` | Includes my own |
 | `town.put { x, z, yaw }` | The server did not accept my position: go here |
 | `town.counts { counts }` | Every few seconds, only when changed |
-| `party.invite { from: { characterId, name, classId, level }, code, floorId, difficultyId }` | An invitation. Accept with `party.join { code }` |
+| `party.invite { from: { characterId, name, classId, role, level }, code, floorId, difficultyId }` | An invitation. Accept with `party.join { code }` |
 | `party.invited { name }`, `party.declined { name }` | News for the one who asked |
 
-`Hero = { n, characterId, name, classId, level, power, look, top, party, x, z, yaw }`: `n` is a small number for this visit, `top` the highest floor cleared, `party` true when in one.
+`Hero = { n, characterId, name, classId, role, level, power, look, top, party, x, z, yaw }`: `n` is a small number for this visit, `top` the highest floor cleared, `party` true when in one.
 `counts = { online, town, climbing: { [floorId]: heroes } }`. Also public at `GET /api/world` (counts only, no names).
 Errors use the existing `error { code, message, re }`.
 
@@ -56,7 +56,7 @@ Errors use the existing `error { code, message, re }`.
 |---|---|---|
 | `client/src/three/townBuildings.js` | buildings artist | `forge, market, hall, vault, inn, house, stall, ...`: each `(s, opts) => Prop`, front facing +Z, feet at y = 0 |
 | `client/src/three/town.js`, `townPark.js`, `tower.js` | world artist | `buildTown({ calm })` returns `{ object, background, fog, sun, update(time, camera, focus), dispose() }`; the ground, square, park, gate, light and sky; the walk-through gate |
-| `client/src/town/world.js`, `labels.js`, emotes in `three/humanoid.js` | engine | `class Town`: my hero, others, townsfolk, camera, picking, name tags, speech bubbles, map view |
+| `client/src/town/world.js`, `labels.js`, emotes in `three/emotes.js` | engine | `class Town`: my hero, others, townsfolk, camera, picking, name tags, speech bubbles, map view |
 | `client/src/town/store.js` | done | zustand store shared by engine and screen |
 | `client/src/town/TownHud.jsx`, `town.css`, `pages/Town.jsx`, `App.jsx`, `Shell.jsx`, `pages/Landing.jsx` | screen | Chat, player card, people list, prompts, gestures, touch controls, routes |
 | `client/src/components/FloorPicker.jsx`, `pages/Tower.jsx` | floor list | The polished floor list |
@@ -77,7 +77,7 @@ Copy: plain words, sentence case, buttons say what happens. No all-caps labels, 
 ## Quality bar
 - 60 frames a second on this PC with 40 heroes in view, no frame over 50 ms after loading. The static town plus Tower: at most 70 draw calls in view from the square. Only the nearest few heroes cast real shadows.
 - Ready within 3 seconds in development on this PC.
-- Usable at 390 x 844, with a keyboard, and with reduced motion. Text contrast at least 4.5 to 1. Everything the town offers is also reachable from the menu.
+- Usable at 390 x 844, with a keyboard, and with reduced motion. Text contrast at least 4.5 to 1. Everything the town offers is also reachable from the list on its map.
 - Server: every message validated, rate limited and tested. A client cannot teleport, walk through walls, speak as someone else, or learn anything about heroes it cannot see.
 
 # Wallets

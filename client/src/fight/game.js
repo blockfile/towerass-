@@ -70,6 +70,8 @@ export class Game {
     this.frames = [];
     this.later = [];
     this.watchers = new Set();
+    /** When each key was last pressed, for the HUD. */
+    this.pressed = {};
     this.focus = new THREE.Vector3(0, 0, -3);
     this.shake = 0;
     this.sentAt = 0;
@@ -90,17 +92,21 @@ export class Game {
       net.on('fight.end', ({ result }) => this.end(result)),
       net.on('error', (m) => m.re?.startsWith('fight') && this.trouble(m)),
       net.on('open', () => this.join()),
-      net.on('close', () => !this.over && useFight.setState({ offline: true })),
+      net.on('close', () => !this.over && useFight.setState(net.aside() ? { problem: 'This hero is being played in another window.' } : { offline: true })),
     ];
+    // Whoever opens a fight wants to play it here.
+    net.takeOver();
   }
 
   // ================================================================ before the fight
 
   /**
    * Draw everything this floor can show once, behind the loading screen. Only then is the server told that this
-   * player is ready: nothing may stutter for the first time in the middle of a blow.
+   * player is ready: nothing may stutter for the first time in the middle of a blow. `pictures` settles as true
+   * when those on the keys are there, or as false when they take too long.
    */
-  rehearse(floorId) {
+  rehearse(floorId, pictures) {
+    pictures.then((there) => (this.painted = there));
     const floor = floorOf(floorId);
     const kinds = ['warrior', 'bard', floor.boss, ...floor.minions];
     this.troupe = kinds.map((kind, i) => {
@@ -133,7 +139,7 @@ export class Game {
   }
   /** Called after each frame has been drawn. */
   rendered(gl) {
-    if (this.ready || this.closed || !this.troupe || ++this.drawn < 3) return;
+    if (this.ready || this.closed || !this.troupe || this.painted === undefined || ++this.drawn < 3) return;
     // Reading a pixel back waits until the graphics card has really finished.
     const c = gl.getContext();
     c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, new Uint8Array(4));
@@ -832,6 +838,7 @@ export class Game {
   press(what, stamp) {
     const m = this.me;
     if (!m || this.over || m.down || !net.online()) return;
+    this.pressed[what] = net.now();
     const at = Math.min(net.now(), net.at(stamp));
     if (what === 'dodge') this.dodge(at);
     else if (what === 'parry') this.parry(at);

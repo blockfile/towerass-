@@ -1,6 +1,6 @@
 # Pictures for equipment and skills
 
-The owner asked: "also add icons and images on equipments, skills, just generate it". Every item and every skill gets its own picture, generated from the game's own 3D parts and finished to look painted. No outside pictures, no fonts, no licences.
+The owner asked: "also add icons and images on equipments, skills, just generate it". Every item and every skill gets its own picture, and so do parrying and dodging, generated from the game's own 3D parts and finished to look painted. No outside pictures, no fonts, no licences.
 
 ## What is made
 | Set | Count | Form |
@@ -12,7 +12,7 @@ The owner asked: "also add icons and images on equipments, skills, just generate
 ## Look
 - **One hand made all of it.** Faceted forms as in the game, then a painterly finish: visible strokes, soft edges inside, a crisp outer silhouette, warm key light from the upper left, cool verdigris or violet rim from the lower right, deep plum shadows, never black, never grey.
 - **Readable first.** Each picture must be recognised at 44 px. One subject, 75 to 90 percent of the frame, on the diagonal where it is long; big shapes, three clear values, one accent of light. No tiny parts, no text, no numbers.
-- **Equipment** shows region by material (see `METAL`, `GEM` in `three/gear.js`; what heroes wear in `three/humanoid.js` is the starting point, pictures may be richer than the model but must be recognisable as the same thing). Rarity is not in the picture: the tile behind it shows it.
+- **Equipment** shows region by material (see `METAL`, `GEM` in `three/gear.js`; what heroes wear in `three/humanoid.js` is the starting point, pictures may be richer than the model but must be recognisable as the same thing). The other way round for weapons: heroes hold the shapes of the paintings, in `three/weapons.js`, so whoever repaints a weapon changes its model too. Rarity is not in the picture: the tile behind it shows it.
 - **Skills** show the act, not the hero posing: a hand, a blade, a shield, a chain, a wound of light, a bell, a choir of notes. The colour of the ground belongs to the path (`SKILL_COLOR` in `icons.jsx`), so one path is a family and the two paths of a class are told apart from across the room. Neighbours differ in silhouette and in direction. Passive skills are quieter: a still object, dimmer ground, no motion.
 - Nothing gory, nothing sexualised.
 

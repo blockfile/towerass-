@@ -5,7 +5,7 @@
   "type": "module",
   "main": "src/index.js",
   "scripts": {
-    "dev": "node --watch src/index.js",
+    "dev": "node scripts/dev.mjs",
     "start": "node src/index.js",
     "test": "vitest run",
     "balance": "node scripts/balance.mjs",

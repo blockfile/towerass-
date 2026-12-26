@@ -1,7 +1,6 @@
-import { Fragment } from 'react';
 import { CLASSES, PATH_LEVELS, SKILLS, isActive, learnBlock, mainPath, placeOfSkill } from '@ascension/shared';
 import { cx } from '../lib/format.js';
-import { SKILL_COLOR, SkillIcon } from './icons.jsx';
+import { Glyph, SKILL_COLOR, SkillIcon } from './icons.jsx';
 import './skills.css';
 
 /** How a skill stands for hero `c`: its level, why it cannot go up now (or null), and how its tile looks. */
@@ -12,17 +11,18 @@ export function standing(c, id) {
   return { level, block, look };
 }
 
-export function SkillTile({ id, look, className, children, ...rest }) {
+/** One skill, its picture filling the tile. `look` comes from `standing`; without it the skill is shown as known. */
+export function SkillTile({ id, look, eager, className, ...rest }) {
   return (
     <span className={cx('slab skill-tile', look, id && !isActive(id) && 'is-passive', className)} style={{ '--tint': SKILL_COLOR[id] ?? 'var(--color-dusk-300)' }} {...rest}>
-      {id && <SkillIcon id={id} />}
-      {children}
+      {id && <SkillIcon id={id} art eager={eager} hold className="slab-fill" />}
+      {look === 'is-shut' && <Glyph id="lock" className="skill-lock" />}
     </span>
   );
 }
 
 const Plus = () => (
-  <svg viewBox="0 0 16 16" className="absolute top-1 right-1 !size-3.5" aria-hidden="true">
+  <svg viewBox="0 0 16 16" className="skill-plus" aria-hidden="true">
     <path d="M5 0h6v5h5v6h-5v5H5v-5H0V5h5z" fill="var(--color-dusk-950)" />
     <path d="M6.5 1.5h3v5h5v3h-5v5h-3v-5h-5v-3h5z" fill="var(--color-ember)" />
   </svg>
@@ -38,17 +38,23 @@ function Status({ c, id, level, block }) {
   return <span className="text-dusk-300">Not learned</span>;
 }
 
-function Node({ c, id, selected, raised, onPick, grab, children }) {
+/** The tile of a skill, with a plus on its corner when a point can go into it. */
+const Mark = ({ id, look, raised, open }) => (
+  <span className="skill-mark">
+    <SkillTile key={raised} id={id} look={look} className={raised && 'is-raised'} />
+    {open && <Plus />}
+  </span>
+);
+
+function Node({ c, id, selected, raised, onPick, grab }) {
   const { level, block, look } = standing(c, id);
   return (
     <button type="button" aria-pressed={selected} onClick={() => onPick(id)} onPointerDown={level && isActive(id) && placeOfSkill(id).path ? grab(id) : undefined} className={cx('skill-node', !isActive(id) && 'is-passive')}>
-      <SkillTile key={raised} id={id} look={look} className={raised && 'is-raised'}>{level > 0 && !block && <Plus />}</SkillTile>
-      {children ?? (
-        <span className="min-w-0 text-sm leading-tight lg:text-lg lg:leading-tight">
-          <span className="skill-name block font-bold">{SKILLS[id].name}</span>
-          <span className="block text-sm"><Status c={c} id={id} level={level} block={block} /></span>
-        </span>
-      )}
+      <Mark id={id} look={look} raised={raised} open={!block} />
+      <span className="skill-words min-w-0 text-sm leading-tight lg:text-lg lg:leading-tight">
+        <span className="skill-name block font-bold">{SKILLS[id].name}</span>
+        <span className="block text-sm"><Status c={c} id={id} level={level} block={block} /></span>
+      </span>
     </button>
   );
 }
@@ -71,6 +77,7 @@ export default function SkillTree({ c, selected, raised, onPick, grab, head }) {
   const node = (id) => ({ c, id, onPick, grab, selected: selected === id, raised: raised?.id === id ? raised.n : 0 });
   return (
     <div className="tree">
+      <Root {...node(cls.basic)} />
       {cls.paths.map((p, side) => (
         <section key={p.id} aria-label={`${p.name}: ${p.role}`} className={cx('tree-path', side === 0 ? 'is-left col-start-1' : 'col-start-3')}>
           <header className="relative pb-4">
@@ -93,15 +100,10 @@ export default function SkillTree({ c, selected, raised, onPick, grab, head }) {
           </ol>
         </section>
       ))}
-      <div className="col-span-full col-start-1 row-start-2 grid grid-cols-subgrid items-center pb-2">
-        <button type="button" aria-pressed={selected === cls.basic} onClick={() => onPick(cls.basic)} className="skill-node col-span-full !grid grid-cols-subgrid !gap-0">
-          <Root {...node(cls.basic)} />
-        </button>
-      </div>
       <ol className="tree-levels col-start-2" aria-label="Hero level each row opens at">
         {PATH_LEVELS.map((n, i) => (
           <li key={n}>
-            <span className={cx('slab grid size-full place-content-center text-center font-display text-xl leading-none [--cut:7px] lg:text-3xl', c.level >= n ? 'text-bone [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-700)]' : 'text-dusk-300 [--face:var(--color-dusk-950)]')}>
+            <span className={cx('slab grid h-13 w-full place-content-center text-center font-display text-xl leading-none [--cut:7px] lg:text-3xl', c.level >= n ? 'text-bone [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-700)]' : 'text-dusk-300 [--face:var(--color-dusk-950)]')}>
               {i === 0 && <span className="block font-body text-[0.75rem] leading-none font-medium text-bone-dim lg:text-sm lg:leading-none">Level</span>}
               {n}
             </span>
@@ -112,14 +114,14 @@ export default function SkillTree({ c, selected, raised, onPick, grab, head }) {
   );
 }
 
-/** The basic attack belongs to both paths, so it stands between them. */
-function Root({ c, id, raised }) {
+/** The basic attack belongs to both paths, so it stands between them: beside their names, or below them where that is too narrow. */
+function Root({ c, id, selected, raised, onPick }) {
   const { level, block, look } = standing(c, id);
   return (
-    <Fragment>
-      <span className="skill-name pr-4 text-right leading-tight font-bold lg:text-lg">{SKILLS[id].name}</span>
-      <SkillTile key={raised} id={id} look={look} className={cx('justify-self-center', raised && 'is-raised')}>{!block && <Plus />}</SkillTile>
-      <span className="pl-4 leading-tight text-bone-dim">{level} of {SKILLS[id].max}</span>
-    </Fragment>
+    <button type="button" aria-pressed={selected} onClick={() => onPick(id)} className="skill-node tree-root">
+      <span className="skill-name leading-tight font-bold">{SKILLS[id].name}</span>
+      <Mark id={id} look={look} raised={raised} open={!block} />
+      <span className="skill-level text-sm leading-tight text-bone-dim">{level} of {SKILLS[id].max}</span>
+    </button>
   );
 }

@@ -157,6 +157,10 @@ test('floors and difficulties unlock in order', () => {
   assert.ok(!G.isUnlocked({}, 1, 'mythic'));
 });
 
+test('an account has room for a hero of every class', () => {
+  assert.ok(G.CHARACTER_LIMIT >= G.CLASS_IDS.length);
+});
+
 test('buying gear and selling it back always loses Gold', () => {
   const rng = new G.Rng(5);
   for (let top = 0; top <= 100; top += 5) {

@@ -44,9 +44,10 @@ export const config = {
   jwtSecret: jwtSecret(),
   sessionDays: 30,
   trustProxy: process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) : false,
-  /** The Vite dev server proxies sockets, so its origin differs from our host. */
-  devOrigins,
-  /** The only addresses that wallet requests may come from. Without one, wallets are off. */
+  /**
+   * The addresses our pages are opened at. Wallet requests may come from nowhere else, and without one wallets are off.
+   * Sockets may come from these too, when a proxy or the Vite dev server puts another host in the request.
+   */
   origins: [...new Set([...publicOrigins, ...devOrigins])],
   clientDist: path.resolve(serverDir, '../client/dist'),
   logLevel: process.env.LOG_LEVEL ?? 'info',

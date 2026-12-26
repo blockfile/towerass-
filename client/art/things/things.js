@@ -1,6 +1,6 @@
 /** Gold, materials, potions. They are shown down to 20 px: one shape each, two or three facets of light, nothing small. */
 import * as THREE from 'three';
-import { cyl, glass, gold, group, jewel, lathe, loft, octa, part, put, slab, solid, torus, wood } from '../kit.js';
+import { cyl, glass, gold, group, ico, jewel, lathe, loft, octa, part, put, slab, solid, stone, torus, wood } from '../kit.js';
 import { lit, ring } from '../light.js';
 
 /** A window mirrored in something wet or smooth. */
@@ -54,8 +54,8 @@ export default {
           crack([[0.1, -0.14, 0.04], [0.21, -0.02, 0.032], [0.2, 0.12, 0.024], [0.28, 0.24, 0.006]]),
           crack([[0.02, -0.3, 0.04], [-0.12, -0.2, 0.034], [-0.15, -0.06, 0.024], [-0.25, 0.04, 0.006]]),
         ), { p: [0, 0, 0.505] }),
-      ), { r: [0, 0, 36] }),
-      put(shard(0.34, 0.36, 0.44, 0.2, 0.5, -0.06), { p: [0.7, -0.44, 0.22], r: [0, 0, 26] }),
+      ), { r: [0, 0, 11] }),
+      put(shard(0.34, 0.36, 0.44, 0.2, 0.5, -0.06), { p: [0.62, -0.5, 0.26], r: [0, 0, -22] }),
     );
   },
 
@@ -73,31 +73,25 @@ export default {
   },
 
   core: (s) => {
-    s.look({ fill: 0.92 });
-    s.lamp([0.05, 0, 1.35], '#ffb030', 1.1, 0.9);
-    // The heart of a guardian: a stone with eight sides in two halves of bronze, and between them what drives it.
-    const square = (r, y) => [0, 1, 2, 3].map((i) => { const a = (i * Math.PI) / 2; return [Math.sin(a) * r, y, Math.cos(a) * r]; });
-    const [foot, top] = [square(0.98, 0.36), square(0.1, 1.42)].map((ring) => ring.map((p) => new THREE.Vector3(...p)));
-    /** Outline of a side, drawn in by `k` and lifted by `out`. */
-    const side = (i, k, out) => {
-      const q = [foot[i], foot[(i + 1) % 4], top[(i + 1) % 4], top[i]];
-      const m = q.reduce((sum, v) => sum.add(v), new THREE.Vector3()).divideScalar(4).lerp(foot[i].clone().add(foot[(i + 1) % 4]).divideScalar(2), 0.25);
-      const n = q[1].clone().sub(q[0]).cross(q[3].clone().sub(q[0])).normalize();
-      return q.map((v) => v.clone().lerp(m, k).addScaledVector(n, out).toArray());
-    };
-    const half = [
-      part(loft([square(0.8, 0.18), square(0.99, 0.23), square(0.99, 0.36), square(0.11, 1.42), square(0.02, 1.5)]), '#4a2218', { tip: '#9a5a28', vary: 0.06, ao: 0 }),
-      ...[0, 1, 2, 3].map((i) => part(loft([side(i, 0.17, 0), side(i, 0.22, 0.08), side(i, 0.3, 0.085)]), '#7a3e1a', { tip: '#eaa850', vary: 0.1, ao: 0 })),
-    ];
-    const bronze = () => gold({ rough: 0.42, metal: 0.7 });
-    const clamp = (x) => part(slab([[-0.1, -0.46], [0.08, -0.42], [0.2, -0.2], [0.2, 0.2], [0.08, 0.42], [-0.1, 0.46], [-0.2, 0.32], [0.0, 0.22], [0.0, -0.22], [-0.2, -0.32]].map(([u, v]) => [u * x, v]), 0.32, 0.06), '#6a3418', { p: [x * 0.92, 0, 0], tip: '#f6b860', ao: 0 });
-    return put(group(put(group(
-      solid(half, bronze()),
-      put(solid(half, bronze()), { r: [180, 0, 0] }),
-      lit(loft([square(0.76, -0.3), square(0.82, -0.14), square(0.82, 0.14), square(0.76, 0.3)]), '#ff9a14', 1.9, 0.1),
-      lit(loft([square(0.8, -0.13), square(0.89, -0.07), square(0.89, 0.07), square(0.8, 0.13)]), '#ffe488', 2.2, 0.6),
-      solid([clamp(-1), clamp(1)], bronze()),
-    ), { r: [0, 33, 0] })), { r: [6, 0, -28] });
+    s.look({ fill: 0.94 });
+    s.lamp([0, 0.1, 1.5], '#ffb030', 1.4, 0.9);
+    // The heart of a guardian: a stone with eight sides, cracked round the light in its middle, still held by what is left of its iron.
+    const ring8 = (r, z, wave = 0) => Array.from({ length: 8 }, (_, i) => { const a = ((i + 0.5) / 8) * Math.PI * 2; const k = r * (1 + wave * Math.sin(i * 2.4 + r)); return [Math.cos(a) * k, Math.sin(a) * k, z]; });
+    const crack = (turn, line) => put(lit(slab([...line.map(([x, y, w]) => [x, y + w]), ...line.map(([x, y, w]) => [x, y - w]).reverse()], 0.03, 0.004), '#ffc23c', 2.2, 0.35), { p: [0, 0, 0.36], r: [0, 0, turn] });
+    /** One clasp from the front of the stone round to its side. */
+    const clasp = (turn, long = 1) => put(group(solid([
+      part(loft([[0.52, 0.42, 0.13], [0.72, 0.47, 0.17], [0.95 * long, 0.36, 0.19], [1.08 * long, 0.08, 0.17]].map(([x, z, w]) => [[x, -w, z], [x, w, z], [x - 0.05, w * 0.8, z - 0.16], [x - 0.05, -w * 0.8, z - 0.16]])), '#6a3418', { tip: '#f2b45c', ao: 0.1, vary: 0.08 }),
+      part(cyl(0.07, 0.085, 0.09, 6).rotateX(Math.PI / 2), '#8a4a20', { p: [0.74, 0, 0.5], tip: '#ffdc94' }),
+    ], gold({ rough: 0.42, metal: 0.7 }))), { r: [0, 0, turn] });
+    return put(group(
+      solid(part(loft([ring8(0.7, -0.34), ring8(0.98, -0.12, 0.03), ring8(0.98, 0.12, 0.03), ring8(0.78, 0.36, 0.02), ring8(0.46, 0.38, 0.03), ring8(0.4, 0.1)], false), '#3a3048', { tip: '#9a8cb0', vary: 0.16, ao: 0.15 }), stone({ bump: 0.5 })),
+      put(lit(ico(0.4, 0), '#ff9a1e', 2, 0.25), { p: [0, 0, 0.12], r: [20, 30, 0] }),
+      put(lit(ico(0.22, 0), '#fff0b0', 2.4, 0.7), { p: [0, 0, 0.36], r: [10, 10, 30] }),
+      crack(112, [[0.4, 0, 0.05], [0.56, 0.07, 0.045], [0.68, -0.01, 0.035], [0.84, 0.05, 0.008]]),
+      crack(-68, [[0.4, 0, 0.05], [0.54, -0.06, 0.04], [0.66, 0.03, 0.03], [0.8, -0.02, 0.008]]),
+      crack(188, [[0.4, 0, 0.045], [0.55, 0.06, 0.035], [0.72, -0.02, 0.008]]),
+      clasp(22), clasp(67, 0.96), clasp(157), clasp(247), clasp(-23),
+    ), { r: [-14, 24, 8] });
   },
 
   health: (s) => {

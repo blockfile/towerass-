@@ -3,7 +3,7 @@ import { GUARDIAN_FLOORS, MAX_LEVEL, SKILLS, isActive, placeOfSkill, skillAt, sk
 import { SLOT_KEYS, cx } from '../lib/format.js';
 import HeroView from '../three/HeroView.jsx';
 import { Glyph, SKILL_COLOR } from './icons.jsx';
-import { standing } from './SkillTree.jsx';
+import { SkillTile, standing } from './SkillTree.jsx';
 import { Button } from './ui.jsx';
 
 /** The hero in what they wear, doing what the skill does. */
@@ -31,6 +31,22 @@ function Track({ level, max, id }) {
         <i key={i} className={cx('flex-1', max > 5 && (i + 1) % 5 === 0 ? 'h-3' : 'h-1.5')} style={{ background: i < level ? SKILL_COLOR[id] ?? 'var(--color-dusk-300)' : 'var(--color-dusk-700)' }} />
       ))}
     </span>
+  );
+}
+
+/** The selected skill at a glance: its picture, large and always in colour, its name and how far it has come. `raised` strikes it. */
+export function SkillHead({ c, id, raised }) {
+  const level = c.skills[id] ?? 0;
+  const { name, max } = SKILLS[id];
+  return (
+    <div className="skill-head">
+      <SkillTile key={`${id} ${raised}`} id={id} eager className={raised ? 'is-raised' : 'is-new'} />
+      <div>
+        <h2 className="text-3xl">{name}</h2>
+        <p className="mt-1 text-bone-dim" role="status">{level ? `Level ${level} of ${max}` : 'Not learned'}</p>
+        <Track level={level} max={max} id={id} />
+      </div>
+    </div>
   );
 }
 
@@ -69,7 +85,7 @@ function OnKey({ c, id, onOff, onAsk }) {
 }
 
 /**
- * One skill in full.
+ * What a skill does, what the next level brings and what can be done with it. SkillHead stands above it.
  *   onAsk   given where the keys are out of sight: leads to them
  */
 export default function SkillDetail({ c, id, busy, onLearn, onPick, onOff, onAsk }) {
@@ -82,13 +98,6 @@ export default function SkillDetail({ c, id, busy, onLearn, onPick, onOff, onAsk
   const grows = next && (words.some((p) => p.next) || next.cd !== s.cd);
   return (
     <div className="grid gap-4">
-      <div>
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className="text-3xl">{s.name}</h2>
-          <p className="shrink-0 text-bone-dim" role="status">{level ? `Level ${level} of ${s.max}` : 'Not learned'}</p>
-        </div>
-        <Track level={level} max={s.max} id={id} />
-      </div>
       <div>
         <p>{words.map((p, i) => (typeof p === 'string' ? <Fragment key={i}>{p}</Fragment> : <Grows key={i} now={p.now} next={level ? p.next : null} />))}</p>
         <p className="mt-1.5 text-sm text-bone-dim">

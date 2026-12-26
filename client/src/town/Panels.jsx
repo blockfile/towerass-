@@ -4,7 +4,7 @@ import { cx } from '../lib/format.js';
 import { DOORS } from './doors.js';
 import { Key, Panel } from './parts.jsx';
 
-/** The picture on each door, the same as in the menu where the menu leads there too. */
+/** The picture on each door, and on the map. */
 export const SIGN = { gate: 'tower', forge: 'forge', market: 'shop', hall: 'party', vault: 'vault', inn: 'rest' };
 
 export function Gestures({ touch, byKeys, onPick, onClose }) {
@@ -58,8 +58,9 @@ const THUMBS = ['Stick or tap: walk', 'Drag: look around', 'Pinch: nearer or fur
 export function Controls({ touch, byKeys, onClose }) {
   return (
     <Panel title="Getting around" byKeys={byKeys} onClose={onClose} closeLabel="Close the controls">
+      <p className="max-w-76 px-4 pt-1 text-sm leading-snug">The Tower is straight ahead: walk in through its gate. The forge, the market and everything else are on the map.</p>
       {touch ? (
-        <ul className="px-4 pt-1 pb-4 text-sm">{THUMBS.map((t) => <li key={t}>{t}</li>)}</ul>
+        <ul className="px-4 pt-2 pb-4 text-sm">{THUMBS.map((t) => <li key={t}>{t}</li>)}</ul>
       ) : (
         <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 px-4 pt-2 pb-4 text-sm">
           {KEYS.map(([keys, what]) => (

@@ -40,22 +40,30 @@ export class Auras {
     const kind = fx.field ?? 'light';
     const f = { ...e, kind, fx, own, parts: [], owed: 0 };
     f.floor = this.vfx.ground.add(kind, { at: e, reach: e.r, color: kind === 'light' ? '#b4f0c8' : fx.ground, power: 1 });
-    if (kind === 'cinder') for (let i = 0; i < 11; i++) f.parts.push(this.flame(f, i));
+    if (kind === 'cinder') for (let i = 0; i < 7; i++) f.parts.push(...this.fire(f, i));
     if (kind === 'light') f.parts.push(this.vfx.pillars.add({ at: { x: e.x, y: 0, z: e.z }, color: '#d8fae0', power: 0.16, size: new THREE.Vector3(e.r * 0.95, 4.5, e.r * 0.95) }));
     this.fields.set(e.id, f);
   }
-  flame({ x, z, r }, i) {
+  /** One fire: three orange tongues close together and their bright heart before them. Fire stands up; what an enemy threatens lies flat. */
+  fire({ x, z, r }, i) {
     const a = i * 2.4;
-    const d = r * 0.85 * Math.sqrt((i + 0.4) / 11);
-    const phase = rnd(0, 9);
-    const height = rnd(0.45, 0.85) * (1.15 - d / r / 2);
-    let t = phase;
-    return this.vfx.spears.add({ at: { x: x + Math.sin(a) * d, y: 0, z: z + Math.cos(a) * d }, color: i % 3 ? '#cf9aff' : '#ffd4e4', power: 1.25, step: (o, _, dt) => {
-      t += dt;
-      const lick = 0.62 + 0.38 * Math.sin(t * 9) * Math.sin(t * 5.3 + phase);
-      o.q.setFromEuler(E.set(Math.sin(t * 3.1) * 0.16, t * 1.5, Math.cos(t * 2.7) * 0.16));
-      o.s.set(0.3 * (1.2 - lick * 0.4), height * lick, 0.3 * (1.2 - lick * 0.4)).multiplyScalar(o.fade);
-    } });
+    const d = r * 0.82 * Math.sqrt((i + 0.4) / 7);
+    const at = { x: x + Math.sin(a) * d, y: 0, z: z + Math.cos(a) * d };
+    const height = rnd(1.35, 1.75) * (1.15 - d / r / 2);
+    const tongue = (color, power, tall, wide, dx, dz) => {
+      const phase = rnd(0, 9);
+      let t = phase;
+      return this.vfx.spears.add({ at: { ...at, x: at.x + dx, z: at.z + dz }, color, power, step: (o, _, dt) => {
+        t += dt;
+        const lick = 0.68 + 0.32 * Math.sin(t * 9) * Math.sin(t * 5.3 + phase);
+        o.q.setFromEuler(E.set(Math.sin(t * 3.1) * 0.1, phase, Math.cos(t * 2.7) * 0.1 - dx * 0.7));
+        o.s.set(wide * (1.2 - lick * 0.4), tall * lick, wide * (1.2 - lick * 0.4)).multiplyScalar(o.fade);
+      } });
+    };
+    return [
+      tongue('#ff6a1e', 1.2, height, 0.52, 0, 0), tongue('#ff8a2a', 1.2, height * 0.62, 0.4, -0.24, 0.08), tongue('#ff8a2a', 1.2, height * 0.7, 0.4, 0.22, 0.1),
+      tongue('#ffe08a', 1.4, height * 0.5, 0.32, 0, 0.26),
+    ];
   }
   endField(id) {
     const f = this.fields.get(id);
@@ -75,7 +83,7 @@ export class Auras {
       if (f.kind === 'venom') {
         this.vfx.emit({ at: V, n: 0.8, color: '#a4ec7a', power: 1.3, speed: 0.3, up: 1.3, gravity: -0.3, life: 0.9, size: 0.05 });
         if (Math.random() < 0.13) this.vfx.puff(V.setY(0.35), '#4f8a44', { n: 1, r: 0.85, spread: 0.2, life: 1.5, rise: 0.35, opacity: 0.34 });
-      } else if (f.kind === 'cinder') this.vfx.emit({ at: V, n: 0.9, color: '#e0a0ff', power: 1.6, speed: 0.5, up: 2.2, gravity: -0.8, life: 0.8, size: 0.045 });
+      } else if (f.kind === 'cinder') this.vfx.emit({ at: V, n: 0.9, color: '#ffa048', power: 1.7, speed: 0.5, up: 2.6, gravity: -0.8, life: 0.9, size: 0.045 });
       else if (f.kind === 'snow') {
         const slant = V.set(-0.5, -1, 0.25).clone();
         this.vfx.emit({ at: { x: f.x + Math.sin(a) * d + 1.4, y: rnd(2, 4), z: f.z + Math.cos(a) * d - 0.7 }, n: 3.2, color: '#e4f6ff', power: 1.1, speed: 4.4, dir: slant, up: 0, gravity: 1, drag: 0.2, life: 0.75, size: 0.055, spread: 0.6 });

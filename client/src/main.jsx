@@ -9,6 +9,10 @@ import '@fontsource/alegreya-sans/700.css';
 import './index.css';
 import App from './App.jsx';
 import { queryClient } from './lib/me.js';
+import { beginAt } from './town/doors.js';
+
+const begin = beginAt(window.location.pathname);
+if (begin !== window.location.pathname) window.history.replaceState(null, '', begin);
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

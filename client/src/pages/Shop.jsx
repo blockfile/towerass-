@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { MATERIALS, POTIONS, SLOTS, STATS, itemName, itemStats, rollItem, shopStock } from '@ascension/shared';
 import { ItemTile, fullName, rarityColor } from '../components/ItemCard.jsx';
-import { MaterialIcon, PotionIcon } from '../components/icons.jsx';
+import { ThingIcon } from '../components/Things.jsx';
 import { Button, Dialog, Money, Slab, toast } from '../components/ui.jsx';
 import { cx, number, signed, statValue } from '../lib/format.js';
 import { useTitle } from '../lib/hooks.js';
@@ -17,14 +17,14 @@ function Goods({ entry, c, change }) {
   const it = (potion ? POTIONS : MATERIALS)[entry.id];
   const have = (potion ? c.potions : c.materials)[entry.id] ?? 0;
   const total = entry.price * n;
-  const Icon = potion ? PotionIcon : MaterialIcon;
   return (
     <Slab as="li" className="flex flex-col p-5">
-      <div className="flex items-start gap-4">
-        <Icon id={entry.id} className="size-12 shrink-0" />
+      <div className="flex items-center gap-4">
+        <ThingIcon id={entry.id} art className="-my-1 -ml-1 size-28 shrink-0" />
         <div>
           <h3 className="text-2xl">{it.name}</h3>
           <p className="mt-1 text-sm text-bone-dim">{it.desc}</p>
+          <p className="mt-1 text-sm text-dusk-300">You have {number(have)}</p>
         </div>
       </div>
       <div className="mt-auto flex items-center gap-3 pt-5">
@@ -37,7 +37,6 @@ function Goods({ entry, c, change }) {
           Buy for <Money amount={total} short={c.gold < total} />
         </Button>
       </div>
-      <p className="mt-2 text-sm text-dusk-300">You have {number(have)}</p>
     </Slab>
   );
 }
@@ -49,9 +48,9 @@ function Gear({ entry, c, onBuy }) {
   return (
     <Slab as="li" className="flex flex-col p-5">
       <div className="flex items-center gap-4">
-        <ItemTile item={piece} className="size-16" />
+        <ItemTile item={piece} className="size-28" label="" />
         <div className="min-w-0">
-          <h3 className="text-2xl" style={{ color: rarityColor(piece.rarity) }}>{itemName(piece)}</h3>
+          <h3 className="text-2xl leading-7" style={{ color: rarityColor(piece.rarity) }}>{itemName(piece)}</h3>
           <p className="text-sm text-bone-dim">{SLOTS[piece.slot].name}, level {piece.level}</p>
         </div>
       </div>
@@ -74,7 +73,7 @@ function Gear({ entry, c, onBuy }) {
 }
 
 export default function Shop() {
-  useTitle('Shop');
+  useTitle('Market');
   const { data: me } = useMe();
   const c = me.character;
   const stock = shopStock(c);
@@ -88,7 +87,7 @@ export default function Shop() {
   });
   return (
     <div className="mx-auto w-full max-w-[1500px] px-4 py-6 lg:px-6 lg:py-8">
-      <h1 className="text-5xl">Shop</h1>
+      <h1 className="text-5xl">Market</h1>
       <h2 className="mt-8 mb-4 text-3xl">Supplies</h2>
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stock.filter((s) => s.kind !== 'gear').map((s) => <Goods key={s.sku} entry={s} c={c} change={change} />)}
@@ -104,7 +103,12 @@ export default function Shop() {
         title={ask ? `Buy ${itemName(ask.piece)}?` : ''}
         actions={<><Button onClick={() => setAsk(null)}>Not now</Button><Button variant="primary" busy={change.isPending} onClick={() => change.mutate({ sku: ask.entry.sku, quantity: 1 })}>Buy</Button></>}
       >
-        {ask && <p>It costs <Money amount={ask.entry.price} /> and leaves you with <Money amount={c.gold - ask.entry.price} /></p>}
+        {ask && (
+          <div className="flex items-center gap-5">
+            <ItemTile item={ask.piece} eager className="size-28" label="" />
+            <p>It costs <Money amount={ask.entry.price} /> and leaves you with <Money amount={c.gold - ask.entry.price} /></p>
+          </div>
+        )}
       </Dialog>
     </div>
   );

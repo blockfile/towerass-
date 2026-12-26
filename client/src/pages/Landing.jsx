@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CLASSES, CLASS_IDS, FLOORS, PLACES, SKILLS, TOP_FLOOR, TOWN_NAME, bossOf, classSkills, isActive, leadOf, recommendedParty } from '@ascension/shared';
 import LineUp from '../components/LineUp.jsx';
-import { PathHead } from '../components/SkillList.jsx';
+import SkillList from '../components/SkillList.jsx';
 import { Warning } from '../components/HowToFight.jsx';
 import { Glyph } from '../components/icons.jsx';
 import { Button } from '../components/ui.jsx';
@@ -144,26 +144,25 @@ function Classes({ at }) {
   const box = useRef(null);
   const near = useNear(box, '600px');
   const wide = useMedia('(min-width: 900px)');
-  const [shown, setShown] = useState({ id: 'warrior', n: 0 });
-  const cls = CLASSES[shown.id];
+  const [shown, setShown] = useState({ id: 'warrior', skill: null, n: 0 });
   const skills = classSkills(shown.id).filter(isActive);
+  // A class shows one of its skills after another; a skill that was chosen shows itself.
+  const clip = shown.n ? SKILLS[shown.skill ?? skills[shown.n % skills.length]].clip : undefined;
   const row = wide ? CLASS_IDS : [shown.id];
   return (
     <section data-climb={at} className="flex min-h-dvh flex-col justify-center py-16" ref={box}>
       <h2 className="text-[clamp(2.75rem,6vw,4.75rem)] leading-[0.92]">Five ways to climb</h2>
       <div className="max-w-5xl">
         <div className="relative mt-6 h-[42vh] min-h-72" aria-hidden="true">
-          {near && canDraw() && <LineUp heroes={row.map((id) => ({ classId: id, look: DRESSED, lit: id === shown.id, clip: id === shown.id && shown.n ? SKILLS[skills[shown.n % skills.length]].clip : undefined, clipKey: shown.n }))} />}
+          {near && canDraw() && <LineUp heroes={row.map((id) => ({ classId: id, look: DRESSED, lit: id === shown.id, clip: id === shown.id ? clip : undefined, clipKey: shown.n }))} />}
         </div>
         <div className="grid grid-cols-2 gap-2 min-[900px]:grid-cols-5 min-[900px]:gap-4" role="group" aria-label="Classes">
           {CLASS_IDS.map((id) => (
-            <button key={id} type="button" aria-pressed={id === shown.id} onClick={() => setShown((s) => ({ id, n: s.n + 1 }))} className="slab slab-btn min-h-13 px-3 font-display text-[1.75rem] leading-none max-[899px]:last:col-span-2">{CLASSES[id].name}</button>
+            <button key={id} type="button" aria-pressed={id === shown.id} onClick={() => setShown((s) => ({ id, skill: null, n: s.n + 1 }))} className="slab slab-btn min-h-13 px-3 font-display text-[1.75rem] leading-none max-[899px]:last:col-span-2">{CLASSES[id].name}</button>
           ))}
         </div>
-        <div className="mt-5" aria-live="polite">
-          <p className="max-w-2xl text-xl leading-snug">{cls.summary}</p>
-          <div className="mt-5 grid max-w-3xl gap-x-10 gap-y-5 sm:grid-cols-2">{cls.paths.map((p) => <PathHead key={p.id} path={p} />)}</div>
-        </div>
+        <p className="mt-5 max-w-2xl text-xl leading-snug" aria-live="polite">{CLASSES[shown.id].summary}</p>
+        <SkillList classId={shown.id} active={shown.skill} onTry={(skill) => setShown((s) => ({ ...s, skill, n: s.n + 1 }))} className="mt-5 grid items-start gap-x-10 gap-y-6 md:grid-cols-2 lg:max-xl:pr-24" />
       </div>
     </section>
   );

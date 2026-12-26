@@ -1,6 +1,6 @@
 /** Bard: Hymns are amber, Dirges are violet and rose. */
 import * as THREE from 'three';
-import { blade, bone, box, cloth, cone, cut, cyl, gold, group, ice, ico, lathe, leather, loft, oval, part, put, rough, sheet, slab, solid, steel, stone, surface, taper, torus, tube, wood } from '../kit.js';
+import { blade, bone, box, cloth, cone, cut, cyl, gold, group, ice, ico, jewel, lathe, leather, loft, oval, part, put, rough, sheet, slab, solid, steel, stone, surface, taper, torus, tube, wood } from '../kit.js';
 import { band, burst, flame, halo, lit, ring, sparks, star } from '../light.js';
 
 const DEG = Math.PI / 180;
@@ -121,18 +121,22 @@ export default {
   crescendo: (s) => {
     s.look({ drift: [0, 0, 0.7, 0], keyPower: 3 });
     s.ground({ at: [0.4, 0.1], glow: 1.1, spread: 0.66, planes: 0.3 });
-    // The song gathers itself up like a breaker: five voices, close together at first, wide apart where they turn over.
-    const [x, y] = [0.2, 0.14];
-    const tones = ['#d85a18', '#ef7e20', '#ffa02e', '#ffc050', '#ffe08c'];
-    s.add(put(halo(0.75, { color: '#ffb850', power: 1.2 }), { p: [x + 0.3, y - 0.16, -0.3] }));
+    // The song gathers itself up like a breaker: five voices, close together at first, wide apart where they turn over the one note they carry.
+    const [x, y] = [0.16, 0.12];
+    const tones = ['#c84c14', '#e2701a', '#f59228', '#ffb444'];
     tones.forEach((color, j) => {
-      const r = 0.76 - j * 0.135;
-      const low = -0.5 - j * 0.1;
+      const r = 0.8 - j * 0.115;
+      const low = -0.52 - j * 0.1;
       // The outermost voice rises first; each one inside it runs on a little longer before it turns up.
-      s.add(put(band([[-1.2, -0.72 - j * 0.045, 0], [x - r - 0.62 + j * 0.05, low - 0.06, 0], [x - r - 0.2 + j * 0.03, low + 0.2, 0], [x - r - 0.01, y - 0.2, 0], ...arc(x, y, r, 172, [-6, 2, 4, -4, -30][j], 0, 10)], { wide: (t) => 0.035 + 0.07 * Math.sin(Math.PI * Math.min(1, 0.05 + t * 0.95)) ** 0.7 * (1 - THREE.MathUtils.smoothstep(t, 0.8, 1) * 0.9), color, power: 0.7 + j * 0.3, soft: 0.3, fade: [0.1, 0.01], seed: j + 2, steps: 90 }), { p: [0, 0, j * 0.03] }));
+      s.add(put(band([[-1.2, -0.72 - j * 0.045, 0], [x - r - 0.62 + j * 0.05, low - 0.06, 0], [x - r - 0.2 + j * 0.03, low + 0.2, 0], [x - r - 0.01, y - 0.2, 0], ...arc(x, y, r, 172, [2, 16, 34, 56][j], 0, 10)], { wide: (t) => 0.035 + 0.06 * Math.sin(Math.PI * Math.min(1, 0.05 + t * 0.95)) ** 0.7 * (1 - THREE.MathUtils.smoothstep(t, 0.8, 1) * 0.9), color, power: 0.6 + j * 0.2, soft: 0.3, fade: [0.1, 0.01], seed: j + 2, steps: 90 }), { p: [0, 0, -0.3 + j * 0.03] }));
     });
-    s.add(band([[-1.2, -0.96, 0.2], [-0.3, -0.99, 0.2], [0.35, -0.84, 0.2], [1.2, -0.9, 0.2]], { wide: 0.09, taper: false, color: '#ffa02e', power: 1, soft: 0.3, fade: [0.05, 0.05] }));
-    s.add(sparks(5, (t) => [[0.84, -0.16, -86, 0.062], [0.68, -0.28, -100, 0.052], [0.5, -0.32, -112, 0.045], [0.8, -0.5, -90, 0.04], [0.6, -0.56, -104, 0.034]][Math.round(t * 5)], { color: '#ffd070', power: 2.4, long: 3.4 }));
+    s.add(put(halo(0.7, { color: '#ffb850', power: 0.8 }), { p: [0.4, -0.2, -0.1] }));
+    s.add(put(group(solid([
+      part(noteHead(0.35, 0.25, 0.3), '#e08a14', { p: [-0.16, -0.48, 0], r: [0, 0, 24], tip: '#ffd858', vary: 0.04 }),
+      part(slab([[0.04, -0.46], [0.15, -0.42], [0.15, 0.62], [0.04, 0.62]], 0.16, 0.03), '#f0a020', { tip: '#ffe684' }),
+      part(slab([[0.05, 0.64], [0.15, 0.62], [0.24, 0.42], [0.5, 0.2], [0.56, -0.08], [0.46, -0.24], [0.44, -0.02], [0.32, 0.12], [0.1, 0.24]], 0.14, 0.04), '#f0a020', { tip: '#ffe684' }),
+    ], jewel({ inner: '#ffb030', innerPower: 0.45 }))), { p: [0.3, -0.12, 0.3], r: [4, -16, -6], s: 0.92 }));
+    s.lamp([0.2, 0.2, 0.9], '#ffdc90', 2, 1.4);
   },
 
   onTheBeat: (s) => {
@@ -178,17 +182,18 @@ export default {
   dissonance: (s) => {
     s.look({ drift: [0, 0, 0.1, 0], keyPower: 3.4 });
     s.ground({ at: [0.05, 0.0], glow: 1.15, spread: 0.7, streak: 0.5, angle: 0, planes: 0.7 });
-    // A string tears, and both ends fly back.
-    for (const y of [-0.4, 0.38]) s.add(put(lit(tube([[-0.9, y * 0.8, 0], [0.2, y, 0], [1.2, y * 1.1, 0]], 0.028, { sides: 6, steps: 4 }), '#8a3ca8', 1, 0.1), { p: [0, 0, -0.2] }));
-    const half = (points) => [[1, '#f04cc8', 1.3, 0.1], [0.55, '#ffe0f6', 2, 0.5]].map(([k, color, power, white], i) => put(lit(tube(points.map(([x, y]) => [x, y, 0]), (t) => k * (0.085 - 0.055 * t ** 1.5), { sides: 8, steps: 60 }), color, power, white), { p: [0, 0, 0.1 + i * 0.09] }));
-    s.add(half([[-0.9, -0.04], [-0.5, -0.03], [-0.12, 0.03], [0.08, 0.22], [0.1, 0.54], [-0.1, 0.8], [-0.42, 0.84], [-0.62, 0.62], [-0.52, 0.42]]));
-    s.add(half([[1.2, 0.08], [0.72, 0.05], [0.36, -0.02], [0.14, -0.2], [0.08, -0.5], [0.26, -0.78], [0.58, -0.84], [0.82, -0.64], [0.76, -0.42]]));
-    s.add(put(burst({ n: 15, inner: 0.15, outer: 0.66, color: '#ff5ad0', power: 2, seed: 9 }), { p: [0.1, 0.0, 0.3] }));
+    // The neck of a lute: three strings hold, the fourth tears and both ends fly back.
+    const string = (points, color, power, r) => lit(tube(points.map((p) => [...p, 0]), r, { sides: 8, steps: 60 }), color, power, 0.3);
+    const torn = (points) => [[1, '#f04cc8', 1.3], [0.5, '#ffe0f6', 2]].map(([k, color, power], i) => put(string(points, color, power, (t) => k * (0.085 - 0.05 * t ** 1.5)), { p: [0, 0, 0.34 + i * 0.09] }));
     s.add(put(group(
-      solid([part(slab([[-0.3, -0.62], [0.1, -0.56], [0.16, -0.2], [0.06, -0.12], [0.06, 0.06], [0.16, 0.14], [0.1, 0.5], [-0.3, 0.56]], 0.34, 0.07), '#2a1048', { tip: '#8a5ab8', vary: 0.12 })], wood()),
-      solid([part(cyl(0.12, 0.12, 0.42, 10).rotateX(Math.PI / 2), '#a8702c', { p: [0.02, -0.02, 0.04], tip: '#ffe0a0' })], gold()),
-    ), { p: [-0.92, -0.02, 0.1], r: [0, 26, 0] }));
-    s.lamp([0.1, 0, 0.8], '#ff7ad8', 2.4, 1.2);
+      solid([part(slab([[-1.6, -0.5], [1.6, -0.42], [1.6, 0.42], [-1.6, 0.5]], 0.24, 0.05), '#3a1a50', { tip: '#8a58a8', vary: 0.1 })], wood()),
+      solid([-0.98, -0.42, 0.12, 0.62, 1.08].map((x) => part(slab([[-0.035, -0.47], [0.035, -0.47], [0.035, 0.47], [-0.035, 0.47]], 0.3, 0.02), '#9a6428', { p: [x, 0, 0.02], tip: '#ffe0a0' })), gold()),
+      ...[-0.32, -0.1, 0.32].map((y) => put(string([[-1.6, y], [0, y], [1.6, y]], '#c88ae8', 0.9, 0.026), { p: [0, 0, 0.2] })),
+      ...torn([[-1.6, 0.12], [-0.7, 0.12], [-0.3, 0.16], [-0.08, 0.36], [-0.1, 0.68], [-0.32, 0.86], [-0.58, 0.8], [-0.66, 0.6]]),
+      ...torn([[1.6, 0.12], [0.8, 0.1], [0.42, 0.04], [0.2, -0.16], [0.18, -0.5], [0.38, -0.76], [0.66, -0.76], [0.78, -0.56]]),
+      put(burst({ n: 13, inner: 0.1, outer: 0.5, color: '#ff5ad0', power: 2, seed: 9 }), { p: [0.06, 0.1, 0.5] }),
+    ), { r: [0, 0, 24] }));
+    s.lamp([0.1, 0.1, 0.9], '#ff7ad8', 2.4, 1.2);
   },
 
   lullaby: (s) => {

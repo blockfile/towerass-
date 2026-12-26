@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { CHARACTER_LIMIT, CLASSES, Rng, STARTING, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, rollItem } from '@ascension/shared';
+import { CHARACTER_LIMIT, CLASSES, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, rollItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { Account, Character, Fight, Item, WalletLink } from '../models/index.js';
@@ -66,7 +66,13 @@ export async function meView(account) {
   };
 }
 
+/** Two names with the same key are the same name, however they are written: "ADA" is Ada, in wide letters too. */
+const keyOf = (name) => name.normalize('NFKC').toLowerCase();
+const FOLK = new Set(TOWNSFOLK.map((f) => keyOf(f.name)));
+
 export async function createCharacter(account, { name, classId }) {
+  const nameKey = keyOf(name);
+  if (FOLK.has(nameKey)) throw new GameError(409, 'name_taken', 'Someone in town already has that name.');
   const rng = secureRng();
   const starter = [`en.${CLASSES[classId].weapon}`, 'en.armor'].map((templateId) => rollItem(rng, { templateId, rarity: 'common', level: 1 }));
   try {
@@ -76,7 +82,7 @@ export async function createCharacter(account, { name, classId }) {
       if ((await Character.countDocuments({ accountId: locked._id }).session(session)) >= CHARACTER_LIMIT) {
         throw new GameError(409, 'character_limit', `An account can have ${CHARACTER_LIMIT} heroes.`);
       }
-      const [c] = await Character.create([{ accountId: account._id, name, nameKey: name.toLowerCase(), classId, skills: newSkills(classId), slots: newSlots(classId), ...structuredClone(STARTING) }], { session });
+      const [c] = await Character.create([{ accountId: account._id, name, nameKey, classId, skills: newSkills(classId), slots: newSlots(classId), ...structuredClone(STARTING) }], { session });
       await Item.insertMany(starter.map((i) => ({ ...i, characterId: c._id, equipped: true, source: { kind: 'starter' } })), { session });
       await Account.updateOne({ _id: account._id }, { characterId: c._id }, { session });
     });

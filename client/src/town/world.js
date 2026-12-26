@@ -16,7 +16,7 @@ import { damp } from '../three/kit.js';
 import { Vfx } from '../three/vfx.js';
 import { queryClient } from '../lib/me.js';
 import { toast } from '../lib/toast.js';
-import { net } from '../net/socket.js';
+import { ELSEWHERE, net } from '../net/socket.js';
 import { TownCamera } from './camera.js';
 import { Crowd } from './crowd.js';
 import { TownInput } from './input.js';
@@ -206,6 +206,7 @@ export class Town {
   enter() {
     clearTimeout(this.retry);
     if (!this.ready || this.closed || this.leaving) return;
+    if (net.aside()) return void useTown.setState({ problem: ELSEWHERE });
     net.send({ t: 'town.enter', ...(this.from && { from: this.from }) });
     this.retry = setTimeout(() => {
       this.alone();
@@ -249,16 +250,17 @@ export class Town {
     this.listPeople = true;
   }
   cut(e) {
+    // Every failed try to come back is told as a cut too. The others wait from the first one on.
+    const was = this.here;
     this.here = false;
     clearTimeout(this.retry);
     if (e?.code === 4000) {
-      useTown.setState({ problem: 'This hero is being played in another window. Reload to play here.' });
+      useTown.setState({ problem: ELSEWHERE });
       return;
     }
     if (this.live) useTown.setState({ offline: true });
     else if (this.ready) this.enter();
-    clearTimeout(this.lingering);
-    this.lingering = setTimeout(() => {
+    if (was) this.lingering = setTimeout(() => {
       for (const p of [...this.people.values()]) this.forget(p);
     }, LINGER * 1000);
   }
@@ -468,7 +470,7 @@ export class Town {
     if (!p) return;
     this.map(false);
     // The gate is entered by walking on through it; at every other door the hero waits to be told.
-    if (placeId === 'gate') this.walk(0, 25.2, { yaw: Math.PI, mark: [0, 27.2] });
+    if (placeId === 'gate') this.walk(0, 25.2, { yaw: Math.PI, mark: [0, 27.2], then: () => this.goIn('gate') });
     else this.walk(...p.door, { yaw: p.yaw + Math.PI });
   }
   walk(x, z, { who = null, stop = 0.06, yaw = null, then = null, mark = null } = {}) {
@@ -478,7 +480,7 @@ export class Town {
     const [gx, gz] = corners.at(-1);
     this.way = { corners, who, stop, yaw, then, stuck: 0, planned: clock(), gx, gz };
     this.led = !!who || yaw !== null;
-    this.goal.visible = !who && !then;
+    this.goal.visible = !who && (!then || !!mark);
     this.goal.position.set(mark?.[0] ?? gx, townHeight(gx, mark?.[1] ?? gz) + 0.05, mark?.[1] ?? gz);
     this.goal.scale.setScalar(this.calm ? 1 : 2.2);
   }
@@ -585,7 +587,9 @@ export class Town {
     me.pace = damp(me.pace, want, want ? 13 : 20, dt);
     if (me.pace < 0.05) return (me.pace = 0);
     const step = Math.min(me.pace * dt, most);
-    const [x, z] = townStep(me.x, me.z, me.dx * step, me.dz * step);
+    let [x, z] = townStep(me.x, me.z, me.dx * step, me.dz * step);
+    // Whoever runs at the post beside the gate slides along it into the opening.
+    if (!this.way && z < GATE.z && Math.abs(x) >= GATE.half && me.dz < -0.5 && me.z - z < step * 0.3) [x, z] = townStep(x, z, -Math.sign(x) * step, 0);
     const gone = Math.hypot(x - me.x, z - me.z);
     [me.x, me.z] = [x, z];
     if (this.way) {
@@ -767,7 +771,7 @@ export class Town {
 
     if (this.listPeople) {
       this.listPeople = false;
-      useTown.setState({ people: [...this.people.values()].map(({ view: { n, characterId, name, classId, level, power, look, top, party } }) => ({ n, characterId, name, classId, level, power, look, top, party })) });
+      useTown.setState({ people: [...this.people.values()].map(({ view: { n, characterId, name, classId, role, level, power, look, top, party } }) => ({ n, characterId, name, classId, role, level, power, look, top, party })) });
     }
   }
 

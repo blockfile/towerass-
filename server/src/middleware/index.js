@@ -39,6 +39,9 @@ export async function signedIn(req, _res, next) {
 export function hasCharacter(req, _res, next) {
   if (!req.account.characterId) throw new GameError(409, 'no_character', 'Create a hero first.');
   req.characterId = req.account.characterId;
+  // A page says which hero it shows. Another window or device may have chosen a different one since.
+  const shown = req.get('x-hero');
+  if (shown && shown !== String(req.characterId)) throw new GameError(409, 'changed', 'You are playing another hero now. Check and try again.');
   next();
 }
 

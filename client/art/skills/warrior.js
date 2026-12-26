@@ -10,7 +10,7 @@ const frame = (outline, thin, color, power) => lit(loft([1, 1 - thin].map((k) =>
 const HEATER = [[-0.5, 0.52], [-0.24, 0.6], [0, 0.66], [0.24, 0.6], [0.5, 0.52], [0.53, 0.05], [0.36, -0.42], [0, -0.78], [-0.36, -0.42], [-0.53, 0.05]];
 
 /** The warrior's sword, point up, grip at the origin; `long` measures the blade. */
-function sword(long = 1.3, { half = 0.17, steelTip = '#e4ebfa', steelLow = '#8b9cc8', grip = '#4a2420', trim = '#a8703a' } = {}) {
+export function sword(long = 1.3, { half = 0.17, steelTip = '#e4ebfa', steelLow = '#8b9cc8', grip = '#4a2420', trim = '#a8703a' } = {}) {
   return group(
     solid([part(blade([[0.1, -half, half], [long * 0.72, -half * 0.88, half * 0.88], [long + 0.1, 0, 0]], 0.13, 0.36), steelLow, { tip: steelTip, ao: 0.06, vary: 0.04 }), part(slab([[-0.035, 0.1], [0.035, 0.1], [0.02, long * 0.6], [0, long * 0.68], [-0.02, long * 0.6]], 0.128, 0.012), '#3d4570')], steel()),
     solid([
@@ -232,15 +232,15 @@ export default {
     s.look({ drift: [0, 0, 2.3, 0], keyPower: 3.2 });
     s.ground({ at: [-0.05, 0.05], glow: 1.05, spread: 0.7, streak: 0.5, angle: -45, planes: 0.6 });
     // It comes down from behind the shoulder; the ground splits before the edge is there.
-    const grip = [1.02, -0.68];
-    s.add(trail(grip, 1.76, 72, 157, (t) => 0.02 + 0.42 * t ** 1.3, { flip: true, color: '#f4582c', dark: '#a01c20', power: 0.7, tear: 0.62, seed: 7 }));
-    s.add(put(group(put(axe(1.12, { hot: '#ffb070', low: '#5a3444', tip: '#c89aa0' }), { r: [0, 16, 0] })), { p: [...grip, 0.2], r: [0, 0, 53], s: 1.04 }));
-    const crack = [[-1.02, -0.52], [-0.78, -0.62], [-0.66, -0.58], [-0.46, -0.76], [-0.2, -0.82], [-0.02, -1.02], [-0.24, -0.9], [-0.5, -0.86], [-0.68, -0.68], [-0.8, -0.72], [-1.02, -0.66]];
+    const grip = [1.08, -0.74];
+    s.add(trail(grip, 2.04, 74, 140, (t) => 0.02 + 0.5 * t ** 1.3, { flip: true, color: '#f4582c', dark: '#a01c20', power: 0.7, tear: 0.62, seed: 7 }));
+    s.add(put(group(put(axe(1.12, { hot: '#ffb070', low: '#5a3444', tip: '#c89aa0' }), { r: [0, 16, 0] })), { p: [...grip, 0.2], r: [0, 0, 50], s: 1.2 }));
+    const crack = [[-1.02, -0.68], [-0.84, -0.78], [-0.72, -0.74], [-0.5, -0.9], [-0.24, -0.94], [-0.1, -1.08], [-0.34, -1.02], [-0.6, -1], [-0.74, -0.86], [-0.86, -0.88], [-1.02, -0.82]];
     s.add(
-      solid(part(rough(slab([[-1.3, -0.3], [-0.95, -0.4], [-0.6, -0.5], [-0.3, -0.66], [0.1, -0.78], [0.35, -1.3], [-1.3, -1.3]], 0.3, 0.08), 0.02, 4), '#2a0c1c', { p: [0, 0, -0.15], tip: '#8a4048', vary: 0.2, ao: 0 }), stone()),
+      solid(part(rough(slab([[-1.3, -0.46], [-0.95, -0.56], [-0.6, -0.66], [-0.3, -0.8], [0.06, -0.9], [0.3, -1.3], [-1.3, -1.3]], 0.3, 0.08), 0.02, 4), '#2a0c1c', { p: [0, 0, -0.15], tip: '#8a4048', vary: 0.2, ao: 0 }), stone()),
       put(lit(slab(crack, 0.02, 0.004), '#ff7a2a', 2.2, 0.4), { p: [0, 0, 0.05] }),
     );
-    s.lamp([-0.5, -0.4, 0.5], '#ff7a3a', 1.6, 1);
+    s.lamp([-0.6, -0.5, 0.6], '#ff7a3a', 1.6, 1);
   },
   battleTrance: (s) => {
     s.look({ drift: [0, 0.1, 1.57, 0], keyPower: 3.2 });

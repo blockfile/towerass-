@@ -3,10 +3,12 @@
 Based on *The Ascension Project Design Document* v1.1 (section numbers below refer to it).
 Approved 2026-12-26 as a turn-based, 10-floor game. **Revised the same day at the user's request: real-time skill-based combat, 100 floors with 100 bosses, and live parties.** This version replaces the first.
 
+The town and wallets spec and the skills and roles spec replace this one where they differ.
+
 ## Stages
 
-1. **Core game (this spec)**: accounts, 4 classes, 100 floors, 100 bosses, solo and live party play, loot, inventory, enhancement, Gold.
-2. Token economy: wallet linking, $ASCEND ledger and budgets, withdrawals on Solana devnet.
+1. **Core game (this spec)**: accounts, 5 classes, 100 floors, 100 bosses, solo and live party play, loot, inventory, enhancement, Gold.
+2. Token economy: $ASCEND ledger and budgets, withdrawals on Solana devnet.
 3. Marketplace: fixed-price auction house, Gold first.
 4. Leaderboards, seasons, guilds.
 
@@ -18,18 +20,18 @@ The UI does not mention stages 2 to 4 as available.
 |---|---|
 | Combat (§16) | Real-time action seen from above: move, aim, attack, dodge, parry. Player skill decides. |
 | Art | All 3D is built in Three.js code. No model or texture files. |
-| Classes (§2.2) | Warrior, Assassin, Mage, Cleric. |
+| Classes (§2.2) | Warrior, Assassin, Mage, Cleric, Bard. |
 | Tower (§2.4) | 100 floors in the document's 8 regions. One boss per floor: own name, look and attack set, assembled from shared body types and a shared attack library. |
 | Party (§3.2) | 1–5 players. Join by code or from the open list. |
 | Levels | 1–100, so level tracks floor. |
 | Difficulty (§3.4) | The document's five tiers and multipliers, on every floor. |
-| Sign-in | Email and password, httpOnly cookie. No wallet. |
+| Sign-in | Email and password, or a wallet. httpOnly cookie. |
 | Stack | JavaScript ES modules, npm workspaces `shared`, `server`, `client`. Express, `ws`, MongoDB; React, Vite, Tailwind, Three.js. |
 | Ports | API and WebSocket 4100, client 5180. |
 
 ## Combat
 
-**Controls:** WASD move, mouse aims, left click attacks, right click parries, Space dodges, 1–4 skills, Z and X potions, E revives. Touch: left thumb moves, buttons on the right.
+**Controls:** WASD move, mouse aims, left click attacks, right click parries, Space dodges, 1–4, Q and R skills, Z and X potions, E revives. Touch: left thumb moves, buttons on the right.
 
 **Reading an attack.** Every enemy attack has three moments:
 1. *Warning*: its shape appears on the ground. How long it is held varies, so its timing cannot be memorised.
@@ -48,7 +50,7 @@ The UI does not mention stages 2 to 4 as available.
 
 **Reaction time** is the delay from flash to a dodge or parry that answered it. The game shows the average after each fight and keeps it on the hero.
 
-**Performance (§5.3)** is graded S, A, B or C from hits taken, reaction time and perfect answers, and multiplies EXP and Gold by 0.85 to 1.3.
+**Performance (§5.3)** is graded S, A, B or C from hits taken, reaction time and the share of blows answered, and multiplies EXP and Gold by 0.85 to 1.3.
 
 ## Integrity and fairness
 
@@ -63,7 +65,7 @@ The UI does not mention stages 2 to 4 as available.
 Pure: no sockets, database or clock. Times are seconds on the room's clock.
 
 ```js
-new Fight({ floorId, difficultyId, heroes: [{ characterId, name, classId, level, stats, look, potions }], seed })
+new Fight({ floorId, difficultyId, heroes: [{ characterId, name, classId, level, stats, look, potions, skills, slots }], seed })
 fight.input(characterId, msg)   // a validated 'in' | 'cast' | 'dodge' | 'parry' | 'potion' | 'revive' message
 fight.step(now)                 // advance to `now`; returns events to broadcast, in order
 fight.snapshot()                // compact unit list for the regular broadcast
@@ -75,11 +77,11 @@ fight.result                    // null while running, then { won, progress, dur
 
 ## Protocol: WebSocket at `/ws`, signed in by the session cookie, acting as the selected hero
 
-One socket per hero; a newer one replaces the older. All messages are JSON `{ t, ... }`.
+One socket per account; a newer one replaces the older (close code 4000). A replaced page stays away until its player chooses to play there. All messages are JSON `{ t, ... }`.
 
 Party, client to server: `party.create {floorId, difficultyId, open}`, `party.join {code}`, `party.leave`, `party.set {floorId?, difficultyId?, open?}`, `party.ready {ready}`, `party.kick {characterId}`, `party.start`, `party.list`.
 Server to client: `party {party}` (null when not in one), `party.list {parties}`, `error {code, message, re}`, `fight.go {fightId}`.
-`party = { code, leaderId, floorId, difficultyId, open, members: [{ characterId, name, classId, level, power, look, ready, online }] }`
+`party = { code, leaderId, floorId, difficultyId, open, fighting, members: [{ characterId, name, classId, level, role, power, look, ready, online }] }`
 
 Fight, client to server:
 - `sync {c}` answered by `sync {c, s}` with `s` = room time

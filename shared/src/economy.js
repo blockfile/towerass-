@@ -1,9 +1,10 @@
 import { REGIONS, floorOf, highestCleared } from './floors.js';
 import { ITEM_TEMPLATES, MAX_ENHANCE, SLOT_IDS, rarityOf, rarityRank } from './items.js';
-import { CLASSES, MAX_LEVEL } from './classes.js';
+import { CLASSES, CLASS_IDS, MAX_LEVEL } from './classes.js';
 
 export const INVENTORY_LIMIT = 80;
-export const CHARACTER_LIMIT = 4;
+/** Heroes of one account: room for one of every class. */
+export const CHARACTER_LIMIT = CLASS_IDS.length;
 export const STARTING = { gold: 60, potions: { health: 2, mana: 1 }, materials: { ember: 2, resin: 0, core: 0 } };
 
 /** Base rewards of one run, before the floor, difficulty and performance multipliers (design document 5.3). */

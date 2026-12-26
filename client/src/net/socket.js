@@ -3,6 +3,7 @@
  *   net.send({ t, ... })          false when offline
  *   net.on(type, fn)              returns the function that stops listening; type 'open' and 'close' follow the connection
  *   net.now()                     seconds on the synchronised clock of the current fight
+ *   net.aside()                   true while another window plays; net.takeOver() plays in this one
  *   useParty()                    { party, list, online, error }
  */
 import { useSyncExternalStore } from 'react';
@@ -11,10 +12,12 @@ import { toast } from '../lib/toast.js';
 
 /** Close codes that mean "do not come back by yourself"; see server/src/net/gateway.js. */
 const CLOSE = { replaced: 4000, heroChanged: 4001, signedOut: 4002 };
+export const ELSEWHERE = 'This hero is being played in another window. Reload to play here.';
 
 const listeners = new Map();
 let socket = null;
 let wanted = null; // the hero to be connected as
+let aside = false; // another window took over: coming back unasked would cut off whoever plays there
 let retry = null;
 let tries = 0;
 let party = { party: null, list: [], online: false, error: null };
@@ -51,15 +54,20 @@ function connect() {
   ws.onclose = (e) => {
     if (socket !== ws) return;
     socket = null;
+    aside = e.code === CLOSE.replaced || e.code === CLOSE.heroChanged;
     setParty({ online: false });
     emit('close', e);
-    if (e.code === CLOSE.replaced) {
-      setParty({ party: null, error: { code: 'replaced', message: 'This hero is being played in another window. Reload to play here.' } });
+    if (aside) {
       wanted = null;
+      setParty({ party: null });
+      const tell = () => aside && setParty({ error: { code: 'replaced', message: ELSEWHERE } });
+      if (e.code === CLOSE.replaced) tell();
+      // Another hero was chosen: show that one. If it was chosen in this window, takeOver() comes first.
+      else refreshMe().catch(() => {}).then(tell);
       return;
     }
     if (e.code === CLOSE.signedOut) return;
-    retry = setTimeout(connect, e.code === CLOSE.heroChanged ? 50 : Math.min(8000, 400 * 2 ** tries++) * (0.8 + Math.random() * 0.4));
+    retry = setTimeout(connect, Math.min(8000, 400 * 2 ** tries++) * (0.8 + Math.random() * 0.4));
   };
 }
 
@@ -67,7 +75,8 @@ function connect() {
 function follow() {
   const me = queryClient.getQueryData(['me']);
   const hero = me?.character?.id ?? null;
-  if (hero === wanted) return;
+  if (!hero) aside = false;
+  if (aside || hero === wanted) return;
   wanted = hero;
   tries = 0;
   setParty({ party: null, list: [], error: null });
@@ -130,6 +139,12 @@ export const net = {
   /** Round trip in milliseconds, best of the recent samples. */
   ping: () => (samples.length ? Math.round(Math.min(...samples.map((s) => s.rtt))) : null),
   online: () => socket?.readyState === WebSocket.OPEN,
+  aside: () => aside,
+  /** For when the player chose this window: a fight opened or a hero picked here. The other window then steps aside. */
+  takeOver() {
+    aside = false;
+    follow();
+  },
   syncClock,
   stopClock,
 };
@@ -152,4 +167,13 @@ net.on('fight.go', ({ fightId }) => {
   refreshMe().catch(() => {});
   if (go) go(`/fight/${fightId}`);
   else location.assign(`/fight/${fightId}`);
+});
+
+// A fight can end while its hero is on another page. The header shows the reward, and no longer a fight that is over.
+net.on('fight.end', () => refreshMe().catch(() => {}));
+// The end is not told to a page that never joined, but only a hero without a fight is let into the town. Its result may
+// still be on the way into the account.
+net.on('town.state', () => {
+  if (!queryClient.getQueryData(['me'])?.fight) return;
+  refreshMe().then((me) => me?.fight && setTimeout(() => refreshMe().catch(() => {}), 2000), () => {});
 });

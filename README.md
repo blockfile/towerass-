@@ -4,16 +4,33 @@ A browser RPG about one tower with 100 floors and 100 bosses. Fights happen in r
 
 ## Run it
 
-You need Node.js 22.12 or newer.
+You need Node.js 22.22 or newer (24 is what the game is developed with).
 
 ```
 npm install
 npm run dev
 ```
 
-Open http://localhost:5180. The first start downloads an embedded MongoDB; its data is kept in `server/.data`.
+Open http://localhost:5180. The first start downloads an embedded MongoDB; its data is kept in `server/.data`. Before you change to another version of the game, stop the server and copy that folder. An older version may not start on data that a newer one has used, so going back means the old version together with that copy.
 
 To play a party on one computer, sign in with a second account in a private window or another browser.
+
+## The town and your hero
+
+An account has room for one hero of each class: Warrior, Assassin, Mage, Cleric and Bard. After signing in you stand in Lastlight, the town below the Tower, with everyone else who is online. The game always begins there. Its buildings are the doors to the forge, the market, the parties and the Vault, and the gate leads into the Tower. The header only holds what a hero has with them everywhere: the party, gear and skills, and the wallet.
+
+| Action in town | Keyboard and mouse | Touch |
+| --- | --- | --- |
+| Walk | W A S D, arrow keys, or a click on the ground | Left thumb, or a tap on the ground |
+| Look around | Drag | Drag |
+| Use what you stand at | E | The button that appears |
+| Chat | Enter | Speech bubble |
+| Map | M | Map button |
+| Gestures | 1 to 5 | Hand |
+
+Select a hero to see who they are, to invite them to a party or to mute them.
+
+Every level after the first gives a skill point, and so does the last boss of each region, once. Points are spent on the hero's page under Skills. Up to six skills go into a fight. Unlearning everything is free until level 15.
 
 ## How a fight works
 
@@ -31,7 +48,7 @@ To play a party on one computer, sign in with a second account in a private wind
 | Attack | Left button or J | Large button |
 | Parry | Right button, F or K | Crossed blades |
 | Dodge | Space or Shift | Arrows |
-| Skills | 1 to 4 | Skill buttons |
+| Skills | 1 to 4, Q and R | Skill buttons |
 | Potions | Z and X | Potion buttons |
 | Revive | Hold E | Hold the button that appears |
 
@@ -54,7 +71,7 @@ On your own computer this works without any setting. Online, set `PUBLIC_ORIGIN`
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | API and WebSocket on port 4100, client on port 5180 |
+| `npm run dev` | API and WebSocket on port 4100, client on port 5180. Saving a file in `server/src` or `shared/src` starts the server again, which ends running fights |
 | `npm test` | Tests of the rules, the fight engine, the API, parties and rewards |
 | `npm run balance` | Simulates players of four skill levels on ten floors and prints how often they win. `npm run balance -- 24 40,100 roles` compares parties, `paths` the skill paths; see the top of `server/scripts/balance.mjs` |
 | `npm run build`, then `npm start` | Builds the client and serves the whole game from port 4100 |
@@ -67,10 +84,12 @@ With the development server running, http://localhost:5180/gallery.html shows an
 | --- | --- |
 | `shared/src` | Every rule and number: floors, bosses, attack patterns, classes, skills, items, prices. Used by both sides. |
 | `server/src/game` | The fight engine and loot. No network or database code. |
-| `server/src/net` | WebSocket connections, parties and running fights |
+| `server/src/net` | WebSocket connections, the town and its chat, parties and running fights |
 | `server/src/services`, `routes`, `models` | Accounts, heroes, shop, forge and rewards |
 | `client/src/fight` | The fight on screen: input, prediction, warnings, sound, HUD |
+| `client/src/town` | The town on screen: walking, other heroes, camera, chat, map |
 | `client/src/three` | All 3D models, arenas and effects, built in code without model files |
+| `client/src/art`, `client/art` | The painted pictures of skills and things, and what paints them: `npm run art -w client`, see `client/art/README.md` |
 | `client/src/wallet` | Finding wallets, asking them for a signature, the Vault’s door |
 | `client/src/pages`, `components` | The other screens |
 
@@ -78,7 +97,7 @@ The server decides every hit, reward and price. The client shows its own hero at
 
 ## Put it online
 
-Copy `server/.env.example` to `server/.env` and fill in:
+The reverse proxy in front of the server must pass on WebSocket connections and the `Host` header. Copy `server/.env.example` to `server/.env` and fill in:
 
 | Setting | What it is |
 | --- | --- |

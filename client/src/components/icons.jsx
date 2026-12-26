@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { ITEM_TEMPLATES } from '@ascension/shared';
+import { itemArt, skillArt, thingArt } from '../art/index.js';
+import { cx } from '../lib/format.js';
 
 /**
  * Faceted icons on a 24 grid. Each is a list of [path, tone, place]: tone 'b' base, 'l' lit facet, 'd' shaded facet, 'f' faint;
@@ -18,6 +21,28 @@ function Icon({ shapes, className = 'size-6', style, title }) {
     </svg>
   );
 }
+
+/** Addresses of pictures that have been on the screen: the browser has them at hand. */
+const shown = new Set();
+/**
+ * Items, things and skills have a symbol, which reads well at the size of text, and most have a painted picture, which
+ * needs about 30 px. The caller knows how much room there is, so it says `art` for the picture. `className` gives the
+ * size, so nothing moves when the picture arrives; it loads once it is near the screen, or at once with `eager`.
+ * `hold` is for tiles: until the picture is there, the symbol stands in the middle of the tile, faintly.
+ */
+function Art({ src, eager, hold, shapes, className = 'size-12', style }) {
+  const [lost, setLost] = useState(null);
+  const [there, setThere] = useState(() => shown.has(src) && src);
+  if (!src || src === lost) return <Icon shapes={shapes} className={className} style={style} />;
+  const arrive = () => {
+    shown.add(src);
+    setThere(src);
+  };
+  // The mouse and the finger are meant for what the picture stands on. A phone would offer to save it.
+  const picture = <img key={src} loading={eager ? 'eager' : 'lazy'} decoding="async" src={src} alt="" width="256" height="256" draggable={false} className={cx('pointer-events-none', className)} style={style} onLoad={arrive} onError={() => setLost(src)} />;
+  return hold ? <>{there !== src && <Icon shapes={shapes} className="art-hold" style={style} />}{picture}</> : picture;
+}
+
 const around = (n, d, tone, from = 0, cx, cy) => Array.from({ length: n }, (_, i) => [d, tone, from + (i * 360) / n, cx, cy]);
 /** The same shapes in another place. */
 const at = (place, shapes) => shapes.map(([d, tone]) => [d, tone, place]);
@@ -50,9 +75,13 @@ export const SKILL_COLOR = {
   chord: '#e6c39a',
   hymnOfValor: '#ffab5c', quickstep: '#8be3c0', carryingVoice: '#f2cf8e', hearthsong: '#ff94a0', crescendo: '#ffd070', onTheBeat: '#f0b48a', anthem: '#ff8a5c',
   dissonance: '#e884d8', lullaby: '#93a5f5', perfectPitch: '#d3b6f5', dirgeOfDoubt: '#a98ae0', shatterpoint: '#ff8fc8', heckler: '#e79ac0', requiem: '#b06ff0',
+  // What every hero can do
+  parry: '#ffd166', dodge: '#8ff0dc',
 };
 
 const SKILL = {
+  parry: [...SWORD.map(([d, tone]) => [d, tone, 'matrix(-1 0 0 1 24 0)']), ...SWORD],
+  dodge: [['M10.5 2H17v9.5l6 4V20H9.5v-6z'], ['M10.5 2h3v11.5l-4 6.5v-6z', 'l'], ['M9.5 18H23v2H9.5z', 'd'], ['M1 6h7v2H3zM.5 11h7v2h-5zM1.5 16h5.5v2h-4z', 'f']],
   // Warrior: Bulwark, then Warpath
   strike: SWORD,
   shieldBash: [['M9 2.5l7 2.2v6.6L9 21.5 2 11.3V4.7z'], ['M9 2.5L2 4.7v6.6L9 21.5z', 'l'], ['M9 7.5l3 3.8-3 4.2-3-4.2z', 'd'], ['M17.5 7.6l5.8-4.4-2.6 6.5z'], ['M17.8 11.2l5.9 1.2-5.6 1.7z'], ['M16.2 15.4l5.2 5.8-6.8-3.3z']],
@@ -146,7 +175,7 @@ const SKILL = {
 const CLAW = [['M4 2l5 8 .5 11L6 14z'], ['M10 1.5l5 8.5v12l-3.5-8z'], ['M16 3l4.5 7.5-.5 10-3-7.5z'], ['M4 2l5 8 .5 4z', 'l'], ['M10 1.5l5 8.5v4z', 'l'], ['M16 3l4.5 7.5-.3 4z', 'l']];
 
 /** Any hero skill. Unknown ids (enemy moves) fall back to a claw mark. */
-export const SkillIcon = ({ id, className, style, plain = false }) => <Icon shapes={SKILL[id] ?? CLAW} className={className} style={plain ? style : { color: SKILL_COLOR[id], ...style }} />;
+export const SkillIcon = ({ id, art, eager, hold, className, style, plain = false }) => <Art src={art && skillArt(id)} eager={eager} hold={hold} shapes={SKILL[id] ?? CLAW} className={className} style={plain ? style : { color: SKILL_COLOR[id], ...style }} />;
 
 const STATUS = {
   burn: ['#ff9447', [[FLAME], ['M12 1.5v21l-4.5-2L4 14l2-5 2.5 2z', 'l'], ['M12 11l3 4.5-1.5 4.5h-3L9 15.5z', 'd']]],
@@ -189,29 +218,36 @@ const ITEM = {
   necklace: [['M3 2h2.5l3 8.5L12 13l3.5-2.5 3-8.5H21l-3.5 10.5L12 16 6.5 12.5z'], ['M12 13l4 4.5L12 23l-4-5.5z'], ['M12 13v10l-4-5.5z', 'l'], ['M3 2h2.5l3 8.5L12 13v3l-5.5-3.5z', 'l']],
   artifact: [['M12 1l5.5 7.5L20 16l-8 7-8-7 2.5-7.5z'], ['M12 1v22l-8-7 2.5-7.5z', 'l'], ['M12 8l3 5-3 6-3-6z', 'd'], ['M12 10.5l1.3 2.5-1.3 3-1.3-3z']],
 };
-/** Pass an item (or anything with templateId), or `slot` for an empty place. */
-export function ItemIcon({ item, slot, className, style }) {
+/** Pass an item (or anything with templateId), or `slot` for an empty place, which is always a symbol. */
+export function ItemIcon({ item, slot, art, eager, hold, className, style }) {
   const t = item && ITEM_TEMPLATES[item.templateId];
-  return <Icon shapes={ITEM[t?.weapon ?? t?.slot ?? (slot === 'weapon' ? 'sword' : slot)]} className={className} style={{ ...(item && { color: `var(--color-rarity-${item.rarity})` }), ...style }} />;
+  return <Art src={art && item && itemArt(item.templateId)} eager={eager} hold={hold} shapes={ITEM[t?.weapon ?? t?.slot ?? (slot === 'weapon' ? 'sword' : slot)]} className={className} style={{ ...(item && { color: `var(--color-rarity-${item.rarity})` }), ...style }} />;
 }
 
 const MATERIAL = {
   ember: ['#ff9447', [['M13 1.5l5.5 8-3 13-7-2.5-3-9z'], ['M13 1.5l-1 10-3.5 8.5-3-9z', 'l'], ['M18.5 9.5l-3 13-3.5-11z', 'd']]],
   resin: ['#6fdcc4', [['M12 1.5l3.5 7 4 5.5-2 6-5.5 2.5-5.5-2.5-2-6 4-5.5z'], ['M12 1.5v21l-5.5-2.5-2-6 4-5.5z', 'l'], ['M12 11l3 4-3 4-3-4z', 'd']]],
-  core: ['#ffcf5c', [['M12 1.5l7.5 3.5 3 7.5-4.5 7.5-6 2.5-6-2.5L1.5 12.5l3-7.5z'], ['M12 1.5V7L7 11 1.5 12.5l3-7.5z', 'l'], ['M12 7l5 4-2 6.5H9L7 11z', 'd'], ['M12 9.5l2.7 2.2-1 3.5h-3.4l-1-3.5z']]],
+  core: ['#c3b0e2', [
+    ['M8 2h8l6 6v8l-6 6H8l-6-6V8zM9.6 6.5L6.5 9.6v4.8l3.1 3.1h4.8l3.1-3.1V9.6l-3.1-3.1z'], ['M8 2h8l-1.6 4.5H9.6L6.5 9.6v4.8L2 16V8z', 'l'], ['M22 8v8l-6 6H8l1.6-4.5h4.8l3.1-3.1V9.6z', 'd'],
+    ['M12 8.2l3.8 3.8-3.8 3.8L8.2 12z'], ['M12 8.2l3.8 3.8-3.8 3.8L8.2 12z', 'l'],
+  ]],
 };
-export const MaterialIcon = ({ id, className, style }) => {
+export const MaterialIcon = ({ id, art, eager, className, style }) => {
   const [color, shapes] = MATERIAL[id] ?? MATERIAL.core;
-  return <Icon shapes={shapes} className={className} style={{ color, ...style }} />;
+  return <Art src={art && thingArt(id)} eager={eager} shapes={shapes} className={className} style={{ color, ...style }} />;
 };
 
 const FLASK = [['M9 1.5h6V4h-1v4.5l5.5 6.5-1 5.5L15.5 22.5h-7L5.5 20.5l-1-5.5L10 8.5V4H9z'], ['M9 1.5h3v21H8.5L5.5 20.5l-1-5.5L10 8.5V4H9z', 'l'], ['M9 1.5h6V4H9z', 'd']];
 const POTION = { health: '#ee5f78', mana: '#55c4ec' };
-export const PotionIcon = ({ id, className, style }) => <Icon shapes={FLASK} className={className} style={{ color: POTION[id], ...style }} />;
+export const PotionIcon = ({ id, art, eager, className, style }) => <Art src={art && thingArt(id)} eager={eager} shapes={FLASK} className={className} style={{ color: POTION[id], ...style }} />;
 
-export const GoldIcon = ({ className, style }) => (
-  <Icon className={className} style={{ color: 'var(--color-gold)', ...style }} shapes={[['M12 1.5l7.5 3 3 7.5-3 7.5-7.5 3-7.5-3-3-7.5 3-7.5z'], ['M12 1.5v21l-7.5-3-3-7.5 3-7.5z', 'l'], ['M12 6l4.3 1.7L18 12l-1.7 4.3L12 18l-4.3-1.7L6 12l1.7-4.3z', 'd'], ['M12 8l2.5 4-2.5 4-2.5-4z']]} />
-);
+/** The painting in small: a coin with a raised rim and a square on its corner, half before another one. */
+const COIN = [
+  ['M18.6 9.2a7.2 7.2 0 1 1-6.4 12.2 11 11 0 0 0 6.4-12.2z'], ['M18.6 9.2a7.2 7.2 0 1 1-6.4 12.2 11 11 0 0 0 6.4-12.2z', 'd'],
+  ['M9.3 1a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17z'], ['M9.3 1a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM9.3 3.2a6.3 6.3 0 1 0 0 12.6 6.3 6.3 0 0 0 0-12.6z', 'l'],
+  ['M9.3 4.7l3.4 4.8-3.4 4.8-3.4-4.8z', 'd'], ['M9.3 4.7l3.4 4.8-3.4 4.8-3.4-4.8z', 'd'],
+];
+export const GoldIcon = ({ art, eager, className, style }) => <Art src={art && thingArt('gold')} eager={eager} shapes={COIN} className={className} style={{ color: 'var(--color-gold)', ...style }} />;
 
 const NAV = {
   tower: [['M12 1l3.5 5v4l3 3v4l3 3v3H2.5v-3l3-3v-4l3-3V6z'], ['M12 1v22H2.5v-3l3-3v-4l3-3V6z', 'l'], ['M10.5 18l1.5-2 1.5 2v5h-3zM11.2 8h1.6v3h-1.6z', 'd']],

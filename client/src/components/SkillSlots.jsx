@@ -43,7 +43,8 @@ export function useSkillDrag(onDrop) {
       const now = keyAt(m);
       if (now !== over) setHeld({ id, over: now });
       over = now;
-      if (ghost.current) ghost.current.style.transform = `translate(${m.clientX}px, ${m.clientY}px) translate(-50%, -50%)`;
+      // A finger would hide the picture, so it goes above the finger.
+      if (ghost.current) ghost.current.style.transform = `translate(${m.clientX}px, ${m.clientY}px) translate(-50%, ${m.pointerType === 'touch' ? '-95%' : '-50%'})`;
     };
     const stop = () => {
       listen.abort();
@@ -66,7 +67,7 @@ export function useSkillDrag(onDrop) {
   return {
     held,
     grab,
-    ghost: held && <span ref={ghost} className="pointer-events-none fixed top-0 left-0 z-50 [--tile:3.5rem]"><SkillTile id={held.id} className="w-(--tile)" /></span>,
+    ghost: held && <span ref={ghost} className={cx('skill-ghost', held.over !== null && 'is-over')}><SkillTile id={held.id} eager className="w-full" /></span>,
   };
 }
 
@@ -89,12 +90,12 @@ export default function SkillSlots({ slots, points, selected, asking, drag, onKe
   };
   return (
     <div className="pointer-events-none sticky bottom-16 z-10 bg-[linear-gradient(transparent,var(--color-dusk-950)_1.25rem)] pt-3 pb-2 md:bottom-0 md:pb-4">
-      <Slab as="section" aria-label="Keys for the fight" className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-800)] sm:gap-x-6 lg:px-5">
+      <Slab as="section" aria-label="Keys for the fight" className="pointer-events-auto flex flex-wrap items-center gap-x-2 gap-y-2 px-2.5 py-2.5 [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-800)] sm:gap-x-6 lg:px-5">
         <p role="status" className="flex shrink-0 items-center gap-3 max-lg:flex-col max-lg:gap-0">
           <strong className={cx('font-display text-4xl leading-none font-medium lg:text-5xl', points ? 'text-ember' : 'text-dusk-300')}>{points}</strong>
           <span className="text-sm leading-tight text-bone-dim lg:w-14">{points === 1 ? 'point' : 'points'}<span className="max-lg:hidden"> to spend</span></span>
         </p>
-        <div className="flex flex-1 justify-between gap-1 sm:justify-start sm:gap-3">
+        <div className="grid flex-1 grid-cols-6 gap-1 sm:flex sm:gap-3">
           {SLOT_KEYS.map((key, i) => {
             const id = slots[i];
             const name = id ? SKILLS[id].name : 'empty';
@@ -108,7 +109,7 @@ export default function SkillSlots({ slots, points, selected, asking, drag, onKe
                 onClick={() => onKey(i)}
                 onPointerDown={id && grab(id, true)}
                 onKeyDown={id && keys(id, i)}
-                className={cx('key-slot [--tile:2.6rem] sm:[--tile:3.25rem]', wanted && 'is-asked', held?.over === i && 'is-over', !wanted && id && id === selected && 'is-chosen', held?.id === id && id && 'is-lifted')}
+                className={cx('key-slot [--tile:100%] sm:[--tile:3.5rem] min-[85rem]:[--tile:4rem]', wanted && 'is-asked', held?.over === i && 'is-over', !wanted && id && id === selected && 'is-chosen', held?.id === id && id && 'is-lifted')}
               >
                 <SkillTile id={id} className={!id && 'is-empty'} />
                 <kbd>{key}</kbd>
@@ -117,7 +118,7 @@ export default function SkillSlots({ slots, points, selected, asking, drag, onKe
           })}
         </div>
         {/* On narrow screens this line pushes the keys down, which must not happen under a finger that drags one. */}
-        <p role="status" className={cx('text-sm leading-snug', wanted ? 'font-bold text-ember' : 'text-bone-dim xl:max-w-48', asking ? 'max-xl:order-first max-xl:w-full' : 'max-xl:sr-only')}>
+        <p role="status" className={cx('text-sm leading-snug xl:max-w-40 min-[90rem]:max-w-48', wanted ? 'font-bold text-ember' : 'text-bone-dim', asking ? 'max-xl:order-first max-xl:w-full' : 'max-xl:sr-only')}>
           {wanted ? `Choose a key for ${SKILLS[wanted].name}.` : 'These go into the fight with you, next to your basic attack.'}
         </p>
       </Slab>

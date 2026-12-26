@@ -58,8 +58,9 @@ Character gets `skills` (Mixed) and `slots` ([String]). A hero without them (mad
 - `POST /api/skills/learn { skillId, from }`: one level. `from` is the level the player saw; if it differs, 409. A newly learned skill goes into a free slot by itself.
 - `POST /api/skills/slots { slots }`: exactly what `cleanSlots` would keep, else 400.
 - `POST /api/skills/suggest { path }`: `spendPoints` for that path.
-- `POST /api/skills/reset {}`: back to `newSkills`, for `resetCost(level)` Gold.
+- `POST /api/skills/reset { price }`: back to `newSkills`, for `resetCost(level)` Gold. `price` is what the player saw; if it differs, 409.
 All run in a transaction on the locked hero, answer with `{ me, outcome }` like the inventory routes, and count for the next fight, not a running one.
+Every change names the hero its page shows in the header `X-Hero`. If the account plays another one by now, the answer is 409 `changed` and nothing happens.
 `me.character` gains `skills, slots, points, role`; hero summaries (party, town) gain `role`; `heroStats` everywhere gets the hero's `skills`. The fight result has `newPoints` and `opened` (skills that can be learned now and could not before) instead of `newSkills`.
 
 ## Screens

@@ -6,9 +6,11 @@ import { floorOptions } from '../components/FloorPicker.jsx';
 import { useGuide } from '../components/HowToFight.jsx';
 import LineUp from '../components/LineUp.jsx';
 import { ClassIcon } from '../components/Shell.jsx';
+import UnspentPoints from '../components/UnspentPoints.jsx';
 import { Glyph } from '../components/icons.jsx';
 import { Button, Select, Slab, toast } from '../components/ui.jsx';
 import { cx, number } from '../lib/format.js';
+import { useKeysAhead } from '../fight/keys.js';
 import { useMedia, useTitle } from '../lib/hooks.js';
 import { useMe } from '../lib/me.js';
 import { PARTY_LIMIT, send, useParty } from '../lib/party.js';
@@ -248,6 +250,7 @@ function InParty({ me, party, online }) {
         {locked && <p className="text-bone-dim">You have not opened this floor yourself yet. You still earn EXP, Gold and gear here, but clearing it will not count for you.</p>}
         {leading && <Check checked={party.open} onChange={(e) => send('party.set', { open: e.target.checked })}>Let anyone join from the open list</Check>}
         <div className="grid gap-3">
+          <UnspentPoints c={c} />
           {leading ? (
             <>
               <Button variant="primary" size="lg" disabled={!online || party.fighting || waiting.length > 0} onClick={() => guide.before(() => send('party.start'))}>Start the fight</Button>
@@ -274,6 +277,7 @@ function InParty({ me, party, online }) {
 export default function Party() {
   useTitle('Party');
   const { data: me } = useMe();
+  useKeysAhead(me.character);
   const { party, list, online, error } = useParty();
   // Every other error is already shown as a toast by the connection itself.
   const replaced = error?.code === 'replaced' ? error.message : null;

@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
-  CLASSES, INVENTORY_LIMIT, MATERIALS, POTIONS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
-  canEquip, itemStats, leadOf, rarityRank, salvageYield, sellValue,
+  CLASSES, INVENTORY_LIMIT, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
+  canEquip, itemStats, leadOf, rarityOf, rarityRank, salvageYield, sellValue,
 } from '@ascension/shared';
 import { ItemDetail, ItemTile, fullName } from '../components/ItemCard.jsx';
 import SkillsTab from '../components/SkillsTab.jsx';
-import { ItemIcon, MaterialIcon, PotionIcon } from '../components/icons.jsx';
+import { ThingIcon, Things, materialWords } from '../components/Things.jsx';
+import { ItemIcon } from '../components/icons.jsx';
 import { Bar, Button, Dialog, Money, Select, Slab, toast } from '../components/ui.jsx';
 import { cx, listOf, number, statValue } from '../lib/format.js';
 import { useMedia, useTitle } from '../lib/hooks.js';
@@ -24,6 +25,8 @@ const SORT = {
   level: ['Highest level', (a, b) => b.level - a.level || rarityRank(b.rarity) - rarityRank(a.rarity)],
   slot: ['By slot', (a, b) => SLOT_IDS.indexOf(a.slot) - SLOT_IDS.indexOf(b.slot) || b.level - a.level],
 };
+/** The most tiles shown of what is about to go: full rows at 6 and at 8 to a row. */
+const PILE = 24;
 const precious = (i) => i.enhance > 0 || rarityRank(i.rarity) >= 2;
 
 /** Total materials from breaking down several items. */
@@ -35,16 +38,28 @@ function yieldOf(items) {
 const Yield = ({ items }) => (
   <span className="inline-flex flex-wrap items-center gap-x-3">
     {Object.entries(yieldOf(items)).map(([k, n]) => (
-      <span key={k} className="inline-flex items-center gap-1 font-bold"><MaterialIcon id={k} className="size-5" />{n} {MATERIALS[k].name.toLowerCase()}</span>
+      <span key={k} className="inline-flex items-center gap-1.5 font-bold"><ThingIcon id={k} art className="size-10" />{materialWords(k, n)}</span>
     ))}
   </span>
 );
 
+/** On a button: what an item brings. */
+const Gain = ({ verb, things }) => (
+  <span className="grid justify-items-center py-1">
+    {verb} for
+    <span className="flex gap-2.5">
+      {Object.entries(things).map(([k, n]) => (
+        <span key={k} className={cx('flex items-center gap-1 font-bold', k === 'gold' && 'text-gold')}><ThingIcon id={k} art className="size-7" /><span className="sr-only">{k === 'gold' ? 'Gold' : MATERIALS[k].name} </span>{number(n)}</span>
+      ))}
+    </span>
+  </span>
+);
+
 function Slot({ slot, item, selected, onPick }) {
-  if (item) return <ItemTile item={item} selected={selected} onClick={() => onPick(item.id)} className="size-16" label={`${SLOTS[slot].name}: ${fullName(item)}, level ${item.level}`} />;
+  if (item) return <ItemTile item={item} selected={selected} onClick={() => onPick(item.id)} className="size-16 lg:size-20" label={`${SLOTS[slot].name}: ${fullName(item)}, ${rarityOf(item.rarity).name.toLowerCase()}, level ${item.level}`} />;
   return (
-    <div role="img" aria-label={`${SLOTS[slot].name}: empty`} title={SLOTS[slot].name} className="slab grid size-16 place-items-center [--cut:9px] [--face:var(--color-dusk-950)]">
-      <ItemIcon slot={slot} className="size-8 text-dusk-700" />
+    <div role="img" aria-label={`${SLOTS[slot].name}: empty`} title={SLOTS[slot].name} className="slab grid size-16 place-items-center [--cut:14%] [--lean:0.306] lg:size-20 [--face:var(--color-dusk-950)]">
+      <ItemIcon slot={slot} className="size-1/2 text-dusk-700" />
     </div>
   );
 }
@@ -92,7 +107,7 @@ function Sheet({ c, look, worn, picked, onPick }) {
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
       <div className="relative flex h-[19rem] justify-between bg-[radial-gradient(60%_55%_at_50%_52%,#54407a_0%,transparent_100%)] lg:h-[22rem]">
         {slots(LEFT)}
-        <div className="absolute inset-x-14 inset-y-0" role="img" aria-label={`${c.name} in current equipment`}>
+        <div className="absolute inset-x-14 inset-y-0 lg:inset-x-18" role="img" aria-label={`${c.name} in current equipment`}>
           <HeroView classId={c.classId} look={look} />
         </div>
         {slots(RIGHT)}
@@ -119,21 +134,19 @@ function Sheet({ c, look, worn, picked, onPick }) {
           </div>
         ))}
       </dl>
-      <Record skill={c.skill} />
-      <ul className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-dusk-700 pt-5">
-        {Object.values(POTIONS).map((p) => <Held key={p.id} icon={<PotionIcon id={p.id} className="size-6" />} n={c.potions[p.id]} of={p} />)}
-        {Object.values(MATERIALS).map((m) => <Held key={m.id} icon={<MaterialIcon id={m.id} className="size-6" />} n={c.materials[m.id]} of={m} />)}
-      </ul>
     </div>
   );
 }
-const Held = ({ icon, n, of }) => (
-  <li className="flex items-center gap-2" title={of.desc}>
-    {icon}
-    <span className="font-bold">{number(n ?? 0)}</span>
-    <span className="truncate text-bone-dim">{of.name}</span>
-  </li>
-);
+
+function Supplies({ c }) {
+  const things = Object.fromEntries([...POTION_IDS.map((id) => [id, c.potions[id] ?? 0]), ...MATERIAL_IDS.map((id) => [id, c.materials[id] ?? 0])]);
+  return (
+    <section aria-labelledby="supplies-title" className="border-t border-dusk-700 pt-5">
+      <h2 id="supplies-title" className="mb-3 text-2xl">Supplies</h2>
+      <Things things={things} className="grid grid-cols-5 gap-x-2" />
+    </section>
+  );
+}
 
 function Detail({ item, c, worn, act, onDispose }) {
   const wearing = worn[item.slot];
@@ -141,7 +154,7 @@ function Detail({ item, c, worn, act, onDispose }) {
   const busy = act.isPending;
   return (
     <ItemDetail item={item} against={wearing && wearing.id !== item.id ? wearing : null}>
-      <div className="mt-6 grid gap-2.5">
+      <div className="mt-6 grid gap-2.5 low:mt-3 low:gap-2 lg:low:[&_.slab-btn]:min-h-10">
         {item.equipped ? (
           <Button busy={busy} onClick={() => act.mutate({ itemId: item.id, on: false })}>Take off</Button>
         ) : fits ? (
@@ -152,11 +165,8 @@ function Detail({ item, c, worn, act, onDispose }) {
         <Button to="/forge" state={{ itemId: item.id }}>Enhance at the forge</Button>
         {!item.equipped && (
           <div className="grid grid-cols-2 gap-2.5">
-            <Button size="sm" onClick={() => onDispose('sell', [item])}>Sell for <Money amount={sellValue(item)} /></Button>
-            <Button size="sm" onClick={() => onDispose('salvage', [item])}>
-              Salvage for
-              {Object.entries(salvageYield(item)).map(([k, n]) => <span key={k} className="inline-flex items-center gap-0.5"><MaterialIcon id={k} className="size-4.5" /><span className="sr-only">{MATERIALS[k].name}</span>{n}</span>)}
-            </Button>
+            <Button size="sm" onClick={() => onDispose('sell', [item])}><Gain verb="Sell" things={{ gold: sellValue(item) }} /></Button>
+            <Button size="sm" onClick={() => onDispose('salvage', [item])}><Gain verb="Salvage" things={salvageYield(item)} /></Button>
           </div>
         )}
       </div>
@@ -168,16 +178,27 @@ function DisposeDialog({ ask, busy, onClose, onConfirm }) {
   const items = ask?.items ?? [];
   const sell = ask?.mode === 'sell';
   const good = items.filter(precious);
+  const fit = items.length > PILE ? PILE - 1 : items.length;
   const what = items.length === 1 ? fullName(items[0]) : `${items.length} items`;
   return (
     <Dialog
       open={!!ask}
       onClose={onClose}
       title={`${sell ? 'Sell' : 'Salvage'} ${what}?`}
+      className={items.length > 1 && 'w-[92vw]'}
       actions={<><Button onClick={onClose}>Keep</Button><Button variant="danger" busy={busy} onClick={onConfirm}>{sell ? 'Sell' : 'Salvage'}</Button></>}
     >
-      <p className="flex flex-wrap items-center gap-x-2">You get {sell ? <Money amount={items.reduce((s, i) => s + sellValue(i), 0)} /> : <Yield items={items} />}</p>
-      {good.length > 0 && items.length > 1 && <p className="mt-3 text-gold">This includes {listOf(good.slice(0, 4).map(fullName))}{good.length > 4 ? ` and ${good.length - 4} more` : ''}.</p>}
+      {items.length > 1 && (
+        <ul className="mb-5 grid grid-cols-6 gap-1.5 sm:grid-cols-8">
+          {[...items].sort(SORT.rarity[1]).slice(0, fit).map((i) => <li key={i.id}><ItemTile item={i} eager className="aspect-square w-full" /></li>)}
+          {items.length > fit && <li className="grid place-items-center text-lg font-bold text-bone-dim"><span aria-hidden="true">+{items.length - fit}</span><span className="sr-only">and {items.length - fit} more</span></li>}
+        </ul>
+      )}
+      <div className="flex items-center gap-5">
+        {items.length === 1 && <ItemTile item={items[0]} eager className="size-28" label="" />}
+        <p className="flex flex-wrap items-center gap-x-2">You get {sell ? <Money amount={items.reduce((s, i) => s + sellValue(i), 0)} /> : <Yield items={items} />}</p>
+      </div>
+      {good.length > 0 && items.length > 1 && <p className="mt-3 text-gold">This includes {listOf([...good.slice(0, 4).map(fullName), good.length > 4 && `${good.length - 4} more`].filter(Boolean))}.</p>}
       <p className="mt-3 text-bone-dim">This cannot be undone.</p>
     </Dialog>
   );
@@ -201,29 +222,29 @@ function Bag({ items, picked, onPick, onDispose }) {
     return (
       <div className="py-16 text-center">
         <p className="font-display text-3xl">Your bag is empty</p>
-        <p className="mt-2 mb-6 text-bone-dim">Bosses drop gear. The shop sells a plain piece for every slot.</p>
-        <div className="flex justify-center gap-3"><Button variant="primary" to="/tower">Go to the Tower</Button><Button to="/shop">Visit the shop</Button></div>
+        <p className="mt-2 mb-6 text-bone-dim">Bosses drop gear. The market in town sells a plain piece for every slot.</p>
+        <Button variant="primary" to="/town">Back to town</Button>
       </div>
     );
   }
   return (
     <>
       <div className="mb-5 flex flex-wrap items-end gap-3">
-        <Select label="Slot" hideLabel value={slot} onChange={(e) => setSlot(e.target.value)} className="min-w-32 flex-1 sm:flex-none">
+        <Select label="Slot" hideLabel value={slot} onChange={(e) => setSlot(e.target.value)} className="min-w-32 flex-1 @lg:flex-none">
           <option value="">Every slot</option>
           {SLOT_IDS.map((s) => <option key={s} value={s}>{SLOTS[s].name}</option>)}
         </Select>
-        <Select label="Rarity" hideLabel value={rarity} onChange={(e) => setRarity(e.target.value)} className="min-w-32 flex-1 sm:flex-none">
+        <Select label="Rarity" hideLabel value={rarity} onChange={(e) => setRarity(e.target.value)} className="min-w-32 flex-1 @lg:flex-none">
           <option value="">Every rarity</option>
           {RARITIES.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </Select>
-        <Select label="Sort" hideLabel value={sort} onChange={(e) => setSort(e.target.value)} className="min-w-36 flex-1 sm:flex-none">
+        <Select label="Sort" hideLabel value={sort} onChange={(e) => setSort(e.target.value)} className="min-w-36 flex-1 @lg:flex-none">
           {Object.entries(SORT).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
         </Select>
         <Button size="sm" className="ml-auto" onClick={() => setMarked(marked ? null : new Set())}>{marked ? 'Done' : 'Sell or salvage'}</Button>
       </div>
       {shown.length ? (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-2.5">
+        <ul className="grid grid-cols-4 gap-2.5 @sm:grid-cols-5 @lg:grid-cols-6 @2xl:grid-cols-7 @3xl:grid-cols-8 @4xl:grid-cols-10">
           {shown.map((i) => (
             <li key={i.id}>
               <ItemTile item={i} className="aspect-square w-full" selected={!marked && i.id === picked} marked={marked?.has(i.id)} onClick={() => (marked ? toggle(i.id) : onPick(i.id))} />
@@ -234,8 +255,8 @@ function Bag({ items, picked, onPick, onDispose }) {
         <p className="py-12 text-center text-bone-dim">Nothing in your bag matches. <button type="button" className="font-bold text-ember underline underline-offset-4" onClick={() => { setSlot(''); setRarity(''); }}>Show everything</button></p>
       )}
       {marked && (
-        <Slab className="sticky bottom-20 z-10 mt-6 flex flex-wrap items-center gap-3 p-4 [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-800)] md:bottom-4">
-          <p className="mr-auto" role="status">{chosen.length ? `${chosen.length} chosen` : 'Choose items, or add'}</p>
+        <Slab className="sticky bottom-20 z-10 mt-6 flex flex-wrap items-center gap-2.5 p-4 *:grow @xl:*:grow-0 [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-800)] md:bottom-4">
+          <p className="mr-auto w-full @xl:w-auto" role="status">{chosen.length ? `${chosen.length} chosen` : 'Choose items, or add'}</p>
           <Button size="sm" onClick={() => addPlain('common')}>All common</Button>
           <Button size="sm" onClick={() => addPlain('uncommon')}>All uncommon</Button>
           <Button size="sm" disabled={!chosen.length} onClick={() => onDispose('sell', chosen)}>Sell {chosen.length > 0 && <Money amount={chosen.reduce((s, i) => s + sellValue(i), 0)} />}</Button>
@@ -281,7 +302,8 @@ export default function Hero() {
   const worn = useMemo(() => Object.fromEntries(c.items.filter((i) => i.equipped).map((i) => [i.slot, i])), [c.items]);
   const bag = useMemo(() => c.items.filter((i) => !i.equipped), [c.items]);
   const look = useMemo(() => lookOf(Object.values(worn)), [worn]);
-  const item = c.items.find((i) => i.id === picked);
+  // Where the picked item has a place of its own, the weapon fills it until something is picked.
+  const item = c.items.find((i) => i.id === picked) ?? (roomy ? worn.weapon : undefined);
 
   const equip = useChange('/inventory/equip', { onDone: () => toast('Equipped', 'good') });
   const unequip = useChange('/inventory/unequip');
@@ -297,15 +319,23 @@ export default function Hero() {
   const detail = item && <Detail item={item} c={c} worn={worn} act={act} onDispose={onDispose} />;
 
   const equipment = () => (
-    <div className="grid gap-x-10 gap-y-10 max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[24rem_1fr] xl:grid-cols-[25rem_1fr_21rem]">
-      <Sheet c={c} look={look} worn={worn} picked={picked} onPick={setPicked} />
-      <section aria-labelledby="bag-title" className="min-w-0">
+    // On a phone the bag comes right after the hero. Beside it, everything about the hero stands in one column.
+    <div className="grid gap-x-10 gap-y-9 max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[24rem_1fr] lg:grid-rows-[auto_1fr] lg:gap-y-5 xl:grid-cols-[25rem_1fr_21rem] xl:gap-x-8">
+      <Sheet c={c} look={look} worn={worn} picked={item?.id} onPick={setPicked} />
+      <section aria-labelledby="bag-title" className="@container min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <h2 id="bag-title" className="mb-5 text-3xl">Bag <span className="ml-1 font-body text-sm text-bone-dim">{bag.length} of {INVENTORY_LIMIT}</span></h2>
-        <Bag items={bag} picked={picked} onPick={setPicked} onDispose={onDispose} />
+        <Bag items={bag} picked={item?.id} onPick={setPicked} onDispose={onDispose} />
       </section>
-      {roomy ? (
-        <aside aria-label="Selected item" className="min-w-0">
-          <Slab className="sticky top-24 p-6">{detail ?? <p className="py-10 text-center text-bone-dim">Select an item to compare it with what you wear.</p>}</Slab>
+      <div className="grid content-start gap-5 lg:col-start-1 lg:row-start-2">
+        <Supplies c={c} />
+        <Record skill={c.skill} />
+      </div>
+      {roomy ? c.items.length > 0 && (
+        <aside aria-label="Selected item" className="col-start-3 row-span-2 row-start-1 min-w-0">
+          {/* As tall as it can be where it stands before the page is scrolled. */}
+          <Slab className="sticky top-24 flex max-h-[calc(100dvh-10.75rem)] flex-col">
+            <div className="scroll-thin min-h-0 overflow-y-auto p-6">{detail ?? <p className="py-10 text-center text-bone-dim">Select an item to compare it with what you wear.</p>}</div>
+          </Slab>
         </aside>
       ) : (
         <Dialog open={!!item && !ask} onClose={() => setPicked(null)} className="w-[92vw] max-w-md">

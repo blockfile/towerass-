@@ -4,7 +4,7 @@
   "private": true,
   "description": "The Ascension: a tower-climbing RPG (React, Three.js, Express, MongoDB)",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": { "node": "^22.22.0 || ^24.0.0 || >=26.0.0" },
   "workspaces": ["shared", "server", "client"],
   "scripts": {
     "dev": "concurrently -k -n server,client -c yellow,cyan \"npm run dev -w server\" \"npm run dev -w client\"",

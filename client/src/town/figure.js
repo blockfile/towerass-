@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildHero, clipOf, poseHumanoid } from '../three/humanoid.js';
+import { buildHero, clipOf, layFeathers, poseHumanoid } from '../three/humanoid.js';
 import { clamp, damp, lerp, smoothstep, solidMaterial } from '../three/kit.js';
 import { DISSOLVE } from '../three/townYard.js';
 
@@ -45,6 +45,9 @@ function bakeBody(classId, look, armed) {
   if (armed) stow(model, classId);
   else disarm(model);
   const root = model.object;
+  // What only a great skill lights up is dark here, and a feather has no bones of its own.
+  model.surge?.(0);
+  layFeathers(model.feathers);
   const moving = [...Object.values(model.joints), ...model.capeSegs];
   if (armed && model.orb) {
     // A staff's stone turns by itself, so it needs a bone of its own.
@@ -63,7 +66,7 @@ function bakeBody(classId, look, armed) {
   const meshes = [];
   root.traverse((o) => {
     if (keep.has(o)) bones.push(o);
-    if (o.isMesh) meshes.push(o);
+    if (o.isMesh && o.visible) meshes.push(o);
   });
 
   const pieces = meshes.map((mesh) => {
@@ -88,7 +91,7 @@ function bakeBody(classId, look, armed) {
   const inverses = bones.map((b) => b.matrixWorld.clone().invert());
   const indexOf = (o) => bones.indexOf(o);
   const plan = {
-    geometry, inverses, root, height: model.height,
+    geometry, inverses, root, height: model.height, drape: model.drape,
     joints: Object.fromEntries(Object.entries(model.joints).map(([name, o]) => [name, indexOf(o)])),
     capeSegs: model.capeSegs.map(indexOf),
     orb: model.orbBone ? indexOf(model.orbBone) : -1,
@@ -218,7 +221,7 @@ export class Figure {
     this.robed = classId === 'mage' || classId === 'cleric';
     this.body = wardrobe.take(classId, look, armed);
     this.height = this.body.height;
-    const { root, inverses, geometry, joints, capeSegs, orb } = this.body;
+    const { root, inverses, geometry, joints, capeSegs, orb, drape } = this.body;
     // The skeleton stays outside the scene: it only moves when the pose changes, however far the hero walks.
     this.bones = root.clone(true);
     const nodes = [];
@@ -227,6 +230,7 @@ export class Figure {
       joints: Object.fromEntries(Object.entries(joints).map(([name, i]) => [name, nodes[i]])),
       capeSegs: capeSegs.map((i) => nodes[i]),
       orb: nodes[orb],
+      drape,
       stance: AT_EASE[classId],
     };
     this.skeleton = new THREE.Skeleton(nodes, inverses);

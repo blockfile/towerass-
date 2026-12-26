@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 
+/* Screens too low for a picture above the text: earlier where the text is long (.is-long). */
+@custom-variant low {
+  @media (max-height: 52rem) { @slot; }
+  @media (max-height: 62rem) { .is-long & { @slot; } }
+}
+
 @theme static {
   --color-dusk-950: #1b1430;
   --color-dusk-900: #241b3d;
@@ -12,6 +18,7 @@
   --color-ember: #ff9447;
   --color-ember-deep: #d9622b;
   --color-verdigris: #5cc8b0;
+  --color-mana: #4a96ff;
   --color-blood: #e5566d;
   --color-gold: #f0c05a;
   --color-rarity-common: #b9b0c6;
@@ -84,9 +91,12 @@
   /*
    * Cut stone. The element paints the edge colour, ::before paints the face just inside it with the same cut, so the
    * border follows the diagonal corners. clip-path hides outlines, so focus thickens and brightens the edge instead.
+   * A picture with .slab-fill covers the face. --lean keeps the edge as thick on the corners as on the sides; for a
+   * cut in percent it is 0.586 - 2 x the cut, because the face measures its percents on itself.
    */
   .slab {
     --cut: 14px;
+    --lean: 0.586;
     --line: 1.5px;
     --edge: var(--color-dusk-700);
     --face: var(--color-dusk-900);
@@ -104,13 +114,12 @@
       0 var(--cut)
     );
   }
-  .slab::before {
-    --in: calc(var(--cut) - var(--line) * 0.586);
-    content: '';
+  .slab::before,
+  .slab-fill,
+  .item-tile:focus-visible::after {
+    --in: calc(var(--cut) - var(--line) * var(--lean));
     position: absolute;
-    z-index: -1;
     inset: var(--line);
-    background: var(--face);
     clip-path: polygon(
       var(--in) 0,
       calc(100% - var(--in)) 0,
@@ -121,6 +130,15 @@
       0 calc(100% - var(--in)),
       0 var(--in)
     );
+  }
+  .slab::before {
+    content: '';
+    z-index: -1;
+    background: var(--face);
+  }
+  .slab-fill {
+    width: calc(100% - 2 * var(--line));
+    height: calc(100% - 2 * var(--line));
   }
   .slab-glass {
     --face: color-mix(in oklab, var(--color-dusk-950) 84%, transparent);
@@ -154,7 +172,7 @@
   .slab-btn::before {
     transition: background-color 0.15s;
   }
-  .slab-btn:hover:not(:disabled) {
+  .slab-btn:where(:hover:not(:disabled)) {
     --face: var(--color-dusk-700);
     --edge: var(--color-dusk-500);
   }
@@ -200,6 +218,88 @@
     --face: var(--color-dusk-900);
     --edge: var(--color-dusk-700);
     color: var(--color-dusk-300);
+  }
+
+  /*
+   * A piece of equipment on a ground of its rarity, which grows richer with the rarity. From epic up light stands
+   * behind it. Signs sit in the corners on dark plates, to be read over any picture.
+   */
+  .item-tile {
+    --cut: 14%;
+    --lean: 0.306;
+    --edge: var(--rarity);
+    --rich: 18%;
+    --deep: var(--color-dusk-900);
+    --rim: color-mix(in oklab, var(--rarity) calc(var(--rich) * 0.36), var(--deep));
+    --ground: radial-gradient(circle at 50% 44%, color-mix(in oklab, var(--rarity) var(--rich), var(--deep)), var(--rim) 74%);
+    --face: var(--ground);
+    container-type: inline-size;
+    display: grid;
+    flex: none;
+    place-items: center;
+    outline: none;
+  }
+  .item-tile.is-uncommon { --rich: 40%; --deep: #14302c; }
+  .item-tile.is-rare { --rich: 46%; }
+  .item-tile.is-epic {
+    --rich: 54%;
+    --face: radial-gradient(circle at 50% 44%, rgb(240 214 255 / 0.5), transparent 52%), var(--ground);
+  }
+  .item-tile.is-legendary {
+    --rich: 60%;
+    --deep: #3d1a26;
+    --face:
+      radial-gradient(circle at 50% 44%, rgb(255 226 150 / 0.7), transparent 50%),
+      radial-gradient(circle at 50% 44%, transparent 34%, var(--rim) 76%),
+      repeating-conic-gradient(from 9deg at 50% 44%, transparent, rgb(255 200 90 / 0.3) 1.2deg 11deg, transparent 12.2deg 36deg),
+      var(--ground);
+  }
+  /* Holds the place of a picture that takes its time. One from memory is there before this shows. */
+  .art-hold {
+    position: absolute;
+    inset: 26%;
+    width: 48%;
+    height: 48%;
+    animation: art-hold 0.2s 0.15s both;
+  }
+  /* The same ground for one large picture in a wide frame. */
+  .item-tile.is-wide { --cut: 16px; --lean: 0.586; }
+  button.item-tile:hover { filter: brightness(1.14); }
+  button.item-tile:active > * { transform: translateY(1px); }
+  .item-tile.is-selected { --edge: var(--color-bone); --line: 3px; }
+  /* Ticked to go: the picture fades and the edge keeps telling the rarity. */
+  .item-tile.is-marked > .item-art { opacity: 0.45; }
+  /* Focus is a white edge with a dark gap inside it, so it is not taken for the selected piece. */
+  .item-tile:focus-visible { --edge: #fff; --line: 5px; }
+  .item-tile:focus-visible::after { --line: 3px; content: ''; z-index: -2; background: var(--color-dusk-950); }
+  .item-sign {
+    --corner: calc(14cqi - var(--line) * 0.586);
+    --tl: 0px;
+    --tr: 0px;
+    --br: 0px;
+    --bl: 0px;
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: clamp(15px, 25cqi, 26px);
+    aspect-ratio: 1;
+    background: var(--color-dusk-950);
+    clip-path: polygon(var(--tl) 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% calc(100% - var(--br)), calc(100% - var(--br)) 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl));
+  }
+  .item-sign.is-worn { --tl: var(--corner); --br: 5px; top: var(--line); left: var(--line); }
+  .item-sign.is-worn::before { content: ''; width: 46%; aspect-ratio: 1; background: var(--color-ember); transform: translate(8%, 8%) rotate(45deg); }
+  .item-sign.is-tick { --tr: var(--corner); --bl: 5px; top: var(--line); right: var(--line); color: var(--color-dusk-950); background: var(--color-ember); }
+  .item-sign.is-tick > svg { width: 62%; transform: translate(-6%, 8%); }
+  .item-sign.is-plus {
+    --br: var(--corner);
+    --tl: 5px;
+    right: var(--line);
+    bottom: var(--line);
+    width: auto;
+    aspect-ratio: auto;
+    padding: 0 calc(var(--corner) * 0.5 + 1px) 0 4px;
+    font: 700 clamp(0.8125rem, 20cqi, 1.375rem) / 1.2 var(--font-body);
+    color: var(--color-bone);
   }
 
   /* HP, mana and EXP: a slanted end on the fill, like a chipped edge. */
@@ -256,6 +356,10 @@
     transform: translateY(10px);
   }
 }
+@keyframes art-hold {
+  from { opacity: 0; }
+  to { opacity: 0.4; }
+}
 @keyframes forge-strike {
   0% { transform: scale(1); }
   18% { transform: scale(0.86); }
@@ -267,7 +371,7 @@
   to { transform: scale(1.9); opacity: 0; }
 }
 @keyframes forge-shard {
-  from { transform: rotate(var(--a)) translateY(-18px) scale(1); opacity: 1; }
+  from { transform: rotate(var(--a)) translateY(calc(var(--d) * 0.45)) scale(1); opacity: 1; }
   to { transform: rotate(var(--a)) translateY(var(--d)) scale(0.2); opacity: 0; }
 }
 @keyframes forge-fail {
@@ -279,6 +383,24 @@
 }
 @keyframes busy-pulse {
   50% { opacity: 0.35; }
+}
+
+/* Here the browser replaces every background, and edges are made of nothing else. So the stone gets real borders. */
+@media (forced-colors: active) {
+  .slab {
+    clip-path: none;
+    border: 1px solid ButtonText;
+  }
+  .slab-btn:is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], [aria-current='true']),
+  .item-tile:is(.is-selected, .is-marked) {
+    border: 4px solid Highlight;
+  }
+  .slab-btn:focus-visible,
+  .slab-field:focus-within,
+  .item-tile:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -371,10 +371,9 @@ function surgeOf(classId, j, { weapons, halo, orb, tint }) {
       orb.scale.setScalar(1 + k * 0.6);
     };
   }
-  const blade = classId === 'warrior' ? [0.085, 1.0, 0.15] : [0.055, 0.5, 0.1];
   const m = lamp(tint ?? (classId === 'warrior' ? '#cfe2ff' : '#7dffd0'), 1.6);
   const bits = [
-    ...weapons.map((w) => lightbit(w, plate([[-blade[0], 0], [blade[0], 0], [blade[0] * 0.9, blade[1] * 0.8], [0, blade[1] * 1.06], [-blade[0] * 0.9, blade[1] * 0.8]], 0.02), m, [0, blade[2], 0])),
+    ...weapons.map((w) => lightbit(w, plate(w.userData.edge, 0.02), m)),
     ...(classId === 'assassin' ? [-1, 1].map((s) => lightbit(j.head, box(0.045, 0.022, 0.012), m, [s * 0.065, 0.19, 0.152])) : []),
   ];
   return (k) => {
@@ -749,6 +748,9 @@ export const windupOf = (c) => {
   return before.length ? Math.max(...before) : c.at * 0.5;
 };
 
+/** Bend plumes back, each segment from the one before. `stir(segment, plume)` moves them. */
+export const layFeathers = (feathers, stir = () => 0) => feathers?.forEach((f, n) => f.forEach((s, i) => (s.rotation.x = [-0.55, -0.5, -0.55][i] - n * 0.2 + stir(i, n))));
+
 /** Pose every joint for time t: stance + breathing + the running clip. */
 export function poseHumanoid(rig, { time, clip, clipTime, tired = 0, moving = 0, song = 0 }) {
   const { joints: j, stance } = rig;
@@ -784,7 +786,7 @@ export function poseHumanoid(rig, { time, clip, clipTime, tired = 0, moving = 0,
   }
   rig.surge?.(c?.big ? (clipTime < c.at ? ease(clipTime / c.at) : Math.exp((c.at - clipTime) * 4)) : 0);
   rig.play?.({ time, song: Math.max(song, c?.song ?? 0), struck: c?.strum ? clipTime - c.at : null, loud: c?.strum, free: (name) => !!c?.keys[name], at: (name, rest) => (c?.keys[name] ? sample(c.keys[name], clipTime, c.dur, rest, c.hold) : rest) });
-  rig.feathers?.forEach((f, n) => f.forEach((s, i) => (s.rotation.x = [-0.55, -0.5, -0.55][i] - n * 0.2 - moving * 0.12 + Math.sin(time * 2.3 - i * 0.9 - n) * 0.06)));
+  layFeathers(rig.feathers, (i, n) => Math.sin(time * 2.3 - i * 0.9 - n) * 0.06 - moving * 0.12);
   rig.capeSegs?.forEach((s, i) => {
     s.rotation.x = (0.1 + i * 0.05 + Math.sin(time * 2.1 - i * 0.8) * 0.06 + moving * 0.5 + (c && !c.hold ? Math.sin((clipTime / c.dur) * Math.PI) * 0.35 : 0)) * (rig.drape ?? 1);
     s.rotation.z = Math.sin(time * 1.3 - i * 0.6) * 0.04;

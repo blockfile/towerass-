@@ -13,7 +13,7 @@ import { createTown } from './town.js';
  */
 export function createLive({ Fight, roll, rooms: roomSettings, town: townSettings, partyGrace, gateway: gatewaySettings, saving } = {}) {
   const gateway = createGateway({
-    allowedOrigins: config.devOrigins,
+    allowedOrigins: config.origins,
     trustProxy: !!config.trustProxy,
     ...gatewaySettings,
     onOpen: (id) => parties.connected(id),

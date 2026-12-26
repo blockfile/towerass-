@@ -15,6 +15,7 @@ document.querySelector('input').value = words.join(' ');
 const WANTED = [
   ...Object.values(ITEM_TEMPLATES).map((t) => ['items', t.boss ? 'relics' : t.region, t.id]),
   ...['gold', ...MATERIAL_IDS, ...POTION_IDS].map((id) => ['things', 'things', id]),
+  ...['parry', 'dodge'].map((id) => ['skills', 'moves', id]),
   ...Object.values(CLASSES).flatMap((c) => [c.basic, ...c.paths.flatMap((p) => p.skills)].map((id) => ['skills', c.id, id])),
 ];
 const LIMIT = { items: 16, things: 16, skills: 20 };
@@ -52,8 +53,9 @@ async function painters() {
   return all;
 }
 
-/** Path of a skill, or the class for its basic attack. */
-const pathOf = (id) => Object.values(CLASSES).flatMap((c) => [{ id: c.id, skills: [c.basic] }, ...c.paths]).find((p) => p.skills.includes(id)).id;
+/** Path of a skill, or the class for its basic attack. What every hero can do has a ground of its own. */
+const pathOf = (id) => Object.values(CLASSES).flatMap((c) => [{ id: c.id, skills: [c.basic] }, ...c.paths]).find((p) => p.skills.includes(id))?.id ?? id;
+const isPassive = (id) => SKILLS[id]?.kind === 'passive';
 
 function octagon(g, x, y, size, cut) {
   g.beginPath();
@@ -64,7 +66,7 @@ function octagon(g, x, y, size, cut) {
 function tile(g, x, y, size, { folder, id, card }, rarity = 'common') {
   const skill = folder === 'skills';
   g.save();
-  octagon(g, x, y, size, size * (skill && SKILLS[id].kind === 'passive' ? 0.29 : 0.15));
+  octagon(g, x, y, size, size * (skill && isPassive(id) ? 0.29 : 0.15));
   g.clip();
   const rank = RARITY_IDS.indexOf(rarity);
   if (!skill) {
@@ -78,7 +80,7 @@ function tile(g, x, y, size, { folder, id, card }, rarity = 'common') {
   const k = skill ? 1 : 0.92;
   g.drawImage(card, x + (size * (1 - k)) / 2, y + (size * (1 - k)) / 2, size * k, size * k);
   g.restore();
-  octagon(g, x + 0.75, y + 0.75, size - 1.5, (size - 1.5) * (skill && SKILLS[id].kind === 'passive' ? 0.29 : 0.15));
+  octagon(g, x + 0.75, y + 0.75, size - 1.5, (size - 1.5) * (skill && isPassive(id) ? 0.29 : 0.15));
   g.strokeStyle = skill ? `color-mix(in oklab, ${SKILL_COLOR[id]} 55%, #413463)` : RARITY_COLOR[rarity];
   g.lineWidth = 1.5;
   g.stroke();
@@ -104,7 +106,7 @@ for (const [folder, , id] of list) {
   if (!make) continue;
   try {
     const start = performance.now();
-    const image = picture(id, make, folder === 'skills' ? { color: SKILL_COLOR[id], path: pathOf(id), quiet: SKILLS[id].kind === 'passive' } : { whole: true });
+    const image = picture(id, make, folder === 'skills' ? { color: SKILL_COLOR[id], path: pathOf(id), quiet: isPassive(id) } : { whole: true });
     const ms = Math.round(performance.now() - start);
     const card = new OffscreenCanvas(image.width, image.height);
     card.getContext('2d').putImageData(image, 0, 0);

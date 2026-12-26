@@ -26,9 +26,9 @@ export function Slab({ as: Tag = 'div', glass = false, className, children, ...r
   return <Tag className={cx('slab', glass && 'slab-glass', className)} {...rest}>{children}</Tag>;
 }
 
-const TONE = { hp: ['#c93f57', '#f0788b'], mana: ['#2f9c89', '#6fdcc4'], exp: ['#c98a2c', '#f0c05a'] };
+const TONE = { hp: ['#c93f57', '#f0788b'], mana: ['#1f63d8', '#62acff'], rise: ['#2f9c89', '#6fdcc4'], exp: ['#c98a2c', '#f0c05a'] };
 
-/** tone: hp | mana | exp. `label` names it for screen readers; `showValue` prints the numbers on the bar. */
+/** tone: hp | mana | exp | rise (getting back up). `label` names it for screen readers; `showValue` prints the numbers on the bar. */
 export function Bar({ value, max, shield = 0, tone = 'hp', label, showValue = false, className = 'h-3' }) {
   const share = Math.max(0, Math.min(1, value / (max || 1)));
   const guarded = Math.max(0, Math.min(1, shield / (max || 1)));
@@ -50,7 +50,7 @@ export function Money({ amount, short = false, className }) {
   return (
     <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap', short ? 'text-blood' : 'text-gold', className)}>
       <GoldIcon className="size-[1.1em] shrink-0" />
-      <span className="font-bold">{number(amount)}</span>
+      <span className="self-baseline font-bold">{number(amount)}</span>
       <span className="sr-only">Gold{short ? ', not enough' : ''}</span>
     </span>
   );

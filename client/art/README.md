@@ -3,7 +3,7 @@
 `npm run art -w client -- fr. fireball skills/mage [--sheet a.png] [--tiles b.png] [--dry]` paints everything whose id or file begins with a word, saves it to `src/art` and lists what is missing. Live view: `/art/studio.html?filter=fr.` on the dev server. Contract: `docs/superpowers/specs/2026-12-26-art-design.md`.
 
 ## Adding one
-1. `items/<region>.js`, `items/relics.js`, `things/things.js` or `skills/<class>.js`: `export default { 'fr.ring': (s) => object }`. The id must exist in the game.
+1. `items/<region>.js`, `items/relics.js`, `things/things.js`, `skills/<class>.js`, or `skills/moves.js` for parrying and dodging: `export default { 'fr.ring': (s) => object }`. The id must exist in the game.
 2. `solid([part(shape, colour, { p, r, s, tip, vary, ao })], steel())` is one object of one material; join with `group`, place with `put(o, { p, r, s })`, lay long things on the `diagonal`. Rotation is in degrees in `put`, in radians in `part`.
 3. **Equipment** is returned; it measures and frames itself (`s.look({ fill })`). **Skills** compose a square: x and y from -1 to 1, +z to the viewer, first `s.ground({ at, streak, angle, rays })`, then `s.add(...)`.
 4. Random numbers only from `s.rand`. Take region colours from `METAL`, `DARK`, `GEM` in `three/gear.js`.
