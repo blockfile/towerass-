@@ -146,6 +146,7 @@ export function candle({ palette, adorn } = {}) {
 
   return {
     object, materials: [solid], height: 1.55, radius: 0.46,
+    throws: { tint: '#58b4ff', spark: '#c4f0ff', size: 1.05, trail: 1.1, mouth: [1.2, 0.45], lands: 'spores' },
     animate(pose) {
       const { time, attack, heavy, leap, cast, guard, hit, death, past = 0, walk = 0, stride = 0 } = pose;
       const [wind, strike] = swing(attack);
@@ -253,6 +254,7 @@ export function toad({ palette, adorn } = {}) {
 
   return {
     object, materials: [solid], height: 0.95, radius: 0.62,
+    throws: { tint: '#b8d94e', spark: '#e4f59a', size: 1.5, trail: 0.6, mouth: [0.5, 0.65], lands: 'splash' },
     animate(pose) {
       const { time, attack, leap, cast, guard, hit, death, past = 0, walk = 0, stride = 0 } = pose;
       const [wind, strike] = swing(attack);
@@ -353,6 +355,7 @@ export function snail({ palette, adorn } = {}) {
 
   return {
     object, materials: [solid], height: 1.35, radius: 0.62,
+    throws: { tint: '#cfe08a', spark: '#ffcf7a', size: 1.4, trail: 0.6, mouth: [0.7, 0.75], lands: 'splash' },
     animate(pose) {
       const { time, attack, heavy, cast, guard, hit, death, past = 0, walk = 0, stride = 0 } = pose;
       const [wind, strike] = swing(attack);
@@ -446,6 +449,7 @@ export function mimic({ palette, adorn } = {}) {
 
   return {
     object, materials: [solid], height: 0.95, radius: 0.62,
+    throws: { tint: '#ffc85a', spark: '#fff0c0', size: 0.85, trail: 0.3, mouth: [0.85, 0.35] },
     animate(pose) {
       const { time, attack, heavy, leap, cast, guard, hit, death, past = 0, walk = 0, stride = 0 } = pose;
       const [wind, strike] = swing(attack);
@@ -678,6 +682,7 @@ export function crow({ palette, adorn } = {}) {
 
   return {
     object, materials: [solid], height: 1.25, radius: 0.55,
+    throws: { tint: '#7f8fd0', spark: '#c8d2ff', size: 0.9, trail: 0.4, mouth: [0.95, 0.65] },
     animate(pose) {
       const { time, attack, leap, cast, guard, hit, death, past = 0, walk = 0, stride = 0 } = pose;
       const [wind, strike] = swing(attack);

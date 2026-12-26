@@ -20,6 +20,7 @@ const IDENTITY = new THREE.Matrix4();
  *   soft(joint, parts, weigh, material)   parts that bend: weigh(x, y, z) -> [[joint, share], ...], at most four
  *   span(A, a, B, b, r0, r1, color, o)    a limb between a point on joint A and a point on joint B, wherever they go
  *   finish(reach, size)                   builds the meshes; reach is a radius nothing ever leaves, size scales the whole
+ *   joints, layers                        everything made so far: the joints, and the parts of each material
  */
 export function puppet(solid) {
   const object = new THREE.Group();
@@ -78,7 +79,7 @@ export function puppet(solid) {
       object.add(mesh);
     }
   }
-  return { object, joint, put, soft, span, finish };
+  return { object, joint, put, soft, span, finish, joints, layers };
 }
 
 /** Weights along one axis (0 x, 1 y, 2 z): each joint has full say at its own stop and shares the way to the next. */

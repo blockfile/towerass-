@@ -1,6 +1,7 @@
 /** A picture of a boss from head to foot, cut to its outline so that it stands on whatever line it is put on. */
 import * as THREE from 'three';
 import { Actor } from '../../three/actor.js';
+import { loadFoe } from '../../three/foes/index.js';
 import { getStudio } from '../../three/portrait.js';
 
 const SIZE = 320;
@@ -29,6 +30,7 @@ function outline() {
 
 /** Draws a boss and resolves to the address of its picture. Uses the renderer that already makes the head shots. */
 export async function drawFigure(kind) {
+  await loadFoe(kind);
   const actor = new Actor(kind).place(0, 0, -0.42);
   actor.shadow.removeFromParent();
   actor.update(0, 0.6);

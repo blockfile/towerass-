@@ -306,7 +306,7 @@ export const enemies = {
       const from = b.shape ?? foe;
       // Whoever dodged the slam has also cleared the ring it sends out.
       const r0 = (b.shape?.r ?? 1) * 0.6;
-      const reach = ARENA_RADIUS + Math.hypot(from.x, from.z);
+      const reach = step.wave.reach ?? ARENA_RADIUS + Math.hypot(from.x, from.z);
       const ring = { id: this.nextId++, foe, x: from.x, z: from.z, r0, speed: step.wave.speed, width: step.wave.width, born: b.hit, until: b.hit + (reach - r0) / step.wave.speed, dmg: step.wave.dmg, inflict: step.inflict, done: new Set(b.answered) };
       this.rings.push(ring);
       this.events.push(this.ringView(ring));

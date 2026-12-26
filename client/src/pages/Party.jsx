@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { CLASSES, DIFFICULTIES, FLOORS, TOP_FLOOR, difficultyOf, floorOf, highestCleared, isUnlocked, recommendedParty, recommendedPower } from '@ascension/shared';
-import BossCard, { PartySize } from '../components/BossCard.jsx';
+import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import { floorOptions } from '../components/FloorPicker.jsx';
 import { useGuide } from '../components/HowToFight.jsx';
 import LineUp from '../components/LineUp.jsx';
@@ -242,6 +242,7 @@ function InParty({ me, party, online }) {
         <h2 id="plan-title" className="text-3xl">Where to</h2>
         <Destination progress={c.progress} floorId={party.floorId} difficultyId={party.difficultyId} disabled={!leading} onChange={(to) => send('party.set', to)} />
         <BossCard floorId={party.floorId} />
+        <Company floorId={party.floorId} />
         <PartySize floorId={party.floorId} />
         <p>
           {number(wanted)} power recommended for each hero.{' '}

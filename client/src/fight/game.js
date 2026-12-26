@@ -10,7 +10,7 @@ import {
 } from '@ascension/shared';
 import { Actor } from '../three/actor.js';
 import { damp, ease, glowMaterial } from '../three/kit.js';
-import { missileOf } from '../three/monsters.js';
+import { floorReady, loadFloor } from '../three/foes/index.js';
 import { fxOf, strikeWith } from '../three/spells.js';
 import { Vfx } from '../three/vfx.js';
 import { net } from '../net/socket.js';
@@ -100,6 +100,14 @@ export class Game {
 
   // ================================================================ before the fight
 
+  /** Runs `go` once the enemies of the floor can be drawn. */
+  fetchFoes(floorId, go) {
+    loadFloor(floorId).then(() => !this.closed && go(), (err) => {
+      console.error(err);
+      if (!this.closed) useFight.setState({ problem: 'The enemies of this floor did not load. Check your connection, then reload the page.' });
+    });
+  }
+
   /**
    * Draw everything this floor can show once, behind the loading screen. Only then is the server told that this
    * player is ready: nothing may stutter for the first time in the middle of a blow. `pictures` settles as true
@@ -107,7 +115,9 @@ export class Game {
    */
   rehearse(floorId, pictures) {
     pictures.then((there) => (this.painted = there));
-    const floor = floorOf(floorId);
+    this.fetchFoes(floorId, () => this.drawAll(floorOf(floorId)));
+  }
+  drawAll(floor) {
     const kinds = ['warrior', 'bard', floor.boss, ...floor.minions];
     this.troupe = kinds.map((kind, i) => {
       const actor = new Actor(kind, {});
@@ -203,6 +213,8 @@ export class Game {
   // ================================================================ state from the server
 
   load({ now, fight }) {
+    // Without a rehearsal nobody has fetched them yet. The state is old by then: ask for it again.
+    if (!floorReady(fight.floorId)) return void this.fetchFoes(fight.floorId, () => this.join());
     net.syncClock(now);
     this.clear();
     this.floorId = fight.floorId;
@@ -294,7 +306,7 @@ export class Game {
     const spare = v.boss ? (this.troupe ?? []).findIndex((a) => a.kind === v.enemyId) : -1;
     const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(hero ? v.classId : v.enemyId, { look: v.look, phase: v.id * 1.7 });
     actor.object.visible = true;
-    const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: hero ? null : missileOf(v.enemyId), down: false, name: hero ? v.name : ENEMIES[v.enemyId].name, override: null };
+    const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: actor.throws, down: false, name: hero ? v.name : ENEMIES[v.enemyId].name, override: null };
     // Heroes' statuses come with their times; of an enemy only what it has is known.
     for (const s of v.st ?? []) u.st.set(s.s, { until: s.until, v: s.v ?? 0, by: s.by });
     u.has = hero ? (id) => { const s = u.st.get(id); return !!s && (s.until === null || s.until > net.now()); } : (id) => has(u.bits, id);

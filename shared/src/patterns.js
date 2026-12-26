@@ -10,7 +10,7 @@
  *   parry   true: gold flash, can be parried. Otherwise it must be dodged or left.
  *   move    dash (along the line) | leap (to the shape) | blink (appear behind the hero when the warning starts)
  *   shots   { n, spread, speed, r, waves, every, spin } fired at the moment of impact; shots can be parried or dodged
- *   wave    { speed, width } a ring that expands from the attacker at the moment of impact
+ *   wave    { speed, width, reach } a ring that expands from the attacker at the moment of impact, up to `reach` or the walls
  *   summon  number of minions
  *   inflict a status for whoever it hits: { id, time, value } or, for damage over time, { id, time, power } with
  *           power x the attacker's attack per second
@@ -61,7 +61,7 @@ export const PATTERNS = {
   storm: { name: 'Eye of the storm', hint: 'two small safe places', min: 0, max: 16, steps: [{ shape: { k: 'safe', count: 2, r: 2.4 }, from: 'centre', hold: [1.5, 1.8], dmg: 1.4, clip: 'castBig' }] },
   summon: { name: 'Call for help', hint: 'help called from the walls', min: 0, max: 16, once: true, steps: [{ hold: [0.3, 0.3], clip: 'cast', summon: 2 }] },
 
-  // Minions
+  // Lesser enemies. How strong each one is on a hero who never answers stands in client/src/three/foes/README.md.
   bite: { name: 'Bite', hint: '', min: 0, max: 2.2, steps: [{ shape: cone(2.1, 1.5), track: true, hold: [0.2, 0.55], parry: true, dmg: 0.45, clip: 'attack' }] },
   smash: { name: 'Smash', hint: '', min: 0, max: 2.6, steps: [{ shape: circle(2.2), hold: [0.45, 0.8], dmg: 0.6, clip: 'heavy' }] },
   hop: { name: 'Pounce', hint: '', min: 2, max: 7, steps: [{ shape: circle(1.5), from: 'target', hold: [0.3, 0.6], dmg: 0.45, clip: 'leap', move: 'leap' }] },
@@ -80,4 +80,31 @@ export const PATTERNS = {
   glob: { name: 'Glob', hint: '', min: 2, max: 10, steps: [{ shape: circle(1.7), from: 'target', hold: [0.55, 0.85], dmg: 0.35, clip: 'cast', sky: true, inflict: { id: 'slow', time: 2.5, value: 0.3 } }] },
   dust: { name: 'Dust', hint: '', min: 2, max: 9, steps: [{ hold: [0.4, 0.75], track: true, dmg: 0.25, clip: 'cast', inflict: { id: 'slow', time: 2, value: 0.25 }, shots: { n: 3, spread: 0.8, speed: 6, r: 0.36 } }] },
   cinder: { name: 'Cinder', hint: '', min: 2.5, max: 11, steps: [{ hold: [0.35, 0.75], track: true, dmg: 0.3, clip: 'cast', inflict: { id: 'burn', time: 3, power: 0.06 }, shots: { n: 1, spread: 0, speed: 7.5, r: 0.34 } }] },
+  whirl: { name: 'Whirl', hint: '', min: 0, max: 2.6, steps: [
+    { shape: circle(2.1), hold: [0.35, 0.6], dmg: 0.3, clip: 'heavy' },
+    { shape: circle(3), hold: [0.15, 0.4], dmg: 0.36, clip: 'heavy' },
+  ] },
+  jabs: { name: 'Jabs', hint: '', min: 0, max: 3.4, steps: [
+    { shape: line(3.4, 0.9), track: true, hold: [0.15, 0.35], parry: true, dmg: 0.24, clip: 'attack' },
+    { shape: line(4.4, 0.9), track: true, hold: [0.15, 0.8], parry: true, dmg: 0.42, clip: 'attack' },
+  ] },
+  reap: { name: 'Reap', hint: '', min: 0, max: 3.4, steps: [{ shape: donut(1.7, 4.1), hold: [0.55, 0.9], dmg: 0.6, clip: 'heavy' }] },
+  ripple: { name: 'Ripple', hint: '', min: 0, max: 4.5, steps: [{ shape: circle(1.6), hold: [0.45, 0.8], dmg: 0.45, clip: 'heavy', wave: { speed: 6, width: 0.6, dmg: 0.4, reach: 6.5 } }] },
+  burr: { name: 'Burr', hint: '', min: 0, max: 7, steps: [{ hold: [0.45, 0.8], dmg: 0.4, clip: 'castBig', shots: { n: 9, spread: PI * 2, speed: 5.5, r: 0.32 } }] },
+  stream: { name: 'Stream', hint: '', min: 2.5, max: 10, steps: [{ hold: [0.4, 0.75], track: true, turn: -0.3, dmg: 0.3, clip: 'castBig', shots: { n: 1, spread: 0, speed: 8, r: 0.3, waves: 5, every: 0.16, spin: 0.15 } }] },
+  venom: { name: 'Venom', hint: '', min: 2.5, max: 10, steps: [{ hold: [0.3, 0.65], track: true, dmg: 0.24, clip: 'cast', inflict: { id: 'poison', time: 4, power: 0.06 }, shots: { n: 2, spread: 0.34, speed: 7, r: 0.3 } }] },
+  patter: { name: 'Patter', hint: '', min: 1.5, max: 10, steps: times(3, (i) => ({ shape: circle(1.4), from: 'target', together: i > 0, after: i * 0.46, hold: [0.45, 0.5], dmg: 0.28, clip: i ? null : 'castBig', sky: true })) },
+  rend: { name: 'Rend', hint: '', min: 0, max: 2.3, steps: [{ shape: cone(2.3, 1.8), track: true, hold: [0.2, 0.5], parry: true, dmg: 0.3, clip: 'attack', inflict: { id: 'bleed', time: 4, power: 0.05 } }] },
+  breath: { name: 'Breath', hint: '', min: 0, max: 4, steps: [{ shape: cone(4.6, 0.95), track: true, hold: [0.45, 0.8], dmg: 0.32, clip: 'cast', inflict: { id: 'burn', time: 3, power: 0.06 } }] },
+  sap: { name: 'Sap', hint: '', min: 1.5, max: 9, steps: [{ shape: circle(1.9), from: 'target', hold: [0.7, 1], dmg: 0.4, clip: 'castBig', inflict: { id: 'weaken', time: 4, value: 0.15 } }] },
+  ricochet: { name: 'Ricochet', hint: '', min: 2, max: 9, steps: [
+    { shape: line(7, 1.3), track: true, hold: [0.35, 0.6], dmg: 0.32, clip: 'leap', move: 'dash' },
+    { shape: line(7, 1.3), track: true, hold: [0.25, 0.55], dmg: 0.32, clip: 'leap', move: 'dash' },
+  ] },
+  bounds: { name: 'Bounds', hint: '', min: 1.5, max: 7.5, steps: times(2, (i) => ({ shape: circle(1.45), from: 'target', hold: i ? [0.15, 0.4] : [0.25, 0.5], dmg: 0.32, clip: 'leap', move: 'leap' })) },
+  ambush: { name: 'Ambush', hint: '', min: 2.5, max: 11, steps: [{ shape: cone(2.4, 1.7), track: true, hold: [0.4, 0.8], parry: true, dmg: 0.5, clip: 'attack', move: 'blink' }] },
+  fork: { name: 'Fork', hint: '', min: 1, max: 6, steps: [
+    ...[-0.4, 0.4].map((turn, i) => ({ shape: line(6.5, 1.2), turn, together: i > 0, hold: [0.5, 0.5], dmg: 0.4, clip: i ? null : 'castBig' })),
+    { shape: line(6.5, 1.2), hold: [0.2, 0.4], dmg: 0.45, clip: 'cast' },
+  ] },
 };

@@ -55,6 +55,7 @@ export function bellcap({ palette, adorn } = {}) {
 
   return {
     object, materials: [solid], height: 1.42, radius: 0.55,
+    throws: { tint: '#a8f070', spark: '#e4ffb0', size: 1, trail: 0.8, mouth: [0.6, 0.3], lands: 'spores' },
     animate(pose) {
       const { time, attack, heavy, leap, cast, guard, hit, death, past = 0, walk = 0, stride = 0 } = pose;
       const [wind, strike] = swing(attack);
@@ -165,6 +166,7 @@ export function moth({ palette, adorn } = {}) {
 
   return {
     object, materials: [solid], height: 1.6, radius: 0.55,
+    throws: { tint: '#ffc65a', spark: '#ffedb8', size: 1.15, trail: 1.4, mouth: [1.0, 0.5] },
     animate(pose) {
       const { time, attack, leap, cast, guard, hit, death, past = 0, walk = 0 } = pose;
       const [wind, strike] = swing(attack);
