@@ -101,6 +101,7 @@ export class Mark {
       u.depth.value = s.w / 2;
       cover(s.w * 1.2, s.len * 1.05, 0, s.len / 2);
     } else if (s.k === 'safe') {
+      for (const spot of u.spots.value) spot.set(0, 0, 0);
       s.spots.forEach(([x, z, r], i) => u.spots.value[i]?.set(x - s.x, z - s.z, r));
       u.depth.value = 14;
       cover(whole, whole);

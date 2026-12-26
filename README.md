@@ -32,6 +32,12 @@ Select a hero to see who they are, to invite them to a party or to mute them.
 
 Every level after the first gives a skill point, and so does the last boss of each region, once. Points are spent on the hero's page under Skills, where every skill shows what the next level adds: damage, reach and the area it covers. Up to six skills go into a fight. Unlearning everything is free until level 15.
 
+### Choosing keys and making room
+
+When you learn a skill, press or select one of the six keys to put it there. Open Hero → Skills to move or swap skills or leave keys empty.
+
+The bag holds 80 unequipped items, including gear you list on the market. A fight can put you over 80. You keep every drop. Sell, salvage or equip enough pieces to leave at least one space before the next fight. Each party member needs a free space.
+
 ## The level a floor needs
 
 Every floor needs a level, and more on a harder difficulty. In a party every hero needs it, not only the leader.
@@ -98,7 +104,7 @@ On your own computer this works without any setting. Online, set `PUBLIC_ORIGIN`
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | API and WebSocket on port 4100, client on port 5180. Saving a file in `server/src` or `shared/src` starts the server again, which ends running fights |
-| `npm test` | Tests of the rules, the fight engine, the API, parties and rewards |
+| `npm test` | Tests of the rules, client warnings and town hints, fight engine, API, parties and rewards |
 | `npm run balance` | Simulates players of four skill levels on ten floors and prints how often they win. `npm run balance -- 24 40,100 roles` compares parties, `paths` the skill paths; see the top of `server/scripts/balance.mjs` |
 | `npm run build`, then `npm start` | Builds the client and serves the whole game from port 4100 |
 

@@ -1,5 +1,5 @@
 /** What a hero in the plaza could do next. The rules are the shared ones and lib/tower.js; this only puts them in order and into words. */
-import { DIFFICULTY_IDS, INVENTORY_LIMIT, TOP_FLOOR, entryBlock, floorOf, gearChange, highestCleared, highestFor, levelFor } from '@ascension/shared';
+import { DIFFICULTY_IDS, INVENTORY_LIMIT, TOP_FLOOR, entryBlock, floorOf, gearChange, highestCleared, highestFor, levelFor, levelToWear } from '@ascension/shared';
 import { number } from '../lib/format.js';
 import { placeName, wayInto } from '../lib/tower.js';
 
@@ -30,10 +30,12 @@ function climb(c) {
 export function nextSteps({ character: c, fight }) {
   // The way back into a fight is over every page.
   if (fight) return [];
-  const gain = Math.max(0, ...c.items.filter((i) => !i.equipped && i.tradeStatus !== 'listed').map((i) => gearChange(c, i)));
+  // A full bag blocks the gate. Lead straight to the bag, even when there is room for one hint only.
+  if (isFull(c)) return [{ id: 'bag', place: 'inn', state: { makeRoom: true }, words: 'Your bag is full: make room' }];
+  const wearable = c.items.filter((i) => !i.equipped && i.tradeStatus !== 'listed' && c.level >= levelToWear(i));
+  const gain = Math.max(0, ...wearable.map((i) => gearChange(c, i)));
   return [
     climb(c),
-    isFull(c) && { id: 'bag', place: 'inn', state: { makeRoom: true }, words: 'Your bag is full: make room' },
     c.points > 0 && { id: 'points', place: 'inn', search: '?tab=skills', words: c.points === 1 ? 'One skill point to spend' : `${c.points} skill points to spend` },
     !c.potions.health && { id: 'draughts', place: DRAUGHTS, words: 'You have no health draughts' },
     gain > 0 && { id: 'gear', place: 'inn', words: `Something in your bag is better: +${number(gain)} power` },

@@ -8,7 +8,7 @@
   "workspaces": ["shared", "server", "client"],
   "scripts": {
     "dev": "concurrently -k -n server,client -c yellow,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
-    "test": "concurrently -g -n shared,server \"npm test -w shared\" \"npm test -w server\"",
+    "test": "concurrently -g -n shared,client,server \"npm test -w shared\" \"npm test -w client\" \"npm test -w server\"",
     "balance": "npm run balance -w server --",
     "build": "npm run build -w client",
     "start": "npm start -w server"

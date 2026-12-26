@@ -10,6 +10,24 @@ const wave = (floorId, size, seed) => {
 };
 
 describe('who comes in a wave', () => {
+  it('brings the wave and the boss in facing the starting party from the far side', () => {
+    for (const size of [1, 5]) {
+      const fight = new Fight({ floorId: 9, difficultyId: 'normal', heroes: Array.from({ length: size }, (_, i) => hero(i)), seed: 33 });
+      run(fight, 1.7);
+      const front = Math.min(...fight.heroes.map((h) => h.z));
+      const wave = [...fight.foes];
+      expect(wave.length).toBeGreaterThan(1);
+      fight.foes = [];
+      fight.takeBreath();
+      run(fight, 4);
+      expect(fight.boss.enemyId).toBe(fight.floor.boss);
+      for (const foe of [...wave, fight.boss]) {
+        expect(foe.z).toBeLessThan(front);
+        expect(Math.cos(foe.yaw)).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('every kind of the floor before any comes twice', () => {
     const sizes = new Set();
     for (const f of FLOORS) for (let seed = 1; seed <= 6; seed++) {

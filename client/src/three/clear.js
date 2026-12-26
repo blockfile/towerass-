@@ -40,7 +40,7 @@ export const CLEAR = /* glsl */ `
     vec2 w = world.xz + (world.xz - cameraPosition.xz) * world.y / max(0.1, cameraPosition.y - world.y);
     for (int i = 0; i < ${MOST}; i++) {
       if (i >= warned) break;
-      over = max(over, smoothstep(0.12, -0.04, warnedAt(warnings[i], w)) * warnings[i][1].w);
+      over = max(over, (1.0 - smoothstep(-0.04, 0.12, warnedAt(warnings[i], w))) * warnings[i][1].w);
     }
     return 1.0 - over * ${(1 - LEFT).toFixed(2)};
   }`;
@@ -52,9 +52,13 @@ export function keepClear(marks) {
     if (u.alpha.value <= 0) continue;
     const e = clearing.warnings.value[n++].elements;
     e.fill(0);
-    e.set([u.kind.value, object.position.x, object.position.z, object.rotation.y]);
-    if (u.kind.value === 4) u.spots.value.forEach((s, i) => e.set([s.x, s.y, s.z], 4 + i * 4));
-    else e.set([u.q.value.x, u.q.value.y], 4);
+    // Matrix4.elements is a plain array. Each column after the first can hold one safe spot.
+    e[0] = u.kind.value;
+    e[1] = object.position.x;
+    e[2] = object.position.z;
+    e[3] = object.rotation.y;
+    if (u.kind.value === 4) u.spots.value.forEach((s, i) => s.toArray(e, 4 + i * 4));
+    else u.q.value.toArray(e, 4);
     e[7] = u.alpha.value;
   }
   clearing.warned.value = n;
