@@ -45,7 +45,12 @@ function Status({ c, id, level, block }) {
   if (block === 'way') return <span className="text-dusk-300">Other way chosen</span>;
   if (block === 'loans') return <span className="text-dusk-300">Loan limit reached</span>;
   if (block === 'level') return <span className="text-dusk-300">Job {opens}</span>;
-  if (block === 'needs') return <span className="text-dusk-300">Needs {SKILLS[needs.id].name} at {needs.level}</span>;
+  if (block === 'needs') return (
+    <span className="text-dusk-300">
+      <span className="max-sm:sr-only">Needs {SKILLS[needs.id].name} at {needs.level}</span>
+      <span aria-hidden="true" className="sm:hidden">Locked</span>
+    </span>
+  );
   return <span className="text-dusk-300">Not learned</span>;
 }
 

@@ -4,7 +4,7 @@ import { CLASSES, CLASS_IDS, FLOORS, PLACES, SKILLS, TOP_FLOOR, TOWN_NAME, bossO
 import LineUp from '../components/LineUp.jsx';
 import SkillList from '../components/SkillList.jsx';
 import { Warning } from '../components/HowToFight.jsx';
-import { Glyph } from '../components/icons.jsx';
+import { Glyph, Spire } from '../components/icons.jsx';
 import { Button } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
 import { cx, listOf } from '../lib/format.js';
@@ -74,7 +74,7 @@ function Altitude({ floor }) {
       {REGION_LIST.map((r) => <span key={r.id} className="absolute right-0 h-px w-3.5 bg-bone/60" style={{ bottom: `${share(r.floors[0]) * 100}%` }} />)}
       <span className="absolute top-0 right-0 h-px w-3.5 bg-bone/60" />
       <div className="absolute right-0 flex translate-y-1/2 items-center gap-2 sm:gap-3" style={{ bottom: 'calc(var(--climb, 0) * 100%)' }}>
-        <span className="-m-6 bg-[radial-gradient(closest-side,rgb(27_20_48/0.85)_35%,transparent)] p-6 text-right">
+        <span className="-m-6 bg-[radial-gradient(closest-side,rgb(10_18_34/0.85)_35%,transparent)] p-6 text-right">
           <span className="block text-sm leading-none">Floor</span>
           <span className="block font-display text-4xl leading-[0.85] sm:text-6xl">{floor ?? 1}</span>
         </span>
@@ -202,16 +202,16 @@ export default function Landing() {
     <div ref={root} className="relative isolate">
       <div className="fixed inset-0 -z-10 bg-[linear-gradient(#1b1430_30%,#3a2850_70%,#7a4a62)]" aria-hidden="true">
         {canDraw() && <Suspense fallback={null}><Vista climb={climb} calm={calm} /></Suspense>}
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(27_20_48/0.86)_0%,rgb(27_20_48/0.68)_34%,transparent_66%)] max-sm:bg-[linear-gradient(90deg,rgb(27_20_48/0.8),rgb(27_20_48/0.56))]" />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(10_18_34/0.86)_0%,rgb(10_18_34/0.68)_34%,transparent_66%)] max-sm:bg-[linear-gradient(90deg,rgb(10_18_34/0.8),rgb(10_18_34/0.56))]" />
       </div>
       <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-5 sm:px-8 lg:px-[7vw] lg:py-8">
-        <Glyph id="tower" className="size-9 text-gold" />
+        <Spire className="size-12 text-gold" />
         <Button size="sm" to="/enter">Sign in</Button>
       </header>
       <Altitude floor={floor} />
       <main className="px-5 pr-24 sm:px-8 sm:pr-40 lg:px-[7vw] [&_:is(p,dd)]:[text-shadow:0_0_6px_#1b1430,0_0_12px_#1b1430]">
         <section data-climb="-1" className="flex min-h-dvh flex-col justify-center pt-20 pb-10 max-sm:-mr-16">
-          <h1 className="text-[min(20vw,6rem)] leading-[0.84] drop-shadow-[0_4px_12px_#10091a85] sm:text-[clamp(5rem,12vw,11rem)]"><span className="text-gold">The</span><br />Ascension</h1>
+          <h1 className="text-[min(19vw,6rem)] leading-[0.84] drop-shadow-[0_4px_12px_#10091a85] sm:text-[clamp(5rem,11vw,11rem)]"><span className="text-gold">The</span><br />Ascension</h1>
           <p className="mt-6 max-w-[26rem] text-xl leading-snug text-bone-dim sm:mt-8 sm:text-2xl">One tower. A hundred floors. Your ascension begins at the bottom.</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 sm:mt-8"><Begin /><Online /></div>
         </section>

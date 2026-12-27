@@ -13,9 +13,9 @@
   color: var(--color-bone);
   font: 700 1rem/1.15 var(--font-body);
   /* Lamps and pale walls pass behind: the outline is what the letters are read against. */
-  -webkit-text-stroke: 4px #1b1430;
+  -webkit-text-stroke: 4px #0c1421;
   paint-order: stroke fill;
-  text-shadow: 0 1px 6px rgb(27 20 48 / 0.8);
+  text-shadow: 0 1px 6px rgb(10 16 28 / 0.8);
   will-change: transform;
   transition: opacity 0.18s linear;
 }
@@ -25,7 +25,7 @@
   transition: opacity 0.18s linear, visibility 0s 0.18s;
 }
 .town-name { display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
-.town-name svg { width: 0.95rem; height: 0.95rem; overflow: visible; fill: var(--color-verdigris); stroke: #1b1430; stroke-width: 4px; paint-order: stroke; }
+.town-name svg { width: 0.95rem; height: 0.95rem; overflow: visible; fill: var(--color-verdigris); stroke: #0c1421; stroke-width: 4px; paint-order: stroke; }
 .town-tag small { font: 500 0.9375rem/1.15 var(--font-body); white-space: nowrap; }
 .town-tag.is-far small { display: none; }
 .town-tag.is-lit .town-name { color: #ffc493; }
@@ -34,10 +34,20 @@
 .town-tag.is-folk .town-name { color: #f3d48d; }
 .town-tag.is-folk.is-far small { display: block; }
 
-.town-tag.is-place { font: 500 1.6rem/1 var(--font-display); -webkit-text-stroke-width: 5px; }
+.town-tag.is-place { font: 700 clamp(1.1875rem, 1.55vw, 1.5rem)/1.1 var(--font-display); -webkit-text-stroke-width: 0; }
+.town-tag.is-place .town-name {
+  padding: .15rem .7rem .25rem;
+  color: #fff4de;
+  background: linear-gradient(100deg, #0d1524cf, #121e32f5 50%, #0d1524cf);
+  border-bottom: 1px solid #c7a468;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 5px 100%, 0 50%);
+}
+.town-tag.is-place:has(.town-flame) .town-name { color: #ffe1a8; border-color: #ffd484; }
+.town-tag.is-place .town-flame { filter: drop-shadow(0 0 7px #ffae55); }
+.town-tag.is-place small { -webkit-text-stroke-width: 4px; }
 .town-tag.is-place small { display: none; }
-.town-count { padding: 0.15em 0.5em; background: var(--color-ember); color: #1b1430; font: 700 1.0625rem/1.1 var(--font-body); -webkit-text-stroke: 0; text-shadow: none; clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); }
-.town-tag.is-place.is-lit .town-name { color: #ffb67d; }
+.town-count { padding: 0.15em 0.5em; background: var(--color-ember); color: #0c1421; font: 700 1.0625rem/1.1 var(--font-body); -webkit-text-stroke: 0; text-shadow: none; clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); }
+.town-tag.is-place.is-lit .town-name { color: #061624; background: var(--color-gold); text-shadow: none; }
 
 /* Speech */
 .town-says { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; margin-bottom: 0.45rem; }
@@ -75,7 +85,7 @@
   position: absolute;
   inset: 0;
   opacity: 0;
-  background: radial-gradient(min(82vh, 78vw) min(66vh, 66vw) at 50% 54%, transparent 66%, rgb(27 20 48 / 0.78) 100%);
+  background: radial-gradient(min(82vh, 78vw) min(66vh, 66vw) at 50% 54%, transparent 66%, rgb(10 16 28 / 0.78) 100%);
   transition: opacity 0.5s linear;
 }
 .town-layer.town-map::before { opacity: 1; }
@@ -95,10 +105,15 @@
 .town-map .town-tag.is-me > .town-name { display: flex; color: #ffb67d; }
 .town-map .town-tag.is-me .town-dot { width: 19px; height: 19px; background: var(--color-ember); }
 .town-map .town-tag.is-place .town-dot { display: none; }
-.town-map .town-tag.is-place small { display: block; text-wrap: balance; }
-@media (max-width: 700px) {
-  .town-map .town-tag.is-place { font-size: 1.3rem; }
+.town-map .town-tag.is-place small { display: block; margin-top: .125rem; text-wrap: balance; }
+@media (max-width: 700px), (max-height: 520px) {
+  .town-map .town-tag.is-place { font-size: 1.125rem; }
   .town-map .town-tag.is-place small { display: none; }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .town-map .town-tag.is-place { font-size: 1rem; }
+  .town-map .town-tag.is-place .town-name { padding: .125rem .45rem; }
+  .town-map .town-tag.is-me > .town-name { font-size: .8125rem; }
 }
 .town-tag.is-me > .town-name { display: none; }
 
@@ -115,7 +130,7 @@
   position: absolute;
   inset: 0;
   opacity: 0;
-  background: radial-gradient(90% 80% at 50% 45%, #ffe3b8 0%, #ff9d55 32%, #6d2f4e 70%, #1b1430 100%);
+  background: radial-gradient(90% 80% at 50% 45%, #ffe3b8 0%, #ff9d55 32%, #6d2f4e 70%, #0c1421 100%);
   transition: opacity 0.6s cubic-bezier(0.5, 0, 0.9, 0.6);
 }
 .town-glow.is-on { opacity: 1; }

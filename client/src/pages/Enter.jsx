@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Link, Navigate, useLocation } from 'react-router';
 import { shortAddress } from '@ascension/shared';
 import { Field } from '../components/Field.jsx';
-import { Glyph } from '../components/icons.jsx';
+import { Spire } from '../components/icons.jsx';
 import { Button, Slab } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
 import { useTitle } from '../lib/hooks.js';
@@ -46,7 +46,7 @@ export default function Enter() {
       </div>
       <header className="p-4 lg:p-6">
         <Link to="/" className="inline-flex items-center gap-2.5 text-bone no-underline">
-          <Glyph id="tower" className="size-8 text-gold" />
+          <Spire className="size-10 text-gold" />
           <span className="font-display text-[1.75rem] leading-none">The Ascension</span>
         </Link>
       </header>

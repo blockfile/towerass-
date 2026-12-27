@@ -14,12 +14,14 @@ export default function FloorLoot({ floorId, difficultyId, classId }) {
   const pieces = [relic, ...lootOf(floorId, CLASSES[classId].weapon)];
   return (
     <>
-      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="group mt-1.5 flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left text-sm leading-tight">
-        <span className="flex shrink-0" aria-hidden="true">{pieces.map((p) => <Picture key={p.id} piece={p} className="size-9" />)}</span>
-        <span className="min-w-0 flex-[1_1_9rem]">
-          <span className="font-bold text-ember underline-offset-4 group-hover:underline">{relic.name}</span>
-          <span className="text-bone-dim"> and {pieces.length - 1} more to find here</span>
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="fd-loot group">
+        <span className="fd-loot-icons flex shrink-0" aria-hidden="true">{pieces.map((p) => <Picture key={p.id} piece={p} className="size-8" />)}</span>
+        <span className="fd-loot-text min-w-0 flex-1">
+          <span className="block font-bold text-gold underline-offset-4 group-hover:underline">{relic.name}</span>
+          <span className="text-bone-dim"> +{pieces.length - 1} more · View drop rates</span>
         </span>
+        <span className="fd-loot-short">Loot &amp; odds</span>
+        <svg viewBox="0 0 12 18" className="w-2 text-gold" aria-hidden="true"><path d="m2 1 8 8-8 8" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title={`Found on floor ${floorId}`} className="w-[92vw] max-w-md" actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
         <ul className="grid gap-2">

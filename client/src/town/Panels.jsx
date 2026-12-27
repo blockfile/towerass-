@@ -1,11 +1,14 @@
 import { EMOTES, PLACES } from '@ascension/shared';
 import { Glyph } from '../components/icons.jsx';
 import { cx } from '../lib/format.js';
+import { useMedia } from '../lib/hooks.js';
 import { DOORS } from './doors.js';
 import { Key, Panel } from './parts.jsx';
 
 /** The picture on each door, and on the map. */
 export const SIGN = { gate: 'tower', forge: 'forge', market: 'market', still: 'still', hall: 'party', vault: 'vault', inn: 'rest' };
+
+export const STOP_LABEL = { gate: 'Tower', forge: 'Forge', market: 'Market', still: 'Still', hall: 'Hall', vault: 'Vault', inn: 'Inn' };
 
 export function Gestures({ touch, byKeys, onPick, onClose }) {
   return (
@@ -27,17 +30,25 @@ export function Gestures({ touch, byKeys, onPick, onClose }) {
 export const soldWords = (n) => (n === 1 ? 'One thing of yours was sold' : `${n} things of yours were sold`);
 
 export function Places({ low, sales, byKeys, onPick, onClose }) {
+  const small = useMedia('(max-width: 50rem), (max-height: 32.5rem)');
   return (
-    <Panel title="Where to?" className={cx('town-places', low && 'is-low')} byKeys={byKeys} onClose={onClose} closeLabel="Close the map">
-      <ul className={cx('scroll-thin min-h-0 overflow-y-auto px-1.5 pt-1 pb-2', low && 'grid grid-cols-2')}>
+    <Panel title="Where to?" className={cx('town-places', low ? 'is-low' : small && 'is-narrow')} byKeys={byKeys} onClose={onClose} closeLabel="Close the map">
+      <ul className={cx('scroll-thin min-h-0 overflow-y-auto px-1.5 pt-1 pb-2', low && 'grid grid-cols-4')}>
         {PLACES.map((p) => (
           <li key={p.id}>
-            <button type="button" className="town-row" onClick={() => onPick(p.id)}>
+            <button type="button" className="town-row" title={p.name} onClick={() => onPick(p.id)}>
               <Glyph id={SIGN[p.id]} className="size-6 shrink-0 text-ember" />
-              <span>
-                <span className="block leading-tight font-bold">{p.name}</span>
-                {p.id === 'market' && sales > 0 ? <span className="block text-sm leading-tight text-ember">{soldWords(sales)}</span> : !low && DOORS[p.id] && <span className="block text-sm leading-tight text-bone-dim">{p.does}</span>}
-              </span>
+              {low || small ? (
+                <>
+                  <span>{STOP_LABEL[p.id]}</span>
+                  {p.id === 'market' && sales > 0 && <span className="town-sale" aria-label={soldWords(sales)}>{sales}</span>}
+                </>
+              ) : (
+                <span>
+                  <span className="block leading-tight font-bold">{p.name}</span>
+                  {p.id === 'market' && sales > 0 ? <span className="block text-sm leading-tight text-ember">{soldWords(sales)}</span> : DOORS[p.id] && <span className="block text-sm leading-tight text-bone-dim">{p.does}</span>}
+                </span>
+              )}
             </button>
           </li>
         ))}
@@ -49,8 +60,8 @@ export function Places({ low, sales, byKeys, onPick, onClose }) {
 const KEYS = [
   [['W', 'A', 'S', 'D'], 'Walk, or click where to go'],
   [['Drag'], 'Look around'],
-  [['Wheel'], 'Nearer or further away'],
-  [['E'], 'Use what you stand at'],
+  [['Wheel'], 'Zoom in or out'],
+  [['E'], 'Enter or interact'],
   [['Enter'], 'Chat'],
   [['M'], 'Map'],
   [['1', '5'], 'Gestures'],
@@ -66,7 +77,7 @@ export function Controls({ touch, byKeys, onClose }) {
   return (
     <Panel title="Getting around" byKeys={byKeys} onClose={onClose} closeLabel="Close the controls">
       <div className="town-controls scroll-thin min-h-0 overflow-y-auto px-4 pb-4 text-sm">
-        <p className="py-2 leading-snug text-bone-dim">Enter the gate to climb. Use the map to visit town.</p>
+        <p className="py-2 leading-snug text-bone-dim">Choose a destination to walk there, or enter the gate to climb the Tower.</p>
         <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
           {(touch ? THUMBS : KEYS).map(([keys, what]) => (
             <div key={what} className="contents">

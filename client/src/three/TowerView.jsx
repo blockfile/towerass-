@@ -18,10 +18,12 @@ const pose = {
     const y = floor === FLOORS ? TOP + 4 : floorY(floor);
     const r = radiusAt(floor);
     // The first floors are seen from in front of the gate, where the hero has just come in.
-    const a = (0.5 + Math.sin(floor * 0.085) * 0.62) * smoothstep(floor, 1, 8);
+    // Look past the oak on the eastern ledge so its crown never hides the selected floor.
+    const garden = smoothstep(floor, 3, 7) * (1 - smoothstep(floor, 11, 16));
+    const a = (0.5 + Math.sin(floor * 0.085) * 0.62) * smoothstep(floor, 1, 8) - garden * 0.72;
     // Eight or nine storeys on a wide screen; on a narrow one, whatever it takes to fit the tower's width.
     const fit = (r * 1.12) / (Math.tan((FOV * Math.PI) / 360) * aspect);
-    const d = tall ? Math.max(58, fit) : 34 + r * 1.15;
+    const d = tall ? Math.max(58, fit) : 38 + r * 1.2 + garden * 8;
     return { eye: [Math.sin(a) * d, y + d * 0.12, Math.cos(a) * d], look: [0, y, 0], side: 0, lift: tall ? 0.23 : 0 };
   },
 };

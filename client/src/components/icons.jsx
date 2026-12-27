@@ -339,3 +339,17 @@ const NAV = {
   power: SKILL.radiance,
 };
 export const Glyph = ({ id, className, style }) => <Icon shapes={NAV[id]} className={className} style={style} />;
+
+/** Spire and guiding star used on the gate, account screens and game bar. */
+export function Spire({ className }) {
+  return (
+    <svg aria-hidden="true" className={className} viewBox="0 0 40 44" fill="none">
+      <path d="M20 1 22 7 28 9 22 11 20 17 18 11 12 9 18 7Z" fill="#ffdfa0" />
+      <path d="M5 28V15L15 9M25 9l10 6v13M2 25l18 17 18-17" stroke="currentColor" strokeWidth="1.35" />
+      <path d="m20 13 5 11v3l5 4-10 8-10-8 5-4v-3Z" fill="#bc8740" />
+      <path d="M20 13v26l-10-8 5-4v-3Z" fill="#ffe4a2" />
+      <path d="m17.5 35 2.5-10 2.5 10-2.5 2.2Z" fill="#101827" />
+      <path d="m8 19 3 3v6l-3-2zm24 0-3 3v6l3-2z" fill="currentColor" />
+    </svg>
+  );
+}

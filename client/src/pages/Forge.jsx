@@ -241,7 +241,7 @@ export default function Forge() {
   return (
     <div className="mx-auto grid w-full max-w-[1500px] gap-5 px-4 py-5 max-lg:grid-cols-[minmax(0,1fr)] lg:py-6 lg:h-[calc(100dvh-4rem-3px)] lg:grid-cols-[16rem_1fr_19rem] lg:gap-5 lg:px-6 xl:grid-cols-[20rem_1fr_23rem] xl:gap-8">
       <section aria-labelledby="forge-title" className="flex min-h-0 flex-col lg:col-start-1 lg:row-start-1">
-        <h1 id="forge-title" className="mb-4 text-4xl lg:text-5xl">Forge</h1>
+        <h1 id="forge-title" className="room-heading mb-4 text-4xl lg:text-5xl">Forge</h1>
         <Pieces items={items} picked={item.id} onPick={pick} />
       </section>
       {/* On a phone the words stand beside the anvil. */}

@@ -17,7 +17,7 @@ function Draught({ id, c, change }) {
   return (
     <Slab as="li" className="@container flex min-w-0 flex-col p-4 sm:p-6">
       <div className="flex items-center gap-3 sm:flex-col sm:text-center">
-        <div className="grid shrink-0 place-items-center bg-[radial-gradient(circle,var(--glow),transparent_68%)] sm:size-56" style={{ '--glow': GLOW[id] }}><ThingIcon id={id} art eager className="size-20 @min-[18rem]:size-28 sm:size-52" /></div>
+        <div className="grid shrink-0 place-items-center bg-[radial-gradient(circle,var(--glow),transparent_68%)] sm:size-[clamp(8rem,24dvh,14rem)]" style={{ '--glow': GLOW[id] }}><ThingIcon id={id} art eager className="size-20 @min-[18rem]:size-28 sm:size-[92%]" /></div>
         <div>
           <h2 className="text-3xl sm:text-4xl">{name}</h2>
           <p className="mt-1.5">{gives}</p>
@@ -44,8 +44,8 @@ export default function Still() {
   const c = useMe().data.character;
   const change = useChange('/still/buy', { onDone: (_o, { id, quantity }) => toast(`Bought ${quantity === 1 ? 'a' : quantity} ${POTIONS[id].name.toLowerCase()}${quantity === 1 ? '' : 's'}`, 'good') });
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-6 lg:py-8">
-      <h1 className="text-5xl">The Still</h1>
+    <div className="mx-auto w-full max-w-4xl px-4 py-5 lg:py-6">
+      <h1 className="room-heading text-4xl sm:text-5xl">The Still</h1>
       <p className="mt-3 mb-6 max-w-2xl text-bone-dim">Drink them in a fight, up to {POTIONS_PER_RUN} of each. They cost a little more with every floor you clear.</p>
       <ul className="grid gap-4 sm:grid-cols-2">{POTION_IDS.map((id) => <Draught key={id} id={id} c={c} change={change} />)}</ul>
     </div>

@@ -1,4 +1,4 @@
-/** Two levels and five stats. Everything a page, the server and the simulated players must agree on. */
+/** Base levels, job levels and trainable attributes. Everything a page, the server and the simulated players must agree on. */
 import { expToNext } from './economy.js';
 import { ANSWER_LEVEL, CLASS_ANSWER, SUPERIOR } from './superior.js';
 
@@ -52,7 +52,7 @@ export function jobReward(exp, floorId, won, crown = 0) {
 }
 
 // ---------------------------------------------------------------- stats
-export const ATTRS = ['str', 'agi', 'int', 'dex', 'luk'];
+export const ATTRS = ['str', 'agi', 'vit', 'int', 'dex', 'luk'];
 export const ATTR_MAX = 100;
 export const statPoints = (level) => 3 * (level - 1);
 /** Points one step costs that ends at `n`: 1 up to 25, then 2, 3, 4. */
@@ -86,7 +86,7 @@ export function spendStats(points, plan, from = Object.fromEntries(ATTRS.map((k)
     left -= stepPrice(s[next[0]]);
   }
 }
-export const PER_POINT = { hp: 0.0015, poise: 0.003, speed: 0.3, dodge: 0.002, mana: 0.004, cooldown: 0.001, chain: 0.004, crit: 0.15, critDmg: 0.2, one: 0.006, two: 0.004 };
+export const PER_POINT = { hp: 0.0015, vitHp: 0.004, vitDef: 1, poise: 0.003, speed: 0.3, dodge: 0.002, mana: 0.004, cooldown: 0.001, chain: 0.004, crit: 0.15, critDmg: 0.2, one: 0.006, two: 0.004 };
 /** Healing and shields grow a third as fast: HP hardly grows with stats, so healing would run away. */
 export const HELP_SHARE = 1 / 3;
 export const statFactor = (attrs, stats) => 1 + stats.reduce((n, k) => n + (attrs[k] ?? 0), 0) * (stats.length > 1 ? PER_POINT.two : PER_POINT.one);

@@ -43,7 +43,7 @@ export function buildOf(c) {
   if (job) learned[SUPERIOR[job].craft] ??= 1;
   return {
     classId, level, progress, jobLevel, jobExp, job,
-    attrs: c.attrs ?? startingAttrs(),
+    attrs: { ...startingAttrs(), ...c.attrs },
     // Keep earned points while the new job budget catches up. Record this before advancing base level.
     legacyPoints: c.legacyPoints ?? (c.jobLevel == null ? skillPoints({ level, progress }) : 0),
     skills: learned, slots: cleanKeys(classId, learned, slots ?? newSlots(classId)),

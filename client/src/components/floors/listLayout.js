@@ -7,7 +7,7 @@ import { TOP_FLOOR } from '@ascension/shared';
 import { REGION_LIST, floorsIn } from '../../lib/tower.js';
 
 /** Height of a cell, before the list is divided evenly. In pixels at the usual text size. */
-export const CELL = 52;
+export const CELL = 57;
 export const REGIONS_DOWN = [...REGION_LIST].reverse().map((region) => ({ region, ids: floorsIn(region).map((f) => f.id).reverse() }));
 
 const nearest = (list, to) => list.reduce((best, n) => (Math.abs(n - to) < Math.abs(best - to) ? n : best));

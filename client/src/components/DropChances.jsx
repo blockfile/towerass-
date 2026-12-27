@@ -1,16 +1,21 @@
-import { FINE_FLOOR, RARITIES, dropChances, findChances, rarityOf } from '@ascension/shared';
+import { RARITIES, dropChances, findChances, rarityOf } from '@ascension/shared';
 import { percent } from '../lib/format.js';
 import { rarityColor } from './ItemCard.jsx';
 
 /** What a find on this floor can be, in percent, each in the colour of its rarity. The server rolls the same numbers. */
 export function DropChances({ floorId, difficultyId }) {
+  const chances = dropChances(floorId, difficultyId);
   return (
-    <ul className="drops" aria-label="What a piece you find can be">
-      {dropChances(floorId, difficultyId).map(({ id, pct }) => (
-        <li key={id} style={{ color: rarityColor(id) }}><strong>{percent(pct)}</strong> {rarityOf(id).name}</li>
-      ))}
-      {floorId < FINE_FLOOR && <li className="drops-later">Mythical and Legendary pieces begin at floor {FINE_FLOOR}</li>}
-    </ul>
+    <div className="fd-drops">
+      <div aria-hidden="true">
+        {chances.map(({ id, pct }) => <i key={id} style={{ background: rarityColor(id), flexGrow: pct }} />)}
+      </div>
+      <ul aria-label="Rarity of a piece found here">
+        {chances.map(({ id, pct }) => (
+          <li key={id} style={{ color: rarityColor(id) }}>{rarityOf(id).name} <strong>{percent(pct)}</strong></li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

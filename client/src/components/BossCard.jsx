@@ -24,19 +24,20 @@ function useFace(id) {
 function Face({ id, className, glyph }) {
   const face = useFace(id);
   return (
-    <div className={cx('slab grid shrink-0 place-items-center overflow-hidden [--edge:var(--color-dusk-500)] [--face:#43305f]', className)}>
+    <div className={cx('slab grid shrink-0 place-items-center overflow-hidden [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-800)]', className)}>
       {face ? <img src={face} alt="" className="size-full animate-[settle_0.3s] object-cover" /> : <Glyph id="crown" className={cx('text-dusk-500', glyph)} />}
     </div>
   );
 }
 
 /** Who waits on a floor, and how they fight. `--boss-face` sets the size of the picture. */
-export default function BossCard({ floorId, className }) {
+export default function BossCard({ floorId, className, label }) {
   const boss = bossOf(floorId);
   return (
     <div className={cx('flex items-start gap-4', className)}>
       <Face id={boss.id} className="size-[var(--boss-face,6rem)]" glyph="size-9" />
       <div className="min-w-0">
+        {label}
         <h2 className="boss-name text-[1.75rem]">{boss.name}</h2>
         <p className="boss-title mt-0.5 leading-snug text-bone-dim">{boss.title}</p>
         <p className="boss-words mt-1.5 leading-snug">{boss.desc}</p>

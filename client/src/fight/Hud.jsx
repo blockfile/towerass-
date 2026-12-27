@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { BOUND, CLASSES, DODGE, PARRY, STATUSES, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { BOUND, CLASSES, DODGE, PARRY, STATUSES, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR, statusColor } from '../components/icons.jsx';
 import { Bar, Button, Dialog } from '../components/ui.jsx';
 import { FOE_SIGNS } from './signs.js';
@@ -121,7 +121,7 @@ function actions(game, me, lit, touch) {
     const level = me.levels[id] ?? 1;
     const s = skillAt(id, level);
     const left = (now) => [free && free.kind !== 'paid' ? 0 : (m.ready[id] ?? 0) - now, m.waits[id] || s.cd || s.dur];
-    skills[key] = <Action key={id} game={game} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={!free && me.mana < s.mana} lit={lit[id]} foot={free && <span className="absolute -top-5 rounded bg-[#1a1031] px-2 text-xs font-bold text-gold">{free.name}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
+    skills[key] = <Action key={id} game={game} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={!free && me.mana < s.mana} lit={lit[id]} foot={free && <span className="free-cast absolute -top-5 rounded bg-dusk-950 px-2 text-xs font-bold text-gold">{free.name}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
   });
   // A keyboard shows the keys that are still free; under a thumb they would only be in the way.
   if (!touch) for (const key of order.filter((key) => !skills[key])) skills[key] = <div key={key} className="skill is-empty"><span className="slab" /><span className="hint">{KEYS[key]}</span></div>;
@@ -199,6 +199,10 @@ function Boss({ game, boss, compact }) {
   return (
     <div className="boss-plate">
       <div className="boss-title">
+        <svg viewBox="0 0 36 28" aria-hidden="true" className="boss-crown" fill="currentColor">
+          <path d="m2 6 9 6 7-10 7 10 9-6-5 15H7zm16 6-3 4 3 3 3-3z" fillRule="evenodd" />
+          <path d="M7 23h22v2H7z" />
+        </svg>
         <h2 className="truncate">{boss.name}</h2>
         <strong>{Math.ceil(boss.hp / boss.maxHp * 100)}%</strong>
       </div>
@@ -278,8 +282,8 @@ export function Stick({ game, area = 'inset-y-0 left-0 w-1/2', left = 14, rest =
       onPointerUp={end}
       onPointerCancel={end}
     >
-      <div className="pointer-events-none fixed size-32 rounded-full border-2 border-bone/40 bg-dusk-950/30" style={at ? { left: at.x - 64, top: at.y - 64 } : { left, bottom: `calc(env(safe-area-inset-bottom) + ${rest})` }}>
-        <div ref={knob} className="absolute inset-8 rounded-full bg-bone/60" />
+      <div className="hud-stick pointer-events-none fixed size-32 rounded-full" style={at ? { left: at.x, top: at.y, translate: '-50% -50%' } : { left, bottom: `calc(env(safe-area-inset-bottom) + ${rest})` }}>
+        <div ref={knob} className="absolute inset-8 rounded-full" />
       </div>
     </div>
   );
@@ -297,8 +301,15 @@ function readSize() {
 
 function Me({ me }) {
   return (
-    <div className="hud-hero">
-      <div className="hero-rank"><small>LV</small><strong>{me.level}</strong></div>
+    <div className={cx('hud-hero', !me.down && me.hp <= me.maxHp * 0.25 && 'is-critical')}>
+      <div className="hero-rank">
+        <svg aria-hidden="true" viewBox="0 0 56 64" fill="none" stroke="currentColor">
+          <path d="M28 2 53 12v22c0 12-11 20-25 28C14 54 3 46 3 34V12z" fill="#101624" strokeWidth="2" />
+          <path d="M28 6 49 15v18c0 11-10 18-21 24C17 51 7 44 7 33V15z" fill="#233247" opacity=".7" />
+          <path d="m28 1 4 5-4 4-4-4zM28 54l4 3-4 5-4-5z" fill="currentColor" />
+        </svg>
+        <small>LV</small><strong>{me.level}</strong>
+      </div>
       <div className="min-w-0 grow">
         <div className="hero-name"><strong className="truncate">{me.name}</strong><span>{CLASSES[me.classId].name}</span></div>
         <div className="hud-vital"><b>HP</b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label="Your HP" className="grow" /></div>
@@ -309,7 +320,7 @@ function Me({ me }) {
   );
 }
 
-function HudTools({ floor, size, onSize, sound, onSound, onLeave, ping }) {
+function HudTools({ floor, difficulty, size, onSize, sound, onSound, onLeave, ping }) {
   return (
     <div className="hud-tools">
       <div className="hud-tool-row">
@@ -324,7 +335,7 @@ function HudTools({ floor, size, onSize, sound, onSound, onLeave, ping }) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H4v16h8M9 12h12m-5-5 5 5-5 5" /></svg><span>Leave</span>
         </button>
       </div>
-      <div className="hud-floor">{ping > 90 && <span>{ping} ms</span>}<Glyph id="tower" className="size-4" /> Floor {floor}</div>
+      <div className="hud-floor">{ping > 90 && <span>{ping} ms</span>}<Glyph id="tower" className="size-4" /> Floor {floor}<b>{difficultyOf(difficulty).name}</b></div>
     </div>
   );
 }
@@ -360,7 +371,10 @@ function CastBar({ game, touch }) {
     <div ref={bar} hidden role="progressbar" aria-label="Casting" aria-valuemin="0" aria-valuemax="100"
       className={cx('spell-cast', touch && 'is-touch')}>
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate font-bold" ref={label} />
+        <svg className="cast-sigil" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path d="M10 0 12.8 7.2 20 10l-7.2 2.8L10 20l-2.8-7.2L0 10l7.2-2.8z" />
+        </svg>
+        <span className="grow truncate font-bold" ref={label} />
         <span className="shrink-0 tabular-nums text-gold" ref={remaining} />
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/60"><div ref={fill} className="h-full origin-left" /></div>
@@ -423,7 +437,7 @@ export default function Hud({ game, leave }) {
 
       {touch && <div className="pad pointer-events-auto absolute inset-0 z-0"><Stick game={game} /></div>}
 
-      <HudTools floor={s.floorId} size={size} onSize={changeSize} sound={sound} ping={ping}
+      <HudTools floor={s.floorId} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
         onSound={() => { unlockSound(); setSound(!sound); toggle(!sound); }} onLeave={() => setAsking(true)} />
 
       {s.reviving && !me.down && (
@@ -448,11 +462,11 @@ export default function Hud({ game, leave }) {
       ) : (
         <div className={cx('hud-dock', idle && 'is-idle')}>
           <CastBar game={game} />
-          <div className="hud-keys">
-            <div className="hud-pot">{a.potions}</div>
-            <div className="hud-attack">{a.attack}</div>
-            <div className="hud-spells">{a.skills}</div>
-            <div className="hud-defense">{a.parry}{a.dodge}<Pips me={me} /></div>
+          <div className="hud-keys" role="group" aria-label="Combat actions">
+            <div className="hud-pot"><span className="hud-group-title">Potions</span>{a.potions}</div>
+            <div className="hud-attack"><span className="hud-group-title">Attack</span>{a.attack}</div>
+            <div className="hud-spells"><span className="hud-group-title">Skills</span>{a.skills}</div>
+            <div className="hud-defense"><span className="hud-group-title">Parry</span>{a.parry}{a.dodge}<Pips me={me} /></div>
           </div>
         </div>
       )}

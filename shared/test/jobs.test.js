@@ -34,6 +34,24 @@ test('paid ranks have increasing costs and job bonuses are free', () => {
   assert.equal(G.skillAt('shieldBash', 5).power, before);
 });
 
+test('Vitality increases max HP and defense for every class without changing attack or points spent elsewhere', () => {
+  const attrs = G.startingAttrs();
+  assert.equal(attrs.vit, 1);
+  const trained = { ...attrs, vit: 100 };
+  assert.equal(G.statCost(trained), 249);
+  for (const classId of G.CLASS_IDS) {
+    const hero = { classId, level: 100, jobLevel: 1 };
+    const base = G.heroStats({ ...hero, attrs });
+    const tank = G.heroStats({ ...hero, attrs: trained });
+    const { base: start, growth } = G.CLASSES[classId];
+    assert.equal(tank.hp, Math.round((start.hp + growth.hp * 99) * (1 + 0.0015 + 0.4)));
+    assert.equal(tank.def, base.def + 99);
+    assert.equal(tank.atk, base.atk);
+    assert.equal(tank.knack, base.knack);
+    assert.ok(G.powerOf(tank) > G.powerOf(base));
+  }
+});
+
 test('all superior choices have gated skills, exclusive ways and a free craft', () => {
   for (const j of Object.values(G.SUPERIOR)) {
     const hero = { job: j.id, classId: j.classId, level: 100, jobLevel: 35, skills: { ...G.newSkills(j.classId), [j.craft]: 1 } };

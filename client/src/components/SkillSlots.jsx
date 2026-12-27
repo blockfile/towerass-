@@ -104,7 +104,7 @@ export default function SkillSlots({ ref, slots, points, ask, note, rest, drag, 
   };
   return (
     <div ref={ref} className="skill-dock">
-      <Slab as="section" aria-label={`What goes on which ${s.one}`} className={cx('key-bar pointer-events-auto', (ask || held) && 'is-asking')}>
+      <Slab as="section" aria-label={`What goes on which ${s.one}`} className={cx('key-bar pointer-events-auto', (ask || held) && 'is-asking', !ask && !held && !note && at === null && 'is-idle')}>
         <div className="key-row">
           <p className="flex w-11 shrink-0 flex-col items-center self-center">
             <strong className={cx('font-display text-4xl leading-none font-medium lg:text-5xl', points ? 'text-ember' : 'text-dusk-300')}>{points}</strong>

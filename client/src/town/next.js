@@ -15,7 +15,7 @@ function climb(c) {
   if (!entryBlock(c, next, difficultyId)) {
     const destination = floorOf(next).name;
     const floor = placeName({ floorId: next, difficultyId });
-    return { id: 'climb', place: 'gate', floor, destination, words: `Next: ${floor}, ${destination}` };
+    return { id: 'climb', place: 'gate', floorId: next, floor, destination, words: `Next: ${floor}, ${destination}` };
   }
   // A hero from before floors needed a level can lack it for one they have cleared: that one comes first.
   const floorId = Math.min(next, highestFor(c) + 1);
@@ -41,6 +41,7 @@ export function nextSteps({ character: c, fight }) {
   return [
     climb(c),
     c.points > 0 && { id: 'points', place: 'inn', search: '?tab=skills', words: c.points === 1 ? 'One skill point to spend' : `${c.points} skill points to spend` },
+    c.statPoints > 0 && { id: 'stats', place: 'inn', search: '?tab=job', words: c.statPoints === 1 ? 'One stat point to spend' : `${c.statPoints} stat points to spend` },
     !c.potions.health && { id: 'draughts', place: DRAUGHTS, words: 'You have no health draughts' },
     gain > 0 && { id: 'gear', place: 'inn', words: `Something in your bag is better: +${number(gain)} power` },
   ].filter(Boolean);

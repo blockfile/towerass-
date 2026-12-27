@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { EMOTES, PLACES, TOWN_NAME, placeOf } from '@ascension/shared';
+import { EMOTES, PLACES, TOWN_NAME, placeOf, regionOf } from '@ascension/shared';
 import { Glyph } from '../components/icons.jsx';
 import { Slab } from '../components/ui.jsx';
 import { Stick } from '../fight/Hud.jsx';
@@ -11,7 +11,7 @@ import { useParty } from '../lib/party.js';
 import Chat from './Chat.jsx';
 import { DOORS } from './doors.js';
 import { Invitation, People, PlayerCard } from './People.jsx';
-import { Controls, Gestures, Places, SIGN, firstTime, seen, soldWords } from './Panels.jsx';
+import { Controls, Gestures, Places, SIGN, STOP_LABEL, firstTime, seen, soldWords } from './Panels.jsx';
 import { Close, Key } from './parts.jsx';
 import { nextSteps } from './next.js';
 import { useTown } from './store.js';
@@ -42,13 +42,24 @@ function World({ counts, offline, fighting, brief }) {
 }
 
 /** One lit line for the way up and at most one quiet one under it. Pressing one walks there and goes in. */
-function Next({ ref, lit, quiet, onGo }) {
+function Next({ ref, lit, quiet, progress, onGo }) {
+  const region = lit?.floorId && regionOf(lit.floorId);
+  const floors = region && Array.from({ length: region.floors[1] - region.floors[0] + 1 }, (_, i) => region.floors[0] + i);
   const line = (step, picture, more) => (
     <button type="button" className={cx('town-step slab slab-btn', step === lit && 'is-lit')} aria-label={step.destination ? step.words : undefined} title={`Walk to ${inSentence(placeOf(step.place).name)} and go in`} onClick={() => onGo(step)}>
       {picture}
-      <span className="min-w-0">
+      <span className="min-w-0 grow">
         {step.destination ? <><span className="town-floor">Next · {step.floor}</span>{step.destination}</> : step.words}
         {more && <small>{more}</small>}
+        {step === lit && region && (
+          <span className="town-region" aria-hidden="true">
+            <span>{region.name}</span>
+            <span>{floors.filter((n) => progress[n]).length} / {floors.length}</span>
+            <span className="town-ascent">
+              {floors.map((n) => <i key={n} className={progress[n] ? 'is-cleared' : n === step.floorId ? 'is-next' : undefined} />)}
+            </span>
+          </span>
+        )}
       </span>
     </button>
   );
@@ -79,6 +90,28 @@ function Climbing({ climbing }) {
         </span>
       ))}
     </div>
+  );
+}
+
+// The map and these quick routes use the same walk to a door.
+const STOPS = ['forge', 'market', 'still', 'gate', 'hall', 'inn', 'vault'].filter((id) => DOORS[id]);
+
+function Destinations({ town, sales }) {
+  return (
+    <nav className="town-routes" aria-label="Walk to a destination">
+      {STOPS.map((id) => {
+        const place = placeOf(id);
+        const sold = id === 'market' && sales > 0;
+        return (
+          <button key={id} type="button" className={cx(id === 'gate' && 'is-gate')} onClick={() => town.goTo(id)}
+            title={place.name + ' · ' + place.does} aria-label={'Walk to ' + inSentence(place.name) + (sold ? ', ' + soldWords(sales) : '')}>
+            <Glyph id={SIGN[id]} />
+            {STOP_LABEL[id]}
+            {sold && <span className="town-sale">{sales}</span>}
+          </button>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -270,7 +303,7 @@ export default function TownHud({ town }) {
 
         <div className="town-west">
           <World counts={s.counts} offline={s.offline} fighting={!!me?.fight} brief={busy} />
-          {lines && <Next ref={next} lit={lit} quiet={quiet} onGo={(step) => town.goTo(step.place, step)} />}
+          {lines && <Next ref={next} lit={lit} quiet={quiet} progress={me.character.progress} onGo={(step) => town.goTo(step.place, step)} />}
           {!compact && <Climbing climbing={s.counts.climbing} />}
           <Chat town={town} open={chatting} onOpen={chat} onClose={() => shut('chat')} onPick={(id) => { if (compact) setChatting(false); town.select(id); }} compact={compact} hidden={busy} />
         </div>
@@ -300,6 +333,7 @@ export default function TownHud({ town }) {
           </div>
         </div>
 
+        {!compact && !top && !prompt && !s.invite && <Destinations town={town} sales={sales} />}
         <div className="town-south">
           {!compact && prompt}
           {s.line && s.folk && <Speech folk={s.folk} line={s.line} touch={touch} onNext={() => town.use()} onClose={() => shut('speech')} />}

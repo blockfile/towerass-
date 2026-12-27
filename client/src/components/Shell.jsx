@@ -11,7 +11,7 @@ import forge from '../assets/rooms/forge.webp';
 import hall from '../assets/rooms/hall.webp';
 import inn from '../assets/rooms/inn.webp';
 import market from '../assets/rooms/market.webp';
-import { Glyph, ItemIcon } from './icons.jsx';
+import { Glyph, ItemIcon, Spire } from './icons.jsx';
 import { Bar, Button, Loading, Money, Slab, toast } from './ui.jsx';
 
 /** What a hero has with them everywhere. The Tower, the forge and the market are places: their doors are in town. */
@@ -156,12 +156,25 @@ function Waiting({ n, what, className }) {
   );
 }
 
+function NavIcon({ id }) {
+  const paths = {
+    town: 'M2 11 12 3l10 8M5 9v11h5v-6h4v6h5V9M16 6V4h3v5',
+    party: 'M8 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0ZM3 20v-1a7 5 0 0 1 14 0v1ZM17 5a3 3 0 0 1 0 6m1 3q4 1 4 6',
+    hero: 'm12 2 8 3v7q-1 6-8 10-7-4-8-10V5Zm0 5 3 4-3 5-3-5Z',
+  };
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 lg:size-[1.375rem]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+      <path d={paths[id]} />
+    </svg>
+  );
+}
+
 function MainNav({ waiting, mobile = false }) {
   return (
     <nav aria-label="Main" className={mobile ? 'game-dock fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 pb-[env(safe-area-inset-bottom)] md:hidden' : 'hidden h-full md:flex'}>
       {LINKS.map(([to, label, icon]) => (
         <NavLink key={to} to={to} className="game-link">
-          <Glyph id={icon} className="size-6 md:size-5 lg:size-6" />
+          <NavIcon id={icon} />
           <span>{label}</span>
           <Waiting {...waiting[to]} className="absolute top-1 left-[calc(50%+0.6rem)] md:static" />
         </NavLink>
@@ -189,14 +202,14 @@ export default function Shell({ wallet = null }) {
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only z-50 bg-bone px-4 py-2 text-dusk-950 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
       <header className="game-header sticky top-0 z-20">
-        <div className="mx-auto flex h-16 max-w-[112rem] items-center gap-2 px-3 sm:gap-4 sm:px-4 lg:px-6 xl:gap-8">
+        <div className="mx-auto flex h-16 max-w-[120rem] items-center gap-2 px-3 sm:gap-4 sm:px-4 lg:px-6 xl:gap-8">
           <Link to="/town" className="flex shrink-0 items-center gap-2.5 text-bone no-underline" aria-label="The Ascension, back to town">
-            <Glyph id="tower" className="size-8 text-gold sm:size-9" />
-            <span className="hidden font-display text-[1.875rem] leading-none whitespace-nowrap xl:block">The Ascension</span>
+            <Spire className="size-9 text-gold sm:size-11" />
+            <span className="hidden font-display text-[1.65rem] leading-none tracking-[.035em] whitespace-nowrap xl:block">The Ascension</span>
           </Link>
           <MainNav waiting={waiting} />
-          <div className="ml-auto flex items-center gap-2 sm:gap-3 lg:gap-4">
-            <Money amount={c.gold} compact={c.gold >= COMPACT_GOLD_AT} className="sm:text-lg" />
+          <div className="game-account ml-auto flex items-center gap-2 sm:gap-3 lg:gap-4">
+            <Money amount={c.gold} compact={c.gold >= COMPACT_GOLD_AT} className="game-gold sm:text-lg" />
             {wallet}
             <HeroMenu me={me} />
           </div>
