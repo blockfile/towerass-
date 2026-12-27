@@ -380,9 +380,9 @@ describe('the ambush', () => {
     press(fight, h, 'dodge');
     const events = run(fight, 0.5);
     press(fight, h, 'potion', fight.now, { id: 'health' });
-    cast(fight, h, 'mend');
+    cast(fight, h, 'mend', fight.heroes[1]);
     events.push(...run(fight, 0.8));
-    cast(fight, h, 'sanctuary');
+    cast(fight, h, 'sanctuary', fight.heroes[1]);
     events.push(...run(fight, 0.8));
     expect(of(events, 'potion')).toHaveLength(1);
     expect(fight.foes[0].statuses.has('silenced')).toBe(true);

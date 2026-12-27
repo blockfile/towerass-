@@ -1,6 +1,6 @@
 /** What heroes do and suffer apart from their skills: moving, answering blows, potions, wounds, falling. Methods of Fight. */
 import {
-  ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, MANA_REGEN, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE,
+  ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, manaRegen, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE,
   SPRINT, evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, statFactor, statsOf,
 } from '@ascension/shared';
 import { PAD, dist, lerp, mod, r2, r3 } from './measure.js';
@@ -68,7 +68,7 @@ export const heroes = {
       h.trail.push({ at: this.now, x: h.x, z: h.z });
     }
     if (h.charges < h.maxCharges && this.now >= h.chargeAt) this.recharge(h);
-    this.fillMana(h, MANA_REGEN * (h.classId === 'mage' ? 2 : 1) * (1 + this.value(h, 'flow') + mod(h, 'regenMana')) * dt);
+    this.fillMana(h, manaRegen(h.classId) * (1 + this.value(h, 'flow') + mod(h, 'regenMana')) * dt);
   },
   recharge(h) {
     h.charges += 1;

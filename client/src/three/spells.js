@@ -28,7 +28,7 @@ const swing = (v, c, color, o = {}) => v.sweep(high(c.a.object.position, 0.85 + 
 const spin = (v, c, color, o = {}) => v.sweep(high(c.a.object.position, 0.6 + (c.i % 3) * 0.22), color, { yaw: c.yaw + c.i * 2.1, r: c.s.r, arc: TAU, turn: 1, life: 0.34, ...o });
 const strum = (v, c, color) => {
   v.chime(c.a.at(0.65), color, { n: 5, speed: 2.4, up: 1.1, size: 0.3 });
-  v.ring(flat(c.a), color, { to: c.s.r, life: 0.9, width: 0.07, power: 0.9 });
+  v.ring(flat(c.a), color, { to: c.s.kind === 'song' ? c.s.r : 1.6, life: 0.9, width: 0.07, power: 0.9 });
 };
 /** Rings of sound rolling forward through a sector or along a line. */
 const roll = (v, c, color, len, n, width) => {
@@ -191,15 +191,15 @@ export const FX = {
     cast: (v, c) => { v.pillar(c.spot, '#bfe4ff', { radius: c.s.r * 0.5, height: 7, life: 0.7, power: 0.5 }); v.ring(high(c.spot, 0.07), '#cdeeff', { to: c.s.r, life: 0.7, width: 0.12 }); },
     hit: (v, t, c) => splash(v, c, 6, { dir: null, speed: 1.8, gravity: 2 }) },
   ward: { color: '#a8f5e4', spark: '#5cc8b0',
-    cast: (v, c) => { seal(v, c.a.object.position, '#7fe6d2', 1.9); v.ring(c.a.at(0.5), '#a8f5e4', { from: 2, to: 1.1, life: 0.35, vertical: true, power: 1.2 }); lift(v, c.a, '#7fe6d2'); for (const { r } of c.s.aid) if (r) v.ring(flat(c.a), '#8ff0dc', { to: r, life: 0.8, width: 0.06, power: 1.2 }); } },
+    cast: (v, c) => { seal(v, c.a.object.position, '#7fe6d2', 1.9); v.ring(c.a.at(0.5), '#a8f5e4', { from: 2, to: 1.1, life: 0.35, vertical: true, power: 1.2 }); lift(v, c.a, '#7fe6d2'); } },
   weave: { color: '#b4c0ff', spark: '#8f9bff',
-    cast: (v, c) => { seal(v, c.a.object.position, '#a4b0ff', 3, 1.1, 1); for (const i of [0, 1, 2]) v.ring(flat(c.a), i % 2 ? '#8fd8ff' : '#b0a4ff', { to: c.s.aid[0].r * (0.4 + i * 0.3), life: 0.8, width: 0.05, delay: i * 0.09, power: 1.1 }); lift(v, c.a, '#b4c0ff', 26); } },
+    cast: (v, c) => { seal(v, c.a.object.position, '#a4b0ff', 3, 1.1, 1); for (const i of [0, 1, 2]) v.ring(flat(c.a), i % 2 ? '#8fd8ff' : '#b0a4ff', { to: 1 + i * 0.45, life: 0.8, width: 0.05, delay: i * 0.09, power: 1.1 }); lift(v, c.a, '#b4c0ff', 26); } },
 
   // ================================================================ warrior’s words
   oath: { color: '#bcd0ff', spark: '#8fb0ff',
     cast: (v, c) => { v.ring(c.a.at(0.6), '#bcd0ff', { to: 1.5, life: 0.34, vertical: true }); seal(v, c.a.object.position, '#a4bcff', 1.6); } },
   banner: { color: '#c4d8ff', spark: '#8fb4ff',
-    cast: (v, c) => { const r = c.s.aid[0].r; v.ring(flat(c.a), '#a8c4ff', { to: r, life: 0.85, width: 0.09, power: 1.3 }); v.ring(flat(c.a), '#dbe6ff', { to: r * 0.6, life: 0.7, width: 0.06, delay: 0.1 }); v.pillar(c.a.object.position, '#a8c4ff', { radius: 0.9, height: 7, life: 0.9 }); seal(v, c.a.object.position, '#c4d8ff', 2.4, 1.2, 1.1); v.kites.add({ at: high(c.a.object.position, 2.6), color: '#c4d8ff', power: 1.25 * (0.5 + 0.5 * v.gain), life: 1, step: (o, k) => { o.p.y = 2.5 + 0.35 * k; o.q.setFromAxisAngle(o.p.clone().set(0, 1, 0), (1 - k) ** 3 * 5); o.s.setScalar(1.7 * Math.min(1, k * 8) * (1 - Math.max(0, (k - 0.8) * 5))); } }); } },
+    cast: (v, c) => { const r = 2.4; v.ring(flat(c.a), '#a8c4ff', { to: r, life: 0.85, width: 0.09, power: 1.3 }); v.ring(flat(c.a), '#dbe6ff', { to: r * 0.6, life: 0.7, width: 0.06, delay: 0.1 }); v.pillar(c.a.object.position, '#a8c4ff', { radius: 0.9, height: 7, life: 0.9 }); seal(v, c.a.object.position, '#c4d8ff', 2.4, 1.2, 1.1); v.kites.add({ at: high(c.a.object.position, 2.6), color: '#c4d8ff', power: 1.25 * (0.5 + 0.5 * v.gain), life: 1, step: (o, k) => { o.p.y = 2.5 + 0.35 * k; o.q.setFromAxisAngle(o.p.clone().set(0, 1, 0), (1 - k) ** 3 * 5); o.s.setScalar(1.7 * Math.min(1, k * 8) * (1 - Math.max(0, (k - 0.8) * 5))); } }); } },
   fury: { color: '#ffc0a0', spark: '#ff8a5a',
     cast: (v, c) => { v.ring(flat(c.a), '#ffd0b8', { to: 2.6, life: 0.4, width: 0.14 }); v.flare(c.a.at(0.6), '#ffb08a', 2.2, 0.3); lift(v, c.a, '#ff9a6a', 34); v.rubble(c.a.object.position, 6, 1); } },
 
@@ -207,14 +207,14 @@ export const FX = {
   heal: { color: '#c4f8d2', spark: '#6fe0a0', cast: (v, c) => { v.flare(c.a.at(0.8), '#b6f5c8', 1.2, 0.3); seal(v, c.a.object.position, '#8fe8b0', 1.3, 0.5, 0.6); } },
   renew: { color: '#d4f8ae', spark: '#9fe07a', cast: (v, c) => { v.flare(c.a.at(0.8), '#c8f7a8', 1.1, 0.3); v.emit({ at: c.a.at(0.8), n: 14, color: '#b4ec8a', speed: 1.6, up: 1.4, gravity: 0.6, drag: 2, life: 0.9, size: 0.055 }); } },
   purify: { color: '#dcfbff', spark: '#9fe8f0',
-    cast: (v, c) => { v.ring(flat(c.a), '#bff4fa', { to: c.s.aid[0].r, life: 0.85, width: 0.09, power: 1.3 }); v.pillar(c.a.object.position, '#c8f6fa', { radius: 0.7, height: 5, life: 0.6, power: 0.7 }); lift(v, c.a, '#bff4fa', 26); } },
+    cast: (v, c) => { v.ring(flat(c.a), '#bff4fa', { from: 2, to: 0.45, life: 0.85, width: 0.09, power: 1.3 }); v.pillar(c.a.object.position, '#c8f6fa', { radius: 0.7, height: 5, life: 0.6, power: 0.7 }); lift(v, c.a, '#bff4fa', 26); } },
   callback: { color: '#f0ffe8', spark: '#b6f5c8',
-    cast: (v, c) => { v.pillar(c.a.object.position, '#dcf8dc', { radius: 1, height: 11, life: 1.2 }); v.ring(flat(c.a), '#c4f8d2', { to: 12, life: 1.1, width: 0.045, power: 1.1 }); seal(v, c.a.object.position, '#dcf8dc', 2.6, 1.3, 1); lift(v, c.a, '#dcf8dc', 40); } },
+    cast: (v, c) => { v.pillar(c.a.object.position, '#dcf8dc', { radius: 1, height: 11, life: 1.2 }); v.ring(flat(c.a), '#c4f8d2', { to: 2.6, life: 1.1, width: 0.045, power: 1.1 }); seal(v, c.a.object.position, '#dcf8dc', 2.6, 1.3, 1); lift(v, c.a, '#dcf8dc', 40); } },
   radiance: { color: '#fbf6e8', spark: '#ffe9bd',
-    cast: (v, c) => { v.pillar(c.a.object.position, '#fbf0d8', { radius: 0.7, height: 6, life: 0.6, power: 0.7 }); v.ring(flat(c.a), '#eef0ea', { to: c.s.r, life: 0.65, width: 0.16, power: 1.2 }); v.ring(flat(c.a), '#c4f8d2', { to: c.s.aid[0].r, life: 0.8, width: 0.05, delay: 0.08 }); v.emit({ at: c.a.at(0.7), n: 40, color: '#fff0cc', speed: 5, up: 2, gravity: 1.5, life: 0.8, size: 0.05 }); },
+    cast: (v, c) => { v.pillar(c.a.object.position, '#fbf0d8', { radius: 0.7, height: 6, life: 0.6, power: 0.7 }); v.ring(flat(c.a), '#eef0ea', { to: c.s.r, life: 0.65, width: 0.16, power: 1.2 }); if (c.s.aid[0]?.r) v.ring(flat(c.a), '#c4f8d2', { to: c.s.aid[0].r, life: 0.8, width: 0.05, delay: 0.08 }); v.emit({ at: c.a.at(0.7), n: 40, color: '#fff0cc', speed: 5, up: 2, gravity: 1.5, life: 0.8, size: 0.05 }); },
     hit: (v, t, c) => { v.flare(c.at, c.color, 1.6 * c.big, 0.2); splash(v, c, 12, { gravity: -0.5 }); } },
   bless: { color: '#fff4dc', spark: '#ffe4b0',
-    cast: (v, c) => { v.pillar(c.a.object.position, '#fff0d4', { radius: 0.6, height: 6, life: 0.7, power: 0.7 }); v.ring(flat(c.a), '#f0ecff', { to: c.s.aid[0].r, life: 0.8, width: 0.05 }); seal(v, c.a.object.position, '#f4eee0', 1.9, 0.9, 0.7); lift(v, c.a, '#fff0cc', 24); } },
+    cast: (v, c) => { v.pillar(c.a.object.position, '#fff0d4', { radius: 0.6, height: 6, life: 0.7, power: 0.7 }); v.ring(flat(c.a), '#f0ecff', { from: 2, to: 0.6, life: 0.8, width: 0.05 }); seal(v, c.a.object.position, '#f4eee0', 1.9, 0.9, 0.7); lift(v, c.a, '#fff0cc', 24); } },
   aegis: { color: '#e8eeff', spark: '#b8c8ff', cast: (v, c) => { v.ring(c.a.at(0.55), '#dbe4ff', { from: 1.9, to: 0.7, life: 0.34, vertical: true }); seal(v, c.a.object.position, '#c4d2ff', 1.5, 0.6); } },
   judgement: { color: '#fffaf0', spark: '#ffe9bd', ground: '#dfe4ff',
     fall: (v, c) => v.fall(c.spot, '#ffedb8', '#fff0cc', { shape: 'sword', size: 1.3, life: 0.3, from: [0, 9, 0] }),
@@ -234,9 +234,9 @@ export const FX = {
   songHearth: { color: '#a8f5c0', spark: '#6fe0a0', ground: '#7fe8a4', cast: (v, c) => strum(v, c, '#a8f5c0') },
   songDoubt: { color: '#a4a8ff', spark: '#6f70e8', ground: '#8488ff', cast: (v, c) => strum(v, c, '#a4a8ff') },
   crescendo: { color: '#ffdcf8', spark: '#e79bff',
-    cast: (v, c) => { v.ring(flat(c.a), '#ecb8ff', { from: 6, to: 0.6, life: 0.3, width: 0.06 }); v.after(0.2, () => { v.ring(flat(c.a), '#f0c8ff', { to: c.s.aid[0].r, life: 0.9, width: 0.1, power: 1.6 }); v.chime(c.a.at(0.6), '#f4ccff', { n: 12, speed: 5, up: 1.6, size: 0.34, life: 1.1 }); v.flare(c.a.at(0.6), '#f0c8ff', 3, 0.3); }); } },
+    cast: (v, c) => { v.ring(flat(c.a), '#ecb8ff', { from: c.s.r ?? 2, to: 0.6, life: 0.3, width: 0.06 }); v.after(0.2, () => { v.ring(flat(c.a), '#f0c8ff', { to: c.s.r ?? 2, life: 0.9, width: 0.1, power: 1.6 }); v.chime(c.a.at(0.6), '#f4ccff', { n: 12, speed: 5, up: 1.6, size: 0.34, life: 1.1 }); v.flare(c.a.at(0.6), '#f0c8ff', 3, 0.3); }); } },
   anthem: { color: '#ffe8ff', spark: '#dcb0ff',
-    cast: (v, c) => { for (const i of [0, 1, 2]) v.ring(flat(c.a), ['#ecb8ff', '#b4d8ff', '#c4f8d2'][i], { to: 12, life: 1.1, width: 0.035, delay: i * 0.16, power: 1 }); v.pillar(c.a.object.position, '#ecc4ff', { radius: 1, height: 9, life: 1.1 }); seal(v, c.a.object.position, '#ecc4ff', 3, 1.4, 1); for (const i of [0, 1, 2]) v.after(i * 0.16, () => v.chime(c.a.at(0.6), ['#f4ccff', '#c4e0ff', '#d0fadc'][i], { n: 8, speed: 5, up: 1.8, size: 0.34, life: 1.2 })); } },
+    cast: (v, c) => { for (const i of [0, 1, 2]) v.ring(flat(c.a), ['#ecb8ff', '#b4d8ff', '#c4f8d2'][i], { to: 2.5, life: 1.1, width: 0.035, delay: i * 0.16, power: 1 }); v.pillar(c.a.object.position, '#ecc4ff', { radius: 1, height: 9, life: 1.1 }); seal(v, c.a.object.position, '#ecc4ff', 3, 1.4, 1); for (const i of [0, 1, 2]) v.after(i * 0.16, () => v.chime(c.a.at(0.6), ['#f4ccff', '#c4e0ff', '#d0fadc'][i], { n: 8, speed: 5, up: 1.8, size: 0.34, life: 1.2 })); } },
   dissonance: { color: '#cda4ff', spark: '#8a5cf0',
     cast: (v, c) => { const { r, arc } = c.s; for (let i = 0; i < 4; i++) v.sweep(high(c.a.object.position, 0.85), i % 2 ? '#a878ff' : '#d8b8ff', { yaw: c.yaw, r: r * (0.4 + 0.2 * i), arc, turn: i % 2 ? -1 : 1, life: 0.3, delay: i * 0.05, power: 1.2 }); v.chime(ahead(c, 1.2, 1), '#cda4ff', { n: 3, speed: 3 }); },
     hit: (v, t, c) => { for (const i of [0, 1]) v.ring(c.at, i ? c.spark : c.color, { to: (1 + i * 0.5) * c.big, life: 0.28, vertical: true, delay: i * 0.05 }); splash(v, c, 18, { speed: 5.5 }); } },

@@ -13,7 +13,7 @@
  *   warn    { by, s, t0, flash, hit, parry, track, clip, go?, sky?, ailment? }   lock { id, s, go? }          cancel { ids }
  *   shots   { by, side, r, born, until, fx, list: [[id, x, z, vx, vz]] }                            gone { id, x, z, blast? }
  *   ring    { id, by, x, z, r0, speed, width, born, until }  blink { id, x, z, yaw }                phase { id }
- *   cast    { id, s, l, at, hit, x, z, yaw, tx, tz, ready }  dodge { id, at, dx, dz }   parry { id, at }
+ *   cast    { id, s, l, at, hit, x, z, yaw, tx, tz, allyId?, ready }  dodge { id, at, dx, dz }   parry { id, at }
  *   castCancel { id, s, at, busy, mana }      evade { id, passive: true } for an automatic evade
  *   evade   { id, perfect, ms }   parried { id, by, perfect, ms, blow? | shot? }   early { id }     broken { id, until }
  *   miss    { id, by, s }: the enemy evaded this physical cast
@@ -41,7 +41,7 @@
  *   down { id }   up { id }   grace { id }   pull { id, x, z }
  *   deny    { id, what, why?, ready?, busy?, charges?, chargeAt? }
  *           `busy`: when the hero's hands are really free
- *           why: locked|busy|cooldown|mana|alone (nobody to help)|asleep (it would only hit a boss at its entrance, which cannot be hurt yet)
+ *           why: locked|busy|cooldown|mana|target (missing or invalid hero)|alone (nobody to help)|asleep (it would only hit a boss at its entrance, which cannot be hurt yet)
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {

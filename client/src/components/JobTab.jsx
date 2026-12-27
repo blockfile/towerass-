@@ -4,7 +4,7 @@ import { lookOf } from '../three/actor.js';
 import { useLocation } from 'react-router';
 import {
   ANSWER, ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CHAIN_TIME, CLASSES, CLASS_ANSWER, DODGE,
-  FIRST_JOB, HELP_SHARE, JOB_BASE, JOB_MAX, MAX_LEVEL, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, jobSkills, placeOfSkill, attackRate, canPromote, castReduction, cooldownReduction, totalCastReduction,
+  FIRST_JOB, HEALING, healingPower, JOB_BASE, JOB_MAX, MAX_LEVEL, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, jobSkills, placeOfSkill, attackRate, canPromote, castReduction, cooldownReduction, totalCastReduction,
   MAX_ATTACK_AGI, MAX_ATTACK_RATE, SURE_HIT_DEX, TOP_FLOOR, enemyEvasion, missChance,
   evasion, heroStats, jobBonus, jobChangeCost, jobsOf, moveSpeed, perfectBonus, powerOf, resetCost, skillWords,
   promotionProgress, spendStats, startingAttrs, statCost, statPointsLeft, stepPrice,
@@ -27,7 +27,7 @@ function effectsOf(stats, perfect, classId) {
     str: [['Melee damage', '+' + pct(a.str * PER_POINT.one)], ['HP', '+' + pct(a.str * PER_POINT.hp)], ['Break damage', '+' + pct(a.str * PER_POINT.poise)]],
     agi: [['Attack speed', attackRate(classId, stats).toFixed(3) + ' attacks/s'], ['Move speed', moveSpeed(stats).toFixed(2) + ' m/s'], ['Dodge recharge', (DODGE.recharge * (1 - a.agi * PER_POINT.dodge)).toFixed(3) + ' s'], ['Passive evasion', pct(evasion(a))]],
     vit: [['Max HP', '+' + pct(a.vit * PER_POINT.vitHp)], ['Defense', '+' + a.vit * PER_POINT.vitDef]],
-    int: [['Magic damage', '+' + pct(a.int * PER_POINT.one)], ['Attack-based healing', '+' + pct(a.int * PER_POINT.one * HELP_SHARE)], ['Mana', '+' + pct(a.int * PER_POINT.mana)]],
+    int: [['Magic damage', '+' + pct(a.int * PER_POINT.one)], ['Healing power', healingPower(a)], ['Mana', '+' + pct(a.int * PER_POINT.mana)]],
     dex: [
       ['Ranged damage', '+' + pct(a.dex * PER_POINT.one)], ['Cooldowns', '−' + pct(cooldownReduction(stats))],
       ['Cast time', '−' + pct(totalCastReduction(stats))], ['Min. physical hit', pct(1 - missChance(a, enemyEvasion(TOP_FLOOR, true)))],
@@ -59,7 +59,7 @@ function TrainingGuide({ perfect, dex }) {
         <div className="grid gap-2 pb-3 text-base text-bone-dim">
           <p>Gain 3 points per level through base 45, then 6 per level. Every tenth level from 40 adds 4 more. At level 100 you have 490 points, enough for two stats at 99. The price rises by one point every 25 ranks. Every third job level grants a free bonus in green.</p>
           <p><strong>ATK</strong> powers physical hits. <strong>M.ATK</strong> powers spells. Both can crit on direct hits. Damage over time cannot crit.</p>
-          <p>Attack-based healing and shields use M.ATK for Mages and ATK for other jobs.</p>
+          <p>Healing spells use your <strong>INT</strong>. Healing power starts at {HEALING.base} and gains {HEALING.perInt} per INT. Attack-based shields use M.ATK for Mages and ATK for other jobs.</p>
           <p>Single-stat attacks gain {pct(PER_POINT.one)} damage per rank. Hybrid attacks gain {pct(PER_POINT.two)} per rank in either stat.</p>
           <p><strong>AGI</strong> speeds up movement and basic attacks. At {MAX_ATTACK_AGI} AGI, basic attacks reach {MAX_ATTACK_RATE.toFixed(2)} per second. Each rank adds 0.1 percentage points of passive evasion against ordinary enemies only, up to 10%.</p>
           <p><strong>VIT</strong> adds {pct(PER_POINT.vitHp)} max HP and {PER_POINT.vitDef} defense per rank. Defense reduces damage from enemy hits and their harmful effects.</p>

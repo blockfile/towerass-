@@ -1,10 +1,8 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, SKILLS, TAKES, supportPower, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, aidProblem, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { BREAK, SKILLS, TAKES, supportPower, healingPower, basicMana, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, resolveAid, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { linkCast } from './sequences.js';
 import { dist, mod, r2, r3 } from './measure.js';
 
-/** An ally this close to the aim point is the one that is meant. */
-const POINTED = 1.6;
 /** Below this share of HP a `low` heal is stronger. */
 const LOW = 0.35;
 const SONG_EVERY = 0.5;
@@ -73,10 +71,11 @@ export const skills = {
     const { yaw } = m;
     let tx = m.tx ?? from.x + forward(yaw)[0] * 5;
     let tz = m.tz ?? from.z + forward(yaw)[1] * 5;
-    const aid = m.allyId == null ? null : targetedAid(skill);
-    const ally = aid && this.heroes.find((o) => o.id === m.allyId);
-    if (aid) {
-      if (aidProblem(aid, h, ally)) return void no('target');
+    const aid = targetedAid(skill);
+    const aim = m.tx != null && m.tz != null ? { x: tx, z: tz } : null;
+    const { target: ally, problem } = aid ? resolveAid(aid, h, this.heroes, m.allyId, aim) : {};
+    if (problem) return void no('target');
+    if (ally) {
       tx = ally.x;
       tz = ally.z;
     }
@@ -119,6 +118,7 @@ export const skills = {
     }
     if (skill.cd && !free) h.ready[skill.id] = r3(at + cooldownSeconds(skill, h.stats, this.value(h, 'tempo')) - (job.inTime ?? 0));
     const event = { id: h.id, key: m.skill, s: skill.id, l: skill.level, at: r3(at), hit: r3(hit), x: r2(from.x), z: r2(from.z), yaw: r2(yaw), tx: r2(tx), tz: r2(tz), ready: h.ready[skill.id] ?? 0 };
+    if (ally) event.allyId = ally.id;
     if (skill.id === h.basic) event.duration = r3(dur);
     if (skill.castTime) {
       // Reserve the cost now. No shot, damage, heat or follow-up exists until release.
@@ -203,7 +203,9 @@ export const skills = {
     if (skill.fever && first && !this.result) this.spreadFever(skill, job);
     if (this.result) return;
     if (!job.saved && skill.kind !== 'field' && skill.kind !== 'song') {
-      for (const a of skill.aid) if (a.everyHit || (first && !a.onHit)) this.aid(h, a, this.receivers(a, job));
+      // Revival must precede any healing or buffs on that same target, including Anthem.
+      if (first) for (const a of skill.aid) if (a.raise) this.aid(h, a, this.receivers(a, job));
+      for (const a of skill.aid) if (!a.raise && (a.everyHit || (first && !a.onHit))) this.aid(h, a, this.receivers(a, job));
     }
     if (!first) return;
     if (skill.kind === 'song') this.sing(h, skill);
@@ -282,7 +284,13 @@ export const skills = {
     this.reached(h, hit, job);
     if (!hit.length) return;
     if (!before) {
-      h.mana = Math.min(h.stats.mana, h.mana + skill.gain);
+      // The first hit of each successful basic cast draws only the recovery earned since the last.
+      let mana = skill.gain;
+      if (skill.id === h.basic && mana) {
+        mana = basicMana(mana, this.now - (h.lastManaHit ?? -Infinity));
+        h.lastManaHit = this.now;
+      }
+      h.mana = Math.min(h.stats.mana, h.mana + mana);
       for (const a of skill.aid) if (a.onHit) this.aid(h, a, this.receivers(a, job));
     }
     if (skill.mendOnHit) this.heal(h, h.stats.hp * skill.mendOnHit, h);
@@ -453,16 +461,15 @@ export const skills = {
   receivers(a, job) {
     const { h, skill, tx, tz } = job;
     if (a.who === 'self') return [h];
+    if (a.who === 'ally' && !a.onHit) {
+      const o = job.ally;
+      if (!o || o.gone || o.online === false || o.down !== !!a.raise || (a.others && o === h) || dist(o, h) > a.r) return [];
+      return [o];
+    }
     const area = a.r ? { x: h.x, z: h.z, r: a.r } : (job.area ?? { x: tx, z: tz, r: skill.r });
-    const near = (a.raise ? this.heroes.filter((o) => o.down && !o.gone) : this.standing()).filter((o) => !(a.others && o === h) && dist(o, area) <= area.r);
-    // Resolve again at impact. A missed rescue must never move silently to a different hero.
-    if (job.ally && (a.who === 'ally' || a.raise?.n === 1) && !a.onHit) return near.filter((o) => o === job.ally);
-    const aim = { x: tx, z: tz };
-    if (a.raise) return near.sort((p, q) => dist(p, aim) - dist(q, aim)).slice(0, a.raise.n);
+    const near = this.standing().filter((o) => !(a.others && o === h) && dist(o, area) <= area.r);
     if (a.who === 'allies') return near;
-    // What a blow sets off was aimed at an enemy, so it cannot mean the ally who stands there.
-    const meant = a.onHit ? [] : near.filter((o) => dist(o, aim) <= POINTED).sort((p, q) => dist(p, aim) - dist(q, aim));
-    if (meant.length) return meant.slice(0, 1);
+    // A heal triggered by striking a foe has no friendly aim point.
     const worst = near.sort((p, q) => hpShare(p) - hpShare(q) || dist(p, h) - dist(q, h))[0];
     if (a.others) return worst ? [worst] : [];
     return [worst && hpShare(worst) < 1 ? worst : h];
@@ -470,15 +477,16 @@ export const skills = {
   /** Give one part of a skill's help. `beat` strengthens and `time` replaces the statuses of a song. */
   aid(h, a, to, { beat = 1, time, song = null } = {}) {
     for (const o of to) {
-      const worth = ({ power = 0, hpPct = 0, ownHpPct = 0, self = 1 }) => (power * supportPower(h) + hpPct * o.stats.hp + ownHpPct * h.stats.hp) * (o === h ? self : 1);
+      const shield = ({ power = 0, hpPct = 0, ownHpPct = 0, self = 1 }) => (power * supportPower(h) + hpPct * o.stats.hp + ownHpPct * h.stats.hp) * (o === h ? self : 1);
       if (a.raise) this.raise(o, a.raise);
       if (a.cleanse) this.cleanse(o);
       if (a.heal) {
         const bonus = a.heal.regen && o.statuses.has('regen') ? 1 + a.heal.regen : 1;
-        this.heal(o, worth(a.heal) * bonus * (hpShare(o) < LOW ? (a.heal.low ?? 1) : 1), h);
+        const amount = a.heal.power * healingPower(h.attrs) * (o === h ? a.heal.self ?? 1 : 1);
+        this.heal(o, amount * bonus * (hpShare(o) < LOW ? (a.heal.low ?? 1) : 1), h);
       }
       if (a.mana) this.fillMana(o, a.mana);
-      if (a.shield) this.shield(o, worth(a.shield), a.shield.time * (o === h ? 1 : 1 + mod(h, 'buffTime')));
+      if (a.shield) this.shield(o, shield(a.shield), a.shield.time * (o === h ? 1 : 1 + mod(h, 'buffTime')));
       for (const s of a.grant ?? []) this.grant(o, s, h, { beat, time: time ?? s.time, song });
     }
   },

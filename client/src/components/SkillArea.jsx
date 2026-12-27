@@ -9,7 +9,8 @@ const EDGE = 5;
  *   [{ c: [x, y], r } | { arc, r } | { w, len }]: a circle, a slice in front of the hero, a strip in front of the hero
  */
 function ground(s) {
-  const ally = Math.max(0, ...s.aid.map((a) => a.r ?? 0));
+  // A target's cast range is not an area of effect.
+  const ally = Math.max(0, ...s.aid.map((a) => a.who === 'allies' ? a.r ?? 0 : 0));
   switch (s.kind) {
     case 'cone':
       return [{ arc: s.arc, r: s.r }];

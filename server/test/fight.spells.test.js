@@ -97,7 +97,7 @@ it('a borrowed Fireball uses the borrower’s DEX and stays interruptible', () =
 it.each([['judgement', 0.32], ['daybreak', 0.48], ['callBack', 0.48]])('cleric %s can be interrupted and uses DEX', (id, wind) => {
   const { fight, h } = duel({ party: [['cleric', { level: 70, skills: { [id]: 1 }, slots: [id], stats: { attrs: { ...startingAttrs(), dex: 100 } } }], 'mage'] });
   if (id === 'callBack') fight.fall(fight.heroes[1]);
-  cast(fight, h, id);
+  cast(fight, h, id, id === 'callBack' ? fight.heroes[1] : undefined);
   const [event] = of(fight.events, 'cast');
   expect(event.hit - event.at).toBeCloseTo(wind, 3);
   press(fight, h, 'dodge');

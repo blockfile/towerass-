@@ -9,7 +9,7 @@ import { trackCast } from './castClock.js';
 
 const SWINGS = new Set(['slash', 'holy', 'impact', 'venom', 'rend', 'rupture', 'whirl', 'execute']);
 
-/** `e` is a cast event: { x, z, yaw, tx, tz, hit }. */
+/** `e` is a cast event: { x, z, yaw, tx, tz, hit, allyId? }. */
 export function showCast(game, u, s, e) {
   const { vfx } = game;
   const a = u.actor;
@@ -35,7 +35,7 @@ export function showCast(game, u, s, e) {
   const show = (fn) => (own ? vfx.dimly(1 + rich * 0.1, 1 + rich * 0.25, fn) : vfx.dimly(0.42, 0.4, fn));
   const travels = s.kind === 'dash' || s.kind === 'blink' || s.kind === 'leap';
   const context = (i) => ({ a, at: travels ? start : a.object.position.clone().setY(0), spot, yaw: e.yaw, s, i, rich, color: fx.color, spark: fx.spark, ground: fx.ground ?? fx.color });
-  const grand = (i) => rich && GRAND[s.kind]?.(vfx, context(i));
+  const grand = (visual) => rich && GRAND[s.kind]?.(vfx, visual);
   // Rejoining an ongoing channel should only play its remaining pulses.
   const resumed = e.channelUntil ? Math.min(net.now(), until) : -Infinity;
   const at = (t, fn) => {
@@ -58,7 +58,7 @@ export function showCast(game, u, s, e) {
     times((i) => {
       show(() => {
         vfx.dimly(i ? 0.7 : 1, i ? 0.6 : 1, () => fx.land(vfx, context(i)));
-        grand(i);
+        grand(context(i));
       });
       if (own && (!s.channel || !i)) game.jolt(Math.min(0.6, s.r * 0.08));
       sfx.skill(s, own, i);
@@ -72,10 +72,22 @@ export function showCast(game, u, s, e) {
   times((i) => {
     if (u.down) return;
     show(() => {
-      (s.kind === 'leap' ? fx.land : fx.cast)?.(vfx, context(i));
-      // Shouts and blessings that reach enemies: a second, colder ring says how far.
+      const visual = context(i);
+      // The caster keeps their animation. Place the healing or blessing on the moving recipient.
+      const ally = e.allyId != null && game.units.get(e.allyId);
+      if (ally && ally !== u) {
+        if (s.aid[0]?.who === 'self' || s.keepSong) {
+          vfx.ring(ally.actor.at(0.15), fx.color, { from: 1.35, to: 0.5, life: 0.45, width: 0.08 });
+          vfx.flare(ally.actor.at(0.8), fx.spark, 1.2, 0.3);
+        } else {
+          visual.a = ally.actor;
+          visual.at = ally.actor.object.position.clone().setY(0);
+        }
+      }
+      (s.kind === 'leap' ? fx.land : fx.cast)?.(vfx, visual);
+      // Enemy effects still radiate from the caster.
       if (s.kind === 'aid' && s.r) vfx.ring(a.at(0).setY(0.08), '#c9c4ff', { to: s.r, life: 0.6, width: 0.1, power: 1.2 });
-      grand(i);
+      grand(visual);
     });
     if (!swing || i) sfx.skill(s, own, i);
     if (own && (s.kind === 'leap' || (s.kind === 'nova' && s.poise > 9 && !i) || s.kind === 'line')) game.jolt(0.3);

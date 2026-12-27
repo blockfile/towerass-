@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOCUS, GRACE, MANA_REGEN, PATTERNS, SKILLS, TICK, UNIT_FLAG, mitigation, moveSpeed, skillAt } from '@ascension/shared';
+import { FOCUS, GRACE, manaRegen, PATTERNS, SKILLS, TICK, UNIT_FLAG, mitigation, moveSpeed, skillAt } from '@ascension/shared';
 import { BLOW, cast, duel, evenDice, of, press, run, sum, throwBlow, until } from './support/arena.js';
 
 const forever = Infinity;
@@ -289,11 +289,11 @@ describe('mana', () => {
       h.mana = 0;
       const t = fight.now;
       run(fight, 1);
-      return h.mana / (h.stats.mana * MANA_REGEN * (fight.now - t));
+      return h.mana / (h.stats.mana * manaRegen(classId) * (fight.now - t));
     };
     expect(gained('warrior', {})).toBeCloseTo(1);
     expect(gained('warrior', {}, 0.5)).toBeCloseTo(1.5);
-    expect(gained('mage', { deepWell: 5 }, 0.6)).toBeCloseTo(2 * (1 + 0.6 + 0.4));
+    expect(gained('mage', { deepWell: 5 }, 0.6)).toBeCloseTo(1 + 0.6 + 0.4);
   });
 });
 
@@ -434,5 +434,38 @@ describe('what everyone sees', () => {
     expect(view.units[0].st).toEqual([{ s: 'might', until: null, v: skillAt('hymnOfValor', 3).aid[0].grant[0].value }, { s: 'guard', until: expect.any(Number), v: 0.1, span: 2 }]);
     expect(view.songs).toEqual([{ k: 'song', by: 1, s: 'hymnOfValor', l: 3, r: skillAt('hymnOfValor', 3).r, born: expect.any(Number), until: expect.any(Number) }]);
     expect(view.fields).toEqual([{ k: 'field', id: expect.any(Number), by: 1, s: 'cinderfield', l: 2, x: 1, z: 1, r: skillAt('cinderfield', 2).r, born: expect.any(Number), until: expect.any(Number) }]);
+  });
+});
+
+describe('mana recovery during combat', () => {
+  it('pays the first basic hit in full, then shares recovery across rapid attacks', () => {
+    const { fight, h } = duel({ party: [['warrior', { skills: { strike: 5 }, stats: { attrs: { agi: 100 } } }]], dice: evenDice });
+    h.mana = 0;
+    const start = fight.now;
+    const gain = skillAt('strike', 5).gain;
+    let first;
+    for (let i = 0; i < 10; i++) {
+      press(fight, h, 'cast', fight.now, { skill: 'strike' });
+      const hits = of(run(fight, .2), 'dmg');
+      expect(hits).toHaveLength(1);
+      first ??= h.lastManaHit;
+    }
+    const passive = (fight.now - start) * h.stats.mana * .006;
+    expect(h.mana - passive).toBeCloseTo(gain * (1 + h.lastManaHit - first));
+    expect(h.mana).toBeLessThan(4 * gain);
+    run(fight, 2);
+    const before = h.mana;
+    press(fight, h, 'cast', fight.now, { skill: 'strike' });
+    run(fight, .2);
+    expect(h.mana - before).toBeCloseTo(gain + .2 * h.stats.mana * .006);
+  });
+
+  it('retains the Mage recovery bonus and a draught still restores 60% instantly', () => {
+    const { fight, h } = duel({ classes: ['mage'] });
+    h.mana = 0;
+    run(fight, 1);
+    expect(h.mana / h.stats.mana).toBeCloseTo(.008, 5);
+    press(fight, h, 'potion', fight.now, { id: 'mana' });
+    expect(h.mana / h.stats.mana).toBeCloseTo(.608, 5);
   });
 });

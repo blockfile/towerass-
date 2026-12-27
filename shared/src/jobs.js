@@ -93,7 +93,10 @@ export function spendStats(points, plan, from = Object.fromEntries(ATTRS.map((k)
   }
 }
 export const PER_POINT = { hp: 0.0015, vitHp: 0.004, vitDef: 1, poise: 0.003, speed: 0.3, dodge: 0.002, mana: 0.004, cooldown: 0.001, chain: 0.004, crit: 0.15, critDmg: 0.2, one: 0.006, two: 0.004 };
-/** Healing and shields grow a third as fast: HP hardly grows with stats, so healing would run away. */
+/** A small base keeps healing useful before the first stat allocation. */
+export const HEALING = { base: 15, perInt: 5 };
+export const healingPower = (attrs) => HEALING.base + HEALING.perInt * (attrs?.int ?? 1);
+/** Attack-based shields grow at one third of the damage rate. */
 export const HELP_SHARE = 1 / 3;
 export const statFactor = (attrs, stats) => 1 + stats.reduce((n, k) => n + (attrs[k] ?? 0), 0) * (stats.length > 1 ? PER_POINT.two : PER_POINT.one);
 /** One Answer at a time: the first one of the class from job level 10, and in its place that of the superior job. */

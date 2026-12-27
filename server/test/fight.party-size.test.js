@@ -35,13 +35,15 @@ it('fits the whole party in the entrance and scales newly spawned enemies to the
 });
 
 it.each([['cleric', 'callBack', 10], ['cleric', 'highWater', 5], ['bard', 'anthem', 10]])(
-  '%s can use %s to revive all seven fallen allies', (classId, id, rank) => {
+  '%s can use %s to revive one chosen hero among seven fallen allies', (classId, id, rank) => {
     const party = [[classId, { level: 80, skills: { [id]: rank } }], ...Array(PARTY_LIMIT - 1).fill('warrior')];
     const { fight, h } = duel({ party });
     for (const member of fight.heroes.slice(1)) fight.fall(member);
-    cast(fight, h, id);
+    const chosen = fight.heroes[PARTY_LIMIT - 1];
+    cast(fight, h, id, chosen);
     run(fight, 1);
-    expect(fight.standing()).toHaveLength(PARTY_LIMIT);
+    expect(fight.standing().map((o) => o.id)).toEqual([h.id, chosen.id]);
+    if (id === 'anthem') expect(chosen.statuses.has('might')).toBe(true);
   },
 );
 

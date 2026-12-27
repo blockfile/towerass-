@@ -172,7 +172,7 @@ test('whoever lets the game choose at every level has the great skills of the pa
 
 test('healing over time is told as a whole', () => {
   const { power, time } = G.skillAt('renewal', 5).aid[0].grant[0];
-  assert.ok(G.skillWords('renewal', 5).includes(`${Math.round(power * time * 100)}% attack in HP over ${time} s`), G.skillWords('renewal', 5));
+  assert.ok(G.skillWords('renewal', 5).includes(`${Math.round(power * time * 100)}% of your healing power in HP over ${time} s`), G.skillWords('renewal', 5));
 });
 
 test('passive skills raise hero stats and never lower one', () => {
@@ -186,4 +186,26 @@ test('passive skills raise hero stats and never lower one', () => {
 test('cast descriptions show the actual delay from release to impact, even below 100 ms', () => {
   assert.match(G.skillWords('cataclysm', 1), /0[.]45 s/);
   assert.match(G.skillWords('starfall', 5), /0[.]05 s/);
+});
+
+test('all ranks of direct support keep one target and songs and fields keep their areas', () => {
+  for (const { id, max } of all) for (let rank = 1; rank <= max; rank++) {
+    const s = G.skillAt(id, rank);
+    const target = G.targetedAid(s);
+    if (s.kind === 'aid') {
+      assert.ok(!s.aid.some(a => a.who === 'allies'), id);
+      for (const a of s.aid) {
+        if (a.who === 'ally') assert.equal(target.r, a.r, id);
+        if (a.raise) assert.equal(a.raise.n, 1, id);
+      }
+    }
+    if (s.kind === 'field' || s.kind === 'song') {
+      assert.equal(target, null, id);
+      assert.ok(s.aid.every(a => a.who !== 'ally'), id);
+    }
+    for (const a of s.aid) if (a.heal) {
+      assert.ok(a.heal.power > 0, id);
+      assert.equal(a.heal.hpPct, undefined, id);
+    }
+  }
 });

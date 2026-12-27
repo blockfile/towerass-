@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, JUMP_TIME, SPRINT, skillOf, targetedAid, aidProblem, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
@@ -35,8 +35,6 @@ import { Unseen } from './unseen.js';
 const SUFFER = { burn: 'Burning', poison: 'Poisoned', bleed: 'Bleeding', stun: 'Stunned', frightened: 'Frightened', slow: 'Slowed', weaken: 'Weakened', sunder: 'Sundered', mark: 'Marked' };
 /** What is pressed up to this long too soon, in seconds, happens as soon as it can. */
 const SOON = 0.1;
-/** How close the pointer must be to someone to mean them. */
-const POINTING = 1.6;
 /** So many signs fit above the bar of a lesser enemy; on a phone one less. */
 const ABOVE_BAR = 4;
 const STATUS_GLOW = { burn: '#ff8a3a', poison: '#7fd860', bleed: '#e0506a', slow: '#8fdcff', stun: '#fff0c8', guard: '#a4bcf0', aegis: '#dbe4ff', oath: '#a8c4ff', regen: '#7fe8a4', might: '#ffc49a', keen: '#fff0c8', swift: '#9fdcff', tempo: '#b9a8ff', flow: '#7fc0ff', taunt: '#d8b4c0' };
@@ -264,7 +262,7 @@ export class Game {
     this.me.allyId = null;
     this.me.helps = m.skills.some((id) => {
       const skill = this.skill(id);
-      return targetedAid(skill) || skill.aid.some((a) => a.who === 'allies' && !a.onHit);
+      return targetedAid(skill) || this.healingCircle(skill);
     });
     for (const b of fight.blows) this.warn(b);
     for (const s of [...fight.shots, ...fight.rings]) this.on(s);
@@ -1167,32 +1165,34 @@ export class Game {
       if (pressed) this.float(m.u, 'Not enough mana', 'note');
       return false;
     }
-    const aid = allyId == null ? null : targetedAid(s);
-    const target = allyId == null ? null : this.units.get(allyId);
+    const aid = targetedAid(s);
+    let target = allyId == null ? null : this.units.get(allyId);
     if (aid) {
-      const problem = aidProblem(aid, m, target) ?? (target.bits & UNIT_FLAG.offline ? 'Ally offline' : null);
+      const aim = allyId == null ? this.pointerPoint() : null;
+      const choice = resolveAid(aid, m, this.heroes(), allyId, aim);
+      target = choice.target;
+      const problem = choice.problem ?? (target?.bits & UNIT_FLAG.offline ? 'Ally offline' : null);
       if (problem) {
         if (pressed) this.float(m.u, problem, 'note');
         return false;
       }
-    }
-    if (s.kind === 'aid' && !s.aid.some((a) => this.canHelp(a))) {
-      if (pressed) this.float(m.u, 'Nobody to help here', 'note');
-      return false;
+      // Lock a pointed hero just like a party row, including while the cast is buffered.
+      allyId = target?.id;
     }
     if (now < hands || now < ready) {
       if (pressed) m.buffered = { id, allyId };
       return false;
     }
     // A placed healing circle aims at their position. It stays on the ground after casting.
-    const circle = target && !target.down && (s.kind === 'zone' || s.kind === 'field') && s.range > 1 && s.aid.some((a) => a.heal);
-    const aim = aid || circle ? target : this.aimFor(s);
+    const circle = target && !target.down && this.healingCircle(s);
+    const aim = (aid || circle) && target ? target : this.aimPoint();
     const yaw = aim ? yawTo(m.x, m.z, aim.x, aim.z) : m.yaw;
     let [tx, tz] = aim ? [aim.x, aim.z] : [m.x + forward(yaw)[0] * 4, m.z + forward(yaw)[1] * 4];
     const reach = Math.hypot(tx - m.x, tz - m.z);
     if (s.range && reach > s.range) [tx, tz] = [lerp(m.x, tx, s.range / reach), lerp(m.z, tz, s.range / reach)];
     [tx, tz] = this.ground.place(tx, tz);
-    net.send({ t: 'cast', skill: id, ...(aid && { allyId }), ...this.where(), yaw, tx, tz, at });
+    const recipient = aid && target ? { allyId } : {};
+    net.send({ t: 'cast', skill: id, ...recipient, ...this.where(), yaw, tx, tz, at });
     m.yaw = yaw;
     if (!free) m.mana -= s.mana;
     if (free) delete m.freeCasts[id];
@@ -1207,7 +1207,7 @@ export class Game {
     m.stride = basic ? m.bound.blow?.pace : m.bound.blow?.skills;
     m.givesWay = basic ? at + givesWay(s, wind) : Infinity;
     const hit = at + wind;
-    showCast(this, m.u, s, { s: s.id, at, x: m.x, z: m.z, yaw, tx, tz, hit, ...(basic && { duration: dur }), ...(s.channel && { channelUntil: hit + channelDuration(s) }) });
+    showCast(this, m.u, s, { s: s.id, at, x: m.x, z: m.z, yaw, tx, tz, hit, ...recipient, ...(basic && { duration: dur }), ...(s.channel && { channelUntil: hit + channelDuration(s) }) });
     this.travel(s, yaw, tx, tz, hit);
     return true;
   }
@@ -1255,29 +1255,23 @@ export class Game {
     }
     return best;
   }
-  aimPoint() {
+  pointerPoint() {
     const { aim } = this.input;
     if (aim && this.camera) {
       ray.setFromCamera({ x: (aim.x / this.size.width) * 2 - 1, y: 1 - (aim.y / this.size.height) * 2 }, this.camera);
       const p = ray.ray.intersectPlane(plane, V);
       if (p) return { x: p.x, z: p.z };
     }
-    return this.nearest(this.me.x, this.me.z);
+    return null;
+  }
+  aimPoint() {
+    return this.pointerPoint() ?? this.nearest(this.me.x, this.me.z);
   }
   heroes() {
     return [...this.units.values()].filter((u) => u.kind === 'hero');
   }
-  /** Whether there is anyone this part of a skill's help could go to. */
-  canHelp(a) {
-    if (!a.others && !a.raise) return true;
-    return this.heroes().some((h) => h.down === !!a.raise && h !== this.me.u && Math.hypot(h.x - this.me.x, h.z - this.me.z) <= a.r);
-  }
-  /** Where a skill goes: to the pointer; without one, help goes to whoever needs it most. */
-  aimFor(s) {
-    const help = s.kind === 'aid' && s.aid.find((a) => a.who === 'ally');
-    if (this.input.aim || !help) return this.aimPoint();
-    const near = this.heroes().filter((h) => !h.down && !(help.others && h === this.me.u) && Math.hypot(h.x - this.me.x, h.z - this.me.z) <= help.r);
-    return near.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] ?? this.aimPoint();
+  healingCircle(s) {
+    return (s.kind === 'zone' || s.kind === 'field') && s.range > 1 && s.aid.some((a) => a.heal);
   }
 
   // ================================================================ every frame
@@ -1471,15 +1465,11 @@ export class Game {
   point(p, aim) {
     const m = this.me;
     const selected = this.units.get(m.allyId);
-    let best = selected && !this.over ? { h: selected } : null;
-    if (!best && m.helps && p && aim) for (const h of this.heroes()) {
-      const d = Math.hypot(h.x - p.x, h.z - p.z);
-      if (h !== m.u && !h.down && d < (best?.d ?? POINTING)) best = { h, d };
-    }
+    const best = !this.over && (selected ?? (m.helps && aim && pointedHero(this.heroes(), p)));
     if (!this.pointed) this.pointed = this.vfx.ground.add('feet', { at: m.u, reach: 0.95, color: '#c4f8d8', power: 1.2 });
     if (!this.pointed) return;
     this.pointed.fade = best ? 1 : 0;
-    if (best) this.pointed.p.set(best.h.x, this.pointed.p.y, best.h.z);
+    if (best) this.pointed.p.set(best.x, this.pointed.p.y, best.z);
   }
 
   /**

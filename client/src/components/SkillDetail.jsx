@@ -1,8 +1,8 @@
 import { Fragment, memo, useState } from 'react';
 import {
-  CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
+  CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
   STATS, attackStat, channelDuration, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
-  skillText, spellTiming, cooldownSeconds, statFactor, statsOf, supportStat,
+  skillText, targetedAid, spellTiming, cooldownSeconds, statFactor, statsOf, supportStat,
 } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { compare, gains } from '../lib/skillFacts.js';
@@ -178,10 +178,9 @@ function Scaling({ label, attrs, keys, stat, value, share = 1 }) {
 function SkillStats({ s, stats, classId }) {
   const damage = [s, s.ends, s.again, s.jar, s.dare, s.stands?.answer].find((part) => part?.power || part?.to.some((x) => x.power || x.id === 'cursed'));
   const stat = damage && attackStat(damage);
-  const heal = s.wordHeal || s.lingers?.heal || s.aid.some((a) => a.heal?.power || a.grant?.some((x) => x.power));
   const shield = s.home?.power || s.aid.some((a) => a.shield?.power);
   const aidStat = supportStat(classId);
-  const help = heal && shield ? 'healing and shielding' : heal ? 'healing' : 'shielding';
+  const target = targetedAid(s);
   return (
     <div className="mt-2 grid gap-2 text-sm text-bone-dim">
       {(!s.step || s.delay > 0 || s.castTime) && (
@@ -195,7 +194,9 @@ function SkillStats({ s, stats, classId }) {
       )}
       {s.castTime && <p>Dodging or losing HP to a direct hit interrupts the cast. You recover mana and reset the cooldown if interrupted before release.{s.channel && ' After the first pulse, only the remaining pulses are lost.'}</p>}
       {damage && <Scaling label="damage" stat={stat} value={stats[stat]} attrs={stats.attrs} keys={statsOf(s.id, s)} />}
-      {(heal || shield) && <Scaling label={help} stat={aidStat} value={stats[aidStat]} attrs={stats.attrs} keys={helpStatsOf(s.id)} share={HELP_SHARE} />}
+      {target && <p className="skill-scaling"><strong>{target.enemy ? 'Ally or enemy' : target.others ? 'One teammate' : 'One hero'}</strong>{Number.isFinite(target.r) && ` · ${target.r} m`} · Select or aim directly</p>}
+      {usesHealingPower(s) && <p className="skill-scaling"><strong>Healing power {healingPower(stats.attrs)}</strong> · {HEALING.base} base + {HEALING.perInt} per INT ({stats.attrs.int} INT)</p>}
+      {shield && <Scaling label="shielding" stat={aidStat} value={stats[aidStat]} attrs={stats.attrs} keys={helpStatsOf(s.id)} share={HELP_SHARE} />}
     </div>
   );
 }

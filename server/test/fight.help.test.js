@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { SKILLS, TICK, skillAt } from '@ascension/shared';
+import { SKILLS, TICK, healingPower, skillAt, skillOf } from '@ascension/shared';
 import { cast, duel, evenDice, of, press, run } from './support/arena.js';
 
-/** A party with room to heal: everyone at this share of 100,000 HP, attack 1000. */
+/** A party with room to heal: everyone at this share of 100,000 HP, attack 1000 and 77 INT. */
 function wounded(party, share = 0.5, more = {}) {
   const d = duel({ party, dice: evenDice, ...more });
   for (const h of d.fight.heroes) {
     h.stats = { ...h.stats, hp: 100_000, atk: 1000, matk: 1000 };
+    h.attrs = { ...h.attrs, int: 77 };
     h.hp = 100_000 * share;
   }
   return d;
@@ -15,7 +16,7 @@ const healed = (h, share = 0.5) => h.hp - 100_000 * share;
 
 describe('who gets help', () => {
   const party = [['cleric', { skills: { mend: 1 } }], 'warrior', 'mage'];
-  it('the ally at the aim point, else whoever is hurt the most, else yourself', () => {
+  it('aim chooses the closest hero under the pointer and a missed aim spends nothing', () => {
     const { fight, h } = wounded(party);
     const [, a, b] = fight.heroes;
     Object.assign(a, { x: 4, z: -2, hp: 40_000 });
@@ -26,9 +27,10 @@ describe('who gets help', () => {
     };
     expect(target({ x: 5.4, z: -2 })).toBe(b.id);
     expect(target({ x: 4.4, z: -2 })).toBe(a.id);
-    expect(target({ x: 0, z: 5 })).toBe(a.id);
-    a.hp = b.hp = 100_000;
-    expect(target({ x: 0, z: 5 })).toBe(h.id);
+    expect(target({ x: 0, z: 5 })).toBeUndefined();
+    expect(h.ready.mend).toBeUndefined();
+    expect(h.mana).toBe(h.stats.mana);
+    expect(target(h)).toBe(h.id);
   });
   it('help does not reach further than it says', () => {
     const { fight, h } = wounded([['cleric', { skills: { purify: 1 } }], 'warrior', 'mage']);
@@ -37,12 +39,14 @@ describe('who gets help', () => {
     const { r } = skillAt('purify', 1).aid[0];
     Object.assign(near, { x: h.x + r - 0.1, z: 0 });
     Object.assign(far, { x: h.x + r + 0.1, z: 0 });
-    cast(fight, h, 'purify');
-    expect(of(run(fight, 0.4), 'heal').map((e) => e.id)).toEqual([h.id, near.id]);
+    cast(fight, h, 'purify', far);
+    expect(of(run(fight, 0.4), 'deny')[0].why).toBe('target');
+    cast(fight, h, 'purify', near);
+    expect(of(run(fight, 0.4), 'heal').map((e) => e.id)).toEqual([near.id]);
   });
   it('`others` leaves out the hero who casts', () => {
     const { fight, h } = wounded([['warrior', { skills: { battleTrance: 10 } }], 'mage']);
-    cast(fight, h, 'battleTrance');
+    cast(fight, h, 'battleTrance', fight.heroes[1]);
     run(fight, 0.3);
     const might = fight.heroes.map((o) => o.statuses.get('might').value);
     expect(might[0]).toBeCloseTo(0.18 + 0.012 * 9);
@@ -76,7 +80,7 @@ describe('healing', () => {
   });
 
 
-  it('is attack x power plus a share of the receiver’s HP, half of it on yourself, more when nearly dead', () => {
+  it('uses caster INT, heals half on self and heals more below 35% HP', () => {
     const s = skillAt('mend', 10).aid[0].heal;
     const heal = (who, share) => {
       const { fight, h } = wounded([['cleric', { skills: { mend: 10 } }], 'warrior'], share);
@@ -87,7 +91,7 @@ describe('healing', () => {
       run(fight, 0.3);
       return healed(to, share);
     };
-    const full = 1000 * s.power + 100_000 * s.hpPct;
+    const full = healingPower({ int: 77 }) * s.power;
     expect(heal(1, 0.5)).toBeCloseTo(full);
     expect(heal(0, 0.5)).toBeCloseTo(full * 0.5);
     expect(heal(1, 0.34)).toBeCloseTo(full * 1.5);
@@ -99,13 +103,13 @@ describe('healing', () => {
     Object.assign(friend, { x: 5 });
     cast(fight, h, 'renewal', friend);
     const heals = of(run(fight, 9), 'heal');
-    const each = 1000 * skillAt('renewal', 1).aid[0].grant[0].power * (1 + SKILLS.gentleHands.mods.healing * 5);
+    const each = healingPower(h.attrs) * skillAt('renewal', 1).aid[0].grant[0].power * (1 + SKILLS.gentleHands.mods.healing * 5);
     expect(heals).toHaveLength(8);
     expect(heals[0]).toEqual({ k: 'heal', id: 2, n: Math.round(each), by: 1 });
     expect(healed(friend)).toBeCloseTo(each * 8, 3);
     expect(h.tally.healing).toBeCloseTo(healed(friend), 3);
   });
-  it('at level 10 renewal also works on everyone near, and still on the one far away it is meant for', () => {
+  it('rank 10 Renewal lasts longer on the chosen ally without spreading', () => {
     const { fight, h } = wounded([['cleric', { skills: { renewal: 10 } }], 'warrior', 'mage', 'bard']);
     const [, far, near, away] = fight.heroes;
     Object.assign(h, { x: 0, z: 0 });
@@ -114,7 +118,8 @@ describe('healing', () => {
     Object.assign(away, { x: -9, z: 0 });
     cast(fight, h, 'renewal', far);
     run(fight, 0.5);
-    expect([h, far, near, away].map((o) => o.statuses.has('regen'))).toEqual([true, true, true, false]);
+    expect([h, far, near, away].map((o) => o.statuses.has('regen'))).toEqual([false, true, false, false]);
+    expect(far.statuses.get('regen').until - fight.now).toBeCloseTo(15, 0);
   });
   it('potions and perfect answers heal the same whatever a healer has learned', () => {
     const { fight, h } = wounded([['cleric', { skills: { gentleHands: 5, overflowing: 5 } }]]);
@@ -142,11 +147,11 @@ describe('healing', () => {
   });
   it('tells how long a shield lasts: when it comes, when it lasts clearly longer, and to who joins later', () => {
     const { fight, h } = wounded([['cleric', { skills: { sanctuary: 1 } }], 'warrior']);
-    cast(fight, h, 'sanctuary');
+    cast(fight, h, 'sanctuary', h);
     const told = of(run(fight, 0.5), 'ward');
-    expect(told.map((e) => e.id)).toEqual([1, 2]);
+    expect(told.map((e) => e.id)).toEqual([1]);
     for (const e of told) expect(e.until).toBeCloseTo(fight.heroes[e.id - 1].shieldUntil, 2);
-    expect(fight.view('h0').units[1].ward).toBeCloseTo(fight.heroes[1].shieldUntil, 2);
+    expect(fight.view('h0').units[0].ward).toBeCloseTo(h.shieldUntil, 2);
     fight.shield(h, 10, 5.8);
     expect(of(run(fight, TICK), 'ward')).toEqual([]);
     fight.shield(h, 10, 9);
@@ -162,7 +167,7 @@ describe('healing', () => {
     Object.assign(b, { x: 6, z: -2, hp: 30_000 });
     cast(fight, h, 'smite');
     const heals = of(run(fight, 0.4), 'heal');
-    expect(heals.filter((e) => e.id !== 1)).toEqual([{ k: 'heal', id: b.id, n: 600, by: 1 }]);
+    expect(heals.filter((e) => e.id !== 1)).toEqual([{ k: 'heal', id: b.id, n: 14, by: 1 }]);
     for (const f of fight.foes) f.x = 11;
     cast(fight, h, 'smite');
     expect(of(run(fight, 0.4), 'heal')).toEqual([]);
@@ -173,7 +178,7 @@ describe('healing', () => {
     fight.spawn(fight.floor.minions[0], 11, 11);
     cast(fight, h, 'requiem');
     const heals = of(run(fight, 2.6), 'heal', { id: 2 });
-    expect(heals.map((e) => e.n)).toEqual([60, 60, 60, 60, 60]);
+    expect(heals.map((e) => e.n)).toEqual([24, 24, 24, 24, 24]);
   });
 });
 
@@ -186,16 +191,19 @@ describe('other help', () => {
       fight.inflict(o, { id: 'slow', time: 30, value: 0.3 }, foe);
       fight.give(o, 'might', { until: fight.now + 30, value: 0.1 });
     }
-    cast(fight, h, 'purify');
+    cast(fight, h, 'purify', friend);
     const events = run(fight, 0.3);
-    expect(fight.heroes.map((o) => [...o.statuses.keys()])).toEqual([['might'], ['might']]);
-    expect(of(events, 'st', { until: 0 }).map((e) => [e.id, e.s])).toEqual([[1, 'poison'], [1, 'slow'], [2, 'poison'], [2, 'slow']]);
+    expect(fight.heroes.map((o) => [...o.statuses.keys()])).toEqual([['poison', 'slow', 'might'], ['might']]);
+    expect(of(events, 'st', { until: 0 }).map((e) => [e.id, e.s])).toEqual([[2, 'poison'], [2, 'slow']]);
   });
   it('shields: attack x power, a share of the receiver’s or the giver’s HP, half for yourself', () => {
     const { fight, h } = wounded([['cleric', { skills: { sanctuary: 1 } }], 'warrior']);
-    cast(fight, h, 'sanctuary');
+    cast(fight, h, 'sanctuary', h);
+    run(fight, 0.5);
+    expect(fight.heroes[1].shield).toBe(0);
+    cast(fight, h, 'sanctuary', fight.heroes[1]);
     run(fight, 0.3);
-    const shield = 1000 * skillAt('sanctuary', 1).aid[0].shield.power;
+    const shield = 1000 * skillOf(h, 'sanctuary', 1).aid[0].shield.power;
     expect(fight.heroes.map((o) => o.shield)).toEqual([shield / 2, shield]);
     const w = wounded([['warrior', { skills: { oathguard: 5 } }], 'mage']);
     w.fight.heroes[1].stats.hp = 50_000;
@@ -203,28 +211,30 @@ describe('other help', () => {
     run(w.fight, 0.3);
     expect(w.fight.heroes.map((o) => o.shield)).toEqual([0, 8000]);
   });
-  it('mana: a share of everyone’s maximum', () => {
+  it('mana restores a share of the chosen hero’s maximum', () => {
     const { fight, h } = wounded([['cleric', { skills: { sanctuary: 10 } }], 'mage']);
     const friend = fight.heroes[1];
     friend.mana = 0;
-    cast(fight, h, 'sanctuary');
+    cast(fight, h, 'sanctuary', friend);
     run(fight, 0.2);
     expect(friend.mana / friend.stats.mana).toBeCloseTo(0.2, 1);
   });
   it('buffTime lengthens what is given to others, not to yourself', () => {
     const { fight, h } = wounded([['cleric', { skills: { blessing: 1, sanctuary: 1, lastingLight: 5 } }], 'warrior']);
-    cast(fight, h, 'blessing');
-    run(fight, 0.2);
-    const left = fight.heroes.map((o) => o.statuses.get('might').until - fight.now);
+    const remaining = (o, id) => {
+      cast(fight, h, id, o);
+      run(fight, 0.2);
+      return (id === 'blessing' ? o.statuses.get('might').until : o.shieldUntil) - fight.now;
+    };
+    const left = fight.heroes.map((o) => remaining(o, 'blessing'));
     expect(left[0]).toBeCloseTo(12, 0);
     expect(left[1] / left[0]).toBeCloseTo(1.3, 1);
-    cast(fight, h, 'sanctuary');
-    run(fight, 0.2);
-    expect(fight.heroes[1].shieldUntil - fight.heroes[0].shieldUntil).toBeCloseTo(6 * 0.3);
+    const shields = fight.heroes.map((o) => remaining(o, 'sanctuary'));
+    expect(shields[1] - shields[0]).toBeCloseTo(6 * 0.3);
   });
-  it('raise: n fallen allies, the nearest to the aim first, with that share of HP and that long untouchable', () => {
+  it('Call back revives and heals only the aimed hero at every milestone', () => {
     const party = (level) => [['cleric', { skills: { callBack: level } }], 'warrior', 'mage', 'bard'];
-    for (const [level, back, mercy] of [[1, [3], 1.5], [5, [3], 4], [10, [2, 3, 4], 4]]) {
+    for (const [level, back, mercy] of [[1, [3], 1.5], [5, [3], 4], [10, [3], 4]]) {
       const { fight, h } = wounded(party(level));
       const [, ...others] = fight.heroes;
       others.forEach((o, i) => {
@@ -239,7 +249,7 @@ describe('other help', () => {
       const o = fight.heroes[2];
       expect(o.mercyUntil - of(events, 'cast')[0].hit).toBeCloseTo(mercy, 1);
       const { heal } = skillAt('callBack', level).aid[1];
-      expect(o.hp).toBeCloseTo(100_000 * skillAt('callBack', level).aid[0].raise.hp + 1000 * heal.power, 3);
+      expect(o.hp).toBeCloseTo(100_000 * skillAt('callBack', level).aid[0].raise.hp + healingPower(h.attrs) * heal.power, 3);
     }
   });
 });
@@ -423,7 +433,7 @@ describe('songs', () => {
     run(fight, 1);
     h.ready = { hymnOfValor: fight.now + 2, quickstep: fight.now + 1.5 };
     Object.assign(h, { mana: 99, busyUntil: 0 });
-    press(fight, h, 'cast', fight.now, { skill: 'crescendo' });
+    press(fight, h, 'cast', fight.now, { skill: 'crescendo', allyId: 2 });
     const events = run(fight, 0.4);
     expect(of(events, 'songEnd')).toHaveLength(1);
     expect(Object.keys(of(events, 'ready')[0].ready)).toEqual(['hymnOfValor', 'quickstep']);
@@ -433,10 +443,63 @@ describe('songs', () => {
     expect(kept[1]).toBeCloseTo(10, 1);
     expect(kept[2]).toBeLessThan(0);
     expect(of(events, 'st', { id: 2 }).map((e) => [e.s, e.until > fight.now + 9])).toEqual([['might', true], ['keen', true]]);
-    expect(fight.heroes.map((o) => o.shield > 0)).toEqual([true, true, false]);
+    expect(fight.heroes.map((o) => o.shield > 0)).toEqual([false, true, false]);
     run(fight, 9);
     expect(might(h)).toBeCloseTo(valor(5));
     run(fight, 1.2);
     expect(might(h)).toBeUndefined();
+  });
+});
+
+describe('direct support rules', () => {
+  it('requires a target while in a party, accepts Self, and defaults to self when alone', () => {
+    for (const party of [['cleric', 'mage'], ['cleric']]) {
+      const { fight, h } = wounded(party);
+      const mana = h.mana;
+      press(fight, h, 'cast', fight.now, { skill: 'mend' });
+      if (party.length > 1) {
+        expect(of(fight.events, 'deny')[0].why).toBe('target');
+        expect(h.mana).toBe(mana);
+        expect(h.ready.mend).toBeUndefined();
+        press(fight, h, 'cast', fight.now, { skill: 'mend', allyId: h.id });
+      }
+      expect(of(run(fight, .4), 'heal').map(e => e.id)).toEqual([h.id]);
+    }
+  });
+
+  it('ignores ATK, M.ATK, other attributes and recipient HP for both Mend and its regeneration', () => {
+    function measure(int, gear, hp) {
+      const { fight, h } = wounded([['cleric', { skills: { mend: 5 } }], 'mage']);
+      h.attrs = { int, str: gear, dex: gear };
+      Object.assign(h.stats, { atk: gear, matk: gear });
+      const ally = fight.heroes[1];
+      ally.stats.hp = hp;
+      ally.hp = hp / 2;
+      cast(fight, h, 'mend', ally);
+      run(fight, .4);
+      return [ally.hp - hp / 2, ally.statuses.get('regen').dps];
+    }
+    const base = measure(17, 1, 5000);
+    const stronger = measure(37, 99, 9000);
+    for (const [i, value] of measure(17, 99, 9000).entries()) {
+      expect(value).toBeCloseTo(base[i]);
+      expect(stronger[i]).toBeCloseTo(2 * base[i]);
+    }
+  });
+
+  it('keeps the enemy area, refuses an offline choice and never sends a buff to a bystander', () => {
+    const { fight, h, foe } = wounded([['cleric', { skills: { blessing: 5 } }], 'warrior', 'mage']);
+    const [, chosen, other] = fight.heroes;
+    chosen.online = false;
+    press(fight, h, 'cast', fight.now, { skill: 'blessing', allyId: chosen.id, tx: other.x, tz: other.z });
+    expect(h.ready.blessing).toBeUndefined();
+    chosen.online = true;
+    cast(fight, h, 'blessing', chosen);
+    run(fight, .4);
+    expect(foe.statuses.has('frightened')).toBe(true);
+    expect(chosen.statuses.get('might').value).toBeCloseTo(.116);
+    expect(chosen.statuses.get('swift').value).toBeCloseTo(.08);
+    expect(other.statuses.size).toBe(0);
+    expect(h.statuses.size).toBe(0);
   });
 });

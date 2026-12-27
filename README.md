@@ -30,7 +30,7 @@ An account has room for one hero of each class: Warrior, Assassin, Mage, Cleric 
 
 Select a hero to see who they are, to invite them to a party or to mute them.
 
-Equipment shows separate ATK and M.ATK. Physical hits use ATK and spells use M.ATK. Both can critically hit. Damage over time cannot crit. Attack-based healing and shielding use M.ATK for Mages and ATK for the other jobs. Skill details show the attack value and the attribute bonus separately.
+Equipment shows separate ATK and M.ATK. Physical hits use ATK and spells use M.ATK. Both can critically hit. Damage over time cannot crit. Healing spells and regeneration use the caster’s healing power (15 + 5 per INT), multiplied by skill rank coefficients and healing bonuses. Attack-based shields use M.ATK for Mages and ATK for other jobs.
 
 Base levels grant three stat points each, plus four more every ten levels from 40 to 100. Spend them under **Hero → Job & stats**. Job levels 2–69 grant one skill point each and level 70 grants two, for a total of 70. Each first clear of a region guardian adds two more, up to 16 bonus points. At base level 35 and job level 30, choose one of your class’s two superior jobs. The first promotion is free. The job cap is 70.
 
@@ -89,18 +89,20 @@ Under **Hero → Job & stats**, preview the values before spending any points. A
 | --- | --- |
 | STR | Melee damage, HP and Break damage |
 | VIT | +0.4% max HP and +1 defense per rank. The HP bonus adds to STR’s HP bonus. |
-| INT | Spell damage, mana and attack-based healing or shields |
+| INT | Spell damage, mana, healing power and some shields |
 | DEX | Physical ranged damage, 0.1% shorter cooldowns per point, 0.2% faster cast preparation per point up to 20% less time, and longer chain windows |
 | AGI | Faster basic attacks, movement and dodge recharge. Each point adds 0.1 percentage point of automatic evasion against non-boss hits, up to 10% |
 | LUK | Critical chance and damage, plus up to 30 ms more time for a manual Perfect Dodge |
 
 Pick a promotion under **Job & stats** to preview its outfit with your equipped gear. Bulwark training and Holdfast job bonuses favor VIT and DEX. STR still improves the Warrior’s normal melee attacks.
 
-When you have support skills equipped, click or tap a teammate’s health bar to select them. A green ring marks your choice. **Self** selects your hero. **Auto** or clicking the selected teammate again restores normal aiming. Single-target heals, shields and buffs follow your choice within range. Songs and group buffs keep their usual area.
+When you have support skills equipped, click or tap a teammate’s health bar to select them. A green ring marks your choice. **Self** selects your hero. **Aim** or clicking the selected teammate again clears your selection. In a party, direct heals, shields and buffs require a selection or a pointer aimed at a hero. A missed aim spends no mana and starts no cooldown. When alone you target yourself automatically if the spell allows it. Songs and fields still affect everyone inside.
 
 Open the character menu in town to adjust **Music** and **Effects** separately. The speaker in combat toggles both. Audio starts after your first input.
 
 Use the **HUD size** button beside the sound control to cycle through Auto, Large and Compact. Your browser remembers the setting. The controls adapt to the space available.
+
+In combat you recover 0.6% of maximum mana per second, or 0.8% as a Mage, before bonuses. A successful basic attack restores up to one second of mana from hits. Rapid hits divide that amount over time. Weave attacks between spells to conserve mana, or use a mana draught for 60% of your maximum mana.
 
 A cast bar shows the time left until a spell releases. Dodge before release to cancel and recover the mana and cooldown. The server must receive the dodge before the spell launches, so allow extra time on a slow connection. A falling spell can still land after release.
 

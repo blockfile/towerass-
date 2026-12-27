@@ -52,7 +52,7 @@ describe('attack source in combat', () => {
     expect(sum(splash)).toBe(Math.round(250 * skillAt('judgement').power * .4));
   });
 
-  it('records spell power for a curse and keeps attack-based healing on ATK', () => {
+  it('uses magic attack for a curse and caster INT for healing', () => {
     const { fight, h, foe } = setup('cleric', { judgement: 1, mend: 1 });
     cast(fight, h, 'judgement');
     run(fight, 1);
@@ -61,7 +61,8 @@ describe('attack source in combat', () => {
     fight.biteBack(foe);
     expect(before - foe.hp).toBe(75);
     h.hp = 1;
+    h.attrs = { int: 15 };
     fight.aid(h, { who: 'self', heal: { power: .5 } }, [h]);
-    expect(h.hp).toBe(51);
+    expect(h.hp).toBe(46);
   });
 });

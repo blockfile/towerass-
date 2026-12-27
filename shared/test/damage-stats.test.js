@@ -51,20 +51,21 @@ test('declared hybrids keep 0.4% per listed stat, including follow-ups', () => {
   }
 });
 
-test('INT raises attack-based healing, regeneration and bard shields at one third of the damage rate', () => {
+test('healing power uses only INT, shield power keeps its existing scaling', () => {
   for (const [id, amount] of [
     ['mend', (s) => s.aid[0].heal.power],
     ['hearthsong', (s) => s.aid[0].grant[0].power],
-    ['crescendo', (s) => s.aid[0].shield.power],
     ['daybreak', (s) => s.lingers.heal],
     ['lastLine', (s) => s.aid[0].heal.power],
   ]) {
-    close(amount(G.skillOf({ attrs }, id, 10)), amount(G.skillAt(id, 10)) * 1.1, id);
+    close(amount(G.skillOf({ attrs }, id, 10)), amount(G.skillAt(id, 10)), id);
     assert.deepEqual(G.helpStatsOf(id), ['int'], id);
   }
-  assert.equal(G.skillOf({ attrs }, 'mend', 10).aid[0].heal.hpPct, G.skillAt('mend', 10).aid[0].heal.hpPct);
+  assert.equal(G.healingPower({ int: 1 }), 20);
+  assert.equal(G.healingPower({ int: 100, dex: 99, str: 99 }), 515);
+  close(G.skillOf({ attrs }, 'crescendo', 10).aid[0].shield.power, G.skillAt('crescendo', 10).aid[0].shield.power * 1.1, 'shield');
   close(G.skillOf({ attrs }, 'lastLine', 10).power, G.skillAt('lastLine', 10).power * 1.12, 'last line');
-  close(G.skillOf({ attrs }, 'inGoodTime', 5).wordHeal, 0.25 * (1 + 0.52 / 3), 'hybrid heal');
+  close(G.skillOf({ attrs }, 'inGoodTime', 5).wordHeal, 0.25, 'hybrid heal');
 });
 
 test('power reflects relevant attacks without also multiplying raw attack', () => {

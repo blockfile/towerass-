@@ -17,7 +17,8 @@ test('skill previews and final ranks resolve all placeholders for every job', ()
 
 test('Mend shows its short ranked cooldown with DEX and equipment applied', () => {
   const card = (level, stats) => Object.fromEntries(skillInfo('mend', level, stats).facts);
-  assert.deepEqual(card(1), { Mana: 22, Cooldown: '0.5s' });
+  assert.deepEqual(card(1), { Mana: 22, Cooldown: '0.5s', Target: 'One hero' });
+  assert.equal(card(1, { attrs: { int: 50 }, atk: 900 })['Healing power'], 265);
   assert.equal(card(10).Cooldown, '0.41s');
   assert.equal(card(10, { attrs: { dex: 100 }, cooldown: .2 }).Cooldown, '0.3s');
 });
