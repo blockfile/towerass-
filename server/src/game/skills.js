@@ -1,5 +1,5 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, SKILLS, TAKES, WEAK, WRONG, attackOf, barred, criticalStatus, forward, givesWay, haste, spellTiming, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { BREAK, SKILLS, TAKES, supportPower, WEAK, WRONG, attackOf, barred, criticalStatus, forward, givesWay, haste, spellTiming, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { linkCast } from './sequences.js';
 import { dist, mod, r2, r3 } from './measure.js';
 
@@ -440,7 +440,7 @@ export const skills = {
   /** Give one part of a skill's help. `beat` strengthens and `time` replaces the statuses of a song. */
   aid(h, a, to, { beat = 1, time, song = null } = {}) {
     for (const o of to) {
-      const worth = ({ power = 0, hpPct = 0, ownHpPct = 0, self = 1 }) => (power * h.stats.atk + hpPct * o.stats.hp + ownHpPct * h.stats.hp) * (o === h ? self : 1);
+      const worth = ({ power = 0, hpPct = 0, ownHpPct = 0, self = 1 }) => (power * supportPower(h) + hpPct * o.stats.hp + ownHpPct * h.stats.hp) * (o === h ? self : 1);
       if (a.raise) this.raise(o, a.raise);
       if (a.cleanse) this.cleanse(o);
       if (a.heal) {

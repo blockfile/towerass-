@@ -99,7 +99,7 @@ export async function createCharacter(account, { name, classId }) {
   const nameKey = keyOf(name);
   if (FOLK.has(nameKey)) throw new GameError(409, 'name_taken', 'Someone in town already has that name.');
   const rng = secureRng();
-  const starter = [`en.${CLASSES[classId].weapon}`, 'en.armor'].map((templateId) => rollItem(rng, { templateId, rarity: 'common', level: 1 }));
+  const starter = [`en.${CLASSES[classId].weapon}`, 'en.armor'].map((templateId) => rollItem(rng, { templateId, rarity: 'common', level: 1, classId }));
   try {
     await withTransaction(async (session) => {
       // Writing to the account serializes two simultaneous creations, so the limit holds.

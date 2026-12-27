@@ -1,7 +1,12 @@
-import { ENEMIES, ITEM_TEMPLATES, MAX_ENHANCE, SLOTS, STATS, STAT_IDS, floorOf, itemName, itemStats, modsOfItem, powerFits, powerWords, rarityOf } from '@ascension/shared';
+import { ENEMIES, ITEM_TEMPLATES, MAX_ENHANCE, SLOTS, STATS, STAT_IDS, floorOf, itemName, itemStats, modsOfItem, powerFits, powerWords, rarityOf, weaponClass } from '@ascension/shared';
 import { aClass, cx, listOf, signed, statValue } from '../lib/format.js';
 import { useMe } from '../lib/me.js';
 import { ItemArt } from './ItemArt.jsx';
+
+export const gearKind = (item) => {
+  const job = weaponClass(ITEM_TEMPLATES[item.templateId].weapon);
+  return job ? job.name + ' weapon' : SLOTS[item.slot].name.toLowerCase();
+};
 
 export const rarityColor = (rarity) => `var(--color-rarity-${rarity})`;
 /** What failed tries at the forge mean for a piece, in one sentence. */
@@ -21,7 +26,7 @@ export const fullName = (item) => `${itemName(item)}${item.enhance ? ` +${item.e
 export function ItemTile({ item, onClick, selected, marked, equipped, listed, eager, className = 'size-16', label }) {
   const rank = rarityOf(item.rarity);
   const Tag = onClick ? 'button' : 'div';
-  const text = label ?? `${fullName(item)}, ${rank.name} ${SLOTS[item.slot].name.toLowerCase()}, level ${item.level}${flawWords(item)}${equipped ? ', equipped' : ''}${listed ? ', on the market' : ''}`;
+  const text = label ?? `${fullName(item)}, ${rank.name} ${gearKind(item)}, level ${item.level}${flawWords(item)}${equipped ? ', equipped' : ''}${listed ? ', on the market' : ''}`;
   return (
     <Tag
       {...(onClick ? { type: 'button', onClick, 'aria-label': text, 'aria-pressed': !!(selected || marked) } : text ? { role: 'img', 'aria-label': text } : { 'aria-hidden': true })}
@@ -121,7 +126,7 @@ export function ItemDetail({ item, against, children }) {
         <div className="min-w-0">
           <h3 className="text-3xl low:text-2xl low:leading-7" style={{ color: rarityColor(item.rarity) }}>{fullName(item)}</h3>
           <p className="mt-1 text-bone-dim low:leading-5">
-            {r.name} {SLOTS[item.slot].name.toLowerCase()}, level {item.level}{flawWords(item)}
+            {r.name} {gearKind(item)}, level {item.level}{flawWords(item)}
           </p>
           <p className="text-sm text-dusk-300 low:leading-5">{origin(item)}</p>
           {item.flaw && <p className={cx('text-sm low:leading-5', item.flaw === 'broken' ? 'text-[#ff9aa9]' : 'text-gold')}>{FLAW_WORDS[item.flaw]}</p>}

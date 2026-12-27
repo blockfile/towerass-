@@ -13,12 +13,39 @@ describe('what a floor gives', () => {
   it('is its own loot and the relic of its boss, and nothing else', () => {
     for (const classId of CLASS_IDS) {
       for (const floorId of [1, 2, 3, 4, 5, 17, 50, 100]) {
-        const finds = lootOf(floorId, CLASSES[classId].weapon).map((t) => t.id);
+        const finds = lootOf(floorId).map((t) => t.id);
         const relic = relicOf(floorOf(floorId).boss).id;
         const seen = new Set();
         for (let seed = 0; seed < 400; seed++) for (const i of win({ hero: { classId, level: 100 }, floorId, seed, firstClear: seed % 2 > 0 })) seen.add(i.templateId);
         expect([classId, floorId, [...seen].sort()]).toEqual([classId, floorId, [...finds, relic].sort()]);
       }
+    }
+  });
+
+  it('shares the weapon slot across jobs without crowding out armor and jewelry', () => {
+    const count = new Map();
+    const weapons = new Set();
+    const bonus = new Set();
+    for (let seed = 0; seed < 6000; seed++) {
+      const [item] = win({ floorId: 1, seed });
+      if (item && !ITEM_TEMPLATES[item.templateId].boss) {
+        count.set(item.slot, (count.get(item.slot) ?? 0) + 1);
+        if (item.slot === 'weapon') weapons.add(ITEM_TEMPLATES[item.templateId].weapon);
+      }
+      const withCrown = win({ floorId: 1, seed, finds: ['crown'] });
+      if (withCrown.length > Number(Boolean(item)) && withCrown.at(-1).slot === 'weapon') bonus.add(ITEM_TEMPLATES[withCrown.at(-1).templateId].weapon);
+    }
+    const total = [...count.values()].reduce((a, b) => a + b, 0);
+    expect(count.size).toBe(3);
+    for (const n of count.values()) expect(Math.abs(n / total - 1 / 3)).toBeLessThan(.03);
+    expect(weapons).toEqual(new Set(CLASS_IDS.map(id => CLASSES[id].weapon)));
+    expect(bonus).toEqual(weapons);
+  });
+
+  it('keeps a matching first-clear weapon for every job', () => {
+    for (const classId of CLASS_IDS) for (const floorId of [1, 25, 99]) {
+      const gift = win({ hero: { classId, level: 100 }, floorId, firstClear: true }).at(-1);
+      expect(ITEM_TEMPLATES[gift.templateId].weapon).toBe(CLASSES[classId].weapon);
     }
   });
 
@@ -81,7 +108,7 @@ describe('what a floor gives', () => {
     }
   });
 
-  it('can be worn at once, even by a hero who hurried here', () => {
+  it('meets the level requirement even for a hero who hurried here', () => {
     expect(hurry().filter(({ has, needs }) => needs > has)).toEqual([]);
   });
 });

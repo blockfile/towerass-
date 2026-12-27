@@ -76,9 +76,10 @@ export function heroStats(hero) {
   const s = classStats(classId, level);
   for (const item of items) for (const [k, v] of Object.entries(itemStats(item))) s[k] += v;
   const mods = modsOf(skills, items);
-  for (const k of ['hp', 'mana', 'atk', 'def']) s[k] *= 1 + (mods[`${k}Pct`] ?? 0);
+  for (const k of ['hp', 'mana', 'def']) s[k] *= 1 + (mods[`${k}Pct`] ?? 0);
   for (const k of ['crit', 'critDmg', 'speed']) s[k] += mods[k] ?? 0;
   // Existing percentage bonuses are universal. Spell-specific training adds only to M.ATK.
+  s.atk *= 1 + (mods.atkPct ?? 0) + (mods.physicalAtkPct ?? 0);
   s.matk *= 1 + (mods.atkPct ?? 0) + (mods.matkPct ?? 0);
   const basic = CLASSES[classId].basic;
   const attacks = [basic, ...Object.keys(skills).filter(id => skills[id] && id !== basic && SKILLS[id]?.power)];

@@ -19,10 +19,10 @@ export function DropChances({ floorId, difficultyId }) {
   );
 }
 
-/** "83% of wins bring a piece to wear, 15% the relic of the boss." The first number includes the second. */
+/** "83% of wins bring a gear drop, 15% the relic of the boss." The first number includes the second. */
 export function findWords(difficultyId) {
   const { any, relic } = findChances(difficultyId);
-  return `${percent(any)} of wins bring a piece to wear, ${percent(relic)} the relic of the boss.`;
+  return `${percent(any)} of wins bring a gear drop, ${percent(relic)} the relic of the boss.`;
 }
 
 const KINDS = [['find', 'Any piece'], ['relic', 'The relic'], ['first', 'First clear']];

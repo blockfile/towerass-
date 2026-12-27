@@ -57,6 +57,10 @@ export function attackStat(skill) {
 }
 export const attackOf = (stats, skill) => stats[attackStat(skill)] ?? stats.atk;
 
+/** A mage's gear supplies M.ATK for wards and restorative spells. */
+export const supportStat = (classId) => classId === 'mage' ? 'matk' : 'atk';
+export const supportPower = (h) => h.stats[supportStat(h.classId)] ?? h.stats.atk;
+
 /** A bard's blade strike can also heal. Only explicitly hybrid skills split the aid bonus. */
 export const helpStatsOf = (id) => SKILLS[id].stats ?? BASIC_STATS[sourceClass(id)];
 /** A skill as this hero casts it: skillAt() with what their stats add. Remembered on the hero, not in skillAt's cache. */

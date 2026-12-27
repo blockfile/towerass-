@@ -7,6 +7,25 @@ const setup = (classId, skills, foes = 1) => duel({
 });
 
 describe('attack source in combat', () => {
+  it('allows direct spells to crit while ongoing burn keeps its regular damage', () => {
+    const { fight, h } = setup('mage', {});
+    h.stats.crit = 100;
+    h.stats.critDmg = 180;
+    cast(fight, h, 'fireball');
+    const events = run(fight, 2);
+    expect(of(events, 'dmg', { s: 'fireball' })[0]).toMatchObject({ n: 900, crit: 1 });
+    const burn = of(events, 'dmg', { dot: 'burn' })[0];
+    expect(burn.n).toBe(90);
+    expect(burn.crit).toBeUndefined();
+  });
+
+  it('scales mage wards with the magic attack supplied by staves', () => {
+    const { fight, h } = setup('mage', { manaWard: 1 });
+    cast(fight, h, 'manaWard');
+    run(fight, .5);
+    expect(h.shield).toBeCloseTo(250 * skillAt('manaWard').aid[0].shield.power);
+  });
+
   it('uses M.ATK once for the fireball and once per burn tick', () => {
     const { fight, h, foe } = setup('mage', {});
     cast(fight, h, 'fireball');

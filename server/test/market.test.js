@@ -43,6 +43,19 @@ const everything = () => Promise.all([
 ]);
 
 describe('selling and buying', () => {
+  it('lets a Warrior sell a looted staff to a Mage while enforcing equipment restrictions', async () => {
+    const [warrior, mage] = await Promise.all([trader(), trader({ classId: 'mage' })]);
+    const itemId = await give(warrior, { templateId: 'en.staff', classId: 'warrior' });
+    expect(await code(warrior, '/inventory/equip', { itemId }, 422)).toBe('wrong_class');
+    const listing = await list(warrior, { itemId, price: 100 });
+    expect(listing.item.stats.matk).toBeGreaterThan(0);
+    expect(listing.item.stats.atk).toBeUndefined();
+    await post(mage, '/market/buy', { listingId: listing.id, price: 100 });
+    const { me } = await post(mage, '/inventory/equip', { itemId });
+    expect(me.character.items.find(i => i.id === itemId)).toMatchObject({ equipped: true, stats: listing.item.stats });
+    expect((await hero(warrior.id)).gold).toBe(1097);
+  });
+
   it('moves gear to the buyer and Gold less the fee to the seller, and writes it down', async () => {
     const [a, b] = await Promise.all([trader(), trader()]);
     const itemId = await give(a, { rarity: 'epic' }, { enhance: 4, flaw: 'cracked' });

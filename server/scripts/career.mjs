@@ -3,7 +3,7 @@
  * gear enhanced with sense, skill points spent on one path. Usage: node scripts/career.mjs [class:path ...]
  * `node scripts/career.mjs levels` compares the level a find needs with the lowest a hero can have when they find it.
  */
-import { FIRST_JOB, PATH_STATS, SKILL_SLOTS, SKILLS, SUPERIOR, canPromote, gainJobExp, jobReward, spendStats, statPoints, CLASSES, CLASS_IDS, DIFFICULTIES, FLOORS, Rng, SAFE_ENHANCE, SLOT_IDS, enhanceCost, enhanceOdds, enhanceResult, gainExp, heroStats, levelNeeded, newSkills, newSlots, powerOf, recommendedPower, rollItem, salvageYield, sellValue, spendPoints } from '@ascension/shared';
+import { FIRST_JOB, PATH_STATS, SKILL_SLOTS, SKILLS, SUPERIOR, canEquip, canPromote, gainJobExp, jobReward, spendStats, statPoints, CLASSES, CLASS_IDS, DIFFICULTIES, FLOORS, Rng, SAFE_ENHANCE, SLOT_IDS, enhanceCost, enhanceOdds, enhanceResult, gainExp, heroStats, levelNeeded, newSkills, newSlots, powerOf, recommendedPower, rollItem, salvageYield, sellValue, spendPoints } from '@ascension/shared';
 import { rollRewards } from '../src/game/loot.js';
 
 /** 'mage:rime' or just 'mage', which means the first path. */
@@ -69,6 +69,7 @@ export function career(build, seed, extra = 0.35) {
       gold += r.gold;
       for (const [k, n] of Object.entries(r.materials)) bag[k] += n;
       for (const item of r.items) {
+        if (!canEquip(weapon, item)) { drop(item); continue; }
         const old = worn[item.slot];
         const better = !old || powerWith(soon(item, old)) >= powerOf(statsOf(worn));
         if (better) worn[item.slot] = item;

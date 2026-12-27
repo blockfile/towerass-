@@ -2,7 +2,7 @@ import { Fragment, memo, useState } from 'react';
 import {
   CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
   STATS, attackStat, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
-  skillText, spellTiming, statFactor, statsOf,
+  skillText, spellTiming, statFactor, statsOf, supportStat,
 } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { compare, gains } from '../lib/skillFacts.js';
@@ -175,11 +175,12 @@ function Scaling({ label, attrs, keys, stat, value, share = 1 }) {
 }
 
 /** Fixed buffs and effects based on maximum HP do not receive a stat multiplier. */
-function SkillStats({ s, stats }) {
+function SkillStats({ s, stats, classId }) {
   const damage = [s, s.ends, s.again, s.jar, s.dare, s.stands?.answer].find((part) => part?.power || part?.to.some((x) => x.power || x.id === 'cursed'));
   const stat = damage && attackStat(damage);
   const heal = s.wordHeal || s.lingers?.heal || s.aid.some((a) => a.heal?.power || a.grant?.some((x) => x.power));
   const shield = s.home?.power || s.aid.some((a) => a.shield?.power);
+  const aidStat = supportStat(classId);
   const help = heal && shield ? 'healing and shielding' : heal ? 'healing' : 'shielding';
   return (
     <div className="mt-2 grid gap-2 text-sm text-bone-dim">
@@ -193,7 +194,7 @@ function SkillStats({ s, stats }) {
       )}
       {s.castTime && <p>Dodge before release to cancel the cast and refund your mana.</p>}
       {damage && <Scaling label="damage" stat={stat} value={stats[stat]} attrs={stats.attrs} keys={statsOf(s.id, s)} />}
-      {(heal || shield) && <Scaling label={help} stat="atk" value={stats.atk} attrs={stats.attrs} keys={helpStatsOf(s.id)} share={HELP_SHARE} />}
+      {(heal || shield) && <Scaling label={help} stat={aidStat} value={stats[aidStat]} attrs={stats.attrs} keys={helpStatsOf(s.id)} share={HELP_SHARE} />}
     </div>
   );
 }
@@ -221,7 +222,7 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
     <div className="skill-detail grid gap-4">
       <div>
         <p>{words.map((p, i) => (typeof p === 'string' ? <Fragment key={i}>{p}</Fragment> : <Grows key={i} now={p.now} next={level && !active ? p.next : null} />))}</p>
-        {active ? <SkillStats s={s} stats={c.stats} /> : (
+        {active ? <SkillStats s={s} stats={c.stats} classId={c.classId} /> : (
           <p className="mt-1.5 text-sm text-bone-dim">
             {s.steps ? 'Use the same key again within ' + (CHAIN_TIME + PER_POINT.chain * preview.attrs.dex).toFixed(3) + ' s.' : 'Always active, without a key.'}
           </p>
@@ -229,7 +230,7 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
         {s.steps?.map((step) => (
           <div key={step} className="mt-2">
             <p><strong className="block text-ember">{SKILLS[step].name}</strong> {skillText(step, rank, lookup).map((p, i) => typeof p === 'string' ? p : <Grows key={i} {...p} />)}</p>
-            <SkillStats s={lookup(step, rank)} stats={c.stats} />
+            <SkillStats s={lookup(step, rank)} stats={c.stats} classId={c.classId} />
           </div>
         ))}
         {s.steps && level < s.max && <p className="text-sm text-verdigris">Green numbers show the next rank.</p>}

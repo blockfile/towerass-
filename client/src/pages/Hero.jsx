@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import {
-  CLASSES, SUPERIOR, canPromote, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
+  CLASSES, SUPERIOR, ITEM_TEMPLATES, weaponClass, canPromote, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
   canEquip, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, salvageYield, sellBlock, sellValue,
 } from '@ascension/shared';
 import { BagCount } from '../components/BagRoom.jsx';
@@ -13,7 +13,7 @@ import { Price } from '../components/market/parts.jsx';
 import { ThingIcon, Things, materialWords } from '../components/Things.jsx';
 import { Glyph, ItemIcon } from '../components/icons.jsx';
 import { Button, Dialog, Money, Select, Slab, toast } from '../components/ui.jsx';
-import { aClass, capital, cx, listOf, number, statValue } from '../lib/format.js';
+import { cx, listOf, number, statValue } from '../lib/format.js';
 import { useMedia, useTitle } from '../lib/hooks.js';
 import { timeLeft, useCancel, useStall } from '../lib/market.js';
 import { useChange, useMe } from '../lib/me.js';
@@ -180,7 +180,7 @@ function Detail({ item, c, worn, act, onDispose, onMarket }) {
   const fits = canEquip(CLASSES[c.classId].weapon, item);
   const need = levelToWear(item);
   const busy = act.isPending;
-  const against = wearing && wearing.id !== item.id ? wearing : null;
+  const against = fits && wearing && wearing.id !== item.id ? wearing : null;
   if (item.tradeStatus === 'listed') return <ItemDetail item={item} against={against}><OnMarket item={item} onReprice={(listing) => onMarket({ goods: { item }, listing })} /></ItemDetail>;
   return (
     <ItemDetail item={item} against={against}>
@@ -192,7 +192,7 @@ function Detail({ item, c, worn, act, onDispose, onMarket }) {
         ) : fits ? (
           <Button variant="primary" busy={busy} onClick={() => act.mutate({ itemId: item.id, on: true })}>{wearing ? 'Equip instead' : 'Equip'}</Button>
         ) : (
-          <p className="text-bone-dim">{capital(aClass(c.classId))} cannot use this weapon.</p>
+          <p className="text-bone-dim">Requires the {weaponClass(ITEM_TEMPLATES[item.templateId].weapon).name} class. You can sell or salvage it.</p>
         )}
         {/* Nothing can be done for a broken piece at the forge. */}
         {sellBlock(item) ? item.flaw !== 'broken' && <Button to="/forge" state={{ itemId: item.id }}>Enhance at the forge</Button> : item.flaw === 'broken' ? <Button size="sm" className="min-h-12" onClick={() => onMarket({ goods: { item } })}>Sell on the market</Button> : (

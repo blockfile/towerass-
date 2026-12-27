@@ -1,4 +1,4 @@
-import { CHAIN_TIME, PER_POINT, isStrong } from '@ascension/shared';
+import { CHAIN_TIME, PER_POINT, isStrong, supportPower } from '@ascension/shared';
 
 // One short history per hero. Only the original cast can contribute, even
 // when it sends several missiles, lands in waves or hits a whole crowd.
@@ -20,7 +20,7 @@ export function linkCast(fight, job) {
     const aid = skill.aid[0];
     for (const target of fight.receivers(aid, job)) {
       if (aid.heal) fight.fillMana(target, .014 * depth);
-      else fight.shield(target, aid.shield.power * h.stats.atk * (1 + .12 * depth), aid.shield.time);
+      else fight.shield(target, aid.shield.power * supportPower(h) * (1 + .12 * depth), aid.shield.time);
     }
     emit(aid.heal ? 'restore' : 'shelter');
     return;

@@ -6,7 +6,7 @@ import { cast, duel, evenDice, of, press, run } from './support/arena.js';
 function wounded(party, share = 0.5, more = {}) {
   const d = duel({ party, dice: evenDice, ...more });
   for (const h of d.fight.heroes) {
-    h.stats = { ...h.stats, hp: 100_000, atk: 1000 };
+    h.stats = { ...h.stats, hp: 100_000, atk: 1000, matk: 1000 };
     h.hp = 100_000 * share;
   }
   return d;

@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { FINE_FLOOR, SKILLS, SLOTS, TOP_FLOOR, canTrade, difficultyOf, entryBlock, expToNext, floorOf, levelFor, rarityOf, sellBlock, skillWords } from '@ascension/shared';
+import { CLASSES, FINE_FLOOR, SKILLS, TOP_FLOOR, canEquip, canTrade, difficultyOf, entryBlock, expToNext, floorOf, levelFor, rarityOf, sellBlock, skillWords } from '@ascension/shared';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
-import { ItemDetail, ItemPower, ItemStats, ItemTile, fullName, rarityColor } from '../components/ItemCard.jsx';
+import { ItemDetail, ItemPower, ItemStats, ItemTile, fullName, gearKind, rarityColor } from '../components/ItemCard.jsx';
 import Experience from '../components/Experience.jsx';
 import { SkillTile } from '../components/SkillTree.jsx';
 import { Things } from '../components/Things.jsx';
@@ -78,7 +78,7 @@ function Learned({ points, opened }) {
 const Called = ({ item }) => (
   <>
     <h3 className="text-2xl leading-7" style={{ color: rarityColor(item.rarity) }}>{fullName(item)}</h3>
-    <p className="text-sm text-bone-dim">{rarityOf(item.rarity).name} {SLOTS[item.slot].name.toLowerCase()}, level {item.level}</p>
+    <p className="text-sm text-bone-dim">{rarityOf(item.rarity).name} {gearKind(item)}, level {item.level}</p>
   </>
 );
 
@@ -106,7 +106,7 @@ function Loot({ items, worn, offer, onPick }) {
             <li key={i.id} className={cx('flex flex-wrap items-center gap-5', items.length === 1 && 'sm:flex-nowrap sm:gap-7')}>
               <ItemTile item={i} eager className={items.length === 1 ? 'size-44' : 'size-36'} label="" />
               <div className="min-w-40 flex-1"><Called item={i} /><ItemPower item={i} className="mt-2 leading-snug" /></div>
-              <div className={cx('w-full', items.length === 1 && 'sm:w-80')}><ItemStats item={i} against={worn(i.slot)} />{offer(i, 'mt-4')}</div>
+              <div className={cx('w-full', items.length === 1 && 'sm:w-80')}><ItemStats item={i} against={worn(i)} />{offer(i, 'mt-4')}</div>
             </li>
           ))}
         </ul>
@@ -163,7 +163,11 @@ export default function Results({ fightId, result: r, allies }) {
   const inParty = party && party.members.length > 1;
   const full = !!me?.character && isFull(me.character);
   const reach = k.reactionMs ? floorForReaction(k.reactionMs) : 0;
-  const worn = (slot) => me?.character?.items.find((i) => i.equipped && i.slot === slot) ?? null;
+  const worn = (drop) => {
+    const c = me?.character;
+    if (!c || !canEquip(CLASSES[c.classId].weapon, drop)) return null;
+    return c.items.find(i => i.equipped && i.slot === drop.slot && i.id !== drop.id);
+  };
   const offer = (drop, className) => me?.character && canTrade(me.character) && <Offer now={me.character.items.find((i) => i.id === drop.id)} onSell={setSelling} className={className} />;
   return (
     <div className="fight-over absolute inset-0 overflow-y-auto overscroll-contain px-4 py-8 select-text [touch-action:pan-y] sm:py-12">
@@ -253,7 +257,7 @@ export default function Results({ fightId, result: r, allies }) {
         </div>
       </div>
       <Dialog open={!!item && !selling} onClose={() => setItem(null)} title="Loot" className="w-[92vw] max-w-md" actions={<Button onClick={() => setItem(null)}>Close</Button>}>
-        {item && <ItemDetail item={item} against={worn(item.slot)}>{offer(item, 'mt-6 *:grow')}</ItemDetail>}
+        {item && <ItemDetail item={item} against={worn(item)}>{offer(item, 'mt-6 *:grow')}</ItemDetail>}
       </Dialog>
       <SellDialog goods={selling && { item: selling }} onClose={() => setSelling(null)} />
     </div>

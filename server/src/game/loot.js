@@ -25,7 +25,14 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
 
   const { classId } = hero;
   const level = floor.level + difficulty.itemLevel;
-  const finds = lootOf(floorId, CLASSES[classId].weapon);
+  const finds = lootOf(floorId);
+  // Roll a slot first. Five weapon types share one slot so armor and accessory
+  // odds stay the same. Only the guaranteed first-clear gift targets the hero.
+  const pools = [...Map.groupBy(finds, t => t.slot).values()];
+  const ordinary = () => {
+    const pool = rng.pick(pools);
+    return pool.length === 1 ? pool[0] : rng.pick(pool);
+  };
   /** `kind`: find, relic or first, see drops.js in the shared rules. */
   const drop = (kind, template) => out.items.push(rollItem(rng, { templateId: template.id, rarity: rollRarity(rng, floorId, difficultyId, kind), level, classId }));
   const add = (id, n) => n > 0 && (out.materials[id] = (out.materials[id] ?? 0) + n);
@@ -40,16 +47,16 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
 
   // A relic comes in place of an ordinary find.
   const found = rollFind(rng, difficultyId);
-  if (found) drop(found, found === 'relic' ? relicOf(floor.boss) : rng.pick(finds));
+  if (found) drop(found, found === 'relic' ? relicOf(floor.boss) : ordinary());
 
-  if (signs.includes('crown') && rng.chance(SIGNS.crown.loot * share)) drop('find', rng.pick(finds));
+  if (signs.includes('crown') && rng.chance(SIGNS.crown.loot * share)) drop('find', ordinary());
   if (firstClear) {
     out.firstClearBonus = { exp: Math.round(BASE_EXP * worth), gold: Math.round(BASE_GOLD * worth) };
     out.exp += out.firstClearBonus.exp;
     out.gold += out.firstClearBonus.gold;
     if (floor.id % 5 === 0) add('core', floor.id > 50 ? 2 : 1);
     // The first clear always gives a Rare piece or better: the weapon where the floor has one.
-    drop('first', finds.find((t) => t.weapon) ?? rng.pick(finds));
+    drop('first', finds.find(t => t.weapon === CLASSES[classId].weapon) ?? ordinary());
   }
   return out;
 }
