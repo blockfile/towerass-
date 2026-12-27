@@ -3,7 +3,7 @@
  * gear enhanced with sense, skill points spent on one path. Usage: node scripts/career.mjs [class:path ...]
  * `node scripts/career.mjs levels` compares the level a find needs with the lowest a hero can have when they find it.
  */
-import { FIRST_JOB, PATH_STATS, SKILLS, SUPERIOR, canPromote, gainJobExp, jobReward, spendStats, statPoints, CLASSES, CLASS_IDS, DIFFICULTIES, FLOORS, Rng, SAFE_ENHANCE, SLOT_IDS, enhanceCost, enhanceOdds, enhanceResult, gainExp, heroStats, levelNeeded, newSkills, newSlots, powerOf, recommendedPower, rollItem, salvageYield, sellValue, spendPoints } from '@ascension/shared';
+import { FIRST_JOB, PATH_STATS, SKILL_SLOTS, SKILLS, SUPERIOR, canPromote, gainJobExp, jobReward, spendStats, statPoints, CLASSES, CLASS_IDS, DIFFICULTIES, FLOORS, Rng, SAFE_ENHANCE, SLOT_IDS, enhanceCost, enhanceOdds, enhanceResult, gainExp, heroStats, levelNeeded, newSkills, newSlots, powerOf, recommendedPower, rollItem, salvageYield, sellValue, spendPoints } from '@ascension/shared';
 import { rollRewards } from '../src/game/loot.js';
 
 /** 'mage:rime' or just 'mage', which means the first path. */
@@ -60,7 +60,7 @@ export function career(build, seed, extra = 0.35) {
     kit = spendPoints({ classId, ...hero, progress, skills: kit.skills }, path);
     if (hero.job) {
       const order = [SKILLS[job.chain].of, job.answer.skill, job.craft, job.master, ...kit.slots];
-      kit.slots = [...new Set(order)].filter((id) => kit.skills[id] && id !== CLASSES[classId].basic).slice(0, 6);
+      kit.slots = [...new Set(order)].filter((id) => kit.skills[id] && id !== CLASSES[classId].basic).slice(0, SKILL_SLOTS);
     }
     log[floor] = { classId, ...hero, ...kit, stats: statsOf(worn), gear: Object.values(worn), enhance: Math.round(Object.values(worn).reduce((s, i) => s + i.enhance, 0) / SLOT_IDS.length), gold };
     for (let run = 0; run < (rng.chance(extra) ? 2 : 1); run++) {

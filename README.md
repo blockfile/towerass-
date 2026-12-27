@@ -30,13 +30,13 @@ An account has room for one hero of each class: Warrior, Assassin, Mage, Cleric 
 
 Select a hero to see who they are, to invite them to a party or to mute them.
 
-Base levels grant three stat points each. Spend them under **Hero → Job & stats**. Job levels 2–69 grant one skill point each and level 70 grants two, for a total of 70. Each first clear of a region guardian adds two more, up to 16 bonus points. At base level 35 and job level 30, choose one of your class’s two superior jobs. The first promotion is free. The job cap is 70.
+Base levels grant three stat points each, plus four more every ten levels from 40 to 100. Spend them under **Hero → Job & stats**. Job levels 2–69 grant one skill point each and level 70 grants two, for a total of 70. Each first clear of a region guardian adds two more, up to 16 bonus points. At base level 35 and job level 30, choose one of your class’s two superior jobs. The first promotion is free. The job cap is 70.
 
-Under **Hero → Skills**, use the First job and Second job tabs to spend shared points in either tree after promotion. Your starting skills, first promotion skill and first rank in a chosen specialization are free. Equip up to six skills and save up to three key layouts. At job levels 20 and 50 you can borrow a skill from another class for five points. At job level 40 your superior job offers a choice of two specializations. In a fight, watch for a lit key to offer a follow-up or a free answer.
+Under **Hero → Skills**, use the First job and Second job tabs to spend shared points in either tree after promotion. Your starting skills, first promotion skill and first rank in a chosen specialization are free. Each superior job has 14 skills, including two mutually exclusive specializations. Its nine new techniques each take up to five ranks. Equip up to eight skills and save up to three key layouts. At job levels 20 and 50 you can borrow a skill from another class for five points. At job level 40 your superior job offers a choice of two specializations. In a fight, watch for a lit key to offer a follow-up or a free answer.
 
 ### Choosing keys and making room
 
-When you learn a skill, press or select one of the six keys to put it there. Open **Hero → Skills** to move or swap skills or leave keys empty. Choose **Loadout** for saved key sets, class traits and skill resets. Select **Rank details** on an active skill to compare ranks.
+When you learn a skill, press or select one of the eight keys to put it there. Open **Hero → Skills** to move or swap skills or leave keys empty. Choose **Loadout** for saved key sets, class traits and skill resets. Select **Rank details** on an active skill to compare ranks.
 
 On phones, switch between **Equipped** and **Bag** under Equipment. Under Job & stats, select a stat name to view its effects, or **Job & promotion** to compare superior jobs. On the Tower screen, **Regions** jumps directly to a group of floors.
 
@@ -112,7 +112,7 @@ A cast bar shows the time left until a spell releases. Dodge before release to c
 | Attack | Left button or J | Large button |
 | Parry | Right button, F or K | Crossed blades |
 | Dodge | Space or Shift | Arrows |
-| Skills | 1 to 4, Q and R | Skill buttons |
+| Skills | 1 to 4, Q, R, C and V | Skill buttons |
 | Potions | Z and X | Potion buttons |
 | Revive | Hold E | Hold the button that appears |
 

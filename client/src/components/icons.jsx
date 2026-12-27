@@ -192,7 +192,7 @@ for (const j of Object.values(SUPERIOR)) {
   for (const id of [j.chain, ...steps]) emblem[id] = of;
 }
 for (const [id, s] of Object.entries(SKILLS)) {
-  if (s.lent) emblem[id] = s.lent;
+  if (s.lent || s.emblem) emblem[id] = s.lent ?? s.emblem;
   if (emblem[id]) SKILL_COLOR[id] = ELEMENTS[s.element]?.color ?? SKILL_COLOR[emblem[id]];
 }
 
@@ -200,7 +200,7 @@ for (const [id, s] of Object.entries(SKILLS)) {
 export function SkillIcon({ id, art, eager, hold, className, style, plain = false }) {
   const source = emblem[id] ?? id;
   const skill = SKILLS[id];
-  const tint = source !== id && !skill?.lent && (skill?.master ? 'hue-rotate(45deg) saturate(1.6)' : skill?.way ? 'hue-rotate(-45deg)' : 'hue-rotate(25deg) saturate(1.3)');
+  const tint = source !== id && !skill?.lent && (skill?.advanced ? 'hue-rotate(-75deg) saturate(1.32)' : skill?.master ? 'hue-rotate(45deg) saturate(1.6)' : skill?.way ? 'hue-rotate(-45deg)' : 'hue-rotate(25deg) saturate(1.3)');
   const extra = tint ? { filter: tint } : {};
   return <Art src={art && (skillArt(id) || skillArt(source))} eager={eager} hold={hold} shapes={SKILL[source] ?? CLAW} className={className} style={{ ...extra, ...(!plain && { color: SKILL_COLOR[id] }), ...style }} />;
 }

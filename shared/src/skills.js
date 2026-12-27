@@ -29,6 +29,7 @@
  */
 import { haste } from './combat.js';
 import { reactionsOf, reacts } from './effects.js';
+import { ADVANCED } from './advanced.js';
 import { SUPERIOR_ROWS } from './superior.js';
 import { WAY_ROWS, LOANS, LOAN_PRICE, lent } from './weave.js';
 import { UNSEEN } from './unseen.js';
@@ -255,7 +256,7 @@ export function spellTiming(skill, stats, swift = 0) {
 
 const BASE = { mana: 0, cd: 0, gain: 0, poise: 0, hits: 1, every: 0, to: [], aid: [] };
 /** Every skill at level 1. In a fight, use skillAt(id, level). */
-export const SKILLS = Object.fromEntries([...list, ...SUPERIOR_ROWS, ...WAY_ROWS].map((s) => [s.id, { ...BASE, ...s, max: s.kind === 'passive' ? PASSIVE_MAX : SKILL_MAX }]));
+export const SKILLS = Object.fromEntries([...list, ...SUPERIOR_ROWS, ...WAY_ROWS, ...Object.values(ADVANCED).flat()].map((s) => [s.id, { ...BASE, ...s, max: s.advanced ? 5 : s.kind === 'passive' ? PASSIVE_MAX : SKILL_MAX }]));
 
 for (const [id, change] of Object.entries(LOANS)) {
   const { five, ten, ...row } = SKILLS[id];
@@ -273,7 +274,7 @@ const cache = new Map();
 export function skillAt(id, level = 1) {
   const key = `${id}:${level}`;
   if (cache.has(key)) return cache.get(key);
-  const { five, ten, per = {}, mods, ...plain } = SKILLS[id];
+  const { three, five, ten, per = {}, mods, ...plain } = SKILLS[id];
   const s = structuredClone(plain);
   const n = Math.min(Math.max(1, level), s.max);
   const more = n - 1;
@@ -318,6 +319,7 @@ export function skillAt(id, level = 1) {
   for (const k of ['paid', 'thread', 'hand']) if (s[k]?.up) s[k].value += s[k].up * more;
   if (s.trail) s.trail.slow += s.trail.up * more;
   if (s.home) s.home.power *= grow;
+  if (n >= 3) three?.[1](s);
   if (n >= 5) five?.[1](s);
   if (n >= 10) ten?.[1](s);
   if (s.kind === 'aid' && !reaches) {
@@ -382,5 +384,5 @@ export function skillReach(id, level = 1) {
 /** What a skill is strong and weak against: { combos: [combo], wrong: [effect] }. Empty for whatever does not react. */
 export const skillReactions = (id) => (reacts(SKILLS[id]) ? reactionsOf(SKILLS[id].element) : { combos: [], wrong: [] });
 
-/** What levels 5 and 10 add: [[5, words], [10, words]]. Passive skills have none. */
-export const skillMilestones = (id) => [[5, SKILLS[id].five], [10, SKILLS[id].ten]].filter(([, x]) => x).map(([level, [words]]) => [level, words.replace(PLACE, (_, path, pct) => valueOf(skillAt(id, level), path, pct))]);
+/** What milestone ranks add: [[5, words], [10, words]]. Passive skills have none. */
+export const skillMilestones = (id) => [[3, SKILLS[id].three], [5, SKILLS[id].five], [10, SKILLS[id].ten]].filter(([, x]) => x).map(([level, [words]]) => [level, words.replace(PLACE, (_, path, pct) => valueOf(skillAt(id, level), path, pct))]);

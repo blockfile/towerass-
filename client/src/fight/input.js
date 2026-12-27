@@ -3,14 +3,16 @@
  *   move   [x, z] of length 0..1 in screen directions     attack, revive: held
  *   aim    { x, y } in canvas pixels, or null to aim at the nearest enemy
  *   order  which key each skill of the fight lies on, see keyOrder in keys.js
- *   press(what, timeStamp) is called for dodge, parry, skill1..6 as the fight counts them, health, mana
+ *   press(what, timeStamp) is called for dodge, parry, skill1..8 as the fight counts them, health, mana
  */
+import { SLOT_KEYS } from '../lib/format.js';
 import { keyOrder } from './keys.js';
 
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'dodge', ShiftLeft: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack', KeyE: 'revive',
-  Digit1: 'skill1', Digit2: 'skill2', Digit3: 'skill3', Digit4: 'skill4', KeyQ: 'skill5', KeyR: 'skill6', KeyZ: 'health', KeyX: 'mana',
+  ...Object.fromEntries(SLOT_KEYS.map((key, i) => [(/^[0-9]$/.test(key) ? 'Digit' : 'Key') + key, 'skill' + (i + 1)])),
+  KeyZ: 'health', KeyX: 'mana',
 };
 const HELD = new Set(['up', 'down', 'left', 'right', 'attack', 'revive']);
 

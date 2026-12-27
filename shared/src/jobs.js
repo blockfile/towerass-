@@ -54,7 +54,8 @@ export function jobReward(exp, floorId, won, crown = 0) {
 // ---------------------------------------------------------------- stats
 export const ATTRS = ['str', 'agi', 'vit', 'int', 'dex', 'luk'];
 export const ATTR_MAX = 100;
-export const statPoints = (level) => 3 * (level - 1);
+// Four extra points at each ten-level milestone from 40 onward help hybrid builds train a third stat.
+export const statPoints = (level) => 3 * (level - 1) + 4 * Math.max(0, Math.floor(level / 10) - 3);
 /** Points one step costs that ends at `n`: 1 up to 25, then 2, 3, 4. */
 export const stepPrice = (n) => 1 + Math.floor((n - 1) / 25);
 /** Suggested training. Some paths need different stats for their regular attacks and their superior job skills. */

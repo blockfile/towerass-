@@ -370,7 +370,7 @@
 .skill-pick:hover .skill-tile { --edge: var(--tint); }
 .skill-pick.is-chosen .skill-tile { --edge: var(--color-ember); --line: 2.5px; }
 
-/* Keep all six controls visible. Extra learned skills scroll in a separate strip. */
+/* Keep all eight controls visible. Extra learned skills scroll in a separate strip. */
 .skill-dock { position: sticky; bottom: .5rem; z-index: 10; pointer-events: none; filter: drop-shadow(0 -.375rem .875rem #110d1daa); }
 .key-bar {
   --edge: var(--color-brass);
@@ -384,7 +384,7 @@
 }
 .key-bar.is-asking { --edge: var(--color-ember); }
 .key-row { display: flex; align-items: center; gap: .75rem; }
-.key-grid { display: grid; grid-template-columns: repeat(6, minmax(0, var(--tile))); gap: clamp(.25rem, 1cqi, .75rem); flex: auto; }
+.key-grid { display: grid; grid-template-columns: repeat(8, minmax(0, var(--tile))); gap: clamp(.25rem, 1cqi, .75rem); flex: auto; }
 .key-text { grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; column-gap: .75rem; }
 .key-text > div { flex: 1 1 10rem; }
 .is-asking .key-text strong { font-size: 1rem; }
@@ -444,7 +444,7 @@
   50% { filter: drop-shadow(0 0 9px var(--color-ember)); }
 }
 /* Seen when one points at a key: it can be changed. */
-.key-swap { position: absolute; top: -3px; right: -3px; z-index: 1; width: 1.25rem; height: 1.25rem; clip-path: polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%); opacity: 0; }
+.key-swap { position: absolute; top: -3px; right: 0; z-index: 1; width: 1.25rem; height: 1.25rem; clip-path: polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%); opacity: 0; }
 .key-slot:is(:hover, :focus-visible) .key-swap { opacity: 1; }
 .key-cap {
   min-width: 1.7em;
@@ -456,7 +456,7 @@
 }
 .key-slot > :is(.key-cap, .key-place) { position: absolute; bottom: 0; left: 50%; z-index: 1; transform: translateX(-50%); }
 .key-slot.is-asked > .key-cap { color: var(--color-dusk-950); background: var(--color-ember); }
-/* The six buttons as they lie around the attack on a phone, this one lit. */
+/* The eight buttons as they lie around the attack on a phone, this one lit. */
 .key-place { width: 1.875rem; height: auto; padding: 2px; background: var(--color-dusk-700); fill: var(--color-dusk-500); }
 .key-place .is-here { fill: var(--color-ember); }
 
@@ -854,4 +854,13 @@
   .skill-content > section { gap: .4rem; padding-block: .25rem; font-size: .9375rem; }
   .skill-content > section :is(h2,h3) { font-size: 1.4rem; }
   .skill-content > section .skill-mark { width: 2.4rem; }
+}
+
+.skill-pages.job-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.job-tiers button { min-width: 0; padding: .6rem .2rem; font-size: clamp(.78rem, 2cqi, 1rem); }
+@container board (width < 26rem) {
+  .key-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .2rem .4rem; flex: 0 1 14rem; }
+  .key-row { justify-content: center; }
+  .key-slot { padding-bottom: .35rem; }
+  .key-slot .key-place { bottom: .1rem; }
 }

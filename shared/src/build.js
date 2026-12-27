@@ -6,11 +6,12 @@
 import { CLASSES, MAX_LEVEL, PATH_LEVELS } from './classes.js';
 import { modsOfItem } from './items.js';
 import { SKILLS, skillAt } from './skills.js';
+import { ADVANCED } from './advanced.js';
 import { SUPERIOR } from './superior.js';
 import { WAYS, WAY_LEVEL, LOANS, LOAN_LEVELS, LOAN_PRICE, lent } from './weave.js';
 import { JOB_MAX, BASIC_STATS, statFactor, HELP_SHARE } from './jobs.js';
 
-export const SKILL_SLOTS = 6;
+export const SKILL_SLOTS = 8;
 /** The guardian of each region teaches two more points, once. */
 export const GUARDIAN_FLOORS = [5, 10, 20, 30, 40, 50, 75, 100];
 
@@ -28,6 +29,7 @@ for (const c of Object.values(CLASSES)) {
 for (const [job, j] of Object.entries(SUPERIOR)) {
   const row = (id, opens, needs = null) => { place[id] = { classId: j.classId, path: j.path, job, step: 9, opens, needs }; };
   row(j.craft, 31); row(j.chain, 35, { id: SKILLS[j.chain].of, level: 5 }); row(j.master, 45, { id: j.craft, level: 5 });
+  for (const { id, opens, requires } of ADVANCED[job]) row(id, opens, requires && { id: requires, level: 1 });
   for (const step of SKILLS[j.chain].steps) chainRoot[step] = SKILLS[j.chain].of;
   for (const [w, root] of WAYS[job]) row(w, WAY_LEVEL, { id: root, level: 5 });
 }
@@ -82,7 +84,8 @@ export const isActive = (id) => !['passive', 'chain'].includes(SKILLS[id].kind) 
 export const jobSkills = (job) => {
   if (!job) return [];
   const j = SUPERIOR[job];
-  return [j.craft, j.chain, ...WAYS[job].map(([id]) => id), j.master];
+  return [j.craft, j.chain, ...WAYS[job].map(([id]) => id), j.master, ...ADVANCED[job].map(s => s.id)]
+    .sort((a, b) => place[a].opens - place[b].opens);
 };
 export const wayOf = ({ job, skills }) => job && WAYS[job].find(([id]) => skills[id])?.[0];
 export const borrowed = (skills) => Object.keys(skills).filter((id) => place[id]?.lent);
@@ -198,10 +201,19 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
   const hero = { classId, level, progress, skills: next, jobLevel, job, legacyPoints };
   // Improve a chosen way, but never choose one for the player.
   const all = [...classSkills(classId), ...jobSkills(job).filter((id) => !SKILLS[id].way || next[id])];
+  const promotion = SUPERIOR[job];
+  const chainRoot = promotion && SKILLS[promotion.chain].of;
   const wish = (id) => {
     const at = place[id];
-    const weight = at.job ? 1.4 : at.path === null ? 0.35 : (at.path === path ? 1 : 0.4) * (isActive(id) ? 1 : 0.6) * (1 + at.step * 0.03);
-    return (next[id] ?? 0) === 0 && at.path === path ? 9 : weight / ((next[id] ?? 0) + 1);
+    // Reserve enough for the first-job prerequisite before spreading ranks
+    // across a larger tree. The player still makes the exclusive way choice.
+    const rank = next[id] ?? 0;
+    if (promotion?.path === path && rank < 5) {
+      if (id === chainRoot && jobLevel >= place[promotion.chain].opens) return 12;
+      if (id === promotion.craft && jobLevel >= place[promotion.master].opens) return 11;
+    }
+    const weight = SKILLS[id].advanced ? .94 : at.job ? 1.4 : at.path === null ? 0.35 : (at.path === path ? 1 : 0.4) * (isActive(id) ? 1 : 0.6) * (1 + at.step * 0.03);
+    return !rank && at.path === path ? 9 : weight / (rank + 1);
   };
   for (let left = pointsLeft(hero); left > 0; left--) {
     const open = all.filter((id) => !learnBlock(hero, id));
@@ -209,11 +221,14 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
     const best = open.reduce((a, b) => (wish(b) > wish(a) ? b : a));
     next[best] = (next[best] ?? 0) + 1;
   }
-  // Chains share their first skill's key. Give it priority among vacant slots.
-  const chain = SUPERIOR[job]?.chain;
-  const root = next[chain] && SKILLS[chain].of;
+  // Preserve assigned keys. Fill vacancies with the chain, perfect answer
+  // and job abilities first so the two trees can work together.
+  const preferred = promotion ? [chainRoot, promotion.answer.skill, promotion.craft,
+    promotion.master, wayOf(hero), ...all.filter(id => SKILLS[id].finish),
+    ...all.filter(id => SKILLS[id].advanced && SKILLS[id].power).slice(0, 2)] : [];
+  const priority = id => preferred.includes(id) ? preferred.length - preferred.indexOf(id) : 0;
   const known = all.filter((id) => next[id] && isActive(id) && place[id].path !== null)
-    .sort((a, b) => (b === root) - (a === root) || (place[b].path === path) - (place[a].path === path) || next[b] - next[a] || place[b].step - place[a].step);
+    .sort((a, b) => priority(b) - priority(a) || (place[b].path === path) - (place[a].path === path) || next[b] - next[a] || place[b].step - place[a].step);
   let keys = cleanKeys(classId, next, slots);
   for (const id of known) {
     if (keys.includes(id)) continue;

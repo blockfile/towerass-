@@ -19,11 +19,11 @@ describe('what a hero can cast', () => {
     expect(fight.view('h0').me.skills).toEqual(['strike', 'rend', 'shieldBash']);
   });
 
-  it('keeps only learned active skills of the class in the slots, six at most', () => {
+  it('keeps only learned active skills of the class in the slots, eight at most', () => {
     const fight = start(hero(0, 'mage', { skills: { frostNova: 1, kindling: 1, icelance: 0 }, slots: ['frostNova', 'fireball', 'frostNova', 'kindling', 'icelance', 'starfall', 'mend', 'arcaneBolt', '__proto__', 'constructor'] }));
     expect(fight.view('h0').me.skills).toEqual(['arcaneBolt', 'frostNova', 'fireball']);
     const all = Object.fromEntries(classSkills('mage').map((id) => [id, 1]));
-    expect(start(hero(0, 'mage', { skills: all })).view('h0').me.skills).toHaveLength(7);
+    expect(start(hero(0, 'mage', { skills: all })).view('h0').me.skills).toHaveLength(9);
   });
 
   it('refuses a learned skill without a slot, skills of others, passives, and nonsense', () => {
@@ -94,7 +94,7 @@ describe('every skill', () => {
 
   it('is built from parts the engine knows', () => {
     const known = {
-      skill: 'id name text kind element r arc w range n spread speed size blast castTime wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent',
+      skill: 'id name text kind element r arc w range n spread speed size blast castTime wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent emblem advanced opens requires bridge finish',
       aid: 'who r others onHit everyHit heal shield grant mana cleanse raise', heal: 'power hpPct self low regen', shield: 'power hpPct ownHpPct time self', raise: 'hp n mercy up', status: 'id time value power lesser',
     };
     const check = (what, o, id) => expect(Object.keys(o).filter((k) => !known[what].split(' ').includes(k)), `${id} ${what}`).toEqual([]);

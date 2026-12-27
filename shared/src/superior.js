@@ -120,7 +120,7 @@ export const CLASS_ANSWER = {
   cleric: { skill: 'mend', text: 'Mend is free and gives a shield worth 4% of maximum HP too.', change: (s) => { s.aid[0].shield = { hpPct: 0.04, time: 4 }; } },
   bard: { skill: 'chord', text: 'The next Struck chord bursts within 2.5 m for more than twice the damage.', change: (s) => { s.power *= 2.2; s.blast = 2.5; s.poise = 4; } },
 };
-/** `home`: the skill of the path that "Choose for me" leaves off the six keys once the masterpiece is learned. */
+/** `home`: the skill of the path that "Choose for me" leaves off the keys once the masterpiece is learned. */
 export const SUPERIOR = {
   holdfast: { classId: 'warrior', path: 'bulwark', name: 'Holdfast', role: 'Tank', stats: ['str', 'dex'], chain: 'aftershocks', craft: 'stormwall', master: 'notOneStep', home: 'oathguard', answer: { skill: 'shieldBash', text: 'Shield bash also turns the enemy to you and gives you a shield worth 5% of maximum HP.', change: (s) => { s.poise *= 2; s.aid.push({ who: 'self', shield: { hpPct: 0.05, time: 4 }, grant: [{ id: 'taunt', time: 4 }] }); } } },
   reaver: { classId: 'warrior', path: 'warpath', name: 'Reaver', role: 'Damage', stats: ['str', 'agi'], chain: 'redThread', craft: 'reap', master: 'lastWord', home: 'executioner', answer: { skill: 'whirlwind', text: 'Whirlwind is free, starts at once and restores HP with every turn.', change: (s) => { s.wind = 0.03; s.power *= 0.8; s.mendOnHit = (s.mendOnHit ?? 0) + 0.006; } } },

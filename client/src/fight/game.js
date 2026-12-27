@@ -629,6 +629,13 @@ export class Game {
       case 'dmg':
         this.onDamage(e, u, mine);
         break;
+      case 'sequence': {
+        if (!mine || !u) break;
+        const label = { link: 'Linked', restore: 'Renewed', shelter: 'Fortified', finish: 'Finisher' }[e.effect];
+        this.float(u, label + ' ×' + e.count, 'combo', null, e.effect === 'finish' ? '#ffd579' : '#7ce7da');
+        sfx.sequence(e.effect);
+        break;
+      }
       case 'combo':
         if (!u) break;
         showCombo(this, u, e);

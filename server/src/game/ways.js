@@ -195,6 +195,7 @@ export const ways = {
   tendWays() {
     for (const h of this.heroes) {
       if (h.chain && this.now > h.chain.until) h.chain = null;
+      if (h.sequence && (this.now > h.sequence.until || h.down || h.gone)) h.sequence = null;
       if (h.down || h.gone) {
         h.again = h.hand = h.thread = h.paid = h.stands = h.dare = h.chain = null;
         h.answerUntil = 0;

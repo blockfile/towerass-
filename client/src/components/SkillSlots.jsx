@@ -63,11 +63,11 @@ export function useSkillDrag(onDrop) {
   };
 }
 
-/** What stands on a key: its letter, or on a phone the place of the button among the six around the attack. */
+/** What stands on a key: its letter, or on a phone the place of the button among the eight around the attack. */
 export function Cap({ i, s }) {
   if (!s.touch) return <kbd className="key-cap">{SLOT_KEYS[i]}</kbd>;
   return (
-    <svg viewBox="-240 -236 240 236" className="key-place" aria-hidden="true">
+    <svg viewBox="-265 -269 265 269" className="key-place" aria-hidden="true">
       <path d="M0 0H-84A84 84 0 0 1 0-84z" />
       {ARC.map(([right, bottom], k) => <circle key={k} cx={-right} cy={-bottom} r={k === i ? 38 : 22} className={k === i ? 'is-here' : undefined} />)}
     </svg>
@@ -82,7 +82,7 @@ const Swap = () => (
 );
 
 /**
- * The six keys a hero takes into a fight, the skills that are on none, and the points left. What goes where is the
+ * The eight keys a hero takes into a fight, the skills that are on none, and the points left. What goes where is the
  * player's choice, so the row says so, and the row itself asks.
  *   ask       what it waits for, see saying() in keys.js
  *   note      { title, text, at, struck, list } what has just changed, see moved(): the keys in `list` are spelled out

@@ -349,7 +349,7 @@ export const sfx = {
     if (id === 'twinFangs') return heard(own, dagger);
     if (id === 'skyAnswers') return heard(own, COMBO_SOUND.thunderclap);
     const landing = kind === 'zone' || kind === 'leap';
-    heard(own, (landing && LANDING[fx]) || SKILL_SOUND[fx] || spell);
+    heard(own, (landing && LANDING[fx]) || SKILL_SOUND[fx] || LANDING[fx] || spell);
   },
   release: (own) => heard(own, spell),
   burst: (own) => heard(own, SKILL_SOUND.burst, 'burst', 110),
@@ -359,6 +359,12 @@ export const sfx = {
     glass(740, 0.3);
     noise(3400, { to: 1500, dur: 0.16, vol: 0.3, q: 1.6 });
   }),
+  sequence: (effect) => heard(true, () => {
+    if (effect === 'finish') {
+      boom(114, .21);
+      glass(895, .065);
+    } else bells(effect === 'link' ? [610, 915] : [490, 735, 980], .042, .047);
+  }, 'sequence', 180),
   combo: (id, own) => heard(own, COMBO_SOUND[id], 'combo', 90),
   boon: () => heard(true, () => bells([659, 880], 0.06, 0.05), 'boon', 140),
   /** A breath drawn in, and notes that sink away. */

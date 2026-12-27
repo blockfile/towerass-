@@ -1,7 +1,7 @@
 /** Plays what a hero does: the clip, and the skill's look from spells.js, on time for its effect on the server's clock. And what comes of it when a skill meets the right effect, or the wrong one. */
 import * as THREE from 'three';
 import { net } from '../net/socket.js';
-import { FALL, fxOf } from '../three/spells.js';
+import { FALL, castFx, fxOf } from '../three/spells.js';
 import { COMBO_FX } from '../three/vfxCombos.js';
 import { GRAND, richness } from '../three/vfxGrand.js';
 import { sfx } from './sound.js';
@@ -22,7 +22,7 @@ export function showCast(game, u, s, e) {
     const clip = a.play(s.clip);
     a.clipTime = Math.max(0, clip.at - Math.max(0.02, e.hit - net.now()));
   }
-  const fx = fxOf(s.fx);
+  const fx = castFx(s);
   const rich = richness(s.level);
   /** What flies is announced by itself and looks like the skill it came from. */
   u.lastCast = { fx: s.fx, rich };

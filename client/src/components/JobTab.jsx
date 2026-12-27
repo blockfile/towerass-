@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router';
 import {
   ANSWER, ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CHAIN_TIME, CLASSES, CLASS_ANSWER, DODGE,
-  FIRST_JOB, HELP_SHARE, JOB_BASE, JOB_MAX, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, WAYS, attackRate, canPromote, castReduction,
+  FIRST_JOB, HELP_SHARE, JOB_BASE, JOB_MAX, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, jobSkills, placeOfSkill, attackRate, canPromote, castReduction,
   evasion, heroStats, jobBonus, jobChangeCost, jobsOf, moveSpeed, perfectBonus, powerOf, resetCost, skillWords,
   spendStats, statCost, statPointsLeft, stepPrice,
 } from '@ascension/shared';
@@ -54,7 +54,7 @@ function TrainingGuide({ perfect }) {
       <button type="button" className="hero-help" onClick={() => setOpen(true)}>How stats work</button>
       <Dialog open={open} title="How stats work" onClose={() => setOpen(false)} actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
         <div className="grid gap-2 pb-3 text-base text-bone-dim">
-          <p>Gain 3 points per base level. The price rises by one point every 25 ranks. Every third job level grants a free bonus in green.</p>
+          <p>Gain 3 points per base level and 4 extra at levels 40, 50 and every 10 levels after. The price rises by one point every 25 ranks. Every third job level grants a free bonus in green.</p>
           <p>Single-stat attacks gain {pct(PER_POINT.one)} damage per rank. Hybrid attacks gain {pct(PER_POINT.two)} per rank in either stat.</p>
           <p><strong>AGI</strong> speeds up basic attacks and movement. Each rank adds 0.1 percentage points of passive evasion against ordinary enemies only, up to 10%.</p>
           <p><strong>VIT</strong> adds {pct(PER_POINT.vitHp)} max HP and {PER_POINT.vitDef} defense per rank. Defense reduces damage from enemy hits and their harmful effects.</p>
@@ -248,10 +248,10 @@ export default function JobTab({ c }) {
           <strong className="text-verdigris">{preview.role} · Job bonuses {preview.stats.join(' / ').toUpperCase()}</strong>
           <p className="text-bone-dim">{c.job ? 'You can switch jobs and keep your job level. Skills exclusive to your old job are refunded.' : <>Choose at base {JOB_BASE} and job {FIRST_JOB}. Extra job EXP waits for you, then counts toward your next levels up to {JOB_MAX}.</>}</p>
           <p className="text-sm text-bone-dim">Skills at level 1 before stat bonuses</p>
-          {[preview.craft, preview.chain, ...WAYS[preview.id].map(([id]) => id), preview.master].map((id) => (
+          {jobSkills(preview.id).map((id) => (
             <div key={id} className="flex items-start gap-3 border-t border-dusk-700 pt-3">
               <SkillTile id={id} className="w-10 shrink-0" />
-              <p className="text-sm text-bone-dim"><strong className="block text-base text-bone">{SKILLS[id].name} · {id === preview.craft ? 'Free on promotion' : 'Job ' + (id === preview.chain ? 35 : id === preview.master ? 45 : 40)}</strong>{skillWords(id)}</p>
+              <p className="text-sm text-bone-dim"><strong className="block text-base text-bone">{SKILLS[id].name} · {id === preview.craft ? 'Free on promotion' : 'Job ' + placeOfSkill(id).opens}</strong>{skillWords(id)}</p>
             </div>
           ))}
           <p className="text-verdigris">Perfect answer · {preview.answer.text}</p>
