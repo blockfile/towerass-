@@ -80,6 +80,7 @@ Under **Hero → Job & stats**, preview the values before spending any points. A
 | Stat | Combat benefit |
 | --- | --- |
 | STR | Melee damage, HP and Break damage |
+| VIT | +0.4% max HP and +1 defense per rank. The HP bonus adds to STR’s HP bonus. |
 | INT | Spell damage, mana and attack-based healing or shields |
 | DEX | Physical ranged damage, 0.1% shorter cooldowns per point, 0.2% faster cast preparation per point up to 20% less time, and longer chain windows |
 | AGI | Faster basic attacks, movement and dodge recharge. Each point adds 0.1 percentage point of automatic evasion against non-boss hits, up to 10% |

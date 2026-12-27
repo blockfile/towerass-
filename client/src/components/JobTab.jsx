@@ -11,7 +11,7 @@ import { Glyph } from './icons.jsx';
 import { SkillTile } from './SkillTree.jsx';
 import { Bar, Button, Dialog, Money, toast } from './ui.jsx';
 
-const traits = { str: 'Strength', agi: 'Agility', int: 'Intelligence', dex: 'Dexterity', luk: 'Luck' };
+const traits = { str: 'Strength', agi: 'Agility', vit: 'Vitality', int: 'Intelligence', dex: 'Dexterity', luk: 'Luck' };
 const pct = (n) => `${Math.round(n * 10000) / 100}%`;
 const ms = (n) => `${Math.round(n * 10000) / 10} ms`;
 
@@ -21,6 +21,7 @@ function effectsOf(stats, perfect, classId) {
   return {
     str: [['Melee damage', '+' + pct(a.str * PER_POINT.one)], ['HP', '+' + pct(a.str * PER_POINT.hp)], ['Break damage', '+' + pct(a.str * PER_POINT.poise)]],
     agi: [['Attack speed', attackRate(classId, stats).toFixed(3) + ' attacks/s'], ['Move speed', moveSpeed(stats).toFixed(2) + ' m/s'], ['Dodge recharge', (DODGE.recharge * (1 - a.agi * PER_POINT.dodge)).toFixed(3) + ' s'], ['Passive evasion', pct(evasion(a))]],
+    vit: [['Max HP', '+' + pct(a.vit * PER_POINT.vitHp)], ['Defense', '+' + a.vit * PER_POINT.vitDef]],
     int: [['Magic damage', '+' + pct(a.int * PER_POINT.one)], ['Healing from attack', '+' + pct(a.int * PER_POINT.one * HELP_SHARE)], ['Mana', '+' + pct(a.int * PER_POINT.mana)]],
     dex: [
       ['Physical ranged damage', '+' + pct(a.dex * PER_POINT.one)], ['Cooldowns', '−' + pct(a.dex * PER_POINT.cooldown)],
@@ -52,6 +53,7 @@ function TrainingGuide({ perfect }) {
         <p>Gain 3 points per base level. The price rises by one point every 25 ranks. Every third job level grants a free bonus in green.</p>
         <p>Single-stat attacks gain {pct(PER_POINT.one)} damage per rank. Hybrid attacks gain {pct(PER_POINT.two)} per rank in either stat.</p>
         <p><strong>AGI</strong> speeds up basic attacks and movement. Each rank adds 0.1 percentage points of passive evasion against ordinary enemies only, up to 10%.</p>
+        <p><strong>VIT</strong> adds {pct(PER_POINT.vitHp)} max HP and {PER_POINT.vitDef} defense per rank. Defense reduces damage from enemy hits and their harmful effects.</p>
         <p><strong>DEX</strong> cuts spell cast time by {pct(castReduction({ dex: 1 }))} per rank, up to 20%.</p>
         <p><strong>LUK</strong> extends the Perfect Dodge window by 0.3 ms per rank for manual dodges only, up to 30 ms.</p>
         <p className="flex flex-wrap gap-x-4">
@@ -75,7 +77,7 @@ function Training({ c }) {
   const stats = heroStats({ ...c, attrs: draft, items: c.items.filter((i) => i.equipped) });
   const perfect = perfectBonus(stats.attrs);
   const effects = effectsOf(stats, perfect, c.classId);
-  const preview = [['Power', powerOf(stats), c.power], ['HP', stats.hp, c.stats.hp], ['Mana', stats.mana, c.stats.mana], ['Speed', stats.speed, c.stats.speed]];
+  const preview = [['Power', powerOf(stats), c.power], ['HP', stats.hp, c.stats.hp], ['DEF', stats.def, c.stats.def], ['Mana', stats.mana, c.stats.mana], ['Speed', stats.speed, c.stats.speed]];
   const suggest = (p) => {
     const [a, b] = PATH_STATS[p.id];
     setDraft(spendStats(c.statPoints, [[a, 2], [b, 1]], c.attrs));

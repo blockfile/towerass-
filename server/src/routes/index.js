@@ -96,7 +96,9 @@ export function apiRoutes(live) {
   change('/still/buy', z.object({ id: z.enum(POTION_IDS, 'The Still does not make that.'), quantity: z.number().int().min(1).max(20).default(1) }), buyDraught);
   r.use('/market', marketRoutes({ live, change: changing }));
   const job = z.enum(Object.keys(SUPERIOR));
-  const attrs = z.object(Object.fromEntries(ATTRS.map((k) => [k, z.number().int().min(1).max(ATTR_MAX)]))).strict();
+  const rank = z.number().int().min(1).max(ATTR_MAX);
+  // Older clients omit VIT. The stale draft check still protects any trained ranks.
+  const attrs = z.object(Object.fromEntries(ATTRS.map((k) => [k, k === 'vit' ? rank.default(1) : rank]))).strict();
   const price = z.number().int().min(0);
   change('/jobs/change', z.object({ job, from: job.nullable(), price }), changeJob);
   change('/stats/train', z.object({ attrs, from: attrs }), train);

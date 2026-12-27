@@ -4,6 +4,19 @@ import { BLOW, cast, duel, evenDice, of, press, run, throwBlow, until } from './
 
 const attrs = { str: 20, agi: 90, int: 50, dex: 80, luk: 1 };
 
+it('Vitality raises starting HP and reduces an identical hit and its poison damage', () => {
+  const takeHit = (vit) => {
+    const { fight, h, foe } = duel({ party: [['mage', { level: 20, jobLevel: 1, attrs: { vit } }]], dice: evenDice });
+    const hp = h.hp;
+    fight.hurt(h, 1, foe, fight.now, { id: 'poison', time: 4, power: 0.06 });
+    return { hp, damage: hp - h.hp, poison: h.statuses.get('poison').dps };
+  };
+  const base = takeHit(1), trained = takeHit(40);
+  expect(trained.hp).toBeGreaterThan(base.hp);
+  expect(trained.damage).toBeLessThan(base.damage);
+  expect(trained.poison).toBeLessThan(base.poison);
+});
+
 it.each([
   ['warrior', 'strike', 1.12],
   ['assassin', 'numbingDart', 1.48],

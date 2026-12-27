@@ -514,12 +514,35 @@ describe('job progression and training', () => {
     const replies = await Promise.all([train(draft), train(draft)]);
     expect(replies.map((r) => r.status).sort()).toEqual([200, 409]);
     const c = (await agent.get('/api/me')).body.character;
-    expect(c.attrs).toEqual(draft);
+    expect(c.attrs).toEqual({ ...draft, vit: 1 });
     expect(c.statPoints).toBe(0);
     expect(c.stats.attrs.str).toBe(27);
     await train(before, draft).expect(422);
     const fresh = await agent.post('/api/stats/reset').send({ price: 0, from: draft }).expect(200);
     expect(fresh.body.me.character).toMatchObject({ attrs: before, statPoints: 24, stats: { attrs: { str: 3 } } });
+  });
+
+  it('adds VIT to an existing hero without losing training, persists it and resets it safely', async () => {
+    const { agent, id } = await player();
+    const old = { str: 5, agi: 1, int: 1, dex: 1, luk: 1 };
+    await boost(id, { level: 9, jobLevel: 1, jobExp: 0, attrs: old });
+    const current = async () => (await agent.get('/api/me').expect(200)).body.character;
+    const before = await current();
+    expect(before.attrs).toEqual({ ...old, vit: 1 });
+    expect(before.statPoints).toBe(20);
+    const train = (vit) => agent.post('/api/stats/train').send({ from: before.attrs, attrs: { ...old, vit } });
+    await train(0).expect(400);
+    await train(101).expect(400);
+    await train(22).expect(422);
+    await train(21).expect(200);
+    const saved = await current();
+    expect(saved.attrs).toEqual({ ...old, vit: 21 });
+    expect(saved.statPoints).toBe(0);
+    expect(saved.stats.hp).toBeGreaterThan(before.stats.hp);
+    expect(saved.stats.def).toBe(before.stats.def + 20);
+    await agent.post('/api/stats/reset').send({ price: 0, from: old }).expect(409);
+    const reset = await agent.post('/api/stats/reset').send({ price: 0, from: saved.attrs }).expect(200);
+    expect(reset.body.me.character).toMatchObject({ attrs: { vit: 1, str: 1 }, statPoints: 24 });
   });
 
   it('promotes a legacy hero, keeps its keys and points, gates both jobs and charges once per change', async () => {

@@ -1,5 +1,5 @@
 import { modsOf, statsOf } from './build.js';
-import { ATTRS, spendStats, statPoints, statFactor, PATH_STATS, jobBonus, totalAttrs } from './jobs.js';
+import { ATTRS, PER_POINT, spendStats, statPoints, statFactor, PATH_STATS, jobBonus, totalAttrs } from './jobs.js';
 import { SKILLS, skillAt, spellTiming } from './skills.js';
 import { SUPERIOR } from './superior.js';
 import { CLASSES, CLASS_IDS } from './classes.js';
@@ -25,9 +25,10 @@ const tidy = (s) => ({
   speed: Math.round(s.speed * 10) / 10,
   ...(s.attrs && { knack: s.knack, attrs: s.attrs }),
 });
-/** What five stats do for everyone. `knack` is what they add to the skills (for power and for the enemies). */
+/** What the attributes do for everyone. `knack` is what they add to the skills (for power and for the enemies). */
 export function applyAttrs(s, a, knack) {
-  s.hp *= 1 + 0.0015 * a.str;
+  s.hp *= 1 + PER_POINT.hp * a.str + PER_POINT.vitHp * a.vit;
+  s.def += PER_POINT.vitDef * a.vit;
   s.mana *= 1 + 0.004 * a.int;
   s.speed += 0.3 * a.agi;
   s.crit += 0.15 * a.luk;
