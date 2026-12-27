@@ -1,30 +1,5 @@
-// Eight eighth-notes per bar. Each voicing is bass, third, fifth, colour.
-// The tune is written as [pulse, MIDI note, length in pulses].
-const Dm = [38, 53, 57, 64], G = [43, 55, 59, 62], C = [36, 52, 55, 62], F = [41, 53, 57, 60];
-const Bb = [34, 50, 53, 57], Am = [33, 52, 57, 60], Em = [40, 55, 59, 62], A = [33, 52, 58, 61];
-const lantern = [
-  [[1, 69, 2], [3, 72, 1], [4, 76, 3]], [[0, 74, 2], [3, 71, 2], [6, 67, 1]],
-  [[0, 69, 3], [4, 65, 2], [7, 64, 1]], [[0, 62, 4]],
-  [[1, 64, 1], [2, 67, 2], [5, 74, 2]], [[0, 72, 3], [4, 71, 1], [5, 69, 2]],
-  [[0, 65, 2], [3, 62, 1], [4, 69, 3]], [[2, 67, 2], [5, 64, 2]],
-];
-const ascent = [
-  [[0, 62, 4], [6, 69, 1]], [[1, 65, 4]], [[2, 64, 2], [5, 67, 2]], [[0, 60, 5]],
-  [[1, 62, 2], [4, 69, 3]], [[1, 70, 3], [6, 74, 1]], [[0, 72, 4]], [[2, 69, 2], [5, 61, 2]],
-];
-const chase = [
-  [[0, 69, 2], [3, 74, 1], [4, 72, 2], [7, 69, 1]], [[0, 65, 3], [4, 62, 2]],
-  [[0, 64, 2], [3, 67, 2], [6, 72, 1]], [[0, 69, 3], [4, 67, 1], [6, 64, 2]],
-  [[0, 65, 2], [3, 69, 1], [4, 74, 3]], [[0, 76, 2], [3, 72, 1], [6, 67, 2]],
-  [[0, 65, 1], [2, 69, 1], [3, 70, 3]], [[0, 69, 3], [4, 64, 2], [7, 61, 1]],
-];
-const themes = {
-  town: { bpm: 84, chords: [Dm, G, F, Dm, C, Am, F, G], tune: lantern, harp: [1, 2, 3, 2, 1, 3, 2, 0] },
-  shop: { bpm: 76, chords: [F, G, F, Dm, Em, Am, Dm, C], tune: lantern, harp: [1, 0, 2, 3, 0, 1, 2, 0] },
-  tower: { bpm: 72, chords: [Dm, Bb, C, Am, Dm, Bb, F, A], tune: ascent, harp: [1, 0, 0, 3, 0, 2, 0, 0] },
-  battle: { bpm: 116, chords: [Dm, Bb, C, Am, Dm, C, Bb, A], tune: chase, harp: [1, 2, 0, 3, 2, 0, 1, 2], drums: [1, 0, 0, .5, .8, 0, .45, 0] },
-  boss: { bpm: 136, chords: [Dm, Bb, C, Am, Bb, C, Bb, A], tune: chase, harp: [1, 2, 1, 3, 1, 2, 3, 2], drums: [1, .35, 0, .65, .9, 0, .6, .3] },
-};
+import { makeInstruments } from './instruments.js';
+import { themes } from './themes.js';
 
 export function scoreFor(path, stage) {
   if (path.startsWith('/fight/')) {
@@ -37,70 +12,121 @@ export function scoreFor(path, stage) {
   return 'town';
 }
 
-const frequency = (pitch) => 440 * 2 ** ((pitch - 69) / 12);
+const picking = {
+  town: [1, 2, 0, 3, 2, 0, 3, 2],
+  tower: [1, 0, 3, 2, 0, 1, 0, 3],
+  battle: [0, 1, 2, 3, 0, 2, 1, 3],
+  boss: [1, 3, 2, 3, 1, 3, 2, 3],
+};
+const lead = {
+  town: ['flute', 'piano'], shop: ['piano', 'guitar'], tower: ['bell', 'flute'],
+  battle: ['fiddle', 'drive'], boss: ['drive', 'fiddle'],
+};
 
-/** One clock and a short lookahead, independent of the render loop. Old rooms fade out. */
-export function createScore(ctx, destination) {
-  const wave = (partials) => ctx.createPeriodicWave(new Float32Array(partials.length), new Float32Array(partials));
-  const strings = wave([0, 1, .32, .24, .12, .07, .08, .04]);
-  const harp = wave([0, 1, .44, .17, .21, .025, .04]);
-  const flute = wave([0, 1, .11, .17, .02]);
-  let scene, timer, bus, next, tick;
+function arrange({ note, drum }, scene, tick, time) {
+  const { chords, tune, bpm, swing } = themes[scene];
+  const step = 30 / bpm;
+  const i = tick % 8;
+  const bar = Math.floor(tick / 8) % chords.length;
+  const repeat = Math.floor(tick / (8 * chords.length)) % 2;
+  const bridge = bar >= 8;
+  const turnaround = bar % 4 === 3;
+  const chord = chords[bar];
+  const root = chord[0];
+  const nextRoot = chords[(bar + 1) % chords.length][0];
+  const at = time + (i % 2 ? swing * step : 0);
+  const boss = scene === 'boss';
+  const combat = boss || scene === 'battle';
+  const shop = scene === 'shop';
+  const tower = scene === 'tower';
 
-  function voice(at, pitch, length, level, timbre, attack, pan, drift = 0) {
-    const src = ctx.createOscillator();
-    const env = ctx.createGain();
-    const place = ctx.createStereoPanner();
-    place.pan.value = pan;
-    if (timbre) src.setPeriodicWave(timbre);
-    const hz = frequency(pitch);
-    src.frequency.setValueAtTime(hz, at);
-    if (!timbre) src.frequency.exponentialRampToValueAtTime(hz * .35, at + .15);
-    if (drift) {
-      src.detune.setValueAtTime(-drift, at);
-      src.detune.linearRampToValueAtTime(drift, at + length);
+  // Trade the lead at the bridge. On the second pass the two soloists swap.
+  const solo = lead[scene][bridge ? 1 - repeat : repeat];
+  for (const [beat, key, length] of tune[bar]) {
+    if (beat !== i) continue;
+    const volume = (i % 2 ? .124 : .143) * (combat ? .84 : 1);
+    note(solo, at, key, length * step, volume, .1);
+    if (boss || (combat && bridge)) note('drive', at + .013, key - 12, length * step, .067, -.28, -5);
+    if (!combat && !i && bar % 2 === repeat && solo !== 'bell') {
+      note('bell', at + .02, key + 12, step * 2, .039, .43);
     }
-    env.gain.setValueAtTime(0, at);
-    env.gain.linearRampToValueAtTime(level, at + attack);
-    if (timbre === strings || timbre === flute) env.gain.linearRampToValueAtTime(level * .8, at + length * .68);
-    env.gain.exponentialRampToValueAtTime(.00001, at + length);
-    src.connect(env).connect(place).connect(bus);
-    src.start(at);
-    src.stop(at + length + .01);
   }
 
+  if (!i && !shop && (!combat || bridge || boss)) {
+    for (const n of [1, 2, 3]) {
+      note('strings', at, chord[n], step * 8.3, combat ? .034 : .043, n === 2 ? .49 : -.45, n === 2 ? 5 : -6);
+    }
+  }
+
+  if (shop) {
+    // Walking bass, clipped offbeat chords and brushes.
+    if (!(i % 2)) {
+      const walk = [root, root + 7, root + 12, nextRoot + (root < nextRoot ? -1 : 1)];
+      note('bass', at, walk[i / 2], 1.5 * step, .149);
+    }
+    if (i === 1 || i === 4 || (i === 7 && bar % 2)) {
+      for (const n of [1, 2, 3]) note('piano', at + n * .009, chord[n], .72 * step, .063, -.32);
+    }
+    if (i % 4 === 2) drum('brush', at, .12, .94);
+    if (i === 0 || i === 4) drum('kick', at, .105, 1.23);
+    if (i % 2 || i === 2) drum('hat', at, i === 2 ? .063 : .035, .84);
+    return;
+  }
+
+  const pick = picking[scene][i];
+  if (pick) {
+    const pitch = chord[pick] + (tower || combat || (bridge && repeat) ? 12 : 0);
+    note(tower || combat ? 'piano' : 'guitar', at + .011, pitch, step * 2.6, combat ? .059 : .085, -.37);
+    if (tower) note('piano', at + step * 1.5, pitch, step * 2, .027, .55);
+  }
+
+  if (combat) {
+    // Syncopated bass and muted fifths, with a pickup into each new phrase.
+    if (i !== 2 && i !== 6) {
+      note('bass', at, root + (i === 5 ? 12 : 0), step * (i % 2 ? .67 : .96), i % 2 ? .15 : .21);
+    }
+    if (!i || i === 3 || (boss && i === 5)) {
+      for (const offset of [12, 19]) note('drive', at, root + offset, step * (i ? .72 : 2.4), .055, .37, 4);
+    }
+    if (i === 0 || i === 4 || i === (boss ? 5 : 3) || (boss && i === 1)) drum('kick', at, .41, 1.08);
+    if (i % 4 === 2) drum('snare', at + .008, .29);
+    drum('hat', at, i % 2 ? .104 : .066, 1 + .06 * (i % 3));
+    if (turnaround && i === 7) {
+      drum('snare', at, .103, .94);
+      drum('snare', at + .5 * step, .135, 1.09);
+    } else if (!i && !(bar % 4)) drum('brush', at, .21, .48);
+    return;
+  }
+
+  if (!i || i === 4) note('bass', at, i ? root + 7 : root, step * 3.6, i ? .123 : .162);
+  if (turnaround && i === 7) note('bass', at, nextRoot - 1, step * .77, .1);
+  if (tower) {
+    if (bridge && (i === 0 || i === 5)) drum('kick', at, .125, .82);
+    if (i === 4) drum('brush', at, .076, .68);
+  } else {
+    if (i === 0 || i === 4 || (i === 3 && bar % 2)) drum('kick', at, i === 3 ? .12 : .201);
+    if (i % 4 === 2) drum('snare', at + .013, .131, 1.16);
+    if (i % 2) drum('hat', at, i === 7 ? .071 : .047, i === 7 ? .67 : .95);
+    if (i === 2 || i === 5) {
+      for (const n of [1, 2, 3]) note('guitar', at + n * .012, chord[n], step * 1.26, .05, .35);
+    }
+  }
+}
+
+/** One clock and a short lookahead, independent of the render loop. */
+export function createScore(ctx, destination) {
+  const createRoom = makeInstruments(ctx);
+  const positions = new Map();
+  let scene, timer, bus, room, next, tick;
+
   function schedule() {
-    const { chords, tune, bpm, harp: pattern, drums } = themes[scene];
-    const step = 30 / bpm;
+    const step = 30 / themes[scene].bpm;
     const now = ctx.currentTime;
     // Avoid a backlog of notes after a suspended tab or a long frame.
     if (next < now) next = now + .02;
     while (next < now + .42) {
-      const i = tick % 8;
-      const bar = Math.floor(tick / 8) % 8;
-      const turn = Math.floor(tick / 64) % 4;
-      const chord = chords[bar];
-      if (!i) {
-        voice(next, chord[0], step * 9, .17, strings, .13, 0);
-        for (const n of [1, 2]) voice(next, chord[n], step * 10, .069, strings, .36, n === 1 ? -.43 : .43, n === 1 ? 6 : -5);
-      }
-      if (pattern[i]) {
-        const note = chord[pattern[i]] + (scene === 'shop' || turn === 2 ? 12 : 0);
-        voice(next, note, step * 4, .096, harp, .012, -.32);
-        if (!drums) voice(next + step * 1.5, note, step * 4, .027, harp, .03, .48);
-      }
-      if (turn !== 1 || bar % 2) for (const [beat, note, duration] of tune[bar]) {
-        if (beat !== i) continue;
-        const plucked = scene === 'shop' || turn === 2;
-        voice(next, note, step * (duration + 1.15), .122, plucked ? harp : flute, plucked ? .015 : .085, .18, 5);
-        if (scene === 'boss') voice(next, note - 12, step * (duration + .8), .09, strings, .05, -.16);
-      }
-      if (drums?.[i]) {
-        voice(next, i === 4 ? 48 : 43, .34, drums[i] * .33, null, .006, 0);
-        voice(next, chord[0] + 12, step * 1.8, .09, strings, .02, .12);
-      }
+      arrange(room, scene, tick++, next);
       next += step;
-      tick++;
     }
   }
 
@@ -109,19 +135,23 @@ export function createScore(ctx, destination) {
     const now = ctx.currentTime;
     if (bus) {
       clearInterval(timer);
+      // Re-enter on a downbeat without replaying the intro on every shop visit.
+      positions.set(scene, Math.ceil(tick / 8) * 8);
       bus.gain.cancelScheduledValues(now);
-      bus.gain.setTargetAtTime(0, now, .15);
+      bus.gain.setTargetAtTime(0, now, .13);
       const old = bus;
       setTimeout(() => old.disconnect(), 1200);
       bus = null;
+      room = null;
     }
     scene = name;
     if (!scene) return;
     bus = ctx.createGain();
     bus.gain.setValueAtTime(0, now);
-    bus.gain.linearRampToValueAtTime(1, now + .75);
+    bus.gain.linearRampToValueAtTime(1, now + .38);
     bus.connect(destination);
-    tick = 0;
+    room = createRoom(bus);
+    tick = positions.get(name) ?? 0;
     next = now + .04;
     schedule();
     timer = setInterval(schedule, 115);
