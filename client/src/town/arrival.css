@@ -1,0 +1,231 @@
+/* The illustration is static so it can render before the 3D bundle is available. */
+.town-cover, .town-directory {
+  container: arrival / size;
+  isolation: isolate;
+  color: #fff2d6;
+  background: radial-gradient(ellipse at 65% 42%, #94576b, #233356 52%, #080f21 88%);
+}
+.town-cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: opacity .48s ease, visibility .48s;
+}
+.town-cover.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+.arrival-vista, .town-cover::before, .town-directory::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -2;
+}
+/* Keep the light sources attached to the scene as the edges crop. */
+.arrival-vista {
+  inset: 0 auto auto 61%;
+  transform: translateX(-61%);
+  height: 100%;
+  aspect-ratio: 1860 / 845;
+}
+.arrival-art { width: 100%; height: 100%; }
+.arrival-star, .arrival-lantern {
+  position: absolute;
+  width: 6%;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, #fffbd9, #ffb84280 22%, transparent);
+  animation: arrival-light 2.3s ease-in-out infinite alternate;
+}
+.arrival-star { left: 69.43%; top: 4.25%; }
+.arrival-lantern { left: 88.31%; top: 64.5%; width: 5%; animation-delay: -1s; animation-duration: 1.3s; }
+@keyframes arrival-light {
+  from { opacity: .2; transform: translate(-50%, -50%) scale(.7); }
+  to { opacity: .85; transform: translate(-50%, -50%) scale(1.25); }
+}
+.town-cover::before, .town-directory::before {
+  content: '';
+  z-index: -1;
+  background:
+    linear-gradient(to top, #050916bd, transparent 18%),
+    linear-gradient(100deg, #060e22a8, #09132d6b 30%, transparent 58%);
+}
+
+/* Give the tower and its beacon their full height on ultrawide screens. */
+@container arrival (aspect-ratio > 1860/845) {
+  .arrival-vista {
+    left: auto;
+    right: 0;
+    transform: none;
+    mask-image: linear-gradient(to right, transparent, black 16%);
+  }
+}
+
+.arrival-title {
+  position: absolute;
+  left: 23%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 44%;
+  text-align: center;
+  color: #ffce7e;
+  text-shadow: 0 2px 12px #051026db;
+}
+.arrival-beacon {
+  width: min(14cqw, 30cqh, 16rem);
+  filter: drop-shadow(0 0 .55rem #ffab4c82);
+}
+.arrival-eyebrow {
+  margin: clamp(.5rem, 1.95cqh, 1.5rem) 0 0;
+  font-size: clamp(.75rem, .94cqw, 1.125rem);
+  line-height: 1;
+  font-weight: 650;
+  letter-spacing: .44em;
+  padding-left: .44em;
+  text-transform: uppercase;
+}
+.arrival-title h1, .town-directory h1 {
+  color: #fff6de;
+  font-size: min(8.7cqw, 19cqh, 12rem);
+  line-height: 1.04;
+  letter-spacing: -.025em;
+  font-weight: 700;
+  text-shadow: 0 .04em .2em #03081bad, 0 0 .45em #ffbc501f;
+}
+.arrival-track {
+  --lit: 12%;
+  position: relative;
+  width: min(27cqw, 54cqh, 37rem);
+  height: 3px;
+  margin-top: clamp(1rem, 3.8cqh, 3rem);
+  background: #ffdb943b;
+  box-shadow: 0 1px 4px #05091999;
+}
+[data-stage=drawing] .arrival-track { --lit: 48%; }
+[data-stage=joining] .arrival-track { --lit: 82%; }
+[data-stage=ready] .arrival-track { --lit: 100%; }
+.arrival-track::before, .arrival-track::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  height: .55rem;
+  width: .55rem;
+  border: 1px solid #ffdc96;
+  background: #152337;
+  transform: translate(-50%,-50%) rotate(45deg);
+}
+.arrival-track::before { left: 0; background: currentColor; }
+.arrival-track::after { left: 100%; }
+.arrival-track i {
+  position: relative;
+  display: block;
+  width: var(--lit);
+  height: 100%;
+  background: linear-gradient(90deg, #d78d3b, #fff1b4);
+  box-shadow: 0 0 .6rem #ffbe5499;
+  transition: width .32s ease-out;
+}
+.arrival-track i::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: .55rem;
+  height: .55rem;
+  transform: translate(-50%,-50%) rotate(45deg);
+  background: #fff8d7;
+  box-shadow: 0 0 .25rem #ffcb5c, 0 0 .85rem .2rem #ff941a;
+  animation: beacon-glow 1.45s ease-in-out infinite alternate;
+}
+.arrival-status {
+  margin-top: clamp(.65rem, 2.25cqh, 1.5rem);
+  color: #ffefd1;
+  font-size: clamp(.9375rem, 1.24cqw, 1.475rem);
+  font-weight: 500;
+  letter-spacing: .025em;
+}
+.arrival-tip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  left: clamp(1.5rem, 4cqw, 6rem);
+  bottom: 5cqh;
+  color: #f2e4ce;
+  max-width: min(39cqw, 28rem);
+  font-size: clamp(.875rem, 1.04cqw, 1.15rem);
+  line-height: 1.35;
+  text-shadow: 0 1px 4px #02091e;
+}
+.arrival-tip svg { flex: none; width: 2em; color: #ffd086; }
+
+.arrival-motes { position: absolute; inset: 0; pointer-events: none; }
+.arrival-motes i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff7ad;
+  box-shadow: 0 0 6px 1px #ffab38;
+  animation: arrival-rise 6s ease-in-out infinite;
+}
+.arrival-motes i:nth-child(3n) { width: 2px; height: 2px; animation-duration: 4.7s; }
+.is-done .arrival-motes i, .is-done .arrival-vista i, .is-done .arrival-track i::after { animation-play-state: paused; }
+@keyframes arrival-rise {
+  0%, 100% { opacity: 0; }
+  35% { opacity: .95; }
+  100% { transform: translate(1.1rem, -4.25rem); }
+}
+@keyframes beacon-glow { from { opacity: .65; } to { opacity: 1; } }
+
+/* Let the artwork occupy the top of a portrait screen and set the type below it. */
+@container arrival (aspect-ratio < 6/5) {
+  .arrival-vista { height: 72%; left: 66%; transform: translateX(-66%); mask-image: linear-gradient(#000 78%, transparent); }
+  .town-cover::before { background: linear-gradient(to top, #060c1a 0%, #0b1428 28%, transparent 46%); }
+  .arrival-title { width: 100%; left: 50%; top: 75%; }
+  .arrival-beacon { width: min(30cqw, 17cqh); }
+  .arrival-eyebrow { margin-top: 1cqh; font-size: clamp(.675rem, 1.55cqh, .875rem); }
+  .arrival-title h1 { font-size: min(18cqw, 10.5cqh); }
+  .arrival-track { width: min(59cqw, 39cqh); margin-top: 2cqh; }
+  .arrival-status { margin-top: 1.65cqh; }
+  .arrival-tip { left: 50%; transform: translateX(-50%); width: 85%; max-width: 26rem; bottom: 2.5cqh; font-size: .875rem; }
+  .arrival-tip svg { width: 1.65rem; }
+}
+@container arrival (height < 39rem) {
+  .arrival-tip { display: none; }
+  .arrival-title { top: 50%; }
+}
+@container arrival (height < 39rem) and (aspect-ratio < 6/5) {
+  .arrival-title { top: 77%; }
+}
+@container arrival (height < 18rem) {
+  .arrival-beacon { display: none; }
+  .arrival-track { margin-block-start: .5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .town-cover, .arrival-track i { transition: none; }
+  .arrival-motes, .arrival-motes i, .arrival-vista i { display: none; animation: none; }
+  .arrival-track i::after { animation: none; }
+}
+
+.town-directory { overflow-y: auto; }
+.town-directory::before { background: linear-gradient(110deg, #081224ed, #0a193290 60%, transparent); }
+.town-directory section {
+  width: min(36rem, 100%);
+  margin-left: clamp(0rem, 50cqw - 30rem, 6rem);
+  padding: clamp(1rem, 4cqh, 3rem) 1rem;
+  text-shadow: 0 1px 6px #010819;
+}
+.town-directory h1 { font-size: clamp(3rem, 6cqw, 5rem); }
+.town-directory ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin-top: 1rem; gap: .65rem; }
+.town-directory li:first-child { grid-column: 1/-1; }
+.town-directory a { display: grid; padding: .65rem 1rem; text-decoration: none; }
+.town-directory a strong { color: var(--color-gold); font: 700 1.375rem/1.12 var(--font-display); }
+.town-directory a span { font-size: var(--text-sm); }
+@container arrival (width < 32rem) {
+  .town-directory section { padding: .75rem; font-size: .875rem; }
+  .town-directory h1 { font-size: 2.625rem; }
+  .town-directory ul { margin-top: .625rem; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .375rem; }
+  .town-directory a { height: 100%; padding: .5rem .625rem; }
+  .town-directory a strong { font-size: 1.125rem; }
+  .town-directory a span { font-size: .8125rem; line-height: 1.25; }
+}

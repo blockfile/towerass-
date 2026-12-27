@@ -1,5 +1,6 @@
 import { ARENA, compass, ground, labyrinth, openCells, withBoon } from '@ascension/shared';
 import { buildLab, LOOKS } from '../three/labyrinth.js';
+import { finishClimb } from './climb.js';
 import { frameRoom } from '../three/roomMask.js';
 
 export function signText(id, share) {
@@ -12,8 +13,9 @@ export function signText(id, share) {
   }[id];
 }
 
-export function leaveWay(game) {
+export function leaveWay(game, reveal = false) {
   if (game.path) {
+    if (game.path.climb) finishClimb(game, reveal);
     game.root.remove(game.path.site.object);
     game.path.site.dispose();
     game.path = null;
@@ -63,7 +65,7 @@ export function wayEvent(game, e) {
     }
     w.room = w.gate?.room ?? 0;
     w.gate = null;
-    if (e.stage === 'breath') return leaveWay(game);
+    if (e.stage === 'breath') return leaveWay(game, true);
     setRoute(game);
     [m.x, m.z] = game.ground.place(m.x, m.z);
   }

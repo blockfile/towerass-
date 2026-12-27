@@ -1,0 +1,167 @@
+/* Service screens keep the exit just below the account bar, including while browsing wares. */
+.shop-return {
+  position: sticky;
+  top: calc(4rem + 3px);
+  z-index: 8;
+  background: linear-gradient(90deg, #101b2ef7, #19273bf5, #101b2ef7);
+  box-shadow: 0 1px #ceac714f, 0 5px 15px #080f1d55;
+}
+.shop-return > div {
+  margin: auto;
+  padding-inline: clamp(.65rem, 2vw, 1.5rem);
+  max-width: 1500px;
+  height: 3rem;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+.shop-leave, .shop-return-merchant, .shop-caption, .shop-heading h1 {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.shop-leave { color: var(--color-gold); justify-self: start; }
+.shop-return-merchant { justify-self: end; grid-column: 3; }
+.shop-leave:hover, .shop-return-merchant:hover { color: white; text-decoration: underline; }
+.shop-caption, .shop-heading h1 { font: 700 1.6rem/1 var(--font-display); }
+.shop-caption svg, .shop-return-merchant svg, .shop-heading h1 svg { color: var(--color-gold); }
+@media (width < 40rem) {
+  .shop-caption { display: none; }
+  .shop-return > div { grid-template-columns: auto 1fr auto; }
+  .shop-return a { font-size: .9375rem; gap: .3rem; }
+}
+
+.shop-room { isolation: isolate; container: shop / size; }
+.shop-hud {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --gap: clamp(.75rem, 2.4cqh, 2rem);
+  --rim: #e3bb757d;
+  --shading: linear-gradient(160deg, #1b2b42f5, #0d1527f7);
+  background: radial-gradient(ellipse at 50% 42%, transparent 56%, #070d1f70 100%);
+}
+.shop-hud [hidden] { display: none; }
+.shop-hud :is(button, a) { pointer-events: auto; }
+.shop-heading, .shop-talk, .shop-move, .shop-map, .shop-exit, .shop-nameplate {
+  position: absolute;
+  background: var(--shading);
+  border: 1px solid var(--rim);
+  box-shadow: inset 0 1px #fff1c21a, 0 6px 20px #05071466;
+}
+.shop-heading {
+  display: flex;
+  left: var(--gap);
+  top: var(--gap);
+  padding: .25rem 1rem;
+  align-items: center;
+  border-radius: .45rem;
+}
+.shop-heading h1 { border-left: 1px solid var(--rim); min-height: 1.85rem; padding-left: 1rem; margin-left: 1rem; }
+.shop-map {
+  right: var(--gap);
+  top: var(--gap);
+  width: clamp(7.25rem, 18cqh, 11.25rem);
+  border-radius: .6rem;
+}
+.shop-map > svg { display: block; width: 100%; }
+.shop-map button {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-content: center;
+  color: var(--color-gold);
+  filter: drop-shadow(0 1px 3px #000);
+}
+.map-trader { top: 24%; }
+.map-door { top: 90%; }
+.shop-nameplate, .shop-exit, .shop-talk, .shop-move {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  font-weight: 650;
+  border-radius: .4rem;
+  line-height: 1.15;
+}
+.shop-nameplate, .shop-exit { top: 0; left: 0; transform: translate(-200%, -200%); min-height: 2.75rem; }
+.shop-nameplate { text-align: left; line-height: 1; padding: .5rem .9rem; font-size: 1.2rem; color: #ffda90; }
+.shop-nameplate small { display: block; color: #f8f2e5; margin-top: .2rem; font-size: .875rem; font-weight: 500; }
+.shop-nameplate::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px);
+  bottom: -6px;
+  border: 5px solid transparent;
+  border-top-color: #efc677;
+  border-bottom: none;
+}
+.shop-exit { background: #111d31da; padding: 0 .9rem; }
+.shop-exit span { color: var(--color-gold); font-size: 1.3rem; }
+.shop-hud button:is(:hover,:focus-visible) { color: white; border-color: #ffd685; filter: brightness(1.22); }
+.shop-talk {
+  right: var(--gap);
+  bottom: var(--gap);
+  font-size: 1.125rem;
+  padding: .6rem 1.25rem;
+  border-color: #ffeda4;
+  min-height: 3rem;
+  background: linear-gradient(#ffda8b, #eca34f);
+  color: #231709;
+}
+.shop-hud .shop-talk:is(:hover,:focus-visible) { color: #161423; }
+.shop-talk kbd { padding: .2rem .48rem; border: 1px solid #634325; box-shadow: 0 2px #634325; border-radius: 4px; font: 700 .95rem/1 var(--font-body); }
+.shop-move { bottom: var(--gap); left: var(--gap); padding: .72rem 1rem; color: var(--color-bone-dim); font-size: .94rem; }
+.shop-move i { width: 5px; height: 5px; transform: rotate(45deg); background: var(--color-gold); }
+
+/* Keep the speaker in view over the top of the conversation. */
+dialog.sheet:has(.shop-dialogue) { margin-bottom: clamp(1rem, 6dvh, 4rem); }
+dialog.sheet:has(.shop-dialogue)::backdrop { backdrop-filter: none; background: linear-gradient(transparent 23%, #090f2270 50%, #090f22ee); }
+dialog.sheet .shop-dialogue {
+  width: min(92vw, 41rem);
+  max-width: none;
+  background: radial-gradient(ellipse at top left, #243750, #10182a 75%);
+  --edge: var(--color-gold);
+}
+.shop-dialogue h2 { font-size: 2.3rem; margin: 0; display: inline-block; color: #ffe4ac; }
+.shop-speaker { display: inline-flex; align-items: center; gap: .35rem; margin-left: 1rem; color: var(--color-gold); }
+.shop-dialogue p { margin: .55rem 0 1.25rem; font-size: 1.15rem; line-height: 1.35; }
+.shop-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.shop-choices > * { flex: 1 1 auto; padding-inline: .75rem; }
+
+@container shop (width < 57rem) {
+  .shop-heading { display: grid; padding: 0 .75rem .55rem; }
+  .shop-heading h1 { font-size: 1.3rem; margin: 0; padding: .35rem 0 0; border: 0; border-top: 1px solid var(--rim); }
+  .shop-move { display: none; }
+  .shop-map { width: 6.65rem; }
+  .shop-talk { font-size: 1rem; padding: .5rem .8rem; }
+}
+@container shop (height < 32rem) or (width <= 31.25rem) {
+  .shop-nameplate { font-size: 1rem; padding: .3rem .6rem; min-height: 2.25rem; }
+  .shop-nameplate small, .shop-heading h1, .shop-move { display: none; }
+  .shop-heading { padding: 0 .6rem; }
+  .shop-map { width: 6rem; }
+  .shop-talk { min-height: 2.75rem; padding: .45rem .65rem; font-size: 1rem; }
+  .shop-exit { min-height: 2.25rem; padding: 0 .6rem; }
+}
+@container shop (width < 32rem) and (height >= 32rem) {
+  .shop-talk { left: var(--gap); justify-content: center; }
+}
+@container shop (width <= 22rem) {
+  .shop-nameplate > svg { display: none; }
+}
+@media (pointer: coarse) {
+  .shop-move, .shop-talk kbd { display: none; }
+}
+@media (width < 38rem) {
+  .shop-choices { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .shop-choices > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .shop-dialogue p { font-size: 1rem; }
+}

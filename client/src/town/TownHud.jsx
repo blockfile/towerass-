@@ -8,6 +8,7 @@ import { cx } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { useMe } from '../lib/me.js';
 import { useParty } from '../lib/party.js';
+import { SHOPS } from '../shop/shops.js';
 import Chat from './Chat.jsx';
 import { DOORS } from './doors.js';
 import { Invitation, People, PlayerCard } from './People.jsx';
@@ -137,7 +138,8 @@ const DOOR = {
   ...Object.fromEntries(PLACES.filter((p) => p.id !== 'gate').map((p) => [p.id, { title: `Enter ${inSentence(p.name)}`, sub: p.does }])),
 };
 
-function Speech({ folk, line, touch, onNext, onClose }) {
+function Speech({ folk, line, touch, onNext, onClose, onVisit }) {
+  const shop = Object.keys(SHOPS).find((id) => SHOPS[id].merchant.id === folk.id);
   return (
     <Slab as="section" glass aria-label={`Talking to ${folk.name}`} className="town-speech">
       <header className="flex items-start justify-between gap-3 pl-5">
@@ -149,9 +151,14 @@ function Speech({ folk, line, touch, onNext, onClose }) {
       </header>
       <div className="flex items-end justify-between gap-4 pr-4 pb-4 pl-5">
         <p className="min-h-12 text-lg leading-snug" role="status">{line}</p>
-        <button type="button" className="slab slab-btn flex min-h-10 shrink-0 items-center gap-2 px-3 text-sm" onClick={onNext}>
-          {!touch && <Key>E</Key>}Go on
-        </button>
+        <div className="grid shrink-0 gap-2">
+          {shop && <button type="button" className="slab slab-btn min-h-10 px-3 text-gold" onClick={() => onVisit(shop)}>
+            Visit {STOP_LABEL[shop]}
+          </button>}
+          <button type="button" className="slab slab-btn flex min-h-10 items-center justify-center gap-2 px-3 text-sm" onClick={onNext}>
+            {!touch && <Key>E</Key>}Go on
+          </button>
+        </div>
       </div>
     </Slab>
   );
@@ -336,7 +343,7 @@ export default function TownHud({ town }) {
         {!compact && !top && !prompt && !s.invite && <Destinations town={town} sales={sales} />}
         <div className="town-south">
           {!compact && prompt}
-          {s.line && s.folk && <Speech folk={s.folk} line={s.line} touch={touch} onNext={() => town.use()} onClose={() => shut('speech')} />}
+          {s.line && s.folk && <Speech folk={s.folk} line={s.line} touch={touch} onNext={() => town.use()} onVisit={(id) => { shut('speech'); town.goTo(id, { state: { withMerchant: true } }); }} onClose={() => shut('speech')} />}
           {low && !s.line && map}
         </div>
       </div>

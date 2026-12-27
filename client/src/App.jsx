@@ -5,6 +5,7 @@ import SaleNews from './components/market/SaleNews.jsx';
 import { Button, Loading, Problem, Toasts } from './components/ui.jsx';
 import { useMe } from './lib/me.js';
 import { onFightStart } from './net/socket.js';
+import ShopNavigation from './shop/ShopNavigation.jsx';
 import { Cover } from './town/Cover.jsx';
 import { DOORS, visited } from './town/doors.js';
 import WalletButton from './wallet/WalletButton.jsx';
@@ -18,6 +19,7 @@ const Town = page('Town');
 const Tower = page('Tower');
 const Party = page('Party');
 const Hero = page('Hero');
+const Shop = page('Shop');
 const Forge = page('Forge');
 const Market = page('Market');
 const Still = page('Still');
@@ -93,9 +95,16 @@ export default function App() {
                 <Route path="/tower" element={<Tower />} />
                 <Route path="/party" element={<Party />} />
                 <Route path="/hero" element={<Hero />} />
-                <Route path="/forge" element={<Forge />} />
-                <Route path="/market" element={<Market />} />
-                <Route path="/still" element={<Still />} />
+                <Route path="/shop/:place" element={<Shop />} />
+                <Route element={<ShopNavigation place="forge" />}>
+                  <Route path="/forge" element={<Forge />} />
+                </Route>
+                <Route element={<ShopNavigation place="market" />}>
+                  <Route path="/market" element={<Market />} />
+                </Route>
+                <Route element={<ShopNavigation place="still" />}>
+                  <Route path="/still" element={<Still />} />
+                </Route>
                 <Route path="/shop" element={<Navigate to="/market" replace />} />
                 {DOORS.vault && <Route path={DOORS.vault} element={<Vault />} />}
               </Route>

@@ -516,24 +516,6 @@ body:has(.town-hud.is-compact) .toasts { top: 8.75rem; bottom: auto; }
   .town-controls { padding-bottom: 0.125rem; }
 }
 
-/* ---- arriving: the lamps are lit one after another, up to the gate ---- */
-.town-cover {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: start center;
-  padding-top: 13dvh;
-  overflow: hidden;
-  background: linear-gradient(#101624 25%, #283851 62%, #77545b);
-  transition: opacity 0.6s, visibility 0.6s;
-}
-.town-cover.is-done { opacity: 0; visibility: hidden; }
-/* Never narrower than the Tower needs: on a phone the outer houses are cut off instead. */
-.town-sketch { position: absolute; bottom: 0; left: 50%; width: max(100%, 46rem); max-width: 80rem; translate: -50% 0; overflow: visible; }
-.town-lamp { fill: #ffc070; animation: town-lamp 0.5s calc(var(--i) * 0.16s) both; }
-@keyframes town-lamp { from { fill: #2b2046; } }
-.town-gate { animation: busy-pulse 1.8s 1.6s infinite; }
-
 @media (prefers-reduced-motion: reduce) {
-  .town-chat:not(.is-open) .town-lines li, .town-lamp { animation: none; }
+  .town-chat:not(.is-open) .town-lines li { animation: none; }
 }

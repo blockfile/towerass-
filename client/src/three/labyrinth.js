@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { PAVING, Prop, Site, arch, brazier, mix, shade } from './arenaKit.js';
-import { box, cyl } from './kit.js';
+import { PAVING, Prop, Site, arch, banner, brazier, column, mix, shade } from './arenaKit.js';
+import { box, cyl, octa, torus } from './kit.js';
+import { STAIR } from './stair.js';
 import { WAY } from '@ascension/shared';
 
 export const LOOKS = {
@@ -103,11 +104,51 @@ export function buildLab(lab, floorId, look, signs, taken) {
   lab.jars.forEach((j, i) => s.mover(new Prop().add(cyl(0.42, 0.3, 0.9, 8), '#b98a5a', { p: [0, 0.5, 0] }).add(cyl(0.26, 0.4, 0.28, 8), '#d9ab74', { p: [0, 1.06, 0] }).lit(cyl(0.2, 0.2, 0.06, 8), '#7ff0e0', 2, { p: [0, 1.22, 0] }), { at: [j.x, 0, j.z], k: 1.3 }, (o) => { o.visible = !taken.includes(i); }));
   // Landmarks stand on the rock, where one looks but never walks.
   for (const m of lab.marks) s.put(new Prop().add(cyl(0.6, 0.8, 1.2, 6), look.wall, { p: [0, 0.6, 0] }).add(cyl(0.4, 0.5, 1.2, 6), look.accent, { p: [0, 1.7, 0] }).lit(cyl(0.05, 0.3, 0.7, 5), '#8fd0ff', 1.8, { p: [0, 2.7, 0] }), { at: [m.x, 0, m.z] });
-  const t = lab.stair;
-  for (let k = 0; k < 7; k++) s.all.add(box(5 - k * 0.2, 0.34, 0.7), shade(look.accent, 1 - k * 0.06), { p: [t.ax, 0.17 + k * 0.34, t.az - t.r - 0.1 - k * 0.68], ao: 0.3 });
-  s.all.lit(box(4, 3.4, 0.1), '#f09a80', 0.9, { p: [t.ax, 3.6, t.az - t.r - 5] });
+  buildStair(s, lab.stair, look);
   const deep = new THREE.Mesh(new THREE.PlaneGeometry(200, 300).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: look.deep, roughness: 1 }));
   deep.position.set(0, -2.6, -140);
   s.add(deep);
   return { site: s.finish(), gates };
+}
+
+/** A gold-edged runner leads through a sunlit arch. The stair and the climb use the same measurements. */
+function buildStair(s, t, look) {
+  const { n, rise, run } = STAIR;
+  const x = t.ax, z = t.az - t.r;
+  const top = n * rise, door = z - n * run - 0.8;
+  const gold = '#ffbd60';
+  const trim = mix(look.accent, gold, 0.45);
+  for (let i = 0; i < n; i++) {
+    const y = (i + 1) * rise;
+    const at = z - (i + 0.5) * run;
+    s.all.add(box(5.5, y + 0.5, run + 0.01), shade(look.stone, 0.82), { p: [x, (y - 0.5) / 2, at], ao: 0.3 });
+    s.all.add(box(5.45, 0.09, run + 0.08), look.accent, { p: [x, y - 0.045, at] });
+    s.all.add(box(3.55, rise + 0.04, run + 0.1), '#9d3548', { p: [x, y - rise / 2, at], ao: 0.1 });
+    for (const side of [-1, 1]) {
+      s.all.lit(box(0.062, rise + 0.05, run + 0.115), gold, 0.85, { p: [x + side * 1.61, y - rise / 2, at] });
+      s.all.add(box(0.64, 0.52, run - 0.015), look.wall, { p: [x + side * 2.52, y + 0.16, at] });
+      s.all.add(box(0.68, 0.09, run - 0.012), trim, { p: [x + side * 2.52, y + 0.46, at] });
+      if (i === 0 || i === n - 2) s.put(brazier(s, { h: 0.65, size: 0.88 }), { at: [x + side * 2.52, y + 0.51, at] });
+    }
+  }
+  // Frame the landing even when the camera comes down behind the party.
+  s.all.add(box(32, 14, 1), shade(look.wall, 0.46), { p: [x, 3.5, door - 1.6] });
+  for (const side of [-1, 1]) {
+    const bx = x + side * 4.7;
+    s.put(banner(s, { w: 1.8, h: 5.2, tint: '#922f47', emblem: gold, bar: trim }), { at: [bx, 6.6, door - 0.55] });
+    s.put(column(s, { h: 8, r: 0.72, tint: look.wall, band: trim }), { at: [x + side * 6.6, 0, door] });
+    s.all.add(box(3.1, 0.35, 1.1), look.wall, { p: [bx, 0.1, door - 0.5] });
+  }
+  s.motes({ count: 65, area: [3.1, 2.9, 2.6], center: [x, 3.8, door + 2.8], color: ['#ffe08a', '#ffd9af'], size: 0.11, power: 1.65, rise: 0.72, blink: 2 });
+  s.all.add(box(7.1, top + 0.5, 2.6), look.wall, { p: [x, (top - 0.5) / 2, door - 0.5] });
+  s.put(arch(s, { w: 4.6, h: 3.5, depth: 1.25, pier: 1, tint: look.wall, trim }), { at: [x, top, door] });
+  for (const side of [-1, 1]) {
+    s.all.lit(box(0.09, 3.75, 0.09), gold, 2, { p: [x + side * 2.31, top + 1.875, door + 0.65] });
+    s.all.lit(octa(0.28), gold, 1.4, { p: [x + side * 2.8, top + 2.2, door + 0.68], s: [1, 2.2, 1] });
+  }
+  s.all.lit(torus(2.31, 0.055, 20, Math.PI), gold, 2, { p: [x, top + 3.75, door + 0.65] });
+  s.all.lit(box(4.75, 3.85, 0.08), '#ffb975', 1.12, { p: [x, top + 1.9, door] });
+  s.all.lit(cyl(2.39, 2.39, 0.08, 24), '#ffb975', 1.12, { p: [x, top + 3.75, door - 0.01], r: [Math.PI / 2, 0, 0] });
+  s.all.lit(torus(1.08, 0.052, 4), '#fff4cd', 1.65, { p: [x, top + 3.3, door + 0.06], s: [1, 1.42, 1] });
+  s.all.lit(octa(0.45), '#fff4cd', 2, { p: [x, top + 3.3, door + 0.08], s: [1, 1.9, 0.5] });
 }

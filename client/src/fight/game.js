@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import {
   ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, difficultyOf, floorOf, forward, givesWay, haste, spellTiming, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
+import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
 import { leaveWay, loadWay, walk, wayEvent } from './way.js';
 import { Actor } from '../three/actor.js';
@@ -1231,8 +1232,10 @@ export class Game {
       }
     }
     if (this.me) {
-      if (this.input) this.steer(dt, now);
+      const climbing = this.path?.gate?.climb != null && this.path.gate.list;
+      if (this.input && !climbing) this.steer(dt, now);
       this.follow(now, dt);
+      if (climbing) climb(this, now);
     }
     this.path?.site.update(time, camera);
     this.updateMarks(now, time);
@@ -1255,6 +1258,7 @@ export class Game {
     }
     this.vfx.update(dt, time);
     this.moveCamera(dt, time);
+    if (this.path?.climb) frameClimb(this);
     this.moveBars();
     for (const w of this.watchers) w(now);
   }

@@ -19,6 +19,7 @@ import { toast } from '../lib/toast.js';
 import { ELSEWHERE, net } from '../net/socket.js';
 import { TownCamera } from './camera.js';
 import { Crowd } from './crowd.js';
+import { DRESS } from './folkDress.js';
 import { TownInput } from './input.js';
 import { Labels } from './labels.js';
 import { firstWall, middleOf } from './sight.js';
@@ -41,16 +42,6 @@ const GATE = { z: 25.9, half: 3.6 };
 const TALK = 2.9;
 /** Names stand over the painted signs of the buildings. */
 const SIGN = { gate: [0, 9.6, 23.5], forge: [-21.2, 7, 84], market: [21.9, 6.9, 84], still: [17.2, 6.6, 95], hall: [-18.8, 6.4, 108.8], vault: [23.7, 6.2, 57], inn: [17.7, 5.7, 110.2] };
-/** What the townsfolk wear. Only the warden is armed. */
-const gear = (rarity, region) => ({ rarity, region, enhance: 0 });
-const DRESS = {
-  warden: { armor: gear('rare', 'kings'), helmet: gear('rare', 'kings'), gloves: gear('rare', 'kings'), boots: gear('rare', 'kings'), weapon: gear('rare', 'kings') },
-  smith: { gloves: gear('common', 'wastes'), boots: gear('common', 'wastes') },
-  trader: { armor: gear('uncommon', 'forest'), boots: gear('uncommon', 'forest') },
-  brewer: { armor: gear('uncommon', 'wastes'), gloves: gear('uncommon', 'wastes') },
-  herald: { armor: gear('legendary', 'celestial'), gloves: gear('legendary', 'celestial') },
-  keeper: { armor: gear('rare', 'abyss'), helmet: gear('rare', 'abyss'), gloves: gear('rare', 'abyss') },
-};
 const VISITED = 'ascension.arrived';
 
 const V = new THREE.Vector3();
@@ -197,6 +188,7 @@ export class Town {
     this.me.body.hidden = true;
     this.me.body.grow = 0;
     this.ready = true;
+    useTown.setState({ phase: 'joining' });
     this.enter();
   }
 

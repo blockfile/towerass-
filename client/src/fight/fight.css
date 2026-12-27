@@ -18,6 +18,32 @@
   pointer-events: none;
 }
 
+.fight-layer.is-climbing .fight-bar,
+.fight-layer.is-climbing + .combat-hud .hud-stick {
+  visibility: hidden;
+}
+.stair-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(ellipse at 50% 38%, #493049, #17182b 60%, #0b111d);
+}
+.stair-caption {
+  position: absolute;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(95vw, 24rem);
+  padding: 0.6rem 0;
+  font: 700 clamp(1.25rem, 3.8vw, 1.65rem)/1.2 var(--font-display);
+  color: #ffda92;
+  text-align: center;
+  text-shadow: 0 2px 4px #080f1c;
+  background: linear-gradient(90deg, transparent, #08111edf 22% 78%, transparent);
+  border-block: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, #ffc46d, transparent) 1;
+}
+
 /* Numbers and words that rise from the fighters */
 .fight-float {
   position: absolute;

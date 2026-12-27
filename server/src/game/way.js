@@ -2,8 +2,8 @@
  * The labyrinth in front of a boss. Methods of Fight; none of them runs in a fight without `lab`.
  * State: `picks`, the room taken at every stop already won. Everything open follows from it (openCells), here and on the client.
  *
- * Every change of the ground that takes something away, and every jump, is told SOON seconds ahead in room time and happens on both sides then.
- *   gate  { room, at | by }   the gates of rooms[room] at this stop (or of the stair, room 0) fall at `at`; `by`: the others are waited for until then; room null: no more
+ * Every change of the ground that takes something away, and every jump, is told ahead of time on the room clock and happens on both sides then.
+ *   gate  { room, at | by, climb? }   the gates of rooms[room] at this stop (or of the stair, room 0) fall at `at`; `by`: the others are waited for until then; room null: no more
  *   go    { at, list: [[id, x, z]] }   heroes who stand somewhere else from `at` on
  *   open  { picks }           won: the gate on is open, the one not taken is shut
  *   boon  { sign, share }     what the sign promised is theirs     find { jar }   a jar is broken
@@ -12,6 +12,8 @@ import { ARENA, HELPS, PAYS, SIGNS, ground, openCells, withBoon } from '@ascensi
 import { r2, r3 } from './measure.js';
 
 const SOON = 0.5;
+/** Time for the party to cross the final hall and climb together, before the normal boss preparation window. */
+const CLIMB = 2.25;
 /** How long the rest of a party is waited for once half of them stand in a room. */
 const WAIT = 8;
 /** Without a new room for this long the next one comes to the party. */
@@ -88,9 +90,10 @@ export const way = {
 
   close(room) {
     this.wait = null;
-    const at = r3(this.now + SOON);
     const stop = this.lab.stops[this.picks.length]?.[room];
-    this.emit('gate', { room, at });
+    const at = r3(this.now + (stop ? SOON : CLIMB));
+    const gate = { room, at, ...(!stop && { climb: r3(this.now) }) };
+    this.emit('gate', gate);
     const n = this.heroes.length;
     const list = [];
     this.heroes.forEach((h, i) => {
@@ -105,7 +108,7 @@ export const way = {
       list.push([h.id, ...g.place(gate.x + ux * 2.4 - uz * across, gate.z + uz * 2.4 + ux * across, INSIDE).map(r2)]);
     });
     if (list.length) this.emit('go', { at, list });
-    this.shut = { room, at, list };
+    this.shut = { ...gate, list };
   },
   /** The gates are down: the ground is one room, and the fight is the fight it always was. */
   enter({ room, list }) {

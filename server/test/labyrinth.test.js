@@ -30,7 +30,7 @@ describe('the way to a guardian', () => {
         }
         expect(f.shut?.room, 'floor ' + floor + ', gate ' + i).toBe(room);
         expect(f.view('h0').way.gate.room).toBe(room);
-        run(f, 0.6);
+        run(f, i === f.lab.need ? 2.35 : 0.6);
         if (i === f.lab.need) break;
         expect(f.stage).toBe('wave');
         expect(f.ground.cells).toEqual([goal]);
@@ -51,6 +51,40 @@ describe('the way to a guardian', () => {
       expect(f.heroResult(h).reachedBoss).toBe(true);
     }
   }, 30000);
+
+  it('keeps the party together on the stair and gives everyone the full preparation window', () => {
+    const f = start(1, 3);
+    f.picks = f.lab.stops.map(() => 0);
+    f.goOn();
+    const { ax, az } = f.lab.stair;
+    const [a, b, c] = f.heroes;
+    for (const [i, h] of f.heroes.entries()) f.jump(h, ax + i, az);
+    const events = run(f, 0.1);
+    const gate = events.find((e) => e.k === 'gate');
+    expect(gate.at - gate.climb).toBeCloseTo(2.25);
+    expect(events.find((e) => e.k === 'go').at).toBe(gate.at);
+    f.setOnline(b.characterId, false);
+    run(f, 1);
+    f.setOnline(b.characterId, true);
+    const resume = f.view(b.characterId).way.gate;
+    expect(resume).toMatchObject({ at: gate.at, climb: gate.climb });
+    expect(resume.list).toHaveLength(3);
+    press(f, a, 'in', f.now, { x: ax - 1, z: az + 1 });
+    expect([a.x, a.z]).toEqual([ax, az]);
+    run(f, 1);
+    expect(f.stage).toBe('way');
+    expect(f.foes).toHaveLength(0);
+    run(f, 0.3);
+    expect(f.stage).toBe('breath');
+    expect(f.stageUntil - gate.at).toBeCloseTo(1.8, 1);
+    expect(f.heroes.map((h) => [h.id, h.x, h.z])).toEqual(resume.list);
+    expect([b.jumpedAt, c.jumpedAt]).toEqual([a.jumpedAt, a.jumpedAt]);
+    run(f, 1.5);
+    expect(f.foes).toHaveLength(0);
+    run(f, 0.3);
+    expect(f.stage).toBe('boss');
+    expect(f.boss.inertUntil - f.now).toBeGreaterThan(2);
+  });
 
   it('waits for the other half of a party and brings them through, ignoring delayed movement', () => {
     const f = start(1, 2);
