@@ -233,17 +233,19 @@ const Signs = memo(() => (
 
 /** On a phone the fight needs the room: there an ally's statuses take the place of the level. */
 function Allies({ allies, compact }) {
+  const large = allies.some((a) => a.marker);
+  const slim = compact || large;
   const signs = (a, n, size) => a.statuses.slice(0, n).map((s) => <Sign key={s} id={s} className={size} title={STATUSES[s].name} />);
   return (
-    <ul className={compact ? 'grid w-36 gap-1.5' : 'grid w-52 gap-2.5'}>
+    <ul aria-label="Party health" className={cx('grid', large ? 'hud-allies-large w-52 gap-1' : compact ? 'w-36 gap-1.5' : 'w-52 gap-2.5')}>
       {allies.map((a) => (
-        <li key={a.id} className={cx((a.down || a.offline) && 'opacity-60')}>
+        <li key={a.id} className={cx('min-w-0', (a.down || a.offline) && 'opacity-60')}>
           <div className="flex justify-between gap-2 text-sm leading-tight font-bold [text-shadow:0_1px_3px_#1b1430]">
-            <span className="truncate">{a.name}</span>
-            <span className={cx('flex shrink-0 gap-0.5', a.down ? 'text-blood' : 'text-bone-dim')}>{a.offline ? 'Offline' : a.down ? 'Down' : compact ? signs(a, 4, 'size-4') : `Level ${a.level}`}</span>
+            <span className="truncate" title={a.name}>{a.marker && <span className="mr-1 text-gold tabular-nums">{a.marker}</span>}{a.name}</span>
+            <span className={cx('flex shrink-0 gap-0.5', a.down ? 'text-blood' : 'text-bone-dim')}>{a.offline ? 'Offline' : a.down ? 'Down' : slim ? signs(a, large && compact ? 2 : 4, 'size-4') : `Level ${a.level}`}</span>
           </div>
-          <Bar value={a.down ? a.revive : a.hp} max={a.down ? 100 : a.maxHp} shield={a.shield} tone={a.down ? 'rise' : 'hp'} label={a.down ? `Reviving ${a.name}` : `${a.name} HP`} className={compact ? 'mt-0.5 h-2' : 'mt-1 h-2.5'} />
-          {!compact && a.statuses.length > 0 && !a.down && <span className="mt-1 flex gap-1">{signs(a, 6, 'size-[18px]')}</span>}
+          <Bar value={a.down ? a.revive : a.hp} max={a.down ? 100 : a.maxHp} shield={a.shield} tone={a.down ? 'rise' : 'hp'} label={a.down ? `Reviving ${a.name}` : `${a.name} HP`} className={slim ? 'mt-0.5 h-2' : 'mt-1 h-2.5'} />
+          {!slim && a.statuses.length > 0 && !a.down && <span className="mt-1 flex gap-1">{signs(a, 6, 'size-[18px]')}</span>}
         </li>
       ))}
     </ul>

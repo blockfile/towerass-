@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { CLASSES, DIFFICULTIES, difficultyOf, entryBlock, floorOf, highestFor, isUnlocked, levelFor, levelsShort, recommendedParty, recommendedPower, winPays, withinReach } from '@ascension/shared';
+import { CLASSES, DIFFICULTIES, difficultyOf, entryBlock, floorOf, highestFor, isUnlocked, levelFor, levelsShort, partyAttackBonus, recommendedParty, recommendedPower, winPays, withinReach } from '@ascension/shared';
 import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { floorOptions } from '../components/FloorPicker.jsx';
@@ -12,7 +12,7 @@ import { Glyph } from '../components/icons.jsx';
 import { Button, Select, Slab, toast } from '../components/ui.jsx';
 import { cx, number } from '../lib/format.js';
 import { useKeysAhead } from '../fight/keys.js';
-import { useMedia, useTitle } from '../lib/hooks.js';
+import { useTitle } from '../lib/hooks.js';
 import { useMe } from '../lib/me.js';
 import { PARTY_LIMIT, send, tooLow, tooLowWords, useParty } from '../lib/party.js';
 import { placeName, wayTo } from '../lib/tower.js';
@@ -131,9 +131,9 @@ function OpenParties({ level, list, online }) {
                     <p className="truncate leading-tight font-bold">{floorOf(p.floorId).name}</p>
                     <p className="text-sm text-bone-dim">{difficultyOf(p.difficultyId).name}, led by {leader?.name}</p>
                     <p className={cx('text-sm', short && 'text-[#ff9aa9]')}>Needs level {levelFor(p.floorId, p.difficultyId)}{short && `, you are level ${level}`}</p>
-                    <p className="mt-1.5 flex items-center gap-1" aria-label={`${p.members.length} of ${PARTY_LIMIT}: ${p.members.map((m) => CLASSES[m.classId].name).join(', ')}`}>
-                      {p.members.map((m) => <ClassIcon key={m.characterId} id={m.classId} className="size-5" />)}
-                      {Array.from({ length: PARTY_LIMIT - p.members.length }, (_, i) => <span key={i} className="mx-1 size-2.5 rotate-45 bg-dusk-700" />)}
+                    <p className="mt-1.5 flex flex-wrap items-center gap-1" aria-label={`${p.members.length} of ${PARTY_LIMIT}: ${p.members.map((m) => CLASSES[m.classId].name).join(', ')}`}>
+                      <strong className="mr-1 text-sm tabular-nums text-verdigris">{p.members.length}/{PARTY_LIMIT}</strong>
+                      {p.members.map((m) => <ClassIcon key={m.characterId} id={m.classId} className="size-4" />)}
                     </p>
                     <p className="mt-1 text-sm">{rolesOf(p.members)}</p>
                   </div>
@@ -154,7 +154,7 @@ function Lobby({ me, online, list, replaced }) {
   return (
     <div className="party-hall mx-auto w-full max-w-6xl px-4 py-5 lg:px-8 lg:py-7">
       <h1 className="room-heading text-4xl sm:text-5xl">Climb together</h1>
-      <p className="mt-2 mb-5 max-w-2xl text-base text-bone-dim">Up to five heroes can take a floor. The higher floors are built for it.</p>
+      <p className="mt-2 mb-5 max-w-2xl text-base text-bone-dim">Bring up to {PARTY_LIMIT} heroes. Larger parties face tougher enemies.</p>
       {!online && <Offline replaced={replaced} />}
       <div className="grid items-start gap-4 lg:grid-cols-[26rem_1fr] lg:gap-6">
         <div className="grid content-start gap-4">
@@ -202,15 +202,13 @@ function Member({ m, party, heroId }) {
   const low = tooLow(party).includes(m);
   const [words, tone] = standing(m, party.leaderId, low);
   return (
-    <div className="grid grid-cols-[1fr_auto] gap-x-4 sm:block">
-      <p className="truncate pb-0.5 font-display text-2xl leading-none">{m.name}</p>
-      <p className={cx('font-bold sm:hidden', tone)}>{words}</p>
-      <p className="text-bone max-sm:hidden">{m.role}</p>
-      <p className="text-sm text-bone-dim"><span className="text-bone sm:hidden">{m.role}. </span><span className={cx(low && 'font-bold text-[#ff9aa9]')}>Level {m.level}</span> {CLASSES[m.classId].name.toLowerCase()}<span className="sm:hidden">, {number(m.power)} power</span></p>
-      <p className="text-sm text-bone-dim max-sm:hidden">{number(m.power)} power</p>
-      <p className={cx('mt-1 font-bold max-sm:hidden', tone)}>{words}</p>
+    <div className="text-sm leading-snug">
+      <p className="truncate font-display text-xl leading-tight" title={m.name}>{m.name}</p>
+      <p className="text-bone-dim"><span className={cx(low && 'font-bold text-[#ff9aa9]')}>Lv {m.level}</span> {CLASSES[m.classId].name}</p>
+      <p className="text-bone-dim">{m.role} · {number(m.power)} power</p>
+      <p className={cx('mt-1 font-bold', tone)}>{words}</p>
       {party.leaderId === heroId && m.characterId !== heroId && (
-        <button type="button" className="min-h-8 text-sm text-bone-dim underline max-sm:text-right sm:mt-1 underline-offset-4 hover:text-bone" aria-label={`Remove ${m.name} from the party`} onClick={() => send('party.kick', { characterId: m.characterId })}>Remove</button>
+        <button type="button" className="min-h-8 text-sm text-bone-dim underline underline-offset-4 hover:text-bone" aria-label={`Remove ${m.name} from the party`} onClick={() => send('party.kick', { characterId: m.characterId })}>Remove</button>
       )}
     </div>
   );
@@ -239,7 +237,8 @@ function InParty({ me, party, online }) {
   const places = Array.from({ length: PARTY_LIMIT }, (_, i) => party.members[i] ?? null);
   const locked = !isUnlocked(c.progress, party.floorId, party.difficultyId);
   const wanted = recommendedPower(party.floorId, party.difficultyId);
-  const narrow = useMedia('(max-width: 639px)');
+  const count = party.members.length;
+  const attack = Math.round(partyAttackBonus(count) * 100);
 
   return (
     <div className="mx-auto grid w-full max-w-[1500px] flex-1 gap-8 px-4 py-6 lg:grid-cols-[1fr_27rem] lg:px-6">
@@ -249,21 +248,30 @@ function InParty({ me, party, online }) {
           <Code code={party.code} />
         </div>
         {!online && <div className="mt-5"><Offline /></div>}
-        <div className="relative mt-4 aspect-[2.1] bg-[radial-gradient(50%_60%_at_50%_58%,#4a3568_0%,transparent_100%)] sm:aspect-[2.5] lg:mt-auto" aria-hidden="true">
-          <LineUp heroes={places.filter((m, i) => m || !narrow || i < 2).map((m) => m && { classId: m.classId, look: m.look, lit: m.ready || m.characterId === party.leaderId, clip: m.ready ? 'guard' : undefined, clipKey: m.ready })} />
+        <div className="mt-4 flex items-center gap-3 border-y border-dusk-700 py-2 text-sm font-bold">
+          <span className="text-gold">{count} / {PARTY_LIMIT} heroes</span>
+          <span className="text-verdigris">{count - waiting.length} ready</span>
+          {attack > 0 && <span className="ml-auto text-ember">Enemy ATK +{attack}%</span>}
         </div>
-        <ul className="grid gap-4 max-sm:mt-3 sm:grid-cols-5 sm:gap-0 sm:text-center">
+        <div className="relative my-3 aspect-[3.4] max-h-64 bg-[radial-gradient(50%_60%_at_50%_58%,#4a3568_0%,transparent_100%)]" aria-hidden="true">
+          <LineUp heroes={party.members.map((m) => ({ classId: m.classId, look: m.look, lit: m.ready || m.characterId === party.leaderId, clip: m.ready ? 'guard' : undefined, clipKey: m.ready }))} />
+        </div>
+        <button type="button" className="mb-3 min-h-10 border border-dusk-700 bg-dusk-900/80 text-sm font-bold text-gold lg:hidden" onClick={() => {
+          plan.current.focus({ preventScroll: true });
+          plan.current.scrollIntoView({ block: 'start' });
+        }}>Floor {party.floorId} · {leading ? 'Fight settings' : 'Ready check'} ↓</button>
+        <ul className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4" aria-label="Party members">
           {places.map((m, i) => (
-            <li key={m?.characterId ?? `empty-${i}`} className={cx('min-w-0 sm:px-2', !m && 'hidden sm:block')}>
-              {m ? <Member m={m} party={party} heroId={c.id} /> : <p className="pt-1 text-dusk-300">Open place</p>}
+            <li key={m?.characterId ?? `empty-${i}`} className={cx('min-w-0 border bg-dusk-900/70 px-1.5 py-2', !m ? 'hidden items-center justify-center border-dashed border-dusk-700 sm:flex' : m.characterId === c.id ? 'border-ember/70' : 'border-dusk-600')}>
+              {m ? <Member m={m} party={party} heroId={c.id} /> : <p className="text-sm text-dusk-300">Open place</p>}
             </li>
           ))}
         </ul>
         <p role="status" className="mt-5 min-h-6 text-bone-dim sm:text-center lg:mb-auto">{unsupported(party.members) && 'Nobody here is a healer or a buffer, so everyone has to look after themselves.'}</p>
       </section>
 
-      <Slab as="section" aria-labelledby="plan-title" className="flex flex-col gap-6 self-start p-6 lg:p-7">
-        <h2 ref={plan} id="plan-title" tabIndex={-1} className="text-3xl">Where to</h2>
+      <Slab as="section" aria-labelledby="plan-title" className="flex flex-col gap-3 self-start p-5">
+        <h2 ref={plan} id="plan-title" tabIndex={-1} className="scroll-mt-24 text-3xl">Where to</h2>
         <Destination c={c} floorId={party.floorId} difficultyId={party.difficultyId} disabled={!leading} onChange={(to) => send('party.set', to)} />
         <BossCard floorId={party.floorId} />
         <Company floorId={party.floorId} />

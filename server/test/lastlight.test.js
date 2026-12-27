@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TOWN_SPEED, placeOf } from '@ascension/shared';
+import { PARTY_LIMIT, TOWN_SPEED, placeOf } from '@ascension/shared';
 import { heroSummary } from '../src/services/fights.js';
 import { cast, database, pause, serve, until } from './support/harness.js';
 
@@ -271,16 +271,17 @@ describe('invitations', () => {
 
   it('limits how many heroes one can ask, and refuses for a full party', async () => {
     const a = await visitor();
-    const crowd = await Promise.all(Array.from({ length: 6 }, () => visitor()));
+    const crowd = await Promise.all(Array.from({ length: PARTY_LIMIT }, () => visitor()));
     for (const { id } of crowd) a.c.send('town.invite', { characterId: id });
     expect(await a.c.next('error')).toMatchObject({ code: 'slow_down', re: 'town.invite' });
-    const answers = await Promise.all(crowd.slice(0, 5).map(({ c }) => outcome(c)));
+    const answers = await Promise.all(crowd.slice(0, -1).map(({ c }) => outcome(c)));
     expect(new Set(answers.map((m) => m.code)).size).toBe(1);
-    for (const { c } of crowd.slice(0, 4)) c.send('party.join', { code: answers[0].code });
-    await a.c.next('party', (m) => m.party?.members.length === 5);
-    await refused(a.c, 'town.invite', { characterId: crowd[5].id }, 'party_full');
-    crowd[4].c.send('party.join', { code: answers[4].code });
-    expect(await crowd[4].c.next('error')).toMatchObject({ code: 'party_full', re: 'party.join' });
+    // One invite stays outstanding while another hero uses the code for the last place.
+    for (const { c } of crowd.slice(1)) c.send('party.join', { code: answers[0].code });
+    await a.c.next('party', (m) => m.party?.members.length === PARTY_LIMIT);
+    await refused(a.c, 'town.invite', { characterId: crowd[0].id }, 'party_full');
+    crowd[0].c.send('party.join', { code: answers[0].code });
+    expect(await crowd[0].c.next('error')).toMatchObject({ code: 'party_full', re: 'party.join' });
   });
 
   it('lets two who asked each other end up in one party', async () => {

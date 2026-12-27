@@ -9,7 +9,7 @@
  *   boon  { sign, share }     what the sign promised is theirs     find { jar }   a jar is broken
  */
 import { ARENA, HELPS, PAYS, SIGNS, ground, openCells, withBoon } from '@ascension/shared';
-import { r2, r3 } from './measure.js';
+import { formationX, r2, r3 } from './measure.js';
 
 const SOON = 0.5;
 /** Time for the party to cross the final hall and climb together, before the normal boss preparation window. */
@@ -99,7 +99,7 @@ export const way = {
     this.heroes.forEach((h, i) => {
       if (h.gone) return;
       const across = (i - (n - 1) / 2) * 1.5;
-      if (!stop) return void list.push([h.id, r2((i - (n - 1) / 2) * 1.7), 5]);
+      if (!stop) return void list.push([h.id, r2(formationX(i, n)), 5]);
       const g = ground([stop.cell]);
       const [x, z] = g.place(h.x, h.z, INSIDE - 0.2);
       if (x === h.x && z === h.z) return;

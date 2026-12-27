@@ -1,6 +1,6 @@
 # The Ascension
 
-A browser RPG about one tower with 100 floors and 100 bosses. Fights happen in real time and are won by reacting well. Lower floors are made for one hero; higher floors are made for a party of up to five.
+A browser RPG about one tower with 100 floors and 100 bosses. Fights happen in real time and are won by reacting well. Up to eight heroes can climb together. Floors recommend one to five heroes. Larger parties raise enemy HP and boss Break resistance. Each hero beyond five adds 3% enemy attack, up to 9% at eight. Solo and smaller party difficulty is unchanged.
 
 ## Run it
 

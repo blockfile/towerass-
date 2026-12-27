@@ -250,6 +250,10 @@
   .combat-hud .boss-title h2 { font-size: clamp(16px, 5.3vw, 22px); }
   .hud-party { width: min(56vw, calc(100vw - 148px)); }
   .has-boss .hud-party > ul { transform: translateY(120px); }
+  .combat-hud:has(.hud-allies-large) .fight-banner { top: 62%; }
+  .hud-party > ul.hud-allies-large { width: min(100%, 9rem); padding: 4px 6px; }
+  .hud-allies-large li > div:first-child { font-size: 12px; gap: 2px; }
+  .hud-allies-large .bar { height: 5px; }
   .hud-hero { padding: 6px 7px 7px; }
   .hud-floor { margin-top: 3px; font-size: 12px; }
   .has-boss .hud-bound { top: calc(var(--top) + 213px); max-width: 42vw; }
@@ -281,6 +285,10 @@
   .hud-vital .bar, .boss-health { height: 14px; }
   .hud-party { gap: 4px; }
   .hud-party > ul:not(.worn-row) { font-size: 12px; padding: 3px; gap: 3px; }
+  .hud-allies-large { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hud-allies-large li > div:first-child { font-size: 12px; gap: 2px; }
+  .hud-allies-large li > div:first-child svg { width: 12px; }
+  .hud-allies-large .bar { height: 5px; }
   .hud-floor { margin-top: 2px; padding-block: 0; }
   .hud-route { width: 112px; top: calc(var(--top) + 67px); }
   .hud-route + .hud-bound, .has-boss .hud-bound { left: 50%; top: auto; bottom: 8px; transform: translateX(-50%); }

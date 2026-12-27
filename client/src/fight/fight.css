@@ -162,6 +162,16 @@
 .fight-bar em small { display: block; font: 800 1rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
 .fight-bar em s { position: absolute; inset: auto 2px 2px; height: 2px; background: var(--sign); transform-origin: left; }
 .fight-bar.is-hero i { width: 66px; }
+.fight-bar.is-numbered i { width: 32px; }
+.fight-bar.is-numbered span {
+  display: inline-block;
+  width: 20px;
+  line-height: 18px;
+  border: 1px solid var(--color-gold);
+  border-radius: 50%;
+  color: var(--color-gold);
+  background: #101624ed;
+}
 .fight-bar.is-hero b { background: var(--color-verdigris); }
 .fight-bar.is-down { opacity: 0.55; }
 

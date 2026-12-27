@@ -1,5 +1,5 @@
 import { clamp, lerp, smoothstep } from '../three/kit.js';
-import { STAIR, stairPosition } from '../three/stair.js';
+import { STAIR, stairLane, stairPosition } from '../three/stair.js';
 
 /** Keep the authoritative positions at the gate. Only the actors and camera travel outside the walkable ground. */
 function startClimb(game) {
@@ -12,12 +12,12 @@ function startClimb(game) {
   const lanes = gate.list.map(([id], i) => {
     const u = game.units.get(id);
     if (!u) return null;
-    const lane = (i - (gate.list.length - 1) / 2) * 0.82;
+    const { lane, row } = stairLane(i, gate.list.length);
     const { x, z, yaw } = u;
     // A late party member still in a different room joins the group at the entrance to the final hall.
     const late = Math.hypot(x - stair.ax, z - stair.az) > stair.r + 0.5;
     const from = late ? { x: stair.ax + lane, z: stair.az + 3 } : { x, z };
-    return { id, from, lane, yaw, late };
+    return { id, from, lane, row, yaw, late };
   }).filter(Boolean);
   return { veil, lanes, late: lanes.some((h) => h.id === game.me.id && h.late) };
 }
@@ -28,10 +28,10 @@ export function climb(game, now) {
   const scene = w.climb ??= startClimb(game);
   const t = scene.t = clamp((now - gate.climb) / (gate.at - gate.climb), 0, 1);
   scene.veil.style.opacity = Math.max(scene.late ? 1 - smoothstep(t, 0, 0.12) : 0, smoothstep(t, 0.83, 0.985));
-  for (const { id, from, lane, yaw } of scene.lanes) {
+  for (const { id, from, lane, row, yaw } of scene.lanes) {
     const u = game.units.get(id);
     if (!u) continue;
-    const { x, y, z } = stairPosition(stair, from, lane, t);
+    const { x, y, z } = stairPosition(stair, from, lane, t, row);
     const heading = Math.atan2(stair.ax + lane - from.x, stair.az - stair.r - from.z);
     const face = lerp(heading < 0 ? heading + Math.PI * 2 : heading, Math.PI, smoothstep(t, 0.3, 0.46));
     u.actor.object.position.set(x, y, z);

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INVENTORY_LIMIT, Rng, rollItem } from '@ascension/shared';
+import { INVENTORY_LIMIT, PARTY_LIMIT, Rng, rollItem } from '@ascension/shared';
 import { Fight, Item, RewardGrant } from '../src/models/index.js';
 import { createParties } from '../src/net/parties.js';
 import { LateFight } from './support/fakeFight.js';
@@ -47,11 +47,18 @@ describe('forming a party', () => {
   });
 
   it('gives the last place to one of several who want it at once', async () => {
-    const { code } = await s.party(4);
+    expect(PARTY_LIMIT).toBe(8);
+    const { team, code } = await s.party(PARTY_LIMIT - 1);
+    team[0].c.send('party.set', { open: true });
+    await team[0].c.next('party', m => m.party.open);
     const wanting = await Promise.all([single(s), single(s), single(s)]);
     for (const { c } of wanting) c.send('party.join', { code });
     const answers = await Promise.all(wanting.map(({ c }) => until(() => c.inbox.find((m) => m.t === 'error' || m.party), 'an answer')));
     expect(answers.filter((m) => m.t === 'party')).toHaveLength(1);
+    expect(answers.find(m => m.party).party.members).toHaveLength(PARTY_LIMIT);
+    const { c } = wanting[answers.findIndex(m => m.t === 'error')];
+    c.send('party.list');
+    expect((await c.next('party.list')).parties.map(p => p.code)).not.toContain(code);
     expect(answers.filter((m) => m.t === 'error').map((m) => m.code)).toEqual(['party_full', 'party_full']);
   });
 
@@ -205,8 +212,8 @@ describe('forming a party', () => {
 });
 
 describe('fighting together', () => {
-  it('takes everyone in, pays each hero once, and keeps the party', async () => {
-    const { team, code, fightId } = await s.battle(3, { heroes: [{ potions: { health: 3, mana: 3 } }] });
+  it.each([3, PARTY_LIMIT])('takes %i heroes in, pays each once, and keeps the party', async (count) => {
+    const { team, code, fightId } = await s.battle(count, { heroes: [{ potions: { health: 3, mana: 3 } }] });
     team[1].c.send('in', { x: 5, z: 5, yaw: 0, at: 0 });
     await team[2].c.next('f', (m) => m.u.some((u) => u.id === team[1].id && u.x === 5));
     team[0].c.send('potion', { id: 'mana' });
@@ -217,12 +224,13 @@ describe('fighting together', () => {
     const results = await Promise.all(team.map(async ({ c }) => (await c.next('fight.end')).result));
     for (const r of results) {
       expect(r).toMatchObject({ won: true, exp: 50, gold: 100, firstClear: true, progressed: true });
-      expect(r.team).toHaveLength(3);
+      expect(r.team).toHaveLength(count);
     }
-    expect(await RewardGrant.countDocuments({ fightId })).toBe(3);
+    expect(await RewardGrant.countDocuments({ fightId })).toBe(count);
     expect((await hero(team[0].id)).potions).toMatchObject({ health: 3, mana: 2 });
     const { party } = await team[0].c.next('party', (m) => !m.party.fighting && m.party.members.every((x) => !x.ready));
-    expect(party).toMatchObject({ code, members: [{}, {}, {}] });
+    expect(party.code).toBe(code);
+    expect(party.members).toHaveLength(count);
   });
 
   it('starts one fight when asked twice at once', async () => {
