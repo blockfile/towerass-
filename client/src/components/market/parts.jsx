@@ -48,7 +48,7 @@ export function Verdict({ fit, className }) {
 /** What stands where a list would be: what is so, and what one can do about it. */
 export function Empty({ title, children, action }) {
   return (
-    <div className="flex flex-col items-center px-4 py-14 text-center">
+    <div className="market-empty flex flex-col items-center px-4 text-center">
       <p className="font-display text-3xl">{title}</p>
       <p className="mt-2 max-w-md text-bone-dim">{children}</p>
       {action && <div className="mt-6 flex flex-wrap justify-center gap-3">{action}</div>}

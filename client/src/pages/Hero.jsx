@@ -19,6 +19,8 @@ import { timeLeft, useCancel, useStall } from '../lib/market.js';
 import { useChange, useMe } from '../lib/me.js';
 import { floorForReaction } from '../lib/tower.js';
 import HeroView from '../three/HeroView.jsx';
+import chest from '../art/field-chest.svg';
+import { classColors } from '../lib/classColors.js';
 import { lookOf } from '../three/actor.js';
 
 const LEFT = ['weapon', 'helmet', 'armor', 'gloves'];
@@ -114,7 +116,7 @@ function Sheet({ c, look, worn, picked, onPick }) {
   }, [worn]);
   const slots = (list) => <div className="z-10 grid content-between gap-2">{list.map((s) => <Slot key={s} slot={s} item={worn[s]} selected={worn[s]?.id === picked} onPick={onPick} />)}</div>;
   return (
-    <div className="gear-sheet hero-panel scroll-thin grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3.5">
+    <div style={{ '--aura': classColors[c.classId] }} className="gear-sheet hero-panel scroll-thin grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3.5">
       <div className="relative mx-auto flex w-full max-w-md justify-between bg-[radial-gradient(55%_60%_at_50%_52%,#38506e_0%,transparent_100%)] [--slot-size:clamp(3.25rem,16vw,4.25rem)] lg:[--slot-size:clamp(4rem,8.75dvh,5rem)]">
         {slots(LEFT)}
         <div className="absolute inset-x-[calc(var(--slot-size)-0.5rem)] inset-y-0" role="img" aria-label={`${c.name} in current equipment`}>
@@ -292,12 +294,7 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
   if (!items.length) {
     return (
       <div className="bag-empty flex flex-col items-center py-6 text-center sm:py-10">
-        <svg aria-hidden="true" className="mb-4 size-16 text-gold" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" viewBox="0 0 56 56">
-          <path d="M18 13V9l4-4h12l4 4v4M9 27v17l5 5h28l5-5V27" />
-          <path d="M6 17l5-5h34l5 5v9l-5 4H11l-5-4Z" fill="#4d3944" />
-          <path d="M23 28l5-5 5 5v6l-5 5-5-5Z" fill="#221b37" />
-          <path d="M15 16h26M15 44h26" opacity=".4" />
-        </svg>
+        <img className="bag-chest" src={chest} alt="" />
         <p className="font-display text-3xl">Your bag is empty</p>
         <p className="mt-2 mb-5 max-w-xs text-bone-dim">Bosses drop gear, and other heroes sell theirs on the market.</p>
         <div className="flex flex-wrap justify-center gap-3">
@@ -363,7 +360,7 @@ function Tabs({ value, onChange, tabs }) {
     <div role="tablist" aria-label="Hero" className="page-tabs" onKeyDown={step}>
       {tabs.map(([id, name, note]) => (
         <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={`tab-${id}`} aria-controls="tab-panel" aria-selected={id === value} tabIndex={id === value ? 0 : -1} onClick={() => onChange(id)}>
-          <span className="tab-label">{name}</span>
+          <span className="tab-label"><Glyph id={{ equipment: 'vit', job: 'crown', skills: 'power' }[id]} className="hero-tab-icon" />{name}</span>
           {note}
         </button>
       ))}

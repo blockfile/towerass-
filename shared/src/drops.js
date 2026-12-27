@@ -36,6 +36,13 @@ export const findChances = (difficultyId) => {
   const relic = relicChance(difficultyId);
   return { any: 100 * (relic + (1 - relic) * FIND), relic: 100 * relic };
 };
+/** Probabilities per eligible repeat win, excluding optional fork bonuses. */
+export function repeatDrops(floorId, difficultyId) {
+  const { any, relic } = findChances(difficultyId);
+  const chance = kind => dropChances(floorId, difficultyId, kind).find(r => r.id === 'legendary')?.pct ?? 0;
+  return { any, relic, legendary: ((any - relic) * chance('find') + relic * chance('relic')) / 100 };
+}
+
 /** What a win brings: relic, find or nothing (null). */
 export const rollFind = (rng, difficultyId) => (rng.chance(relicChance(difficultyId)) ? 'relic' : rng.chance(FIND) ? 'find' : null);
 export const rollRarity = (rng, floorId, difficultyId, kind) => rng.weighted(dropChances(floorId, difficultyId, kind).map((r) => ({ ...r, weight: r.pct }))).id;

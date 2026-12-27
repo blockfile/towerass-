@@ -159,7 +159,7 @@ function Training({ c }) {
           return (
             <div key={k} data-stat={k} className={cx('training-row', changed && 'is-drafted')}>
               <Label className="training-label" {...(compact && { type: 'button', 'aria-expanded': expanded === k, onClick: () => setExpanded(expanded === k ? null : k) })}>
-                <strong>{k.toUpperCase()}</strong>
+                <strong><Glyph id={k} className="trait-icon" />{k.toUpperCase()}</strong>
                 <span>{traits[k]}</span>
                 <small>{value === ATTR_MAX ? 'Maximum' : cost === 1 ? '1 point' : cost + ' points'}</small>
               </Label>

@@ -8,6 +8,7 @@ import '@fontsource/cormorant-garamond/700.css';
 import '@fontsource-variable/source-sans-3';
 import '@fontsource-variable/source-sans-3/wght-italic.css';
 import './index.css';
+import './theme.css';
 import App from './App.jsx';
 import { queryClient } from './lib/me.js';
 import { beginAt } from './town/doors.js';

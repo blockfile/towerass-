@@ -1,0 +1,70 @@
+/**
+ * Repeat-farming simulation, including waves, travel, stairs and wipes.
+ * node server/scripts/farming.mjs 4 50,75,81,90,95,100 nightmare,abyssal,legendary 5,8 skilled
+ */
+import { DIFFICULTY_IDS, PARTY_LIMIT, Rng, SIGNS, TICK, TOP_FLOOR, dropChances, repeatDrops, floorOf, levelFor } from '@ascension/shared';
+import { Fight } from '../src/game/fight.js';
+import { UPPER } from './balance.mjs';
+import { career } from './career.mjs';
+import { PLAYERS, Player } from './player.mjs';
+
+export function farm({ floorId, difficultyId, size, player = 'skilled', i }) {
+  if (!floorOf(floorId) || !DIFFICULTY_IDS.includes(difficultyId) || !PLAYERS[player] || !Number.isInteger(size) || size < 1 || size > PARTY_LIMIT) throw Error('Invalid farming setup');
+  const seed = 1000 + i * 131 + floorId;
+  const rng = new Rng(seed ^ 0x5bd1e995);
+  const heroes = UPPER[i % UPPER.length].slice(0, size).map((build, j) => {
+    const hero = career(build, (seed + j * 77) % 12)[TOP_FLOOR];
+    if (hero.level < levelFor(floorId, difficultyId)) throw Error('Hero below required level');
+    return { ...hero, name: 'H' + j, characterId: 'h' + j, look: {}, potions: { health: 3, mana: 3 } };
+  });
+  const fight = new Fight({ floorId, difficultyId, heroes, seed, day: 20600 + i });
+  const players = heroes.map(h => new Player(fight, h.characterId, { ...PLAYERS[player], combos: true }, rng));
+  let arrive = 0;
+  for (let tick = 1; !fight.result && tick * TICK <= 3600; tick++) {
+    fight.step(tick * TICK);
+    if (fight.stage === 'way') {
+      // Estimate corridor traversal only. The engine resolves gate and stair animations.
+      if (!arrive) {
+        arrive = fight.now + 4.5;
+        for (const p of players) { p.x = undefined; p.dash = null; }
+      }
+      if (!fight.shut && fight.now >= arrive) {
+        const signs = fight.signs[fight.picks.length] ?? [];
+        const pick = ['crown', 'sword', 'heart'].find(sign => signs.includes(sign));
+        fight.close(pick ? signs.indexOf(pick) : 0);
+      }
+    } else if (fight.stage === 'wave' || fight.stage === 'boss') {
+      arrive = 0;
+      for (const p of players) p.act(TICK);
+    }
+  }
+  const won = !!fight.result?.won;
+  const eligible = won ? fight.heroes.filter(h => fight.part(h) >= 0.2).length / size : 0;
+  const extra = fight.finds.includes('crown') ? SIGNS.crown.loot * fight.share : 0;
+  const { any, legendary } = repeatDrops(floorId, difficultyId);
+  const extraLegendary = extra * (dropChances(floorId, difficultyId).find(r => r.id === 'legendary')?.pct ?? 0);
+  return { floorId, difficultyId, size, player, i, won, timeout: !fight.result, seconds: fight.now,
+    boss: fight.boss ? Math.max(0, fight.now - fight.boss.inertUntil) : 0,
+    items: eligible * (any / 100 + extra), legendary: eligible * (legendary + extraLegendary) / 100 };
+}
+
+export function summary(samples) {
+  const wins = samples.filter(r => r.won);
+  const sum = (runs, key) => runs.reduce((n, r) => n + r[key], 0);
+  const time = sum(samples, 'seconds');
+  const { floorId, difficultyId, size, player } = samples[0];
+  const duration = key => wins.length ? Math.round(sum(wins, key) / wins.length) : null;
+  return { floorId, difficultyId, size, player, attempts: samples.length, wins: wins.length,
+    timeout: samples.filter(r => r.timeout).length, clearSec: duration('seconds'), bossSec: duration('boss'),
+    itemsPerHour: +(3600 * sum(samples, 'items') / time).toFixed(2),
+    legendaryPerHour: +(3600 * sum(samples, 'legendary') / time).toFixed(3) };
+}
+
+if (process.argv[1]?.endsWith('farming.mjs')) {
+  const [runs = '4', floors = '81,100', difficulties = 'nightmare,abyssal,legendary', sizes = '5,8', player = 'skilled'] = process.argv.slice(2);
+  if (!Number.isInteger(+runs) || +runs < 1) throw Error('Expected a positive number of runs');
+  for (const floorId of floors.split(',').map(Number)) for (const difficultyId of difficulties.split(',')) for (const size of sizes.split(',').map(Number)) {
+    const group = Array.from({ length: +runs }, (_, i) => farm({ floorId, difficultyId, size, player, i }));
+    console.log(JSON.stringify(summary(group)));
+  }
+}

@@ -5,6 +5,7 @@ import SkillList from '../components/SkillList.jsx';
 import { SkillTile } from '../components/SkillTree.jsx';
 import { ItemIcon } from '../components/icons.jsx';
 import { Button } from '../components/ui.jsx';
+import { classColors as colors } from '../lib/classColors.js';
 import { skillCost } from '../lib/format.js';
 import { useMedia, useNear, useReducedMotion } from '../lib/hooks.js';
 import { ActorNode } from '../three/HeroView.jsx';
@@ -13,7 +14,7 @@ import canDraw from '../town/canDraw.js';
 
 const fine = region => ({ rarity: 'rare', region, enhance: 7 });
 const look = { weapon: fine('forest'), armor: fine('entrance'), helmet: fine('entrance'), gloves: fine('entrance'), boots: fine('entrance') };
-const colors = { warrior: '#ff884c', assassin: '#bb8bff', mage: '#678eff', cleric: '#ffd789', bard: '#ff7998', archer: '#45e4bc' };
+
 
 /** One transparent canvas spans the entire grid, including both rows on phones. */
 function Figures({ columns, shown, clip }) {
