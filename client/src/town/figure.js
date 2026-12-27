@@ -31,7 +31,8 @@ function stow({ joints: j }, classId) {
   } else if (classId === 'assassin') {
     put(j.hips, main, [-0.2, 0.05, -0.1], [-2.6, 0, -0.25]);
     put(j.hips, held(j.handL), [0.2, 0.05, -0.1], [-2.6, 0, 0.25]);
-  } else if (classId === 'mage') put(j.chest, main, [0.02, 0.08, -0.32], [0, 0, 0.5]);
+  } else if (classId === 'archer') put(j.chest, main, [0, 0.26, -0.38], [0, 0, 0.75]);
+  else if (classId === 'mage') put(j.chest, main, [0.02, 0.08, -0.32], [0, 0, 0.5]);
   // The lute shows its face, neck over the right shoulder.
   else if (classId === 'bard') put(j.chest, main, [0.06, 0.1, -0.3], [0.08, Math.PI, 0.55]);
   else put(j.chest, main, [0.12, 0.08, -0.31], [0, 0, 0.45]);
@@ -171,6 +172,7 @@ const AT_EASE = {
   mage: { chest: [-0.02, 0.06, 0], head: [0.04, -0.04, 0], armR: [-0.42, 0, 0.02], foreR: [-1.2, 0, 0.62], armL: [-0.42, 0, -0.02], foreL: [-1.15, 0, -0.62], legR: [0.03, 0, -0.03], legL: [-0.03, 0, 0.03] },
   cleric: { chest: [0, -0.04, 0], head: [0.05, 0.03, 0], armR: [-0.3, 0, 0.02], foreR: [-0.95, 0, 0.6], armL: [-0.3, 0, -0.02], foreL: [-0.9, 0, -0.6], legR: [0.04, 0, -0.03], legL: [-0.05, 0, 0.03] },
   // One hand on the strap, one on the hip.
+  archer: { hips: [0, .15, 0], chest: [0, .1, 0], head: [0, -.2, 0], armR: [.1, 0, -.16], foreR: [-.45, 0, .5], armL: [.1, 0, .28], foreL: [-1.2, 0, -.7], legR: [.05, -.22, -.11], legL: [-.1, .26, .12] },
   bard: { hips: [0, -0.16, -0.04], chest: [-0.03, 0.1, 0.05], head: [0.02, 0.08, 0.05], armR: [0.22, 0, -0.62], foreR: [-0.75, 0, 1.15], armL: [-0.5, 0, 0.06], foreL: [-1.95, 0, -0.62], legR: [0.04, -0.12, -0.08], legL: [-0.12, 0.2, 0.1], shinL: [0.14, 0, 0] },
 };
 const ARMS = ['armR', 'foreR', 'handR', 'armL', 'foreL', 'handL'];

@@ -1,4 +1,4 @@
-import { ELEMENTS, LOAN_PRICE, PER_POINT, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
+import { ELEMENTS, LOAN_PRICE, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
 
 const round = (n) => Math.round(n * 100) / 100;
 const percent = (v) => round(v * 100) + '%';
@@ -13,7 +13,7 @@ export function skillInfo(id, rank, stats, { swift = 0, tempo = 0, free } = {}) 
   const kind = passive ? 'Passive' : ELEMENTS[skill.element]?.name ?? 'Skill';
   const facts = [];
   if (!passive && skill.kind !== 'chain') {
-    const cd = skill.cd * (1 - PER_POINT.cooldown * (hero.attrs?.dex ?? 0)) / (1 + tempo);
+    const cd = cooldownSeconds(skill, stats, tempo);
     if (skill.mana || skill.cd) facts.push(['Mana', free ? 'Free' : skill.mana || 'Free']);
     if (cd) facts.push(['Cooldown', free && free.kind !== 'paid' ? 'None' : round(cd) + 's']);
     if (skill.castTime && free?.kind !== 'answer') {

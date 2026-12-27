@@ -27,6 +27,8 @@
  * numbers by `per`. At level 5 and 10 `five` and `ten` add something new: [what the player reads, change].
  * `clip` and `fx` are read only by the client.
  */
+import { PER_POINT } from './jobs.js';
+import { ARCHERY } from './archery.js';
 import { haste, PARTY_LIMIT } from './combat.js';
 import { reactionsOf, reacts } from './effects.js';
 import { ADVANCED } from './advanced.js';
@@ -93,6 +95,7 @@ const LENGTHS = ['r', 'w', 'range', 'blast', 'spreadTo'];
 const LAST_STEP = 0.02;
 
 const list = [
+  ...ARCHERY,
   // ================================================================ Warrior
   { id: 'strike', name: 'Strike', text: 'A wide swing for {power%} blade damage, {r} m far. Recovers {gain} mana on hit.', element: 'blade', kind: 'cone', r: 3, arc: 2.2, wind: 0.13, dur: 0.46, power: 1, poise: 1.6, gain: 5, clip: 'attack', fx: 'slash',
     five: ['Recovers 7 mana on hit.', (s) => { s.gain = 7; }], ten: ['Reaches further still and fills more of the Break bar.', (s) => { s.r *= 1.05; s.poise = 2.6; }] },
@@ -244,6 +247,11 @@ const list = [
     five: ['Reaches far wider, and curses enemies for 8 s.', (s) => { s.r *= 1.2; s.to.push({ id: 'cursed', time: 8, value: 0.4 }); }], ten: ['Every wave heals allies who hear it for 6% attack.', (s) => { s.aid.push({ who: 'allies', r: s.r, everyHit: true, heal: { power: 0.06 } }); }] },
 ];
 
+/** Apply gear to the time left after DEX. Tempo is a live recovery rate. */
+export const cooldownReduction = stats => 1 - (1 - PER_POINT.cooldown * (stats?.attrs?.dex ?? 0)) * (1 - (stats?.cooldown ?? 0));
+export const cooldownSeconds = (skill, stats, tempo = 0) => skill.cd * (1 - cooldownReduction(stats)) / (1 + tempo);
+export const totalCastReduction = stats => 1 - (1 - castReduction(stats.attrs)) * (1 - (stats.castSpeed ?? 0));
+
 /** DEX shortens spell preparation only. The projectile or falling strike still travels at its usual speed. */
 export const castReduction = (attrs) => Math.min(0.2, 0.002 * (attrs?.dex ?? 0));
 
@@ -253,7 +261,7 @@ export const channelDuration = (skill) => skill.channel ? (skill.hits - 1) * ski
 export function spellTiming(skill, stats, swift = 0) {
   const pace = haste(stats, swift);
   if (!skill.castTime) return { wind: skill.wind / pace, dur: skill.dur / pace };
-  const wind = skill.wind * (1 - castReduction(stats.attrs)) / (1 + swift);
+  const wind = skill.wind * (1 - totalCastReduction(stats)) / (1 + swift);
   return { wind, dur: wind + channelDuration(skill) + (skill.dur - skill.wind) / pace };
 }
 

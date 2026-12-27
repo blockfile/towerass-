@@ -84,6 +84,22 @@ export const CLASSES = {
     ],
     passive: { id: 'encore', name: 'Encore', desc: 'A song keeps sounding for 5 s after you start another one.' },
   },
+  archer: {
+    id: 'archer',
+    name: 'Archer',
+    role: 'Ranged damage or control',
+    summary: 'Shoot on the move. Keep your distance for heavier hits, or pin enemies in place with snares and volleys.',
+    weapon: 'bow',
+    base: { hp: 105, mana: 72, atk: 16, def: 8, crit: 12, critDmg: 158, speed: 108 },
+    growth: { hp: 13, mana: 2.8, atk: 2.9, def: 1.45 },
+    basic: 'quickArrow',
+    starter: 'twinShot',
+    paths: [
+      { id: 'marksman', name: 'Marksman', role: 'Damage', desc: 'Find a clear line and pierce the whole formation.', skills: ['twinShot', 'broadhead', 'eagleEye', 'splitVolley', 'longDraw', 'steadyGrip', 'skyfallVolley'] },
+      { id: 'trapper', name: 'Trapper', role: 'Control', desc: 'Lay snares, harry pursuers and keep a way out.', skills: ['pinningShot', 'thornSnare', 'woodcraft', 'windstep', 'viperShot', 'trailSense', 'briarMaze'] },
+    ],
+    passive: { id: 'clearShot', name: 'Clear shot', desc: 'Your arrows deal 12% more damage to targets at least 6 m away on impact.' },
+  },
 };
 
 export const CLASS_IDS = Object.keys(CLASSES);

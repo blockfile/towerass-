@@ -109,6 +109,19 @@ export const FX = {
   venom: { color: '#b4f07a', spark: '#6fcf5a',
     cast: (v, c) => { v.streak(c.at, c.a, '#9be36a', { width: c.s.w * 0.45, life: 0.45, power: 1.2 }); v.puff(high(c.at, 0.5), '#4f8a42', { n: 4, r: 0.5, spread: 0.4, life: 0.6 }); },
     hit: (v, t, c) => { cut(v, c, 0.95); splash(v, c, 18, { up: 2.6, gravity: 9, size: 0.06 }); } },
+  arrow: { color: '#fff2b6', spark: '#83ffce', shot: { look: 'blade', size: 1.08, trail: 1 },
+    cast: (v, c) => v.flare(c.a.at(.61), '#82eacb', .53),
+    hit: (v, t, c) => { cut(v, c, .56); splash(v, c, 8, { gravity: 7, size: .045 }); } },
+  arrowRain: { color: '#fff2bf', spark: '#52f4cf', ground: '#73edb4',
+    land: (v, c) => {
+      v.ring(high(c.spot, .05), '#89ffd8', { to: c.s.r, life: .34, width: .08 });
+      for (let i = 0; i < 12; i++) {
+        const radius = Math.sqrt(i / 12) * c.s.r;
+        const at = { x: c.spot.x + radius * Math.cos(i * 2.4), z: c.spot.z + radius * Math.sin(i * 2.4) };
+        v.after(.012 * i, () => v.fall(at, '#ffe198', '#79ffcd', { from: [-1.4, 9, -2], size: .115, life: .19 }));
+      }
+    },
+    hit: (v, t, c) => splash(v, c, 10, { gravity: 7, up: 2.4 }) },
   dart: { color: '#d4f59a', spark: '#9be36a', shot: { look: 'blade', size: 0.85, trail: 1 },
     cast: (v, c) => v.flare(c.a.at(0.62), '#b4f07a', 0.8),
     hit: (v, t, c) => { v.ring(c.at, c.color, { to: 0.9 * c.big, life: 0.26, vertical: true }); v.puff(c.at, '#5f9a4a', { n: 2, r: 0.45, spread: 0.2, life: 0.6 }); splash(v, c, 14, { gravity: 7 }); } },

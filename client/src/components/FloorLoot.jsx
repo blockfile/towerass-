@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { BOUND, CLASSES, FINE_FLOOR, LEAST, SLOTS, STATS, difficultyOf, dropChances, floorOf, gearAttacks, lootOf, powerWords, rarityOf, rarityRank, relicOf, weaponClass } from '@ascension/shared';
+import { BOUND, CLASSES, FINE_FLOOR, LEAST, SLOTS, STATS, difficultyOf, dropChances, floorOf, itemProfile, modsOfItem, lootOf, powerWords, rarityOf, rarityRank, relicOf, weaponClass } from '@ascension/shared';
 import { DropTable, findWords } from './DropChances.jsx';
 import { ItemIcon } from './icons.jsx';
 import { Button, Dialog } from './ui.jsx';
 
-function lootLabel(piece, classId) {
+function lootLabel(piece, rarity) {
   if (piece.boss) return `Relic (${rarityOf(LEAST.relic).name}+) · ` + SLOTS[piece.slot].name + ' · ' + powerWords(piece.power);
   const job = weaponClass(piece.weapon);
-  const profile = job ? job.name + ' weapon' : SLOTS[piece.slot].name;
-  const stats = Object.keys(SLOTS[piece.slot].leans[piece.lean])
-    .flatMap(id => id === 'atk' ? gearAttacks(piece, classId) : [id]);
-  return [profile, ...stats.map(id => STATS[id].name)].join(' · ');
+  const { affinity, weights, subs, power } = itemProfile(piece, rarity);
+  const profile = job ? job.name + ' weapon' : affinity ? CLASSES[affinity].name + ' ' + SLOTS[piece.slot].name.toLowerCase() + ' · Any job' : SLOTS[piece.slot].name;
+  const stats = [...Object.keys(weights), ...subs].map(id => STATS[id].name);
+  if (power) stats.push(powerWords(modsOfItem({ templateId: piece.id, rarity, power })));
+  return [profile, ...stats].join(' · ');
 }
 function Picture({ piece, preview, className }) {
   const rarity = piece.boss && rarityRank(preview) < rarityRank(LEAST.relic) ? LEAST.relic : preview;
@@ -39,6 +40,7 @@ export default function FloorLoot({ floorId, difficultyId, classId }) {
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title={`Found on floor ${floorId}`} className="w-[92vw] sm:max-w-3xl!" actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
         {ownWeapon && <p className="mb-3 text-sm text-bone-dim">Any job can find and sell these weapons. Each job equips its own. Your first clear also gives <strong className="text-gold">{ownWeapon.name}</strong> at Rare or better.</p>}
+        <p className="mb-2 text-sm text-bone-dim">Each item has fixed traits. Higher rarities unlock more of them. A job name on an accessory or armor suggests a build.</p>
         <div role="group" aria-label="Preview rarity" className="mb-3 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-sm text-bone-dim">Preview</span>
           {choices.map(({ id }) => (
@@ -55,7 +57,7 @@ export default function FloorLoot({ floorId, difficultyId, classId }) {
               <Picture piece={p} preview={preview} className="size-10 shrink-0 sm:size-12" />
               <div className="min-w-0 leading-snug">
                 <p className={'font-bold leading-tight ' + (p === ownWeapon ? 'text-gold' : 'text-bone')}>{p.name}</p>
-                <p className="text-sm text-bone-dim">{lootLabel(p, classId)}</p>
+                <p className="text-sm text-bone-dim">{lootLabel(p, preview)}</p>
                 {p.bound && <p className="text-sm text-gold">Mythical or Legendary · {BOUND[p.bound].name}</p>}
               </div>
             </li>

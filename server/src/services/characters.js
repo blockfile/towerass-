@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, rollItem } from '@ascension/shared';
+import { CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { Account, Character, Fight, Item, Sale, WalletLink } from '../models/index.js';
@@ -98,8 +98,7 @@ const FOLK = new Set(TOWNSFOLK.map((f) => keyOf(f.name)));
 export async function createCharacter(account, { name, classId }) {
   const nameKey = keyOf(name);
   if (FOLK.has(nameKey)) throw new GameError(409, 'name_taken', 'Someone in town already has that name.');
-  const rng = secureRng();
-  const starter = [`en.${CLASSES[classId].weapon}`, 'en.armor'].map((templateId) => rollItem(rng, { templateId, rarity: 'common', level: 1, classId }));
+  const starter = [`en.${CLASSES[classId].weapon}`, 'en.armor'].map((templateId) => makeItem({ templateId, rarity: 'common', level: 1 }));
   try {
     await withTransaction(async (session) => {
       // Writing to the account serializes two simultaneous creations, so the limit holds.

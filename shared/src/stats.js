@@ -21,6 +21,8 @@ const tidy = (s) => ({
   atk: Math.round(s.atk),
   matk: Math.round(s.matk),
   magicShare: s.magicShare,
+  cooldown: s.cooldown ?? 0,
+  castSpeed: s.castSpeed ?? 0,
   def: Math.round(s.def),
   crit: Math.min(CRIT_CAP, Math.round(s.crit * 10) / 10),
   critDmg: Math.round(s.critDmg * 10) / 10,
@@ -50,7 +52,7 @@ export function usualAttrs(classId, path, level, jobLevel, job) {
 export const usualJobLevel = (f) => { const at = [[1, 1], [10, 11.5], [20, 20.5], [32, 30], [33, 31], [40, 43.5], [50, 52], [60, 57.5], [80, 65], [100, 70]]; const i = Math.max(1, at.findIndex(([k]) => f <= k)); const [[a, b], [c, d]] = [at[i - 1], at[i]]; return Math.round(b + ((d - b) * (f - a)) / (c - a)); };
 function classStats(classId, level) {
   const { base, growth } = CLASSES[classId];
-  const s = { ...base };
+  const s = { ...base, cdr: 0 };
   for (const [k, per] of Object.entries(growth)) s[k] += per * (level - 1);
   s.matk = s.atk;
   return s;
@@ -76,6 +78,8 @@ export function heroStats(hero) {
   const s = classStats(classId, level);
   for (const item of items) for (const [k, v] of Object.entries(itemStats(item))) s[k] += v;
   const mods = modsOf(skills, items);
+  s.cooldown = Math.min(.2, (mods.cooldown ?? 0) + s.cdr / 100);
+  s.castSpeed = Math.min(.2, mods.castSpeed ?? 0);
   for (const k of ['hp', 'mana', 'def']) s[k] *= 1 + (mods[`${k}Pct`] ?? 0);
   for (const k of ['crit', 'critDmg', 'speed']) s[k] += mods[k] ?? 0;
   // Existing percentage bonuses are universal. Spell-specific training adds only to M.ATK.
@@ -96,7 +100,9 @@ export const critFactor = (s) => 1 + (s.crit / 100) * (s.critDmg / 100 - 1);
 /** One number to compare builds: the geometric mean of damage output and staying power. */
 export function powerOf(s) {
   const attack = s.atk + ((s.matk ?? s.atk) - s.atk) * (s.magicShare ?? 0);
-  const offense = attack * (s.knack ?? 1) * critFactor(s) * (0.6 + 0.4 * (s.speed / 100));
+  // Only a fraction of combat time is spent waiting for skills or casting.
+  const timing = 1 + .35 * (s.cooldown ?? 0) + .15 * (s.castSpeed ?? 0);
+  const offense = attack * timing * (s.knack ?? 1) * critFactor(s) * (0.6 + 0.4 * (s.speed / 100));
   const defense = s.hp * (1 + s.def / 150);
   return Math.round(Math.sqrt(offense * defense) * 2);
 }
@@ -137,28 +143,30 @@ export function referenceHero(floorId) {
   const enhance = usualEnhance(floorId);
   const subs = 0.3 + 1.9 * Math.min(1, floorId / 30);
   const gear = {};
+  const coreStats = STAT_IDS.filter(id => id !== 'cdr');
   for (const slot of Object.values(SLOTS)) {
     const main = { ...Object.values(slot.leans)[0] };
     if (main.atk) main.matk = main.atk;
     const share = (slot.id === 'weapon' ? 1 : have) * enhance * rarity;
-    const spare = STAT_IDS.filter((s) => !(s in main));
-    for (const stat of STAT_IDS) {
+    const spare = coreStats.filter((s) => !(s in main));
+    for (const stat of coreStats) {
       const mult = main[stat] ?? (0.42 * subs) / spare.length;
       gear[stat] = (gear[stat] ?? 0) + (STATS[stat].base + STATS[stat].perLevel * gearLevel) * mult * share;
     }
   }
-  const s = { hp: 0, mana: 0, atk: 0, matk: 0, magicShare: 0.6, def: 0, crit: 0, critDmg: 0, speed: 0 };
+  const s = { hp: 0, mana: 0, atk: 0, matk: 0, magicShare: 0.6, cdr: 0, def: 0, crit: 0, critDmg: 0, speed: 0 };
   for (const id of CLASS_IDS) for (const [k, v] of Object.entries(classStats(id, floorId))) s[k] += v / CLASS_IDS.length;
   for (const [k, v] of Object.entries(gear)) s[k] += v;
   {
     const mean = Object.fromEntries(ATTRS.map((k) => [k, 0]));
     let knack = 0;
     const level = Math.min(100, floorId + Math.round(1.5 * Math.min(1, floorId / 10)));
-    for (const [job, j] of Object.entries(SUPERIOR)) {
+    const jobs = Object.entries(SUPERIOR);
+    for (const [job, j] of jobs) {
       const a = usualAttrs(j.classId, j.path, level, usualJobLevel(floorId), floorId >= 34 ? job : null);
-      for (const k of ATTRS) mean[k] += a[k] / 10;
+      for (const k of ATTRS) mean[k] += a[k] / jobs.length;
       const path = CLASSES[j.classId].paths.find((p) => p.id === j.path);
-      knack += attackKnack(j.classId, a, path.skills) / 10;
+      knack += attackKnack(j.classId, a, path.skills) / jobs.length;
     }
     applyAttrs(s, mean, knack);
   }

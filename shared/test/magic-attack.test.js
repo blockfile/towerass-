@@ -15,15 +15,15 @@ test('old enhanced attack and attack substats keep their full spell value, witho
   assert.deepEqual([item, old], before);
 });
 
-test('new gear has distinct enhanced attack rolls and M.ATK influences caster and hybrid power', () => {
+test('new gear has distinct enhanced attack types and M.ATK influences caster and hybrid power', () => {
   const rng = new G.Rng(85);
   const staff = G.rollItem(rng, { templateId: 'en.staff', rarity: 'rare', level: 65 });
   assert.ok(staff.stats.matk > 0);
   assert.equal(G.itemStats(staff).atk, undefined);
   assert.ok(G.itemStats({ ...staff, enhance: 1 }).matk > staff.stats.matk);
-  const armor = Array.from({ length: 64 }, () => G.rollItem(rng, { templateId: 'en.armor', rarity: 'rare', level: 65 }));
+  const rings = ['f59.ring', 'fo2.ring'].map(templateId => G.makeItem({ templateId, rarity: 'rare', level: 65 }));
   for (const [stat, other] of [['atk', 'matk'], ['matk', 'atk']]) {
-    const chosen = armor.find(item => G.itemStats(item)[stat] && !G.itemStats(item)[other]);
+    const chosen = rings.find(item => G.itemStats(item)[stat] && !G.itemStats(item)[other]);
     assert.ok(chosen, stat);
     const base = sample('mage');
     const boosted = sample('mage', [chosen]);

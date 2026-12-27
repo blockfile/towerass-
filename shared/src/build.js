@@ -41,6 +41,7 @@ export function statsOf(id, s = SKILLS[id]) {
   const classId = sourceClass(id);
   // A mage's ice blade and hammer are spells. Poison darts and clouds use the assassin's ranged training.
   if (classId === 'mage') return ['int'];
+  if (classId === 'archer') return ['dex'];
   if (s.element === 'poison') return ['dex'];
   if (s.element === 'blade' || s.element === 'blunt') return [s.kind === 'shot' ? 'dex' : 'str'];
   return BASIC_STATS[classId];

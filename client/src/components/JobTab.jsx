@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router';
 import {
   ANSWER, ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CHAIN_TIME, CLASSES, CLASS_ANSWER, DODGE,
-  FIRST_JOB, HELP_SHARE, JOB_BASE, JOB_MAX, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, jobSkills, placeOfSkill, attackRate, canPromote, castReduction,
+  FIRST_JOB, HELP_SHARE, JOB_BASE, JOB_MAX, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, jobSkills, placeOfSkill, attackRate, canPromote, castReduction, cooldownReduction, totalCastReduction,
   evasion, heroStats, jobBonus, jobChangeCost, jobsOf, moveSpeed, perfectBonus, powerOf, resetCost, skillWords,
   spendStats, statCost, statPointsLeft, stepPrice,
 } from '@ascension/shared';
@@ -26,8 +26,8 @@ function effectsOf(stats, perfect, classId) {
     vit: [['Max HP', '+' + pct(a.vit * PER_POINT.vitHp)], ['Defense', '+' + a.vit * PER_POINT.vitDef]],
     int: [['Magic damage', '+' + pct(a.int * PER_POINT.one)], ['Attack-based healing', '+' + pct(a.int * PER_POINT.one * HELP_SHARE)], ['Mana', '+' + pct(a.int * PER_POINT.mana)]],
     dex: [
-      ['Ranged damage', '+' + pct(a.dex * PER_POINT.one)], ['Cooldowns', '−' + pct(a.dex * PER_POINT.cooldown)],
-      ['Cast time', '−' + pct(castReduction(a))], ['Chain window', (CHAIN_TIME + a.dex * PER_POINT.chain).toFixed(3) + ' s'],
+      ['Ranged damage', '+' + pct(a.dex * PER_POINT.one)], ['Cooldowns', '−' + pct(cooldownReduction(stats))],
+      ['Cast time', '−' + pct(totalCastReduction(stats))], ['Chain window', (CHAIN_TIME + a.dex * PER_POINT.chain).toFixed(3) + ' s'],
     ],
     luk: [['Crit chance', stats.crit + '%'], ['Crit damage', stats.critDmg + '%'], ['Perfect Dodge', '+' + ms(perfect)]],
   };
@@ -60,7 +60,7 @@ function TrainingGuide({ perfect }) {
           <p>Single-stat attacks gain {pct(PER_POINT.one)} damage per rank. Hybrid attacks gain {pct(PER_POINT.two)} per rank in either stat.</p>
           <p><strong>AGI</strong> speeds up basic attacks and movement. Each rank adds 0.1 percentage points of passive evasion against ordinary enemies only, up to 10%.</p>
           <p><strong>VIT</strong> adds {pct(PER_POINT.vitHp)} max HP and {PER_POINT.vitDef} defense per rank. Defense reduces damage from enemy hits and their harmful effects.</p>
-          <p><strong>DEX</strong> cuts spell cast time by {pct(castReduction({ dex: 1 }))} per rank, up to 20%.</p>
+          <p><strong>DEX</strong> cuts skill cooldowns by {pct(PER_POINT.cooldown)} and cast time by {pct(castReduction({ dex: 1 }))} per rank. Gear can cut each remaining time by up to 20%.</p>
           <p><strong>LUK</strong> extends the Perfect Dodge window by 0.3 ms per rank for manual dodges only, up to 30 ms.</p>
           <p className="flex flex-wrap gap-x-4">
             <span>After a flash {ms(ANSWER.perfect)} → <strong>{ms(ANSWER.perfect + perfect)}</strong></span>

@@ -94,11 +94,12 @@ describe('what a floor gives', () => {
     }
   });
 
-  it('has a power of use to the finder when it is Mythical or Legendary', () => {
+  it('gives regular rings a signature at every rarity and other unbound gear one at Mythical and Legendary', () => {
     for (const classId of CLASS_IDS) {
       const finds = Array.from({ length: 600 }, (_, seed) => win({ hero: { classId, level: 100 }, floorId: 50, difficultyId: 'legendary', firstClear: true, seed })).flat();
       for (const item of finds) {
-        const own = !ITEM_TEMPLATES[item.templateId].boss && rarityOf(item.rarity).power;
+        const t = ITEM_TEMPLATES[item.templateId];
+        const own = !t.boss && !t.bound && (t.slot === 'ring' || rarityOf(item.rarity).power);
         expect([item.templateId, item.rarity, Boolean(item.power)]).toEqual([item.templateId, item.rarity, Boolean(own)]);
         if (!own) continue;
         expect(POWERS).toHaveProperty(item.power);

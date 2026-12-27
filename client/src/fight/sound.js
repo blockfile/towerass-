@@ -192,6 +192,13 @@ const SKILL_SOUND = {
     tone(2850, { to: 970, dur: 0.19, vol: 0.065, type: 'triangle' });
   },
   needles: () => { heavySwish(); crackle(6, 5200, 0.024, 0.28); },
+  arrow: () => {
+    tone(328, { to: 107, dur: .105, vol: .15, type: 'triangle' });
+    noise(4650, { to: 1280, dur: .15, vol: .21, q: 2.7, delay: .014 });
+  },
+  arrowRain: () => {
+    for (let i = 0; i < 7; i++) noise(4700 - 200 * i, { to: 630, dur: .17, vol: .17, q: 3.4, delay: .065 * i });
+  },
   dart: () => noise(2400, { to: 900, dur: 0.12, vol: 0.3, q: 3 }),
   rend: () => { heavySwish(); noise(2300, { to: 320, dur: 0.13, vol: 0.23, q: 1.8 }); },
   execute: () => { heavySwish(); tone(180, { to: 58, dur: 0.26, vol: 0.25, type: 'triangle' }); },

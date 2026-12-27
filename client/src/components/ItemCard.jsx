@@ -1,11 +1,15 @@
-import { ENEMIES, ITEM_TEMPLATES, MAX_ENHANCE, SLOTS, STATS, STAT_IDS, floorOf, itemName, itemStats, modsOfItem, powerFits, powerWords, rarityOf, weaponClass } from '@ascension/shared';
+import { CLASSES, ENEMIES, ITEM_TEMPLATES, MAX_ENHANCE, SLOTS, STATS, STAT_IDS, floorOf, itemProfile, itemName, itemStats, modsOfItem, powerFits, powerWords, rarityOf, weaponClass } from '@ascension/shared';
 import { aClass, cx, listOf, signed, statValue } from '../lib/format.js';
 import { useMe } from '../lib/me.js';
 import { ItemArt } from './ItemArt.jsx';
 
 export const gearKind = (item) => {
-  const job = weaponClass(ITEM_TEMPLATES[item.templateId].weapon);
-  return job ? job.name + ' weapon' : SLOTS[item.slot].name.toLowerCase();
+  const t = ITEM_TEMPLATES[item.templateId];
+  const job = weaponClass(t.weapon);
+  if (job) return job.name + ' weapon';
+  const { affinity } = itemProfile(t, item.rarity);
+  const slot = SLOTS[t.slot].name.toLowerCase();
+  return affinity ? CLASSES[affinity].name + ' ' + slot + ' · Any job' : slot;
 };
 
 export const rarityColor = (rarity) => `var(--color-rarity-${rarity})`;

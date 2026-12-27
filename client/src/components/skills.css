@@ -345,6 +345,10 @@
 
 /* A class to choose, shown by its first skill. The picture runs into the stone: downwards on a phone, else towards the name. */
 .class-card { --cut: 10px; display: flex; flex-direction: column; text-align: center; }
+@media (max-width: 639px) {
+  .class-card { align-items: center; }
+  .class-card > .class-art { max-width: 3.25rem; }
+}
 .class-card > .class-art {
   flex: none;
   width: calc(100% - 2 * var(--line));
@@ -355,7 +359,7 @@
   mask-image: linear-gradient(to bottom, #000 68%, transparent);
 }
 @media (min-width: 1024px) {
-  .class-card { flex-direction: row; align-items: center; height: clamp(4.5rem, 11dvh, 6.5rem); text-align: left; }
+  .class-card { flex-direction: row; align-items: center; height: clamp(3.5rem, calc((100dvh - 9rem) / 7.25), 6.5rem); text-align: left; }
   .class-card > .class-art {
     width: auto;
     height: calc(100% - 2 * var(--line));

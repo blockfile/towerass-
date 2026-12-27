@@ -60,6 +60,10 @@ const SWORD = [['M21.5 2.5L20.5 7 10.5 17 7 13.5 17 3.5z'], ['M21.5 2.5L8.7 15.2
 
 /** One line per path: related colours, neighbours easy to tell apart. A skill that mainly gives one status shares its colour. */
 export const SKILL_COLOR = {
+  quickArrow: '#a1ffdf', twinShot: '#ffe792', broadhead: '#f77758', eagleEye: '#fff395',
+  splitVolley: '#ffd088', longDraw: '#ffe2aa', steadyGrip: '#ffa33f', skyfallVolley: '#ffe9c2',
+  pinningShot: '#90ffe3', thornSnare: '#aff075', woodcraft: '#93dd87', windstep: '#73e9ff',
+  viperShot: '#c4ff57', trailSense: '#6effcc', briarMaze: '#63f68a',
   strike: '#d5d9e6',
   shieldBash: '#9fb4d8', ironResolve: '#7fa9f2', thickSkin: '#a9c3cc', oathguard: '#93a0ff', earthshaker: '#78bfe0', riposte: '#b9c0f0', unbroken: '#5f9bff',
   whirlwind: '#f0cbb0', rend: '#ff5f74', weaponMaster: '#e8b48c', executioner: '#ff7650', battleTrance: '#ffa941', noQuarter: '#f0958a', skysplitter: '#ff9c66',
@@ -79,7 +83,13 @@ export const SKILL_COLOR = {
   parry: '#ffd166', dodge: '#8ff0dc',
 };
 
+const shaft = [['M2 22l2-6 3-1 8-8-2-2 9-3-3 9-2-2-8 8-1 3z'], ['M4 20L21 3l-2 8-2-2-8 8-1 3z','d']];
+const draw = [['M2 4Q21 3 20 22L17 20Q17 7 4 7zM3 4L20 21 19 22 2 5Z'], ...shaft];
+const leaf = [['M3 21C2 7 10 7 21 3 19 17 12 21 6 19L2 23Z'], ['M5 19L19 6 10 18Z','d']];
 const SKILL = {
+  quickArrow: shaft, twinShot: draw, broadhead: shaft, eagleEye: [['M1 12Q12 -2 23 12Q12 26 1 12ZM7 12L12 17 17 12 12 7Z']],
+  splitVolley: draw, longDraw: draw, steadyGrip: draw, skyfallVolley: at(90, shaft),
+  pinningShot: at(90, shaft), thornSnare: leaf, woodcraft: leaf, windstep: at(40, leaf), viperShot: shaft, trailSense: leaf, briarMaze: leaf,
   parry: [...SWORD.map(([d, tone]) => [d, tone, 'matrix(-1 0 0 1 24 0)']), ...SWORD],
   dodge: [['M10.5 2H17v9.5l6 4V20H9.5v-6z'], ['M10.5 2h3v11.5l-4 6.5v-6z', 'l'], ['M9.5 18H23v2H9.5z', 'd'], ['M1 6h7v2H3zM.5 11h7v2h-5zM1.5 16h5.5v2h-4z', 'f']],
   // Warrior: Bulwark, then Warpath
@@ -176,6 +186,8 @@ const CLAW = [['M4 2l5 8 .5 11L6 14z'], ['M10 1.5l5 8.5v12l-3.5-8z'], ['M16 3l4.
 
 /** Job skills carry the emblem of a related skill. The tint distinguishes the new cast on the keys. */
 const emblem = {
+  falconBolt: 'broadhead', horizonShot: 'longDraw', adderNest: 'viperShot', wildHunt: 'skyfallVolley',
+  heartSeeker: 'eagleEye', silentFlight: 'quickArrow', tripWire: 'thornSnare', pathfinder: 'trailSense',
   stormwall: 'aegis', notOneStep: 'unbroken', bedrock: 'ironResolve', standard: 'anthem',
   reap: 'rupture', lastWord: 'executioner', bloodPrice: 'deathmark', stayingAxe: 'skysplitter',
   lampOil: 'cinderfield', commonFever: 'thousandStings', steepedBlades: 'toxicology', jars: 'venomCloud',
@@ -277,6 +289,7 @@ export function ElementIcon({ id, className = 'size-5', title }) {
 }
 
 const ITEM = {
+  bow: draw,
   sword: SKILL.strike,
   daggers: SKILL.twinFangs,
   staff: [['M15 8.5l1.7 1.7L4 23l-1.8-1.7z'], ['M17.5 1.5l5 5-5 5-5-5z'], ['M17.5 1.5v10l-5-5z', 'l'], ['M11 9l5 5-1.2 1.2-5-5z', 'd']],

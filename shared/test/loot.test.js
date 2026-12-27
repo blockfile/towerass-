@@ -66,10 +66,10 @@ test('every boss leaves one relic, on its own floor, with a power somebody can u
   }
 });
 
-test('all 600 floor drops and 100 boss relics are named', () => {
+test('all 650 floor drops and 100 boss relics are named', () => {
   assert.deepEqual(open, []);
-  assert.equal(rows.length, 600);
-  assert.equal(pieces.length, 700);
+  assert.equal(rows.length, 650);
+  assert.equal(pieces.length, 750);
 });
 
 test('each floor gives its own pieces and filters weapons by class', () => {
@@ -143,7 +143,7 @@ test('the best powers in every slot are worth about a tenth', () => {
   }
 });
 
-test('epic and legendary finds bring a power the finder can use, others none, and relics keep their own', () => {
+test('ordinary boots unlock their fixed power at Mythical, and relics keep their own', () => {
   const rng = new G.Rng(3);
   const roll = (templateId, rarity, classId) => G.rollItem(rng, { templateId, rarity, level: 30, classId });
   for (const classId of G.CLASS_IDS) {
@@ -171,7 +171,7 @@ test('the level a find needs rises with it, and wearableLevel is its other side'
 test('weapons roll the same attack stats and powers regardless of who picks them up', () => {
   for (const weapon of G.WEAPON_KINDS) {
     const owner = G.weaponClass(weapon).id;
-    const types = { sword: ['atk'], daggers: ['atk'], staff: ['matk'], mace: ['atk', 'matk'], lute: ['atk', 'matk'] }[weapon];
+    const types = { sword: ['atk'], daggers: ['atk'], staff: ['matk'], mace: ['atk', 'matk'], lute: ['atk', 'matk'], bow: ['atk'] }[weapon];
     for (let seed = 0; seed < 100; seed++) {
       const roll = classId => G.rollItem(new G.Rng(seed), { classId, templateId: 'en.' + weapon, level: 70, rarity: 'legendary' });
       const item = roll(owner);
@@ -186,16 +186,59 @@ test('weapons roll the same attack stats and powers regardless of who picks them
   }
 });
 
-test('shared gear rolls for the finder and all rarities retain their extra stat count', () => {
-  const rng = new G.Rng(840);
-  for (const classId of G.CLASS_IDS) for (const t of Object.values(G.ITEM_TEMPLATES)) {
-    if (t.weapon) continue;
-    const rarity = rng.pick(G.RARITIES);
-    const item = G.rollItem(rng, { classId, templateId: t.id, level: t.floor, rarity: rarity.id });
-    const stats = G.itemStats(item);
-    if (classId === 'mage') assert.equal(stats.atk, undefined, item.templateId);
-    if (classId === 'warrior' || classId === 'assassin') assert.equal(stats.matk, undefined, item.templateId);
-    assert.equal(item.subs.length, rarity.subs, item.templateId);
-    assert.equal(Object.keys(stats).length, Object.keys(item.stats).length + rarity.subs);
+test('every template has a fixed recipe across drops and unlocks extra traits in order', () => {
+  for (const t of Object.values(G.ITEM_TEMPLATES)) {
+    let unlocked = [];
+    for (const rarity of G.RARITIES) {
+      const spec = { templateId: t.id, level: t.floor, rarity: rarity.id };
+      const item = G.rollItem(new G.Rng(85), { ...spec, classId: 'mage' });
+      assert.deepEqual(G.rollItem(new G.Rng(840), { ...spec, classId: 'assassin' }), item, t.id);
+      assert.equal(item.subs.length, rarity.subs, t.id);
+      assert.equal(Object.keys(G.itemStats(item)).length, Object.keys(item.stats).length + rarity.subs, t.id);
+      const order = item.subs.map(s => s.stat);
+      assert.deepEqual(order.slice(0, unlocked.length), unlocked, t.id);
+      unlocked = order;
+      const { affinity } = G.itemProfile(t, rarity.id);
+      if (['warrior', 'archer', 'assassin'].includes(affinity)) assert.equal(G.itemStats(item).matk, undefined, t.id);
+      if (affinity === 'mage') {
+        for (const key of ['crit', 'critDmg', 'atk']) assert.equal(G.itemStats(item)[key], undefined, t.id);
+      }
+      if (t.slot === 'ring' && !t.boss && !t.bound) assert.ok(item.power && affinity, t.id);
+    }
   }
+});
+
+test('ring signatures apply in combat, stack with DEX and respect the gear cap', () => {
+  const ring = templateId => G.makeItem({ templateId, rarity: 'legendary', level: 70 });
+  const assassin = ring('en2.ring');
+  const mage = ring('fo2.ring');
+  assert.ok(assassin.stats.crit && G.modsOfItem(assassin).critDmg);
+  assert.ok(mage.stats.matk && G.modsOfItem(mage).cooldown);
+  const stats = items => G.heroStats({ classId: 'mage', level: 70, items });
+  assert.ok(stats([mage]).cooldown > 0.05);
+  const skill = { cd: 10 };
+  const timed = { ...stats([mage]), attrs: { dex: 20 } };
+  assert.ok(Math.abs(G.cooldownSeconds(skill, timed) - 9.8 * (1 - timed.cooldown)) < 1e-6);
+  assert.equal(stats(Array(8).fill(mage)).cooldown, .2);
+  const focus = stats([ring('f20.ring')]);
+  assert.equal(focus.castSpeed, .06);
+  assert.ok(G.totalCastReduction({ ...focus, attrs: { dex: 20 } }) > .06);
+});
+
+test('every ordinary ring has a distinct build and each class has choices', () => {
+  const builds = new Set();
+  const jobs = new Set();
+  const rings = Object.values(G.ITEM_TEMPLATES).filter(t => t.slot === 'ring' && !t.boss);
+  for (const t of rings) {
+    const { affinity, weights, subs, power } = G.itemProfile(t, 'legendary');
+    jobs.add(affinity);
+    const recipe = JSON.stringify([weights, subs, power]);
+    assert.ok(!builds.has(recipe), t.id);
+    builds.add(recipe);
+    assert.ok(G.POWERS[power], t.id);
+    const fits = G.powerFits(G.modsOfItem(G.makeItem({ templateId: t.id, rarity: 'common', level: 1 })));
+    assert.ok(!fits || fits.includes(affinity), t.id);
+  }
+  assert.equal(builds.size, 50);
+  assert.deepEqual(jobs, new Set(G.CLASS_IDS));
 });

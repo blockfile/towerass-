@@ -39,6 +39,7 @@ function surroundings(renderer) {
 /** The colour of every path's ground: near and in the corners. A basic attack has the colour of its class. */
 const GROUND = {
   warrior: ['#59628c', '#17112e'], bulwark: ['#33589c', '#150d30'], warpath: ['#94303a', '#230a28'],
+  archer: ['#197763', '#071a2c'], marksman: ['#995124', '#21132f'], trapper: ['#197555', '#08162f'],
   assassin: ['#4c5a78', '#14102a'], venom: ['#4d7d22', '#10142a'], shadow: ['#4f3290', '#130a26'],
   mage: ['#6440b8', '#170c30'], ruin: ['#a23a20', '#240a2c'], rime: ['#1c6a98', '#100e30'],
   cleric: ['#94794e', '#1f112e'], mercy: ['#1c7458', '#120f2c'], dawn: ['#b07a20', '#280f30'],

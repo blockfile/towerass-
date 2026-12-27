@@ -66,8 +66,8 @@ export const PATH_STATS = {
   hymns: ['int', 'dex'],
 };
 /** Each class's basic attack uses one stat. */
-export const BASIC_STATS = { warrior: ['str'], assassin: ['str'], mage: ['int'], cleric: ['int'], bard: ['int'] };
-const FIRST_BONUS = { warrior: ['str', 'agi', 'str', 'dex'], assassin: ['agi', 'dex', 'luk'], mage: ['int', 'dex', 'int', 'agi'], cleric: ['int', 'str', 'int', 'dex'], bard: ['dex', 'int', 'luk', 'agi'] };
+export const BASIC_STATS = { warrior: ['str'], assassin: ['str'], mage: ['int'], cleric: ['int'], bard: ['int'], archer: ['dex'] };
+const FIRST_BONUS = { warrior: ['str', 'agi', 'str', 'dex'], assassin: ['agi', 'dex', 'luk'], mage: ['int', 'dex', 'int', 'agi'], cleric: ['int', 'str', 'int', 'dex'], bard: ['dex', 'int', 'luk', 'agi'], archer: ['dex', 'agi', 'dex', 'luk'] };
 /** One point free with every third job level, beyond price and limit. */
 export function jobBonus(classId, jobLevel, job) {
   const out = Object.fromEntries(ATTRS.map((k) => [k, 0]));

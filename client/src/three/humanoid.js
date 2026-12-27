@@ -1,5 +1,5 @@
 /**
- * Jointed humanoid used by the five heroes, the Hollow sentry, the Gatekeeper and the Antler Priest.
+ * Jointed humanoid used by the heroes, the Hollow sentry, the Gatekeeper and the Antler Priest.
  * Faces +Z; the character's right hand is on -X. Limbs hang along -Y, so a negative X rotation swings them forward.
  */
 import * as THREE from 'three';
@@ -10,13 +10,14 @@ import { brim, halfCape, plume } from './finery.js';
 import { player } from './lute.js';
 import { dress, lamp, lights, lookFrom, shade, tones } from './monsters/common.js';
 
-const SKIN = { warrior: '#d99c78', assassin: '#c98d6b', mage: '#e0b494', cleric: '#a8704f', bard: '#d39a72' };
+const SKIN = { warrior: '#d99c78', assassin: '#c98d6b', mage: '#e0b494', cleric: '#a8704f', bard: '#d39a72', archer: '#c18555' };
 
 const PALETTE = {
   warrior: { cloth: '#8d3a44', cloth2: '#5f2a38', leather: '#5a4034', plate: { entrance: '#8d97a9', forest: '#7e9880' } },
   assassin: { cloth: '#31556a', cloth2: '#213a4d', leather: '#4a3a40', plate: { entrance: '#5d6377', forest: '#5a7360' } },
   mage: { cloth: '#5a45a8', cloth2: '#3c2e7c', leather: '#584058', plate: { entrance: '#7a6fb8', forest: '#4f8f86' } },
   cleric: { cloth: '#e9dfc8', cloth2: '#4c9c8e', leather: '#8a6646', plate: { entrance: '#cbb98f', forest: '#a9c09a' } },
+  archer: { cloth: '#259478', cloth2: '#11494c', leather: '#693a26', plate: { entrance: '#c79347', forest: '#87a964' } },
   bard: { cloth: '#e8992c', cloth2: '#26694a', leather: '#5b3a2c', plate: { entrance: '#a8794f', forest: '#8d9a5c' } },
 };
 
@@ -80,7 +81,7 @@ const mounts = (j, { r = 0.19, top = 0.36, wide = 0.33, tall = 0.56, girth = 0.2
   waist: { j: j.hips, p: [0, 0.03, 0], r: [girth, girth * 0.85], hang: 0.5 },
 });
 
-/** One of the five heroes. Bosses that wear a hero's shape pass a palette and adornments. */
+/** One of the heroes. Bosses that wear a hero's shape pass a palette and adornments. */
 const REGALIA = {
   holdfast: ['#295372', '#152b48', '#badeff', 'tower'],
   reaver: ['#af3132', '#451525', '#ff9a52', 'horns'],
@@ -140,7 +141,7 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
   const helmet = look.helmet ?? bare;
   const gloves = look.gloves ?? bare;
   const boots = look.boots ?? bare;
-  const weapon = look.weapon ?? bare;
+  const weapon = classId === 'archer' && !look.weapon?.id ? { ...bare, ...look.weapon, id: 'en.bow' } : look.weapon ?? bare;
   const plateColor = palette ? shade(palette.accent, 0.62) : plateOf(classId, armor.region);
   const trim = palette ? palette.accent : TRIM[armor.rarity];
   const solid = solidMaterial();
@@ -209,6 +210,19 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
       part(taper(0.4, 0.2, 0.26, 0.06, 0.04), plateColor, { p: [0, 0.33, 0.15] }),
       part(plate([[-0.05, 0.2], [0.05, 0.2], [0.03, -0.18], [-0.03, -0.18]], 0.03), trim, { p: [0, 0.3, 0.185] }),
       part(cyl(0.13, 0.17, 0.1, 6), trim, { p: [0, 0.5, 0] }),
+    ],
+    archer: () => [
+      part(taper(.43, .29, .43, .25, .22), c.cloth2, { p: [0, .26, 0] }),
+      part(taper(.48, .35, .23, .29, .28), c.cloth, { p: [0, .37, 0] }),
+      part(box(.086, .54, .031), c.leather, { p: [0, .26, .146], r: [0, 0, -.73] }),
+      part(octa(.069), plateColor, { p: [.064, .34, .17], s: [1, 1.3, .42] }),
+      part(cyl(.16, .22, .12, 8), c.cloth, { p: [0, .49, .015] }),
+      part(cyl(.105, .08, .61, 8), c.leather, { p: [.13, .34, -.21], r: [0, 0, -.53] }),
+      part(cyl(.113, .113, .06, 8), plateColor, { p: [.27, .58, -.21], r: [0, 0, -.53] }),
+      ...[-1, 0, 1].flatMap(i => [
+        part(cyl(.014, .014, .32, 5), '#dfb072', { p: [.34 + i * .054, .7, -.21], r: [0, 0, -.53 - i * .12] }),
+        part(octa(.045), i ? '#ffd46a' : '#fcf6d6', { p: [.413 + i * .076, .82, -.21], s: [1, 2.25, .6], r: [0, 0, -.53 - i * .12] }),
+      ]),
     ],
     assassin: () => [
       part(taper(0.42, 0.29, 0.42, 0.23, 0.2), c.cloth2, { p: [0, 0.27, 0] }),
@@ -297,6 +311,16 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
       part(box(0.035, 0.16, 0.03), helm, { p: [0, 0.2, 0.175] }),
       ...Array.from({ length: 4 + crest }, (_, i) => part(taper(0.045, 0.06, 0.2 + crest * 0.02, 0.09, 0.11), i % 2 ? '#c94f3f' : '#a83c3a', { p: [0, 0.45 + Math.sin((i / (3 + crest)) * Math.PI) * 0.06, 0.13 - i * 0.085], r: [-0.25 - i * 0.12, 0, 0] })),
     );
+  } else if (classId === 'archer') {
+    headParts.push(
+      part(taper(.23, .41, .21, .25, .42), c.cloth, { p: [0, .357, -.018], r: [-.17, 0, 0] }),
+      part(taper(.36, .38, .28, .26, .22), c.cloth2, { p: [0, .16, -.09] }),
+      ...[-1, 1].map(s => part(taper(.067, .085, .26, .2, .15), c.cloth, { p: [s * .16, .16, .04], r: [0, 0, s * .075] })),
+      part(plate([[-.2, .02], [0, -.042], [.2, .02], [0, .08]], .04), c.cloth, { p: [0, .28, .17] }),
+      part(taper(.38, .4, .032, .4, .42), helmet.missing ? c.leather : helmPlate, { p: [0, .29, -.02] }),
+      part(octa(.055), '#ffcb63', { p: [-.184, .29, .11] }),
+      part(octa(.07), '#ffb439', { p: [-.224, .41, .05], s: [.65, 2.38, .45], r: [-.56, 0, .34] }),
+    );
   } else if (classId === 'assassin') {
     headParts.push(part(taper(0.29, 0.26, 0.12, 0.29, 0.27), c.cloth, { p: [0, 0.085, 0.01] }));
     if (helmet.missing) headParts.push(part(taper(0.25, 0.3, 0.14, 0.24, 0.3), '#2a2330', { p: [0, 0.32, -0.01] }), part(taper(0.3, 0.24, 0.2, 0.09, 0.07), '#2a2330', { p: [0, 0.2, -0.13] }), part(cone(0.05, 0.22, 4), '#2a2330', { p: [0, 0.3, -0.24], r: [-1.9, 0, 0] }));
@@ -369,7 +393,7 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
   if (classId === 'mage' || classId === 'cleric') capeSegs = cape(j.chest, classId === 'mage' ? c.cloth2 : c.cloth2, c.cloth, solid, { width: 0.38, length: 1.02 });
 
   // --- weapons
-  const type = { warrior: 'sword', assassin: 'dagger', mage: 'staff', cleric: 'mace', bard: 'lute' }[classId];
+  const type = { warrior: 'sword', assassin: 'dagger', mage: 'staff', cleric: 'mace', bard: 'lute', archer: 'bow' }[classId];
   // The lute hangs on its strap; the hands come to it.
   if (bard) j.lute = joint(j.chest, -0.1, 0.07, 0.28);
   const main = buildWeapon(bard ? j.lute : j.handR, type, weapon, bard ? solid : metal);
@@ -381,6 +405,7 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
     main.rotation.x = 0.15;
     main.position.y = 0.12;
   }
+  if (classId === 'archer') main.rotation.set(0, -1.42, 0);
   const weapons = [main];
   if (classId === 'assassin') {
     const off = buildWeapon(j.handL, type, { ...weapon, side: 'L' }, metal);
@@ -577,6 +602,7 @@ export function buildPriest({ palette, adorn } = {}) {
 // Rotations [x, y, z] per joint. `body` in clips is a position offset instead.
 
 const STANCES = {
+  archer: { chest: [0, .26, 0], head: [0, -.23, 0], armR: [-.45, 0, -.38], foreR: [-.82, 0, 0], handR: [1.25, .55, .25], armL: [-.28, 0, .24], foreL: [-1, 0, -.35], legL: [-.11, .28, .08], legR: [.08, -.14, -.14] },
   warrior: { chest: [0.06, -0.28, 0], head: [0, 0.24, 0], armR: [-0.55, 0, -0.2], foreR: [-0.75, 0, 0], armL: [-0.6, 0.15, 0.2], foreL: [-1.05, 0, 0], legR: [0.24, 0, -0.08], shinR: [0.2, 0, 0], legL: [-0.32, 0, 0.08], shinL: [0.3, 0, 0], handR: [-0.45, 0, 0] },
   assassin: { hips: [0.1, 0, 0], chest: [0.26, 0.2, 0], head: [-0.24, -0.16, 0], armR: [-0.35, 0, -0.42], foreR: [-1.25, 0, 0], armL: [-0.75, 0, 0.35], foreL: [-1.1, 0, 0], legR: [0.38, 0, -0.12], shinR: [0.5, 0, 0], legL: [-0.62, 0, 0.1], shinL: [0.62, 0, 0], handR: [0.2, 0, 0.3], handL: [0.1, 0, -0.3] },
   mage: { chest: [0.02, 0.18, 0], head: [0, -0.12, 0], armR: [-0.55, 0, -0.32], foreR: [-0.75, 0, 0], armL: [-0.45, 0, 0.3], foreL: [-1.15, 0, 0], handR: [1.15, 0, 0.25], legR: [0.1, 0, 0], legL: [-0.12, 0, 0], shinL: [0.1, 0, 0] },
@@ -756,6 +782,17 @@ const rally = { ...shout, keys: { ...shout.keys,
   handR: [[0.18, -0.2, 0, 0], [0.34, 1.5, 0, 0], [0.68, 1.45, 0, 0]],
 } };
 const CLIPS = {
+  archer: {
+    draw: { dur: .46, at: .18, keys: {
+      chest: [[.13, 0, .83, 0], [.24, 0, .91, 0], [.35, 0, .58, 0]],
+      head: [[.14, .04, -.77, 0], [.28, .02, -.81, 0]],
+      armR: [[.13, -1.6, 0, -.64], [.25, -1.56, 0, -.68], [.35, -1.18, 0, -.54]],
+      foreR: [[.15, -.08, 0, 0], [.25, -.08, 0, 0]],
+      handR: [[.13, 1.63, 0, .04], [.26, 1.67, 0, .13]],
+      armL: [[.08, -1.1, 0, .24], [.18, -.71, 0, 1.01], [.25, -.36, 0, 1.32]],
+      foreL: [[.08, -.75, 0, -.9], [.18, -1.8, 0, -1.66], [.25, -1.9, 0, -1.63]],
+    } },
+  },
   warrior: { shout: rally },
   mage: { potion: { ...BASE_CLIPS.potion } },
   cleric: { shout: rally },
