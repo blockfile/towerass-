@@ -12,7 +12,7 @@ import { useTitle } from '../lib/hooks.js';
 import { setMe, useMe } from '../lib/me.js';
 import { net } from '../net/socket.js';
 import HeroView from '../three/HeroView.jsx';
-import { Field } from './Enter.jsx';
+import { Field } from '../components/Field.jsx';
 
 const plain = { rarity: 'common', region: 'entrance', enhance: 0 };
 const STARTER = { weapon: plain, armor: plain };
