@@ -15,6 +15,13 @@ test('skill previews and final ranks resolve all placeholders for every job', ()
   }
 });
 
+test('Mend shows its short ranked cooldown with DEX and equipment applied', () => {
+  const card = (level, stats) => Object.fromEntries(skillInfo('mend', level, stats).facts);
+  assert.deepEqual(card(1), { Mana: 22, Cooldown: '0.5s' });
+  assert.equal(card(10).Cooldown, '0.41s');
+  assert.equal(card(10, { attrs: { dex: 100 }, cooldown: .2 }).Cooldown, '0.3s');
+});
+
 test('skill cards reflect INT, DEX, cast time, channel duration and free casts', () => {
   const stats = { speed: 100, attrs: { dex: 50, int: 64 } };
   const fire = skillInfo('fireball', 1, stats);
