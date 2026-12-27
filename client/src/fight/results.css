@@ -1,0 +1,241 @@
+/* The route choices stay outside the scrollable sections, even for a full party. */
+.fight-over.report {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: clamp(.75rem, 2.8dvh, 2.5rem) clamp(.75rem, 3vw, 3.5rem);
+  background: radial-gradient(ellipse at 50% 45%, #0b112257 15%, #070e20dc 85%);
+  touch-action: pan-y;
+  user-select: text;
+  -webkit-user-select: text;
+  font-variant-numeric: tabular-nums;
+}
+.report-layout {
+  --space: clamp(.75rem, 2.1dvh, 1.45rem);
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 84rem);
+  max-height: 100%;
+  min-height: 0;
+  background: radial-gradient(ellipse at 15% 0, #24324cdb, transparent 56%), #0b1323f5;
+  border: 1px solid #987e51;
+  box-shadow: inset 0 0 0 4px #0b1423, inset 0 0 0 5px #91754c55, 0 18px 70px #010511a3;
+  border-radius: 12px;
+  padding: var(--space);
+  gap: var(--space);
+}
+.report-layout:has(.is-pair) { max-width: 61rem; }
+.report-title, .report-footer { flex: none; }
+.report-title {
+  display: flex;
+  align-items: center;
+  padding: 0 .9rem;
+  gap: clamp(1rem, 2vw, 2rem);
+  text-shadow: 0 2px 12px #020612;
+}
+.report-title img {
+  width: clamp(6.5rem, 15dvh, 11rem);
+  height: clamp(4rem, 11dvh, 8rem);
+  object-fit: contain;
+  filter: drop-shadow(0 1px 16px #fbb45735);
+}
+.report-location, .report-rank span {
+  text-transform: uppercase;
+  font-size: .86rem;
+  letter-spacing: .12em;
+  font-weight: 700;
+  color: #efc98a;
+}
+.report-location span { margin-inline: .35em; }
+.report-title h1 { font: 700 clamp(2.5rem, 6.8dvh, 4.8rem)/1.04 var(--font-display); }
+.report-title p:last-child { margin-top: .2rem; color: var(--color-bone-dim); }
+.report-title p.report-first { color: var(--color-gold); }
+.report-rank { display: flex; align-items: center; gap: 1.1rem; margin-left: auto; }
+.report-rank strong {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.85em;
+  height: 1.85em;
+  font: 700 clamp(2.75rem, 6.5dvh, 4.5rem)/1 var(--font-display);
+  background: radial-gradient(closest-side, #fbb4571c, transparent);
+  filter: drop-shadow(0 0 16px #fab85336);
+  padding-bottom: .1em;
+}
+.report-rank svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.report-modes { display: none; }
+.report-body {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr .95fr;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  gap: clamp(.6rem, 1.1vw, 1.1rem);
+}
+.report-body.is-pair { grid-template-columns: repeat(2, 1fr); }
+.report-card {
+  --accent: #a0bff2;
+  --gap: clamp(.6rem, 1.5dvh, 1rem);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--gap);
+  padding: clamp(.85rem, 1.35vw, 1.55rem);
+  border: 1px solid #3c516a;
+  border-radius: 6px;
+  background: linear-gradient(150deg, #1c2d46 0%, #141f32 40%, #101929);
+  box-shadow: inset 0 1px #ffffff0a;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #657a99 transparent;
+}
+.report-card > * { flex: none; }
+.report-card h2 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font: 700 clamp(1.6rem, 3.4dvh, 2rem)/1 var(--font-display);
+}
+.report-card h2 span { font: 700 .94rem/1 var(--font-body); color: var(--accent); }
+.report-card h2::before {
+  content: '';
+  width: .43rem;
+  height: .43rem;
+  background: var(--accent);
+  transform: rotate(45deg);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--accent) 50%, transparent);
+  margin: 0 .25rem 0 .12rem;
+}
+.report-card h2::after { content: ''; height: 1px; flex: 1; background: linear-gradient(90deg, #58708c99, #5974931c); }
+.report-card > dl > div { padding-block: clamp(.22rem, .6dvh, .45rem); }
+.report-card > dl dd { font-size: 1.06rem; line-height: 1.3; text-align: right; }
+.report-card > p { font-size: .95rem; line-height: 1.4; margin-top: 0; }
+.report-drops { display: flex; gap: .65rem; flex-wrap: wrap; }
+.report-drops .item-tile { width: clamp(3.5rem, 8.8dvh, 6rem); height: auto; aspect-ratio: 1; }
+.report-comparison h3 { font-size: 1.65rem; line-height: 1.08; }
+.report-comparison dl, .report-power { margin-top: .6rem; }
+.report-power { font-size: .94rem; line-height: 1.35; }
+.report-comparison .item-tile { flex: none; width: 2.4rem; height: 2.4rem; }
+.report-offer, .report-training { display: flex; align-items: center; gap: .5rem; margin-top: auto; }
+.report-offer > *, .report-training > * { flex: 1 1 auto; }
+.report-offer > div:empty { display: none; }
+.report-offer .slab-action, .report-training .slab-action { padding-inline: .45rem; }
+.report-offer > div > button { width: 100%; }
+.report-rewards { --accent: var(--color-gold); }
+.report-things { display: flex; flex-wrap: wrap; gap: .6rem 1.1rem; }
+.report-things li {
+  grid-template-columns: auto 1fr;
+  justify-items: start;
+  align-items: center;
+  column-gap: .55rem;
+}
+.report-things li > :first-child { grid-row: span 2; width: 3.25rem; height: 3.25rem; }
+.report-things li > :nth-child(2) { margin-top: 0; font-size: 1.38rem; color: var(--color-gold); }
+.report-rewards .experience { max-width: none; height: auto; min-height: 3.15rem; }
+.report-rewards .exp-pair { gap: .55rem; }
+.report-rewards .exp-line { height: 7px; }
+.report-rewards .exp-caption { font-size: .88rem; }
+.report-combat { --accent: var(--color-verdigris); }
+.report-speed { display: flex; gap: 1rem; align-items: center; }
+.report-speed strong { color: var(--color-verdigris); font: 700 clamp(2.8rem, 6.75dvh, 4rem)/1 var(--font-display); }
+.report-speed small { font: 700 1rem/1 var(--font-body); }
+.report-speed span { padding-left: .85rem; border-left: 1px solid #3c516a; line-height: 1.35; }
+.report-combat > p { color: var(--color-bone-dim); }
+.report-team { margin-top: auto; }
+.report-footer { display: grid; gap: .6rem; }
+.report-footer p { color: var(--color-bone-dim); text-align: center; line-height: 1.25; }
+.report-footer strong { color: var(--color-bone); }
+.report-bag { justify-content: center; }
+.report-bag p { color: var(--color-gold); }
+.report-actions { display: flex; gap: .7rem; }
+.report-actions .slab-action { flex: 1 1 0; padding-inline: .7rem; min-width: 0; min-height: clamp(2.8rem, 6.1dvh, 3.8rem); }
+.report-actions .btn-primary { flex-grow: 1.3; }
+
+@media (max-height: 760px), (max-width: 1100px) {
+  .fight-over.report { padding: .75rem; }
+  .report-layout { --space: .85rem; }
+  .report-card { --gap: .65rem; padding: .9rem; }
+  .report-card > dl > div { padding-block: .22rem; }
+  .report-footer, .report-actions { gap: .45rem; }
+  .report-actions .slab-action { font-size: 1.02rem; }
+  .report-card > dl { font-size: .95rem; }
+  .report-comparison h3 { font-size: 1.45rem; }
+  .report-things li > :first-child { width: 2.75rem; height: 2.75rem; }
+}
+@media (max-width: 960px) {
+  .report-title img, .report-rank span { display: none; }
+  .report-layout { width: min(100%, 43rem); height: min(100%, 46rem); }
+  .report-modes {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    background: #0b12218f;
+    border-block: 1px solid #3c516a;
+  }
+  .report-modes button { flex: 1; min-height: 2.7rem; color: var(--color-bone-dim); font-weight: 700; cursor: pointer; }
+  .report-modes button[aria-pressed=true] { color: var(--color-gold); background: #f8bf5712; box-shadow: inset 0 -2px var(--color-gold); }
+  .report-body, .report-body.is-pair { flex: 1; grid-template-columns: minmax(0, 1fr); }
+  .report-body:not([data-page="Loot"]) .report-loot,
+  .report-body:not([data-page="Rewards"]) .report-rewards,
+  .report-body:not([data-page="Combat"]) .report-combat { display: none; }
+}
+@media (max-width: 599px), (max-width: 640px) and (min-height: 521px) {
+  .fight-over.report { padding: .45rem; }
+  .report-layout { --space: .7rem; }
+  .report-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-actions .slab-action:where(:first-child:nth-last-child(odd)) { grid-column: 1 / -1; }
+  .report-title { padding: .2rem .25rem; gap: .35rem; }
+  .report-title h1 { font-size: clamp(1.95rem, 9vw, 2.65rem); }
+  .report-location { font-size: .74rem; letter-spacing: .045em; }
+  .report-rank strong { font-size: 2.1rem; }
+  .report-title p:last-child, .report-footer p { font-size: .91rem; }
+  .report-things { column-gap: .6rem; }
+}
+@media (max-height: 680px) {
+  .fight-over.report { padding: .35rem; }
+  .report-layout { --space: .6rem; }
+  .report-title img { display: none; }
+  .report-title h1 { font-size: 1.9rem; }
+  .report-title > div:first-of-type { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .9rem; }
+  .report-location { width: 100%; font-size: .73rem; }
+  .report-rank strong { font-size: 1.8rem; }
+  .report-footer p, .report-title p:last-child { margin-top: 0; font-size: .85rem; }
+  .report-card { --gap: .55rem; padding: .75rem; }
+  .report-modes button, .report-actions .slab-action { min-height: 2.35rem; }
+  .report-comparison .item-tile { width: 2rem; height: 2rem; }
+}
+
+@media (max-width: 599px) and (max-height: 680px) {
+  .report-card { --gap: .4rem; }
+  .report-card > h2 { display: none; }
+  .report-drops .item-tile { width: 3rem; }
+  .report-comparison dl, .report-power { margin-top: .3rem; }
+  .report-comparison dl { row-gap: 0; }
+  .report-comparison dl + div { margin-top: .25rem; }
+  .report-card > dl > div { padding-block: .12rem; }
+}
+@media (min-width: 600px) and (max-width: 960px) and (max-height: 520px) {
+  .report-layout { width: 100%; --space: .45rem; }
+  .report-title { padding-inline: .35rem; }
+  .report-actions .slab-action { font-size: .92rem; padding-inline: .25rem; }
+  .report-card {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    grid-auto-rows: max-content;
+    gap: .35rem 1.25rem;
+    padding: .55rem .9rem;
+  }
+  .report-card > h2 { display: none; }
+  .report-card > * { grid-column: 1; }
+  .report-comparison, .report-card > dl { grid-column: 2; grid-row: 1 / span 4; }
+  .report-comparison dl { margin-top: .3rem; row-gap: 0; }
+  .report-comparison dl + div { margin-top: .25rem; }
+  .report-card > dl > div { padding-block: .2rem; }
+  .report-drops { align-items: center; }
+  .report-drops .item-tile { width: 3.9rem; }
+  .report-rewards .experience { min-height: 2.7rem; }
+  .report-rewards .exp-pair { gap: .25rem; }
+  .report-things li > :first-child { width: 2.3rem; height: 2.3rem; }
+}

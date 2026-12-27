@@ -46,7 +46,7 @@ function Brief({ id }) {
 }
 
 /** Both paths of a class with their skills in the order they open. Choosing one plays it and shows it large, with its text. */
-export default function SkillList({ classId, active, onTry, className = 'grid gap-6' }) {
+export default function SkillList({ classId, active, onTry, className = 'grid gap-6', inlinePreview = true }) {
   return (
     <div className={className}>
       {CLASSES[classId].paths.map((p) => (
@@ -61,7 +61,7 @@ export default function SkillList({ classId, active, onTry, className = 'grid ga
               </li>
             ))}
           </ul>
-          {p.skills.includes(active) && <Brief id={active} />}
+          {inlinePreview && p.skills.includes(active) && <Brief id={active} />}
         </section>
       ))}
     </div>

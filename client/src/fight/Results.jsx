@@ -1,7 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { CLASSES, FINE_FLOOR, SKILLS, TOP_FLOOR, canEquip, canTrade, difficultyOf, entryBlock, expToNext, floorOf, levelFor, rarityOf, sellBlock, skillWords } from '@ascension/shared';
+import { CLASSES, FINE_FLOOR, SKILLS, TOP_FLOOR, canEquip, canTrade, difficultyOf, entryBlock, expToNext, floorOf, levelFor, rarityOf, rarityRank, sellBlock, skillWords } from '@ascension/shared';
+import crest from '../art/gate-crest.svg';
+import './results.css';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemPower, ItemStats, ItemTile, fullName, gearKind, rarityColor } from '../components/ItemCard.jsx';
 import Experience from '../components/Experience.jsx';
@@ -91,44 +93,54 @@ function Offer({ now, onSell, className }) {
   );
 }
 
-/**
- * One or two drops are shown in full. Of more, the pictures: choosing one opens it. `worn` finds what the hero wears in a
- * slot, and `offer` gives the way to the market.
- */
-function Loot({ items, worn, offer, onPick }) {
-  const few = items.length < 3;
+/** Use the most valuable wearable drop as the starting comparison. All drops stay selectable. */
+function Loot({ items, selected, onSelect, worn, offer, onPick }) {
   return (
-    <Slab className="p-5">
-      <h2 className="text-2xl">Loot</h2>
-      {few ? (
-        <ul className={cx('mt-4 grid gap-x-10 gap-y-7', items.length > 1 && 'md:grid-cols-2')}>
-          {items.map((i) => (
-            <li key={i.id} className={cx('flex flex-wrap items-center gap-5', items.length === 1 && 'sm:flex-nowrap sm:gap-7')}>
-              <ItemTile item={i} eager className={items.length === 1 ? 'size-44' : 'size-36'} label="" />
-              <div className="min-w-40 flex-1"><Called item={i} /><ItemPower item={i} className="mt-2 leading-snug" /></div>
-              <div className={cx('w-full', items.length === 1 && 'sm:w-80')}><ItemStats item={i} against={worn(i)} />{offer(i, 'mt-4')}</div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <ul className="mt-4 grid gap-5 sm:grid-cols-2 md:grid-cols-3">
-          {items.map((i) => (
-            <li key={i.id} className="flex items-center gap-4">
-              <ItemTile item={i} eager className="size-28" onClick={() => onPick(i)} />
-              <div className="min-w-0"><Called item={i} /></div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Slab>
+    <section className="report-card report-loot" aria-label="Loot">
+      <h2>Loot <span>{items.length}</span></h2>
+      <div className="report-drops" role="group" aria-label="Compare drops">
+        {items.map(i => (
+          <ItemTile key={i.id} item={i} eager selected={i.id === selected.id} onClick={() => onSelect(i.id)} />
+        ))}
+      </div>
+      <div className="report-comparison" key={selected.id}>
+        <div aria-live="polite"><Called item={selected} /></div>
+        <ItemPower item={selected} className="report-power" />
+        <ItemStats item={selected} against={worn(selected)} />
+      </div>
+      <div className="report-offer">
+        <Button size="sm" onClick={() => onPick(selected)} aria-haspopup="dialog">Details</Button>
+        {offer(selected)}
+      </div>
+    </section>
   );
 }
+
+function Grade({ grade }) {
+  return (
+    <div className="report-rank">
+      <span>Performance</span>
+      <strong className={GRADE[grade]}>
+        <svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor">
+          <path d="M50 2 91 21 87 68 50 97 13 68 9 21Z" fill="currentColor" fillOpacity=".07" strokeWidth="1.8" />
+          <path d="M50 8 85 24 81 65 50 90 19 65 15 24Z" opacity=".55"/>
+          <path d="M9 29 1 24 6 51 15 58ZM91 29 99 24 94 51 85 58ZM50 1 54 8 50 16 46 8Z" fill="currentColor"/>
+        </svg>
+        {grade}
+      </strong>
+    </div>
+  );
+}
+
 
 export default function Results({ fightId, result: r, allies }) {
   const navigate = useNavigate();
   const { data: me } = useMe();
   const { party } = useParty();
   const [item, setItem] = useState(null);
+  const [tab, setTab] = useState(null);
+  const [more, setMore] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
   const [selling, setSelling] = useState(null);
   const start = useMutation({
     mutationFn: (choice) => api.post('/fights', choice),
@@ -148,7 +160,6 @@ export default function Results({ fightId, result: r, allies }) {
     );
   }
   const floor = floorOf(r.floorId);
-  const where = `${floor.name}, floor ${floor.id}${r.difficultyId === 'normal' ? '' : ` on ${difficultyOf(r.difficultyId).name}`}`;
   const k = r.skill;
   const above = r.floorId + 1;
   const block = r.won && r.floorId < TOP_FLOOR && me?.character ? entryBlock(me.character, above, 'normal') : 'floor';
@@ -169,38 +180,66 @@ export default function Results({ fightId, result: r, allies }) {
     return c.items.find(i => i.equipped && i.slot === drop.slot && i.id !== drop.id);
   };
   const offer = (drop, className) => me?.character && canTrade(me.character) && <Offer now={me.character.items.find((i) => i.id === drop.id)} onSell={setSelling} className={className} />;
+  const wearable = me?.character ? r.items.filter(i => canEquip(CLASSES[me.character.classId].weapon, i)) : [];
+  const selected = r.items.find(i => i.id === selectedId) ?? (wearable.length ? wearable : r.items)
+    .reduce((best, i) => !best || rarityRank(i.rarity) > rarityRank(best.rarity) ? i : best, null);
+  const pages = selected ? ['Loot', 'Rewards', 'Combat'] : ['Rewards', 'Combat'];
+  const page = pages.includes(tab) ? tab : pages[0];
   return (
-    <div className="fight-over absolute inset-0 overflow-y-auto overscroll-contain px-4 py-8 select-text [touch-action:pan-y] sm:py-12">
-      <div className="mx-auto grid max-w-4xl gap-6">
-        <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+    <div className="fight-over report">
+      <div className="report-layout">
+        <header className="report-title">
+          <img src={crest} alt="" />
           <div>
-            <h1 className="text-5xl sm:text-7xl">{r.won ? 'Floor cleared' : 'You have fallen'}</h1>
-            <p className="mt-3 text-lg text-bone-dim">
-              {r.won ? `${where}.` : `${where}. You got ${Math.round(r.progress * 100)}% of the way.`}
-              {r.firstClear && <strong className="text-gold"> First clear: {r.part < 1 ? 'more' : 'double'} EXP and Gold.</strong>}
-            </p>
-            {r.firstClear && next === FINE_FLOOR && r.difficultyId === 'normal' && <p className="mt-1 text-lg font-bold text-rarity-legendary">Floor {FINE_FLOOR} is open. Mythical and Legendary pieces begin there.</p>}
+            <p className="report-location">Floor {floor.id} <span>·</span> {floor.name} <span>·</span> {difficultyOf(r.difficultyId).name}</p>
+            <h1>{r.won ? 'Floor cleared' : 'You have fallen'}</h1>
+            {!r.won && <p>You got {Math.round(r.progress * 100)}% of the way.</p>}
+            {r.firstClear && <p className="report-first">First clear · {r.part < 1 ? 'Bonus' : 'Double'} EXP and gold</p>}
           </div>
-          {r.won && (
-            <p className="flex items-end gap-3">
-              <span className="pb-1 text-bone-dim">Performance</span>
-              <strong className={`grade ${GRADE[r.performance.grade]}`}>{r.performance.grade}</strong>
-            </p>
-          )}
+          {r.won && <Grade grade={r.performance.grade} />}
         </header>
+        <div className="report-modes" role="group" aria-label="Fight results">
+          {pages.map(label => <button type="button" key={label} aria-pressed={label === page} onClick={() => setTab(label)}>{label}</button>)}
+        </div>
 
-        {r.items.length > 0 && <Loot items={r.items} worn={worn} offer={offer} onPick={setItem} />}
+        <div className={cx('report-body', !selected && 'is-pair')} data-page={page}>
+          {selected && <Loot items={r.items} selected={selected} onSelect={setSelectedId} worn={worn} offer={offer} onPick={setItem} />}
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <Slab className="p-5">
-            <h2 className="text-2xl">Your reactions</h2>
+          <section className="report-card report-rewards" aria-label="Rewards">
+            <h2>Rewards</h2>
+            <Things things={things} className="report-things" />
+            <dl>
+              <Fact name="Base EXP">+{number(r.exp)}</Fact>
+              {r.jobExp > 0 && <Fact name={r.master ? 'Job EXP · Master floor' : 'Job EXP'}>+{number(r.jobExp)}{r.crownJobExp > 0 && ' including ' + r.crownJobExp + ' from the crown'}</Fact>}
+              {levels > 0 && <Fact name="Base level">{r.before.level} → {r.after.level}</Fact>}
+              {r.jobLevel > r.oldJobLevel && <Fact name="Job level">{r.oldJobLevel} → {r.jobLevel}</Fact>}
+              {r.finds?.length > 0 && <Fact name={r.won ? 'On the way' : 'Finds lost'}>{r.finds.join(' · ')}</Fact>}
+            </dl>
+            {me?.character && !me.fight ? <Experience character={me.character} /> : (
+              <Bar value={r.after.exp} max={Number.isFinite(expToNext(r.after.level)) ? expToNext(r.after.level) : 1} tone="exp" label="EXP to the next level" className="mt-3 h-3" />
+            )}
+            {r.firstClear && next === FINE_FLOOR && r.difficultyId === 'normal' && <p className="text-gold">Floor {FINE_FLOOR} is open. Mythical and Legendary pieces begin there.</p>}
+            {r.reducedBy > 0 && r.part !== 0 && <p className="mt-3 text-bone-dim">EXP and Gold were {r.reducedBy}% lower because your level is far above this floor.</p>}
+            {r.part === 0 && <p className="mt-3 text-gold">You did almost nothing in this fight, so there is no reward for you and the floor does not count as cleared. Attack or heal, and you get your share.</p>}
+            {r.part > 0 && r.part < 1 && <p className="mt-3 text-bone-dim">You did less than your part in this fight, so you got {Math.round(r.part * 100)}% of the EXP, Gold and materials.</p>}
+            {!r.progressed && r.part !== 0 && <p className="mt-3 text-bone-dim">You have not unlocked this floor yourself yet, so it does not count as cleared for you.</p>}
+            {(r.newStatPoints > 0 || r.newPoints > 0) && (
+              <div className="report-training">
+                {r.newStatPoints > 0 && <Button size="sm" to="/hero?tab=job">+{r.newStatPoints} stat {r.newStatPoints === 1 ? 'point' : 'points'} ›</Button>}
+                {r.newPoints > 0 && <Button size="sm" onClick={() => setMore('skills')} aria-haspopup="dialog">+{r.newPoints} skill {r.newPoints === 1 ? 'point' : 'points'} ›</Button>}
+              </div>
+            )}
+          </section>
+
+          <section className="report-card report-combat" aria-label="Combat">
+            <h2>Your reactions</h2>
             {k.reactionMs ? (
               <>
-                <p className="mt-3 flex items-baseline gap-3"><strong className="font-display text-6xl font-medium text-gold">{k.reactionMs}</strong> <span>ms on average, best {k.bestReactionMs}</span></p>
-                <p className="mt-2 text-bone-dim">{reach >= TOP_FLOOR ? 'Fast enough for every floor in the Tower.' : reach > 0 ? `Fast enough for the warnings up to floor ${reach}.` : 'Answer sooner after the flash to climb higher.'}</p>
+                <div className="report-speed"><strong>{k.reactionMs}<small> ms</small></strong><span>Average<br />Best {k.bestReactionMs} ms</span></div>
+                <p>{reach >= TOP_FLOOR ? 'Fast enough for every floor in the Tower.' : reach > 0 ? `Fast enough for the warnings up to floor ${reach}.` : 'Answer sooner after the flash to climb higher.'}</p>
               </>
-            ) : <p className="mt-3 text-bone-dim">You did not answer a blow this time. Dodge or parry right after the flash.</p>}
-            <dl className="mt-3">
+            ) : <p>You did not answer a blow this time. Dodge or parry right after the flash.</p>}
+            <dl>
               <Fact name="Parries">{k.parries}</Fact>
               <Fact name="Dodged blows">{k.dodges}</Fact>
               <Fact name="Perfect dodges">{k.perfectDodges}</Fact>
@@ -208,54 +247,33 @@ export default function Results({ fightId, result: r, allies }) {
               <Fact name="Damage dealt">{number(r.tally.damage)}</Fact>
               {r.tally.healing > 0 && <Fact name="HP healed">{number(r.tally.healing)}</Fact>}
             </dl>
-          </Slab>
+            {r.team?.length > 1 && <Button className="report-team" size="sm" onClick={() => setMore('team')} aria-haspopup="dialog">Party results · {r.team.length} heroes</Button>}
+          </section>
+        </div>
 
-          <Slab className="p-5">
-            <h2 className="text-2xl">Rewards</h2>
-            <Things things={things} className="mt-4 flex flex-wrap gap-x-3 gap-y-4 sm:gap-x-8" />
-            <dl className="mt-4"><Fact name="Base EXP">{number(r.exp)}</Fact>
-              {r.jobExp > 0 && <Fact name={r.master ? 'Job EXP · Master floor' : 'Job EXP'}>{number(r.jobExp)}{r.crownJobExp > 0 && ' including ' + r.crownJobExp + ' from the crown'}</Fact>}
-              {r.jobLevel > r.oldJobLevel && <Fact name="Job level">{r.oldJobLevel} → {r.jobLevel}</Fact>}
-              {r.finds?.length > 0 && <Fact name={r.won ? 'On the way' : 'Finds lost'}>{r.finds.join(' · ')}</Fact>}
-            </dl>
-            <p className="mt-2 mb-1 flex justify-between"><strong>Level {r.after.level}</strong>{levels > 0 && <strong className="text-gold">{levels === 1 ? 'Level up' : `${levels} levels up`}</strong>}</p>
-            {me?.character && !me.fight ? <Experience character={me.character} /> : (
-              <Bar value={r.after.exp} max={Number.isFinite(expToNext(r.after.level)) ? expToNext(r.after.level) : 1} tone="exp" label="EXP to the next level" className="h-3" />
+        <footer className="report-footer">
+          {retry && <p>For 30 minutes, you can return straight to the boss without room bonuses.</p>}
+          {way && <p><strong>Floor {above} needs level {levelFor(above, 'normal')}.</strong> You are level {me.character.level}. {way.words}</p>}
+          {me?.character && <BagRoom c={me.character} className="report-bag" />}
+          <div className="report-actions">
+            {inParty ? <Button variant="primary" size="lg" to="/party" state={retry ? { stair: retry, ...again } : undefined}>Back to the party</Button> : (
+              <>
+                {retry && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ ...again, stair: retry })}>Retry boss</Button>}
+                {next && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ floorId: next, difficultyId: 'normal' })}>Climb to floor {next}</Button>}
+                {other && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ floorId: other.floorId, difficultyId: other.difficultyId })}>Fight on {placeName(other)}</Button>}
+                <Button variant={next || other || retry ? 'quiet' : 'primary'} size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate(again)}>{r.won ? 'Fight again' : retry ? 'Restart floor' : 'Try again'}</Button>
+              </>
             )}
-            {r.reducedBy > 0 && r.part !== 0 && <p className="mt-3 text-bone-dim">EXP and Gold were {r.reducedBy}% lower because your level is far above this floor.</p>}
-            {r.part === 0 && <p className="mt-3 text-gold">You did almost nothing in this fight, so there is no reward for you and the floor does not count as cleared. Attack or heal, and you get your share.</p>}
-            {r.part > 0 && r.part < 1 && <p className="mt-3 text-bone-dim">You did less than your part in this fight, so you got {Math.round(r.part * 100)}% of the EXP, Gold and materials.</p>}
-            {!r.progressed && r.part !== 0 && <p className="mt-3 text-bone-dim">You have not unlocked this floor yourself yet, so it does not count as cleared for you.</p>}
-          </Slab>
-        </div>
-
-        {retry && <p className="text-center text-bone-dim">For 30 minutes, your group can go straight to this boss. The shortcut leaves the room bonuses behind.</p>}
-        {r.newStatPoints > 0 && <Slab className="flex flex-wrap items-center justify-between gap-4 p-5"><strong>{r.newStatPoints} new stat points</strong><Button to="/hero?tab=job">Allocate stats</Button></Slab>}
-        {r.newPoints > 0 && <Learned points={r.newPoints} opened={r.opened} />}
-
-        <Team team={r.team ?? []} allies={allies} me={me?.character?.id} />
-
-        {way && (
-          <Slab className="p-5">
-            <h2 className="text-2xl">Floor {above} needs level {levelFor(above, 'normal')}</h2>
-            <p className="mt-2 text-bone-dim">You are level {me.character.level}. {way.words}</p>
-          </Slab>
-        )}
-
-        {me?.character && <BagRoom c={me.character} />}
-        <div className="flex flex-wrap gap-3 pb-6">
-          {inParty ? <Button variant="primary" size="lg" to="/party" state={retry ? { stair: retry, ...again } : undefined}>Back to the party</Button> : (
-            <>
-              {retry && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ ...again, stair: retry })}>Retry at the stair · no bonuses</Button>}
-              {next && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ floorId: next, difficultyId: 'normal' })}>Climb to floor {next}</Button>}
-              {other && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ floorId: other.floorId, difficultyId: other.difficultyId })}>Fight on {placeName(other)}</Button>}
-              <Button variant={next || other || retry ? 'quiet' : 'primary'} size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate(again)}>{r.won ? 'Fight again' : retry ? 'Walk the floor again' : 'Try again'}</Button>
-            </>
-          )}
-          {r.items.length > 0 && <Button size="lg" to="/hero">Equip loot</Button>}
-          <Button size="lg" to="/town">Back to town</Button>
-        </div>
+            {r.items.length > 0 && <Button size="lg" to="/hero">Equip loot</Button>}
+            <Button size="lg" to="/town">Back to town</Button>
+          </div>
+        </footer>
       </div>
+      <Dialog open={!!more} onClose={() => setMore(null)} title={more === 'team' ? 'Party results' : 'Skill points'} className="w-[94vw] max-w-2xl"
+        actions={<Button onClick={() => setMore(null)}>Close</Button>}>
+        {more === 'team' && <Team team={r.team} allies={allies} me={me?.character?.id} />}
+        {more === 'skills' && <Learned points={r.newPoints} opened={r.opened} />}
+      </Dialog>
       <Dialog open={!!item && !selling} onClose={() => setItem(null)} title="Loot" className="w-[92vw] max-w-md" actions={<Button onClick={() => setItem(null)}>Close</Button>}>
         {item && <ItemDetail item={item} against={worn(item)}>{offer(item, 'mt-6 *:grow')}</ItemDetail>}
       </Dialog>
