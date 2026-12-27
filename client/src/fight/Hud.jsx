@@ -357,14 +357,17 @@ function CastBar({ game, touch }) {
       const cast = game.me?.u.casting;
       const el = bar.current;
       if (!el) return;
-      el.hidden = !cast || game.over || now >= cast.hit;
+      const until = cast?.channelUntil ?? cast?.hit;
+      el.hidden = !cast || game.over || now >= until;
       if (el.hidden) return;
-      const left = cast.hit - now;
-      const progress = Math.max(0, 1 - left / (cast.hit - cast.at));
-      const name = skillAt(cast.s).name;
+      const channeling = cast.channelUntil && now >= cast.hit;
+      const left = (channeling ? until : cast.hit) - now;
+      const progress = channeling ? left / (until - cast.hit) : Math.max(0, 1 - left / (cast.hit - cast.at));
+      const name = (channeling ? 'Channeling · ' : '') + skillAt(cast.s).name;
+      el.classList.toggle('is-channeling', Boolean(channeling));
       if (label.current.textContent !== name) {
         label.current.textContent = name;
-        el.setAttribute('aria-label', 'Casting ' + name);
+        el.setAttribute('aria-label', channeling ? name : 'Casting ' + name);
       }
       remaining.current.textContent = left.toFixed(2) + ' s';
       el.setAttribute('aria-valuenow', Math.round(progress * 100));

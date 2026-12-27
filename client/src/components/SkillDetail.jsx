@@ -1,7 +1,7 @@
 import { Fragment, memo, useState } from 'react';
 import {
   CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
-  STATS, attackStat, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
+  STATS, attackStat, channelDuration, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
   skillText, spellTiming, statFactor, statsOf, supportStat,
 } from '@ascension/shared';
 import { cx } from '../lib/format.js';
@@ -188,11 +188,12 @@ function SkillStats({ s, stats, classId }) {
         <dl className="skill-costs">
           {!s.step && <div><dt>Mana</dt><dd>{s.mana || 'Free'}</dd></div>}
           {s.castTime && <div><dt>Cast time</dt><dd>{Math.round(spellTiming(s, stats).wind * 1000) / 1000} s</dd></div>}
+          {s.channel && <div><dt>Channel</dt><dd>{Number(channelDuration(s).toFixed(2))} s</dd></div>}
           {s.delay > 0 && <div><dt>Impact delay</dt><dd>{s.delay} s</dd></div>}
           {s.cd > 0 && <div><dt>Cooldown</dt><dd>{s.cd} s</dd></div>}
         </dl>
       )}
-      {s.castTime && <p>Dodge before release to cancel the cast and refund your mana.</p>}
+      {s.castTime && <p>Dodging or losing HP to a direct hit interrupts the cast. You recover mana and reset the cooldown if interrupted before release.{s.channel && ' After the first pulse, only the remaining pulses are lost.'}</p>}
       {damage && <Scaling label="damage" stat={stat} value={stats[stat]} attrs={stats.attrs} keys={statsOf(s.id, s)} />}
       {(heal || shield) && <Scaling label={help} stat={aidStat} value={stats[aidStat]} attrs={stats.attrs} keys={helpStatsOf(s.id)} share={HELP_SHARE} />}
     </div>

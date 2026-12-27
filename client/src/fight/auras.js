@@ -43,7 +43,7 @@ export class Auras {
     const kind = fx.field ?? 'light';
     const rich = richness(e.l);
     const f = { ...e, kind, fx, own, rich, parts: [], owed: 0 };
-    f.floor = this.vfx.ground.add(kind, { at: e, reach: e.r, color: kind === 'light' ? '#b4f0c8' : fx.ground, power: 1 + rich * 0.06 });
+    f.floor = this.vfx.ground.add(kind, { at: e, reach: e.r, color: kind === 'light' && SKILLS[e.s].fx !== 'spring' ? '#b4f0c8' : fx.ground, power: 1 + rich * 0.06 });
     if (kind === 'cinder') for (let i = 0; i < 7 + rich * 2; i++) f.parts.push(...this.fire(f, i, 7 + rich * 2));
     if (kind === 'light') f.parts.push(this.vfx.pillars.add({ at: { x: e.x, y: 0, z: e.z }, color: '#d8fae0', power: 0.16, size: new THREE.Vector3(e.r * 0.95, 4.5, e.r * 0.95) }));
     this.fields.set(e.id, f);
@@ -237,8 +237,10 @@ export class Auras {
   update(now, dt, units) {
     this.ailments.shapes.update(dt);
     for (const f of [...this.fields.values()]) {
-      if (now > f.until) this.endField(f.id);
-      else this.tendField(f, now, dt);
+      if (now > f.until) {
+        if (f.fx.expire) this.vfx.dimly(f.own ? 1 : .42, 1, () => f.fx.expire(this.vfx, { spot: f, s: f }));
+        this.endField(f.id);
+      } else this.tendField(f, now, dt);
     }
     for (const [key, o] of [...this.songs]) this.tendSong(key, o, now, dt, units);
     for (const u of units.values()) this.tendUnit(u, now, dt, units);

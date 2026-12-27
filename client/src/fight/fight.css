@@ -403,6 +403,13 @@
 .spell-cast .origin-left {
   background: linear-gradient(90deg, #4585ee, #69dece 75%, #fdf0ba);
 }
+.spell-cast.is-channeling {
+  border-color: #74e8d8;
+  color: #a9fff1;
+}
+.spell-cast.is-channeling .origin-left {
+  background: linear-gradient(90deg, #0da19c, #84ffe5);
+}
 .spell-cast.is-touch {
   width: min(13rem, 55vw);
   right: 50%;

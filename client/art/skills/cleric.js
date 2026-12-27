@@ -9,6 +9,36 @@ const GOLD = { tip: '#ffe08c' };
 const feather = (l, w) => slab([[-w * 0.2, 0], [w * 0.2, 0], [w * 0.5, l * 0.3], [w * 0.5, l * 0.64], [w * 0.3, l * 0.86], [0, l], [-w * 0.3, l * 0.84], [-w * 0.48, l * 0.6], [-w * 0.42, l * 0.25]], 0.05, 0.02);
 
 export default {
+  // Wellspring. A healing cross of light suspended over concentric ripples.
+  coldSpring: (s) => {
+    s.look({ keyPower: 2 });
+    s.ground({ at: [0, .08], glow: .75, spread: .86, streak: .25 });
+    s.add(put(group(
+      solid(part(lathe([[0, -.18], [.62, -.16], [.8, -.04], [.78, 0], [0, .01]], 24), '#0c6e8a', { tip: '#13a2a1' }), jewel({ inner: '#008687', innerPower: .23 })),
+      solid(part(torus(.8, .055, 24).rotateX(Math.PI / 2), '#99592a', GOLD), gold()),
+      ...[.32, .57, .95].map((r, i) => put(ring(r, .036, { color: '#63ffeb', power: 1.6, gaps: .18, seed: i }), { p: [0, .08, 0], r: [-90, 0, 0] })),
+    ), { p: [0, -.32, 0], r: [24, 0, 0] }));
+    const cross = [[-.13, -.52], [.13, -.52], [.13, -.12], [.42, -.12], [.42, .12], [.13, .12], [.13, .47], [-.13, .47], [-.13, .12], [-.42, .12], [-.42, -.12], [-.13, -.12]];
+    s.add(put(solid(part(slab(cross, .16, .04), '#1ec5aa', { tip: '#d5fff4' }), jewel({ inner: '#51ffcf', innerPower: .7 })), { p: [0, .29, .22], r: [0, -14, 0] }));
+    s.add(put(star(.26, { color: '#fff9ce', power: 2, thin: .22 }), { p: [-.1, .41, .5] }));
+    s.lamp([0, .2, .65], '#83ffdf', 1.2, 1.8);
+  },
+  // Silver fountain. Arcing jets lift a bright bead above the bowl.
+  fountain: (s) => {
+    s.look({ keyPower: 2.1 });
+    s.ground({ at: [0, .25], glow: .85, spread: .72, streak: .35 });
+    s.add(put(group(
+      solid(part(lathe([[.23, -.38], [.25, -.33], [.12, -.28], [.15, -.13], [.45, -.08], [.61, .12], [.63, .2], [.53, .2], [.34, .04], [0, -.01]], 14), '#335382', { tip: '#e6fff4' }), steel()),
+      solid(part(torus(.62, .044, 20).rotateX(Math.PI / 2), '#cb9038', { p: [0, .18, 0], ...GOLD }), gold()),
+    ), { p: [0, -.55, 0], r: [12, 0, 0] }));
+    const jet = (side, h, d) => tube([[0, -.42, 0], [side * .14, h * .65, .05], [side * d * .65, h, .1], [side * d, h * .32, .18]], t => .08 - .06 * t, { steps: 16 });
+    for (const side of [-1, 1]) for (const [h, d] of [[.57, .48], [.2, .78]]) {
+      s.add(lit(jet(side, h, d), h > .3 ? '#9cfaff' : '#2ccada', 1.25));
+      s.add(put(lit(ico(.056, 1), '#b3fff4', 1.35), { p: [d * side, h * .32 - .115, .18], s: [1, 1.35, 1] }));
+    }
+    s.add(put(star(.33, { color: '#fff5b2', power: 2, thin: .32 }), { p: [0, .57, .3] }));
+    s.lamp([0, 0, .46], '#85fffe', 1.4, 1.2);
+  },
   mend: (s) => {
     s.look({ drift: [0, 0.26, 0, 2], keyPower: 1.7 });
     s.ground({ at: [0, 0.26], glow: 1.15, spread: 0.62, planes: 0.3 });

@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, difficultyOf, floorOf, forward, givesWay, haste, spellTiming, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, difficultyOf, floorOf, forward, givesWay, haste, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
@@ -250,7 +250,7 @@ export class Game {
       u, id: m.id, classId: u.view.classId, attrs: m.stats.attrs, bound: m.bound ?? {}, freeCasts: m.freeCasts ?? {}, stats: m.stats, skills: m.skills, levels: m.levels, ready: { ...m.ready }, waits: {}, charges: m.charges, maxCharges: m.maxCharges, chargeAt: m.chargeAt,
       potions: { ...m.potions }, potionAt: m.potionAt, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, givesWay: Infinity, lockUntil: 0, lastDodge: -9, rollAt: null, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
     };
-    if (m.casting && m.casting.hit > now) {
+    if (m.casting && (m.casting.channelUntil ?? m.casting.hit) > now) {
       this.me.busyUntil = m.busy;
       showCast(this, u, this.skill(m.casting.s), m.casting);
     }
@@ -577,11 +577,11 @@ export class Game {
       case 'castCancel':
         stopCast(u, e);
         if (mine) {
-          this.me.ready[e.s] = 0;
+          this.me.ready[e.s] = e.ready ?? 0;
           this.me.busyUntil = Math.max(this.me.lockUntil, e.busy);
           this.me.mana = e.mana;
           this.me.buffered = null;
-          this.float(u, 'Cast cancelled', 'note');
+          this.float(u, e.interrupted ? 'Interrupted' : 'Cast cancelled', e.interrupted ? 'hurt' : 'note');
         }
         break;
       case 'dodge':
@@ -1152,7 +1152,7 @@ export class Game {
     m.stride = basic ? m.bound.blow?.pace : m.bound.blow?.skills;
     m.givesWay = basic ? at + givesWay(s, haste(m.stats, swift)) : Infinity;
     const hit = at + wind;
-    showCast(this, m.u, s, { s: s.id, at, x: m.x, z: m.z, yaw, tx, tz, hit });
+    showCast(this, m.u, s, { s: s.id, at, x: m.x, z: m.z, yaw, tx, tz, hit, ...(s.channel && { channelUntil: hit + channelDuration(s) }) });
     this.travel(s, yaw, tx, tz, hit);
     return true;
   }

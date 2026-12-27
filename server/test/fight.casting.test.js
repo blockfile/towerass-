@@ -94,13 +94,19 @@ describe('every skill', () => {
 
   it('is built from parts the engine knows', () => {
     const known = {
-      skill: 'id name text kind element r arc w range n spread speed size blast castTime wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent emblem advanced opens requires bridge finish',
+      skill: 'id name text kind element r arc w range n spread speed size blast castTime channel wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent emblem advanced opens requires bridge finish',
       aid: 'who r others onHit everyHit heal shield grant mana cleanse raise', heal: 'power hpPct self low regen', shield: 'power hpPct ownHpPct time self', raise: 'hp n mercy up', status: 'id time value power lesser',
     };
     const check = (what, o, id) => expect(Object.keys(o).filter((k) => !known[what].split(' ').includes(k)), `${id} ${what}`).toEqual([]);
     for (const id of Object.keys(SKILLS)) {
       const s = skillAt(id, SKILLS[id].max);
       check('skill', s, id);
+      if (s.channel) {
+        expect(s).toMatchObject({ kind: 'zone', castTime: true, delay: 0 });
+        expect(s.every).toBeGreaterThan(0);
+        expect(s.hits).toBeGreaterThan(1);
+        expect(s.ends).toBeUndefined();
+      }
       s.to.forEach((x) => check('status', x, id));
       if (s.kind === 'shot') expect(s.aid.every((a) => a.onHit), `${id}: a shot helps only when it hits`).toBe(true);
       for (const a of s.aid) {

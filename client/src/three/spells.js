@@ -40,7 +40,18 @@ const roll = (v, c, color, len, n, width) => {
 const splash = (v, c, n, o = {}) => v.emit({ at: c.at, n, color: c.spark, dir: c.dir, speed: 4, up: 1.6, life: 0.5, size: 0.05, ...o });
 const cut = (v, c, size, o = {}) => v.arc(c.at, c.color, { size: size * c.big, ...o });
 
+function springSurge(v, c) {
+  const at = high(c.spot, .08);
+  v.ring(at, '#64e7e1', { to: c.s.r, width: .14, life: .55 });
+  v.ring(at, '#faffcb', { to: c.s.r * .72, width: .06, life: .47, delay: .07 });
+  v.pillar(at, '#7ceacf', { radius: c.s.r * .23, height: 2.6, life: .48, power: .45 });
+  v.emit({ at, n: 30, color: '#adffeb', speed: 2.7, up: 5, gravity: 11, life: .83, size: .063, spread: .4 });
+}
+
 export const FX = {
+  spring: { color: '#87f4dd', spark: '#d2ffce', ground: '#4bd6cd', field: 'light',
+    cast: springSurge, land: springSurge, expire: springSurge,
+    hit: (v, t, c) => splash(v, c, 7, { dir: null, speed: 1.6, up: 2.5, gravity: 6 }) },
   // ================================================================ blades
   slash: { color: '#fff0d8', spark: '#ffcf8a', cast: (v, c) => swing(v, c, '#fff0d8'),
     hit: (v, t, c) => { cut(v, c, 0.85); splash(v, c, 9); } },
@@ -124,7 +135,16 @@ export const FX = {
     cast: (v, c) => { v.flare(c.a.at(0.7), '#ffb872', 1.4); v.emit({ at: c.a.at(0.7), n: 10, color: '#ff8a4a', speed: 2, up: 1, gravity: -1, life: 0.4 }); },
     burst: (v, at, r) => { v.flare(at, '#ffb86a', r * 1.8, 0.34); v.ring(high(at, 0.07), '#ffd9b8', { to: r, life: 0.36, width: 0.16 }); v.puff(at, '#4a3550', { n: 6, r: r * 0.32, spread: r * 0.35, life: 0.8 }); v.emit({ at, n: 46, color: '#ff8a4a', speed: r * 2.6, up: 2.4, gravity: 3, life: 0.65, size: 0.08 }); v.glow(high(at, 1.4), '#ff9a5a', 34); },
     hit: (v, t, c) => splash(v, c, 12, { dir: null, speed: 3, up: 2.6, gravity: -1, size: 0.07 }) },
-  lightning: { color: '#dbe6ff', spark: '#9fb8ff',
+  lightning: { color: '#dbe6ff', spark: '#9fb8ff', ground: '#91bfff',
+    land: (v, c) => {
+      const at = high(c.spot, .07);
+      const top = high(at, 8);
+      top.x += Math.sin(c.i * 2.4) * 2;
+      top.z += Math.cos(c.i * 2.4) * 2;
+      v.beam(top, at, '#a6baff', { width: .57, life: .2, power: 1.2, style: 2 });
+      v.flare(at, '#ecfaff', 1.4, .16);
+      v.ring(at, '#96baff', { to: c.s.r, width: .09, life: .27 });
+    },
     cast: (v, c) => {
       const [from, to] = [ahead(c, 0.5, 1), ahead(c, c.s.range, 1)];
       v.beam(from, to, '#8fa8ff', { width: c.s.w * 0.75, life: 0.34, power: 1.1, style: 2 });
@@ -224,7 +244,7 @@ export const fxOf = (name) => FX[name] ?? FX.slash;
 // Draw the footprint of the actual cast, including its rank-scaled reach.
 export function castFx(skill) {
   const base = fxOf(skill.fx);
-  if (!skill.advanced) return base;
+  if (!skill.advanced || skill.fx === 'spring') return base;
   const color = ELEMENTS[skill.element]?.color ?? base.color;
   const spark = base.spark ?? '#ffedba';
   return { color, spark, ground: color,

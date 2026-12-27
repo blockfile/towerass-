@@ -25,10 +25,13 @@ const FIRST_RELICS = ['gatekeeper', 'lampkeeper', 'eldergrove', 'embermaw', 'kin
 const fileOf = (t) => (/^[a-z]{2}\./.test(t.id) ? t.region : FIRST_RELICS.includes(t.boss) ? 'relics' : t.weapon ? `forge/floors/f${t.floor}` : `loot/f${t.floor}`);
 const PATHS = { items: (file) => (/\//.test(file) ? (file.startsWith('forge') ? `../src/three/${file}.js` : `./${file}.js`) : `./items/${file}.js`), things: (file) => `./things/${file}.js`, skills: (file) => `./skills/${file}.js` };
 
+const jobArt = { coldSpring: 'mercy', fountain: 'mercy' };
+
 /** Everything that needs a picture: [folder, file it belongs in, id]. */
 const WANTED = [
   ...Object.values(ITEM_TEMPLATES).map((t) => ['items', fileOf(t), t.id]),
   ...['gold', ...MATERIAL_IDS, ...POTION_IDS].map((id) => ['things', 'things', id]),
+  ...Object.keys(jobArt).map((id) => ['skills', 'cleric', id]),
   ...BOUND_IDS.map((id) => ['skills', 'bound', id]),
   ...['parry', 'dodge'].map((id) => ['skills', 'moves', id]),
   ...Object.values(CLASSES).flatMap((c) => [c.basic, ...c.paths.flatMap((p) => p.skills)].map((id) => ['skills', c.id, id])),
@@ -76,7 +79,7 @@ async function painters(list) {
 
 /** Path of a skill, or the class for its basic attack. What every hero can do has a ground of its own. */
 const colorOf = (id) => INK[id]?.[1] ?? SKILL_COLOR[id];
-const pathOf = (id) => INK[id]?.[0] ?? Object.values(CLASSES).flatMap((c) => [{ id: c.id, skills: [c.basic] }, ...c.paths]).find((p) => p.skills.includes(id))?.id ?? id;
+const pathOf = (id) => INK[id]?.[0] ?? jobArt[id] ?? Object.values(CLASSES).flatMap((c) => [{ id: c.id, skills: [c.basic] }, ...c.paths]).find((p) => p.skills.includes(id))?.id ?? id;
 const isPassive = (id) => SKILLS[id]?.kind === 'passive';
 
 function octagon(g, x, y, size, cut) {

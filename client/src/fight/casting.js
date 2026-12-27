@@ -14,10 +14,11 @@ export function showCast(game, u, s, e) {
   const { vfx } = game;
   const a = u.actor;
   const own = u === game.me.u;
-  if (s.castTime && e.hit > net.now()) {
+  const until = e.channelUntil ?? e.hit;
+  if (s.castTime && until > net.now()) {
     trackCast(game, u, s, e);
     if (own && e.hit - net.now() > 0.16) sfx.charge(s);
-    a.threaten(s.clip, e.at, e.at, e.hit);
+    a.threaten(s.clip, e.at, e.at, until);
   } else {
     const clip = a.play(s.clip);
     a.clipTime = Math.max(0, clip.at - Math.max(0.02, e.hit - net.now()));
@@ -33,7 +34,11 @@ export function showCast(game, u, s, e) {
   const travels = s.kind === 'dash' || s.kind === 'blink' || s.kind === 'leap';
   const context = (i) => ({ a, at: travels ? start : a.object.position.clone().setY(0), spot, yaw: e.yaw, s, i, rich, color: fx.color, spark: fx.spark, ground: fx.ground ?? fx.color });
   const grand = (i) => rich && GRAND[s.kind]?.(vfx, context(i));
-  const at = (t, fn) => game.at(t, () => !game.closed && !e.cancelled && fn());
+  // Rejoining an ongoing channel should only play its remaining pulses.
+  const resumed = e.channelUntil ? Math.min(net.now(), until) : -Infinity;
+  const at = (t, fn) => {
+    if (t >= resumed) game.at(t, () => !game.closed && !e.cancelled && fn());
+  };
   const times = (each) => {
     for (let i = 0; i < s.hits; i++) at(e.hit + (s.delay ?? 0) + i * s.every, () => each(i));
   };
@@ -41,7 +46,7 @@ export function showCast(game, u, s, e) {
   if (s.kind === 'zone') {
     const land = e.hit + s.delay;
     const from = net.now();
-    vfx.ground.add('aim', { at: spot, reach: s.r, color: fx.ground, power: own ? 0.9 : 0.5, step: (o) => {
+    if (land > from) vfx.ground.add('aim', { at: spot, reach: s.r, color: fx.ground, power: own ? 0.9 : 0.5, step: (o) => {
       const now = net.now();
       o.state[1] = Math.min(1, (now - from) / (land - from));
       o.fade = Math.min(1, (now - from) / 0.12);
@@ -53,7 +58,7 @@ export function showCast(game, u, s, e) {
         vfx.dimly(i ? 0.7 : 1, i ? 0.6 : 1, () => fx.land(vfx, context(i)));
         grand(i);
       });
-      if (own) game.jolt(Math.min(0.6, s.r * 0.08));
+      if (own && (!s.channel || !i)) game.jolt(Math.min(0.6, s.r * 0.08));
       sfx.skill(s, own, i);
     });
     if (s.delay > 0) at(e.hit, () => sfx.release(own));

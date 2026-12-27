@@ -1,5 +1,5 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, SKILLS, TAKES, supportPower, WEAK, WRONG, attackOf, barred, criticalStatus, forward, givesWay, haste, spellTiming, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { BREAK, SKILLS, TAKES, supportPower, WEAK, WRONG, attackOf, barred, criticalStatus, forward, givesWay, haste, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { linkCast } from './sequences.js';
 import { dist, mod, r2, r3 } from './measure.js';
 
@@ -114,7 +114,9 @@ export const skills = {
     const event = { id: h.id, key: m.skill, s: skill.id, l: skill.level, at: r3(at), hit: r3(hit), x: r2(from.x), z: r2(from.z), yaw: r2(yaw), tx: r2(tx), tz: r2(tz), ready: h.ready[skill.id] ?? 0 };
     if (skill.castTime) {
       // Reserve the cost now. No shot, damage, heat or follow-up exists until release.
-      h.casting = { event, at, hit, job, chain, paid, priorBusy };
+      const end = hit + channelDuration(skill);
+      if (skill.channel) event.channelUntil = r3(end);
+      h.casting = { event, at, hit, end, job, chain, paid, priorBusy, released: false };
     } else {
       if (chain) h.chain = chain;
       this.launch(h, skill, job, hit, at);
@@ -124,28 +126,34 @@ export const skills = {
 
   cancelCast(h, at) {
     const cast = h.casting;
-    if (!cast || (at != null && (at < cast.at || at >= cast.hit))) return;
+    if (!cast || (at != null && (at < cast.at || at >= cast.end))) return;
     h.casting = null;
     const { skill } = cast.job;
+    h.busyUntil = Math.max(cast.priorBusy, h.parryLock);
+    if (cast.released) {
+      // Each pulse uses the same job. Earlier hits stand and the committed cost stays spent.
+      this.effects = this.effects.filter(e => e.job !== cast.job);
+      return cast.event;
+    }
     if (cast.paid) {
       cast.paid.n += 1;
       h.freeKey = null; // The local key was consumed even when another paid charge kept the same offer open.
     } else h.mana = Math.min(h.stats.mana, h.mana + skill.mana);
     h.ready[skill.id] = 0;
-    h.busyUntil = Math.max(cast.priorBusy, h.parryLock);
     return cast.event;
   },
 
-  tellCancel(h, event) {
-    this.emit('castCancel', { id: h.id, s: event.s, at: event.at, busy: r3(h.busyUntil), mana: Math.floor(h.mana) });
+  tellCancel(h, event, interrupted = false) {
+    this.emit('castCancel', { id: h.id, s: event.s, at: event.at, busy: r3(h.busyUntil), mana: Math.floor(h.mana), ready: h.ready[event.s] ?? 0, interrupted });
   },
 
   releaseSpells() {
     for (const h of this.heroes) {
       const cast = h.casting;
       if (!cast || this.now < cast.hit) continue;
-      h.casting = null;
-      if (h.down || h.gone) continue;
+      if (this.now >= cast.end) h.casting = null;
+      if (cast.released || h.down || h.gone) continue;
+      cast.released = true;
       const { job, hit, chain } = cast;
       if (chain) h.chain = chain;
       this.beginWay(h, job.skill, job, hit);
