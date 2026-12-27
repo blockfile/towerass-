@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 const idle = () => new Promise((go) => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 100)));
 
 /** Drawn once per boss, when the page has nothing better to do, and kept. Until then, or without WebGL, there is none. */
-function useFigure(kind) {
+export function useFigure(kind) {
   const { data } = useQuery({
     queryKey: ['figure', kind],
     queryFn: async () => {

@@ -93,7 +93,7 @@ export default function ClassShowcase({ at }) {
       <div className="showcase-inner">
         <div className="showcase-head">
           <div>
-            <p className="journey-kicker">Hero classes</p>
+            <p className="journey-kicker">{CLASS_IDS.length} hero classes</p>
             <h2 id="classes-title">Choose your hero</h2>
           </div>
           <Button to="/enter" variant="primary" state={{ join: true, classId: hero.id }}>
@@ -113,7 +113,7 @@ export default function ClassShowcase({ at }) {
             </div>
           )}
         </div>
-        <div className="hero-profile">
+        <div className="hero-profile" style={{ '--aura': colors[hero.id] }}>
           <Preview hero={hero} skill={shown.skill} close={close} />
           <SkillList classId={hero.id} active={shown.skill} inlinePreview={false} onTry={skill => pick(hero.id, skill)} className="hero-paths" />
         </div>
