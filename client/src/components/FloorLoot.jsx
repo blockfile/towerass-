@@ -1,22 +1,28 @@
 import { useState } from 'react';
-import { BOUND, CLASSES, FINE_FLOOR, SLOTS, STATS, difficultyOf, floorOf, gearAttacks, lootOf, powerWords, relicOf, weaponClass } from '@ascension/shared';
+import { BOUND, CLASSES, FINE_FLOOR, LEAST, SLOTS, STATS, difficultyOf, dropChances, floorOf, gearAttacks, lootOf, powerWords, rarityOf, rarityRank, relicOf, weaponClass } from '@ascension/shared';
 import { DropTable, findWords } from './DropChances.jsx';
 import { ItemIcon } from './icons.jsx';
 import { Button, Dialog } from './ui.jsx';
 
 function lootLabel(piece, classId) {
-  if (piece.boss) return 'Relic · ' + SLOTS[piece.slot].name + ' · ' + powerWords(piece.power);
+  if (piece.boss) return `Relic (${rarityOf(LEAST.relic).name}+) · ` + SLOTS[piece.slot].name + ' · ' + powerWords(piece.power);
   const job = weaponClass(piece.weapon);
   const profile = job ? job.name + ' weapon' : SLOTS[piece.slot].name;
   const stats = Object.keys(SLOTS[piece.slot].leans[piece.lean])
     .flatMap(id => id === 'atk' ? gearAttacks(piece, classId) : [id]);
   return [profile, ...stats.map(id => STATS[id].name)].join(' · ');
 }
-const Picture = ({ piece, className }) => <ItemIcon item={{ templateId: piece.id }} art className={className} style={{ color: 'var(--color-dusk-300)' }} />;
+function Picture({ piece, preview, className }) {
+  const rarity = piece.boss && rarityRank(preview) < rarityRank(LEAST.relic) ? LEAST.relic : preview;
+  return <ItemIcon item={{ templateId: piece.id, rarity }} art className={className} />;
+}
 
 /** What a hero of this class can find on a floor, the relic of its boss first. Opens to names, powers and all chances. */
 export default function FloorLoot({ floorId, difficultyId, classId }) {
   const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState('common');
+  const choices = dropChances(floorId, difficultyId);
+  const preview = choices.some(r => r.id === selected) ? selected : choices[0].id;
   const relic = relicOf(floorOf(floorId).boss);
   const pieces = [relic, ...lootOf(floorId)];
   const ownWeapon = pieces.find(p => p.weapon === CLASSES[classId].weapon);
@@ -31,12 +37,22 @@ export default function FloorLoot({ floorId, difficultyId, classId }) {
         <span className="fd-loot-short">Loot &amp; odds</span>
         <svg viewBox="0 0 12 18" className="w-2 text-gold" aria-hidden="true"><path d="m2 1 8 8-8 8" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title={`Found on floor ${floorId}`} className="w-[92vw] max-w-2xl" actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
+      <Dialog open={open} onClose={() => setOpen(false)} title={`Found on floor ${floorId}`} className="w-[92vw] sm:max-w-3xl!" actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
         {ownWeapon && <p className="mb-3 text-sm text-bone-dim">Any job can find and sell these weapons. Each job equips its own. Your first clear also gives <strong className="text-gold">{ownWeapon.name}</strong> at Rare or better.</p>}
+        <div role="group" aria-label="Preview rarity" className="mb-3 flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-sm text-bone-dim">Preview</span>
+          {choices.map(({ id }) => (
+            <button type="button" key={id} aria-pressed={preview === id} onClick={() => setSelected(id)}
+              style={{ color: `var(--color-rarity-${id})` }}
+              className="border border-dusk-600 px-2.5 py-1.5 text-sm font-bold hover:bg-white/5 aria-pressed:border-current aria-pressed:bg-white/10 aria-pressed:shadow-[inset_0_-2px_currentColor]">
+              {rarityOf(id).name}
+            </button>
+          ))}
+        </div>
         <ul className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
           {pieces.map((p) => (
             <li key={p.id} className={'flex items-center gap-2.5' + (p === relic ? ' col-span-full border-b border-dusk-700 pb-2' : '')}>
-              <Picture piece={p} className="size-9 shrink-0 sm:size-10" />
+              <Picture piece={p} preview={preview} className="size-10 shrink-0 sm:size-12" />
               <div className="min-w-0 leading-snug">
                 <p className={'font-bold leading-tight ' + (p === ownWeapon ? 'text-gold' : 'text-bone')}>{p.name}</p>
                 <p className="text-sm text-bone-dim">{lootLabel(p, classId)}</p>
@@ -45,7 +61,7 @@ export default function FloorLoot({ floorId, difficultyId, classId }) {
             </li>
           ))}
         </ul>
-        <h3 className="mt-5 mb-1 text-2xl">Chances on {difficultyOf(difficultyId).name}</h3>
+        <h3 className="mt-3 mb-1 text-2xl">Chances on {difficultyOf(difficultyId).name}</h3>
         <p className="text-sm text-bone-dim">{findWords(difficultyId)}</p>
         <DropTable floorId={floorId} difficultyId={difficultyId} />
         {floorId < FINE_FLOOR && <p className="mt-2 text-sm text-bone-dim">Mythical and Legendary pieces begin at floor {FINE_FLOOR}.</p>}

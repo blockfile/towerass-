@@ -179,6 +179,11 @@ const arcane = () => {
   noise(2900, { to: 860, dur: 0.14, vol: 0.13 });
 };
 const SKILL_SOUND = {
+  spring: () => {
+    noise(1100, { to: 4200, dur: .32, vol: .11, q: .65 });
+    tone(630, { to: 1280, type: 'sine', dur: .14, vol: .13 });
+    tone(950, { to: 1740, type: 'sine', delay: .085, dur: .12, vol: .09 });
+  },
   slash: blade,
   holy: () => { heavySwish(); tone(784, { to: 761, dur: 0.26, vol: 0.105 }); },
   arcane,
@@ -342,7 +347,9 @@ export const sfx = {
     if (kind === 'song') return; // The server announces the song when it starts.
     if (i) {
       if (!own) return;
-      const repeat = element === 'lightning' ? () => zap(0.21)
+      const repeat = fx === 'spring' ? SKILL_SOUND.spring
+        : element === 'ice' ? SKILL_SOUND.frost
+        : element === 'lightning' ? () => zap(0.21)
         : fx === 'requiem' ? () => pluck(220, { vol: 0.065, dur: 0.25 }) : dagger;
       return heard(true, repeat, 'repeat', 65);
     }

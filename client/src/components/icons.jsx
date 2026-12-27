@@ -200,9 +200,10 @@ for (const [id, s] of Object.entries(SKILLS)) {
 export function SkillIcon({ id, art, eager, hold, className, style, plain = false }) {
   const source = emblem[id] ?? id;
   const skill = SKILLS[id];
-  const tint = source !== id && !skill?.lent && (skill?.advanced ? 'hue-rotate(-75deg) saturate(1.32)' : skill?.master ? 'hue-rotate(45deg) saturate(1.6)' : skill?.way ? 'hue-rotate(-45deg)' : 'hue-rotate(25deg) saturate(1.3)');
+  const painted = art && skillArt(id);
+  const tint = !painted && source !== id && !skill?.lent && (skill?.advanced ? 'hue-rotate(-75deg) saturate(1.32)' : skill?.master ? 'hue-rotate(45deg) saturate(1.6)' : skill?.way ? 'hue-rotate(-45deg)' : 'hue-rotate(25deg) saturate(1.3)');
   const extra = tint ? { filter: tint } : {};
-  return <Art src={art && (skillArt(id) || skillArt(source))} eager={eager} hold={hold} shapes={SKILL[source] ?? CLAW} className={className} style={{ ...extra, ...(!plain && { color: SKILL_COLOR[id] }), ...style }} />;
+  return <Art src={painted || (art && skillArt(source))} eager={eager} hold={hold} shapes={SKILL[source] ?? CLAW} className={className} style={{ ...extra, ...(!plain && { color: SKILL_COLOR[id] }), ...style }} />;
 }
 
 const STATUS = {
@@ -292,7 +293,7 @@ const ITEM = {
 /** Pass an item (or anything with templateId), or `slot` for an empty place, which is always a symbol. */
 export function ItemIcon({ item, slot, art, eager, hold, className, style }) {
   const t = item && ITEM_TEMPLATES[item.templateId];
-  return <Art src={art && item && itemArt(item.templateId)} eager={eager} hold={hold} shapes={ITEM[t?.weapon ?? t?.slot ?? (slot === 'weapon' ? 'sword' : slot)]} className={className} style={{ ...(item && { color: `var(--color-rarity-${item.rarity})` }), ...style }} />;
+  return <Art src={art && item && itemArt(item.templateId, item.rarity)} eager={eager} hold={hold} shapes={ITEM[t?.weapon ?? t?.slot ?? (slot === 'weapon' ? 'sword' : slot)]} className={className} style={{ ...(item?.rarity && { color: `var(--color-rarity-${item.rarity})` }), ...style }} />;
 }
 
 const MATERIAL = {

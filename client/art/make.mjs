@@ -1,6 +1,7 @@
 /**
  * npm run art -w client -- [filter ...] [--sheet picture.png] [--tiles picture.png] [--hands picture.png] [--columns n] [--size n] [--dry]
  * Paints pictures for equipment, things and skills into src/art and lists what is still missing.
+ *   --variants weapons|equipment|all  Paint non-Common variants to public/gear. Use --sheet to preview a selection.
  *   filter   beginnings of ids or files: `en.`, `fireball`, `frost`, `skills/mage`; floors: `7`, `11-17`; the library of parts:
  *            `parts/BLADE`. Without one it paints everything.
  *   --sheet  everything it painted, large (`--size` 256) and on tiles; --tiles: equipment on every rarity; --hands: the weapons among it
@@ -18,7 +19,11 @@ import { createServer } from 'vite';
 
 const client = fileURLToPath(new URL('..', import.meta.url));
 const cache = path.join(client, 'node_modules/.vite-art');
-const { values: { dry, columns, size, ...sheets }, positionals } = parseArgs({ allowPositionals: true, options: { sheet: { type: 'string' }, tiles: { type: 'string' }, hands: { type: 'string' }, size: { type: 'string' }, dry: { type: 'boolean' }, columns: { type: 'string' } } });
+const { values: { dry, columns, size, variants, ...sheets }, positionals } = parseArgs({ allowPositionals: true, options: { variants: { type: 'string' }, sheet: { type: 'string' }, tiles: { type: 'string' }, hands: { type: 'string' }, size: { type: 'string' }, dry: { type: 'boolean' }, columns: { type: 'string' } } });
+
+if (variants && !['weapons', 'equipment', 'all'].includes(variants)) throw new Error('Choose weapons, equipment or all for --variants');
+
+if (variants && (sheets.hands || sheets.tiles)) throw new Error('Use --sheet to preview rarity variants');
 
 const BROWSERS = [
   ...[process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean).flatMap((d) => [path.join(d, 'Google/Chrome/Application/chrome.exe'), path.join(d, 'Microsoft/Edge/Application/msedge.exe')]),
@@ -35,7 +40,7 @@ const save = {
     if (!/^\w+\/[\w.]+\.webp$/.test(name)) return;
     count++;
     if (dry) return;
-    const file = path.join(client, 'src/art', name);
+    const file = path.join(client, variants ? 'public' : 'src/art', name);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, body);
   },
@@ -71,7 +76,7 @@ const server = await createServer({
 });
 await server.listen();
 
-const query = new URLSearchParams({ save: 1, filter: positionals.join(' '), ...Object.fromEntries(Object.keys(sheets).map((k) => [k, 1])), ...(columns && { columns }), ...(size && { size }) });
+const query = new URLSearchParams({ save: 1, ...(variants && { variants }), filter: positionals.join(' '), ...Object.fromEntries(Object.keys(sheets).map((k) => [k, 1])), ...(columns && { columns }), ...(size && { size }) });
 await mkdir(cache, { recursive: true });
 // A run that was killed could not clear up after itself.
 for (const old of (await readdir(cache)).filter((name) => name.startsWith('browser-')).map((name) => path.join(cache, name))) {

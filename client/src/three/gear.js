@@ -45,9 +45,9 @@ function buildForged(g, type, gear, solid, glow) {
     } else if (rank >= 1 && made.collars.length) lights(g, made.collars.map(([y, r]) => part(torus(r + 0.008, 0.01, 8), '#fff', { p: [0, y, 0], r: [Math.PI / 2, 0, 0] })), glow);
     g.userData.shine?.();
   };
-  const here = forgedNow(gear.id);
+  const here = forgedNow(gear.id, gear.rarity);
   if (here) fill(here);
-  else loadForged(gear.id).then((made) => made && fill(made)).catch((e) => console.warn(`The shape of ${gear.id} did not load`, e));
+  else loadForged(gear.id, gear.rarity).then((made) => made && fill(made)).catch((e) => console.warn(`The shape of ${gear.id} did not load`, e));
 }
 /** The outline of a blade in light, for the moment a great skill builds up. */
 export function edgeLight(weapon, material) {
@@ -68,7 +68,7 @@ export function buildWeapon(parent, type, gear, solid) {
   const rank = RANK[gear.rarity];
   const glow = glowMaterial(RARITY_COLOR[gear.rarity], 1.2 + rank * 0.35 + (gear.enhance ?? 0) * 0.05);
 
-  if (gear.id && isForged(gear.id)) buildForged(g, type, gear, solid, glow);
+  if (gear.id && isForged(gear.id, gear.rarity)) buildForged(g, type, gear, solid, glow);
   else if (FORGED[type]) {
     const { parts, glow: shine, lamp: gems, orb, edge } = FORGED[type][gear.region]({ trim, k: 1 + rank * 0.05 });
     attach(g, parts, solid);

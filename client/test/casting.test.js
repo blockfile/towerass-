@@ -28,3 +28,36 @@ test('a late cancellation suppresses a falling spell without stopping the next c
   queue.forEach((e) => e.run());
   assert.equal(u.pendingSpells.size, 0);
 });
+
+test('the channel stays interruptible through its final pulse and a stale cancel cannot stop a new spell', async () => {
+  const { trackCast, stopCast } = await import('../src/fight/castClock.js');
+  const queue = [];
+  const game = { at: (time, run) => queue.push({ time, run }) };
+  let released = 0;
+  const u = { actor: { relax: () => released++ } };
+  const e = { s: 'fountain', at: 1, hit: 1.42, channelUntil: 2.62 };
+  trackCast(game, u, skillAt(e.s), e);
+  queue.filter(x => x.time < 2).forEach(x => x.run());
+  assert.equal(u.casting, e);
+  stopCast(u, { s: e.s, at: 0 });
+  assert.equal(u.casting, e);
+  stopCast(u, e);
+  assert.equal(released, 1);
+  assert.equal(e.cancelled, true);
+  assert.equal(u.casting, null);
+  assert.equal(u.pendingSpells.size, 0);
+});
+
+test('Wellkeeper places a healing spring and channels light without sharing Blizzard visuals', () => {
+  const pool = skillAt('coldSpring', 10);
+  assert.equal(pool.fx, 'spring');
+  assert.equal(pool.ends.element, 'light');
+  assert.ok(pool.aid[0].grant.some(x => x.id === 'regen'));
+  const skill = skillAt('fountain');
+  assert.equal(skill.element, 'light');
+  assert.equal(skill.fx, 'spring');
+  const slow = spellTiming(skill, { speed: 100, attrs: { dex: 0 } });
+  const quick = spellTiming(skill, { speed: 100, attrs: { dex: 100 } });
+  assert.ok(quick.wind < slow.wind);
+  assert.ok(Math.abs((quick.dur - quick.wind) - (slow.dur - slow.wind)) < 1e-8);
+});

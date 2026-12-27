@@ -7,7 +7,7 @@
  *          zone (once at the aim point, after `delay`) | field (stays at the aim point for `time`, works every `every`)
  *          song (follows the hero for `time` or until the next song; works on everyone within `r`)
  *          aid (nothing but its `aid`) | passive (`mods` per level, always active, takes no slot)
- *   wind   seconds from press to release. dur includes recovery. castTime marks spells that can be cancelled by dodging.
+ *   wind   seconds from press to release. dur includes recovery. castTime marks interruptible preparations. Channels stay interruptible until the last pulse.
  *   power  damage as a multiple of attack, split over `hits` that are `every` apart. For a field: per second.
  *   poise  how much it fills an enemy's Break bar. For a field: per second.
  *   element what kind of damage it does, which decides what it is strong and weak against: see effects.js
@@ -247,11 +247,14 @@ const list = [
 /** DEX shortens spell preparation only. The projectile or falling strike still travels at its usual speed. */
 export const castReduction = (attrs) => Math.min(0.2, 0.002 * (attrs?.dex ?? 0));
 
+// A channel commits its cost on the first pulse. DEX speeds up preparation, not the interval between pulses.
+export const channelDuration = (skill) => skill.channel ? (skill.hits - 1) * skill.every : 0;
+
 export function spellTiming(skill, stats, swift = 0) {
   const pace = haste(stats, swift);
   if (!skill.castTime) return { wind: skill.wind / pace, dur: skill.dur / pace };
   const wind = skill.wind * (1 - castReduction(stats.attrs)) / (1 + swift);
-  return { wind, dur: wind + (skill.dur - skill.wind) / pace };
+  return { wind, dur: wind + channelDuration(skill) + (skill.dur - skill.wind) / pace };
 }
 
 const BASE = { mana: 0, cd: 0, gain: 0, poise: 0, hits: 1, every: 0, to: [], aid: [] };

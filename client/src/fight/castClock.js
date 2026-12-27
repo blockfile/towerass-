@@ -3,10 +3,10 @@ export function trackCast(game, u, skill, e) {
   u.casting = e;
   const pending = u.pendingSpells ??= new Map();
   pending.set(e.s, e);
-  game.at(e.hit, () => {
+  game.at(e.channelUntil ?? e.hit, () => {
     if (u.casting === e) u.casting = null;
   });
-  game.at(e.hit + (skill.delay ?? 0) + (skill.hits - 1) * skill.every, () => {
+  game.at(e.channelUntil ?? (e.hit + (skill.delay ?? 0) + (skill.hits - 1) * skill.every), () => {
     if (pending.get(e.s) === e) pending.delete(e.s);
   });
 }

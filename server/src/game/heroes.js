@@ -279,7 +279,13 @@ export const heroes = {
     n = Math.max(1, Math.round(this.keepOath(h, n * this.takeStand(h) * this.softened(foe), foe)));
     h.reviving = null;
     h.skill.hits += 1;
+    const breaksCast = h.casting && n > h.shield;
     this.lose(h, n, foe.id, { deadly: true });
+    // Only an enemy hit through the shield can break concentration. Damage over time and shared losses bypass hurt().
+    if (breaksCast && (h.hp >= 1 || h.graceLeft)) {
+      const cancelled = this.cancelCast(h, at);
+      if (cancelled) this.tellCancel(h, cancelled, true);
+    }
     if (h.hp >= 1) {
       if (inflict) this.inflict(h, inflict, foe);
       return;

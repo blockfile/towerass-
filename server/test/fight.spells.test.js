@@ -196,3 +196,73 @@ it('balance simulations prefer the same spell more when it takes less time to ca
   }
   expect(value(100)).toBeGreaterThan(value(0));
 });
+
+it.each([['skyAnswers', 1, 7], ['skyAnswers', 10, 9], ['fallingShelf', 1, 3], ['fountain', 5, 3]])(
+  '%s rank %i holds the caster until every pulse lands', (id, rank, pulses) => {
+    const job = { fountain: 'wellkeeper', skyAnswers: 'stormcaller', fallingShelf: 'winterwright' }[id];
+    const { fight, h, foe } = duel({ dice: evenDice, party: [[id === 'fountain' ? 'cleric' : 'mage',
+      { level: 70, job, jobLevel: 70, skills: { [id]: rank }, slots: [id], attrs: { ...startingAttrs(), dex: 50 } }]] });
+    cast(fight, h, id);
+    const event = h.casting.event;
+    const events = run(fight, event.hit - fight.now + .05);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+    expect(h.busyUntil).toBeGreaterThan(event.channelUntil);
+    expect(fight.view('h0').me.casting).toMatchObject({ s: id, channelUntil: event.channelUntil });
+    press(fight, h, 'cast', fight.now, { skill: h.basic });
+    events.push(...run(fight, 4));
+    expect(of(events, 'deny', { why: 'busy' })).toHaveLength(1);
+    expect(of(events, 'dmg', { by: h.id, id: foe.id, s: id })).toHaveLength(pulses);
+    expect(h.casting).toBeNull();
+  },
+);
+
+it.each(['dodge', 'hit'])('%s stops future pulses only and keeps the spent mana and cooldown', (cause) => {
+  const { fight, h, foe } = arena('skyAnswers');
+  cast(fight, h, 'skyAnswers');
+  run(fight, .9);
+  const hp = foe.hp;
+  const ready = h.ready.skyAnswers;
+  const mana = h.mana;
+  if (cause === 'hit') fight.hurt(h, .25, foe, fight.now);
+  else press(fight, h, 'dodge');
+  expect(h.casting).toBeNull();
+  expect(h.mana).toBe(mana);
+  expect(h.ready.skyAnswers).toBe(ready);
+  expect(h.busyUntil).toBeLessThanOrEqual(fight.now);
+  const events = run(fight, 4);
+  expect(of(events, 'castCancel')).toMatchObject([{ ready, interrupted: cause === 'hit' }]);
+  expect(foe.hp).toBe(hp);
+});
+
+it('direct HP damage breaks preparation, while shields and indirect losses protect the cast', () => {
+  const { fight, h, foe } = arena('cataclysm');
+  cast(fight, h, 'cataclysm');
+  fight.lose(h, 2, foe.id, { dot: 'burn' });
+  fight.shield(h, 1000, 2);
+  fight.hurt(h, .25, foe, fight.now);
+  expect(h.casting).toBeTruthy();
+  run(fight, .45);
+  h.shield = 0;
+  h.mercyUntil = 0;
+  fight.hurt(h, .25, foe, fight.now);
+  expect(h.casting).toBeNull();
+  expect(h.ready.cataclysm).toBe(0);
+  expect(h.mana).toBe(h.stats.mana);
+  expect(of(run(fight, 2), 'dmg', { by: h.id })).toHaveLength(0);
+});
+
+it('Silver fountain restores allies inside each ripple, then stops healing when interrupted', () => {
+  const { fight, h, foe } = duel({ dice: evenDice, party: [['cleric', { level: 70, job: 'wellkeeper', jobLevel: 70, skills: { fountain: 1 } }], 'warrior'] });
+  const ally = fight.heroes[1];
+  ally.hp *= .4;
+  const before = ally.hp;
+  cast(fight, h, 'fountain');
+  run(fight, .6);
+  expect(ally.hp).toBeGreaterThan(before);
+  expect(foe.statuses.has('wet')).toBe(true);
+  const afterOne = ally.hp;
+  run(fight, .6);
+  expect(ally.hp).toBeGreaterThan(afterOne);
+  press(fight, h, 'dodge');
+  expect(of(run(fight, 1), 'heal', { by: h.id })).toEqual([]);
+});
