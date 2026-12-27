@@ -3,9 +3,10 @@ import test, { after, before } from 'node:test';
 import { CLASSES, COMBOS, SKILLS, skillAt } from '@ascension/shared';
 import { setSound, sfx, unlockSound } from '../src/fight/sound.js';
 
-// Record oscillator and noise-filter starts without a sound card or real-time waits.
+// Record oscillators, noise filters and cached one-shots without a sound card.
 let ms = 0;
 const voices = [];
+const impactLevels = [];
 const gain = { setTargetAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {}, exponentialRampToValueAtTime() {} };
 const node = () => ({ connect: (output) => output, start() {}, stop() {} });
 const source = (kind) => ({
@@ -19,10 +20,23 @@ class AudioContext {
   sampleRate = 48000;
   get currentTime() { return ms / 1000; }
   createPeriodicWave() { return {}; }
-  createBuffer() { return { getChannelData: () => new Float32Array(1) }; }
+  createBuffer(_, size, rate) {
+    const data = new Float32Array(size);
+    return { getChannelData: () => data, duration: size / rate };
+  }
   createGain() { return { ...node(), gain: { ...gain } }; }
   createDynamicsCompressor() { return node(); }
-  createBufferSource() { return node(); }
+  createBufferSource() {
+    return {
+      ...node(), playbackRate: { value: 1 },
+      connect(output) { this.output = output; return output; },
+      start() {
+        assert.ok(this.playbackRate.value >= .95 && this.playbackRate.value <= 1.05);
+        if (this.output.gain) impactLevels.push(this.output.gain.value);
+        voices.push(['buffer', this.buffer.duration]);
+      },
+    };
+  }
   createBiquadFilter() { return { ...source('noise'), Q: {} }; }
   createOscillator() { return source('tone'); }
 }
@@ -54,6 +68,29 @@ test('a critical strike has a distinct sound and cuts through the first ordinary
     for (let i = 0; i < 9; i++) sfx.hit({ crit: 1 });
   }), [...normal, ...critical]);
   for (const event of [{ echo: 1 }, { dot: 'burn' }, { c: 'shatter' }]) assert.deepEqual(play(() => sfx.hit(event)), []);
+});
+
+test('rapid attacks preserve the critical rhythm without stacking duplicate contacts', () => {
+  for (let i = 0; i < 12; i++) {
+    const attack = () => sfx.hit({ crit: i % 2, e: 'blade' });
+    const one = play(attack, 140);
+    assert.equal(one.filter(([kind, duration]) => kind === 'buffer' && duration < 1).length, 1);
+    assert.deepEqual(play(attack, 10), []);
+  }
+});
+
+test('a streak of critical strikes leaves room for the next warning', () => {
+  const crit = () => sfx.hit({ crit: 1 });
+  const strike = (wait) => {
+    play(crit, wait);
+    return impactLevels.at(-1);
+  };
+  const first = strike(500);
+  const repeat = strike(140);
+  assert.ok(repeat > 0 && repeat < first);
+  play(() => sfx.flash(true), 120);
+  assert.ok(strike(20) < repeat);
+  assert.equal(strike(500), first);
 });
 
 test('all active skills and combos have cues, and each basic attack sounds different', () => {

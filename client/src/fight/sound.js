@@ -1,7 +1,8 @@
 /** One AudioContext for the whole game. The two buses share a limiter but have independent volume. */
 import { createScore } from './music.js';
+import { makeImpacts } from './percussion.js';
 
-let ctx, out, master, music, duck, effects, noiseBuffer, score, scene;
+let ctx, out, master, music, duck, effects, noiseBuffer, impacts, score, scene;
 const KEY = 'ascension.sound';
 function read(key, fallback) {
   try {
@@ -82,6 +83,7 @@ export function unlockSound() {
   effects.connect(master);
   master.gain.value = 0;
   score = createScore(ctx, duck);
+  impacts = makeImpacts(ctx);
   noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const data = noiseBuffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -144,7 +146,7 @@ function noise(f, { to = f, dur = 0.15, vol = 0.3, q = 1, type = 'bandpass', del
   s.stop(t + dur + 0.02);
 }
 
-let lastHit = 0;
+let lastHit = 0, lastCritical = -Infinity;
 /** A plucked string: a bright start that settles into the note. */
 function pluck(f, { vol = 0.09, dur = 0.5, delay = 0 } = {}) {
   tone(f, { dur, vol, type: 'triangle', delay });
@@ -303,15 +305,19 @@ function heard(own, play, group, gap = 0) {
   }
 }
 
-/** Broad impacts are low. The critical cue has a short metallic crack and a bright, falling double ring. */
-function critical() {
-  noise(5200, { to: 670, dur: 0.095, vol: 0.46, q: 0.8 });
-  tone(235, { to: 62, dur: 0.17, vol: 0.36 });
-  tone(1320, { to: 1050, dur: 0.24, vol: 0.17, type: 'triangle', delay: 0.01 });
-  tone(3140, { to: 2870, dur: 0.31, vol: 0.09, delay: 0.035 });
+/** Vary the weight of repeated strikes without changing the critical accent. */
+function impact(kind, volume) {
+  if (!ctx || !on) return;
+  const src = ctx.createBufferSource();
+  const amp = ctx.createGain();
+  src.buffer = impacts[kind];
+  src.playbackRate.value = .95 + .1 * Math.random();
+  amp.gain.value = level * volume;
+  src.connect(amp).connect(out);
+  src.start();
 }
 const CONTACT = {
-  blade: () => noise(2800, { to: 690, dur: 0.07, vol: 0.33 }),
+  blade: () => noise(3100, { to: 720, dur: .09, vol: .21, q: .72 }),
   blunt: () => noise(540, { to: 170, dur: 0.11, vol: 0.36, q: 0.65 }),
   poison: () => noise(900, { to: 260, dur: 0.17, vol: 0.29, q: 2.6 }),
   shadow: () => tone(250, { to: 78, dur: 0.17, vol: 0.11, type: 'sawtooth' }),
@@ -394,7 +400,11 @@ export const sfx = {
     if (crit) {
       // Even when an ordinary knife just landed, let the first critical through.
       lastHit = now;
-      return heard(true, critical, 'critical', 105);
+      return heard(true, () => {
+        // Let the first crack lead, then leave space for the music and warnings.
+        impact('crit', now - lastCritical < 225 ? .33 : .48);
+        lastCritical = now;
+      }, 'critical', 105);
     }
     if (lastHit && now - lastHit < 65) return;
     lastHit = now;
@@ -405,7 +415,8 @@ export const sfx = {
         return;
       }
       (CONTACT[e] ?? CONTACT.blade)();
-      tone(heavy ? 168 : 120, { to: heavy ? 47 : 55, dur: heavy ? 0.2 : 0.09, vol: heavy ? 0.36 : 0.2 });
+      if (heavy) impact('heavy', .43);
+      else impact('hit', .33);
     });
   },
   hurt() {
