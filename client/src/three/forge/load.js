@@ -2,13 +2,13 @@
 import { ITEM_TEMPLATES } from '@ascension/shared';
 import { variantKey } from '../../art/variant.js';
 
-const files = import.meta.glob('./floors/*.js');
+const files = import.meta.glob(['./floors/*.js', './bows.js']);
 const ready = new Map();
-const fileOf = (id) => `./floors/f${ITEM_TEMPLATES[id]?.floor}.js`;
+const fileOf = (id) => id.endsWith('.bow') ? './bows.js' : `./floors/f${ITEM_TEMPLATES[id]?.floor}.js`;
 
 // The first Common weapons of a region still use the models in ../weapons.js.
 export const isForged = (id, rarity) => Boolean(ITEM_TEMPLATES[id]?.weapon &&
-  (variantKey(id, rarity) || (files[fileOf(id)] && !/^[a-z]{2}\./.test(id))));
+  (id.endsWith('.bow') || variantKey(id, rarity) || (files[fileOf(id)] && !/^[a-z]{2}\./.test(id))));
 export const forgedNow = (id, rarity) => ready.get(variantKey(id, rarity) ?? id);
 export const weaponHere = (look) => {
   const weapon = look?.weapon;

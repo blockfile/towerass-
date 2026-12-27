@@ -1,4 +1,5 @@
 /** Rarity-specific silhouettes, shared by the painter and the weapon in hand. */
+import { bow } from './bows.js';
 import { at, bit } from './bits.js';
 import { BLADE, GRIP, GUARD, KNIFE, POMMEL, sword } from './blades.js';
 import { finish } from './finish.js';
@@ -97,5 +98,5 @@ function instrument({ rank, n, pick, metal, base, trim, light, enamel }) {
   ];
 }
 
-const recipes = { sword: blade, staff: rod, daggers: knives, mace: hammer, lute: instrument };
+const recipes = { bow, sword: blade, staff: rod, daggers: knives, mace: hammer, lute: instrument };
 export const weaponVariant = (piece, rarity) => recipes[piece.weapon](finish(piece, rarity));

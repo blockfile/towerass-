@@ -32,7 +32,7 @@ import { circleShadow } from './textures.js';
 import { buildHero, clipOf, poseHumanoid, windupOf } from './humanoid.js';
 import { damp, disposeTree, ease } from './kit.js';
 
-export const CLASS_MODELS = ['warrior', 'assassin', 'mage', 'cleric', 'bard'];
+export const CLASS_MODELS = ['warrior', 'assassin', 'mage', 'cleric', 'bard', 'archer'];
 /** No boss may hide the arena behind itself. */
 const TALLEST = 4.7;
 const WIDEST = 2.4;

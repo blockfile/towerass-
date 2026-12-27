@@ -1,5 +1,5 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, SKILLS, TAKES, supportPower, WEAK, WRONG, attackOf, barred, criticalStatus, forward, givesWay, haste, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { BREAK, SKILLS, TAKES, supportPower, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, givesWay, haste, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { linkCast } from './sequences.js';
 import { dist, mod, r2, r3 } from './measure.js';
 
@@ -110,7 +110,7 @@ export const skills = {
       h.chain = null;
       this.makeReady(h, [h.master], SOONER.chain);
     }
-    if (skill.cd && !free) h.ready[skill.id] = r3(at + skill.cd * (1 - 0.001 * (h.attrs?.dex ?? 0)) / (1 + this.value(h, 'tempo')) - (job.inTime ?? 0));
+    if (skill.cd && !free) h.ready[skill.id] = r3(at + cooldownSeconds(skill, h.stats, this.value(h, 'tempo')) - (job.inTime ?? 0));
     const event = { id: h.id, key: m.skill, s: skill.id, l: skill.level, at: r3(at), hit: r3(hit), x: r2(from.x), z: r2(from.z), yaw: r2(yaw), tx: r2(tx), tz: r2(tz), ready: h.ready[skill.id] ?? 0 };
     if (skill.castTime) {
       // Reserve the cost now. No shot, damage, heat or follow-up exists until release.
@@ -382,6 +382,8 @@ export const skills = {
     const sure = critical || (critIf && !wrong && (critIf === 'any' || (broken && [critIf].flat().includes('broken'))));
     const crit = sneak > 0 || sure || this.rng.chance(h.stats.crit / 100 + this.value(h, 'keen'));
     let n = attackOf(h.stats, skill) * power * (x + sneak) * this.force(h, foe) * this.rng.range(0.95, 1.05);
+    if (skill.kind === 'shot' && attackStat(skill) === 'atk') n *= 1 + mod(h, 'ranged');
+    if (h.classId === 'archer' && skill.arrow && Math.hypot(h.x - foe.x, h.z - foe.z) >= 6) n *= 1.12;
     if (crit) n *= h.stats.critDmg / 100;
     if (broken) n *= 1 + BREAK.bonus + mod(h, 'vsBroken');
     if (foe.statuses.size) n *= 1 + mod(h, 'vsStatus') + (h.classId === 'assassin' ? 0.2 : 0);

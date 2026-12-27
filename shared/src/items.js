@@ -1,7 +1,8 @@
 import { CLASSES, MAX_LEVEL } from './classes.js';
 import { difficultyOf, regionOf } from './floors.js';
 import { LOOT_ROWS, WEAPON_KINDS } from './loot/index.js';
-import { POWERS, RELIC_ROWS, powerFrom } from './relics.js';
+import { traitsOf } from './traits.js';
+import { RELIC_ROWS, powerFrom } from './relics.js';
 
 /**
  * `power` is how much of a power of the relics a find of this rarity brings along, in shares. A relic has its own instead.
@@ -27,6 +28,7 @@ export const STATS = {
   critDmg: { name: 'Crit damage', base: 4, perLevel: 0.25, pct: true },
   speed: { name: 'Speed', base: 1.6, perLevel: 0.06 },
   mana: { name: 'Mana', base: 6, perLevel: 0.8 },
+  cdr: { name: 'Cooldown reduction', base: 1.1, perLevel: .012, pct: true },
 };
 export const STAT_IDS = Object.keys(STATS);
 
@@ -157,46 +159,56 @@ const curve = (stat, level) => STATS[stat].base + STATS[stat].perLevel * level;
 const wielders = Object.fromEntries(Object.values(CLASSES).map(c => [c.weapon, c]));
 export const weaponClass = (weapon) => wielders[weapon];
 
-/** A weapon rolls for its wielder even if someone else finds it. Universal gear
- * follows the finder. Maces and lutes serve physical and magical skills. */
-export function gearAttacks(template, classId) {
-  const weapon = template.weapon ?? CLASSES[classId]?.weapon;
-  if (weapon === 'staff') return ['matk'];
-  if (weapon === 'sword' || weapon === 'daggers') return ['atk'];
-  return ['atk', 'matk'];
-}
-
-/** Roll a new item, with no owner or id yet. */
-export function rollItem(rng, { templateId, rarity, level, classId }) {
-  const template = ITEM_TEMPLATES[templateId];
-  const wearer = weaponClass(template.weapon)?.id ?? classId;
-  const attacks = gearAttacks(template, wearer);
+/** Rarity unlocks the next fixed trait. No part of a piece depends on its finder or the loot RNG. */
+export function itemProfile(template, rarity) {
+  const { weapon, slot, lean, boss, bound } = template;
+  const { affinity, signature, main, order, weights: fixed } = traitsOf(template);
   const r = rarityOf(rarity);
-  const bonus = template.boss ? 1.05 : 1;
-  const stats = {};
-  for (const [stat, mult] of Object.entries(SLOTS[template.slot].leans[template.lean])) {
-    stats[stat] = round(stat, curve(stat, level) * mult * r.mult * bonus * rng.range(0.94, 1.06));
+  const ring = slot === 'ring' && !boss;
+  const weights = ring ? { [main]: { hp: 1.55, def: 1.3, speed: 1.6, mana: 1.8, atk: .98, matk: 1.08, crit: 2.1, critDmg: 1.85 }[main] }
+    : { ...(fixed ?? SLOTS[slot].leans[lean]) };
+  if (weapon === 'staff') {
+    weights.matk = weights.atk * 1.08;
+    delete weights.atk;
+    if (weights.crit) {
+      weights.mana = weights.crit;
+      delete weights.crit;
+    }
+  } else if (weights.atk && (weapon === 'lute' || weapon === 'mace')) {
+    weights.matk = weights.atk * 1.05;
+  } else if (!ring && weights.atk && lean === 'mana') {
+    weights.matk = weights.atk * 1.25;
+    delete weights.atk;
   }
-  if (stats.atk != null && attacks.includes('matk')) {
-    const focus = template.weapon === 'staff' ? 1.08 : ['lute', 'mace'].includes(template.weapon) ? 1.05 : template.lean === 'mana' ? 1.25 : 1;
-    stats.matk = round('matk', stats.atk * focus);
-    if (!attacks.includes('atk')) delete stats.atk;
-  }
-  const pool = STAT_IDS.filter(s => !(s in stats) && (s !== 'atk' && s !== 'matk' || attacks.includes(s)));
-  const subs = [];
-  for (let i = 0; i < r.subs && pool.length; i++) {
-    const stat = pool.splice(rng.int(0, pool.length - 1), 1)[0];
-    subs.push({ stat, value: Math.max(1, round(stat, curve(stat, level) * 0.42 * r.mult * rng.range(0.85, 1.15))) });
-  }
-  const power = r.power && !template.boss && !template.bound && rng.pick(Object.keys(POWERS).filter(id => {
-    if (id === 'atkPct' && attacks.length === 1) return false;
-    return !POWERS[id].good || POWERS[id].good.includes(wearer);
-  }));
-  return { templateId, slot: template.slot, rarity, level, stats, subs, splitAttack: true, ...(power && { power }), enhance: 0 };
+  const subs = [...new Set([...order, 'cdr', 'hp', 'def', 'mana', 'speed'])].filter(stat => !(stat in weights)).slice(0, r.subs);
+  const power = !boss && !bound && (ring || r.power) ? signature : undefined;
+  return { affinity, weights, subs, power };
 }
 
-/** What a piece does besides its stats: { [mod]: amount }, empty for most. */
-export const modsOfItem = ({ templateId, rarity, power }) => ITEM_TEMPLATES[templateId].power ?? (power ? powerFrom(power, rarityOf(rarity).power) : {});
+/** The caller rolls the drop, rarity and level. This function only materializes that fixed recipe. */
+export function makeItem({ templateId, rarity, level }) {
+  const template = ITEM_TEMPLATES[templateId];
+  const { weights, subs, power } = itemProfile(template, rarity);
+  const r = rarityOf(rarity);
+  const stats = {};
+  for (const [stat, mult] of Object.entries(weights)) {
+    stats[stat] = Math.max(1, round(stat, curve(stat, level) * mult * r.mult * (template.boss ? 1.05 : 1)));
+  }
+  const extra = subs.map(stat => ({ stat, value: Math.max(1, round(stat, curve(stat, level) * .42 * r.mult)) }));
+  return { templateId, slot: template.slot, rarity, level, stats, subs: extra, splitAttack: true, ...(power && { power }), enhance: 0 };
+}
+
+// Keep the public loot API for simulation tools and older clients.
+export const rollItem = (_rng, spec) => makeItem(spec);
+
+/** Rings carry their signature from Common onward. Relic and binding effects stay hand-authored. */
+export function modsOfItem({ templateId, rarity, power }) {
+  const t = ITEM_TEMPLATES[templateId];
+  if (t.power) return t.power;
+  if (!power) return {};
+  const shares = t.slot === 'ring' ? .6 + .1 * rarityRank(rarity) : rarityOf(rarity).power;
+  return powerFrom(power, shares);
+}
 
 export const MAX_ENHANCE = 15;
 export const ENHANCE_STEP = 0.07;

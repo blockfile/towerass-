@@ -15,6 +15,7 @@ const effects = {
   stun: [{}, 'Stun enemies'], frozen: [{}, 'Freeze enemies'],
 };
 const shapes = {
+  shot: [{ arrow: true, n: 1, spread: 0, range: 16, speed: 28, size: .3 }, 'with an arrow over {range} m'],
   cone: [{ r: 4.3, arc: 1.95 }, 'in a {r} m arc'],
   line: [{ range: 10, w: 2 }, 'in a {range} m line'],
   nova: [{ r: 5.2 }, 'within {r} m'],
@@ -64,7 +65,7 @@ function attack(id, name, emblem, fx, kind, element, status, power, mana, cd, hi
   const [payload, effect] = effects[status];
   const time = ({ stun: 1, frozen: 1.7, rooted: 2.3, silenced: 2.6, frightened: 2.4, blinded: 3 })[status] ?? 4;
   const text = (hits > 1 ? '{hits} hits for a total of ' : 'Deal ') + '{power%} ' + element + ' damage ' + area + '. ' + effect + ' for {to.0.time} s.';
-  const clip = cast ? 'castBig' : kind === 'dash' ? 'attack' : hits > 1 ? 'flurry' : kind === 'cone' ? 'heavy' : 'cast';
+  const clip = kind === 'shot' ? 'draw' : cast ? 'castBig' : kind === 'dash' ? 'attack' : hits > 1 ? 'flurry' : kind === 'cone' ? 'heavy' : 'cast';
   const wind = cast || (kind === 'dash' ? .08 : .16);
   return { id, name, emblem, text, kind, element, ...geometry, fx, clip, wind, dur: wind + .28 + .07 * (hits - 1),
     ...(cast && { castTime: true }), power, poise: Math.round(power * (element === 'blunt' ? 3.4 : 2)), mana, cd, hits, every: hits > 1 ? .115 : 0,
@@ -81,6 +82,32 @@ function attack(id, name, emblem, fx, kind, element, status, power, mana, cd, hi
 }
 
 export const ADVANCED = {
+  sharpshooter: [
+    attack('whistleBolt', 'Whistling head', 'quickArrow', 'arrow', 'shot', 'blade', 'frightened', 1.84, 12, 6),
+    rally('spotter', 'Spotter', 'eagleEye', 'bless', 'keen', 'shield'),
+    passive('trueNorth', 'True north', 'longDraw', 'critDmg'),
+    attack('armorPunch', 'Armor punch', 'broadhead', 'arrow', 'shot', 'blade', 'sunder', 2.45, 16, 8),
+    passive('sightLine', 'Sight line', 'eagleEye', 'crit'),
+    attack('hailLine', 'Hail of steel', 'splitVolley', 'arrowRain', 'zone', 'blade', 'bleed', 3.3, 21, 11, 3),
+    rally('stillBreath', 'Still breath', 'steadyGrip', 'ward', 'tempo', 'heal', true),
+    passive('heavyString', 'Heavy string', 'twinShot', 'poise'),
+    attack('lanceBolt', 'Siege arrow', 'longDraw', 'arrow', 'shot', 'blade', 'stun', 5.8, 31, 17, 1, .58),
+    passive('rangeDrill', 'Range drill', 'quickArrow', 'atkPct'),
+    passive('deadCenter', 'Dead center', 'broadhead', 'vsBroken'),
+  ],
+  ranger: [
+    attack('siltShot', 'Silt shot', 'pinningShot', 'arrow', 'shot', 'blade', 'blinded', 1.8, 12, 6),
+    rally('fieldKit', 'Field dressing', 'woodcraft', 'heal', 'guard', 'heal'),
+    passive('leafMantle', 'Leaf mantle', 'woodcraft', 'hpPct'),
+    attack('webBolt', 'Web bolt', 'thornSnare', 'arrow', 'shot', 'blade', 'slow', 2.35, 15, 8),
+    passive('sapCoat', 'Resin coating', 'viperShot', 'dot'),
+    attack('foxFire', 'Fox trap', 'briarMaze', 'venomCloud', 'zone', 'poison', 'poison', 3.05, 20, 11, 2),
+    rally('tailTrack', 'Fresh tracks', 'windstep', 'ward', 'swift', 'shield', true),
+    passive('ambushPoint', 'Ambush point', 'thornSnare', 'vsSlow'),
+    attack('blackthorn', 'Blackthorn volley', 'skyfallVolley', 'arrowRain', 'zone', 'blade', 'rooted', 5.5, 30, 17, 3, .53),
+    passive('trailRations', 'Trail rations', 'woodcraft', 'manaPct'),
+    passive('hunterInstinct', 'Hunting instinct', 'pinningShot', 'vsStatus'),
+  ],
   holdfast: [
     attack('anchorDrop', 'Anchor drop', 'earthshaker', 'quake', 'nova', 'blunt', 'rooted', 1.85, 12, 6),
     rally('ironCircle', 'Iron circle', 'oathguard', 'ward', 'guard', 'shield'),

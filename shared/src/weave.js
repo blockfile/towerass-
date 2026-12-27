@@ -6,7 +6,10 @@
  *   mirror  strikes with the shape of the blow answered last;   price  share of HP it costs
  *   from 'axe'  a line from where the thing lies to where the hero stands
  */
+import { ARCHER_WAYS } from './archery.js';
+
 export const WAY_ROWS = [
+  ...ARCHER_WAYS,
   // ---- Holdfast
   { id: 'bedrock', way: true, stats: ['str', 'dex'], name: 'Bedrock', text: 'For {stands.time} s you stand. The next blow in that time, also a red one, does {stands.keep%} of its damage, and the ground gives it back: {stands.answer.power%} blunt damage within {stands.answer.r} m. If no blow comes, half of the wait is given back.', kind: 'aid', wind: 0, dur: 0.2, mana: 12, cd: 9, aid: [{ who: 'self' }], stands: { time: 0.8, keep: 0.45, answer: { element: 'blunt', kind: 'nova', r: 4.4, power: 4.2, poise: 14, fx: 'quake' } }, clip: 'guard', fx: 'ward',
     five: ['It counts as a perfect parry.', (s) => { s.stands.perfect = true; }], ten: ['Roots everyone it strikes for 2.5 s.', (s) => { s.stands.answer.to.push({ id: 'rooted', time: 2.5 }); }] },
@@ -55,6 +58,8 @@ export const WAY_ROWS = [
     five: ['The shout silences for 2.5 s.', (s) => { s.again.to.push({ id: 'silenced', time: 2.5 }); }], ten: ['Enemies who hear it deal 15% less damage.', (s) => { s.note.weaken = 0.15; }] },
 ];
 export const WAYS = {
+  sharpshooter: [['silentFlight', 'broadhead'], ['heartSeeker', 'longDraw']],
+  ranger: [['tripWire', 'thornSnare'], ['pathfinder', 'windstep']],
   holdfast: [['bedrock', 'ironResolve'], ['standard', 'oathguard']],
   reaver: [['bloodPrice', 'battleTrance'], ['stayingAxe', 'rend']],
   plaguewright: [['steepedBlades', 'venomBlade'], ['jars', 'venomCloud']],
@@ -69,6 +74,7 @@ export const WAYS = {
 export const WAY_LEVEL = 40;
 /** What may be learned from another class, and what is different about the lent form. Always as strong as level 5, without its gifts. */
 export const LOANS = {
+  twinShot: null, broadhead: null, pinningShot: null,
   shieldBash: null, rend: null, earthshaker: null,
   fanOfKnives: null, venomCloud: null, numbingDart: (s) => { Object.assign(s.to[0], { value: 0.084 }); },
   fireball: null, arcLightning: null, frostNova: null,

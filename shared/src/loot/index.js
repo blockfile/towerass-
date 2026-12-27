@@ -1,7 +1,7 @@
 /**
  * What is found on each floor besides the relic of its boss. What is found on one floor is found on no other.
  *
- *   odd floors    a weapon in five forms, one for each class, and two other pieces
+ *   odd floors    a weapon in six forms, one for each class, and two other pieces
  *   even floors   the five kinds the floor below did not have, so that three floors in a row always bring every kind
  *
  * A row is [id, name, kind, leaning]. `kind` is a slot or the form of a weapon, `leaning` one of SLOTS[slot].leans in items.js.
@@ -21,7 +21,7 @@ import i from './floors-90-100.js';
 
 /** { [floorId]: rows } */
 export const LOOT_ROWS = { ...a, ...b, ...c, ...d, ...e, ...f, ...g, ...h, ...i };
-export const WEAPON_KINDS = ['sword', 'daggers', 'staff', 'mace', 'lute'];
+export const WEAPON_KINDS = ['sword', 'daggers', 'staff', 'mace', 'lute', 'bow'];
 
 /** Two of these in turn share the odd floors with the weapons. */
 const ROUND = ['gloves', 'ring', 'necklace', 'artifact', 'boots', 'helmet', 'armor'];

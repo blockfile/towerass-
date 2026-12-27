@@ -1,6 +1,6 @@
 import {
   SIGNS, JAR, BASE_EXP, BASE_GOLD, CLASSES, Rng,
-  difficultyOf, farmingFactor, floorOf, lootOf, relicOf, rollFind, rollItem, rollRarity,
+  difficultyOf, farmingFactor, floorOf, lootOf, relicOf, rollFind, makeItem, rollRarity,
 } from '@ascension/shared';
 
 /**
@@ -34,7 +34,7 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
     return pool.length === 1 ? pool[0] : rng.pick(pool);
   };
   /** `kind`: find, relic or first, see drops.js in the shared rules. */
-  const drop = (kind, template) => out.items.push(rollItem(rng, { templateId: template.id, rarity: rollRarity(rng, floorId, difficultyId, kind), level, classId }));
+  const drop = (kind, template) => out.items.push(makeItem({ templateId: template.id, rarity: rollRarity(rng, floorId, difficultyId, kind), level }));
   const add = (id, n) => n > 0 && (out.materials[id] = (out.materials[id] ?? 0) + n);
 
   add('ember', Math.round(rng.range(2, 4) * difficulty.reward));

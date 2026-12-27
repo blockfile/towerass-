@@ -52,7 +52,9 @@ test('all added equipment and relics have a painter on their floor', async () =>
 
 test('each forged weapon builds in hand, including both daggers and the parts used by skills', async () => {
   const forge = await recipes(new URL('../src/three/forge/floors/', import.meta.url));
-  const expected = pieces.filter((t) => t.weapon && !/^[a-z]{2}\./.test(t.id));
+  const bows = (await import('../src/three/forge/bows.js')).default;
+  for (const [id, recipe] of Object.entries(bows)) forge.set(id, recipe);
+  const expected = pieces.filter((t) => t.weapon && (t.weapon === 'bow' || !/^[a-z]{2}\./.test(t.id)));
   assert.deepEqual([...forge.keys()].sort(), expected.map((t) => t.id).sort());
   for (const t of expected) checkWeapon(t, forge.get(t.id));
 });

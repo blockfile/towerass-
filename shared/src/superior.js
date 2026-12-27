@@ -8,10 +8,12 @@
  *   fever   metres: every effect on an enemy it strikes also goes to all others that near, and starts anew
  *   readies skills that are ready again at once    back: the hero returns to where the chain began
  */
+import { ARCHER_JOBS } from './archery.js';
 import { PARTY_LIMIT } from './combat.js';
 
 const again = (...ids) => (s) => { s.readies = ids; };
 export const SUPERIOR_ROWS = [
+  ...ARCHER_JOBS,
   // ================================================================ Holdfast (warrior, Bulwark)
   { id: 'aftershocks', kind: 'chain', name: 'Aftershocks', of: 'earthshaker', steps: ['aftershock', 'groundbreak'] },
   { id: 'aftershock', step: 1, name: 'Aftershock', text: 'Follow the tremor, shield first: {range} m forward for {power%} blunt damage to everything in the way. You take {aid.0.grant.0.value%} less damage for {aid.0.grant.0.time} s.', element: 'blunt', kind: 'dash', range: 4, w: 2.6, wind: 0.14, dur: 0.42, power: 1.3, poise: 8, aid: [{ who: 'self', grant: [{ id: 'guard', time: 3, value: 0.1 }] }], clip: 'heavy', fx: 'impact',
@@ -116,6 +118,7 @@ export const SUPERIOR_ROWS = [
 
 /** What a perfect dodge or parry opens from job level 10 on: this old skill, free, and as `change` makes it. */
 export const CLASS_ANSWER = {
+  archer: { skill: 'twinShot', text: 'Twin shot is free and both arrows strike critically.', change: s => { s.critIf = 'any'; } },
   warrior: { skill: 'shieldBash', text: 'Shield bash is free and fills twice as much of the Break bar.', change: (s) => { s.poise *= 2; } },
   assassin: { skill: 'venomBlade', text: 'Venom blade is free and leaves a bleeding wound too.', change: (s) => { s.to.push({ id: 'bleed', time: 4, power: 0.2 }); } },
   mage: { skill: 'fireball', text: 'Fireball is free and flies at once.', change: (s) => { s.castTime = false; s.wind = 0.02; s.dur = 0.45; } },
@@ -124,6 +127,10 @@ export const CLASS_ANSWER = {
 };
 /** `home`: the skill of the path that "Choose for me" leaves off the keys once the masterpiece is learned. */
 export const SUPERIOR = {
+  sharpshooter: { classId: 'archer', path: 'marksman', name: 'Sharpshooter', role: 'Damage', stats: ['dex', 'luk'], chain: 'crosswind', craft: 'falconBolt', master: 'horizonShot', home: 'splitVolley',
+    answer: { skill: 'twinShot', text: 'Twin shot is free. Both arrows pierce and strike critically.', change: s => { s.pierce = true; s.critIf = 'any'; } } },
+  ranger: { classId: 'archer', path: 'trapper', name: 'Ranger', role: 'Control', stats: ['dex', 'agi'], chain: 'snareLine', craft: 'adderNest', master: 'wildHunt', home: 'windstep',
+    answer: { skill: 'pinningShot', text: 'Pinning shot is free and bursts within 3 m.', change: s => { s.blast = 3; } } },
   holdfast: { classId: 'warrior', path: 'bulwark', name: 'Holdfast', role: 'Tank', stats: ['str', 'dex'], chain: 'aftershocks', craft: 'stormwall', master: 'notOneStep', home: 'oathguard', answer: { skill: 'shieldBash', text: 'Shield bash also turns the enemy to you and gives you a shield worth 5% of maximum HP.', change: (s) => { s.poise *= 2; s.aid.push({ who: 'self', shield: { hpPct: 0.05, time: 4 }, grant: [{ id: 'taunt', time: 4 }] }); } } },
   reaver: { classId: 'warrior', path: 'warpath', name: 'Reaver', role: 'Damage', stats: ['str', 'agi'], chain: 'redThread', craft: 'reap', master: 'lastWord', home: 'executioner', answer: { skill: 'whirlwind', text: 'Whirlwind is free, starts at once and restores HP with every turn.', change: (s) => { s.wind = 0.03; s.power *= 0.8; s.mendOnHit = (s.mendOnHit ?? 0) + 0.006; } } },
   plaguewright: { classId: 'assassin', path: 'venom', name: 'Plaguewright', role: 'Weakener', stats: ['dex', 'int'], chain: 'contagion', craft: 'lampOil', master: 'commonFever', home: 'numbingDart', answer: { skill: 'venomCloud', text: 'Venom cloud is free, appears at once, stays 3 s and blinds enemies for 3 s.', change: (s) => { s.time = 3; s.wind = 0.03; s.to.push({ id: 'blinded', time: 3 }); } } },

@@ -2,7 +2,7 @@
  * Relics: what each boss leaves behind, one of its own for every floor, and the powers they have.
  *
  * A power is one whole share of a mod, or half a share of two. Mods are those of passive skills (see modsOf() in build.js) and
- * mean the same here. Epic and legendary finds bring half a share or a whole one of a single mod (see RARITIES in items.js).
+ * mean the same here. Ordinary rings start at 60% of a share. Other unbound items gain half a share at Epic and a full share at Legendary.
  * Shares are small on purpose: a hero wears eight pieces, and with the best power for the job on every one of them all eight
  * together are worth about a tenth more damage, or a tenth more to live on.
  *
@@ -13,11 +13,14 @@
 const pct = (v) => `${Math.round(v * 1000) / 10}%`;
 
 export const POWERS = {
+  cooldown: { share: .05, words: v => `${pct(v)} shorter skill cooldowns` },
+  castSpeed: { share: .06, words: v => `${pct(v)} shorter cast times` },
+  ranged: { share: .035, words: v => `${pct(v)} more physical projectile damage`, good: ['assassin', 'archer'] },
   hpPct: { share: 0.016, words: (v) => `${pct(v)} more HP` },
   defPct: { share: 0.03, words: (v) => `${pct(v)} more defense` },
   manaPct: { share: 0.04, words: (v) => `${pct(v)} more mana` },
   atkPct: { share: 0.012, words: (v) => `${pct(v)} more ATK and M.ATK` },
-  physicalAtkPct: { share: 0.012, words: (v) => `${pct(v)} more ATK`, good: ['warrior', 'assassin'] },
+  physicalAtkPct: { share: 0.012, words: (v) => `${pct(v)} more ATK`, good: ['warrior', 'assassin', 'archer'] },
   matkPct: { share: 0.012, words: (v) => `${pct(v)} more M.ATK`, good: ['mage'] },
   crit: { share: 1.2, words: (v) => `${v} points more critical chance` },
   critDmg: { share: 4, words: (v) => `${v} points more critical damage` },
@@ -30,8 +33,8 @@ export const POWERS = {
   perfectMana: { share: 0.02, words: (v) => `a perfect dodge or parry restores ${pct(v)} of your mana` },
   perfectHaste: { share: 0.1, words: (v) => `a perfect dodge or parry takes ${v} s off every cooldown` },
   regenMana: { share: 0.06, words: (v) => `mana comes back ${pct(v)} faster` },
-  dot: { share: 0.04, words: (v) => `poison, burning and bleeding do ${pct(v)} more damage`, good: ['warrior', 'assassin', 'mage'] },
-  vsSlow: { share: 0.02, words: (v) => `${pct(v)} more damage to slowed or frozen enemies`, good: ['warrior', 'assassin', 'mage', 'bard'] },
+  dot: { share: 0.04, words: (v) => `poison, burning and bleeding do ${pct(v)} more damage`, good: ['warrior', 'assassin', 'mage', 'archer'] },
+  vsSlow: { share: 0.02, words: (v) => `${pct(v)} more damage to slowed or frozen enemies`, good: ['warrior', 'assassin', 'mage', 'bard', 'archer'] },
   buffTime: { share: 0.04, words: (v) => `what you give to others lasts ${pct(v)} longer`, good: ['warrior', 'mage', 'cleric', 'bard'] },
   healing: { share: 0.03, words: (v) => `your healing is ${pct(v)} stronger`, good: ['cleric', 'bard'] },
   overheal: { share: 0.08, words: (v) => `${pct(v)} of the healing beyond full HP becomes a shield`, good: ['cleric', 'bard'] },

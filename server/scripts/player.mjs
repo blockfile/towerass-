@@ -20,7 +20,7 @@ export const PLAYERS = {
 };
 /** Seconds a screen and mouse add to every reaction. */
 const SCREEN = 0.025;
-const RANGE = { warrior: 1.7, assassin: 1.5, mage: 7, cleric: 1.8, bard: 6 };
+const RANGE = { warrior: 1.7, assassin: 1.5, mage: 7, cleric: 1.8, bard: 6, archer: 8 };
 
 export class Player {
   constructor(fight, characterId, skill, rng) {
@@ -129,7 +129,7 @@ export class Player {
         const [ux, uz] = [(prey.x - this.x) / d, (prey.z - this.z) / d];
         if (d > want + 0.2) dir = [ux, uz];
         else if (d < want - 0.8) dir = [-ux, -uz];
-        else if (h.classId === 'mage') dir = [uz * this.side * 0.7, -ux * this.side * 0.7];
+        else if (h.classId === 'mage' || h.classId === 'archer') dir = [uz * this.side * 0.7, -ux * this.side * 0.7];
       }
       // Nobody walks into a marked area on purpose.
       const inside = (x, z) => fight.blows.some((b) => b.shape && b.shape.k !== 'cone' && !b.parried && b.hit > now && now > b.t0 + 0.2 && inShape(b.shape, x, z, 0.4));

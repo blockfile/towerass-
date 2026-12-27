@@ -22,7 +22,7 @@ const words = typed.filter((w) => !/^[\d-]+$/.test(w));
 
 /** The first set of each region and the first twelve relics have files of their own. Everything else belongs to its floor: weapons where the game finds them too. */
 const FIRST_RELICS = ['gatekeeper', 'lampkeeper', 'eldergrove', 'embermaw', 'kingBelow', 'winterQueen', 'firstAscender', 'kingAsh', 'kingRain', 'kingOfKings', 'regentOfNothing', 'theAscendant'];
-const fileOf = (t) => (/^[a-z]{2}\./.test(t.id) ? t.region : FIRST_RELICS.includes(t.boss) ? 'relics' : t.weapon ? `forge/floors/f${t.floor}` : `loot/f${t.floor}`);
+const fileOf = (t) => t.weapon === 'bow' ? 'forge/bows' : (/^[a-z]{2}\./.test(t.id) ? t.region : FIRST_RELICS.includes(t.boss) ? 'relics' : t.weapon ? `forge/floors/f${t.floor}` : `loot/f${t.floor}`);
 const PATHS = { items: (file) => (/\//.test(file) ? (file.startsWith('forge') ? `../src/three/${file}.js` : `./${file}.js`) : `./items/${file}.js`), things: (file) => `./things/${file}.js`, skills: (file) => `./skills/${file}.js` };
 
 const jobArt = { coldSpring: 'mercy', fountain: 'mercy' };
@@ -56,7 +56,7 @@ const asked = (x) => !typed.length || words.some((w) => begins(w, x)) || floors.
 async function painters(list) {
   const known = new Set(WANTED.map(([folder, , id]) => `${folder}/${id}`));
   const all = new Map();
-  const files = import.meta.glob(['./items/*.js', './things/*.js', './skills/*.js', './loot/*.js', '../src/three/forge/floors/*.js']);
+  const files = import.meta.glob(['./items/*.js', './things/*.js', './skills/*.js', './loot/*.js', '../src/three/forge/floors/*.js', '../src/three/forge/bows.js']);
   const needed = new Map(list.map(([folder, file]) => [PATHS[folder](file), folder]).filter(([path]) => files[path]));
   for (const [path, folder] of needed) {
     const load = files[path];

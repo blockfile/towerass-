@@ -2,7 +2,7 @@ import { Fragment, memo, useState } from 'react';
 import {
   CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
   STATS, attackStat, channelDuration, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
-  skillText, spellTiming, statFactor, statsOf, supportStat,
+  skillText, spellTiming, cooldownSeconds, statFactor, statsOf, supportStat,
 } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { compare, gains } from '../lib/skillFacts.js';
@@ -211,7 +211,7 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
   const preview = { attrs: c.stats.attrs };
   const lookup = (key, rank) => {
     const skill = skillOf(preview, key, rank);
-    return { ...skill, cd: Math.round(skill.cd * (1 - PER_POINT.cooldown * preview.attrs.dex) * 100) / 100 };
+    return { ...skill, cd: Math.round(cooldownSeconds(skill, c.stats) * 100) / 100 };
   };
   const rank = SKILLS[id].lent ? LOAN_PRICE : Math.max(1, level);
   const s = lookup(id, rank);

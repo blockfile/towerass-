@@ -95,7 +95,7 @@ const itemSchema = new Schema({
   stats: { type: Mixed, required: true },
   splitAttack: Boolean,
   subs: { type: [{ _id: false, stat: String, value: Number }], default: [] },
-  /** One of POWERS, on epic and legendary finds. */
+  /** Fixed ring signature or high-rarity equipment power. */
   power: { type: String, default: undefined },
   enhance: { type: Number, default: 0, min: 0, max: 15 },
   /** What failed tries at the forge left on it. Unset while it is whole. */

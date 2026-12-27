@@ -49,11 +49,11 @@ export default function Create() {
           create.mutate();
         }}
       >
-        <div className="flex flex-col pt-5 lg:py-10">
+        <div className="flex flex-col pt-5 lg:min-h-0 lg:overflow-y-auto lg:py-[min(4dvh,2.5rem)]">
           <div className="flex items-center justify-between gap-4">
             <h1 className="text-4xl lg:text-5xl">Choose your class</h1>
           </div>
-          <fieldset className="mt-5 grid grid-cols-5 gap-2 border-0 p-0 lg:mt-8 lg:grid-cols-1 lg:gap-3">
+          <fieldset className="mt-5 grid grid-cols-3 gap-2 border-0 p-0 sm:grid-cols-6 lg:mt-[2dvh] lg:grid-cols-1 lg:gap-[1dvh]">
             <legend className="sr-only">Class</legend>
             {CLASS_IDS.map((id) => (
               <label key={id} className="slab slab-btn slab-field class-card" style={id === classId ? { '--edge': 'var(--color-ember)', '--face': 'var(--color-dusk-700)', '--line': '2.5px' } : undefined}>
@@ -66,7 +66,7 @@ export default function Create() {
               </label>
             ))}
           </fieldset>
-          <div className="mt-auto hidden pt-6 lg:block">
+          <div className="mt-auto hidden pt-[2dvh] lg:block">
             {me.characters.length ? <Button size="sm" to="/town">Back to {me.character?.name ?? 'your heroes'}</Button> : <Button size="sm" busy={signOut.isPending} onClick={() => signOut.mutate()}>Sign out</Button>}
           </div>
         </div>

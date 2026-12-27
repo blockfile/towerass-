@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import {
   CLASSES, SUPERIOR, ITEM_TEMPLATES, weaponClass, canPromote, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
-  canEquip, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, salvageYield, sellBlock, sellValue,
+  canEquip, cooldownReduction, totalCastReduction, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, salvageYield, sellBlock, sellValue,
 } from '@ascension/shared';
 import { BagCount } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemTile, flawWords, fullName } from '../components/ItemCard.jsx';
@@ -137,6 +137,16 @@ function Sheet({ c, look, worn, picked, onPick }) {
           <div key={s} className="flex flex-wrap justify-between gap-x-1.5 border-b border-dusk-500/35 py-0.5" title={fromGear[s] ? `${statValue(s, fromGear[s])} from equipment` : undefined}>
             <dt className={s === 'matk' ? 'text-verdigris' : 'text-bone-dim'}>{STATS[s].name}</dt>
             <dd className="font-bold">{statValue(s, c.stats[s])}</dd>
+          </div>
+        ))}
+        {[
+          ['Cooldowns', cooldownReduction(c.stats), c.stats.cooldown],
+          ['Cast time', totalCastReduction(c.stats), c.stats.castSpeed],
+        ].map(([label, total, gear]) => (
+          <div key={label} className="flex flex-wrap justify-between gap-x-1 border-b border-dusk-500/35 py-0.5"
+            title={`DEX and equipment combined. Gear reduces the remaining time by ${statValue('cdr', 100 * (gear ?? 0))}.`}>
+            <dt className="text-bone-dim">{label}</dt>
+            <dd className={cx('font-bold', gear > 0 && 'text-verdigris')}>{total > 0 && '−'}{statValue('cdr', 100 * total)}</dd>
           </div>
         ))}
         <div className="gear-record col-span-2"><dt className="sr-only">Reaction times</dt><dd><Record skill={c.skill} /></dd></div>

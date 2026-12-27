@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, haste, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, haste, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
@@ -1152,7 +1152,7 @@ export class Game {
     if (free) delete m.freeCasts[id];
     m.buffered = null;
     if (!skips) {
-      m.waits[id] = s.cd * (1 - 0.001 * (m.stats.attrs?.dex ?? 0)) / (1 + m.u.value('tempo'));
+      m.waits[id] = cooldownSeconds(s, m.stats, m.u.value('tempo'));
       if (s.cd) m.ready[id] = at + m.waits[id];
     }
     const swift = m.u.value('swift');
