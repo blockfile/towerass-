@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { placeOf } from '@ascension/shared';
+import { doorSound, sfx } from '../fight/sound.js';
 import { Glyph } from '../components/icons.jsx';
 import { Button, Dialog } from '../components/ui.jsx';
 import { useTitle } from '../lib/hooks.js';
@@ -93,9 +94,15 @@ function Room({ place, character, covered }) {
     }
   }, []);
   const arrive = useCallback((action) => {
-    if (action === 'exit') go('/town', { replace: true });
-    if (action === 'talk') setTalking(true);
-  }, [go]);
+    if (action === 'exit') {
+      doorSound(place, true);
+      go('/town', { replace: true });
+    }
+    if (action === 'talk') {
+      sfx.boon();
+      setTalking(true);
+    }
+  }, [go, place]);
   const approach = useCallback((action) => {
     target.current = null;
     if (nearby(player.current) === action) arrive(action);

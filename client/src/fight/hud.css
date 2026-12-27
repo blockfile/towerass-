@@ -120,6 +120,16 @@
 .boss-plate .boss-title { display: grid; grid-template-columns: 3em minmax(0, 1fr) 3em; align-items: center; gap: 6px; font-size: var(--text); color: #fff2da; }
 .boss-crown { width: 1.8em; color: var(--light); }
 .boss-title h2 { font-size: clamp(20px, calc(var(--text) * 1.87), 33px); font-weight: 700; line-height: 1.08; }
+.boss-phase {
+  font: 800 .8em/1.05 var(--font-body);
+  color: #ffd491;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  text-align: center;
+  border-block: 1px solid #f7b651a6;
+  padding: .12em 0;
+  background: #69390d66;
+}
 .boss-title strong { justify-self: end; color: var(--light); font-size: 1.06em; }
 .boss-health { height: calc(var(--text) * 1.25); margin-top: 4px; }
 .boss-health::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #3019265c calc(10% - 1px) 10%); }
@@ -218,8 +228,8 @@
   }
   .hud-spells .hud-group-title::after { scale: -1 1; }
   .hud-defense .pips { top: -17px; }
-  .hud-keys .skill:is(.is-strong, :has(.free-cast)) { z-index: 1; }
-  .hud-spells:has(:is(.is-strong, .free-cast)) .hud-group-title { visibility: hidden; }
+  .hud-keys .skill:has(.free-cast) { z-index: 1; }
+  .hud-spells:has(.free-cast) .hud-group-title { visibility: hidden; }
 }
 .hud-dock .spell-cast { bottom: calc(100% + 10px); right: 50%; transform: translateX(50%); width: min(68vw, 19rem); }
 .combat-hud .thumb { transform-origin: bottom right; transform: scale(var(--scale)); right: max(12px, env(safe-area-inset-right)); }

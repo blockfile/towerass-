@@ -7,6 +7,8 @@ import { GRAND, richness } from '../three/vfxGrand.js';
 import { sfx } from './sound.js';
 import { trackCast } from './castClock.js';
 
+const SWINGS = new Set(['slash', 'holy', 'impact', 'venom', 'rend', 'rupture', 'whirl', 'execute']);
+
 /** `e` is a cast event: { x, z, yaw, tx, tz, hit }. */
 export function showCast(game, u, s, e) {
   const { vfx } = game;
@@ -14,6 +16,7 @@ export function showCast(game, u, s, e) {
   const own = u === game.me.u;
   if (s.castTime && e.hit > net.now()) {
     trackCast(game, u, s, e);
+    if (own && e.hit - net.now() > 0.16) sfx.charge(s);
     a.threaten(s.clip, e.at, e.at, e.hit);
   } else {
     const clip = a.play(s.clip);
@@ -51,11 +54,14 @@ export function showCast(game, u, s, e) {
         grand(i);
       });
       if (own) game.jolt(Math.min(0.6, s.r * 0.08));
-      sfx.skill(s.fx, own, 'land');
+      sfx.skill(s, own, i);
     });
-    at(e.hit, () => sfx.skill('spell', own));
+    if (s.delay > 0) at(e.hit, () => sfx.release(own));
     return;
   }
+  // Hear the weapon moving before it connects. A miss still swishes, while only server damage plays contact.
+  const swing = own && !s.castTime && s.kind !== 'leap' && SWINGS.has(s.fx);
+  if (swing) at(Math.max(e.at, e.hit - 0.08), () => !u.down && sfx.skill(s, true));
   times((i) => {
     if (u.down) return;
     show(() => {
@@ -64,7 +70,7 @@ export function showCast(game, u, s, e) {
       if (s.kind === 'aid' && s.r) vfx.ring(a.at(0).setY(0.08), '#c9c4ff', { to: s.r, life: 0.6, width: 0.1, power: 1.2 });
       grand(i);
     });
-    if (!i || s.every > 0.15) sfx.skill(s.fx, own);
+    if (!swing || i) sfx.skill(s, own, i);
     if (own && (s.kind === 'leap' || (s.kind === 'nova' && s.poise > 9 && !i) || s.kind === 'line')) game.jolt(0.3);
   });
 }
@@ -78,7 +84,7 @@ export function showBlast(game, at, shot, r, own) {
     fx.burst(vfx, at, r);
     if (rich) GRAND.zone(vfx, { i: 0, spot: at, s: { r }, rich, color: fx.color, spark: fx.spark, ground: '#ffb48a' });
   });
-  sfx.skill('burst', own);
+  sfx.burst(own);
 }
 
 /** One cast that sets off the same on many enemies shows it on each, but only the first is loud. */

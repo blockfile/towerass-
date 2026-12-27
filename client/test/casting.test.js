@@ -1,16 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { skillAt } from '@ascension/shared';
-import { chances } from '../src/fight/chances.js';
+import { skillAt, spellTiming } from '@ascension/shared';
 
-test('a combo lights up only if the spell will land before the poison expires', () => {
-  const target = { id: 4, x: 0, z: 3, radius: 0.5, lasts: (effect) => effect === 'poison' ? 11.6 : 0 };
-  const hint = (dex) => {
-    const me = { x: 0, z: 0, stats: { attrs: { dex }, speed: 100 } };
-    return chances([skillAt('cataclysm')], me, target, [target], 10).keys;
-  };
-  assert.deepEqual(hint(1), {});
-  assert.deepEqual(hint(100), { cataclysm: 'poison' });
+test('Dexterity can let a delayed spell land before a target effect expires', () => {
+  const skill = skillAt('cataclysm');
+  const lands = (dex) => .08 + spellTiming(skill, { attrs: { dex }, speed: 100 }).wind + skill.delay;
+  assert.ok(lands(1) > 1.6);
+  assert.ok(lands(100) < 1.6);
 });
 
 test('a late cancellation suppresses a falling spell without stopping the next cast', async () => {

@@ -39,12 +39,12 @@ export function KeySets({ c, load }) {
   );
 }
 
-export default function JobSkills({ page, c, selected, raised, onPick, grab }) {
+export default function JobSkills({ page, c, selected, raised, onPick, onSource, onSuggest, grab }) {
   const job = SUPERIOR[c.job];
   const way = wayOf(c);
   const skills = loanOptions(c.classId);
   const sources = Object.values(CLASSES).filter((cls) => cls.id !== c.classId);
-  const [source, setSource] = useState(() => SKILLS[selected].lent ? placeOfSkill(SKILLS[selected].lent).classId : sources[0].id);
+  const source = SKILLS[selected].lent ? placeOfSkill(SKILLS[selected].lent).classId : sources[0].id;
   const nodes = (ids) => (
     <div className="grid gap-2 sm:grid-cols-2 [--tile:3.25rem] [--twig:0rem]">
       {ids.map((id) => <Node key={id} c={c} id={id} onPick={onPick} grab={grab} selected={selected === id} raised={raised?.id === id ? raised.n : 0} />)}
@@ -53,7 +53,10 @@ export default function JobSkills({ page, c, selected, raised, onPick, grab }) {
   return (
     <>
       {page === 'job' && job && <section className="grid gap-3 border-t border-dusk-700 pt-5">
-        <h2 className="text-3xl">{job.name}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-1">
+          <h2 className="text-3xl">{job.name}</h2>
+          {onSuggest && <Button size="sm" onClick={onSuggest}>Choose for me</Button>}
+        </header>
         <p className="text-bone-dim">Chains use the same key as their first skill. Complete a chain, trigger a strong combo or make a perfect dodge or parry to shorten the wait for {SKILLS[job.master].name}.</p>
         {nodes(jobSkills(c.job).filter((id) => !SKILLS[id].way))}
         <h3 className="text-2xl">{way ? 'Your way · ' + SKILLS[way].name : 'Choose a way · Job ' + WAY_LEVEL}</h3>
@@ -65,7 +68,7 @@ export default function JobSkills({ page, c, selected, raised, onPick, grab }) {
         <p className="mb-4 text-bone-dim">Borrow a skill at job {LOAN_LEVELS[0]} and another at {LOAN_LEVELS[1]}. Each costs {LOAN_PRICE} points for rank {LOAN_PRICE}, without milestones. You can keep one on your keys. Equipping the other removes the first.</p>
         <div className="skill-pages mb-4" role="group" aria-label="Borrow from">
           {sources.map((cls) => (
-            <button key={cls.id} type="button" aria-pressed={source === cls.id} onClick={() => setSource(cls.id)}>{cls.name}</button>
+            <button key={cls.id} type="button" aria-pressed={source === cls.id} onClick={() => onSource(skills.find((id) => placeOfSkill(SKILLS[id].lent).classId === cls.id))}>{cls.name}</button>
           ))}
         </div>
         {nodes(skills.filter((id) => placeOfSkill(SKILLS[id].lent).classId === source))}

@@ -74,7 +74,7 @@ export class Unseen {
     sfx.vanish(mine);
     if (!mine) return;
     this.waiting = !!this.game.input?.held.has('attack');
-    this.game.float(u, 'Unseen', 'unseen', 'Strike for an ambush');
+    this.notice = this.game.float(u, 'Unseen', 'unseen');
   }
   /** An attack that is only held down would give the hero away at once. It waits until the button is pressed afresh. */
   waits({ held }) {
@@ -111,6 +111,7 @@ export class Unseen {
     this.said = { key, until: now + 0.6 };
     sfx.ambush(own);
     if (!own) return;
+    this.notice?.remove();
     game.jolt(0.4);
     game.freeze = 0.07;
     game.float(u, 'Ambush', 'ambush', e.back ? 'From behind' : null);

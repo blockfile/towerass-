@@ -587,6 +587,29 @@ describe('job progression and training', () => {
     expect(reset).toMatchObject({ freeSkills: false, freeStats: true, skills: { arcaneBolt: 1, fireball: 1, mirrorCut: 1 }, gold: 2800, points: 71 });
   });
 
+  it('lets a promoted hero spend all 70 ranks and guardian points across both jobs', async () => {
+    const { agent, id } = await player('mage');
+    await boost(id, { level: 99, jobLevel: 70, job: 'stormcaller', progress: { 5: 2 }, freeSkills: true });
+    const read = async () => (await agent.get('/api/me').expect(200)).body.character;
+    const learn = (skillId, from) => agent.post('/api/skills/learn').send({ skillId, from, manual: true });
+    expect(await read()).toMatchObject({ points: 72, skills: { fireball: 1, cloudburst: 1 } });
+    await learn('cloudburst', 1).expect(200);
+    for (let i = 1; i < 5; i++) await learn('fireball', i).expect(200);
+    await learn('whiteHeat', 0).expect(200);
+    expect(await read()).toMatchObject({ points: 67, skills: { fireball: 5, cloudburst: 2, whiteHeat: 1 } });
+    await learn('threeFires', 0).expect(200);
+    await learn('frostNova', 0).expect(200);
+    const plan = (await agent.post('/api/skills/suggest').send({ path: 'ruin' }).expect(200)).body;
+    expect(plan.outcome.spent).toBe(65);
+    expect(plan.me.character.points).toBe(0);
+    expect(plan.me.character.skills.whiteHeat).toBeGreaterThan(1);
+    expect(plan.me.character.skills.hangingStar).toBeUndefined();
+    const reset = (await agent.post('/api/skills/reset').send({ price: 0 }).expect(200)).body;
+    expect(reset.outcome.returned).toBe(72);
+    expect(reset.me.character.skills).toEqual({ arcaneBolt: 1, fireball: 1, cloudburst: 1 });
+    expect((await read()).points).toBe(72);
+  });
+
   it('manual learning asks before changing even a single empty key', async () => {
     const { agent, id } = await player();
     await boost(id, { level: 4, slots: [null, 'shieldBash'] });

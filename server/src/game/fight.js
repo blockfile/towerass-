@@ -16,7 +16,7 @@
  *   cast    { id, s, l, at, hit, x, z, yaw, tx, tz, ready }  dodge { id, at, dx, dz }   parry { id, at }
  *   castCancel { id, s, at, busy, mana }      evade { id, passive: true } for an automatic evade
  *   evade   { id, perfect, ms }   parried { id, by, perfect, ms, blow? | shot? }   early { id }     broken { id, until }
- *   dmg     { id, by, n, crit?, soaked?, dot?, s?, oath?, e?, up?, low?, c?, a? }
+ *   dmg     { id, by, n, crit?, echo?, soaked?, dot?, s?, oath?, e?, up?, low?, c?, a? }
  *           `dot`: the status that did it, also `cursed`   `oath`: taken for an ally   `e`: the element of a skill's blow
  *           `up`: 1, a combo made this blow stronger   `low`: 1, the enemy's effect made it weaker ("Resisted")
  *           `c`: this damage is what a combo did on top (a burst on others, the rest of a poison), not a blow of its own

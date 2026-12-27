@@ -30,13 +30,13 @@ An account has room for one hero of each class: Warrior, Assassin, Mage, Cleric 
 
 Select a hero to see who they are, to invite them to a party or to mute them.
 
-Base levels grant three stat points each. Spend them under **Hero → Job & stats**. Each job level gives a skill point, and the first clear of each region guardian gives two. At base level 35 and job level 30, choose one of your class’s two superior jobs. The first promotion is free. The job cap is 70.
+Base levels grant three stat points each. Spend them under **Hero → Job & stats**. Job levels 2–69 grant one skill point each and level 70 grants two, for a total of 70. Each first clear of a region guardian adds two more, up to 16 bonus points. At base level 35 and job level 30, choose one of your class’s two superior jobs. The first promotion is free. The job cap is 70.
 
-Under **Hero → Skills**, equip up to six skills and save up to three key layouts. At job levels 20 and 50 you can borrow a skill from another class for five points. At job level 40 your superior job offers a choice of two specializations. In a fight, watch for a lit key to offer a follow-up or a free answer.
+Under **Hero → Skills**, use the First job and Second job tabs to spend shared points in either tree after promotion. Your starting skills, first promotion skill and first rank in a chosen specialization are free. Equip up to six skills and save up to three key layouts. At job levels 20 and 50 you can borrow a skill from another class for five points. At job level 40 your superior job offers a choice of two specializations. In a fight, watch for a lit key to offer a follow-up or a free answer.
 
 ### Choosing keys and making room
 
-When you learn a skill, press or select one of the six keys to put it there. Open **Hero → Skills** to move or swap skills or leave keys empty. Choose **Loadout** for saved key sets, class traits and skill resets. Select **Ranks & combos** on an active skill to compare ranks.
+When you learn a skill, press or select one of the six keys to put it there. Open **Hero → Skills** to move or swap skills or leave keys empty. Choose **Loadout** for saved key sets, class traits and skill resets. Select **Rank details** on an active skill to compare ranks.
 
 On phones, switch between **Equipped** and **Bag** under Equipment. Under Job & stats, select a stat name to view its effects, or **Job & promotion** to compare superior jobs. On the Tower screen, **Regions** jumps directly to a group of floors.
 
@@ -88,6 +88,8 @@ Under **Hero → Job & stats**, preview the values before spending any points. A
 | AGI | Faster basic attacks, movement and dodge recharge. Each point adds 0.1 percentage point of automatic evasion against non-boss hits, up to 10% |
 | LUK | Critical chance and damage, plus up to 30 ms more time for a manual Perfect Dodge |
 
+Open the character menu in town to adjust **Music** and **Effects** separately. The speaker in combat toggles both. Audio starts after your first input.
+
 Use the **HUD size** button beside the sound control to cycle through Auto, Large and Compact. Your browser remembers the setting. The controls adapt to the space available.
 
 A cast bar shows the time left until a spell releases. Dodge before release to cancel and recover the mana and cooldown. The server must receive the dodge before the spell launches, so allow extra time on a slow connection. A falling spell can still land after release.
@@ -101,8 +103,7 @@ A cast bar shows the time left until a spell releases. Dodge before release to c
 - Parries fill the gold Break bar. A broken boss is helpless and takes 50% more damage.
 - In a party, a fallen hero can be revived by an ally. Pay is for those who take part: whoever only stands by gets nothing.
 - Skills leave **effects** on enemies: frozen, wet, shocked, burning and more. The signs above an enemy, or under a boss's name, show which and for how many seconds.
-- Most skills have an **element**. The right one on an effect is a **combo** and does about twice the damage: lightning or a blunt blow on a frozen enemy, for example. The same again, ice on ice, does half. A key that would make a combo right now has a second edge and the sign of the effect on top.
-- The whole table is under All combos, on the Skills page and in How to fight.
+- Gold **CRIT** marks a critical hit. A lavender **Echo** shows copied damage. Plain numbers show regular hits.
 
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |

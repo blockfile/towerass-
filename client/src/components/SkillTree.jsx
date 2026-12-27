@@ -1,8 +1,34 @@
-import { CLASSES, ELEMENTS, SUPERIOR, PATH_LEVELS, SKILLS, isActive, learnBlock, mainPath, placeOfSkill } from '@ascension/shared';
+import { CLASSES, ELEMENTS, SUPERIOR, PATH_LEVELS, SKILL_SLOTS, SKILLS, canPromote, isActive, learnBlock, mainPath, placeOfSkill, skillAllocation } from '@ascension/shared';
 import { SLOT_KEYS, cx } from '../lib/format.js';
 import { ElementIcon, Glyph, SKILL_COLOR, SkillIcon } from './icons.jsx';
 import { hasKey, useSpots } from './keys.js';
 import './skills.css';
+
+/** The counts exclude the ranks granted at creation, promotion and specialization. */
+export function SkillGroups({ c, page, onPage }) {
+  const { first, second, borrowed } = skillAllocation(c);
+  const cls = CLASSES[c.classId];
+  const job = SUPERIOR[c.job];
+  const groups = [
+    ['paths', 'First job', cls.name, first + ' spent', cls.basic],
+    ['job', 'Second job', job?.name, job ? second + ' spent' : canPromote(c) ? 'Promote' : 'Unlock', job?.craft],
+    ['borrowed', 'Borrowed', null, borrowed + ' spent'],
+    ['loadout', 'Loadout', null, c.slots.filter(Boolean).length + ' / ' + SKILL_SLOTS],
+  ];
+  return (
+    <div className="skill-pages skill-groups" role="group" aria-label="Skill groups">
+      {groups.map(([key, label, name, count, icon]) => (
+        <button key={key} type="button" aria-pressed={page === key} onClick={() => onPage(key)}>
+          {icon && <SkillTile id={icon} className="group-icon" />}
+          <span>
+            <strong>{label}<span className="group-name">{name && ' · ' + name}</span></strong>
+            <small>{key === 'job' && !job && <Glyph id="lock" className="size-3" />}{count}</small>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** How a skill stands for hero `c`: its level, why it cannot go up now (or null), and how its tile looks. */
 export function standing(c, id) {

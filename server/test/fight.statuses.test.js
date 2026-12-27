@@ -156,7 +156,9 @@ describe('mark', () => {
     run(fight, 2);
     expect(foe.statuses.has('mark')).toBe(true);
     cast(fight, h, 'arcLightning');
-    expect(of(run(fight, 1), 'dmg', { s: 'arcLightning' })[0].n).toBe(Math.round(h.stats.atk * skillAt('arcLightning', 1).power * 1.5));
+    const bolt = of(run(fight, 1), 'dmg', { s: 'arcLightning' })[0];
+    expect(bolt.crit).toBe(1); // The enemy is still burning. The critical hit also gets the mark exactly once.
+    expect(bolt.n).toBe(Math.round(h.stats.atk * skillAt('arcLightning', 1).power * 1.5 * h.stats.critDmg / 100));
     expect(foe.statuses.has('mark')).toBe(false);
   });
   it('a skill that marks does not use its own mark', () => {

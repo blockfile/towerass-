@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router';
 import {
   ANSWER, ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CHAIN_TIME, CLASSES, CLASS_ANSWER, DODGE,
   FIRST_JOB, HELP_SHARE, JOB_BASE, JOB_MAX, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, WAYS, attackRate, canPromote, castReduction,
@@ -178,7 +179,8 @@ export function Answer({ c }) {
 
 export default function JobTab({ c }) {
   const [choice, setChoice] = useState(null);
-  const [profile, setProfile] = useState(false);
+  const { hash } = useLocation();
+  const [profile, setProfile] = useState(hash === '#superior-jobs');
   const [preview, setPreview] = useState(null);
   const [rewards, setRewards] = useState(false);
   const price = jobChangeCost(c);
@@ -207,7 +209,8 @@ export default function JobTab({ c }) {
           <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
             <button type="button" className="hero-help" onClick={() => setRewards(true)}>Job rewards</button>
             <Dialog open={rewards} title="Job rewards" onClose={() => setRewards(false)} actions={<Button onClick={() => setRewards(false)}>Close</Button>}>
-              <p className="mb-2 text-bone-dim">Job levels unlock skills and grant one point each. Win floors ending in 3 or 8 for triple job EXP. Your first victory over each guardian grants two more skill points.</p>
+              <p className="mb-2 text-bone-dim">Earn one skill point per job level from 2 to {JOB_MAX - 1} and two at level {JOB_MAX}, for {JOB_MAX} total. Each first guardian clear adds two bonus points.</p>
+              <p className="text-bone-dim">After promotion, spend these points in either job. Win floors ending in 3 or 8 for triple job EXP.</p>
             </Dialog>
             <Button size="sm" to="/hero?tab=skills">{c.points} skill {c.points === 1 ? 'point' : 'points'} left</Button>
           </div>
@@ -236,7 +239,7 @@ export default function JobTab({ c }) {
       <Training key={JSON.stringify(c.attrs)} c={c} />
       <Dialog open={!!preview} title={preview?.name} onClose={() => setPreview(null)} actions={<>
         <Button onClick={() => setPreview(null)}>Close</Button>
-        {preview && (preview.id === c.job ? <Button to="/hero?tab=skills">Manage skills</Button> :
+        {preview && (preview.id === c.job ? <Button to="/hero?tab=skills#second-job">Manage skills</Button> :
           <Button variant="primary" disabled={!canPromote(c)} onClick={() => { setChoice(preview); setPreview(null); }}>
             {price ? 'Switch to ' : 'Become a '}{preview.name}{price > 0 && <Money amount={price} />}
           </Button>)}

@@ -1,39 +1,110 @@
-/** Sound effects, synthesised so there is nothing to download. The flash cue matters: hearing it is faster than seeing it. */
-let ctx = null;
-let out = null;
-let noiseBuffer = null;
-const KEY = 'ascension.sound';
-const read = () => {
-  try {
-    return localStorage.getItem(KEY) !== 'off';
-  } catch {
-    return true;
-  }
-};
-let on = read();
+/** One AudioContext for the whole game. The two buses share a limiter but have independent volume. */
+import { createScore } from './music.js';
 
-/** Browsers only allow sound after a press, so this runs on the first one. */
+let ctx, out, master, music, duck, effects, noiseBuffer, score, scene;
+const KEY = 'ascension.sound';
+function read(key, fallback) {
+  try {
+    return localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function save(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Keep the session choice even when storage is unavailable.
+  }
+}
+let on = read(KEY, 'on') !== 'off';
+const clamp = (n) => Math.max(0, Math.min(100, Math.round(n)));
+const levels = { music: 43, effects: 78 };
+for (const id of Object.keys(levels)) {
+  const n = Number(read(KEY + '.' + id, levels[id]));
+  if (Number.isFinite(n)) levels[id] = clamp(n);
+}
+
+function mix() {
+  if (!ctx) return;
+  const active = on && !document.hidden;
+  const now = ctx.currentTime;
+  master.gain.setTargetAtTime(active ? 1 : 0, now, .012);
+  effects.gain.setTargetAtTime(levels.effects / 100, now, .02);
+  music.gain.setTargetAtTime(levels.music / 100, now, .04);
+  score(active && levels.music ? scene : null);
+}
+
+function duckMusic() {
+  if (!ctx || !levels.effects || !on) return;
+  const now = ctx.currentTime;
+  duck.gain.cancelScheduledValues(now);
+  duck.gain.setTargetAtTime(.24, now, .012);
+  duck.gain.setTargetAtTime(1, now + .23, .14);
+}
+
+export function setScene(name) {
+  scene = name;
+  mix();
+}
+
+/** Install before the first gesture so town, merchants and combat share the same audio clock. */
+export function listenForSound() {
+  const wake = () => {
+    if (on && ctx?.state !== 'running') unlockSound();
+  };
+  const gestures = ['pointerdown', 'keydown', 'touchend'];
+  for (const event of gestures) window.addEventListener(event, wake, true);
+  document.addEventListener('visibilitychange', mix);
+  if (navigator.userActivation?.hasBeenActive) wake();
+  return () => {
+    for (const event of gestures) window.removeEventListener(event, wake, true);
+    document.removeEventListener('visibilitychange', mix);
+    setScene(null);
+  };
+}
+
 export function unlockSound() {
-  if (ctx) return void (ctx.state === 'suspended' && ctx.resume());
+  if (ctx) {
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {});
+    return;
+  }
   if (!window.AudioContext) return;
   ctx = new AudioContext({ latencyHint: 'interactive' });
-  out = ctx.createDynamicsCompressor();
-  const master = ctx.createGain();
-  master.gain.value = 1;
-  out.connect(master).connect(ctx.destination);
+  master = ctx.createGain();
+  const limiter = ctx.createDynamicsCompressor();
+  master.connect(limiter).connect(ctx.destination);
+  effects = ctx.createGain();
+  music = ctx.createGain();
+  duck = ctx.createGain();
+  duck.connect(music).connect(master);
+  out = effects;
+  effects.connect(master);
+  master.gain.value = 0;
+  score = createScore(ctx, duck);
   noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const data = noiseBuffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  mix();
 }
 export const soundOn = () => on;
 export function setSound(value) {
   on = value;
-  try {
-    localStorage.setItem(KEY, value ? 'on' : 'off');
-  } catch {
-    // Storage is blocked: the choice lasts until the page closes.
-  }
+  save(KEY, value ? 'on' : 'off');
+  mix();
 }
+export const soundLevels = () => ({ ...levels });
+export function setVolume(id, value) {
+  if (!Object.hasOwn(levels, id) || !Number.isFinite(value)) return;
+  levels[id] = clamp(value);
+  save(KEY + '.' + id, levels[id]);
+  mix();
+}
+
+if (import.meta.hot) import.meta.hot.dispose(() => {
+  score?.(null);
+  ctx?.close();
+});
 
 /** Turned down while the sounds of allies are made. */
 let level = 1;
@@ -97,32 +168,61 @@ const boom = (f = 90, vol = 0.5) => {
 };
 const glass = (f, vol = 0.12) => [1, 1.5, 2.02].forEach((k, i) => tone(f * k, { dur: 0.3 - i * 0.06, vol: vol / (i + 1), delay: i * 0.03 }));
 const bells = (notes, gap = 0.07, vol = 0.07) => notes.forEach((f, i) => tone(f, { dur: 0.5, vol, delay: i * gap }));
-/** By the look of a skill. What is not listed swishes or hums like any other. */
+/** Keep an attack's release separate from contact. Multi-hit skills use lighter follow-up sounds. */
+const blade = () => { swish(); tone(710, { to: 360, dur: 0.12, vol: 0.063, type: 'triangle' }); };
+const dagger = () => noise(1250, { to: 4200, dur: 0.078, vol: 0.32, q: 1.35 });
+const arcane = () => {
+  tone(420, { to: 1220, dur: 0.16, vol: 0.11, type: 'triangle' });
+  tone(690, { to: 295, dur: 0.23, vol: 0.07, delay: 0.03 });
+  noise(2900, { to: 860, dur: 0.14, vol: 0.13 });
+};
 const SKILL_SOUND = {
-  slash: swish, holy: swish, knives: swish, needles: heavySwish, dart: () => noise(2400, { to: 900, dur: 0.12, vol: 0.3, q: 3 }), rend: heavySwish, execute: heavySwish, whirl: swish, moonless: heavySwish, impact: heavySwish,
+  slash: blade,
+  holy: () => { heavySwish(); tone(784, { to: 761, dur: 0.26, vol: 0.105 }); },
+  arcane,
+  knives: () => {
+    for (const delay of [0, 0.033, 0.068]) noise(3500, { to: 870, dur: 0.11, vol: 0.3, q: 1.5, delay });
+    tone(2850, { to: 970, dur: 0.19, vol: 0.065, type: 'triangle' });
+  },
+  needles: () => { heavySwish(); crackle(6, 5200, 0.024, 0.28); },
+  dart: () => noise(2400, { to: 900, dur: 0.12, vol: 0.3, q: 3 }),
+  rend: () => { heavySwish(); noise(2300, { to: 320, dur: 0.13, vol: 0.23, q: 1.8 }); },
+  execute: () => { heavySwish(); tone(180, { to: 58, dur: 0.26, vol: 0.25, type: 'triangle' }); },
+  whirl: () => noise(540, { to: 3900, dur: 0.25, vol: 0.34, q: 0.7 }),
+  moonless: () => { noise(1500, { to: 220, dur: 0.32, vol: 0.32 }); tone(137, { to: 64, dur: 0.36, vol: 0.16 }); },
+  impact: () => { heavySwish(); noise(390, { to: 125, dur: 0.14, vol: 0.4 }); },
   rupture: () => { heavySwish(); noise(700, { to: 200, dur: 0.3, vol: 0.22, q: 1.4, delay: 0.05 }); },
   venom: () => { swish(); noise(600, { to: 300, dur: 0.2, vol: 0.3, q: 3 }); },
   venomCloud: () => noise(500, { to: 220, dur: 0.6, vol: 0.4, q: 0.8 }),
   shadow: () => noise(1800, { to: 300, dur: 0.22, vol: 0.4, q: 1.2 }),
   smoke: () => noise(900, { to: 240, dur: 0.5, vol: 0.4, q: 0.6 }),
   quake: () => boom(95), skysplit: () => { boom(120, 0.4); noise(1600, { to: 300, dur: 0.4, vol: 0.26, q: 0.8 }); },
-  fire: () => noise(500, { to: 1200, dur: 0.24, vol: 0.4, q: 0.7 }), cinder: () => noise(700, { to: 300, dur: 0.7, vol: 0.34, q: 0.5 }),
+  fire: () => { noise(500, { to: 1500, dur: 0.32, vol: 0.43, q: 0.7 }); crackle(4, 2200, 0.04); },
+  cinder: () => noise(700, { to: 300, dur: 0.7, vol: 0.34, q: 0.5 }),
   lightning: () => { noise(4200, { to: 700, dur: 0.26, vol: 0.34, q: 0.6 }); tone(180, { to: 60, dur: 0.2, vol: 0.2, type: 'sawtooth' }); },
   frost: () => { glass(1400); noise(5200, { to: 2600, dur: 0.3, vol: 0.12, q: 2 }); }, lance: () => glass(1900, 0.1),
   blizzard: () => noise(1500, { to: 700, dur: 1, vol: 0.2, q: 0.9 }),
   ward: () => bells([523, 784], 0.05), aegis: () => glass(988), oath: () => bells([330, 494], 0.06), banner: () => { tone(196, { dur: 0.6, vol: 0.2, type: 'sawtooth' }); tone(294, { dur: 0.6, vol: 0.16, type: 'sawtooth', delay: 0.08 }); },
   fury: () => tone(130, { to: 210, dur: 0.35, vol: 0.26, type: 'sawtooth' }),
-  weave: () => bells([587, 740, 880, 1109]), heal: spell, renew: spell, purify: () => bells([784, 988, 1319]), bless: () => bells([523, 659, 784]), radiance: () => bells([659, 988], 0.04),
+  weave: () => bells([587, 740, 880, 1109]), heal: spell, renew: () => bells([392, 587], 0.1), purify: () => bells([784, 988, 1319]), bless: () => bells([523, 659, 784]), radiance: () => bells([659, 988], 0.04),
   callback: () => bells([392, 523, 659, 784, 1047], 0.09, 0.1),
   note: () => pluck(LUTE[(pick = (pick + 1 + Math.floor(Math.random() * 2)) % LUTE.length)], { vol: 0.12, dur: 0.3 }),
   dissonance: () => chord([330, 349, 466], 0.012, { dur: 0.35, vol: 0.1 }), shatter: () => { pluck(1175, { vol: 0.16, dur: 0.6 }); glass(2350, 0.08); },
   requiem: () => { tone(110, { to: 98, dur: 0.5, vol: 0.26 }); chord([220, 262, 330], 0.02, { dur: 0.5, vol: 0.09 }); },
   crescendo: () => chord([294, 370, 440, 587, 740, 880], 0.05, { vol: 0.08 }), anthem: () => chord([262, 330, 392, 523, 659, 784], 0.07, { vol: 0.09, dur: 0.9 }),
-  songValor: () => {}, songSwift: () => {}, songHearth: () => {}, songDoubt: () => {},
+  // Rest and Long Note share a visual with Dirge, but do not emit a song event.
+  songDoubt: () => pluck(196, { dur: 0.75, vol: 0.15 }),
   burst: () => { boom(130, 0.36); noise(900, { to: 200, dur: 0.3, vol: 0.3, q: 0.6 }); },
 };
-/** When something called from the sky arrives. */
-const LANDING = { starfall: () => { boom(100, 0.42); bells([1047, 1319, 1568], 0.04, 0.08); }, cataclysm: () => { boom(70, 0.7); noise(1200, { to: 90, dur: 0.9, vol: 0.4, q: 0.4 }); }, judgement: () => { boom(120, 0.34); glass(784); }, daybreak: () => bells([523, 659, 784, 1047], 0.05, 0.1), lullaby: () => chord([587, 494, 392, 330], 0.11, { vol: 0.09, dur: 0.7 }), execute: () => boom(100, 0.45) };
+/** Delayed landings, including the lightning storm which shares its visuals with Cataclysm. */
+const LANDING = {
+  starfall: () => { boom(100, 0.36); bells([1047, 1319, 1568], 0.04, 0.08); },
+  cataclysm: () => { boom(70, 0.55); noise(1200, { to: 90, dur: 0.9, vol: 0.38, q: 0.4 }); },
+  judgement: () => { boom(120, 0.32); glass(784); },
+  daybreak: () => bells([523, 659, 784, 1047], 0.05, 0.1),
+  lullaby: () => chord([587, 494, 392, 330], 0.11, { vol: 0.09, dur: 0.7 }),
+  execute: () => { boom(100, 0.4); blade(); },
+};
 const zap = (vol = 0.34, delay = 0) => {
   noise(5200, { to: 900, dur: 0.2, vol, q: 0.6, delay });
   tone(1500, { to: 90, dur: 0.16, vol: vol * 0.5, type: 'sawtooth', delay });
@@ -181,33 +281,80 @@ const FORGE = {
     [0.42, 0.55, 0.63, 0.78, 0.95].forEach((delay, i) => noise(3400 - i * 420, { to: 1300 - i * 150, dur: 0.07, vol: 0.24 - i * 0.03, q: 3, delay }));
   },
 };
-/** Allies are heard, but never over the two cues that ask for an answer. */
-function heard(own, play) {
-  level = own ? 1 : 0.3;
-  play();
-  level = 1;
+/** Keep the warning audible through a volley. Party effects share one quiet voice. */
+let flashUntil = 0;
+const next = new Map();
+function heard(own, play, group, gap = 0) {
+  if (!play) return;
+  const now = performance.now();
+  if (!own) {
+    group = 'party';
+    gap = 150;
+  }
+  if (group) {
+    if (now < next.get(group)) return;
+    next.set(group, now + gap);
+  }
+  level = (own ? 1 : 0.24) * (now < flashUntil ? 0.35 : 1);
+  try {
+    play();
+  } finally {
+    level = 1;
+  }
 }
 
+/** Broad impacts are low. The critical cue has a short metallic crack and a bright, falling double ring. */
+function critical() {
+  noise(5200, { to: 670, dur: 0.095, vol: 0.46, q: 0.8 });
+  tone(235, { to: 62, dur: 0.17, vol: 0.36 });
+  tone(1320, { to: 1050, dur: 0.24, vol: 0.17, type: 'triangle', delay: 0.01 });
+  tone(3140, { to: 2870, dur: 0.31, vol: 0.09, delay: 0.035 });
+}
+const CONTACT = {
+  blade: () => noise(2800, { to: 690, dur: 0.07, vol: 0.33 }),
+  blunt: () => noise(540, { to: 170, dur: 0.11, vol: 0.36, q: 0.65 }),
+  poison: () => noise(900, { to: 260, dur: 0.17, vol: 0.29, q: 2.6 }),
+  shadow: () => tone(250, { to: 78, dur: 0.17, vol: 0.11, type: 'sawtooth' }),
+  arcane: () => tone(1080, { to: 335, dur: 0.15, vol: 0.12, type: 'triangle' }),
+  light: () => tone(1010, { to: 940, dur: 0.27, vol: 0.08 }),
+  ice: () => { noise(4800, { dur: 0.09, vol: 0.24 }); tone(2200, { to: 1800, dur: 0.12, vol: 0.05 }); },
+  lightning: () => crackle(3, 3300, 0.023),
+  fire: () => noise(780, { to: 140, dur: 0.16, vol: 0.32, q: 0.5 }),
+  sound: () => tone(392, { to: 341, dur: 0.12, vol: 0.1, type: 'triangle' }),
+};
+
 export const sfx = {
-  skill: (fx, own, moment) => heard(own, (moment === 'land' && LANDING[fx]) || SKILL_SOUND[fx] || spell),
-  song: (id, own) => heard(true, () => chord(SONG[id], 0.13, { vol: own ? 0.09 : 0.05, dur: 0.7 })),
+  /** Short attack at the start of a cast. Only the game clock schedules the release, so a dodge can cancel it. */
+  charge({ element }) {
+    const f = ({ fire: 137, ice: 415, light: 330, lightning: 186 })[element] ?? 262;
+    heard(true, () => {
+      tone(f, { to: f * 2.6, dur: 0.2, vol: 0.1, type: 'triangle' });
+      noise(560, { to: 2700, dur: 0.23, vol: 0.18 });
+    });
+  },
+  skill({ id, kind, fx, element }, own, i = 0) {
+    if (kind === 'song') return; // The server announces the song when it starts.
+    if (i) {
+      if (!own) return;
+      const repeat = element === 'lightning' ? () => zap(0.21)
+        : fx === 'requiem' ? () => pluck(220, { vol: 0.065, dur: 0.25 }) : dagger;
+      return heard(true, repeat, 'repeat', 65);
+    }
+    if (id === 'twinFangs') return heard(own, dagger);
+    if (id === 'skyAnswers') return heard(own, COMBO_SOUND.thunderclap);
+    const landing = kind === 'zone' || kind === 'leap';
+    heard(own, (landing && LANDING[fx]) || SKILL_SOUND[fx] || spell);
+  },
+  release: (own) => heard(own, spell),
+  burst: (own) => heard(own, SKILL_SOUND.burst, 'burst', 110),
+  song: (id, own) => heard(own, () => chord(SONG[id], 0.13, { vol: 0.09, dur: 0.7 })),
   /** A blow that the light stopped. */
   block: (own) => heard(own, () => {
     glass(740, 0.3);
     noise(3400, { to: 1500, dur: 0.16, vol: 0.3, q: 1.6 });
   }),
-  combo: (id, own) => heard(own, COMBO_SOUND[id]),
-  /** A blow that the enemy hardly feels. */
-  dull(own) {
-    const t = performance.now();
-    if (t - lastHit < 70) return;
-    lastHit = t;
-    heard(own, () => {
-      tone(118, { to: 82, dur: 0.09, vol: 0.24 });
-      noise(260, { to: 140, dur: 0.09, vol: 0.26, q: 0.6, type: 'lowpass' });
-    });
-  },
-  boon: () => bells([659, 880], 0.06, 0.05),
+  combo: (id, own) => heard(own, COMBO_SOUND[id], 'combo', 90),
+  boon: () => heard(true, () => bells([659, 880], 0.06, 0.05), 'boon', 140),
   /** A breath drawn in, and notes that sink away. */
   vanish: (own) => heard(own, () => {
     noise(3200, { to: 260, dur: 0.5, vol: 0.3, q: 1.1 });
@@ -229,6 +376,8 @@ export const sfx = {
   raise: () => bells([392, 523, 659, 784], 0.08, 0.1),
   /** Gold rings high, red knocks low, so the answer can be chosen by ear. */
   flash(gold) {
+    flashUntil = performance.now() + 150;
+    duckMusic();
     if (gold) {
       tone(1760, { dur: 0.16, vol: 0.32, type: 'triangle' });
       tone(2640, { dur: 0.1, vol: 0.14 });
@@ -237,13 +386,27 @@ export const sfx = {
       noise(2600, { dur: 0.05, vol: 0.16 });
     }
   },
-  swing: swish,
-  hit(heavy) {
-    const t = performance.now();
-    if (t - lastHit < 45) return;
-    lastHit = t;
-    noise(heavy ? 500 : 2400, { to: heavy ? 180 : 900, dur: heavy ? 0.16 : 0.06, vol: 0.4, q: 0.8 });
-    tone(heavy ? 150 : 120, { to: heavy ? 60 : 55, dur: heavy ? 0.16 : 0.09, vol: heavy ? 0.35 : 0.2 });
+  swing: () => heard(true, swish, 'swing', 80),
+  hit({ crit, low, e, echo, dot, c }, heavy) {
+    // Combo splash, echoes and status damage are already represented by the original hit.
+    if (echo || dot || c) return;
+    const now = performance.now();
+    if (crit) {
+      // Even when an ordinary knife just landed, let the first critical through.
+      lastHit = now;
+      return heard(true, critical, 'critical', 105);
+    }
+    if (lastHit && now - lastHit < 65) return;
+    lastHit = now;
+    heard(true, () => {
+      if (low) {
+        tone(118, { to: 82, dur: 0.09, vol: 0.24 });
+        noise(260, { to: 140, dur: 0.09, vol: 0.26, q: 0.6, type: 'lowpass' });
+        return;
+      }
+      (CONTACT[e] ?? CONTACT.blade)();
+      tone(heavy ? 168 : 120, { to: heavy ? 47 : 55, dur: heavy ? 0.2 : 0.09, vol: heavy ? 0.36 : 0.2 });
+    });
   },
   hurt() {
     tone(170, { to: 55, dur: 0.28, vol: 0.5, type: 'sawtooth' });
@@ -261,10 +424,10 @@ export const sfx = {
     if (perfect) tone(2794, { dur: 0.5, vol: 0.14, type: 'triangle', delay: 0.03 });
   },
   early: () => tone(230, { to: 170, dur: 0.12, vol: 0.18, type: 'square' }),
-  slam() {
-    tone(95, { to: 32, dur: 0.36, vol: 0.55 });
-    noise(260, { to: 70, dur: 0.3, vol: 0.34, q: 0.5, type: 'lowpass' });
-  },
+  slam: () => heard(true, () => {
+    tone(95, { to: 32, dur: 0.36, vol: 0.48 });
+    noise(260, { to: 70, dur: 0.3, vol: 0.32, q: 0.5, type: 'lowpass' });
+  }, 'slam', 100),
   broken() {
     noise(3200, { to: 300, dur: 0.5, vol: 0.46, q: 0.7 });
     tone(330, { to: 82, dur: 0.6, vol: 0.34, type: 'sawtooth' });
@@ -274,7 +437,7 @@ export const sfx = {
     tone(62, { to: 48, dur: 1.5, vol: 0.55, type: 'sawtooth' });
     tone(93, { to: 72, dur: 1.4, vol: 0.32, type: 'square', delay: 0.05 });
   },
-  heal: () => tone(660, { to: 990, dur: 0.22, vol: 0.12 }),
+  heal: () => heard(true, () => tone(660, { to: 990, dur: 0.22, vol: 0.12 }), 'heal', 140),
   /** `what` came of a blow at the forge: up, back, crack (back for the first time) or break. */
   forge(what) {
     noise(2100, { to: 900, dur: 0.07, vol: 0.4, q: 1.5 });
@@ -285,3 +448,21 @@ export const sfx = {
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, { dur: 0.5, vol: 0.2, type: 'triangle', delay: i * 0.11 })),
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, { dur: 0.6, vol: 0.2, type: 'triangle', delay: i * 0.18 })),
 };
+
+/** Latch, hinges and wood. The tower gate is lower and takes longer to move. */
+export function doorSound(place, leaving = false) {
+  const gate = place === 'gate' || place === 'stairs';
+  noise(3400, { to: 880, dur: .09, vol: .25, q: 2 });
+  tone(780, { to: 520, dur: .065, vol: .12, type: 'triangle' });
+  const base = gate ? 77 : 163;
+  const end = gate ? .67 : .34;
+  for (const n of [1, 2.04, 3.1]) {
+    tone(base * n, { to: base * n * (leaving ? .7 : 1.34), dur: end, delay: .06, vol: .084 / n, type: 'triangle' });
+  }
+  noise(gate ? 390 : 690, { to: 150, dur: end, vol: .21, q: 1.8, delay: .055 });
+  tone(gate ? 98 : 145, { to: 50, vol: .27, dur: .25, delay: end });
+  noise(560, { to: 120, dur: .2, vol: .33, delay: end, q: .8 });
+  if (!gate && !leaving) for (const [i, pitch] of [1490, 2003, 1472].entries()) {
+    tone(pitch, { vol: .049, dur: .55, delay: .12 + .087 * i });
+  }
+}
