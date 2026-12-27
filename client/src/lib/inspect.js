@@ -1,4 +1,4 @@
-import { ELEMENTS, LOAN_PRICE, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
+import { ELEMENTS, LOAN_PRICE, healingPower, usesHealingPower, targetedAid, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
 
 const round = (n) => Math.round(n * 100) / 100;
 const percent = (v) => round(v * 100) + '%';
@@ -20,6 +20,9 @@ export function skillInfo(id, rank, stats, { swift = 0, tempo = 0, free } = {}) 
       const wind = spellTiming(skill, stats ?? { speed: 100, attrs: {} }, swift).wind;
       facts.push(['Cast', Math.round(wind * 1000) / 1000 + 's']);
     }
+    const target = targetedAid(skill);
+    if (target) facts.push(['Target', target.enemy ? 'Ally or foe' : target.others ? 'Teammate' : 'One hero']);
+    if (stats?.attrs && usesHealingPower(skill)) facts.push(['Healing power', healingPower(stats.attrs)]);
     if (skill.channel) facts.push(['Channel', round(channelDuration(skill)) + 's']);
   }
   return { name: skill.name, kind, level, text, facts };
@@ -49,6 +52,9 @@ export function statusText(id, v, foe = false) {
     case 'regen': return 'Restores ' + round(v) + ' HP per second.';
     case 'aegis': return 'Blocks the next ' + (v === 1 ? 'hit.' : v + ' hits.');
     case 'focus': case 'might': case 'verve': return 'Increases damage by ' + percent(v) + '.';
+    case 'swift': return 'Increases movement and attack speed by ' + percent(v) + '.';
+    case 'keen': return 'Increases critical chance by ' + percent(v) + '.';
+    case 'sway': return 'Increases Break damage by ' + percent(v) + '.';
     case 'tempo': return 'Cooldowns recover ' + percent(v) + ' faster.';
     case 'flow': return 'Mana regenerates ' + percent(v) + ' faster.';
     default: return status.desc;

@@ -59,6 +59,7 @@ function Guide({ open, onClose, onStart, floorId, label }) {
       </p>
       <p className="mt-2 text-bone-dim">Pressing before the flash fails, and a parry pressed too early cannot be tried again on that blow. Shots and rings have no flash, so step past them or dodge through them.</p>
       <p className="mt-2 text-bone-dim">Luck gives you more time for a Perfect Dodge. Agility speeds up attacks and movement. It also gives you a chance to evade ordinary enemy attacks automatically, without earning Perfect Dodge rewards.</p>
+      <p className="mt-3"><strong>Running low on mana?</strong> Land basic attacks between skills. Rapid hits share a recovery limit. A mana draught restores 60% of your maximum mana.</p>
       <p className="mt-3"><strong>Watch the cast bar.</strong> Dodge before it fills to cancel the spell and recover its mana. Once released, a spell can still land while you dodge. Dexterity shortens casts and cooldowns.</p>
       <p className="mt-3">A gold <strong className="text-gold">CRIT</strong> marks a critical hit. Plain numbers show regular hits. Effects and their remaining time appear next to enemy health bars.</p>
       {touch ? (
@@ -75,6 +76,7 @@ function Guide({ open, onClose, onStart, floorId, label }) {
       )}
       <ul className="mt-5 grid gap-2">
         <li><strong>Eight skills</strong> can come with you. Choose them on your hero’s page.</li>
+        <li><strong>Direct heals and buffs</strong> go to one hero. In a party, select a health bar or Self, or aim at the hero. Songs and fields still reach everyone inside.</li>
         <li><strong>Ground with soft edges is yours.</strong> Clouds, fires and healing light from your party never hurt you.</li>
         <li><strong>Unseen</strong> means no enemy finds you. They strike where you vanished, so step away. Your next blow is an ambush and shows you again, and so does being hit.</li>
         <li><strong>A song</strong> works while you stand inside the bard’s ring of notes.</li>

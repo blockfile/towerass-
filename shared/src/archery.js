@@ -20,8 +20,8 @@ const trail = (id, name, text, power, mana, cd, extra) => ({
 });
 
 export const ARCHERY = [
-  bow('quickArrow', 'Quick arrow', 'Shoot {range} m for {power%} physical damage. Restore {gain} mana on hit.', .88, 0, 0,
-    { gain: 4, wind: .17, poise: 1.2, dur: .43, five: ['Recover 6 mana on hit.', s => { s.gain = 6; }] }),
+  bow('quickArrow', 'Quick arrow', 'Shoot {range} m for {power%} physical damage. Hits restore up to {gain} mana per second.', .88, 0, 0,
+    { gain: 4, wind: .17, poise: 1.2, dur: .43, five: ['Recover up to 6 mana per second on hit.', s => { s.gain = 6; }] }),
   bow('twinShot', 'Twin shot', 'Loose two arrows side by side over {range} m for {power%} physical damage each.', 1.06, 12, 5,
     { n: 2, spread: .032, poise: 2, five: ['Restore 5 mana on hit.', s => { s.gain = 5; }] }),
   bow('broadhead', 'Broadhead', 'A barbed arrow flies {range} m, deals {power%} damage and causes bleeding for {to.0.power%} per second over {to.0.time} s.', 1.35, 14, 7,

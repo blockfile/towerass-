@@ -155,7 +155,7 @@ export class Player {
     this.nextAct = now + 0.04 + rng.next() * 0.08;
     if (!options.length) return;
     const { skill: s, aim } = rng.chance(skill.craft) ? options[0] : rng.pick(options);
-    this.send('cast', { skill: s.key ?? s.id, tx: aim.x, tz: aim.z });
+    this.send('cast', { skill: s.key ?? s.id, tx: aim.x, tz: aim.z, ...(aim.characterId && { allyId: aim.id }) });
     const go = carried(s, Math.hypot(prey.x - this.x, prey.z - this.z) - prey.radius, this.yaw);
     if (go) this.dash = { ...go, until: now + 0.25 };
   }

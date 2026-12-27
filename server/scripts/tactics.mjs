@@ -4,7 +4,7 @@
  * A player with `combos` also sees what effects make of a skill, theirs and their allies': they set up, wait a
  * moment for a combo, leave it to the greatest blow and keep the wrong element back. Everyone else plays as if there were no combos.
  */
-import { CLASSES, STATUSES, TAKES, UNSEEN, WEAK, forward, spellTiming, inShape, isBehind, isStrong, meet, skillAt, skillOf } from '@ascension/shared';
+import { CLASSES, STATUSES, TAKES, UNSEEN, WEAK, healingPower, forward, spellTiming, inShape, isBehind, isStrong, meet, skillAt, skillOf } from '@ascension/shared';
 
 /** Damage per second of an ordinary hero as a multiple of attack. */
 const DPS = 2.5;
@@ -72,15 +72,17 @@ export class Tactics {
     const part = skill.kind === 'aid' && skill.aid.find((a) => a.who === 'ally' || a.raise);
     if (!part) return prey;
     const { fight, h } = this;
-    if (part.raise) return fight.heroes.find((o) => o.down && !o.gone) ?? h;
-    const list = this.party.allies.filter((o) => !(part.others && o === h));
+    const inReach = (o) => !o.gone && o.online && near(o, h.x, h.z) <= part.r;
+    const fallen = skill.aid.some((a) => a.raise) && fight.heroes.find((o) => o.down && inReach(o));
+    if (fallen) return fallen;
+    const list = this.party.allies.filter((o) => inReach(o) && !(part.others && o === h));
     if (!list.length) return h;
     const lacks = (o) => (part.grant ?? []).reduce((n, s) => n + adds(fight, o, s.id, this.strength(s), s.time), 0) * 0.01;
     const care = (o) => (part.heal ? lifeWorth(o, 1) : 1.2 - hpShare(o)) + lacks(o);
     return list.reduce((a, b) => (care(b) > care(a) ? b : a));
   }
   strength(s) {
-    return s.power ? s.power * this.h.stats.atk : (s.value ?? 0);
+    return s.power ? s.power * (s.id === 'regen' ? healingPower(this.h.attrs) : this.h.stats.atk) : (s.value ?? 0);
   }
 
   inReach(skill, me, prey) {
@@ -243,7 +245,7 @@ export class Tactics {
     if (skill.kind === 'song' && !skill.aid.length) return 0;
     let worth = 0;
     for (const a of skill.aid) {
-      const list = a.raise ? fight.heroes.filter((o) => o.down && !o.gone).slice(0, a.raise.n)
+      const list = a.raise ? [aim].filter((o) => o?.down && !o.gone)
         : a.who === 'self' ? [h]
           : a.who === 'ally' ? [aim === h || !aim?.characterId ? h : aim].filter((o) => !(a.others && o === h))
             : party.allies.filter((o) => !(a.others && o === h) && (a.r ? near(o, me.x, me.z) <= a.r : skill.kind === 'song' ? near(o, me.x, me.z) <= skill.r : aim && near(o, aim.x, aim.z) <= skill.r));
@@ -259,7 +261,7 @@ export class Tactics {
     const own = o === h ? (a.heal?.self ?? 1) : 1;
     const times = a.everyHit ? skill.hits : 1;
     let worth = 0;
-    if (a.heal) worth += lifeWorth(o, (((a.heal.power ?? 0) * h.stats.atk) / o.stats.hp + (a.heal.hpPct ?? 0)) * own * times * (1 + (h.mods.healing ?? 0)));
+    if (a.heal) worth += lifeWorth(o, (a.heal.power * healingPower(h.attrs) / o.stats.hp) * own * times * (1 + (h.mods.healing ?? 0)));
     if (a.shield) worth += guardWorth(o, ((a.shield.power ?? 0) * h.stats.atk + (a.shield.ownHpPct ?? 0) * h.stats.hp) / o.stats.hp + (a.shield.hpPct ?? 0)) * (o.shield ? 0.3 : 0.7);
     if (a.mana) worth += Math.min(a.mana, 1 - o.mana / o.stats.mana) * 14;
     if (a.cleanse) {

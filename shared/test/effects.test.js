@@ -155,6 +155,12 @@ test('what was already learned is never weaker than before skills grew in reach'
     for (const [path, v] of Object.entries(was)) {
       // Being unseen took the place of the old veil: shorter, but now it hides from everyone, also from a boss, and ends in an ambush.
       if (path.endsWith('.veil.time')) continue;
+      // INT-based spell power replaces the former fraction of the recipient's max HP.
+      if (path.endsWith('.heal.hpPct')) {
+        const heal = s.aid[path.split('.')[1]].heal;
+        assert.ok(heal.power > 0 && !heal.hpPct, id);
+        continue;
+      }
       const [a, b, c] = path.split('.');
       // What used to be called a stun and froze is a freeze of its own now.
       const effect = id === 'frostNova' && b === 'stun' ? 'frozen' : b;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLASSES, CLASS_IDS, GUARDIAN_FLOORS, SKILLS, TICK, classSkills, haste, heroStats, isActive, skillAt, spendPoints } from '@ascension/shared';
+import { CLASSES, CLASS_IDS, GUARDIAN_FLOORS, SKILLS, TICK, classSkills, manaRegen, healingPower, targetedAid, haste, heroStats, isActive, skillAt, spendPoints } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
 import { basicOf, cast, duel, evenDice, hero, of, press, run, sum } from './support/arena.js';
 
@@ -68,7 +68,7 @@ describe('what a hero can cast', () => {
   it('does not waste a skill that helps others when nobody else is there', () => {
     const { fight, h } = duel({ party: [['warrior', { skills: { oathguard: 1 } }]] });
     cast(fight, h, 'oathguard');
-    expect(of(run(fight, 0.3), 'deny')[0]).toMatchObject({ what: 'oathguard', why: 'alone' });
+    expect(of(run(fight, 0.3), 'deny')[0]).toMatchObject({ what: 'oathguard', why: 'target' });
     expect(h.mana).toBe(h.stats.mana);
     expect(h.ready.oathguard).toBeUndefined();
   });
@@ -82,9 +82,9 @@ describe('every skill', () => {
         const { fight, h } = duel({ party, foes: 3 });
         fight.heroes[1].hp *= 0.3;
         if (id === 'callBack') fight.fall(fight.heroes[2]);
-        cast(fight, h, id);
-        const events = run(fight, 9);
         const skill = skillAt(id, level);
+        cast(fight, h, id, targetedAid(skill) ? fight.heroes[id === 'callBack' ? 2 : 1] : undefined);
+        const events = run(fight, 9);
         expect(of(events, 'cast')[0], id).toMatchObject({ id: 1, s: id, l: level });
         if (skill.power) expect(of(events, 'dmg', { by: 1 }).length, `${id} ${level}`).toBeGreaterThan(0);
         expect(JSON.stringify([events, fight.view('h0'), fight.snapshot()]), id).not.toMatch(/null,null|NaN|Infinity|undefined/);
@@ -95,7 +95,7 @@ describe('every skill', () => {
   it('is built from parts the engine knows', () => {
     const known = {
       skill: 'id name text kind element r arc w range n spread speed size blast castTime channel wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent emblem advanced opens requires bridge finish arrow',
-      aid: 'who r others onHit everyHit heal shield grant mana cleanse raise', heal: 'power hpPct self low regen', shield: 'power hpPct ownHpPct time self', raise: 'hp n mercy up', status: 'id time value power lesser',
+      aid: 'who r others onHit everyHit heal shield grant mana cleanse raise', heal: 'power self low regen', shield: 'power hpPct ownHpPct time self', raise: 'hp n mercy up', status: 'id time value power lesser',
     };
     const check = (what, o, id) => expect(Object.keys(o).filter((k) => !known[what].split(' ').includes(k)), `${id} ${what}`).toEqual([]);
     for (const id of Object.keys(SKILLS)) {
@@ -157,7 +157,7 @@ describe('shapes', () => {
     press(fight, h, 'cast', t, { skill: 'twinFangs' });
     const hits = of(run(fight, 0.5), 'dmg');
     expect(hits.map((e) => e.n)).toEqual(Array(3).fill(Math.round((h.stats.atk * s.power) / 3)));
-    expect(h.mana).toBeCloseTo(s.gain + h.stats.mana * 0.03 * 0.5, 0);
+    expect(h.mana).toBeCloseTo(s.gain + h.stats.mana * manaRegen(h.classId) * 0.5, 0);
   });
 });
 
@@ -255,7 +255,7 @@ describe('special parts of skills', () => {
     h.hp = 1;
     run(fight, 6);
     const { heal } = skillAt('daybreak', 10).lingers;
-    const each = heal * 0.5 * h.stats.atk;
+    const each = heal * 0.5 * healingPower(h.attrs);
     expect((friend.hp - 1) / each).toBeGreaterThan(7);
     expect((friend.hp - 1) / each).toBeCloseTo(Math.round((friend.hp - 1) / each), 5);
     expect((h.hp - 1) * 2).toBeCloseTo(friend.hp - 1, 5);

@@ -272,7 +272,7 @@ function Allies({ game, allies, compact, selected }) {
     <ul aria-label="Party health" data-support={support ? '' : undefined} className={cx('grid', support && 'hud-support', large ? 'hud-allies-large w-52 gap-1' : compact ? 'w-36 gap-1.5' : 'w-52 gap-2.5')}>
       {support && <li className="support-controls">
         <span>Target</span>
-        <button type="button" aria-pressed={selected == null} onClick={(e) => pick(e, null)}>Auto</button>
+        <button type="button" aria-pressed={selected == null} title="Clear selection and aim at a hero" onClick={(e) => pick(e, null)}>Aim</button>
         <button type="button" aria-pressed={selected === game.me.id} onClick={(e) => pick(e, game.me.id)}>Self</button>
       </li>}
       {allies.map((a) => (

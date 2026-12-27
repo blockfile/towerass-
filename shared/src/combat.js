@@ -32,7 +32,11 @@ export const FOCUS = { time: 3, bonus: 0.3 };
 export const BREAK = { time: 4, bonus: 0.5, max: 100 };
 export const REVIVE = { time: 2, range: 2.2, hp: 0.4 };
 export const POTION_GAP = 6;
-export const MANA_REGEN = 0.03;
+/** Fraction of maximum mana recovered per second before gear, passives and Flow. */
+export const manaRegen = (classId) => classId === 'mage' ? 0.008 : 0.006;
+
+/** One second of basic attack recovery can be saved between successful swings. */
+export const basicMana = (gain, elapsed) => gain * Math.min(1, Math.max(0, elapsed));
 
 /** Delay from flash to impact: the reaction window. 0.65 s on floor 1, 0.33 s on floor 100. */
 export const leadOf = (floorId) => 0.65 - 0.32 * ((floorId - 1) / 99) ** 0.75;

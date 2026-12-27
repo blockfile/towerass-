@@ -48,7 +48,7 @@ it('sends a heal or buff to the selected ally in a crowd, even after they move',
   Object.assign(b, { x: a.x, z: a.z });
   help(fight, h, 'mend', b.id);
   b.x += 3;
-  run(fight, .7);
+  expect(of(run(fight, .7), 'cast')[0].allyId).toBe(b.id);
   expect(a.hp).toBe(1);
   expect(b.hp).toBeGreaterThan(10);
   help(fight, h, 'renewal', a.id);
@@ -77,12 +77,13 @@ it('refuses invalid manual targets before paying and does not retarget a failed 
   expect(a.hp).toBe(1);
 });
 
-it('keeps party buffs on all nearby heroes and can direct a single revival', () => {
+it('directs a buff and a revival to the selected hero only', () => {
   const { fight, h } = support();
   const [, a, b] = fight.heroes;
   help(fight, h, 'blessing', b.id);
   run(fight, .6);
-  expect(a.statuses.size).toBeGreaterThan(0);
+  expect(a.statuses.size).toBe(0);
+  expect(h.statuses.size).toBe(0);
   expect(b.statuses.size).toBeGreaterThan(0);
   a.down = b.down = true;
   h.mana = h.stats.mana;

@@ -20,13 +20,13 @@ describe('the ten superior jobs', () => {
       const { of: key, steps } = SKILLS[j.chain];
       const { fight, h } = setup(j, { [key]: 5, [j.chain]: 10 }, [null, null, key]);
       expect(fight.view(h.characterId).me.keys).toEqual([h.basic, null, null, key]);
-      cast(fight, h, key);
+      cast(fight, h, key, fight.heroes[1]);
       expect(of(run(fight, 1), 'cast')[0].s).toBe(key);
       const ready = h.ready[key];
       for (const part of steps) {
         h.mana = 0;
         expect(fight.view(h.characterId).me.freeCasts[key]).toMatchObject({ id: part, kind: 'chain' });
-        press(fight, h, 'cast', fight.now, { skill: key, tx: 0, tz: 0 });
+        press(fight, h, 'cast', fight.now, { skill: key, tx: 0, tz: 0, allyId: 2 });
         expect(of(run(fight, 0.85), 'cast')[0]).toMatchObject({ s: part, l: 10 });
         expect(h.ready[key]).toBe(ready);
       }
@@ -41,7 +41,7 @@ describe('the ten superior jobs', () => {
       h.ready[key] = 14;
       fight.reward(h, 'dodge', true);
       expect(fight.view(h.characterId).me.freeCasts[key].kind).toBe('answer');
-      press(fight, h, 'cast', fight.now, { skill: key });
+      press(fight, h, 'cast', fight.now, { skill: key, allyId: 2 });
       expect(of(run(fight, 0.7), 'cast')[0].s).toBe(key);
       expect(h.ready[key]).toBe(14);
       fight.reward(h, 'dodge', true);
@@ -53,7 +53,7 @@ describe('the ten superior jobs', () => {
         const { fight, h } = setup(j, { [id]: SKILLS[id].max });
         if (isActive(id)) {
           if (SKILLS[id].mirror) fight.reward(h, 'parry', true);
-          cast(fight, h, id);
+          cast(fight, h, id, SKILLS[id].kind === 'aid' ? fight.heroes[1] : undefined);
           const events = run(fight, 0.7);
           expect(of(events, 'deny')).toEqual([]);
           expect(of(events, 'cast')[0].s).toBe(id);
@@ -115,7 +115,7 @@ it('delays a blow and sends its corrected warning to everybody', () => {
   const { fight, h } = arena;
   const b = throwBlow(arena);
   const original = b.hit;
-  cast(fight, h, 'rest');
+  cast(fight, h, 'rest', h);
   const events = run(fight, 0.15);
   expect(b.hit).toBeCloseTo(original + 0.7);
   expect(of(events, 'cancel').some((e) => e.ids.includes(b.id))).toBe(true);

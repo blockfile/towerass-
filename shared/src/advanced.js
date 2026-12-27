@@ -45,10 +45,10 @@ function passive(id, name, emblem, mod) {
 function rally(id, name, emblem, fx, buff, benefit, self = false) {
   const [value, effect] = boosts[buff];
   const heal = benefit === 'heal';
-  const target = self ? { who: 'self' } : { who: 'allies', r: 8 };
+  const target = self ? { who: 'self' } : { who: 'ally', r: 8 };
   const aid = { ...target, [benefit]: heal ? { power: .65 } : { power: .74, time: 5 }, grant: [{ id: buff, time: 5, value, up: .007 }] };
-  const text = (self ? 'You gain ' : 'You and allies within {aid.0.r} m gain ') + '{aid.0.grant.0.value%} ' + effect + ' for {aid.0.grant.0.time} s. '
-    + (heal ? 'Restore {aid.0.heal.power%} attack as HP.' : 'Gain a shield worth {aid.0.shield.power%} attack for {aid.0.shield.time} s.');
+  const text = (self ? 'You gain ' : 'One hero within {aid.0.r} m gains ') + '{aid.0.grant.0.value%} ' + effect + ' for {aid.0.grant.0.time} s. '
+    + (heal ? 'Restore {aid.0.heal.power%} of your healing power as HP.' : 'The target gains a shield worth {aid.0.shield.power%} attack for {aid.0.shield.time} s.');
   return { id, name, emblem, fx, text, kind: 'aid', clip: self ? 'guard' : 'shout', wind: .11, dur: .38,
     mana: self ? 14 : 22, cd: self ? 11 : 16, aid: [aid],
     three: ['The boost lasts 2 s longer.', s => { s.aid[0].grant[0].time += 2; }],
@@ -197,7 +197,7 @@ export const ADVANCED = {
     { ...attack('fountain', 'Silver fountain', 'renewal', 'spring', 'zone', 'light', 'wet', 3.2, 19, 11, 3, .42),
       channel: true, delay: 0, every: .6,
       aid: [{ who: 'allies', everyHit: true, heal: { power: .1, self: .5 } }],
-      text: '{hits} pulses within {r} m deal {power%} total light damage and soak enemies for {to.0.time} s. Each pulse heals allies in the water for {aid.0.heal.power%} attack.' },
+      text: '{hits} pulses within {r} m deal {power%} total light damage and soak enemies for {to.0.time} s. Each pulse heals allies in the water for {aid.0.heal.power%} of your healing power.' },
     rally('lifeRaft', 'Life raft', 'aegis', 'aegis', 'swift', 'shield'),
     passive('afterglow', 'Afterglow', 'lastingLight', 'buffTime'),
     attack('hallowedRain', 'Hallowed rain', 'daybreak', 'daybreak', 'zone', 'light', 'weaken', 5.25, 29, 17, 3, .65),

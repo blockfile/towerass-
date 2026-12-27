@@ -20,10 +20,7 @@ function facts(id, level, lookup) {
     if (s.kind !== 'field' && s.kind !== 'song') put(`${STATUSES[e].name} lasts`, time, secs);
   }
   for (const { heal, shield, grant = [], raise } of s.aid) {
-    if (heal) {
-      put('Healing', heal.power || heal.hpPct, pct);
-      put('Healing from HP', heal.power && heal.hpPct, pct);
-    }
+    if (heal) put('Healing', heal.power, pct);
     if (raise) put('HP after revival', raise.hp, pct);
     if (shield) put('Shield', shield.power || shield.hpPct || shield.ownHpPct, pct);
     for (const g of grant) {

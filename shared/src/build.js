@@ -61,11 +61,11 @@ export function attackStat(skill) {
 }
 export const attackOf = (stats, skill) => stats[attackStat(skill)] ?? stats.atk;
 
-/** A mage's gear supplies M.ATK for wards and restorative spells. */
+/** A mage's gear supplies M.ATK for wards. */
 export const supportStat = (classId) => classId === 'mage' ? 'matk' : 'atk';
 export const supportPower = (h) => h.stats[supportStat(h.classId)] ?? h.stats.atk;
 
-/** A bard's blade strike can also heal. Only explicitly hybrid skills split the aid bonus. */
+/** Shield scaling follows the source job or the explicit hybrid stats. */
 export const helpStatsOf = (id) => SKILLS[id].stats ?? BASIC_STATS[sourceClass(id)];
 /** A skill as this hero casts it: skillAt() with what their stats add. Remembered on the hero, not in skillAt's cache. */
 export function skillOf(h, id, level, change, key = '') {
@@ -86,13 +86,7 @@ export function skillOf(h, id, level, change, key = '') {
     // Preview the passive here. A parry applies the same factor to the combined passive and gear bonus.
     if (s.mods?.riposte) s.mods.riposte *= f;
     if (s.home) s.home.power *= g;
-    for (const a of s.aid) {
-      if (a.heal?.power) a.heal.power *= g;
-      if (a.shield?.power) a.shield.power *= g;
-      for (const x of a.grant ?? []) if (x.power) x.power *= g;
-    }
-    if (s.wordHeal) s.wordHeal *= g;
-    if (s.lingers) s.lingers.heal *= g;
+    for (const a of s.aid) if (a.shield?.power) a.shield.power *= g;
   }
   book.set(k, s);
   return s;

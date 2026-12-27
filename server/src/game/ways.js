@@ -1,5 +1,5 @@
 /** What the ways need beyond casting, hitting and healing. Methods of Fight. */
-import { FOCUS, forward, inShape, skillOf, supportPower } from '@ascension/shared';
+import { FOCUS, forward, inShape, skillOf, supportPower, healingPower } from '@ascension/shared';
 import { dist, mod } from './measure.js';
 
 const wallShape = (j) => ({ k: 'line', x: j.x - Math.cos(j.yaw) * j.skill.wall / 2, z: j.z + Math.sin(j.yaw) * j.skill.wall / 2, yaw: j.yaw + Math.PI / 2, len: j.skill.wall, w: 1 });
@@ -58,7 +58,7 @@ export const ways = {
     if (skill.dare) h.dare = { until: at + skill.dare.time, skill, h };
     if (skill.thread) {
       const foe = this.nearestFoe(job.tx, job.tz);
-      const ally = job.ally ?? this.standing().find((o) => o !== h && Math.hypot(o.x - job.tx, o.z - job.tz) <= 1.6);
+      const ally = job.ally;
       h.thread = { ally, foe: ally ? null : foe, until: at + skill.thread.time, value: skill.thread.value };
       if (!ally && foe && skill.thread.weaken) this.grant(foe, { id: 'weaken', time: skill.thread.time, value: skill.thread.weaken }, h);
     }
@@ -78,13 +78,13 @@ export const ways = {
       this.emit('warn', this.blowView(b));
     }
     if (skill.word) {
-      const near = job.ally ?? this.standing().filter((o) => Math.hypot(o.x - job.tx, o.z - job.tz) < 1.8).sort((a, b) => Math.hypot(a.x - job.tx, a.z - job.tz) - Math.hypot(b.x - job.tx, b.z - job.tz))[0] ?? h;
+      const near = job.ally;
       const b = this.threats(near, at).find((x) => at >= x.flash && !x.answered.has(near.id));
       if (b) {
         b.answered.add(near.id);
         near.safe.push([at, b.hit + 0.15]);
         for (const o of new Set([near, h])) this.give(o, 'focus', { until: this.now + FOCUS.time, value: FOCUS.bonus, h });
-        if (skill.wordHeal) this.heal(near, skill.wordHeal * supportPower(h), h);
+        if (skill.wordHeal) this.heal(near, skill.wordHeal * healingPower(h.attrs), h);
         job.saved = true;
         job.inTime = skill.wordSoon;
       }
