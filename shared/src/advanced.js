@@ -1,7 +1,7 @@
 import { SUPERIOR } from './superior.js';
 
-// Three groups of three. Each job has four attacks, two support skills and
-// three passives here, in addition to its craft, chain, two ways and master.
+// Each job has four attacks, two support skills and
+// five passives here, in addition to its craft, chain, two ways and master.
 const effects = {
   bleed: [{ power: .14 }, 'Bleed for {to.0.power%} per second'],
   poison: [{ power: .13 }, 'Poison for {to.0.power%} per second'],
@@ -27,7 +27,7 @@ const boosts = {
 };
 const traits = {
   hpPct: [.012, 'HP'], defPct: [.015, 'defense'], manaPct: [.022, 'mana'],
-  atkPct: [.009, 'attack'], poise: [.028, 'Break damage'], crit: [.7, 'critical chance'],
+  atkPct: [.009, 'ATK and M.ATK'], matkPct: [.014, 'M.ATK'], poise: [.028, 'Break damage'], crit: [.7, 'critical chance'],
   critDmg: [1.6, 'critical damage'], dot: [.034, 'damage over time'], healing: [.016, 'healing'],
   vsStatus: [.014, 'damage against afflicted enemies'], vsSlow: [.026, 'damage against slowed, stunned or frozen enemies'],
   vsBroken: [.035, 'damage against broken enemies'], buffTime: [.032, 'duration of buffs on allies'],
@@ -91,6 +91,8 @@ export const ADVANCED = {
     rally('brace', 'Brace', 'riposte', 'oath', 'sway', 'shield', true),
     passive('faultFinder', 'Fault finder', 'skysplitter', 'poise'),
     attack('bellTower', 'Bell tower', 'unbroken', 'skysplit', 'cone', 'blunt', 'sunder', 5.1, 29, 17, 3),
+    passive('shieldTutor', 'Shield drill', 'ironResolve', 'perfectMana'),
+    passive('siegeLore', 'Siege lore', 'earthshaker', 'vsBroken'),
   ],
   reaver: [
     attack('barbedEdge', 'Barbed edge', 'rend', 'rend', 'cone', 'blade', 'bleed', 1.75, 12, 6),
@@ -102,6 +104,8 @@ export const ADVANCED = {
     rally('bloodOath', 'Blood oath', 'oathguard', 'banner', 'might', 'shield'),
     passive('lastHunt', 'Last hunt', 'noQuarter', 'vsBroken'),
     attack('gallows', 'Gallows', 'executioner', 'execute', 'line', 'shadow', 'weaken', 5.4, 30, 17, 2),
+    passive('bloodScent', 'Blood scent', 'keenEdge', 'crit'),
+    passive('deepWounds', 'Deep wounds', 'toxicology', 'dot'),
   ],
   plaguewright: [
     attack('thornStitch', 'Thorn stitch', 'fanOfKnives', 'knives', 'line', 'blade', 'bleed', 1.6, 11, 6, 2),
@@ -113,6 +117,8 @@ export const ADVANCED = {
     rally('smellingSalts', 'Smelling salts', 'renewal', 'renew', 'tempo', 'heal'),
     passive('nightshade', 'Nightshade', 'opening', 'vsStatus'),
     attack('thornRain', 'Thorn rain', 'thousandStings', 'needles', 'zone', 'poison', 'weaken', 5.1, 30, 17, 5),
+    passive('alembic', 'Arcane alembic', 'kindling', 'matkPct'),
+    passive('corrosive', 'Corrosive salts', 'venomBlade', 'poise'),
   ],
   duskwalker: [
     attack('inkCut', 'Ink cut', 'smokeVeil', 'smoke', 'dash', 'shadow', 'blinded', 1.8, 12, 6),
@@ -124,6 +130,8 @@ export const ADVANCED = {
     rally('hunterMoon', 'Hunter moon', 'battleTrance', 'fury', 'keen', 'heal'),
     passive('footfall', 'Quiet footfall', 'shadowstep', 'perfectMana'),
     attack('nightParade', 'Night parade', 'deathmark', 'shadow', 'line', 'shadow', 'cursed', 5.25, 29, 17, 5),
+    passive('blindSpot', 'Blind spot', 'opening', 'vsStatus'),
+    passive('nightArmor', 'Midnight armor', 'smokeVeil', 'defPct'),
   ],
   stormcaller: [
     attack('rainNeedle', 'Rain needle', 'icelance', 'lance', 'line', 'ice', 'wet', 1.75, 12, 6),
@@ -135,6 +143,8 @@ export const ADVANCED = {
     rally('tailwind', 'Tailwind', 'quickstep', 'weave', 'swift', 'shield'),
     passive('flashpoint', 'Flashpoint', 'kindling', 'atkPct'),
     attack('sunLance', 'Sun lance', 'cataclysm', 'cataclysm', 'zone', 'fire', 'burn', 6, 33, 18, 2, .85),
+    passive('stormFocus', 'Storm focus', 'arcaneBolt', 'matkPct'),
+    passive('ballLightning', 'Ball lightning', 'keenEdge', 'crit'),
   ],
   winterwright: [
     attack('meltwater', 'Meltwater', 'frostNova', 'frost', 'nova', 'ice', 'wet', 1.7, 12, 6),
@@ -146,6 +156,8 @@ export const ADVANCED = {
     rally('polarStar', 'Polar star', 'spellweave', 'weave', 'tempo', 'shield'),
     passive('snowpack', 'Snowpack', 'deepWell', 'manaPct'),
     attack('fallingShelf', 'Falling shelf', 'starfall', 'starfall', 'zone', 'ice', 'frozen', 5.85, 33, 18, 3, .78),
+    passive('frostScript', 'Frost script', 'icelance', 'matkPct'),
+    passive('permafrost', 'Permafrost', 'coldSnap', 'hpPct'),
   ],
   wellkeeper: [
     attack('riverStone', 'River stone', 'smite', 'impact', 'line', 'blunt', 'wet', 1.65, 11, 6),
@@ -157,6 +169,8 @@ export const ADVANCED = {
     rally('lifeRaft', 'Life raft', 'aegis', 'aegis', 'swift', 'shield'),
     passive('afterglow', 'Afterglow', 'lastingLight', 'buffTime'),
     attack('hallowedRain', 'Hallowed rain', 'daybreak', 'daybreak', 'zone', 'light', 'weaken', 5.25, 29, 17, 3, .65),
+    passive('sacredFont', 'Sacred font', 'smite', 'matkPct'),
+    passive('springTide', 'Spring tide', 'deepWell', 'manaPct'),
   ],
   dawnhammer: [
     attack('palmSeal', 'Palm seal', 'smite', 'impact', 'cone', 'blunt', 'stun', 1.75, 12, 6),
@@ -168,6 +182,8 @@ export const ADVANCED = {
     rally('vigil', 'Vigil', 'oathguard', 'oath', 'sway', 'heal'),
     passive('resolve', 'Monastic resolve', 'ironResolve', 'perfectMana'),
     attack('mountainFall', 'Mountain fall', 'skysplitter', 'skysplit', 'cone', 'blunt', 'sunder', 5.5, 30, 17),
+    passive('sunPrayer', 'Sun prayer', 'smite', 'matkPct'),
+    passive('ironBody', 'Iron body', 'thickSkin', 'defPct'),
   ],
   warsinger: [
     attack('drumRoll', 'Drum roll', 'chord', 'dissonance', 'line', 'sound', 'frightened', 1.75, 11, 6, 3),
@@ -179,6 +195,8 @@ export const ADVANCED = {
     rally('battleChoir', 'Battle choir', 'hymnOfValor', 'anthem', 'keen', 'shield'),
     passive('stagecraft', 'Stagecraft', 'perfectPitch', 'crit'),
     attack('silverMarch', 'Silver march', 'anthem', 'knives', 'line', 'blade', 'weaken', 5.1, 30, 17, 4),
+    passive('overtone', 'Overtone', 'chord', 'matkPct'),
+    passive('drillMaster', 'Drill master', 'keenEdge', 'critDmg'),
   ],
   gravesinger: [
     attack('hush', 'Hush', 'lullaby', 'dissonance', 'cone', 'sound', 'silenced', 1.75, 11, 6),
@@ -190,11 +208,13 @@ export const ADVANCED = {
     rally('wakeSong', 'Wake song', 'dirgeOfDoubt', 'anthem', 'guard', 'shield'),
     passive('lastBreath', 'Last breath', 'shatterpoint', 'vsBroken'),
     attack('funeralBell', 'Funeral bell', 'dissonance', 'shatter', 'nova', 'sound', 'silenced', 5.65, 31, 17, 3, .6),
+    passive('darkHarmony', 'Dark harmony', 'requiem', 'matkPct'),
+    passive('requiemEcho', 'Final echo', 'perfectPitch', 'critDmg'),
   ],
 };
 
-const levels = [31, 33, 36, 38, 42, 46, 50, 54, 60];
-const previous = [null, null, null, 0, 2, 3, 1, 4, 5];
+const levels = [31, 33, 36, 38, 42, 46, 50, 54, 60, 32, 44];
+const previous = [null, null, null, 0, 2, 3, 1, 4, 5, null, 9];
 for (const [job, rows] of Object.entries(ADVANCED)) {
   rows.forEach((s, i) => {
     s.advanced = true;

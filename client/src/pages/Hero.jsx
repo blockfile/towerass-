@@ -23,7 +23,7 @@ import { lookOf } from '../three/actor.js';
 
 const LEFT = ['weapon', 'helmet', 'armor', 'gloves'];
 const RIGHT = ['boots', 'ring', 'necklace', 'artifact'];
-const STAT_ORDER = ['hp', 'atk', 'def', 'mana', 'speed', 'crit', 'critDmg'];
+const STAT_ORDER = ['hp', 'mana', 'atk', 'matk', 'def', 'speed', 'crit', 'critDmg'];
 const SORT = {
   newest: ['Newest first', (a, b) => b.createdAt.localeCompare(a.createdAt)],
   rarity: ['Rarest first', (a, b) => rarityRank(b.rarity) - rarityRank(a.rarity) || b.level - a.level],
@@ -135,11 +135,11 @@ function Sheet({ c, look, worn, picked, onPick }) {
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 lg:gap-x-7">
         {STAT_ORDER.filter((s) => STAT_IDS.includes(s)).map((s) => (
           <div key={s} className="flex flex-wrap justify-between gap-x-1.5 border-b border-dusk-500/35 py-0.5" title={fromGear[s] ? `${statValue(s, fromGear[s])} from equipment` : undefined}>
-            <dt className="text-bone-dim">{STATS[s].name}</dt>
+            <dt className={s === 'matk' ? 'text-verdigris' : 'text-bone-dim'}>{STATS[s].name}</dt>
             <dd className="font-bold">{statValue(s, c.stats[s])}</dd>
           </div>
         ))}
-        <div className="gear-record"><dt className="sr-only">Reaction times</dt><dd><Record skill={c.skill} /></dd></div>
+        <div className="gear-record col-span-2"><dt className="sr-only">Reaction times</dt><dd><Record skill={c.skill} /></dd></div>
       </dl>
     </div>
   );

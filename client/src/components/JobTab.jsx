@@ -55,6 +55,7 @@ function TrainingGuide({ perfect }) {
       <Dialog open={open} title="How stats work" onClose={() => setOpen(false)} actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
         <div className="grid gap-2 pb-3 text-base text-bone-dim">
           <p>Gain 3 points per base level and 4 extra at levels 40, 50 and every 10 levels after. The price rises by one point every 25 ranks. Every third job level grants a free bonus in green.</p>
+          <p><strong>ATK</strong> powers physical hits, healing and shields based on attack. <strong>M.ATK</strong> powers spells and their damage over time. Each skill shows which value it uses.</p>
           <p>Single-stat attacks gain {pct(PER_POINT.one)} damage per rank. Hybrid attacks gain {pct(PER_POINT.two)} per rank in either stat.</p>
           <p><strong>AGI</strong> speeds up basic attacks and movement. Each rank adds 0.1 percentage points of passive evasion against ordinary enemies only, up to 10%.</p>
           <p><strong>VIT</strong> adds {pct(PER_POINT.vitHp)} max HP and {PER_POINT.vitDef} defense per rank. Defense reduces damage from enemy hits and their harmful effects.</p>

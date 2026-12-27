@@ -156,13 +156,13 @@ test('cross-class loans cost five full points and only one fits on keys', () => 
   assert.equal(G.skillMilestones(a).length, 0);
 });
 
-test('all second jobs have fourteen reachable choices and leave points for first-job skills', () => {
+test('all second jobs have sixteen reachable choices and leave points for first-job skills', () => {
   for (const { id: job, classId, craft } of Object.values(G.SUPERIOR)) {
     const book = G.jobSkills(job);
     const extra = book.filter(id => G.SKILLS[id].advanced);
-    assert.equal(new Set(book).size, 14);
+    assert.equal(new Set(book).size, 16);
     assert.equal(extra.filter(G.isActive).length, 6);
-    assert.equal(extra.length, 9);
+    assert.equal(extra.length, 11);
     const hero = { classId, level: 100, job, jobLevel: 70, skills: { ...G.newSkills(classId), [craft]: 1 } };
     for (const id of extra) {
       const at = G.placeOfSkill(id);
@@ -175,8 +175,8 @@ test('all second jobs have fourteen reachable choices and leave points for first
       }
       assert.equal(G.learnBlock(hero, id), 'max');
     }
-    assert.equal(G.pointsLeft(hero), 25);
-    assert.deepEqual(G.skillAllocation(hero), { first: 0, second: 45, borrowed: 0 });
+    assert.equal(G.pointsLeft(hero), 15);
+    assert.deepEqual(G.skillAllocation(hero), { first: 0, second: 55, borrowed: 0 });
     const slots = [...extra.filter(G.isActive), craft, G.CLASSES[classId].starter];
     assert.deepEqual(G.cleanKeys(classId, hero.skills, slots), slots);
     assert.equal(slots.length, G.SKILL_SLOTS);

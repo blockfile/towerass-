@@ -8,4 +8,13 @@ export const SIGNS = {
 export const PAYS = ['purse', 'crown'];
 export const HELPS = ['heart', 'sword'];
 export const JAR = { gold: 0.1 };
-export const withBoon = (stats, id, share) => ({ ...stats, hp: Math.round(stats.hp * (1 + (SIGNS[id].pays ? 0 : (SIGNS[id].hp ?? 0) * share))), atk: Math.round(stats.atk * (1 + (SIGNS[id].atk ?? 0) * share)) });
+export function withBoon(stats, id, share) {
+  const sign = SIGNS[id];
+  const attack = 1 + (sign.atk ?? 0) * share;
+  return {
+    ...stats,
+    hp: Math.round(stats.hp * (1 + (sign.pays ? 0 : (sign.hp ?? 0) * share))),
+    atk: Math.round(stats.atk * attack),
+    ...(stats.matk != null && { matk: Math.round(stats.matk * attack) }),
+  };
+}

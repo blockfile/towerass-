@@ -39,10 +39,10 @@ export function KeySets({ c, load }) {
   );
 }
 
-const TIERS = ['Job 31–39', 'Job 40–45', 'Job 46–60'];
+const TIERS = ['Job 31–37', 'Job 38–45', 'Job 46–60'];
 const tier = (id) => {
   const level = placeOfSkill(id).opens;
-  return level < 40 ? 0 : level < 46 ? 1 : 2;
+  return level < 38 ? 0 : level < 46 ? 1 : 2;
 };
 
 export default function JobSkills({ page, c, selected, raised, onPick, onSource, onSuggest, grab }) {
@@ -79,7 +79,7 @@ export default function JobSkills({ page, c, selected, raised, onPick, onSource,
           <p className="text-sm text-bone-dim">Choose one. The first rank is free. Reset skills to change your choice.</p>
           {nodes(group.filter(id => SKILLS[id].way))}
         </>}
-        <p className="text-sm text-bone-dim">Chains share a key with their opening skill. Five-rank techniques gain upgrades at ranks 3 and 5.</p>
+        <p className="text-sm text-bone-dim">Chains share a key with their opening skill. Five-rank active skills gain upgrades at ranks 3 and 5.</p>
       </section>}
       {page === 'borrowed' && <section>
         <h2 className="pb-2 text-2xl">Borrowed skills <span className="text-verdigris">{borrowed(c.skills).length} / {LOAN_LEVELS.filter((n) => c.jobLevel >= n).length}</span></h2>

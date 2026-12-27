@@ -4,7 +4,7 @@ import { DropTable, findWords } from './DropChances.jsx';
 import { ItemIcon } from './icons.jsx';
 import { Button, Dialog } from './ui.jsx';
 
-const statWord = (id) => (id === 'hp' ? STATS.hp.name : STATS[id].name.toLowerCase());
+const statWord = (id) => (id === 'atk' ? 'ATK and M.ATK' : id === 'hp' ? STATS.hp.name : STATS[id].name.toLowerCase());
 const Picture = ({ piece, className }) => <ItemIcon item={{ templateId: piece.id }} art className={className} style={{ color: 'var(--color-dusk-300)' }} />;
 
 /** What a hero of this class can find on a floor, the relic of its boss first. Opens to names, powers and all chances. */

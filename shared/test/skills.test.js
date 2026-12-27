@@ -4,7 +4,7 @@ import * as G from '../src/index.js';
 
 const all = Object.values(G.SKILLS);
 const KINDS = ['cone', 'nova', 'line', 'dash', 'leap', 'blink', 'shot', 'zone', 'field', 'song', 'aid', 'passive', 'chain'];
-const STAT_MODS = ['hpPct', 'manaPct', 'atkPct', 'defPct', 'crit', 'critDmg', 'speed'];
+const STAT_MODS = ['hpPct', 'manaPct', 'atkPct', 'matkPct', 'defPct', 'crit', 'critDmg', 'speed'];
 
 test('five classes, each with a basic attack and two paths of seven skills nobody else has', () => {
   assert.deepEqual(G.CLASS_IDS, ['warrior', 'assassin', 'mage', 'cleric', 'bard']);

@@ -244,7 +244,7 @@ export const ways = {
       if (this.now > j.until || j.h.down || j.h.gone) { this.jars.splice(this.jars.indexOf(j), 1); this.emit('fieldEnd', { id: j.id }); continue; }
       if (!j.skill.wall) continue;
       const line = wallShape(j);
-      for (const f of this.foesIn(line)) if (!j.touched.has(f.id)) { j.touched.add(f.id); this.afflict(j.h, f, j.skill.touch); }
+      for (const f of this.foesIn(line)) if (!j.touched.has(f.id)) { j.touched.add(f.id); this.afflict(j.h, f, j.skill.touch, true, { skill: j.skill }); }
       this.shots = this.shots.filter((s) => {
         if (s.side !== 'foe' || this.now < s.born) return true;
         const x = s.x + s.vx * (this.now - s.born), z = s.z + s.vz * (this.now - s.born);

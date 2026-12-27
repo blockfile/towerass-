@@ -386,7 +386,7 @@ export const enemies = {
     const curse = foe.statuses.get('cursed');
     if (!curse || this.now < foe.bittenAt + EFFECT.cursed) return;
     foe.bittenAt = this.now;
-    this.wound(foe, curse.h, curse.value * curse.h.stats.atk * this.force(curse.h, foe), { dot: 'cursed' });
+    this.wound(foe, curse.h, curse.value * (curse.attack ?? curse.h.stats.atk) * this.force(curse.h, foe), { dot: 'cursed' });
   },
 
   release(b) {

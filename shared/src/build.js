@@ -45,6 +45,18 @@ export function statsOf(id, s = SKILLS[id]) {
   if (s.element === 'blade' || s.element === 'blunt') return [s.kind === 'shot' ? 'dex' : 'str'];
   return BASIC_STATS[classId];
 }
+/** Follow the actual cast, including altered elements, borrowed skills and secondary hits.
+ * Mage conjurations remain magic even when the impact is a blade or hammer. */
+export function attackStat(skill) {
+  const id = skill.id ?? skill.s;
+  if (!SKILLS[id]) return 'atk';
+  const element = skill.element ?? SKILLS[id].element;
+  if (sourceClass(id) === 'mage' || ['fire', 'ice', 'light', 'lightning', 'arcane', 'sound'].includes(element)) return 'matk';
+  if (element === 'shadow' && statsOf(id).includes('int')) return 'matk';
+  return 'atk';
+}
+export const attackOf = (stats, skill) => stats[attackStat(skill)] ?? stats.atk;
+
 /** A bard's blade strike can also heal. Only explicitly hybrid skills split the aid bonus. */
 export const helpStatsOf = (id) => SKILLS[id].stats ?? BASIC_STATS[sourceClass(id)];
 /** A skill as this hero casts it: skillAt() with what their stats add. Remembered on the hero, not in skillAt's cache. */
