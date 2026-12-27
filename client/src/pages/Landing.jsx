@@ -1,18 +1,17 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { PARTY_LIMIT, FLOORS, PLACES, TOP_FLOOR, TOWN_NAME, bossOf, leadOf, recommendedParty } from '@ascension/shared';
+import { Link } from 'react-router';
+import { TOP_FLOOR, TOWN_NAME } from '@ascension/shared';
 import crest from '../art/gate-crest.svg';
+import dial from '../art/star-dial.svg';
 import ClassShowcase from './ClassShowcase.jsx';
-import './landing.css';
-import { Warning } from '../components/HowToFight.jsx';
-import { Glyph } from '../components/icons.jsx';
-import { Button } from '../components/ui.jsx';
+import { Figures, Reading, Region, Sigil, Together, Town } from './JourneySections.jsx';
 import { api } from '../lib/api.js';
-import { cx, listOf } from '../lib/format.js';
+import { cx } from '../lib/format.js';
 import { useReducedMotion, useTitle } from '../lib/hooks.js';
-import { REGION_LIST, floorRange, floorsIn, seconds } from '../lib/tower.js';
+import { REGION_LIST } from '../lib/tower.js';
 import canDraw from '../town/canDraw.js';
-import { DOORS } from '../town/doors.js';
+import './landing.css';
 
 const Vista = lazy(() => import('../town/Vista.jsx'));
 
@@ -85,85 +84,45 @@ function Altitude({ floor }) {
   );
 }
 
-/** The town comes before the first floor, for the hero as well as on this page. */
-function Town() {
-  return (
-    <section id="town" data-climb="0" className="journey-stop town-stop">
-      <div className="max-w-[34rem]">
-        <p className="journey-kicker">At the foot of the tower</p>
-        <h2>{TOWN_NAME}</h2>
-        <p className="mt-4 text-xl leading-snug">Meet other climbers in the square, find a party and walk through the gate together.</p>
-        <dl className="mt-7 grid gap-x-10 gap-y-4 sm:grid-cols-2">
-          {PLACES.filter((p) => DOORS[p.id]).map((p) => (
-            <div key={p.id}>
-              <dt className="font-display text-2xl leading-none">{p.name}</dt>
-              <dd className="mt-1 text-bone-dim">{p.does}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </section>
-  );
-}
-
-function Region({ region }) {
-  const [, b] = region.floors;
-  const names = floorsIn(region).map((f) => bossOf(f.id).name);
-  const size = recommendedParty(b);
-  return (
-    <section id={region === REGION_LIST[0] ? 'tower' : undefined} data-climb={middle(region)} className="journey-stop region-stop">
-      <div className="max-w-[30rem]">
-        <p className="journey-kicker">{floorRange(region)}</p>
-        <h2>{region.name}</h2>
-        <p className="mt-3 text-xl leading-snug">{region.summary}</p>
-        <p className="mt-4 text-bone-dim">Face {listOf([names[0], names[Math.floor(names.length / 2)], names.at(-1)])}.</p>
-        {size > 1 && <p className="mt-2 text-bone-dim">Its last floors are built for a party of {size}.</p>}
-      </div>
-    </section>
-  );
-}
-
-function Reading({ at }) {
-  return (
-    <section data-climb={at} className="journey-stop">
-      <div className="max-w-[34rem]">
-        <p className="journey-kicker">Combat</p>
-        <h2>Every blow can be answered</h2>
-        <p className="mt-4 text-xl leading-snug">The ground shows where an attack will land. A flash tells you when to answer, and the faster you do, the better. The rest is up to your hands.</p>
-        <ul className="mt-7 grid gap-5">
-          <li className="flex items-center gap-5"><Warning className="size-18" /><p className="text-lg"><strong>Red</strong> means step out of the shape, or dodge through the blow.</p></li>
-          <li className="flex items-center gap-5"><Warning gold className="size-18" /><p className="text-lg"><strong>Gold</strong> means you may also parry, and wear the boss down until it breaks.</p></li>
-        </ul>
-        <p className="mt-7 text-lg text-bone-dim">On the first floor you have {seconds(leadOf(1))} from flash to impact. On floor {TOP_FLOOR} you have {leadOf(TOP_FLOOR).toFixed(2)}.</p>
-      </div>
-    </section>
-  );
-}
-
-function Together({ at }) {
-  return (
-    <section id="party" data-climb={at} className="journey-stop party-stop">
-      <div className="max-w-[34rem]">
-        <p className="journey-kicker">Party play</p>
-        <div className="party-symbols" aria-hidden="true">{Array.from({ length: PARTY_LIMIT }, (_, n) => <Glyph key={n} id="hero" />)}</div>
-        <h2>Climb together</h2>
-        <p className="mt-4 text-xl leading-snug">Up to {PARTY_LIMIT} heroes can climb together. Enemies grow stronger with larger parties. Share a code with friends, or join climbers already gathering.</p>
-        <p className="mt-4 text-xl leading-snug">You can still enter solo. Every attack can be dodged or parried by one hero.</p>
-      </div>
-    </section>
-  );
-}
-
-const Begin = () => <Button variant="primary" size="lg" to="/enter" state={{ join: true }}>Begin the climb</Button>;
-
-/** How many are playing at this moment. Says nothing when nobody is, or when the server does not tell. */
 function Online() {
   const { data } = useQuery({ queryKey: ['world'], queryFn: () => api.get('/world'), refetchInterval: 30_000, retry: false });
   const n = data?.counts.online;
-  return n > 0 && <p className="text-lg text-bone-dim">{n === 1 ? 'One hero is' : `${n} heroes are`} online right now.</p>;
+  if (n == null) return null;
+  return <span className="journey-online"><i />{n ? n + (n === 1 ? ' hero' : ' heroes') + ' online' : 'Server online'}</span>;
 }
 
-/** Sections that sit between regions, by the region they follow. */
+function Begin() {
+  return (
+    <Link className="journey-begin" to="/enter" state={{ join: true }}>
+      <span>Begin the climb <Sigil name="next" /></span>
+    </Link>
+  );
+}
+
+const nav = ['Town', 'Tower', 'Combat', 'Classes', 'Party'];
+
+function Intro() {
+  return (
+    <section id="home" data-climb="-1" className="journey-stop journey-intro">
+      <div className="title-stage">
+        <div className="title-mark">
+          <img src={dial} alt="" />
+          <h1 aria-label="The Ascension"><span>The</span>Ascension</h1>
+        </div>
+        <div className="title-ornament" aria-hidden="true"><i /></div>
+        <p className="journey-tagline">A new guardian waits on every floor.<br />How high will you climb?</p>
+        <Begin />
+        <Figures />
+      </div>
+      <div className="journey-foot">
+        <Online />
+        <a href="#town" className="journey-descend">Scroll to ascend<i /></a>
+        <a href="#town" className="journey-place"><Sigil name="pin" />{TOWN_NAME}</a>
+      </div>
+    </section>
+  );
+}
+
 const BETWEEN = { entrance: Reading, wastes: ClassShowcase, celestial: Together };
 
 export default function Landing() {
@@ -171,51 +130,62 @@ export default function Landing() {
   const root = useRef(null);
   const calm = useReducedMotion();
   const { climb, floor, chapter } = useClimb(root);
+  const [scenic, setScenic] = useState(false);
+  const active = chapter.startsWith('region-') ? 'tower' : chapter;
+  useEffect(() => {
+    if (!scenic) return;
+    const restore = e => { if (e.key === 'Escape') setScenic(false); };
+    window.addEventListener('keydown', restore);
+    return () => window.removeEventListener('keydown', restore);
+  }, [scenic]);
   return (
-    <div ref={root} className="journey">
+    <div ref={root} className={cx('journey', scenic && 'is-scenic')}>
       <div className="fixed inset-0 -z-10 bg-[linear-gradient(#1b1430_30%,#3a2850_70%,#7a4a62)]" aria-hidden="true">
         {canDraw() && <Suspense fallback={null}><Vista climb={climb} calm={calm} /></Suspense>}
         <div className="journey-shade" />
       </div>
       <header className="journey-header">
-        <a className="journey-brand" href="#home" aria-label="The Ascension, home">
+        <a className="journey-brand" href="#home" aria-label="The Ascension, home" inert={scenic}>
           <img src={crest} alt="" /><span>The Ascension</span>
         </a>
-        <nav aria-label="Explore">
-          {['Town', 'Tower', 'Classes', 'Party'].map(label => (
-            <a key={label} href={'#' + label.toLowerCase()} aria-current={chapter === label.toLowerCase() ? 'location' : undefined}>{label}</a>
+        <nav aria-label="Explore" inert={scenic}>
+          {nav.map(label => (
+            <a key={label} href={'#' + label.toLowerCase()} aria-current={active === label.toLowerCase() ? 'location' : undefined}>{label}</a>
           ))}
         </nav>
-        <Button size="sm" to="/enter">Sign in</Button>
+        <div className="journey-tools">
+          {canDraw() && (
+            <button type="button" className="journey-view" onClick={() => setScenic(!scenic)} aria-pressed={scenic}
+              aria-label={scenic ? 'Show interface' : 'View scenery'} title={scenic ? 'Show interface (Esc)' : 'View scenery'}>
+              <Sigil name="eye" />
+            </button>
+          )}
+          <Link className="journey-sign" to="/enter" aria-label="Sign in" inert={scenic}><Sigil name="user" /><span>Sign in</span></Link>
+        </div>
       </header>
       <Altitude floor={floor} />
-      <main>
-        <section id="home" data-climb="-1" className="journey-stop journey-intro">
-          <div>
-            <img src={crest} alt="" />
-            <h1 aria-label="The Ascension"><span>The</span>Ascension</h1>
-            <p className="journey-tagline">One tower. A hundred floors.<br />Your ascension begins at the bottom.</p>
-            <Begin />
-            <Online />
-          </div>
-          <a href="#town" className="journey-descend">Explore {TOWN_NAME}<i /></a>
-        </section>
+      <main inert={scenic}>
+        <Intro />
         <Town />
         {REGION_LIST.map((r, i) => {
           const Extra = BETWEEN[r.id];
           const next = REGION_LIST[i + 1];
           return (
             <div key={r.id}>
-              <Region region={r} />
+              <Region region={r} at={middle(r)} index={i} />
               {Extra && <Extra at={next ? (middle(r) + middle(next)) / 2 : middle(r)} />}
             </div>
           );
         })}
         <section data-climb="1" className="journey-stop journey-summit">
-          <p className="journey-kicker">The summit</p>
-          <h2>{FLOORS.length} floors.<br />{FLOORS.length} bosses.</h2>
-          <p className="mt-6 max-w-[28rem] text-xl leading-snug">You have seen how high it goes. Everyone starts on the first floor.</p>
-          <div className="mt-8"><Begin /></div>
+          <div className="chapter">
+            <img src={crest} alt="" />
+            <p className="journey-kicker">The summit</p>
+            <h2>{TOP_FLOOR} floors.<br />{TOP_FLOOR} bosses.</h2>
+            <p className="chapter-intro">You’ve seen the view from the top. Choose your hero and face the first guardian.</p>
+            <Begin />
+            <a href="#home">Back to the start <Sigil name="next" /></a>
+          </div>
         </section>
       </main>
     </div>

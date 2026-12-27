@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 660" fill="none">
+  <defs>
+    <linearGradient id="brass" x2="0.15" y2="1">
+      <stop stop-color="#fff7ce"/><stop offset=".34" stop-color="#ffc264"/><stop offset=".58" stop-color="#fff5be"/><stop offset=".9" stop-color="#e59744"/><stop offset="1" stop-color="#ffe69f"/>
+    </linearGradient>
+    <linearGradient id="fall" x2="0" y2="1">
+      <stop stop-color="#f4bd65" stop-opacity=".65"/><stop offset=".34" stop-color="#ffcd79" stop-opacity=".17"/>
+      <stop offset=".6" stop-color="#ffbd7b" stop-opacity=".14"/><stop offset="1" stop-color="#e5a467" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#fff4b5" stop-opacity=".7"/><stop offset=".19" stop-color="#ffbd69" stop-opacity=".33"/>
+      <stop offset=".78" stop-color="#ec7053" stop-opacity=".065"/><stop offset="1" stop-color="#c5613b" stop-opacity="0"/>
+    </radialGradient>
+    <path id="spark" d="M0-12Q1-1 9 0 1 1 0 12-1 1-9 0-1-1 0-12Z" fill="#fff1bd"/>
+    <path id="ray" d="M0-47-1.5-57 0-87 1.5-57Z" fill="url(#brass)"/>
+    <g id="rays">
+      <use href="#ray"/><use href="#ray" transform="rotate(12) scale(.75)"/><use href="#ray" transform="rotate(24) scale(.88)"/>
+      <use href="#ray" transform="rotate(36) scale(.75)"/><use href="#ray" transform="rotate(48) scale(.94)"/>
+      <use href="#ray" transform="rotate(60) scale(.73)"/><use href="#ray" transform="rotate(72) scale(.82)"/>
+    </g>
+    <g id="left">
+      <path d="M417 111 254 124l-87 79-51-22-58 83M179 179l34-63 74-21 62 41M54 408l78 59 22-48 97 74" stroke="#ffcf7e" opacity=".26"/>
+      <path d="M254 117l6 7-6 7-6-7Zm-87 80 5 6-5 6-5-6Z" stroke="#f8cf8d"/>
+      <g fill="#ffda9c">
+        <circle cx="116" cy="181" r="2"/><circle cx="58" cy="264" r="2"/><circle cx="287" cy="95" r="2.4"/>
+        <circle cx="213" cy="116" r="2"/><circle cx="132" cy="467" r="1.7"/><circle cx="349" cy="136" r="2"/>
+      </g>
+      <use href="#spark" transform="translate(254 124) scale(.85)"/><use href="#spark" transform="translate(154 419) scale(.76)"/>
+      <use href="#spark" transform="translate(97 220) scale(.47)"/><use href="#spark" transform="translate(389 70) scale(.46)"/>
+      <use href="#spark" transform="translate(201 81) scale(.44)"/><use href="#spark" transform="translate(205 453) scale(.4)"/>
+      <use href="#spark" transform="translate(324 174) scale(.67)"/>
+      <path d="M405 151h-58l-19 5 19 4h58m-61-4H188" stroke="#f8c477" opacity=".55"/>
+      <path d="M333 156l16-3 13 3-13 3Z" fill="#ffe29c"/>
+      <path d="m439 157-18-10-57-18 20 19 35 9 13 9zM389 158l16 12 15 3 14 8-12-14ZM411 179l16 10 7 1-5-6Z" fill="url(#brass)"/>
+      <path d="m364 129 31 17 26 1-26-8Zm26 29 24 11 8-2Z" fill="#fff1bf"/>
+      <path d="m364 129 31 17 26 1-27 3ZM389 158l16 12 15 3-6-4Z" fill="#9e5929"/>
+    </g>
+    <g id="blade">
+      <path d="M450 47 437 137l13 22Z" fill="#fff7ce"/>
+      <path d="M450 47 463 137l-13 22Z" fill="#d48633"/>
+      <path d="M450 79 457 135 450 146 443 135Z" fill="#9a653c"/>
+      <path d="M450 79 450 146 443 135Z" fill="#fbc05a"/>
+    </g>
+  </defs>
+  <g stroke="url(#fall)">
+    <circle cx="450" cy="374" r="311" stroke-width=".8"/>
+    <circle cx="450" cy="374" r="299" stroke-width="6" stroke-dasharray="1 9.44"/>
+    <circle cx="450" cy="374" r="291" stroke-width=".85"/>
+    <circle cx="450" cy="374" r="266" stroke-width="1.4"/>
+    <circle cx="450" cy="374" r="258" stroke-width="2" stroke-dasharray="2 11.51"/>
+    <circle cx="450" cy="374" r="225" stroke-width=".75"/>
+    <path d="M450 63 719 219 719 529 450 685 181 529 181 219Z" opacity=".5"/>
+  </g>
+  <circle cx="450" cy="142" r="135" fill="url(#halo)"/>
+  <g transform="translate(450 142)">
+    <circle r="63" stroke="#ffe49a" opacity=".6"/>
+    <circle r="45" stroke="#ffcd7e"/>
+    <circle r="39" stroke="#ffdf82" stroke-dasharray="1 3"/>
+    <use href="#rays"/><use href="#rays" transform="scale(-1 1)"/>
+  </g>
+  <use href="#left"/><use href="#left" transform="translate(900 0) scale(-1 1)"/>
+  <use href="#blade"/>
+  <path d="M450 129 470 156 450 202 430 156Z" fill="url(#brass)"/>
+  <path d="M450 136 465 156 450 189 435 156Z" fill="#5a3425"/>
+  <path d="M450 143 461 157 450 180 439 157Z" fill="#51cbf4"/>
+  <path d="M450 143 439 157 450 158Z" fill="#e1ffff"/>
+  <path d="m450 158 11-1-11 23Z" fill="#275490"/>
+  <use href="#spark" transform="translate(450 48) scale(1.6)"/>
+  <use href="#spark" transform="translate(447 155) scale(.54)"/>
+</svg>
