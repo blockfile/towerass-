@@ -383,7 +383,6 @@
 .fight-over { background: radial-gradient(ellipse at 50% 30%, rgb(10 16 28 / 0.55), rgb(10 16 28 / 0.93) 70%); }
 .fight-over > * { animation: over-in 0.45s var(--ease-stone) both; }
 @keyframes over-in { from { opacity: 0; transform: translateY(14px); } }
-.grade { font: 700 7.5rem/0.8 var(--font-display); }
 
 @media (prefers-reduced-motion: reduce) {
   .worn, .worn.is-ending .worn-left { animation: none; }

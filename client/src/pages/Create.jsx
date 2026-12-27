@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { CHARACTER_LIMIT, CLASSES, CLASS_IDS, SKILLS } from '@ascension/shared';
 import SkillList from '../components/SkillList.jsx';
 import { useSignOut } from '../components/Shell.jsx';
@@ -22,7 +22,8 @@ export default function Create() {
   const { data: me } = useMe();
   const go = useNavigate();
   const signOut = useSignOut();
-  const [classId, setClassId] = useState('warrior');
+  const { state } = useLocation();
+  const [classId, setClassId] = useState(() => CLASS_IDS.includes(state?.classId) ? state.classId : CLASS_IDS[0]);
   const [name, setName] = useState('');
   const [shown, setShown] = useState({ skill: null, n: 0 });
   const cls = CLASSES[classId];

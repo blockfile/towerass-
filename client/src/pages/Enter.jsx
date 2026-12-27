@@ -130,7 +130,7 @@ export default function Enter() {
     if (waiting) document.getElementById('email').focus();
   }, [waiting]);
   const send = useMutation({ mutationFn: () => api.post(joining ? '/auth/register' : '/auth/login', { email, password }), onSuccess: setMe });
-  if (me) return <Navigate to={me.character ? (waiting ? '/vault' : beginAt(state?.from ?? '/town')) : '/create'} replace />;
+  if (me) return <Navigate to={me.character ? (waiting ? '/vault' : beginAt(state?.from ?? '/town')) : '/create'} state={!me.character && state?.classId ? { classId: state.classId } : undefined} replace />;
 
   const choose = (join, address = null) => {
     setJoining(join);
