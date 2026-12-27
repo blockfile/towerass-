@@ -33,8 +33,12 @@ export const MANA_REGEN = 0.03;
 /** Delay from flash to impact: the reaction window. 0.65 s on floor 1, 0.33 s on floor 100. */
 export const leadOf = (floorId) => 0.65 - 0.32 * ((floorId - 1) / 99) ** 0.75;
 
-/** Party size the floor's enemies are built for. */
-export const recommendedParty = (floorId) => Math.min(5, Math.ceil(floorId / 20));
+/** The last floors still recommend five. Additional allies are optional. */
+export const PARTY_LIMIT = 8;
+const MAX_RECOMMENDED = 5;
+export const recommendedParty = (floorId) => Math.min(MAX_RECOMMENDED, Math.ceil(floorId / 20));
+/** Each extra hero beyond five adds 3% enemy attack, up to 9% for eight. */
+export const partyAttackBonus = (count) => Math.max(0, Math.min(count, PARTY_LIMIT) - MAX_RECOMMENDED) * 0.03;
 
 /** How fast a hero acts. `swift` is the strength of that status, 0 without it. */
 export const haste = (stats, swift = 0) => Math.min(1.9, Math.min(1.6, 0.6 + 0.4 * (stats.speed / 100)) * (1 + swift));

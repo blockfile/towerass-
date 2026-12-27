@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import {
-  dayOf, DIFFICULTY_IDS, INVENTORY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, gainJobExp, jobReward, jobSkills, statPoints, heroStats, isUnlocked, learnBlock, levelsShort, lookOf, powerOf, roleOf, skillPoints,
+  dayOf, DIFFICULTY_IDS, INVENTORY_LIMIT, PARTY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, gainJobExp, jobReward, jobSkills, statPoints, heroStats, isUnlocked, learnBlock, levelsShort, lookOf, powerOf, roleOf, skillPoints,
 } from '@ascension/shared';
 import { checkEntry, othersTooLow } from '../lib/entry.js';
 import { GameError } from '../lib/errors.js';
@@ -34,6 +34,7 @@ export async function heroSummary(characterId) {
  * `leaderId` is the hero who asks, and whose progress must allow the floor. The level it needs, everyone must have.
  */
 export async function startFight({ characterIds, leaderId, floorId, difficultyId, stair }) {
+  if (characterIds.length > PARTY_LIMIT) throw new GameError(409, 'party_full', 'That party is full.');
   const _id = new mongoose.Types.ObjectId();
   return withTransaction(async (session) => {
     const day = dayOf(Date.now());

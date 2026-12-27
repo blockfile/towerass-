@@ -50,7 +50,7 @@ import { bindings, bound } from './bound.js';
 import { way } from './way.js';
 import { enemies } from './enemies.js';
 import { heroes } from './heroes.js';
-import { lerp, r2, r3 } from './measure.js';
+import { formationX, lerp, r2, r3 } from './measure.js';
 import { missiles } from './missiles.js';
 import { skills } from './skills.js';
 import { statuses } from './statuses.js';
@@ -100,7 +100,7 @@ export class Fight {
       master: h.job ? SUPERIOR[h.job].master : null, chain: null, book: new Map(),
       heat: 0, heatAt: 0, verve: 0, lastSong: null, again: null,
       hp: h.stats.hp, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
-      x: (i - (heroes.length - 1) / 2) * 1.7, z: 5, yaw: Math.PI, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
+      x: formationX(i, heroes.length), z: 5, yaw: Math.PI, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
       charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, givesWay: Infinity, steadyAt: 0, ready: {}, potionAt: 0,
       lastSeen: null, cover: 0, safe: [], mercyUntil: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true, reviving: null, revived: 0,
       tally: { damage: 0, healing: 0, taken: 0 }, skill: { reaction: 0, samples: 0, best: null, perfectDodges: 0, dodges: 0, parries: 0, hits: 0 },

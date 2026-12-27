@@ -27,7 +27,7 @@
  * numbers by `per`. At level 5 and 10 `five` and `ten` add something new: [what the player reads, change].
  * `clip` and `fx` are read only by the client.
  */
-import { haste } from './combat.js';
+import { haste, PARTY_LIMIT } from './combat.js';
 import { reactionsOf, reacts } from './effects.js';
 import { ADVANCED } from './advanced.js';
 import { SUPERIOR_ROWS } from './superior.js';
@@ -198,7 +198,7 @@ const list = [
     five: ['Lasts 8 s.', (s) => { s.aid[0].shield.time = 8; s.aid[0].grant[0].time = 8; }], ten: ['Fills a fifth of everyone’s mana.', (s) => { s.aid[0].mana = 0.2; }] },
   { id: 'overflowing', name: 'Overflowing cup', text: '{mods.overheal%} of the healing beyond full HP becomes a shield.', kind: 'passive', mods: { overheal: 0.06 } },
   { id: 'callBack', name: 'Call back', text: 'Revive a fallen ally from afar with {aid.0.raise.hp%} HP, and heal every ally for {aid.1.heal.power%} attack.', kind: 'aid', castTime: true, wind: 0.6, dur: 1, mana: 50, cd: 75, per: { cd: -2 }, aid: [{ who: 'allies', r: 24, raise: { hp: 0.4, n: 1, up: 0.01 } }, { who: 'allies', r: 24, heal: { power: 0.2, self: 0.5 } }], clip: 'castBig', fx: 'callback',
-    five: ['Those revived cannot be hurt for 4 s.', (s) => { s.aid[0].raise.mercy = 4; }], ten: ['Revives everyone who has fallen.', (s) => { s.aid[0].raise.n = 5; }] },
+    five: ['Those revived cannot be hurt for 4 s.', (s) => { s.aid[0].raise.mercy = 4; }], ten: ['Revives everyone who has fallen.', (s) => { s.aid[0].raise.n = PARTY_LIMIT; }] },
   // Dawn
   { id: 'radiance', name: 'Radiance', text: 'Light bursts from you: {power%} damage within {r} m, and enemies are blinded for {to.0.time} s. Heals allies within {aid.0.r} m for {aid.0.heal.power%} attack, half as much on yourself.', critIf: 'mark', element: 'light', kind: 'nova', r: 5, wind: 0.2, dur: 0.55, power: 1.8, poise: 5, mana: 24, cd: 8, to: [{ id: 'blinded', time: 2 }], aid: [{ who: 'allies', r: 6, heal: { power: 0.07, self: 0.5 } }], clip: 'castBig', fx: 'radiance',
     five: ['Reaches further still.', (s) => { s.r *= 1.06; s.aid[0].r *= 1.1; }], ten: ['Enemies deal 6% less damage for 4 s.', (s) => { s.to.push({ id: 'weaken', time: 4, value: 0.06 }); }] },
@@ -228,7 +228,7 @@ const list = [
     five: ['It also heals them for 15% attack.', (s) => { s.aid[0].heal = { power: 0.15 }; }], ten: ['Critical chance rises by 15% for 8 s.', (s) => { s.aid[0].grant = [{ id: 'keen', time: 8, value: 0.15 }]; }] },
   { id: 'onTheBeat', name: 'On the beat', text: 'For 6 s after a perfect dodge or parry your songs are {mods.beat%} stronger.', kind: 'passive', mods: { beat: 0.07 } },
   { id: 'anthem', name: 'Anthem of the climb', text: 'For {aid.0.grant.0.time} s every ally deals {aid.0.grant.0.value%} more damage, moves {aid.0.grant.1.value%} faster and has skills ready {aid.0.grant.2.value%} sooner.', kind: 'aid', wind: 0.35, dur: 0.8, mana: 50, cd: 48, aid: [{ who: 'allies', r: 24, grant: [{ id: 'might', time: 10, value: 0.2, up: 0.005 }, { id: 'swift', time: 10, value: 0.12 }, { id: 'tempo', time: 10, value: 0.2 }] }], clip: 'strumBig', fx: 'anthem',
-    five: ['Lasts {aid.0.grant.0.time} s.', (s) => { for (const g of s.aid[0].grant) g.time = 13; }], ten: ['Fallen allies rise with 25% HP.', (s) => { s.aid.push({ who: 'allies', r: 24, raise: { hp: 0.25, n: 5 } }); }] },
+    five: ['Lasts {aid.0.grant.0.time} s.', (s) => { for (const g of s.aid[0].grant) g.time = 13; }], ten: ['Fallen allies rise with 25% HP.', (s) => { s.aid.push({ who: 'allies', r: 24, raise: { hp: 0.25, n: PARTY_LIMIT } }); }] },
   // Dirges
   { id: 'dissonance', name: 'Dissonance', text: 'A shriek of strings, {r} m far, for {power%} sound damage. Fills much of the Break bar and silences enemies for {to.0.time} s.', element: 'sound', kind: 'cone', r: 5.5, arc: 1.3, wind: 0.14, dur: 0.45, power: 1.9, poise: 10, mana: 18, cd: 6, to: [{ id: 'silenced', time: 2.5 }], clip: 'strum', fx: 'dissonance',
     five: ['Enemies are 20% slower for 3 s.', (s) => { s.to.push({ id: 'slow', time: 3, value: 0.2 }); }], ten: ['Reaches wider and further still.', (s) => { s.r *= 1.05; s.arc *= 1.28; }] },

@@ -8,6 +8,8 @@
  *   fever   metres: every effect on an enemy it strikes also goes to all others that near, and starts anew
  *   readies skills that are ready again at once    back: the hero returns to where the chain began
  */
+import { PARTY_LIMIT } from './combat.js';
+
 const again = (...ids) => (s) => { s.readies = ids; };
 export const SUPERIOR_ROWS = [
   // ================================================================ Holdfast (warrior, Bulwark)
@@ -79,7 +81,7 @@ export const SUPERIOR_ROWS = [
   { id: 'coldSpring', stats: ['int', 'dex'], name: 'Wellspring', text: 'Bless the water within {r} m for {time} s. Allies recover {aid.0.grant.0.power%} attack per second. Enemies get wet and take {power%} light damage per second. The final surge deals {ends.power%} light damage.', element: 'light', kind: 'field', range: 11, r: 4.5, time: 5, every: 0.5, wind: 0.16, dur: 0.45, power: 0.4, poise: 2, mana: 28, cd: 14, to: [{ id: 'wet', time: 3 }], aid: [{ who: 'allies', grant: [{ id: 'regen', time: 1.2, power: 0.05 }] }], ends: { after: 5, element: 'light', kind: 'zone', r: 4.5, power: 2.3, poise: 10, fx: 'spring' }, clip: 'castBig', fx: 'spring',
     five: ['A wider spring.', (s) => { s.r *= 1.2; s.ends.r *= 1.2; }], ten: ['Those inside get mana back 60% faster.', (s) => { s.aid[0].grant.push({ id: 'flow', time: 1.2, value: 0.6 }); }] },
   { id: 'highWater', master: true, stats: ['int', 'dex'], name: 'High water', text: 'A wave lifts one fallen ally, heals everyone for {aid.1.heal.hpPct%} of their HP and washes off every harmful effect. Enemies within {r} m are wet, then light breaks in the water: {ends.power%} damage.', kind: 'aid', r: 10, wind: 0.35, dur: 0.85, mana: 50, cd: 70, to: [{ id: 'wet', time: 4 }], aid: [{ who: 'allies', r: 24, raise: { hp: 0.4, n: 1 } }, { who: 'allies', r: 24, cleanse: true, heal: { hpPct: 0.16, self: 0.6 } }], ends: { after: 0.9, element: 'light', kind: 'nova', r: 10, power: 6, poise: 14, fx: 'radiance' }, clip: 'castBig', fx: 'callback',
-    five: ['Lifts everyone who has fallen.', (s) => { s.aid[0].raise.n = 5; }], ten: ['The next blow against each of you does nothing.', (s) => { s.aid[1].grant = [{ id: 'aegis', time: 5, value: 1 }]; }] },
+    five: ['Lifts everyone who has fallen.', (s) => { s.aid[0].raise.n = PARTY_LIMIT; }], ten: ['The next blow against each of you does nothing.', (s) => { s.aid[1].grant = [{ id: 'aegis', time: 5, value: 1 }]; }] },
   // ================================================================ Dawnhammer (cleric, Dawn)
   { id: 'hammerAndDawn', kind: 'chain', name: 'Hammer and dawn', of: 'judgement', steps: ['hammerfall', 'dawnstroke'] },
   { id: 'hammerfall', step: 1, name: 'Hammerfall', text: 'Your mace comes down as a hammer: {power%} blunt damage, {r} m far. Enemies are rooted for {to.0.time} s.', element: 'blunt', kind: 'cone', r: 3.6, arc: 2.4, wind: 0.16, dur: 0.44, power: 2, poise: 10, to: [{ id: 'rooted', time: 2 }], clip: 'heavy', fx: 'impact',

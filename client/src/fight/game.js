@@ -241,6 +241,7 @@ export class Game {
     this.stage = fight.stage;
     const floor = floorOf(fight.floorId);
     loadWay(this, floor, fight.way);
+    this.largeParty = fight.units.filter((v) => v.kind === 'hero').length > 5;
     for (const v of fight.units) this.add(v);
     this.frames.push({ t: now, rows: new Map(fight.u.map((r) => [r[0], r])) });
     for (const [id, row] of this.frames[0].rows) this.place(this.units.get(id), row);
@@ -382,7 +383,9 @@ export class Game {
     el.className = `fight-bar ${u.kind === 'hero' ? 'is-hero' : 'is-foe'}`;
     if (u.kind === 'hero') {
       const name = document.createElement('span');
-      name.textContent = u.name;
+      // Hero IDs are one-based party slots and stay the same across reconnects.
+      el.classList.toggle('is-numbered', this.largeParty);
+      name.textContent = this.largeParty ? u.id : u.name;
       el.append(name);
     }
     let signs = null;
@@ -1614,7 +1617,7 @@ export class Game {
         statuses: this.lasting(u, now),
       },
       songs,
-      allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
+      allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
       boss: boss && { name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
     };
     // Only what changed is handed on, so the HUD is not drawn again for nothing.

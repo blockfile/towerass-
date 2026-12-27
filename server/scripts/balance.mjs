@@ -72,7 +72,7 @@ export function playFight({ keys, floorId, difficultyId = 'normal', classes, pla
     for (const e of fight.step(++tick * TICK)) if (e.k === 'combo') met[e.c] = (met[e.c] ?? 0) + 1;
     for (const p of players) p.act(TICK);
   }
-  return { fight, result: fight.result, power: powerOf(heroes[0].stats), ticks: tick, combos: met };
+  return { fight, result: fight.result, power: heroes.reduce((sum, h) => sum + powerOf(h.stats), 0) / heroes.length, ticks: tick, combos: met };
 }
 
 /** A changing party for the general table: five classes in turn, now one path, now the other. */
@@ -137,14 +137,14 @@ if (!isMainThread) {
     w.on('error', reject);
     next();
   })));
-  console.log('floor size player    clear%  progress  time  hits  fallen  healed  reaction  power/need  dps(xatk)  combos/min  who');
+  console.log('floor size player    clear%  progress  time  hits  fallen  healed  reaction  avgPwr/need  dps(xatk)  combos/min  who');
   for (const job of jobs) {
     const r = results.get(JSON.stringify(job));
     const mean = (n) => n / runs;
     const ms = r.react.length ? Math.round(r.react.reduce((a, b) => a + b, 0) / r.react.length) : 0;
     console.log([
       String(job.floor).padStart(5), String(job.size).padStart(4), job.player.padEnd(9), String(Math.round(100 * mean(r.won))).padStart(6), mean(r.progress).toFixed(2).padStart(9), mean(r.time).toFixed(0).padStart(5),
-      mean(r.hits).toFixed(1).padStart(5), mean(r.down).toFixed(2).padStart(7), mean(r.heal).toFixed(2).padStart(7), String(ms).padStart(9), `${Math.round(mean(r.power))}/${recommendedPower(job.floor)}`.padStart(12), mean(r.dps).toFixed(2).padStart(9), mean(r.combos).toFixed(1).padStart(10), ` ${job.team?.join(' ') ?? 'changing'}`,
+      mean(r.hits).toFixed(1).padStart(5), mean(r.down).toFixed(2).padStart(7), mean(r.heal).toFixed(2).padStart(7), String(ms).padStart(9), `${Math.round(mean(r.power))}/${recommendedPower(job.floor, difficultyId)}`.padStart(12), mean(r.dps).toFixed(2).padStart(9), mean(r.combos).toFixed(1).padStart(10), ` ${job.team?.join(' ') ?? 'changing'}`,
     ].join(' '));
   }
   console.log(`${jobs.length * runs} fights in ${((performance.now() - t) / 1000).toFixed(1)} s`);

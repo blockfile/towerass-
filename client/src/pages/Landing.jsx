@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CLASSES, CLASS_IDS, FLOORS, PLACES, SKILLS, TOP_FLOOR, TOWN_NAME, bossOf, classSkills, isActive, leadOf, recommendedParty } from '@ascension/shared';
+import { CLASSES, CLASS_IDS, PARTY_LIMIT, FLOORS, PLACES, SKILLS, TOP_FLOOR, TOWN_NAME, bossOf, classSkills, isActive, leadOf, recommendedParty } from '@ascension/shared';
 import LineUp from '../components/LineUp.jsx';
 import SkillList from '../components/SkillList.jsx';
 import { Warning } from '../components/HowToFight.jsx';
@@ -174,7 +174,7 @@ function Together({ at }) {
       <div className="max-w-[34rem]">
         <span className="mb-5 flex" aria-hidden="true">{[1, 2, 3, 4, 5].map((n) => <Glyph key={n} id="hero" className="-mr-1 size-12 text-ember" />)}</span>
         <h2 className="text-[clamp(2.75rem,6vw,4.75rem)] leading-[0.92]">Climb with four others</h2>
-        <p className="mt-4 text-xl leading-snug">The high floors are built for a full party of five. Share a code with friends, or join climbers already gathering.</p>
+        <p className="mt-4 text-xl leading-snug">Up to {PARTY_LIMIT} heroes can climb together. Enemies grow stronger with larger parties. Share a code with friends, or join climbers already gathering.</p>
         <p className="mt-4 text-xl leading-snug">You may still go in alone. The boss will not be any weaker for it, but no attack ever needs a second pair of hands. A rare few will reach the top by themselves.</p>
       </div>
     </section>

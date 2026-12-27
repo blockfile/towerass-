@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { frameClimb } from '../src/fight/climb.js';
-import { STAIR, stairPosition } from '../src/three/stair.js';
+import { STAIR, stairLane, stairPosition } from '../src/three/stair.js';
 
 const hall = { ax: 4, az: -117, r: 5.5 };
 const entry = { x: 2.5, z: hall.az + 4 };
@@ -20,6 +20,21 @@ test('the party climbs one tread at a time in separate lanes and finishes at the
     }
     assert.equal(pos(1).y, n * rise);
     assert.deepEqual(pos(1.25), pos(1));
+  }
+});
+
+test('six to eight climbers stay inside the rails and reach the landing in two rows', () => {
+  for (const n of [6, 7, 8]) {
+    const positions = Array.from({ length: n }, (_, i) => {
+      const { lane, row } = stairLane(i, n);
+      assert.ok(Math.abs(lane) <= 1.65);
+      const p = stairPosition(hall, entry, lane, 1, row);
+      assert.ok(Math.abs(p.y - STAIR.n * STAIR.rise) < .01);
+      return p;
+    });
+    for (const [i, p] of positions.entries()) for (const q of positions.slice(0, i)) {
+      assert.ok(Math.hypot(p.x - q.x, p.z - q.z) >= .8);
+    }
   }
 });
 

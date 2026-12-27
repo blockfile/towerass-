@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ENEMIES, bossOf, floorOf, recommendedParty } from '@ascension/shared';
+import { ENEMIES, PARTY_LIMIT, bossOf, floorOf, recommendedParty } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { Glyph } from './icons.jsx';
 
@@ -64,17 +64,17 @@ export function Company({ floorId, className }) {
   );
 }
 
-/** Recommended party, drawn as five places the width of the picture above, with what it means for a smaller one. */
+/** Recommended party, drawn as places the width of the picture above, with what it means for a smaller one. */
 export function PartySize({ floorId, className }) {
   const size = recommendedParty(floorId);
   return (
     <div className={cx('flex items-start gap-4', className)}>
       <span className="flex w-[var(--boss-face,6rem)] shrink-0" aria-hidden="true">
-        {[1, 2, 3, 4, 5].map((n) => <Glyph key={n} id="hero" className={cx('w-1/5', n <= size ? 'text-ember' : 'text-dusk-700')} />)}
+        {Array.from({ length: PARTY_LIMIT }, (_, i) => <Glyph key={i} id="hero" className={cx('min-w-0 flex-1', i < size ? 'text-ember' : 'text-dusk-700')} />)}
       </span>
       <p className="text-sm text-bone-dim">
         <strong className="text-base leading-none text-bone">{size === 1 ? 'Built for one hero.' : `Built for ${size} heroes.`}</strong>{' '}
-        <span className={size === 1 ? 'party-more' : undefined}>{size === 1 ? 'A party can enter too. Its enemies grow to match.' : `Fewer can enter, even one alone, but the boss keeps the strength meant for ${size}.`}</span>
+        <span className={size === 1 ? 'party-more' : undefined}>{size === 1 ? `Up to ${PARTY_LIMIT} can enter. Enemies scale with your party.` : `Bring up to ${PARTY_LIMIT}. Larger parties face stronger enemies. Smaller parties still face a boss built for ${size}.`}</span>
       </p>
     </div>
   );

@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
-import { DIFFICULTY_IDS, entryBlock, highestFor, levelsShort } from '@ascension/shared';
+import { DIFFICULTY_IDS, PARTY_LIMIT, entryBlock, highestFor, levelsShort } from '@ascension/shared';
 import { bucket } from '../lib/bucket.js';
 import { checkEntry, youTooLow } from '../lib/entry.js';
 import { GameError } from '../lib/errors.js';
 import { log } from '../lib/logger.js';
 
-export const PARTY_SIZE = 5;
+export const PARTY_SIZE = PARTY_LIMIT;
 const LIST_SIZE = 50;
 // No 0/O, 1/I/L, 2/Z, 5/S, 8/B or U/V: codes are read aloud and copied by hand.
 const LETTERS = 'ACDEFGHJKMNPQRTWXY34679';
@@ -147,7 +147,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
     }
     let p = check();
     if (manners.size > 5000) manners.clear();
-    if (!manners.has(id)) manners.set(id, bucket(0.1, 5, now));
+    if (!manners.has(id)) manners.set(id, bucket(0.1, PARTY_LIMIT - 1, now));
     if (!manners.get(id).take()) throw new GameError(429, 'slow_down', 'You are inviting too fast. Wait a moment.');
     if (!p) {
       const hero = await load(id);

@@ -3,7 +3,7 @@ import { ATTRS, PER_POINT, spendStats, statPoints, statFactor, PATH_STATS, jobBo
 import { SKILLS, skillAt, spellTiming } from './skills.js';
 import { SUPERIOR } from './superior.js';
 import { CLASSES, CLASS_IDS } from './classes.js';
-import { leadOf, recommendedParty } from './combat.js';
+import { leadOf, partyAttackBonus, recommendedParty } from './combat.js';
 import { ENEMIES } from './foes.js';
 import { TOP_FLOOR, difficultyOf, floorOf } from './floors.js';
 import { ENHANCE_STEP, SLOTS, STATS, STAT_IDS, canEquip, itemStats } from './items.js';
@@ -199,7 +199,7 @@ export function foeStats(enemyId, floorId, difficultyId, partySize = 1) {
   return {
     hp: Math.round(dps * seconds * (e.rank === 'boss' ? heads : 1 + (heads - 1) * 0.5) * strength),
     /** Damage of a blow with dmg 1, before the hero's defense. */
-    atk: ((blowShare(floorId) * ref.hp) / (1 - mitigation(ref.def, floorId))) * harder,
+    atk: ((blowShare(floorId) * ref.hp) / (1 - mitigation(ref.def, floorId))) * harder * (1 + partyAttackBonus(partySize)),
     speed: e.speed * (0.95 + 0.25 * ((floorId - 1) / 99)),
     level: floorOf(floorId).level,
     lead: leadOf(floorId),
