@@ -1,5 +1,5 @@
 import {
-  ATTRS, CLASSES, FIRST_JOB, LOAN_PRICE, SUPERIOR, canPromote, gainJobExp, jobChangeCost, startingAttrs, statPointsLeft, cleanKeys, isActive, learnBlock, newSkills, newSlots, onFreeKey, placeOfSkill, pointsSpent, resetCost, spendPoints,
+  ATTRS, CLASSES, FIRST_JOB, JOB_BASE, LOAN_PRICE, SUPERIOR, canPromote, promotionProgress, jobChangeCost, startingAttrs, statPointsLeft, cleanKeys, isActive, learnBlock, newSkills, newSlots, onFreeKey, placeOfSkill, pointsSpent, resetCost, spendPoints,
 } from '@ascension/shared';
 import { GameError, illegal } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
@@ -99,12 +99,12 @@ export const resetStats = (id, { price, from }) => relearn(id, (hero, c) => {
 
 export const changeJob = (id, { job, from, price }) => relearn(id, (hero, c) => {
   if (from !== hero.job || price !== jobChangeCost(hero)) throw changed();
-  if (!canPromote(hero)) throw illegal('level', 'Reach base level 35 and job level 30 first.');
+  if (!hero.job && !canPromote(hero)) throw illegal('level', `Reach base level ${JOB_BASE} and job level ${FIRST_JOB} first.`);
   if (SUPERIOR[job].classId !== hero.classId || job === hero.job) throw illegal('job', 'Choose the other job of your class.');
   pay(c, { gold: price });
   c.job = job;
   c.legacyPoints = hero.legacyPoints;
-  if (!from) Object.assign(c, gainJobExp({ ...hero, job, jobLevel: FIRST_JOB + 1 }, 0));
+  if (!from) Object.assign(c, promotionProgress(hero, job));
   c.freeStats = true;
   c.freeSkills = true;
   const skills = Object.fromEntries(Object.entries(hero.skills).filter(([key]) => !placeOfSkill(key).job));

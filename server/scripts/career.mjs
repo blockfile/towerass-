@@ -3,7 +3,7 @@
  * gear enhanced with sense, skill points spent on one path. Usage: node scripts/career.mjs [class:path ...]
  * `node scripts/career.mjs levels` compares the level a find needs with the lowest a hero can have when they find it.
  */
-import { FIRST_JOB, PATH_STATS, SKILL_SLOTS, SKILLS, SUPERIOR, canEquip, canPromote, gainJobExp, jobReward, spendStats, statPoints, CLASSES, CLASS_IDS, DIFFICULTIES, FLOORS, Rng, SAFE_ENHANCE, SLOT_IDS, enhanceCost, enhanceOdds, enhanceResult, gainExp, heroStats, levelNeeded, newSkills, newSlots, powerOf, recommendedPower, rollItem, salvageYield, sellValue, spendPoints } from '@ascension/shared';
+import { promotionProgress, PATH_STATS, SKILL_SLOTS, SKILLS, SUPERIOR, canEquip, canPromote, gainJobExp, jobReward, spendStats, statPoints, CLASSES, CLASS_IDS, DIFFICULTIES, FLOORS, Rng, SAFE_ENHANCE, SLOT_IDS, enhanceCost, enhanceOdds, enhanceResult, gainExp, heroStats, levelNeeded, newSkills, newSlots, powerOf, recommendedPower, rollItem, salvageYield, sellValue, spendPoints } from '@ascension/shared';
 import { rollRewards } from '../src/game/loot.js';
 
 /** 'mage:rime' or just 'mage', which means the first path. */
@@ -53,7 +53,7 @@ export function career(build, seed, extra = 0.35) {
   for (let floor = 1; floor <= 100; floor++) {
     if (!hero.job && canPromote(hero)) {
       hero.job = job.id;
-      Object.assign(hero, gainJobExp({ ...hero, jobLevel: FIRST_JOB + 1 }, 0));
+      Object.assign(hero, promotionProgress(hero, hero.job));
       kit.skills = { ...kit.skills, [job.craft]: 1 };
     }
     hero.attrs = spendStats(statPoints(hero.level), [[primary, 2], [secondary, 1]]);

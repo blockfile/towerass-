@@ -121,10 +121,10 @@ it('a successful parry cannot shorten an ongoing spell below its release time', 
 });
 
 it.each([
-  ['warrior', 2.142, 2.400], ['assassin', 3.156, 3.506], ['mage', 2.285, 2.555],
-  ['cleric', 2.069, 2.317], ['bard', 2.450, 2.733],
-])('%s attacks faster with AGI and matches the rate in the stat preview', (classId, low, high) => {
-  for (const [agi, rate] of [[1, low], [100, high]]) {
+  ['warrior', 1.1765], ['assassin', 1.7341], ['mage', 1.2550],
+  ['cleric', 1.1367], ['bard', 1.3462], ['archer', 1.3200],
+])('%s attacks faster with AGI and matches the rate in the stat preview', (classId, low) => {
+  for (const [agi, rate] of [[0, low], [99, 1 / 0.14], [100, 1 / 0.14]]) {
     const { fight, h } = duel({ party: [[classId, { level: 99, jobLevel: 1, attrs: { ...startingAttrs(), agi } }]] });
     cast(fight, h, h.basic);
     expect(1 / (h.busyUntil - fight.now)).toBeCloseTo(rate, 3);

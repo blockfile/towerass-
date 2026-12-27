@@ -27,6 +27,7 @@
  * numbers by `per`. At level 5 and 10 `five` and `ten` add something new: [what the player reads, change].
  * `clip` and `fx` are read only by the client.
  */
+import { CLASSES } from './classes.js';
 import { PER_POINT } from './jobs.js';
 import { ARCHERY } from './archery.js';
 import { haste, PARTY_LIMIT } from './combat.js';
@@ -258,8 +259,19 @@ export const castReduction = (attrs) => Math.min(0.2, 0.002 * (attrs?.dex ?? 0))
 // A channel commits its cost on the first pulse. DEX speeds up preparation, not the interval between pulses.
 export const channelDuration = (skill) => skill.channel ? (skill.hits - 1) * skill.every : 0;
 
+const basics = new Set(Object.values(CLASSES).map(c => c.basic));
+export const MAX_ATTACK_RATE = 1 / 0.14;
+export const MAX_ATTACK_AGI = 99;
+
 export function spellTiming(skill, stats, swift = 0) {
   const pace = haste(stats, swift);
+  if (basics.has(skill.id)) {
+    // Low AGI lengthens recovery. Keep the first impact responsive even at zero AGI.
+    const training = Math.min(1, Math.max(0, (stats.attrs?.agi ?? 0) / MAX_ATTACK_AGI));
+    const base = 0.55 * pace / skill.dur;
+    const rate = Math.min(MAX_ATTACK_RATE, base + (MAX_ATTACK_RATE - base) * training ** 1.4 * (1 + swift));
+    return { wind: skill.wind / Math.max(pace, rate * skill.dur), dur: 1 / rate };
+  }
   if (!skill.castTime) return { wind: skill.wind / pace, dur: skill.dur / pace };
   const wind = skill.wind * (1 - totalCastReduction(stats)) / (1 + swift);
   return { wind, dur: wind + channelDuration(skill) + (skill.dur - skill.wind) / pace };

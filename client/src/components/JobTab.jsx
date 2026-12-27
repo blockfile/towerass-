@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useLocation } from 'react-router';
 import {
   ANSWER, ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CHAIN_TIME, CLASSES, CLASS_ANSWER, DODGE,
-  FIRST_JOB, HELP_SHARE, JOB_BASE, JOB_MAX, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, jobSkills, placeOfSkill, attackRate, canPromote, castReduction, cooldownReduction, totalCastReduction,
+  FIRST_JOB, HELP_SHARE, JOB_BASE, JOB_MAX, MAX_LEVEL, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, jobSkills, placeOfSkill, attackRate, canPromote, castReduction, cooldownReduction, totalCastReduction,
+  MAX_ATTACK_AGI, MAX_ATTACK_RATE, SURE_HIT_DEX, TOP_FLOOR, enemyEvasion, missChance,
   evasion, heroStats, jobBonus, jobChangeCost, jobsOf, moveSpeed, perfectBonus, powerOf, resetCost, skillWords,
-  spendStats, statCost, statPointsLeft, stepPrice,
+  promotionProgress, spendStats, startingAttrs, statCost, statPointsLeft, stepPrice,
 } from '@ascension/shared';
 import { cx, number } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
@@ -27,7 +28,7 @@ function effectsOf(stats, perfect, classId) {
     int: [['Magic damage', '+' + pct(a.int * PER_POINT.one)], ['Attack-based healing', '+' + pct(a.int * PER_POINT.one * HELP_SHARE)], ['Mana', '+' + pct(a.int * PER_POINT.mana)]],
     dex: [
       ['Ranged damage', '+' + pct(a.dex * PER_POINT.one)], ['Cooldowns', '−' + pct(cooldownReduction(stats))],
-      ['Cast time', '−' + pct(totalCastReduction(stats))], ['Chain window', (CHAIN_TIME + a.dex * PER_POINT.chain).toFixed(3) + ' s'],
+      ['Cast time', '−' + pct(totalCastReduction(stats))], ['Min. physical hit', pct(1 - missChance(a, enemyEvasion(TOP_FLOOR, true)))],
     ],
     luk: [['Crit chance', stats.crit + '%'], ['Crit damage', stats.critDmg + '%'], ['Perfect Dodge', '+' + ms(perfect)]],
   };
@@ -47,26 +48,61 @@ export function JobBar({ c }) {
 }
 
 // Rank costs and the limits on time bonuses stay close to the live preview.
-function TrainingGuide({ perfect }) {
+function TrainingGuide({ perfect, dex }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className="hero-help" onClick={() => setOpen(true)}>How stats work</button>
       <Dialog open={open} title="How stats work" onClose={() => setOpen(false)} actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
         <div className="grid gap-2 pb-3 text-base text-bone-dim">
-          <p>Gain 3 points per base level and 4 extra at levels 40, 50 and every 10 levels after. The price rises by one point every 25 ranks. Every third job level grants a free bonus in green.</p>
+          <p>Gain 3 points per level through base 45, then 6 per level. Every tenth level from 40 adds 4 more. At level 100 you have 490 points, enough for two stats at 99. The price rises by one point every 25 ranks. Every third job level grants a free bonus in green.</p>
           <p><strong>ATK</strong> powers physical hits. <strong>M.ATK</strong> powers spells. Both can crit on direct hits. Damage over time cannot crit.</p>
           <p>Attack-based healing and shields use M.ATK for Mages and ATK for other jobs.</p>
           <p>Single-stat attacks gain {pct(PER_POINT.one)} damage per rank. Hybrid attacks gain {pct(PER_POINT.two)} per rank in either stat.</p>
-          <p><strong>AGI</strong> speeds up basic attacks and movement. Each rank adds 0.1 percentage points of passive evasion against ordinary enemies only, up to 10%.</p>
+          <p><strong>AGI</strong> speeds up movement and basic attacks. At {MAX_ATTACK_AGI} AGI, basic attacks reach {MAX_ATTACK_RATE.toFixed(2)} per second. Each rank adds 0.1 percentage points of passive evasion against ordinary enemies only, up to 10%.</p>
           <p><strong>VIT</strong> adds {pct(PER_POINT.vitHp)} max HP and {PER_POINT.vitDef} defense per rank. Defense reduces damage from enemy hits and their harmful effects.</p>
-          <p><strong>DEX</strong> cuts skill cooldowns by {pct(PER_POINT.cooldown)} and cast time by {pct(castReduction({ dex: 1 }))} per rank. Gear can cut each remaining time by up to 20%.</p>
+          <p><strong>DEX</strong> cuts skill cooldowns by {pct(PER_POINT.cooldown)} and cast time by {pct(castReduction({ dex: 1 }))} per rank. Gear can cut each remaining time by up to 20%. Your chain window is {(CHAIN_TIME + dex * PER_POINT.chain).toFixed(3)} s.</p>
+          <p>The minimum hit chance is against the floor {TOP_FLOOR} boss. At {SURE_HIT_DEX} DEX, enemies can’t evade your physical attacks. Spells always bypass evasion. You still need to aim and stay in range.</p>
           <p><strong>LUK</strong> extends the Perfect Dodge window by 0.3 ms per rank for manual dodges only, up to 30 ms.</p>
           <p className="flex flex-wrap gap-x-4">
             <span>After a flash {ms(ANSWER.perfect)} → <strong>{ms(ANSWER.perfect + perfect)}</strong></span>
             <span>Projectiles {ms(DODGE.near)} → <strong>{ms(DODGE.near + perfect)}</strong></span>
           </p>
         </div>
+      </Dialog>
+    </>
+  );
+}
+
+/** Preview an exact pair without spending points or resetting an existing build. */
+function StatPair({ c, onPreview, onReset }) {
+  const [pair, setPair] = useState(null);
+  const target = startingAttrs();
+  for (const k of pair ?? []) target[k] = 99;
+  const ready = pair?.length === 2;
+  const needsReset = ready && ATTRS.some(k => target[k] < c.attrs[k]);
+  const close = () => setPair(null);
+  const toggle = k => setPair(current => current.includes(k) ? current.filter(s => s !== k) : [...current, k]);
+  return (
+    <>
+      <Button size="sm" onClick={() => setPair([])} aria-haspopup="dialog">99 / 99</Button>
+      <Dialog open={!!pair} title="Choose two stats" onClose={close} actions={<>
+        <Button onClick={close}>Cancel</Button>
+        <Button variant="primary" disabled={!ready} onClick={() => {
+          close();
+          if (needsReset) onReset();
+          else onPreview(target);
+        }}>{needsReset ? 'Review reset' : 'Preview stats'}</Button>
+      </>}>
+        <p>Raise two stats to 99 before job bonuses. Each costs 245 points.</p>
+        <div className="my-4 grid grid-cols-3 gap-2">
+          {ATTRS.map(k => {
+            const chosen = !!pair?.includes(k);
+            return <Button key={k} size="sm" aria-pressed={chosen} variant={chosen ? 'primary' : 'quiet'}
+              disabled={ready && !chosen} onClick={() => toggle(k)}>{k.toUpperCase()}</Button>;
+          })}
+        </div>
+        {needsReset && <p className="text-gold">This pair would lower a trained stat. Reset your stats first, then choose the pair again.</p>}
       </Dialog>
     </>
   );
@@ -94,7 +130,9 @@ function Training({ c }) {
   return (
     <section aria-labelledby="train-title" className="hero-panel training">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-x-4"><h2 id="train-title" className="text-3xl">Stats</h2><TrainingGuide perfect={perfect} /></div>
+        <div className="flex flex-wrap items-center gap-x-4"><h2 id="train-title" className="text-3xl">Stats</h2><TrainingGuide perfect={perfect} dex={stats.attrs.dex} />
+          {c.level === MAX_LEVEL && <StatPair c={c} onPreview={setDraft} onReset={() => setConfirm(true)} />}
+        </div>
         <div className="flex items-center gap-3">
           {spent > 0 && <a href="#training-result" className="text-sm text-verdigris underline underline-offset-4 md:hidden">Review</a>}
           <strong role="status" className="training-points">{left} {left === 1 ? 'point' : 'points'} left</strong>
@@ -186,6 +224,7 @@ export default function JobTab({ c }) {
   const [preview, setPreview] = useState(null);
   const [rewards, setRewards] = useState(false);
   const price = jobChangeCost(c);
+  const eligible = !!c.job || canPromote(c);
   const change = useChange('/jobs/change', { queue: 'skills', onDone: ({ job }) => {
     setChoice(null);
     toast('You are now a ' + SUPERIOR[job].name, 'good');
@@ -222,7 +261,7 @@ export default function JobTab({ c }) {
         <section id="superior-jobs" className="hero-panel job-choices scroll-mt-24">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-2xl">Superior jobs</h2>
-            <span className={cx('text-sm font-bold', canPromote(c) ? 'text-verdigris' : 'text-bone-dim')}>
+            <span className={cx('text-sm font-bold', eligible ? 'text-verdigris' : 'text-bone-dim')}>
               {c.job ? 'Switch jobs' : canPromote(c) ? 'Ready to promote' : 'Base ' + JOB_BASE + ' · Job ' + FIRST_JOB}
             </span>
           </div>
@@ -242,7 +281,7 @@ export default function JobTab({ c }) {
       <Dialog open={!!preview} title={preview?.name} onClose={() => setPreview(null)} actions={<>
         <Button onClick={() => setPreview(null)}>Close</Button>
         {preview && (preview.id === c.job ? <Button to="/hero?tab=skills#second-job">Manage skills</Button> :
-          <Button variant="primary" disabled={!canPromote(c)} onClick={() => { setChoice(preview); setPreview(null); }}>
+          <Button variant="primary" disabled={!eligible} onClick={() => { setChoice(preview); setPreview(null); }}>
             {price ? 'Switch to ' : 'Become a '}{preview.name}{price > 0 && <Money amount={price} />}
           </Button>)}
       </>}>
@@ -260,7 +299,7 @@ export default function JobTab({ c }) {
         </div>}
       </Dialog>
       <Dialog open={!!choice} title={'Become a ' + (choice?.name ?? '') + '?'} onClose={() => setChoice(null)} actions={<><Button onClick={() => setChoice(null)}>Cancel</Button><Button variant="primary" busy={change.isPending} disabled={price > c.gold} onClick={() => change.mutate({ job: choice.id, from: c.job, price })}>Confirm job</Button></>}>
-        {choice && <><p>You gain {SKILLS[choice.craft].name}, one free stat reset and one free skill reset. Assign your new skill on the Skills tab.</p>
+        {choice && <>{!c.job && <p className="mb-3 text-gold">Your saved EXP will bring you to Job {promotionProgress(c, choice.id).jobLevel}.</p>}<p>You gain {SKILLS[choice.craft].name}, one free stat reset and one free skill reset. Assign your new skill on the Skills tab.</p>
           {price > 0 && <p className="mt-3">This costs <Money amount={price} short={price > c.gold} />. Your old job skills and way are refunded. Your other skills and keys stay in place.</p>}</>}
       </Dialog>
     </div>

@@ -1,11 +1,12 @@
 /**
- * The ways: at job level 40 every hero of a superior job chooses one of two. Each brings one skill of its own.
+ * The ways: at job level 50 every hero of a superior job chooses one of two. Each brings one skill of its own.
  * Rows are written like those in skills.js and superior.js. New fields:
  *   again   { until, ...a row }: while it stands the same key does this instead, free. `until`: seconds; `falls`: happens by itself at the end
  *   stands  the seconds in which the next blow is taken standing; `answer` is what goes back
  *   mirror  strikes with the shape of the blow answered last;   price  share of HP it costs
  *   from 'axe'  a line from where the thing lies to where the hero stands
  */
+import { FIRST_JOB } from './jobs.js';
 import { ARCHER_WAYS } from './archery.js';
 
 export const WAY_ROWS = [
@@ -71,7 +72,7 @@ export const WAYS = {
   warsinger: [['medley', 'hymnOfValor'], ['dare', 'crescendo']],
   gravesinger: [['rest', 'emptyChair'], ['longNote', 'dissonance']],
 };
-export const WAY_LEVEL = 40;
+export const WAY_LEVEL = FIRST_JOB + 10;
 /** What may be learned from another class, and what is different about the lent form. Always as strong as level 5, without its gifts. */
 export const LOANS = {
   twinShot: null, broadhead: null, pinningShot: null,

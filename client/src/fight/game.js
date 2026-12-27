@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, haste, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
@@ -599,6 +599,9 @@ export class Game {
       case 'parry':
         if (!mine) u?.actor.play('parry');
         break;
+      case 'miss':
+        if (u && e.by === this.me?.id) this.float(u, 'MISS', 'miss');
+        break;
       case 'evade':
         if (!u) break;
         if (e.passive) {
@@ -1101,7 +1104,7 @@ export class Game {
     net.send({ t: 'parry', ...this.where(), yaw: m.yaw, at });
     m.lockUntil = at + PARRY.recover;
     m.busyUntil = Math.max(m.busyUntil, m.lockUntil);
-    m.givesWay = Infinity;
+    m.givesWay = Math.max(m.givesWay, m.lockUntil);
     m.u.actor.play('parry');
     this.vfx.arc(m.u.actor.at(0.6), '#fff0c0', { size: 0.9, life: 0.18 });
     sfx.swing();
@@ -1159,7 +1162,7 @@ export class Game {
     const { wind, dur } = spellTiming(s, m.stats, swift);
     m.busyUntil = Math.max(at, m.busyUntil) + dur;
     m.stride = basic ? m.bound.blow?.pace : m.bound.blow?.skills;
-    m.givesWay = basic ? at + givesWay(s, haste(m.stats, swift)) : Infinity;
+    m.givesWay = basic ? at + givesWay(s, wind) : Infinity;
     const hit = at + wind;
     showCast(this, m.u, s, { s: s.id, at, x: m.x, z: m.z, yaw, tx, tz, hit, ...(s.channel && { channelUntil: hit + channelDuration(s) }) });
     this.travel(s, yaw, tx, tz, hit);
@@ -1334,7 +1337,10 @@ export class Game {
       // Remembers it again as long as it has to wait.
       this.cast(id, now, true);
     }
-    if (!m.buffered && !waits && this.input.held.has('attack') && now >= m.busyUntil) this.cast(m.skills[0], now);
+    if (!m.buffered && !waits && this.input.held.has('attack') && now >= m.busyUntil) {
+      // A held attack was ready between frames. Keep that time without catching up after a stall.
+      this.cast(m.skills[0], Math.max(m.busyUntil, now - 1 / 30));
+    }
     this.tendAllies();
     if (now - this.sentAt > 0.048) {
       this.sentAt = now;

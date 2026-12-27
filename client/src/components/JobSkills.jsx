@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  CLASSES, LOAN_LEVELS, LOAN_PRICE, SKILLS, SUPERIOR, WAY_LEVEL, borrowed, jobSkills, loanOptions, placeOfSkill, wayOf,
+  CLASSES, FIRST_JOB, JOB_MAX, LOAN_LEVELS, LOAN_PRICE, SKILLS, SUPERIOR, WAY_LEVEL, borrowed, jobSkills, loanOptions, placeOfSkill, wayOf,
 } from '@ascension/shared';
 import { useChange } from '../lib/me.js';
 import { Node } from './SkillTree.jsx';
@@ -39,11 +39,9 @@ export function KeySets({ c, load }) {
   );
 }
 
-const TIERS = ['Job 31–37', 'Job 38–45', 'Job 46–60'];
-const tier = (id) => {
-  const level = placeOfSkill(id).opens;
-  return level < 38 ? 0 : level < 46 ? 1 : 2;
-};
+const ends = [FIRST_JOB + 7, FIRST_JOB + 15, JOB_MAX];
+const TIERS = ends.map((end, i) => `Job ${(ends[i - 1] ?? FIRST_JOB) + 1}–${end}`);
+const tier = id => ends.findIndex(end => placeOfSkill(id).opens <= end);
 
 export default function JobSkills({ page, c, selected, raised, onPick, onSource, onSuggest, grab }) {
   const job = SUPERIOR[c.job];

@@ -2,10 +2,10 @@
 import { expToNext } from './economy.js';
 import { ANSWER_LEVEL, CLASS_ANSWER, SUPERIOR } from './superior.js';
 
-// ---------------------------------------------------------------- job level: 1 to 30 in the first job, 31 to 70 in the superior job
-export const FIRST_JOB = 30;
+/** A hero needs both thresholds before choosing a superior job. */
+export const FIRST_JOB = 40;
 export const JOB_MAX = 70;
-export const JOB_BASE = 35;
+export const JOB_BASE = 40;
 /** Job EXP per base EXP, on ordinary floors and where a master waits. */
 export const JOB_SHARE = 0.5;
 export const MASTER_SHARE = 1.5;
@@ -27,7 +27,7 @@ export function expSum(x) {
   return f >= 100 ? sums[100] : sums[f] + (x - f) * (sums[f + 1] - sums[f]);
 }
 export const jobExpToNext = (n) => (n >= JOB_MAX ? Infinity : Math.round((PACE * (expSum(dueAt(n + 1)) - expSum(dueAt(n)))) / 5) * 5);
-/** Without a superior job the level ends at 30, and what comes in beyond that waits for the change. */
+/** Unpromoted characters keep all EXP earned beyond their first job cap. */
 export function gainJobExp({ jobLevel, jobExp, job }, amount) {
   let l = jobLevel;
   let e = jobExp + amount;
@@ -38,6 +38,9 @@ export function gainJobExp({ jobLevel, jobExp, job }, amount) {
   }
   return { jobLevel: l, jobExp: l >= JOB_MAX ? 0 : Math.round(e) };
 }
+/** First promotion grants one level before any saved EXP is spent. */
+export const promotionProgress = ({ jobExp = 0 }, job) => gainJobExp({ jobLevel: FIRST_JOB + 1, jobExp, job }, 0);
+
 /** Heroes saved before jobs keep their current level up to the promotion gate. */
 export const oldJobLevel = (level) => Math.min(level, FIRST_JOB);
 export const oldJobExp = (level) => Math.max(0, Math.round(PACE * (expSum(level) - expSum(dueAt(FIRST_JOB)))));
@@ -54,8 +57,9 @@ export function jobReward(exp, floorId, won, crown = 0) {
 // ---------------------------------------------------------------- stats
 export const ATTRS = ['str', 'agi', 'vit', 'int', 'dex', 'luk'];
 export const ATTR_MAX = 100;
-// Four extra points at each ten-level milestone from 40 onward help hybrid builds train a third stat.
-export const statPoints = (level) => 3 * (level - 1) + 4 * Math.max(0, Math.floor(level / 10) - 3);
+// Three more points per level after 45 let a focused build reach two 99s at base 100.
+export const statPoints = (level) =>
+  3 * (level - 1) + 3 * Math.max(0, level - 45) + 4 * Math.max(0, Math.floor(level / 10) - 3);
 /** Points one step costs that ends at `n`: 1 up to 25, then 2, 3, 4. */
 export const stepPrice = (n) => 1 + Math.floor((n - 1) / 25);
 /** Suggested training. Some paths need different stats for their regular attacks and their superior job skills. */
@@ -73,7 +77,8 @@ export function jobBonus(classId, jobLevel, job) {
   const out = Object.fromEntries(ATTRS.map((k) => [k, 0]));
   const give = (from, to, list) => { for (let n = from, i = 0; n <= to; n += 3, i++) out[list[i % list.length]] += 1; };
   give(3, Math.min(jobLevel, FIRST_JOB), FIRST_BONUS[classId]);
-  if (job) give(FIRST_JOB + 3, jobLevel, SUPERIOR[job].stats);
+  // The first superior bonus is still on a multiple of three (42).
+  if (job) give(FIRST_JOB - FIRST_JOB % 3 + 3, jobLevel, SUPERIOR[job].stats);
   return out;
 }
 /** Spend points so that the stats keep the weights of `plan`: [[stat, weight]]. */

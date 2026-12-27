@@ -43,7 +43,7 @@ export const partyAttackBonus = (count) => Math.max(0, Math.min(count, PARTY_LIM
 /** How fast a hero acts. `swift` is the strength of that status, 0 without it. */
 export const haste = (stats, swift = 0) => Math.min(1.9, Math.min(1.6, 0.6 + 0.4 * (stats.speed / 100)) * (1 + swift));
 /** A basic blow gives way to a skill this long after it began: its last hit has landed and was seen. What is left of it is added to the skill. */
-export const givesWay = (basic, pace) => basic.wind / pace + (basic.hits - 1) * basic.every + 0.05;
+export const givesWay = (basic, wind) => wind + (basic.hits - 1) * basic.every + 0.05;
 export const moveSpeed = (stats, swift = 0, slow = 0) => 5.3 * haste(stats, swift) * (1 - slow);
 
 export const forward = (yaw) => [Math.sin(yaw), Math.cos(yaw)];

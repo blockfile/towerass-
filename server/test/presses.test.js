@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLASSES, CLASS_IDS, PARRY, TICK, givesWay, haste, skillAt } from '@ascension/shared';
+import { CLASSES, CLASS_IDS, PARRY, TICK, givesWay, spellTiming, skillAt } from '@ascension/shared';
 import { BLOW, basicOf, duel, evenDice, of, press, run, throwBlow, until } from './support/arena.js';
 
 // Pressing a skill in the middle of a basic blow: it begins as soon as the blow has landed, and nobody gets more done.
@@ -20,12 +20,12 @@ describe.each(CLASS_IDS)('a skill of the %s pressed during a basic blow', (class
 
   it('begins at most 0.22 s after the blow began, when it has landed, and the blow still counts', () => {
     const d = ready(classId);
-    const pace = haste(d.h.stats);
+    const timing = spellTiming(s, d.h.stats);
     const t = d.fight.now;
     ask(d, basic);
-    const open = t + givesWay(s, pace);
+    const open = t + givesWay(s, timing.wind);
     expect(open - t).toBeLessThanOrEqual(0.22);
-    expect(open).toBeGreaterThan(t + s.wind / pace);
+    expect(open).toBeGreaterThan(t + timing.wind);
     const events = until(d.fight, open);
     ask(d, next.id, open);
     ask(d, basic, open);
@@ -44,12 +44,12 @@ describe.each(CLASS_IDS)('a skill of the %s pressed during a basic blow', (class
 
   it('adds what was left of the blow to its own time', () => {
     const d = ready(classId);
-    const pace = haste(d.h.stats);
+    const timing = spellTiming(s, d.h.stats);
     const t = d.fight.now;
     ask(d, basic);
-    until(d.fight, t + givesWay(s, pace));
-    ask(d, next.id, t + givesWay(s, pace));
-    expect(d.h.busyUntil).toBeCloseTo(t + (s.dur + next.dur) / pace, 6);
+    until(d.fight, t + givesWay(s, timing.wind));
+    ask(d, next.id, t + givesWay(s, timing.wind));
+    expect(d.h.busyUntil).toBeCloseTo(t + timing.dur + spellTiming(next, d.h.stats).dur, 6);
   });
 });
 
@@ -67,13 +67,14 @@ describe('a client that sends everything early', () => {
   };
   it.each(CLASS_IDS)('gets no more blows and skills done than one that waits (%s)', (classId) => {
     const basic = CLASSES[classId].basic;
-    const pace = haste(ready(classId).h.stats);
+    const { stats } = ready(classId).h;
+    const duration = id => spellTiming(skillAt(id, 1), stats).dur;
     for (const ahead of [0, 0.05, 0.1, 5]) {
       const only = play(classId, ahead, false, [basic])[basic];
-      expect(only).toBeLessThanOrEqual(Math.ceil(20.2 / (skillAt(basic).dur / pace)) + 1);
+      expect(only).toBeLessThanOrEqual(Math.ceil(20.2 / duration(basic)) + 1);
       const both = play(classId, ahead, false);
-      const busy = Object.entries(both).reduce((sum, [id, n]) => sum + (n * skillAt(id, 1).dur) / pace, 0);
-      expect(busy).toBeLessThanOrEqual(20.2 + 2 * skillAt(basic).dur);
+      const busy = Object.entries(both).reduce((sum, [id, n]) => sum + n * duration(id), 0);
+      expect(busy).toBeLessThanOrEqual(20.2 + 2 * duration(basic));
     }
   });
 });
@@ -84,7 +85,7 @@ it('a refusal says when the hero is really free, so that the client does not wai
   ask(d, 'strike');
   run(d.fight, 0.2);
   ask(d, 'strike');
-  expect(of(run(d.fight, TICK), 'deny')[0]).toMatchObject({ what: 'strike', why: 'busy', busy: expect.closeTo(t + skillAt('strike').dur / haste(d.h.stats), 2) });
+  expect(of(run(d.fight, TICK), 'deny')[0]).toMatchObject({ what: 'strike', why: 'busy', busy: expect.closeTo(t + spellTiming(skillAt('strike'), d.h.stats).dur, 2) });
 });
 
 describe('a parry', () => {

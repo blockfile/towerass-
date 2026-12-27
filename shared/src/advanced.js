@@ -1,3 +1,4 @@
+import { FIRST_JOB } from './jobs.js';
 import { SUPERIOR } from './superior.js';
 
 // Each job has four attacks, two support skills and
@@ -244,12 +245,12 @@ export const ADVANCED = {
   ],
 };
 
-const levels = [31, 33, 36, 38, 42, 46, 50, 54, 60, 32, 44];
+const ranks = [1, 3, 6, 8, 12, 16, 20, 24, 30, 2, 14];
 const previous = [null, null, null, 0, 2, 3, 1, 4, 5, null, 9];
 for (const [job, rows] of Object.entries(ADVANCED)) {
   rows.forEach((s, i) => {
     s.advanced = true;
-    s.opens = levels[i];
+    s.opens = FIRST_JOB + ranks[i];
     if (i === 5) s.bridge = true;
     if (i === 8) s.finish = true;
     if (s.kind !== 'passive') s.stats = SUPERIOR[job].stats;

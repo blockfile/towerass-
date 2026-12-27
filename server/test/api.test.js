@@ -502,6 +502,42 @@ describe('skills', () => {
 });
 
 describe('job progression and training', () => {
+  it('requires both level 40 gates and applies saved first-job EXP once', async () => {
+    const { agent, id } = await player('archer');
+    const promote = () => agent.post('/api/jobs/change').send({ job: 'sharpshooter', from: null, price: 0 });
+    await boost(id, { level: 39, jobLevel: 40, jobExp: 0 });
+    await promote().expect(422);
+    await boost(id, { level: 40, jobLevel: 39 });
+    await promote().expect(422);
+    await boost(id, { jobLevel: 40 });
+    const c = (await promote().expect(200)).body.me.character;
+    expect(c).toMatchObject({ level: 40, jobLevel: 41, jobExp: 0, points: 40, skills: { falconBolt: 1 } });
+    await promote().expect(409);
+  });
+
+  it('applies the old Job 30 bank through level 40 and preserves the remainder for promotion', async () => {
+    const { agent, id } = await player('archer');
+    await boost(id, { level: 50, jobLevel: 30, jobExp: 33995 });
+    const read = async () => (await agent.get('/api/me').expect(200)).body;
+    const me = await read();
+    expect(me.characters[0].jobLevel).toBe(40);
+    expect(me.character).toMatchObject({ jobLevel: 40, jobExp: 22025, points: 39 });
+    expect((await read()).character.jobExp).toBe(22025);
+    const change = await agent.post('/api/jobs/change').send({ job: 'ranger', from: null, price: 0 }).expect(200);
+    expect(change.body.me.character).toMatchObject({ job: 'ranger', jobLevel: 50, jobExp: 540, points: 49 });
+  });
+
+  it('allows two 99s at base 100 while still enforcing the point limit', async () => {
+    const { agent, id } = await player('archer');
+    await boost(id, { level: 100, jobLevel: 50, jobExp: 0, job: 'sharpshooter' });
+    const from = (await agent.get('/api/me')).body.character.attrs;
+    const train = attrs => agent.post('/api/stats/train').send({ from, attrs });
+    const pair = { ...from, dex: 99, agi: 99 };
+    await train({ ...pair, luk: 2 }).expect(422);
+    const trained = await train(pair).expect(200);
+    expect(trained.body.me.character).toMatchObject({ attrs: pair, statPoints: 0 });
+  });
+
   it('applies a stat draft only once, keeps free bonuses and never spends beyond the budget', async () => {
     const { agent, id } = await player();
     const before = { str: 1, agi: 1, int: 1, dex: 1, luk: 1 };
