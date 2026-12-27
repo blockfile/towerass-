@@ -220,7 +220,7 @@ export const enemies = {
     foe.want = null;
     foe.last = id;
     if (PATTERNS[id].once) foe.called = true;
-    foe.plan = { beats: beatsOf(id), beat: -1, queue: [], clear: this.now, gridYaw: yawTo(foe.x, foe.z, foe.target.x, foe.target.z) };
+    foe.plan = { beats: beatsOf(id), inflict: foe.def.ailments?.[id], beat: -1, queue: [], clear: this.now, gridYaw: yawTo(foe.x, foe.z, foe.target.x, foe.target.z) };
     this.runPlan(foe, 0);
   },
 
@@ -233,7 +233,9 @@ export const enemies = {
       plan.queue = plan.beats[plan.beat].map((step) => ({ step, t0: base + (step.after ?? 0) }));
     }
     while (plan.queue.length && plan.queue[0].t0 <= this.now) {
-      this.warn(foe, plan.queue.shift().step);
+      // The cached steps are shared between floors. Only this boss's version carries its signature.
+      const { step } = plan.queue.shift();
+      this.warn(foe, plan.inflict ? { ...step, inflict: plan.inflict } : step);
       if (foe.plan !== plan) return;
     }
     // Keep facing the target, or where it vanished, until the flash commits the blow.
@@ -347,6 +349,7 @@ export const enemies = {
   blowView(b) {
     return {
       id: b.id, by: b.foe.id, s: b.shape && tidyShape(b.shape), t0: r3(b.t0), flash: r3(b.flash), hit: r3(b.hit), clip: b.step.clip ?? null,
+      ...(b.foe.boss && b.step.inflict && { ailment: b.step.inflict.id }),
       ...(b.parry && { parry: 1 }), ...(!b.locked && { track: 1 }), ...(b.turn && { turn: r2(b.turn) }), ...(b.go && { go: b.go.map(r3) }), ...(b.step.sky && { sky: 1 }),
     };
   },

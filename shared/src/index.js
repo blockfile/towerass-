@@ -2,6 +2,7 @@ export * from './rng.js';
 export * from './combat.js';
 export * from './patterns.js';
 export * from './effects.js';
+export * from './ailments.js';
 export * from './unseen.js';
 export * from './skills.js';
 export * from './build.js';

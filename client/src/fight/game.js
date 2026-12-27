@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, difficultyOf, floorOf, forward, givesWay, haste, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, haste, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
@@ -31,7 +31,7 @@ import { GOLD, Mark, RED } from './telegraph.js';
 import { Unseen } from './unseen.js';
 
 /** What a hero shouts out when something bad takes hold of them. */
-const SUFFER = { burn: 'Burning', poison: 'Poisoned', bleed: 'Bleeding', stun: 'Stunned', slow: 'Slowed', weaken: 'Weakened', sunder: 'Sundered', mark: 'Marked' };
+const SUFFER = { burn: 'Burning', poison: 'Poisoned', bleed: 'Bleeding', stun: 'Stunned', frightened: 'Frightened', slow: 'Slowed', weaken: 'Weakened', sunder: 'Sundered', mark: 'Marked' };
 /** What is pressed up to this long too soon, in seconds, happens as soon as it can. */
 const SOON = 0.1;
 /** How close the pointer must be to someone to mean them. */
@@ -287,6 +287,8 @@ export class Game {
     for (const r of u) {
       const unit = this.units.get(r[0]);
       if (unit) this.apply(unit, r);
+      // While the room moves a frightened hero, keep local control ready to resume at that spot.
+      if (unit === this.me.u && heroControlled(unit)) Object.assign(this.me, { x: r[1], z: r[2], yaw: r[3] });
     }
     if (now - this.hudAt > 0.06) {
       this.hudAt = now;
@@ -584,7 +586,7 @@ export class Game {
           this.me.busyUntil = Math.max(this.me.lockUntil, e.busy);
           this.me.mana = e.mana;
           this.me.buffered = null;
-          this.float(u, e.interrupted ? 'Interrupted' : 'Cast cancelled', e.interrupted ? 'hurt' : 'note');
+          this.float(u, e.interrupted ? 'Interrupted' : 'Cast cancelled', e.interrupted ? 'interrupted' : 'note');
         }
         break;
       case 'dodge':
@@ -882,7 +884,11 @@ export class Game {
     if (STATUSES[s].bad) {
       u.actor.flash(STATUS_GLOW[s] ?? statusColor(s) ?? '#d89ad0', 0.8);
       if (!mine) return;
-      this.float(u, SUFFER[s], 'note');
+      if (stopsHero(s)) {
+        Object.assign(this.me, { dash: null, glide: null, rollUntil: 0, rollAt: null, buffered: null });
+        this.reviving = null;
+      }
+      this.float(u, SUFFER[s] ?? STATUSES[s].name, 'ailment', null, statusColor(s));
       sfx.curse();
     } else if (s === 'veil') this.unseen.vanish(u, mine);
     else if (until !== null && s !== 'focus') {
@@ -1031,7 +1037,7 @@ export class Game {
   /** A key or button went down. `stamp` is the event's own time. */
   press(what, stamp) {
     const m = this.me;
-    if (!m || this.over || m.down || !net.online()) return;
+    if (!m || this.over || m.down || heroControlled(m.u) || !net.online()) return;
     if (this.path && this.stage !== 'wave') return;
     this.pressed[what] = net.now();
     const at = Math.min(net.now(), net.at(stamp));
@@ -1284,7 +1290,7 @@ export class Game {
       m.charges += 1;
       m.chargeAt += (DODGE.recharge * (1 - 0.002 * (m.stats.attrs?.agi ?? 0)));
     }
-    if (m.down || this.over || !net.online()) {
+    if (m.down || this.over || heroControlled(m.u) || !net.online()) {
       m.buffered = null;
       m.rollAt = null;
       m.u.actor.running = 0;
@@ -1358,7 +1364,7 @@ export class Game {
     const k = a === b ? 0 : Math.min(1, Math.max(0, (then - a.t) / (b.t - a.t)));
     for (const u of this.units.values()) {
       const o = u.actor.object;
-      if (u === m.u && !u.down) {
+      if (u === m.u && !u.down && !heroControlled(u)) {
         Object.assign(u, { x: m.x, z: m.z });
         u.yaw = turnTo(u.yaw, now < (m.rollUntil ?? 0) ? m.rollYaw : m.yaw, 1 - Math.exp(-24 * dt));
       } else {
@@ -1546,7 +1552,8 @@ export class Game {
     } else if (under) p.y += tone === 'shrug' ? 44 : 14;
     else if (tone === 'ambush' && u.bar) p.y -= u.bar.shown ? 68 : 24;
     // Clear of the damage that may be the reason for it.
-    else if (tone === 'seen') p.y -= 30;
+    else if (tone === 'seen' || tone === 'ailment') p.y -= 36;
+    else if (tone === 'interrupted') p.y -= 64;
     else if (u.view.boss) p.y = Math.max(p.y, this.plateBottom + 62);
     const el = document.createElement('div');
     el.className = `fight-float is-${tone}`;
@@ -1602,6 +1609,7 @@ export class Game {
     const now = net.now();
     const boss = [...this.units.values()].find((x) => x.view.boss && !x.gone) ?? null;
     if (all && boss) this.boss = boss;
+    const incoming = boss && [...this.marks.values()].find((m) => m.foe === boss && m.ailment && now < m.hit)?.ailment;
     const songs = [...this.auras.songs.values()].filter((o) => now < o.until).map((o) => {
       const by = this.units.get(o.by);
       return { s: o.s, by: by?.name, mine: o.own, near: !!by && Math.hypot(by.x - u.x, by.z - u.z) <= o.r, until: o.until };
@@ -1618,7 +1626,7 @@ export class Game {
       },
       songs,
       allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
-      boss: boss && { name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
+      boss: boss && { incoming, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
     };
     // Only what changed is handed on, so the HUD is not drawn again for nothing.
     this.shown ??= {};

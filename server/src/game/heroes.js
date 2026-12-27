@@ -1,7 +1,7 @@
 /** What heroes do and suffer apart from their skills: moving, answering blows, potions, wounds, falling. Methods of Fight. */
 import {
   ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, MANA_REGEN, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE,
-  evasion, inShape, mitigation, moveSpeed, perfectBonus, statFactor, statsOf,
+  evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, statFactor, statsOf,
 } from '@ascension/shared';
 import { PAD, dist, lerp, mod, r2, r3 } from './measure.js';
 
@@ -57,6 +57,16 @@ export const heroes = {
     const speed = moveSpeed(h.stats, this.value(h, 'swift'), this.value(h, 'slow'));
     if (speed < h.speed) Object.assign(h, { fast: this.now < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed, fastUntil: this.now + PATIENCE });
     h.speed = speed;
+    if (heroControlled(h.statuses)) {
+      // During fear the room walks the hero away from the point of impact.
+      if (h.statuses.has('frightened')) {
+        const distance = speed * 0.6 * dt;
+        [h.x, h.z] = this.ground.step(h.x, h.z, Math.sin(h.yaw) * distance, Math.cos(h.yaw) * distance);
+      }
+      h.controlledThrough = this.now;
+      h.movedAt = this.now;
+      h.trail.push({ at: this.now, x: h.x, z: h.z });
+    }
     if (h.charges < h.maxCharges && this.now >= h.chargeAt) this.recharge(h);
     this.fillMana(h, MANA_REGEN * (h.classId === 'mage' ? 2 : 1) * (1 + this.value(h, 'flow') + mod(h, 'regenMana')) * dt);
   },
@@ -279,7 +289,8 @@ export const heroes = {
     n = Math.max(1, Math.round(this.keepOath(h, n * this.takeStand(h) * this.softened(foe), foe)));
     h.reviving = null;
     h.skill.hits += 1;
-    const breaksCast = h.casting && n > h.shield;
+    const exposed = n > h.shield;
+    const breaksCast = h.casting && exposed;
     this.lose(h, n, foe.id, { deadly: true });
     // Only an enemy hit through the shield can break concentration. Damage over time and shared losses bypass hurt().
     if (breaksCast && (h.hp >= 1 || h.graceLeft)) {
@@ -287,7 +298,7 @@ export const heroes = {
       if (cancelled) this.tellCancel(h, cancelled, true);
     }
     if (h.hp >= 1) {
-      if (inflict) this.inflict(h, inflict, foe);
+      if (inflict && (exposed || !foe.boss)) this.inflict(h, inflict, foe);
       return;
     }
     if (h.graceLeft) {

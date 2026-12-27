@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { BOUND, CLASSES, DODGE, PARRY, STATUSES, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { BOUND, CLASSES, DODGE, PARRY, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
 import Experience from '../components/Experience.jsx';
 import { useMe } from '../lib/me.js';
@@ -202,7 +202,14 @@ function Boss({ game, boss, compact }) {
           <path d="m2 6 9 6 7-10 7 10 9-6-5 15H7zm16 6-3 4 3 3 3-3z" fillRule="evenodd" />
           <path d="M7 23h22v2H7z" />
         </svg>}
-        <h2 className="truncate">{boss.name}</h2>
+        <h2 className="truncate" aria-live="polite">
+          {boss.incoming ? (
+            <span className="boss-warning">
+              <Sign id={boss.incoming} className="size-5" />
+              Incoming · {boss.incoming === 'frightened' ? 'Fear' : STATUSES[boss.incoming].name}
+            </span>
+          ) : boss.name}
+        </h2>
         <strong>{Math.ceil(boss.hp / boss.maxHp * 100)}%</strong>
       </div>
       <Bar className="boss-health" value={boss.hp} max={boss.maxHp} label={boss.name} showValue />
@@ -423,7 +430,7 @@ export default function Hud({ game, leave }) {
   const { me } = s;
   const a = actions(game, me, touch);
   /** Nothing can be done: no key may look ready. */
-  const idle = me.down || s.offline || me.statuses.some((x) => x.id === 'stun');
+  const idle = me.down || s.offline || me.statuses.some((x) => stopsHero(x.id));
   return (
     <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', s.boss && 'has-boss')} data-size={size}>
       <div className={cx('edge is-focus', me.focus && 'is-on')} />
@@ -451,7 +458,7 @@ export default function Hud({ game, leave }) {
       <HudTools floor={s.floorId} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
         onSound={() => { unlockSound(); setSound(!sound); toggle(!sound); }} onLeave={() => setAsking(true)} />
 
-      {s.reviving && !me.down && (
+      {s.reviving && !idle && (
         <div className="fight-call text-xl font-bold [text-shadow:0_1px_4px_#1b1430]">
           {touch ? (
             <button type="button" className="slab slab-btn pointer-events-auto flex min-h-12 items-center gap-2 px-6" onPointerDown={() => game.input?.hold('revive', true)} onPointerUp={() => game.input?.hold('revive', false)} onPointerCancel={() => game.input?.hold('revive', false)}>{game.me.bound.help && <img className="size-8" src={boundArt.longArm} alt="" />}Hold to revive {s.reviving}</button>

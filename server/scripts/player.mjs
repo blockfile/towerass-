@@ -9,7 +9,7 @@
  *   combos    knows what effects do to skills and uses it; balance.mjs --combos=well
  * What the best skill is, tactics.mjs decides.
  */
-import { ARENA_RADIUS, DODGE, forward, inShape, yawTo } from '@ascension/shared';
+import { ARENA_RADIUS, DODGE, forward, heroControlled, inShape, yawTo } from '@ascension/shared';
 import { Tactics, carried } from './tactics.mjs';
 
 export const PLAYERS = {
@@ -41,7 +41,7 @@ export class Player {
     const { fight, h, skill, rng } = this;
     if (h.gone || fight.result) return;
     const now = fight.now;
-    if (h.down) {
+    if (h.down || heroControlled(h.statuses)) {
       this.x = undefined;
       return;
     }

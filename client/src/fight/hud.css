@@ -120,6 +120,16 @@
 .boss-plate .boss-title { display: grid; grid-template-columns: 3em minmax(0, 1fr) 3em; align-items: center; gap: 6px; font-size: var(--text); color: #fff2da; }
 .boss-crown { width: 1.8em; color: var(--light); }
 .boss-title h2 { font-size: clamp(20px, calc(var(--text) * 1.87), 33px); font-weight: 700; line-height: 1.08; }
+.boss-warning {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35em;
+  color: #ffad97;
+  font: 800 clamp(13px, 4.5vw, min(1em, 23px))/1.1 var(--font-body);
+}
+.hud-party .is-small .worn.is-bad { width: auto; min-width: 56px; padding-inline: 5px; }
+.hud-party .is-small .worn.is-bad .worn-name { display: block; color: #ffbfaf; text-align: center; }
 .boss-phase {
   font: 800 .8em/1.05 var(--font-body);
   color: #ffd491;
