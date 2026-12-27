@@ -51,6 +51,31 @@ describe('who gets help', () => {
 });
 
 describe('healing', () => {
+  it.each([
+    [1, 0, 0, .5],
+    [10, 0, 0, .41],
+    [10, 100, .2, .2952],
+  ])('can recast rank %i Mend at its displayed cooldown with %i DEX and %f gear reduction', (mend, dex, cooldown, seconds) => {
+    const { fight, h } = wounded([['cleric', { skills: { mend } }], 'warrior', 'mage']);
+    h.stats = { ...h.stats, speed: 100, attrs: { ...h.stats.attrs, dex }, cooldown };
+    const [, a, b] = fight.heroes;
+    const heal = (ally) => press(fight, h, 'cast', fight.now, { skill: 'mend', allyId: ally.id });
+    const start = fight.now;
+    heal(a);
+    expect(h.ready.mend - start).toBeCloseTo(seconds, 3);
+    expect(h.busyUntil - start).toBeLessThanOrEqual(seconds);
+    run(fight, .1);
+    const paid = h.mana;
+    heal(b);
+    expect(h.mana).toBe(paid);
+    const events = run(fight, seconds - .1);
+    expect(of(events, 'heal').map((e) => e.id)).toEqual([a.id]);
+    expect(of(events, 'deny', { what: 'mend' })).toHaveLength(1);
+    heal(b);
+    expect(of(run(fight, .25), 'heal').map((e) => e.id)).toEqual([b.id]);
+  });
+
+
   it('is attack x power plus a share of the receiver’s HP, half of it on yourself, more when nearly dead', () => {
     const s = skillAt('mend', 10).aid[0].heal;
     const heal = (who, share) => {
