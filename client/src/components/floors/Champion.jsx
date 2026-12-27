@@ -19,8 +19,8 @@ function useFigure(kind) {
   return data;
 }
 
-const EMBER = ['#7a3a50', '#d9622b', '#ffb878'];
-const GOLD = ['#7d5a78', '#d99a3c', '#ffeab0'];
+const EMBER = ['#2b2d42', '#a5683e', '#ffcc82'];
+const GOLD = ['#125862', '#36aea0', '#c4ffe5'];
 
 /** A boss standing in a lit arch. The light is gold once it is beaten. */
 export default function Champion({ kind, beaten }) {
@@ -33,8 +33,8 @@ export default function Champion({ kind, beaten }) {
             {(beaten ? GOLD : EMBER).map((color, i) => <stop key={color} offset={[0, 0.45, 1][i]} stopColor={color} />)}
           </linearGradient>
         </defs>
-        <path d="M0 196V76C0 44 34 20 66 0c32 20 66 44 66 76v120z" fill="#57427f" />
-        <path d="M66 0c32 20 66 44 66 76v120h-9V80c0-26-28-50-57-69z" fill="#3a2b59" />
+        <path d="M0 196V76C0 44 34 20 66 0c32 20 66 44 66 76v120z" fill="#d2aa65" />
+        <path d="M66 0c32 20 66 44 66 76v120h-9V80c0-26-28-50-57-69z" fill="#94673e" />
         <path d="M9 196V80c0-26 28-50 57-69 29 19 57 43 57 69v116z" fill="url(#fl-light)" />
         <path d="M9 196V80c0-26 28-50 57-69v185z" fill="#ffd9a8" opacity="0.14" />
       </svg>

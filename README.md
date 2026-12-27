@@ -36,7 +36,9 @@ Under **Hero → Skills**, equip up to six skills and save up to three key layou
 
 ### Choosing keys and making room
 
-When you learn a skill, press or select one of the six keys to put it there. Open Hero → Skills to move or swap skills or leave keys empty.
+When you learn a skill, press or select one of the six keys to put it there. Open **Hero → Skills** to move or swap skills or leave keys empty. Choose **Loadout** for saved key sets, class traits and skill resets. Select **Ranks & combos** on an active skill to compare ranks.
+
+On phones, switch between **Equipped** and **Bag** under Equipment. Under Job & stats, select a stat name to view its effects, or **Job & promotion** to compare superior jobs. On the Tower screen, **Regions** jumps directly to a group of floors.
 
 The bag holds 80 unequipped items, including gear you list on the market. A fight can put you over 80. You keep every drop. Sell, salvage or equip enough pieces to leave at least one space before the next fight. Each party member needs a free space.
 

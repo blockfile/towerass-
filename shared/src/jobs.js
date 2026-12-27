@@ -1,4 +1,4 @@
-/** Two levels and five stats. Everything a page, the server and the simulated players must agree on. */
+/** Base levels, job levels and trainable attributes. Everything a page, the server and the simulated players must agree on. */
 import { expToNext } from './economy.js';
 import { ANSWER_LEVEL, CLASS_ANSWER, SUPERIOR } from './superior.js';
 

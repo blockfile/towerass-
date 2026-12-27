@@ -4,7 +4,6 @@ import Buy from '../components/market/Buy.jsx';
 import Sell from '../components/market/Sell.jsx';
 import Stall from '../components/market/Stall.jsx';
 import '../components/market/market.css';
-import { cx } from '../lib/format.js';
 import { useTitle } from '../lib/hooks.js';
 import { useMe } from '../lib/me.js';
 
@@ -33,12 +32,12 @@ export default function Market() {
     refs.current[id].focus();
   };
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 pt-5 pb-28 max-sm:pt-2 lg:px-6">
+    <div className="mx-auto w-full max-w-[1500px] px-4 pt-5 pb-28 max-sm:pt-2 lg:px-6 lg:py-3">
       <h1 className="sr-only">Market</h1>
-      <div role="tablist" aria-label="Market" className="mb-5 flex gap-6 border-b border-dusk-700 max-sm:mb-3 sm:gap-8" onKeyDown={step}>
+      <div role="tablist" aria-label="Market" className="page-tabs" onKeyDown={step}>
         {TABS.map(([id, name]) => (
-          <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={`tab-${id}`} aria-controls="tab-panel" aria-selected={id === tab} tabIndex={id === tab ? 0 : -1} onClick={() => open(id)} className={cx('-mb-px flex min-h-11 min-w-11 items-end gap-2.5 border-b-3 pb-3 max-sm:pb-2', id === tab ? 'border-ember' : 'border-transparent text-dusk-300 hover:text-bone')}>
-            <span className="font-display text-3xl leading-none">{name}</span>
+          <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={`tab-${id}`} aria-controls="tab-panel" aria-selected={id === tab} tabIndex={id === tab ? 0 : -1} onClick={() => open(id)}>
+            <span className="tab-label">{name}</span>
             {id === 'stall' && c.unseenSales > 0 && <span className="text-sm font-bold text-ember">{c.unseenSales} sold</span>}
           </button>
         ))}

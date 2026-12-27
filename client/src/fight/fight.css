@@ -25,7 +25,7 @@
   color: var(--color-bone);
   text-align: center;
   white-space: nowrap;
-  text-shadow: 0 2px 0 rgb(27 20 48 / 0.85), 0 0 6px rgb(27 20 48 / 0.9);
+  text-shadow: 0 2px 0 rgb(10 16 28 / 0.85), 0 0 6px rgb(10 16 28 / 0.9);
   animation: fight-rise 0.8s var(--ease-stone) both;
 }
 .fight-float small {
@@ -81,7 +81,7 @@
   top: 0;
   text-align: center;
   font: 700 0.875rem/1.2 var(--font-body);
-  text-shadow: 0 1px 2px #1b1430, 0 0 4px #1b1430;
+  text-shadow: 0 1px 2px #0c1220, 0 0 4px #0c1220;
   will-change: transform;
 }
 .fight-bar i {
@@ -90,18 +90,18 @@
   height: 6px;
   margin: 2px auto 0;
   padding: 1px;
-  background: rgb(27 20 48 / 0.85);
+  background: rgb(10 16 28 / 0.85);
 }
-.fight-bar b { display: block; height: 100%; transform-origin: left; background: #ff9447; }
+.fight-bar b { display: block; height: 100%; transform-origin: left; background: linear-gradient(#ffc274, #f57a43); }
 /* What the enemy carries, each with the seconds left and a line that runs out. One that a key could use now has a full edge. */
 .fight-bar em { display: flex; justify-content: center; gap: 2px; margin-bottom: 3px; font-style: normal; }
-.fight-bar em span { position: relative; width: 25px; padding: 2px 0 5px; background: rgb(27 20 48 / 0.78); }
+.fight-bar em span { position: relative; width: 25px; padding: 2px 0 5px; background: rgb(10 16 28 / 0.78); }
 .fight-bar em svg { display: block; width: 19px; height: 19px; margin-inline: auto; }
 .fight-bar em small { display: block; font: 800 1rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
 .fight-bar em s { position: absolute; inset: auto 2px 2px; height: 2px; background: var(--sign); transform-origin: left; }
 .fight-bar em .is-lit { box-shadow: 0 0 0 2px var(--sign); }
 .fight-bar.is-hero i { width: 66px; }
-.fight-bar.is-hero b { background: #6fe0a0; }
+.fight-bar.is-hero b { background: var(--color-verdigris); }
 .fight-bar.is-down { opacity: 0.55; }
 
 /*
@@ -114,7 +114,7 @@
 .skill {
   --size: 64px;
   --tint: var(--color-dusk-300);
-  --cut: calc(var(--size) * 0.16);
+  --cut: calc(var(--size) * 0.13);
   --stone: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
   position: relative;
   display: grid;
@@ -127,10 +127,11 @@
   content: '';
   position: absolute;
   inset: -2.5px;
-  background: rgb(27 20 48 / 0.72);
+  background: rgb(10 16 28 / 0.72);
   clip-path: var(--stone);
 }
 .skill .slab {
+  --cut: calc(var(--size) * .13);
   --line: 2px;
   --edge: color-mix(in oklab, var(--tint) 78%, var(--color-dusk-500));
   --face: radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--tint) 30%, var(--color-dusk-900)), var(--color-dusk-900) 78%);
@@ -140,10 +141,17 @@
 .skill > svg:not(.lack) { position: relative; width: 62%; height: 62%; }
 /* The symbol, where a picture did not load. */
 .skill svg.slab-fill { inset: 19%; width: 62%; height: 62%; clip-path: none; }
+.skill:not(.is-empty, .is-short, [data-cooling]) .slab::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: linear-gradient(140deg, #fffbdd25, transparent 35% 65%, #0307135e);
+  clip-path: var(--stone);
+}
 .skill .flask { position: relative; width: 86%; height: 86%; }
 .skill .shade,
 .skill .glint { position: absolute; inset: 2px; clip-path: var(--stone); }
-.skill .shade { background: rgb(27 20 48 / 0.72); transform: scaleY(0); transform-origin: bottom; }
+.skill .shade { background: rgb(8 13 26 / 0.76); border-top: 2px solid #f6c879cf; transform: scaleY(0); transform-origin: bottom; }
 .skill .glint { background: #fff6e0; opacity: 0; }
 .skill .left {
   position: absolute;
@@ -235,11 +243,11 @@
   background: var(--color-dusk-700);
 }
 
-.pip { width: 15px; height: 15px; transform: rotate(45deg); background: rgb(27 20 48 / 0.8); outline: 2px solid var(--color-dusk-500); }
+.pip { width: 15px; height: 15px; transform: rotate(45deg); background: rgb(10 16 28 / 0.8); outline: 2px solid var(--color-dusk-500); }
 .pip.is-full { background: var(--color-verdigris); outline-color: #b9f3e6; }
 
 .fight-banner { animation: banner 2.6s var(--ease-stone) both; }
-.fight-banner h2 { text-shadow: 0 3px 0 rgb(27 20 48 / 0.7), 0 0 28px rgb(27 20 48 / 0.95); }
+.fight-banner h2 { text-shadow: 0 3px 0 rgb(10 16 28 / 0.7), 0 0 28px rgb(10 16 28 / 0.95); }
 @keyframes banner {
   0% { opacity: 0; transform: scale(1.12); }
   12% { opacity: 1; transform: none; }
@@ -264,17 +272,17 @@
   width: 84px;
   padding: 5px 5px 9px;
   text-align: center;
-  background: rgb(27 20 48 / 0.86);
+  background: rgb(10 16 28 / 0.86);
   box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--line) 65%, transparent);
   animation: worn-in 0.3s var(--ease-stone) both;
 }
 .worn.is-bad { --line: #ff5f73; box-shadow: inset 0 0 0 2px var(--color-blood); }
 /* On an enemy: the colour of the effect itself, and a full edge while a key could use it. */
 .worn.is-foe { --line: var(--sign); }
-.worn.is-foe.is-lit { box-shadow: inset 0 0 0 2.5px var(--sign), 0 0 0 1.5px rgb(27 20 48 / 0.86); }
+.worn.is-foe.is-lit { box-shadow: inset 0 0 0 2.5px var(--sign), 0 0 0 1.5px rgb(10 16 28 / 0.86); }
 .worn-top { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; }
 .worn-top svg { width: 32px; height: 32px; flex: none; }
-.worn-left { min-width: 1.05em; font: 800 1.625rem/1 var(--font-body); text-align: left; font-variant-numeric: tabular-nums; text-shadow: 0 2px 3px #1b1430; }
+.worn-left { min-width: 1.05em; font: 800 1.625rem/1 var(--font-body); text-align: left; font-variant-numeric: tabular-nums; text-shadow: 0 2px 3px #0c1220; }
 .worn-name { display: block; margin-top: 2px; overflow: hidden; font: 700 0.8125rem/1.2 var(--font-body); white-space: nowrap; text-overflow: ellipsis; color: var(--color-bone-dim); }
 .worn-count { position: absolute; top: -4px; left: -3px; padding-inline: 3px; font: 800 0.8125rem/1.2 var(--font-body); background: var(--color-dusk-950); }
 .worn-rest { position: absolute; inset: auto 4px 4px; height: 4px; background: rgb(255 255 255 / 0.14); }
@@ -292,7 +300,7 @@
 .is-small .worn-name { display: none; }
 
 .is-at-feet { position: absolute; top: 0; left: 0; flex-wrap: nowrap; gap: 3px; margin-top: 16px; will-change: transform; }
-.is-at-feet .worn { width: 30px; padding: 3px 2px 7px; background: rgb(27 20 48 / 0.66); }
+.is-at-feet .worn { width: 30px; padding: 3px 2px 7px; background: rgb(10 16 28 / 0.66); }
 .is-at-feet .worn-count { top: -5px; left: -4px; font-size: 0.75rem; }
 .is-at-feet .worn-top { flex-direction: column; gap: 0; }
 .is-at-feet .worn-top svg { width: 20px; height: 20px; }
@@ -311,12 +319,31 @@
 }
 
 .pad { touch-action: none; }
+.hud-stick {
+  border: 1.5px solid #f7d590cb;
+  background: radial-gradient(circle, #11192759 52%, #0a1223b5);
+  box-shadow: inset 0 0 0 5px #10162477, inset 0 0 0 6px #ffe5be50;
+}
+.hud-stick::before, .hud-stick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #f6d697af;
+  clip-path: polygon(46% 14%, 50% 9%, 54% 14%, 46% 14%, 46% 86%, 54% 86%, 50% 91%, 46% 86%);
+}
+.hud-stick::after { rotate: 90deg; }
+.hud-stick > div {
+  z-index: 1;
+  border: 2px solid #fee4afbf;
+  background: radial-gradient(ellipse at 50% 20%, #f6d9a9, #af8553e6 74%);
+  box-shadow: 0 3px 9px #02071199, inset 0 0 0 3px #0e1a2c57;
+}
 .thumb { width: 0; height: 0; }
 .thumb .skill { position: absolute; }
 .thumb .pips { position: absolute; bottom: 9px; gap: 7px; }
 .thumb .pip { width: 8px; height: 8px; outline-width: 1.5px; }
 
-.fight-over { background: radial-gradient(ellipse at 50% 30%, rgb(27 20 48 / 0.55), rgb(27 20 48 / 0.93) 70%); }
+.fight-over { background: radial-gradient(ellipse at 50% 30%, rgb(10 16 28 / 0.55), rgb(10 16 28 / 0.93) 70%); }
 .fight-over > * { animation: over-in 0.45s var(--ease-stone) both; }
 @keyframes over-in { from { opacity: 0; transform: translateY(14px); } }
 .grade { font: 700 7.5rem/0.8 var(--font-display); }
@@ -340,15 +367,16 @@
   width: min(12rem, 36vw);
   padding: 5px 10px 6px;
   color: #fff4e1;
-  background: linear-gradient(110deg, #171125f5, #302044eb);
-  border: 1px solid #cfad747a;
+  background: linear-gradient(110deg, #17293bfa, #101624f5);
+  border: 1px solid #ecc57e;
   border-radius: 7px;
-  box-shadow: 0 3px 14px #110a2180;
+  box-shadow: 0 3px 14px #07112180, inset 0 0 0 2px #0b111a;
   font-size: 16px;
   line-height: 1.1;
 }
+.cast-sigil { width: 1em; flex: none; color: #8aeddb; }
 .spell-cast .origin-left {
-  background: linear-gradient(90deg, #aa87ff, #ecdbff 75%, #ffd077);
+  background: linear-gradient(90deg, #4585ee, #69dece 75%, #fdf0ba);
 }
 .spell-cast.is-touch {
   width: min(13rem, 55vw);

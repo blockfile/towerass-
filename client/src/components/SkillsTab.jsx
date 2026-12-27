@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CLASSES, SKILLS, SUPERIOR, classSkills, jobSkills, learnBlock, pointsSpent, resetCost, spendPoints } from '@ascension/shared';
+import { CLASSES, SKILLS, SUPERIOR, classSkills, jobSkills, learnBlock, placeOfSkill, pointsSpent, resetCost, spendPoints } from '@ascension/shared';
 import { SLOT_KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { useChange } from '../lib/me.js';
@@ -27,6 +27,7 @@ function Suggest({ c, path, busy, onClose, onConfirm }) {
       title={`Spend ${n} on ${path?.name}?`}
       actions={<><Button onClick={onClose}>Not now</Button><Button variant="primary" busy={busy} onClick={onConfirm}>Spend {n}</Button></>}
     >
+      {path && <p className="mb-3 text-bone-dim">{path.desc}</p>}
       {/* It ends in the middle of a row, so that it is seen to go on. A row is 48 px and the gap 10. */}
       <ul className="scroll-thin grid max-h-[calc(round(down,45dvh,58px)+22px)] gap-2.5 overflow-y-auto">
         {gains.map((id) => (
@@ -64,6 +65,7 @@ function Unlearn({ c, open, busy, onClose, onConfirm }) {
 export default function SkillsTab({ c: hero, look }) {
   const wide = useMedia('(min-width: 64rem) and (min-height: 35rem)');
   const [shown, setShown] = useState(() => ({ id: first(hero), n: 0 }));
+  const [page, setPage] = useState('paths');
   const [open, setOpen] = useState(false); // the selected skill in a dialog, where there is no room beside the paths
   const [raised, setRaised] = useState(null);
   const [path, setPath] = useState(null);
@@ -77,7 +79,10 @@ export default function SkillsTab({ c: hero, look }) {
   const say = (what) => setSaid((x) => what && { ...what, n: (x?.n ?? 0) + 1 });
   const turn = useRef(null); // the key that gets the focus next, or 'ask' for the one the row suggests
 
-  const play = (id) => setShown((s) => ({ id, n: s.n + 1 }));
+  const play = (id) => {
+    setPage(SKILLS[id].lent ? 'borrowed' : placeOfSkill(id)?.job ? 'job' : 'paths');
+    setShown((s) => ({ id, n: s.n + 1 }));
+  };
   const learnedAt = useRef(-Infinity);
   const learn = useChange('/skills/learn', {
     queue: 'skills',
@@ -189,6 +194,7 @@ export default function SkillsTab({ c: hero, look }) {
   useEffect(() => {
     if (path || unlearning || table) return undefined;
     const press = (e) => {
+      if (document.querySelector('dialog[open] .skill-reference')) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest?.('input, select, textarea')) return;
       if (asked && ((e.key === 'Escape' && !document.querySelector('dialog[open]')) || (e.key === 'Enter' && asked.fresh && e.target === document.body))) {
         settle();
@@ -239,31 +245,49 @@ export default function SkillsTab({ c: hero, look }) {
       <div className="hero-panel skill-board">
         <div className="skill-board-head">
           <h2 className="text-3xl">{SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name} <span>Job {c.jobLevel}</span></h2>
-          <Button size="sm" to="/hero?tab=job">Job &amp; stats</Button>
+          <Button size="sm" onClick={() => setTable(true)}>All combos</Button>
         </div>
-        <SkillTree
-          c={c}
-          selected={id}
-          raised={raised}
-          onPick={pick}
-          grab={drag.grab}
-          head={(p) => c.points > 0 && <Button size="sm" aria-label={`Choose for me · ${p.name}`} onClick={() => setPath(p)}>Choose for me</Button>}
-        />
-        <JobSkills c={c} selected={id} raised={raised} onPick={pick} grab={drag.grab} />
-        <Answer c={c} />
+        <div className="skill-pages" role="group" aria-label="Skill groups">
+          {Object.entries({ paths: 'Class skills', ...(c.job && { job: 'Job skills' }), borrowed: 'Borrowed', loadout: 'Loadout' }).map(([key, label]) => (
+            <button type="button" key={key} aria-pressed={key === page} onClick={() => setPage(key)}>{label}</button>
+          ))}
+        </div>
+        <div key={page} className="skill-content scroll-thin">
+          {page === 'paths' && (
+            <SkillTree
+              c={c}
+              selected={id}
+              raised={raised}
+              onPick={pick}
+              grab={drag.grab}
+              head={(p) => c.points > 0 && <Button size="sm" aria-label={`Choose for me · ${p.name}`} onClick={() => setPath(p)}>Choose for me</Button>}
+            />
+          )}
+          {(page === 'job' || page === 'borrowed') && (
+            <JobSkills page={page} c={c} selected={id} raised={raised} onPick={pick} grab={drag.grab} />
+          )}
+          {page === 'loadout' && (
+            <div className="grid gap-3">
+              <div className="flex items-center justify-between sm:hidden">
+                <h2 className="text-xl">{SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name} · Job {c.jobLevel}</h2>
+                <Button size="sm" onClick={() => setTable(true)}>All combos</Button>
+              </div>
+              <Answer c={c} />
+              <KeySets c={c} load={(slots) => {
+                setAsk(null);
+                say(null);
+                keys.mutate({ slots });
+              }} />
+              <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4 pb-4">
+                <p className="max-w-xl text-bone-dim"><strong className="text-bone">{passive.name}</strong> comes with your class. {passive.desc}</p>
+                <div className="flex flex-wrap gap-3">
+                  {pointsSpent(c.classId, c.skills, c.job) > 0 && <Button size="sm" onClick={() => setUnlearning(true)}>Unlearn everything</Button>}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
         <SkillSlots ref={row} slots={c.slots} points={c.points} ask={asked} note={note} rest={rest} drag={drag} s={spots} onKey={onKey} onLoose={onLoose} onOff={(x) => put(x, null)} onLeave={settle} />
-        <KeySets c={c} load={(slots) => {
-          setAsk(null);
-          say(null);
-          keys.mutate({ slots });
-        }} />
-        <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4 pb-4">
-          <p className="max-w-xl text-bone-dim"><strong className="text-bone">{passive.name}</strong> comes with your class. {passive.desc}</p>
-          <div className="flex flex-wrap gap-3">
-            <Button size="sm" onClick={() => setTable(true)}>All combos</Button>
-            {pointsSpent(c.classId, c.skills, c.job) > 0 && <Button size="sm" onClick={() => setUnlearning(true)}>Unlearn everything</Button>}
-          </div>
-        </div>
       </div>
       {!wide && (
         <Dialog open={open} onClose={() => setOpen(false)} className="w-[92vw] max-w-md">

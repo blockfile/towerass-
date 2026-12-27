@@ -112,8 +112,11 @@ function OpenParties({ level, list, online }) {
     return () => clearInterval(timer);
   }, [online]);
   return (
-    <section aria-labelledby="open-title">
-      <h2 id="open-title" className="mb-4 text-3xl">Open parties</h2>
+    <section aria-labelledby="open-title" className="open-parties scroll-thin">
+      <h2 id="open-title" className="mb-4 flex items-center gap-3 border-b border-dusk-700 pb-3 text-3xl">
+        <Glyph id="party" className="size-6 text-gold" />Open parties
+        {online && list && <span className="ml-auto font-body text-base text-verdigris">{list.length}</span>}
+      </h2>
       {list?.length ? (
         <ul className="grid gap-3">
           {list.map((p) => {
@@ -149,12 +152,12 @@ function OpenParties({ level, list, online }) {
 
 function Lobby({ me, online, list, replaced }) {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 lg:px-8 lg:py-12">
-      <h1 className="text-5xl sm:text-6xl">Climb together</h1>
-      <p className="mt-3 mb-8 max-w-2xl text-lg text-bone-dim">Up to five heroes can take a floor. The higher floors are built for it.</p>
+    <div className="party-hall mx-auto w-full max-w-6xl px-4 py-5 lg:px-8 lg:py-7">
+      <h1 className="room-heading text-4xl sm:text-5xl">Climb together</h1>
+      <p className="mt-2 mb-5 max-w-2xl text-base text-bone-dim">Up to five heroes can take a floor. The higher floors are built for it.</p>
       {!online && <Offline replaced={replaced} />}
-      <div className="grid gap-10 lg:grid-cols-[26rem_1fr] lg:gap-14">
-        <div className="grid content-start gap-5">
+      <div className="grid items-start gap-4 lg:grid-cols-[26rem_1fr] lg:gap-6">
+        <div className="grid content-start gap-4">
           <Start key={me.character.id} me={me} online={online} />
           <Join online={online} />
         </div>

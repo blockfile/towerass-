@@ -38,7 +38,6 @@ export default function FloorList({ progress, level, value, onPick, className })
   const lens = useRef(null);
   const place = useRef(null); // where the list is turned to, in cells
   const rested = useRef(0); // where it last came to rest
-  const following = useRef(true); // whether the chosen floor is in sight
   const pause = useRef(0);
   const spun = useRef(0);
   const still = useReducedMotion();
@@ -79,8 +78,8 @@ export default function FloorList({ progress, level, value, onPick, className })
     return () => watch.disconnect();
   }, []);
 
-  const wall = size && Math.round(Math.min(84 * size.unit, size.w * 0.235));
-  const left = wall + 14;
+  const wall = size && Math.round(Math.min(66 * size.unit, size.w * 0.19));
+  const left = wall + 10;
   // Where the list is very narrow, long names take a second line.
   const room = size && (size.w - left) / size.unit;
   const count = size && Math.max(4, Math.round(size.h / size.unit / (room < 180 ? CELL + 30 : room < 220 ? CELL + 10 : CELL)));
@@ -110,13 +109,11 @@ export default function FloorList({ progress, level, value, onPick, className })
   /** Draws the light from the stretch in view to the list, and notes whether the next floor is out of sight. */
   const draw = () => {
     if (!t) return;
-    const { w, h } = size;
     const from = list.current.scrollTop / cell;
     place.current = from;
     list.current.toggleAttribute('data-moving', Math.abs(from - Math.round(from)) > CLOSE);
-    following.current = layout.seen(at, Math.round(from));
     const [a, b] = [t.y(layout.heightAt(from + 1)), t.y(layout.heightAt(from + count))];
-    lens.current.setAttribute('d', `M-5 ${a + 5}L0 ${a}H${wall}L${left} 0H${w - 10}L${w} 10V${h - 10}L${w - 10} ${h}H${left}L${wall} ${b}H0L-5 ${b - 5}Z`);
+    lens.current.setAttribute('d', `M-3 ${a + 4}L1 ${a}H${wall - 2}L${wall + 2} ${a + 4}V${b - 4}L${wall - 2} ${b}H1L-3 ${b - 4}Z`);
     setAway(layout.missing(Math.round(from)));
   };
 
@@ -131,13 +128,26 @@ export default function FloorList({ progress, level, value, onPick, className })
     turnTo(to, still || Math.abs(to - from) > count * 2);
   };
 
-  // At first the chosen floor stands in the middle. When the list changes size, it stays where it was.
+  // On resize or rotation keep the selection in view, including when its card changes height.
   useLayoutEffect(() => {
     if (!size) return;
     const from = layout.rest(place.current ?? 0);
-    turnTo(following.current ? layout.show(at, from, place.current === null) : from, true);
-    rested.current = list.current.scrollTop / cell;
-    draw();
+    const to = layout.show(at, from, place.current === null);
+    const align = () => {
+      turnTo(to, true);
+      rested.current = list.current.scrollTop / cell;
+      draw();
+    };
+    align();
+    // During a rotation the browser can still clamp a jump to the old scroll height.
+    if (Math.abs(rested.current - to) > CLOSE) {
+      const watch = new ResizeObserver(() => {
+        align();
+        if (Math.abs(rested.current - to) <= CLOSE) watch.disconnect();
+      });
+      watch.observe(list.current.firstElementChild);
+      return () => watch.disconnect();
+    }
   }, [size, layout]);
   useEffect(() => {
     if (place.current !== null && held === null) bring(aim);
@@ -197,83 +207,107 @@ export default function FloorList({ progress, level, value, onPick, className })
   };
 
   return (
-    <div ref={root} className={cx('fl', className)} style={size && { '--cell': `${cell}px`, '--left': `${left}px` }}>
-      {size && (
-        <>
-          <svg className="fl-drawing" width={size.w} height={size.h} aria-hidden="true">
-            <defs>
-              <linearGradient id="fl-lens" gradientUnits="userSpaceOnUse" x1="0" x2={left} y1="0" y2="0">
-                <stop offset="0" stopColor="var(--color-dusk-500)" />
-                <stop offset="1" stopColor="var(--color-dusk-800)" />
-              </linearGradient>
-            </defs>
-            <path ref={lens} className="fl-lens" fill="url(#fl-lens)" />
-            <Tower t={t} progress={progress} done={done} />
-            <Climbers t={t} climbing={climbing} />
-            {over && over !== at && held === null && <Ring t={t} floor={over} className="fl-ring is-faint" />}
-            <Flag t={t} floor={next ?? TOP_FLOOR} top={!next} />
-            <Ring t={t} floor={at} className="fl-ring" />
-          </svg>
-          <div
-            aria-hidden="true"
-            className="fl-grip"
-            style={{ width: wall + 8 }}
-            onMouseDown={(e) => e.preventDefault()} // leaves the focus where it is
-            onPointerDown={(e) => {
-              if (e.button) return;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              setOver(null);
-              scrub(e);
-            }}
-            onPointerMove={(e) => (held !== null ? scrub(e) : e.pointerType === 'mouse' && setOver(floorUnder(e)))}
-            onPointerUp={() => letGo(true)}
-            onPointerCancel={() => letGo(false)}
-            onPointerLeave={() => setOver(null)}
-            onWheel={turn}
-          />
-        </>
-      )}
-      <div
-        ref={list}
-        role="listbox"
-        aria-label="Floors, highest first"
-        aria-activedescendant={`floor-${at}`}
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-        onScroll={onScroll}
-        onScrollEnd={settle}
-        onClick={(e) => {
-          const row = e.target.closest('[data-floor]');
-          if (row) pick(Number(row.dataset.floor));
-        }}
-        className={cx('fl-list', held !== null && 'is-held')}
-      >
-        {size && REGIONS_DOWN.map(({ region, ids }) => {
-          const { light, tint } = coloursOf(region.id);
-          return (
-            <div key={region.id} role="group" aria-label={region.name} style={{ '--light': light, '--tint': tint }}>
-              <RegionHeading region={region} size={ids.length} cleared={ids.filter((id) => progress[id]).length} />
-              {ids.map((id) => {
-                const facts = { id, done: progress[id] ?? 0, able: DIFFICULTIES.filter((d) => !levelsShort(level, id, d.id)).length, on: id === at, here: climbing[id] ?? 0, rests: layout.rests.includes(layout.top[id] - 1) };
-                return id === (next ?? TOP_FLOOR) ? <Card key={id} {...facts} small={layout.tall < 3} /> : <Row key={id} {...facts} />;
-              })}
-            </div>
-          );
-        })}
-        {size && <div style={{ height: layout.tail * cell }} />}
-      </div>
-      {away && next && held === null && (
-        <div className="fl-back">
-          <button type="button" className="slab slab-btn" onClick={wayBack}>
-            <span className="font-display">{next}</span>
-            <span>
-              <span className="fl-note">Back to </span>
-              <span className="fl-name">{floorOf(next).name}</span>
-            </span>
-          </button>
+    <div className={cx('fl', className)}>
+      <div className="fl-toolbar">
+        <div className="fl-progress">
+          <span>Floors cleared</span>
+          <strong>{done} <span>/ {TOP_FLOOR}</span></strong>
+          <div aria-hidden="true"><i style={{ width: `${done / TOP_FLOOR * 100}%` }} /></div>
         </div>
-      )}
-      {over && held === null && <Tag key={over} t={t} floor={over} here={climbing[over]} left={wall + 6} />}
+        <label className="fl-jump">
+          Regions
+          <svg aria-hidden="true" width="12" height="8" viewBox="0 0 12 8"><path d="m1 1 5 5 5-5" stroke="currentColor" strokeWidth="1.5" fill="none" /></svg>
+          <select aria-label="Jump to a region" value="" onChange={(e) => {
+            const floor = Number(e.target.value);
+            pick(floor);
+            bring(floor, true);
+            list.current.focus({ preventScroll: true });
+          }}>
+            <option value="" disabled>Jump to a region</option>
+            {REGION_LIST.map(({ id, name, floors: [first, last] }) => (
+              <option key={id} value={first}>{first}–{last} · {name}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div ref={root} className="fl-map" style={size && { '--cell': `${cell}px`, '--left': `${left}px` }}>
+        {size && (
+          <>
+            <svg className="fl-drawing" width={size.w} height={size.h} aria-hidden="true">
+              <defs>
+                <linearGradient id="fl-lens" gradientUnits="userSpaceOnUse" x1="0" x2={left} y1="0" y2="0">
+                  <stop offset="0" stopColor="#f6c879" stopOpacity="0.06" />
+                  <stop offset="1" stopColor="#f6c879" stopOpacity="0.23" />
+                </linearGradient>
+              </defs>
+              <path ref={lens} className="fl-lens" fill="url(#fl-lens)" />
+              <Tower t={t} progress={progress} done={done} />
+              <Climbers t={t} climbing={climbing} />
+              {over && over !== at && held === null && <Ring t={t} floor={over} className="fl-ring is-faint" />}
+              <Flag t={t} floor={next ?? TOP_FLOOR} top={!next} />
+              <Ring t={t} floor={at} className="fl-ring" />
+            </svg>
+            <div
+              aria-hidden="true"
+              className="fl-grip"
+              style={{ width: wall + 8 }}
+              onMouseDown={(e) => e.preventDefault()} // leaves the focus where it is
+              onPointerDown={(e) => {
+                if (e.button) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setOver(null);
+                scrub(e);
+              }}
+              onPointerMove={(e) => (held !== null ? scrub(e) : e.pointerType === 'mouse' && setOver(floorUnder(e)))}
+              onPointerUp={() => letGo(true)}
+              onPointerCancel={() => letGo(false)}
+              onPointerLeave={() => setOver(null)}
+              onWheel={turn}
+            />
+          </>
+        )}
+        <div
+          ref={list}
+          role="listbox"
+          aria-label="Floors, highest first"
+          aria-activedescendant={`floor-${at}`}
+          tabIndex={0}
+          onKeyDown={onKeyDown}
+          onScroll={onScroll}
+          onScrollEnd={settle}
+          onClick={(e) => {
+            const row = e.target.closest('[data-floor]');
+            if (row) pick(Number(row.dataset.floor));
+          }}
+          className={cx('fl-list', held !== null && 'is-held')}
+        >
+          {size && REGIONS_DOWN.map(({ region, ids }) => {
+            const { light, tint } = coloursOf(region.id);
+            return (
+              <div key={region.id} role="group" aria-label={region.name} style={{ '--light': light, '--tint': tint }}>
+                <RegionHeading region={region} size={ids.length} cleared={ids.filter((id) => progress[id]).length} />
+                {ids.map((id) => {
+                  const facts = { id, done: progress[id] ?? 0, able: DIFFICULTIES.filter((d) => !levelsShort(level, id, d.id)).length, on: id === at, here: climbing[id] ?? 0, rests: layout.rests.includes(layout.top[id] - 1) };
+                  return id === (next ?? TOP_FLOOR) ? <Card key={id} {...facts} small={layout.tall < 3} /> : <Row key={id} {...facts} />;
+                })}
+              </div>
+            );
+          })}
+          {size && <div style={{ height: layout.tail * cell }} />}
+        </div>
+        {away && next && held === null && (
+          <div className="fl-back">
+            <button type="button" className="slab slab-btn" onClick={wayBack}>
+              <span className="font-display">{next}</span>
+              <span>
+                <span className="fl-note">Back to </span>
+                <span className="fl-name">{floorOf(next).name}</span>
+              </span>
+            </button>
+          </div>
+        )}
+        {over && held === null && <Tag key={over} t={t} floor={over} here={climbing[over]} left={wall + 6} />}
+      </div>
     </div>
   );
 }

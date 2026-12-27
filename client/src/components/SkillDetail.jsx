@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useRef } from 'react';
+import { Fragment, memo, useState } from 'react';
 import {
   CHAIN_TIME, COMBOS, ELEMENTS, GUARDIAN_FLOORS, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS, STATUSES,
   WRONG, helpStatsOf, isActive, isStrong, placeOfSkill, reacts, skillAt, skillMilestones, skillOf, skillReactions,
@@ -11,7 +11,7 @@ import { ElementIcon, Glyph, SKILL_COLOR, StatusIcon } from './icons.jsx';
 import SkillArea, { hasArea } from './SkillArea.jsx';
 import { useSpots } from './keys.js';
 import { SkillTile, standing } from './SkillTree.jsx';
-import { Button } from './ui.jsx';
+import { Button, Dialog } from './ui.jsx';
 
 /** The hero in what they wear, doing what the skill does. */
 export const Performance = memo(function Performance({ c, look, id, n, className }) {
@@ -68,14 +68,6 @@ const Swatch = ({ className, children }) => <li className="flex items-center gap
  */
 function Upgrade({ id, level, from = 0, lookup }) {
   const { max } = SKILLS[id];
-  const ref = useRef(null);
-  // What the point has bought can lie below the button that bought it. Only the panel moves, not the page.
-  useEffect(() => {
-    const box = from && ref.current?.closest('.scroll-thin');
-    if (!box) return;
-    const at = ref.current.getBoundingClientRect(), view = box.getBoundingClientRect();
-    box.scrollTop += Math.max(0, Math.min(at.bottom + 88 - view.bottom, at.top - 12 - view.top));
-  }, [from, level]);
   // What is drawn: the area as it was, and in green what the point adds or has added.
   const base = from || Math.max(1, level);
   const next = level && level < max ? level + 1 : null;
@@ -89,7 +81,7 @@ function Upgrade({ id, level, from = 0, lookup }) {
   const plus = from ? level : next;
   const fresh = (i) => (level ? levels[i] === (from ? level : next) : i > 0);
   return (
-    <section ref={ref} className={cx('skill-upgrade @container', from > 0 && 'is-fresh')} style={{ '--tint': SKILL_COLOR[id] }} aria-live="polite">
+    <section className={cx('skill-upgrade @container', from > 0 && 'is-fresh')} style={{ '--tint': SKILL_COLOR[id] }} aria-live="polite">
       {from > 0 && <h3 className="text-2xl text-verdigris">Raised to level {level}</h3>}
       {words.map((w) => <p key={w} className="my-1 font-bold">New: {w}</p>)}
       {told && <p>{skillText(id, from, lookup).map((p, i) => (typeof p === 'string' ? p : <Grows key={i} {...p} word="now" />))}</p>}
@@ -245,6 +237,7 @@ function SkillStats({ s, stats }) {
  */
 export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff, onAsk, onTable }) {
   const { level, block } = standing(c, id);
+  const [expanded, setExpanded] = useState(false);
   const preview = { attrs: c.stats.attrs };
   const lookup = (key, rank) => {
     const skill = skillOf(preview, key, rank);
@@ -274,19 +267,31 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
         {s.steps && level < s.max && <p className="text-sm text-verdigris">Green numbers show the next rank.</p>}
         {!active && !s.steps && next && <p className="mt-1.5 text-sm text-verdigris">In green: at level {level + 1}.</p>}
       </div>
-      {!s.lent && !s.steps && (active || from > 0) && <Upgrade key={id} id={id} level={level} lookup={lookup} from={from} />}
-      {active && <Reactions id={id} level={rank} onTable={onTable} />}
-      {milestones.length > 0 && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-dusk-700 pt-3">
-          {milestones.map(([at, what]) => (
-            <Fragment key={at}>
-              <dt className={cx('flex items-center gap-1.5 self-start', level >= at ? 'text-verdigris' : 'text-dusk-300')}>
-                Level {at}{level >= at && <><Glyph id="check" className="size-4" /><span className="sr-only">, reached</span></>}
-              </dt>
-              <dd className={level >= at ? 'text-bone' : 'text-bone-dim'}>{what}</dd>
-            </Fragment>
-          ))}
-        </dl>
+      {(active || milestones.length > 0 || from > 0) && !s.steps && (
+        <>
+          <button type="button" className="skill-more" aria-haspopup="dialog" onClick={() => setExpanded(true)}>
+            {from > 0 ? 'See level ' + level + ' gains' : active ? 'Ranks & combos' : 'Skill milestones'} <span aria-hidden="true">›</span>
+          </button>
+          <Dialog open={expanded} title={s.name} onClose={() => setExpanded(false)} actions={<Button onClick={() => setExpanded(false)}>Close</Button>}>
+            <div className="skill-reference grid gap-4">
+              <p className="text-bone-dim">{s.lent ? 'Borrowed skill' : 'Level ' + rank + ' of ' + s.max} · {words.map((p) => typeof p === 'string' ? p : p.now).join('')}</p>
+              {!s.lent && !s.steps && (active || from > 0) && <Upgrade key={id} id={id} level={level} lookup={lookup} from={from} />}
+              {active && <Reactions id={id} level={rank} onTable={onTable} />}
+              {milestones.length > 0 && (
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-dusk-700 pt-3">
+                  {milestones.map(([at, what]) => (
+                    <Fragment key={at}>
+                      <dt className={cx('flex items-center gap-1.5 self-start', level >= at ? 'text-verdigris' : 'text-dusk-300')}>
+                        Level {at}{level >= at && <><Glyph id="check" className="size-4" /><span className="sr-only">, reached</span></>}
+                      </dt>
+                      <dd className={level >= at ? 'text-bone' : 'text-bone-dim'}>{what}</dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              )}
+            </div>
+          </Dialog>
+        </>
       )}
       {level > 0 && active && placeOfSkill(id).path && <OnKey c={c} id={id} onOff={onOff} onAsk={onAsk} />}
       {block ? <Missing c={c} id={id} block={block} onPick={onPick} /> : (

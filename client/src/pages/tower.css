@@ -1,147 +1,275 @@
-/*
- * Floor details and rewards scroll above the entry controls. Sizes follow the room
- * the panel has (cqh), which is less than the window when the party strip is up.
- */
-.fd-place { container-type: inline-size; }
+/* The content and the controls have separate space. Long floor notes never sit behind the entrance. */
+.fd-place { container: floor / inline-size; }
 .fd {
-  --side: 1.5rem;
-  --gap: 1.5rem;
-  --title: 2.75rem;
-  --boss-face: 6rem;
+  --side: clamp(.75rem, 4.5cqw, 1.5rem);
+  --gap: 1rem;
+  --boss-face: 5.25rem;
+  --company-face: 2.125rem;
+  --cut: 1rem;
+  --line: 1px;
+  --edge: #997f57;
+  --face: linear-gradient(165deg, #192638, #111928 74%);
+  --divider: #acbed32e;
+  display: flex;
+  flex-direction: column;
+  padding: var(--line);
+  line-height: 1.3;
 }
-.fd-scroll { display: flex; flex-direction: column; padding-block: var(--side); }
-.fd-scroll > * { flex: none; padding-inline: var(--side); }
-.fd-scroll > * + * { margin-top: var(--gap); }
-.fd-rewards, .fd-choice { display: grid; gap: var(--gap); }
-
-/* ---- the choice of difficulty: rows where it is narrow, five windows of the Tower where they fit ---- */
-.fd-ways { display: grid; gap: 0.375rem; }
-.fd-way { display: grid; grid-template: 'glass name terms' auto 'glass level terms' auto / 1.125rem 1fr auto; align-content: center; align-items: center; gap: 0 0.75rem; min-height: 3.25rem; padding: 0 0.875rem; }
-.fd-way:has(:checked) { --line: 2.5px; --edge: var(--color-ember); --face: var(--color-dusk-700); }
-.fd-way.is-locked:not(:has(:checked)) { color: var(--color-dusk-300); }
-.fd-way:has(:focus-visible) { --line: 3px; --edge: var(--color-bone); }
-/* Lit once cleared, an ember where it can be, shut where it is locked. */
-.fd-glass { grid-area: glass; display: grid; place-items: center; height: 1.625rem; padding-top: 0.25rem; background: var(--color-dusk-950); clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
-.fd-glass svg { width: 0.75rem; height: 0.75rem; }
-.fd-glass i { width: 0.5rem; height: 0.5rem; rotate: 45deg; background: var(--color-ember); }
-.fd-way.is-cleared .fd-glass { background: radial-gradient(60% 90% at 50% 62%, color-mix(in oklab, var(--light), #fff 45%), var(--light) 60%, color-mix(in oklab, var(--light) 72%, var(--color-dusk-700))); color: var(--color-dusk-950); }
-.fd-way.is-cleared svg path + path { display: none; }
-.fd-way.is-locked:not(:has(:checked)) .fd-glass { background: var(--color-dusk-700); color: var(--color-dusk-300); }
-
-.fd-way-name { grid-area: name; line-height: 1.2; }
-.fd-way-level { grid-area: level; font-size: 0.875rem; line-height: 1.2; white-space: nowrap; color: var(--color-bone-dim); }
-.fd-way.is-locked .fd-way-level { color: inherit; }
-.fd-way .fd-way-level.is-short { color: #ff9aa9; }
-.fd-way-terms { grid-area: terms; text-align: right; text-wrap: balance; }
-
-/* The longest name and its numbers still share a line. */
-@container (max-width: 21rem) {
-  .fd-way { grid-template-columns: 1rem 1fr auto; column-gap: 0.375rem; padding: 0 0.625rem; }
+.fd-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: 0 var(--side) var(--gap);
 }
-@container (min-width: 26rem) {
-  .fd-ways { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; }
-  .fd-way {
-    --roof: 1rem;
-    --eave: calc(var(--roof) - var(--line) * 0.35);
-    grid-template: 'glass' minmax(0, 1fr) 'name' auto 'level' auto / minmax(0, 1fr);
-    gap: 0;
-    height: calc(var(--window, 4rem) + 1rem);
-    padding: var(--line);
-    clip-path: polygon(50% 0, 100% var(--roof), 100% 100%, 0 100%, 0 var(--roof));
-  }
-  .fd-way::before { clip-path: polygon(50% 0, 100% var(--eave), 100% 100%, 0 100%, 0 var(--eave)); }
-  .fd-glass { width: 100%; height: 100%; padding-top: calc(var(--window, 4rem) * 0.09); clip-path: polygon(50% 0, 100% var(--eave), 100% 100%, 0 100%, 0 var(--eave)); }
-  .fd-glass svg { width: calc(var(--window, 4rem) * 0.26); height: calc(var(--window, 4rem) * 0.26); }
-  .fd-glass i { width: calc(var(--window, 4rem) * 0.17); height: calc(var(--window, 4rem) * 0.17); }
-  .fd-way-name, .fd-way-level { text-align: center; }
-  .fd-way-name { padding-top: 0.125rem; font-size: 0.9375rem; }
-  .fd-way-level { padding-bottom: calc(0.3125rem - var(--line)); line-height: 1.1; }
+.fd-scroll > * { flex: none; }
+.fd-label-row, .fd-place-line, .fd-payout, .fd-kicker, .fd-supplies {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .6rem;
+}
+.fd-label-row, .fd-supplies { justify-content: space-between; }
+.fd-kicker, .fd-power dt {
+  font: 700 .75rem/1.25 var(--font-body);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.fd-kicker { color: var(--color-gold); }
+.fd-label-row h2 { flex: auto; }
+.fd-label-row h2::after {
+  content: '';
+  height: 1px;
+  flex: auto;
+  background: linear-gradient(90deg, #e4c28969, #e4c2890a);
 }
 
-/* ---- what can be found: the chance over the name, in the colours of the rarities ---- */
-.drops { display: flex; justify-content: space-between; gap: 0.25rem 0.5rem; margin-block: 0.375rem 0.25rem; }
-.drops li { font-size: 0.9375rem; line-height: 1.15; }
-.drops strong { display: block; font-size: 1.1875rem; line-height: 1.15; }
-.drops .drops-later { flex: 0 1 11rem; align-self: end; color: var(--color-bone-dim); text-wrap: balance; }
-@container (max-width: 21rem) {
-  .drops { flex-wrap: wrap; column-gap: 0.375rem; }
-  .drops li { font-size: 0.8125rem; }
-  .drops .drops-later { flex-basis: 7rem; }
+/* Region lighting and an engraved tower mark. */
+.fd-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: calc(var(--gap) + .25rem) var(--side) var(--gap);
+  margin-inline: calc(-1 * var(--side));
+  border-bottom: 1px solid #c5a36d66;
+  background: radial-gradient(ellipse at 88% 40%, color-mix(in srgb, var(--region) 16%, transparent), transparent 67%), #162236;
+}
+.fd-crest { position: absolute; height: 100%; right: 0; bottom: 0; z-index: -1; color: var(--region); opacity: .26; }
+.fd-place-line { gap: .25rem 1rem; }
+.fd-total { color: #a9bad0; }
+.fd-region { display: flex; align-items: center; gap: .85rem; color: var(--region); }
+.fd-region::before {
+  content: '';
+  height: .625rem;
+  width: .625rem;
+  background: currentColor;
+  clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
+}
+.fd-header h1 { margin-block: .375rem .25rem; font-size: clamp(1.8rem, 8cqw, 2.6rem); text-shadow: 0 1px 5px #061121; }
+.fd-lore { color: var(--color-bone-dim); font-size: .9375rem; font-style: italic; }
+.fd-fine { margin-top: .25rem; color: #ffcb89; }
+
+/* An illuminated arch frames the boss's in-game portrait. */
+.fd-boss { gap: .875rem; align-items: center; }
+.fd-boss .slab {
+  --cut: 0px;
+  --edge: #c79d5d;
+  --face: radial-gradient(ellipse at 50% 70%, #46556c, #233249 55%, #101827 70%);
+  height: calc(var(--boss-face) * 1.15);
+  border-radius: 50% 50% .25rem .25rem / 44% 44% .25rem .25rem;
+  box-shadow: 0 0 16px #bc955822;
+}
+.fd-boss .slab::before { border-radius: inherit; box-shadow: inset 0 0 0 3px #101624, inset 0 0 0 4px #d8b6744d; }
+.fd-boss img { width: 97%; object-fit: contain; filter: drop-shadow(0 3px 3px #0a0d1999); }
+.fd-boss .fd-kicker { gap: .375rem; font-size: .6875rem; }
+.fd-boss .boss-name { font-size: 1.625rem; }
+.fd-boss .boss-title { font-size: .875rem; color: var(--color-dusk-300); }
+.fd-boss .boss-words { font-size: .9375rem; margin-top: .25rem; line-height: 1.25; }
+.fd-company { margin-top: .5rem; color: var(--color-bone-dim); font-size: .875rem; }
+.fd-company summary {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-height: 2.25rem;
+  list-style: none;
+  padding: .375rem .75rem;
+  border-block: 1px solid var(--divider);
+  background: #a1c9f40b;
+  font-weight: 600;
+}
+.fd-company summary::-webkit-details-marker { display: none; }
+.fd-company summary:hover { color: var(--color-bone); background: #a1c9f418; }
+.fd-recommend { display: flex; align-items: center; gap: .375rem; margin-left: auto; color: var(--color-verdigris); }
+.fd-company summary::after {
+  content: '';
+  flex: none;
+  width: .5rem;
+  height: .5rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.fd-company[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.fd-company > :not(summary) { margin-top: .625rem; }
+.fd-company .slab { --cut: .5rem; }
+
+/* Every tier is selectable for inspection, including a locked one. */
+.fd-ways { margin-top: .5rem; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; }
+.fd-way {
+  --cut: 6px;
+  --line: 1px;
+  --edge: #41516b;
+  --face: linear-gradient(#233149, #162133);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .125rem;
+  min-height: 4.25rem;
+  text-align: center;
+  line-height: 1.15;
+  font-size: clamp(.75rem, 3cqw, .875rem);
+}
+.fd-glass { display: grid; place-items: center; height: 1rem; }
+.fd-glass i { background: var(--color-gold); rotate: 45deg; width: .5rem; height: .5rem; box-shadow: 0 0 10px #ffcb7899; }
+.fd-glass svg { width: .875rem; height: .875rem; }
+.fd-way-name { font-weight: 700; }
+.fd-way-level { color: var(--color-bone-dim); }
+.fd-way.is-locked { color: var(--color-dusk-300); --face: #131d2e; --edge: #344256; }
+.fd-way.is-cleared .fd-glass { color: var(--color-verdigris); }
+.fd-way:hover { --edge: var(--color-line); --face: #27374f; }
+.fd-way:has(:checked) {
+  --edge: var(--color-gold);
+  --face: linear-gradient(#554234, #322c29);
+  --line: 2px;
+  color: #ffe1a9;
+}
+.fd-way:has(:checked) .fd-way-level { color: var(--color-bone); }
+.fd-way .fd-way-level.is-short { color: #ffacb8; }
+.fd-way:has(:focus-visible) { --line: 3px; --edge: white; }
+.fd-terms { font-size: .8125rem; }
+
+/* Reward totals, a proportional rarity strip and the full drop table. */
+.fd-rewards { display: grid; gap: .375rem; }
+.fd > .fd-rewards { padding: var(--gap) var(--side); border-top: 1px solid var(--divider); }
+.fd-payout { font-weight: 700; gap: .25rem 1rem; }
+.fd-payout > :first-child { color: var(--color-verdigris); }
+.fd-bonus { color: var(--color-bone-dim); font-size: .875rem; }
+.fd-bonus strong { color: var(--color-bone); }
+.fd-drops > div { display: flex; gap: 2px; height: 4px; margin: .25rem 0; }
+.fd-drops ul { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .5rem; font-size: .8125rem; }
+.fd-loot {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  text-align: left;
+  font-size: .875rem;
+  line-height: 1.2;
+  padding: .375rem .75rem;
+  min-height: 3rem;
+  background: linear-gradient(90deg, #26354c, #192539);
+  border: 1px solid #465773;
+  border-radius: .25rem;
+}
+.fd-loot-short { display: none; }
+.fd-loot:hover { border-color: var(--color-gold); }
+.fd-loot-icons > * + * { margin-left: -.45rem; }
+
+/* A distinct, always-visible control area when the tower is beside this panel. */
+.fd-choice {
+  display: grid;
+  gap: .75rem;
+  padding: .875rem var(--side) .75rem;
+  border-top: 1px solid #d9b97d77;
+  background: linear-gradient(115deg, #213148, #172337);
+}
+.fd-power { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
+.fd-power dt { color: var(--color-bone-dim); font-size: .6875rem; letter-spacing: .07em; }
+.fd-power dd { font-weight: 700; font-size: 1.5rem; line-height: 1.1; }
+.fd-power dl > div + div { border-left: 1px solid var(--divider); padding-left: 1.25rem; }
+.fd-verdict { display: flex; align-items: center; gap: .375rem; margin-left: auto; font-weight: 700; }
+.fd-go { min-height: 3rem; font-size: 1.0625rem; font-weight: 700; }
+.fd-supplies { font-size: .875rem; color: var(--color-bone-dim); }
+.fd-choice p:not(.fd-verdict) { font-size: .875rem; }
+.fd-choice .grid { gap: .5rem; }
+
+@media (min-width: 64rem) {
+  .fd-place { container-type: size; }
+  .fd { max-height: 100%; --gap: clamp(.625rem, 5cqh - 1.55rem, 1.4rem); }
+  .fd-scroll { min-height: 0; overflow-y: auto; }
+}
+@container floor (max-height: 45rem) {
+  .fd { --boss-face: 4.625rem; --gap: .625rem; }
+  .fd-header h1 { font-size: 2rem; margin-block: .2rem; }
+  .fd-company summary { min-height: 2rem; }
+  .fd-choice { gap: .5rem; padding-block: .625rem; }
+  .fd-go { min-height: 2.75rem; }
+  .fd-way { min-height: 3.75rem; }
+  .fd-drops { display: none; } /* Every rate is also in the loot dialog. */
+  .fd-company { margin-top: .25rem; }
+  .fd-rewards { gap: .25rem; }
+}
+@container floor (max-height: 42rem) {
+  .fd { --gap: .5rem; --boss-face: 4rem; }
+  .fd-scroll:not(:has(.fd-company[open])) :is(.boss-title, .fd-lore) { display: none; }
+  .fd-header { padding-block: .5rem; }
+  .fd-header h1 { font-size: 1.875rem; }
+  .fd-boss .boss-name { font-size: 1.375rem; }
+  .fd-boss .fd-kicker { display: none; }
+  .fd-boss .boss-words { font-size: .875rem; }
+  .fd-choice { padding-block: .375rem; }
+  .fd-power dt { display: inline; margin-right: .375rem; }
+  .fd-power dd { display: inline; font-size: 1.125rem; }
+  .fd-power { gap: .25rem .625rem; }
+  .fd-power dl > div + div { padding-left: .625rem; }
+  .fd-verdict { font-size: .875rem; }
+  .fd-way { min-height: 3.5rem; }
+}
+@container floor (max-height: 37rem) {
+  .fd-rewards { grid-template-columns: minmax(0, 1fr) 4.5rem; column-gap: .625rem; }
+  .fd-loot { grid-column: 2; grid-row: 1 / span 2; gap: .25rem; padding-inline: .5rem; text-align: center; }
+  .fd-loot .fd-loot-icons, .fd-loot-text { display: none; }
+  .fd-loot-short { display: block; color: var(--color-gold); font-weight: 700; }
+}
+/* Very short windows use a single scrolling panel so the controls never hide the floor. */
+@container floor (max-height: 31rem) {
+  .fd { overflow-y: auto; scrollbar-width: thin; }
+  .fd .fd-scroll { overflow: visible; min-height: auto; }
+}
+@container floor (max-width: 26rem) {
+  .fd { --boss-face: 4rem; --gap: .625rem; }
+  .fd-ways { display: flex; gap: .1875rem; margin-top: .375rem; }
+  .fd-way { flex: 1 0 auto; min-height: 3.625rem; min-width: 2.75rem; font-size: .75rem; }
+  .fd-boss { gap: .625rem; }
+  .fd-encounter:not(:has(.fd-company[open])) .boss-title { display: none; }
+  .fd-boss .boss-words { font-size: .875rem; }
+  .fd-rewards { gap: .25rem; }
+  .fd-drops { display: none; }
+  .fd-company summary { min-height: 2.5rem; }
+  .fd-choice { gap: .625rem; padding-block: .625rem; }
+  .fd-power { column-gap: .625rem; }
+  .fd-power dl > div + div { padding-left: .625rem; }
+  .fd-verdict { font-size: .875rem; }
+  .fd-go { padding-inline: .25rem; font-size: 1rem; }
+  .fd-go svg { display: none; }
+  .fd-supplies > span { gap: .375rem; }
+  .fd-supplies { gap: .375rem; font-size: .8125rem; }
+  .fd-loot { padding-inline: .5rem; gap: .375rem; }
+  .fd-loot-icons > * + * { margin-left: -.875rem; }
+  .fd-loot-icons > :nth-child(n+5) { display: none; }
+}
+@container floor (max-width: 22rem) {
+  .fd-ways { gap: .125rem; }
+  .fd-way { --cut: 4px; padding-inline: .125rem; }
+  .fd-header h1 { font-size: 1.65rem; }
+  .fd-region::before { display: none; }
+  .fd-per { position: absolute; clip-path: inset(50%); }
+  .fd-company summary { padding-inline: .25rem; }
+  .fd-place-line { column-gap: .5rem; }
+  .fd-power dd { font-size: 1.25rem; }
+  .fd-kicker { font-size: .6875rem; letter-spacing: .07em; }
+  .fd-loot-icons > :nth-child(n+4) { display: none; }
 }
 .drop-table { width: 100%; margin-top: 0.5rem; }
 .drop-table :is(th, td) { padding: 0.25rem 0; border-bottom: 1px solid var(--color-dusk-700); text-align: right; font-weight: 500; }
 .drop-table thead :is(th, td) { font-size: 0.9375rem; color: var(--color-bone-dim); }
 .drop-table tbody th { text-align: left; font-weight: 700; }
 .drop-table tbody tr:last-child > * { border: 0; }
-/* The floor where they begin, until it is won. */
-.fd-fine { margin-top: 0.625rem; padding: 0.375rem 0.75rem; font-weight: 700; line-height: 1.25; color: #ffe3b0; background: linear-gradient(90deg, color-mix(in oklab, var(--color-rarity-epic) 34%, transparent), color-mix(in oklab, var(--color-rarity-legendary) 34%, transparent)); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
-
-/* ---- the numbers ---- */
-.fd-power { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.75rem; }
-.fd-verdict { grid-column: 1 / -1; }
-.fd-terms { display: none; }
-@container (min-width: 26rem) {
-  .fd-power { grid-template-columns: auto auto minmax(0, 1fr); gap: 0 1.25rem; }
-  .fd-verdict { grid-column: auto; align-self: end; text-wrap: balance; }
-  .fd-terms { display: block; }
-  .fd-way-terms { display: none; }
-}
-
-/* Hardly any height, as on a phone held sideways or at 200% zoom: the choice comes right after the name. */
-@media (max-width: 63.99rem) and (max-height: 32rem) {
-  .fd-scroll > :not(header) { order: 2; }
-  .fd-scroll > :is(.fd-rewards, .fd-choice) { order: 1; }
-}
-
-/* ---- beside the 3D tower ---- */
-@media (min-width: 64rem) {
-  .fd-place { container-type: size; }
-  .fd {
-    --side: 1.25rem;
-    --gap: clamp(0.3125rem, 8cqh - 3.25rem, 1.5rem);
-    --window: clamp(2.75rem, 9cqh, 4.5rem);
-    --go: clamp(2.875rem, 10cqh - 0.6rem, 3.5rem);
-    display: flex;
-    flex-direction: column;
-    max-height: 100%;
-  }
-  .fd-scroll { min-height: 0; margin: 1.5px; padding-block: calc(var(--gap) + 0.25rem) 0; overflow-y: auto; }
-  .fd-choice {
-    margin-top: 0;
-    position: sticky;
-    bottom: 0;
-    padding-block: calc(var(--gap) * 0.75 + 0.25rem);
-    background: var(--color-dusk-800);
-  }
-  .fd-go { min-height: var(--go); }
-  /* What scrolls away under the choice fades first. */
-  .fd-choice::before, .fd-scroll::after { content: ''; position: absolute; inset: auto 0 100%; height: 3rem; background: linear-gradient(transparent, var(--color-dusk-900)); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
-  .fd-scroll::after { display: none; }
-  .fd-scroll[data-more] .fd-choice::before, .fd-scroll[data-more]::after { opacity: 1; }
-}
-/* As high as the list on the other side, unless that would leave it half empty. */
-@container (min-width: 26rem) and (max-height: 52rem) {
-  .fd { height: 100%; }
-  .fd-scroll { flex: 1; justify-content: space-between; }
-  .fd { --company-face: 2.25rem; }
-  .fd .company { margin-top: min(1rem, var(--gap)); }
-  .fd .company h2 { position: absolute; clip-path: inset(50%); }
-}
-/* A laptop screen: the same, set closer. */
-@container (min-width: 26rem) and (max-height: 53rem) {
-  .fd { --title: 2.125rem; --boss-face: 5.375rem; }
-  .fd-scroll p { line-height: 1.3; }
-  .fd .party-more { position: absolute; clip-path: inset(50%); }
-  .fd-lore, .fd-scroll .boss-words { font-size: 1rem; }
-  .fd-place-line, .boss-title { font-size: 0.9375rem; }
-  .fd-scroll h2 { line-height: 1.3; }
-  .fd-scroll .boss-name { font-size: 1.625rem; line-height: 1; }
-}
-/* Hardly any height here: the same, and everything scrolls. */
-@container (min-width: 26rem) and (max-height: 28rem) {
-  .fd-scroll { justify-content: start; padding-bottom: 1rem; }
-  .fd-scroll > :not(header) { order: 2; }
-  .fd-scroll > :is(.fd-rewards, .fd-choice) { position: relative; order: 1; }
-  .fd-choice::before { display: none; }
-  .fd-scroll::after { display: block; position: sticky; order: 3; inset: auto 0 -1rem; flex: none; margin: -3rem 0 -1rem; }
-}

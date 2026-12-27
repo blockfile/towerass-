@@ -73,33 +73,36 @@ function Slot({ slot, item, selected, onPick }) {
 
 /** What the hero's own hands have done: the part of a build no item can raise. */
 function Record({ skill }) {
+  const [open, setOpen] = useState(false);
   const { fights, reactionMs, bestReactionMs, perfectDodges, parries } = skill;
   const reach = reactionMs === null ? 0 : floorForReaction(reactionMs);
   return (
-    <section aria-labelledby="record-title" className="border-t border-dusk-700 pt-5">
-      <h2 id="record-title" className="text-2xl">Your reactions</h2>
-      {reactionMs === null ? (
-        <p className="mt-2 text-bone-dim">Dodge or parry a few blows and your reaction time appears here. {fights ? '' : 'It is measured from the flash of an attack to your answer.'}</p>
-      ) : (
-        <>
-          <p className="mt-2 flex items-baseline gap-3">
-            <span className="font-display text-5xl leading-none text-verdigris">{number(reactionMs)}</span>
-            <span>milliseconds on average{bestReactionMs !== null && `, ${number(bestReactionMs)} at best`}</span>
-          </p>
-          <p className="mt-2 text-bone-dim">
-            {reach ? `Quick enough for floor ${reach}, where a blow lands ${number(leadOf(reach) * 1000)} milliseconds after its flash.` : 'The first floor gives you a little less time than that. Answer as soon as you see the flash.'}
-          </p>
-        </>
-      )}
-      <dl className="mt-3 flex gap-8">
-        {[['Fights', fights], ['Perfect dodges', perfectDodges], ['Parries', parries]].map(([k, v]) => (
-          <div key={k}>
-            <dt className="text-sm text-bone-dim">{k}</dt>
-            <dd className="text-lg font-bold">{number(v)}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <>
+      <button type="button" className="hero-help" onClick={() => setOpen(true)}>Combat record</button>
+      <Dialog open={open} title="Your reactions" onClose={() => setOpen(false)} actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
+        {reactionMs === null ? (
+          <p className="mt-2 text-bone-dim">Dodge or parry a few blows and your reaction time appears here. {fights ? '' : 'It is measured from the flash of an attack to your answer.'}</p>
+        ) : (
+          <>
+            <p className="mt-2 flex items-baseline gap-3">
+              <span className="font-display text-5xl leading-none text-verdigris">{number(reactionMs)}</span>
+              <span>milliseconds on average{bestReactionMs !== null && `, ${number(bestReactionMs)} at best`}</span>
+            </p>
+            <p className="mt-2 text-bone-dim">
+              {reach ? `Quick enough for floor ${reach}, where a blow lands ${number(leadOf(reach) * 1000)} milliseconds after its flash.` : 'The first floor gives you a little less time than that. Answer as soon as you see the flash.'}
+            </p>
+          </>
+        )}
+        <dl className="mt-3 flex gap-8">
+          {[['Fights', fights], ['Perfect dodges', perfectDodges], ['Parries', parries]].map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-sm text-bone-dim">{k}</dt>
+              <dd className="text-lg font-bold">{number(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      </Dialog>
+    </>
   );
 }
 
@@ -111,8 +114,8 @@ function Sheet({ c, look, worn, picked, onPick }) {
   }, [worn]);
   const slots = (list) => <div className="z-10 grid content-between gap-2">{list.map((s) => <Slot key={s} slot={s} item={worn[s]} selected={worn[s]?.id === picked} onPick={onPick} />)}</div>;
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3.5">
-      <div className="relative mx-auto flex w-full max-w-md justify-between bg-[radial-gradient(55%_60%_at_50%_52%,#665389_0%,transparent_100%)] [--slot-size:clamp(3.25rem,16vw,4.25rem)] lg:[--slot-size:clamp(4rem,8.75dvh,5rem)]">
+    <div className="gear-sheet hero-panel scroll-thin grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3.5">
+      <div className="relative mx-auto flex w-full max-w-md justify-between bg-[radial-gradient(55%_60%_at_50%_52%,#38506e_0%,transparent_100%)] [--slot-size:clamp(3.25rem,16vw,4.25rem)] lg:[--slot-size:clamp(4rem,8.75dvh,5rem)]">
         {slots(LEFT)}
         <div className="absolute inset-x-[calc(var(--slot-size)-0.5rem)] inset-y-0" role="img" aria-label={`${c.name} in current equipment`}>
           <HeroView classId={c.classId} look={look} />
@@ -141,6 +144,7 @@ function Sheet({ c, look, worn, picked, onPick }) {
             <dd className="font-bold">{statValue(s, c.stats[s])}</dd>
           </div>
         ))}
+        <div className="gear-record"><dt className="sr-only">Reaction times</dt><dd><Record skill={c.skill} /></dd></div>
       </dl>
     </div>
   );
@@ -282,7 +286,7 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
 
   if (!items.length) {
     return (
-      <div className="flex flex-col items-center bg-[radial-gradient(ellipse,#191124a6,transparent)] py-6 text-center sm:py-10">
+      <div className="bag-empty flex flex-col items-center py-6 text-center sm:py-10">
         <svg aria-hidden="true" className="mb-4 size-16 text-gold" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" viewBox="0 0 56 56">
           <path d="M18 13V9l4-4h12l4 4v4M9 27v17l5 5h28l5-5V27" />
           <path d="M6 17l5-5h34l5 5v9l-5 4H11l-5-4Z" fill="#4d3944" />
@@ -352,10 +356,10 @@ function Tabs({ value, onChange, tabs }) {
     refs.current[id].focus();
   };
   return (
-    <div role="tablist" aria-label="Hero" className="mb-4 flex justify-between border-b border-brass/60 sm:mb-6 sm:justify-start sm:gap-2" onKeyDown={step}>
+    <div role="tablist" aria-label="Hero" className="page-tabs" onKeyDown={step}>
       {tabs.map(([id, name, note]) => (
-        <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={`tab-${id}`} aria-controls="tab-panel" aria-selected={id === value} tabIndex={id === value ? 0 : -1} onClick={() => onChange(id)} className={cx('-mb-px flex min-h-12 grow flex-col items-center justify-center gap-0.5 border-b-3 py-2 sm:grow-0 sm:flex-row sm:gap-3 sm:px-5 sm:py-3', id === value ? 'border-gold bg-linear-to-t from-gold/15 text-gold' : 'border-transparent text-dusk-300 hover:text-bone')}>
-          <span className="font-display text-[clamp(1.25rem,6.4vw,1.625rem)] leading-none sm:text-3xl">{name}</span>
+        <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={`tab-${id}`} aria-controls="tab-panel" aria-selected={id === value} tabIndex={id === value ? 0 : -1} onClick={() => onChange(id)}>
+          <span className="tab-label">{name}</span>
           {note}
         </button>
       ))}
@@ -370,7 +374,7 @@ export default function Hero() {
   const roomy = useMedia('(min-width: 1280px)');
   const [params, setParams] = useSearchParams();
   const makeRoom = !!useLocation().state?.makeRoom;
-  const bagTitle = useRef(null);
+  const [showBag, setShowBag] = useState(makeRoom);
   const tab = ['skills', 'job'].includes(params.get('tab')) ? params.get('tab') : 'equipment';
   const [picked, setPicked] = useState(null);
   const [ask, setAsk] = useState(null);
@@ -381,7 +385,7 @@ export default function Hero() {
   const gains = useMemo(() => new Map(c.items.map((i) => [i.id, gearChange(c, i)])), [c]);
   const look = useMemo(() => ({ ...lookOf(Object.values(worn)), job: c.job }), [worn, c.job]);
   useEffect(() => {
-    if (makeRoom) bagTitle.current?.scrollIntoView();
+    if (makeRoom) setShowBag(true);
   }, [makeRoom]);
   // Where the picked item has a place of its own, the weapon fills it until something is picked.
   const item = c.items.find((i) => i.id === picked) ?? (roomy ? worn.weapon : undefined);
@@ -406,17 +410,19 @@ export default function Hero() {
   const detail = item && <Detail item={item} c={c} worn={worn} act={act} onDispose={onDispose} onMarket={setSelling} />;
 
   const equipment = () => (
-    // On a phone the bag comes right after the hero. Beside it, everything about the hero stands in one column.
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-[19rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] lg:grid-cols-[24rem_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)_21rem] xl:gap-x-8">
+    <div className={cx('equipment-layout', showBag && 'is-bag')}>
+      <div className="gear-picker skill-pages" role="group" aria-label="Equipment and bag">
+        <button type="button" aria-pressed={!showBag} onClick={() => setShowBag(false)}>Equipped</button>
+        <button type="button" aria-pressed={showBag} onClick={() => setShowBag(true)}>Bag · {bag.length}</button>
+      </div>
       <Sheet c={c} look={look} worn={worn} picked={item?.id} onPick={setPicked} />
-      <div className="@container min-w-0 md:col-start-2 md:row-span-2 md:row-start-1">
+      <div className="gear-bag hero-panel scroll-thin @container min-w-0">
         <section aria-labelledby="bag-title">
-          <h2 id="bag-title" ref={bagTitle} className="mb-4 flex scroll-mt-24 items-center justify-between border-b border-brass/50 pb-3 text-3xl lg:scroll-mt-48">Bag <BagCount c={c} className="font-body text-base" /></h2>
+          <h2 id="bag-title" className="mb-4 flex scroll-mt-24 items-center justify-between border-b border-brass/50 pb-3 text-3xl lg:scroll-mt-48">Bag <BagCount c={c} className="font-body text-base" /></h2>
           <Bag items={bag} gains={gains} picked={item?.id} beside={roomy} makeRoom={makeRoom} onPick={setPicked} onDispose={onDispose} />
         </section>
         <Supplies c={c} />
       </div>
-      <Record skill={c.skill} />
       {roomy ? c.items.length > 0 && (
         <aside aria-label="Selected item" className="col-start-3 row-span-2 row-start-1 min-w-0">
           {/* As tall as it can be where it stands before the page is scrolled. */}
@@ -435,7 +441,7 @@ export default function Hero() {
     </div>
   );
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 pt-2 pb-5 lg:px-6">
+    <div className="hero-workspace hero-fit mx-auto w-full max-w-[1560px] px-4 py-3 lg:px-6">
       <Tabs
         value={tab}
         onChange={(id) => setParams(id !== 'equipment' ? { tab: id } : {}, { replace: true })}

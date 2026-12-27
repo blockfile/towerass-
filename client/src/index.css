@@ -7,34 +7,34 @@
 }
 
 @theme static {
-  --color-dusk-950: #161226;
-  --color-dusk-900: #221b37;
-  --color-dusk-800: #302741;
-  --color-dusk-700: #45395d;
-  --color-dusk-500: #6d5c93;
-  --color-dusk-300: #bdb1d4;
-  --color-line: #8c7da7;
-  --color-bone: #fff1da;
-  --color-bone-dim: #d7cbbc;
-  --color-ember: #ffb653;
+  --color-dusk-950: #0c111f;
+  --color-dusk-900: #131b2c;
+  --color-dusk-800: #1d2a40;
+  --color-dusk-700: #32435d;
+  --color-dusk-500: #59718e;
+  --color-dusk-300: #aabbd1;
+  --color-line: #8e9fb3;
+  --color-bone: #fff4de;
+  --color-bone-dim: #c8d2e0;
+  --color-ember: #ffb960;
   --color-ember-deep: #d9622b;
-  --color-verdigris: #75dec0;
+  --color-verdigris: #6bdfc4;
   --color-mana: #4a96ff;
   --color-blood: #e5566d;
-  --color-gold: #ffcf73;
-  --color-brass: #99764d;
+  --color-gold: #f6c879;
+  --color-brass: #ae8950;
   --color-rarity-common: #b9b0c6;
   --color-rarity-uncommon: #7fce7a;
   --color-rarity-rare: #62a8ff;
   --color-rarity-epic: #c084fc;
   --color-rarity-legendary: #ffb347;
 
-  --font-display: 'Grenze Gotisch Variable', 'Alegreya Sans', serif;
-  --font-body: 'Alegreya Sans', 'Segoe UI', sans-serif;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'Source Sans 3 Variable', 'Segoe UI', sans-serif;
 
-  --text-sm: 0.9375rem;
+  --text-sm: 0.875rem;
   --text-sm--line-height: 1.4;
-  --text-base: 1.0625rem;
+  --text-base: 1rem;
   --text-base--line-height: 1.5;
   --text-lg: 1.25rem;
   --text-lg--line-height: 1.4;
@@ -51,7 +51,7 @@
     margin: 0;
     min-height: 100dvh;
     color: var(--color-bone);
-    font: 500 1.0625rem/1.5 var(--font-body);
+    font: 500 1rem/1.5 var(--font-body);
     font-variant-numeric: lining-nums tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
@@ -62,8 +62,8 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    font-weight: 500;
-    line-height: 1;
+    font-weight: 700;
+    line-height: 1.04;
     text-wrap: balance;
   }
   p {
@@ -92,8 +92,18 @@
 @layer components {
   /* Keep the header and dock at four rem so the scene between them owns the remaining height. */
   .game-header, .game-dock {
-    background: linear-gradient(105deg, #29203b, #191428 48%, #231b33);
+    background: linear-gradient(95deg, #17253c, #0c1424 40%, #101928 85%, #1d293b);
     box-shadow: 0 4px 16px #0b061940;
+  }
+  .game-header { box-shadow: inset 0 -1px #99805e66, 0 6px 18px #03081050; }
+  .game-header > div:first-child { position: relative; }
+  .game-header .hero-switch { padding-inline: .6rem; }
+  .game-account > .slab { color: var(--color-bone-dim); --face: #152132; font-size: .9375rem; }
+  .game-gold { font-weight: 650; }
+  @media (min-width: 80rem) {
+    .game-header nav { border-left: 1px solid #c8af7c46; }
+    .game-header nav .game-link { min-width: 7rem; }
+    .game-gold { padding-inline: .85rem; border-inline: 1px solid #c8af7c46; }
   }
   .game-dock { box-shadow: inset 0 1px #b28a5b66, 0 -5px 18px #10092055; }
   .game-link {
@@ -104,7 +114,7 @@
     justify-content: center;
     gap: 0.125rem;
     height: 4rem;
-    color: #cec4dd;
+    color: #c8d5e7;
     font-weight: 700;
     font-size: var(--text-sm);
     text-decoration: none;
@@ -115,27 +125,32 @@
     .game-link {
       flex-direction: row;
       gap: 0.5rem;
-      font-size: 1.125rem;
+      font-size: 1rem;
+      font-weight: 600;
       padding-inline: clamp(0.625rem, 1.45vw, 1.75rem);
     }
   }
-  .game-link:hover { color: var(--color-bone); background-color: #fff1da0b; }
+  .game-link:hover { color: var(--color-bone); background-color: #fff4de0b; }
   .game-link[aria-current] {
     color: var(--color-gold);
-    background: linear-gradient(to bottom, #e29d3829, transparent);
+    background: linear-gradient(to top, #f0c16c26, #f0c16c04);
   }
   .game-link[aria-current]::before {
     content: '';
     position: absolute;
-    inset: 0 9% auto;
+    inset: auto 8% 0;
     height: 3px;
     background: var(--color-gold);
     clip-path: polygon(0 0, 100% 0, 95% 100%, 5% 100%);
   }
-  .game-header .hero-switch { --edge: var(--color-brass); --face: #362941; }
+  .game-link[aria-current]::after {
+    content: ''; position: absolute; bottom: -1px; width: 8px; height: 8px;
+    background: var(--color-gold); transform: rotate(45deg); box-shadow: 0 0 12px #ffe58ba3;
+  }
+  .game-header .hero-switch { --edge: var(--color-brass); --face: #1f2a3e; }
   .hero-switch[aria-expanded='true'] { --edge: var(--color-gold); }
   .game-header .bar {
-    background: #524056;
+    background: #cfab702d;
     clip-path: none;
   }
   .game-header .bar > i { box-shadow: none; }
@@ -147,7 +162,7 @@
    * cut in percent it is 0.586 - 2 x the cut, because the face measures its percents on itself.
    */
   .slab {
-    --cut: 14px;
+    --cut: 10px;
     --lean: 0.586;
     --line: 1.5px;
     --edge: var(--color-dusk-700);
@@ -241,22 +256,22 @@
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(ellipse 72% 84% at 50% 44%, transparent 20%, #100c247d),
-      linear-gradient(#130f26aa, #170f2838 30% 65%, #130f2699);
+      radial-gradient(ellipse 72% 84% at 50% 44%, transparent 20%, #091121a6),
+      linear-gradient(#0a111edb, #10152c45 30% 65%, #0d1627c9);
   }
   /* Behind the tree of skills it is almost night: there the lines and small words come first. */
-  .room:has(~ * .tree)::after { background: rgb(27 20 48 / 0.66); }
+  .room:has(~ * .tree)::after { background: rgb(10 16 29 / 0.66); }
   /* What stands on the picture itself, not on a board, is a little lighter and has a soft shadow. */
-  .room ~ * { --color-dusk-300: #c3b7dc; text-shadow: 0 1px 2px rgb(27 20 48 / 0.9), 0 0 12px rgb(27 20 48 / 0.85); }
-  :where(.room ~ *, dialog.sheet, .fight-over) .slab { --edge: #675575; --color-dusk-300: #bdb1d4; text-shadow: none; }
+  .room ~ * { --color-dusk-300: #c0ccdc; text-shadow: 0 1px 2px rgb(10 16 29 / 0.9), 0 0 12px rgb(10 16 29 / 0.85); }
+  :where(.room ~ *, dialog.sheet, .fight-over) .slab { --edge: #495a72; --color-dusk-300: #aabbd1; text-shadow: none; }
   .slab-panel::before {
-    background: linear-gradient(150deg, #ffda9208, transparent 42%), var(--face);
-    box-shadow: inset 0 1px #fff1da12;
+    background: linear-gradient(125deg, #759ed214, transparent 42%), linear-gradient(to top, #050b160f, transparent 24%), var(--face);
+    box-shadow: inset 0 1px #fff4de12;
   }
 
   /* Interactive slabs: buttons, tiles, options, fields. */
   .slab-btn {
-    --cut: 9px;
+    --cut: 6px;
     --face: var(--color-dusk-800);
     transition: --edge 0.15s, background-color 0.15s;
     outline: none;
@@ -270,22 +285,22 @@
   }
   /* A quiet button. The rows of difficulties and the cards of the classes look after themselves. */
   .slab-btn:where(:not(.fd-way, .class-card)) {
-    --face: #3b3053;
-    --edge: #827198;
+    --face: #26364d;
+    --edge: #576c86;
   }
   .slab-action::before {
     background: linear-gradient(#ffefff09, transparent 45%, #160c262b), var(--face);
     box-shadow: inset 0 1px #ffffff12, inset 0 -2px #180d2a35;
   }
   :where(header) .slab-btn:where(:not(.slab *)) {
-    --face: #30263f;
-    --edge: #655476;
+    --face: #192439;
+    --edge: #495e79;
   }
   /* Not on a touch screen, where the last button tapped would stay lit. */
   @media (hover: hover) {
     .slab-btn:where(:not(.fd-way, .class-card):hover:not(:disabled)) {
-      --face: #51446b;
-      --edge: #c9b2d2;
+      --face: #344a64;
+      --edge: #a6c1d8;
     }
   }
   .slab-btn:focus-visible,
@@ -303,23 +318,23 @@
   .slab-btn[aria-current='true'] {
     --line: 2.5px;
     --edge: var(--color-gold);
-    --face: radial-gradient(120% 115% at 50% 115%, #72473d, #382b4b 78%);
+    --face: radial-gradient(120% 115% at 50% 115%, #624c38, #273047 78%);
   }
   .btn-primary {
-    --edge: #ffda87;
-    --face: #ffc35d;
-    color: #2c1928;
+    --edge: #ffe3a5;
+    --face: #f3c374;
+    color: #22190e;
   }
   .btn-primary:not(:disabled)::before {
-    background: linear-gradient(#ffe8a366, transparent 47%, #c360133d), var(--face);
+    background: linear-gradient(180deg, #fff3ba77, transparent 48%, #d6802f38), var(--face);
     box-shadow: inset 0 1px #fff7c6a6, inset 0 -2px #97451166;
   }
   .btn-primary:hover:not(:disabled) {
     --edge: #fff1bc;
-    --face: #ffd67e;
+    --face: #ffda90;
   }
   .btn-primary:focus-visible {
-    --face: #ffd67e;
+    --face: #ffda90;
   }
   .btn-danger {
     --edge: var(--color-blood);
@@ -441,7 +456,7 @@
   .bar {
     position: relative;
     overflow: hidden;
-    background: #100b20;
+    background: #090f19;
     box-shadow: inset 0 0 0 1px #bba7df38;
     clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
   }
@@ -474,7 +489,7 @@
   }
   dialog.sheet > .slab-panel { --edge: var(--color-brass); }
   dialog.sheet h2 { overflow-wrap: anywhere; }
-  .sheet-actions { border-top: 1px solid #d1af7840; background: #150e2340; }
+  .sheet-actions { border-top: 1px solid #d1af7840; background: #070e1880; }
   dialog.sheet[open] {
     animation: settle 0.22s var(--ease-stone);
   }
@@ -486,6 +501,12 @@
     .notes { top: calc(156px + env(safe-area-inset-top)); }
     .notes.at-party { top: calc(72px + env(safe-area-inset-top)); }
     .notes.at-town { top: calc(240px + env(safe-area-inset-top)); }
+  }
+  /* Leave the skill grid and stat controls clear when training in quick succession. */
+  .notes.at-hero { flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-start; gap: .25rem; }
+  .notes.at-hero button { padding: .45rem .75rem; font-size: .875rem; }
+  @media (width < 64rem) {
+    .notes.at-hero { top: calc(.5rem + env(safe-area-inset-top)); justify-content: center; }
   }
   .notes.at-fight { top: calc(150px + env(safe-area-inset-top)); }
 
@@ -570,4 +591,72 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Hero and market sections keep the same tab positions as the content changes. */
+.page-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: .25rem;
+  padding-inline: .25rem;
+  margin-bottom: clamp(.5rem, 1.5vh, 1rem);
+  background: linear-gradient(90deg, #0b1422ed, #0e1727a8 70%, #0e172740);
+  border-bottom: 1px solid #b38a4c88;
+}
+.page-tabs [role=tab] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .625rem;
+  min-height: 2.875rem;
+  padding: .25rem clamp(.75rem, 2.5vw, 2rem);
+  color: var(--color-dusk-300);
+  border-bottom: 2px solid transparent;
+  outline-offset: -3px;
+}
+.tab-label { font: 700 1.4rem/1.1 var(--font-display); }
+.page-tabs [role=tab]:hover { color: var(--color-bone); background: #90baff10; }
+.page-tabs [aria-selected=true] {
+  background: linear-gradient(0deg, #f5bd5b20, transparent);
+  color: var(--color-gold);
+  border-color: currentColor;
+}
+.page-tabs [aria-selected=true]::before {
+  content: '';
+  width: .42rem;
+  height: .42rem;
+  rotate: 45deg;
+  background: currentColor;
+  position: absolute;
+  bottom: -.26rem;
+  box-shadow: 0 0 .6rem #ffcd71cc;
+}
+@media (width < 40rem) {
+  .page-tabs { gap: 0; }
+  .page-tabs [role=tab] { flex: 1; padding-inline: 0; flex-direction: column; gap: .0625rem; }
+  .tab-label { font-size: clamp(1rem,5vw,1.3rem); }
+}
+
+.room-heading { display: flex; align-items: center; gap: .75rem; }
+.room-heading::after {
+  content: '';
+  flex: 1;
+  height: .5rem;
+  background: linear-gradient(to right, var(--color-brass), transparent);
+  clip-path: polygon(0 50%, .25rem 0, .5rem 42%, 100% 42%, 100% 58%, .5rem 58%, .25rem 100%);
+}
+.open-parties {
+  padding: clamp(1rem,2vw,1.5rem);
+  background: linear-gradient(120deg,#15243bea, #0d1526df);
+  border: 1px solid var(--color-dusk-700);
+}
+@media (min-width: 64rem) {
+  .open-parties { max-height: max(25rem, 100dvh - 14rem); overflow-y: auto; }
+}
+@media (height < 55rem) {
+  .party-hall { padding-block: 1rem; }
+  .party-hall h1 { font-size: 2.5rem; }
+  .party-hall > p { margin-block: .25rem .875rem; }
+  .party-hall form { gap: .625rem; padding: 1rem; }
 }
