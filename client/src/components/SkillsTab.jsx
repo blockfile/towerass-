@@ -303,7 +303,7 @@ export default function SkillsTab({ c: hero, look }) {
             </div>
           )}
         </div>
-        <SkillSlots ref={row} slots={c.slots} points={c.points} ask={asked} note={note} rest={rest} drag={drag} s={spots} onKey={onKey} onLoose={onLoose} onOff={(x) => put(x, null)} onLeave={settle} />
+        <SkillSlots ref={row} c={c} points={c.points} ask={asked} note={note} rest={rest} drag={drag} s={spots} onKey={onKey} onLoose={onLoose} onOff={(x) => put(x, null)} onLeave={settle} />
       </div>
       {!wide && (
         <Dialog open={open} onClose={() => setOpen(false)} className="w-[92vw] max-w-md">

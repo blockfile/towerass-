@@ -1,6 +1,8 @@
 import { memo, useEffect, useRef } from 'react';
 import { STATUSES } from '@ascension/shared';
 import { StatusIcon, statusColor } from '../components/icons.jsx';
+import HoverTip from '../components/HoverTip.jsx';
+import StatusTip from '../components/StatusTip.jsx';
 import { cx } from '../lib/format.js';
 
 /**
@@ -18,7 +20,7 @@ const AT_FEET = 6;
 
 const Sign = memo(StatusIcon);
 
-function Worn({ game, id, until, span, v, song, foe = false }) {
+function Worn({ game, id, until, span, v, song, foe = false, atFeet = false }) {
   const soon = foe ? SOON_ON_FOE : Math.min(SOON, span / 3);
   const box = useRef(), text = useRef(), rest = useRef();
   useEffect(() => {
@@ -34,17 +36,19 @@ function Worn({ game, id, until, span, v, song, foe = false }) {
     game.watchers.add(tick);
     return () => game.watchers.delete(tick);
   }, [game, until, span, soon]);
-  const { name, desc, bad, boss } = about(id);
+  const { name, bad } = about(id);
   return (
-    <li ref={box} className={cx('worn', foe ? 'is-foe' : bad && 'is-bad')} style={foe ? { '--sign': statusColor(id) } : undefined} title={`${name}: ${(foe && boss) || desc}${song ? ' From a song.' : ''}`}>
+    <HoverTip as="li" ref={box} data-inspect="" tabIndex={atFeet ? undefined : 0} aria-label={name}
+      tip={<StatusTip game={game} id={id} v={v} until={until} song={song} foe={foe} />}
+      className={cx('worn', foe ? 'is-foe' : bad && 'is-bad')} style={foe ? { '--sign': statusColor(id) } : undefined}>
       <span className="worn-top">
-        <Sign id={id} title={name} />
+        <Sign id={id} />
         {id === 'aegis' && v > 1 && <b className="worn-count">{v}</b>}
         <span ref={text} className="worn-left" />
       </span>
       <span className="worn-name" aria-hidden="true">{name}</span>
       <i className="worn-rest"><b ref={rest} /></i>
-    </li>
+    </HoverTip>
   );
 }
 
@@ -75,5 +79,5 @@ export function AtFeet({ game, me }) {
     return () => game.watchers.delete(follow);
   }, [game, any]);
   if (!any) return null;
-  return <ul ref={row} aria-hidden="true" className="worn-row is-at-feet">{pressing(me.statuses).slice(0, AT_FEET).map((s) => <Worn key={s.id} game={game} {...s} />)}</ul>;
+  return <ul ref={row} aria-hidden="true" className="worn-row is-at-feet">{pressing(me.statuses).slice(0, AT_FEET).map((s) => <Worn key={s.id} game={game} atFeet {...s} />)}</ul>;
 }

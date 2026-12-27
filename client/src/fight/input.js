@@ -33,7 +33,7 @@ export class Input {
     document.addEventListener('visibilitychange', () => document.hidden && this.clear(), o);
     // The keys lie over the arena and take the mouse only to say what they do. A click on one is meant for the arena.
     const root = el.closest('.fight');
-    const onArena = (e) => el.contains(e.target) || e.target.closest('div.skill');
+    const onArena = (e) => el.contains(e.target) || e.target.closest('div.skill, [data-inspect]');
     root.addEventListener('contextmenu', (e) => onArena(e) && e.preventDefault(), o);
     root.addEventListener('pointermove', (e) => onArena(e) && this.point(e), o);
     window.addEventListener('pointerdown', (e) => (this.pointer = e.pointerType), { ...o, capture: true });

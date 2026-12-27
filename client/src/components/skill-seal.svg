@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -150 300 300" fill="none" stroke="#e9c481">
+  <defs>
+    <g id="point">
+      <path d="M0 -139 4 -128 0 -117 -4 -128Z" fill="#fad796"/>
+      <path d="M0 -117V-101M-7 -128H7M-12 -123l-2 9M12 -123l2 9"/>
+    </g>
+    <g id="arc">
+      <use href="#point"/>
+      <use href="#point" transform="rotate(45)"/>
+      <path d="M0 -112 78 -79 112 0M0 -112 112 0" opacity=".65"/>
+      <path d="M0 -121 5 -128 0 -145 -5 -128Z" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <circle r="128" opacity=".6"/>
+  <circle r="121" stroke-dasharray="1 6.92" stroke-width="5" opacity=".68"/>
+  <circle r="113" stroke-width="1.5"/>
+  <circle r="109" opacity=".6"/>
+  <circle r="79" opacity=".45"/>
+  <use href="#arc"/><use href="#arc" transform="rotate(90)"/>
+  <use href="#arc" transform="rotate(180)"/><use href="#arc" transform="rotate(270)"/>
+</svg>

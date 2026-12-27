@@ -1,5 +1,8 @@
 /* Keep the centre of the arena clear. The HUD scales independently of the 3D camera. */
 .combat-hud {
+  --font-body: 'Inter Variable', 'Segoe UI', sans-serif;
+  --font-display: 'Cinzel Variable', Georgia, serif;
+  font-family: var(--font-body);
   --scale: 1;
   --gap: clamp(8px, 1.3vw, 24px);
   --top: max(env(safe-area-inset-top), var(--gap));
@@ -8,7 +11,7 @@
   --key: min(6vw, 10vh, calc(var(--scale) * clamp(54px, 4.45vw, 84px)));
   --ink: #101624f7;
   --rim: #ac9166;
-  --plate: linear-gradient(120deg, #1d2a3cf7, #101624f7 62%, #162237f5);
+  --plate: linear-gradient(125deg, #20324bf7, #0d1627fa 62%, #132238f5);
   --light: #f6c879;
   --text: clamp(13px, calc(15px * var(--scale)), 18px);
   font-variant-numeric: tabular-nums;
@@ -119,7 +122,7 @@
 .combat-hud .boss-plate::after { left: 100%; }
 .boss-plate .boss-title { display: grid; grid-template-columns: 3em minmax(0, 1fr) 3em; align-items: center; gap: 6px; font-size: var(--text); color: #fff2da; }
 .boss-crown { width: 1.8em; color: var(--light); }
-.boss-title h2 { font-size: clamp(20px, calc(var(--text) * 1.87), 33px); font-weight: 700; line-height: 1.08; }
+.boss-title h2 { font-size: clamp(17px, calc(var(--text) * 1.55), 27px); font-weight: 660; line-height: 1.08; }
 .boss-warning {
   display: flex;
   align-items: center;
@@ -200,6 +203,8 @@
 }
 .hud-keys, .hud-keys > div { display: flex; gap: var(--space); align-items: center; position: relative; }
 .hud-keys { padding: var(--space) calc(var(--space) * 1.4) calc(14px + var(--space)); gap: calc(var(--space) * 2.2); width: max-content; }
+.hud-keys .skill:is(:hover,:focus-visible) .slab { --edge: #ffdb93; --line: 2px; }
+.hud-keys .skill:is(:hover,:focus-visible) .hint { color: #122039; background: #ffdb93; }
 .hud-keys .skill { --size: var(--key); flex: none; pointer-events: auto; }
 .hud-keys .key-draught { --size: calc(var(--key) * .84); }
 .hud-keys .is-empty { opacity: .7; pointer-events: none; }

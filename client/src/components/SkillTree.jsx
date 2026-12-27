@@ -2,7 +2,10 @@ import { CLASSES, ELEMENTS, SUPERIOR, PATH_LEVELS, SKILL_SLOTS, SKILLS, canPromo
 import { SLOT_KEYS, cx } from '../lib/format.js';
 import { ElementIcon, Glyph, SKILL_COLOR, SkillIcon } from './icons.jsx';
 import { hasKey, useSpots } from './keys.js';
+import HoverTip from './HoverTip.jsx';
+import SkillTip from './SkillTip.jsx';
 import './skills.css';
+import './skill-board.css';
 
 /** The counts exclude the ranks granted at creation, promotion and specialization. */
 export function SkillGroups({ c, page, onPage }) {
@@ -93,13 +96,13 @@ export function Node({ c, id, selected, raised, onPick, grab }) {
   const { level, block, look } = standing(c, id);
   const cap = level && hasKey(id) ? SLOT_KEYS[c.slots.indexOf(id)] ?? '' : null;
   return (
-    <button type="button" aria-pressed={selected} onClick={() => onPick(id)} onPointerDown={cap === null ? undefined : grab(id)} style={cap ? { '--cap': `'${cap}'` } : undefined} className={cx('skill-node', !isActive(id) && 'is-passive', cap && 'has-key', cap === '' && 'is-keyless')}>
+    <HoverTip as="button" tip={<SkillTip c={c} id={id} hint={cap} />} type="button" aria-pressed={selected} onClick={() => onPick(id)} onPointerDown={cap === null ? undefined : grab(id)} style={cap ? { '--cap': `'${cap}'` } : undefined} className={cx('skill-node', !isActive(id) && 'is-passive', cap && 'has-key', cap === '' && 'is-keyless')}>
       <Mark id={id} look={look} raised={raised} open={!block} />
       <span className="skill-words min-w-0 text-sm leading-tight lg:text-lg lg:leading-tight">
         <span className="skill-name block font-bold">{SKILLS[id].name}</span>
         <span className="block text-sm">{SKILLS[id].advanced && SKILLS[id].kind === 'passive' && <span className="font-bold text-verdigris">Passive · </span>}<Status c={c} id={id} level={level} block={block} /></span>
       </span>
-    </button>
+    </HoverTip>
   );
 }
 
@@ -166,10 +169,10 @@ export default function SkillTree({ c, selected, raised, onPick, grab, head }) {
 function Root({ c, id, selected, raised, onPick }) {
   const { level, block, look } = standing(c, id);
   return (
-    <button type="button" aria-pressed={selected} onClick={() => onPick(id)} className="skill-node tree-root">
+    <HoverTip as="button" tip={<SkillTip c={c} id={id} />} type="button" aria-pressed={selected} onClick={() => onPick(id)} className="skill-node tree-root">
       <span className="skill-name leading-tight font-bold">{SKILLS[id].name}</span>
       <Mark id={id} look={look} raised={raised} open={!block} />
       <span className="skill-level text-sm leading-tight text-bone-dim">{level} of {SKILLS[id].max}</span>
-    </button>
+    </HoverTip>
   );
 }

@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { SKILLS } from '@ascension/shared';
+import { draughtText, skillInfo, statusText } from '../src/lib/inspect.js';
+
+test('skill previews and final ranks resolve all placeholders for every job', () => {
+  for (const [id, skill] of Object.entries(SKILLS)) {
+    for (const rank of [0, skill.max]) {
+      const info = skillInfo(id, rank);
+      assert.equal(info.name, skill.name);
+      assert.ok(info.text, id);
+      assert.doesNotMatch(info.text + info.facts.flat().join(' '), /NaN|undefined|Infinity|[{}]/, id);
+      if (skill.kind === 'passive') assert.deepEqual(info.facts, []);
+    }
+  }
+});
+
+test('skill cards reflect INT, DEX, cast time, channel duration and free casts', () => {
+  const stats = { speed: 100, attrs: { dex: 50, int: 64 } };
+  const fire = skillInfo('fireball', 1, stats);
+  assert.match(fire.text, /277% fire damage/);
+  assert.deepEqual(Object.fromEntries(fire.facts), { Mana: 20, Cooldown: '4.94s', Cast: '0.36s' });
+  const water = skillInfo('fountain', 3, stats);
+  assert.equal(Object.fromEntries(water.facts).Channel, '1.2s');
+  const free = skillInfo('fireball', 1, stats, { free: { kind: 'answer' } });
+  assert.deepEqual(Object.fromEntries(free.facts), { Mana: 'Free', Cooldown: 'None' });
+});
+
+test('ailment cards use the received damage rate, magnitude and target type', () => {
+  for (const id of ['poison', 'bleed', 'burn']) assert.match(statusText(id, 7.125), /7\.13 damage per second/);
+  assert.match(statusText('slow', 0.25), /movement speed by 25%/);
+  assert.match(statusText('weaken', 0.15), /damage dealt by 15%/);
+  assert.match(statusText('shield', 6.9), /7 damage/);
+  assert.match(statusText('stun'), /Cannot move/);
+  assert.match(statusText('stun', 0, true), /more slowly/);
+});
+
+test('draught cards describe the immediate recovery of one use', () => {
+  assert.match(draughtText('health'), /40%/);
+  assert.match(draughtText('health', { first: 0.2 }), /20%/);
+  assert.match(draughtText('mana', { first: 0.2 }), /60%/);
+  assert.match(draughtText('mana', { sips: 3 }), /20%/);
+});

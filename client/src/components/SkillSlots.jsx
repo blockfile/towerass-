@@ -3,6 +3,8 @@ import { SKILLS } from '@ascension/shared';
 import { ARC } from '../fight/keys.js';
 import { SLOT_KEYS, cx } from '../lib/format.js';
 import { freeKey, label, saying } from './keys.js';
+import HoverTip from './HoverTip.jsx';
+import SkillTip from './SkillTip.jsx';
 import { SkillTile } from './SkillTree.jsx';
 import { Slab } from './ui.jsx';
 
@@ -90,12 +92,12 @@ const Swap = () => (
  *   onKey(i), onLoose(id)   chosen     onOff(id)  off its key     onLeave()  nothing is to change
  * A double click on a key counts once, or its second half would undo the first.
  */
-export default function SkillSlots({ ref, slots, points, ask, note, rest, drag, s, onKey, onLoose, onOff, onLeave }) {
+export default function SkillSlots({ ref, c, points, ask, note, rest, drag, s, onKey, onLoose, onOff, onLeave }) {
   const { held, grab } = drag;
-  const [pointed, setPointed] = useState(null);
-  const at = held ? held.over : pointed === note?.at ? null : pointed;
+  const { slots } = c;
+  // Hover must not change dock geometry. Only a deliberate selection or drag changes its instructions.
   const calm = note ?? saying({ slots, ask, at: null, rest, s });
-  const said = held || at !== null ? saying({ slots, ask, held: held?.id, at, rest, s }) : calm;
+  const said = held ? saying({ slots, ask, held: held.id, at: held.over, rest, s }) : calm;
   const from = ask?.id ? slots.indexOf(ask.id) : -1;
   const guess = ask?.id && from < 0 ? freeKey(slots) : -1;
   const press = (i) => (e) => {
@@ -108,7 +110,7 @@ export default function SkillSlots({ ref, slots, points, ask, note, rest, drag, 
   };
   return (
     <div ref={ref} className="skill-dock">
-      <Slab as="section" aria-label={`What goes on which ${s.one}`} className={cx('key-bar pointer-events-auto', (ask || held) && 'is-asking', !ask && !held && !note && at === null && 'is-idle')}>
+      <Slab as="section" aria-label={`What goes on which ${s.one}`} className={cx('key-bar pointer-events-auto', (ask || held) && 'is-asking', !ask && !held && !note && 'is-idle')}>
         <div className="key-row">
           <p className="flex w-11 shrink-0 flex-col items-center self-center">
             <strong className={cx('font-display text-4xl leading-none font-medium lg:text-5xl', points ? 'text-ember' : 'text-dusk-300')}>{points}</strong>
@@ -119,17 +121,17 @@ export default function SkillSlots({ ref, slots, points, ask, note, rest, drag, 
               const id = slots[i];
               const struck = note?.struck.includes(i);
               const own = !!ask && (ask.id ? from === i : ask.key === i);
+              const prompt = saying({ slots, ask, at: i, rest, s });
+              const tip = id ? <SkillTip c={c} id={id} hint={key} note={ask && prompt.text} /> : (
+                <section><header><strong>Empty slot</strong><kbd>{key}</kbd></header><p>{ask?.id ? `Click or press ${key} to assign ${SKILLS[ask.id].name}.` : prompt.text}</p></section>
+              );
               return (
-                <button
+                <HoverTip as="button" tip={!held && tip}
                   key={key}
                   type="button"
                   data-key={i}
                   aria-label={label(slots, ask, i, s)}
                   onClick={(e) => e.detail < 2 && onKey(i)}
-                  onPointerEnter={(e) => e.pointerType === 'mouse' && setPointed(i)}
-                  onPointerLeave={() => setPointed(null)}
-                  onFocus={() => setPointed(i)}
-                  onBlur={() => setPointed(null)}
                   onPointerDown={id ? grab(id, true) : undefined}
                   onKeyDown={press(i)}
                   className={cx('key-slot', (held || ask) && 'is-asked', held?.over === i && 'is-over', own && !ask.fresh && 'is-chosen', (guess === i || (own && ask.fresh)) && 'is-suggested', id && held?.id === id && 'is-lifted')}
@@ -137,7 +139,7 @@ export default function SkillSlots({ ref, slots, points, ask, note, rest, drag, 
                   <SkillTile key={struck ? note.n : 0} id={id ?? (guess === i ? ask.id : undefined)} className={cx(!id && 'is-empty', guess === i && 'is-guess', struck && 'is-raised')} />
                   {id && <Swap />}
                   <Cap i={i} s={s} />
-                </button>
+                </HoverTip>
               );
             })}
           </div>
@@ -156,9 +158,9 @@ export default function SkillSlots({ ref, slots, points, ask, note, rest, drag, 
             <p className="text-sm leading-tight text-bone-dim">Unassigned</p>
             <div className="scroll-thin key-unassigned">
               {rest.map((id) => (
-                <button key={id} type="button" aria-label={SKILLS[id].name} title={SKILLS[id].name} onClick={(e) => e.detail < 2 && onLoose(id)} onPointerDown={grab(id)} className={cx('skill-pick', ask?.id === id && 'is-chosen')}>
+                <HoverTip as="button" tip={<SkillTip id={id} c={c} />} key={id} type="button" aria-label={SKILLS[id].name} onClick={(e) => e.detail < 2 && onLoose(id)} onPointerDown={grab(id)} className={cx('skill-pick', ask?.id === id && 'is-chosen')}>
                   <SkillTile id={id} className="w-full" />
-                </button>
+                </HoverTip>
               ))}
             </div>
           </div>

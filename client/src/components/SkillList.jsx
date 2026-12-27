@@ -3,6 +3,8 @@ import { CLASSES, ELEMENTS, SKILLS, placeOfSkill, skillWords } from '@ascension/
 import { cx, skillCost } from '../lib/format.js';
 import { useReducedMotion } from '../lib/hooks.js';
 import { ElementIcon } from './icons.jsx';
+import HoverTip from './HoverTip.jsx';
+import SkillTip from './SkillTip.jsx';
 import { SkillTile } from './SkillTree.jsx';
 
 /** A path's name, what it makes of a hero in a party, and how it plays. */
@@ -53,9 +55,9 @@ export default function SkillList({ classId, active, onTry, className = 'grid ga
           <ul className="mt-3 grid grid-cols-4 gap-1.5 @min-[19rem]:grid-cols-7">
             {p.skills.map((id) => (
               <li key={id}>
-                <button type="button" aria-pressed={active === id} aria-label={SKILLS[id].name} title={SKILLS[id].name} onClick={() => onTry(id)} className={cx('skill-pick', active === id && 'is-chosen')}>
+                <HoverTip as="button" tip={<SkillTip id={id} />} type="button" aria-pressed={active === id} aria-label={SKILLS[id].name} onClick={() => onTry(id)} className={cx('skill-pick', active === id && 'is-chosen')}>
                   <SkillTile id={id} className="w-full" />
-                </button>
+                </HoverTip>
               </li>
             ))}
           </ul>

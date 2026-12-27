@@ -1,0 +1,56 @@
+import { ELEMENTS, LOAN_PRICE, PER_POINT, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
+
+const round = (n) => Math.round(n * 100) / 100;
+const percent = (v) => round(v * 100) + '%';
+
+/** Use the same scaled values as the selected skill, including live haste and cooldown buffs. */
+export function skillInfo(id, rank, stats, { swift = 0, tempo = 0, free } = {}) {
+  const level = SKILLS[id].lent ? LOAN_PRICE : rank || 1;
+  const hero = { attrs: stats?.attrs };
+  const skill = skillOf(hero, id, level);
+  const text = skillText(id, level, () => skill).map((p) => typeof p === 'string' ? p : p.now).join('');
+  const passive = skill.kind === 'passive';
+  const kind = passive ? 'Passive' : ELEMENTS[skill.element]?.name ?? 'Skill';
+  const facts = [];
+  if (!passive && skill.kind !== 'chain') {
+    const cd = skill.cd * (1 - PER_POINT.cooldown * (hero.attrs?.dex ?? 0)) / (1 + tempo);
+    if (skill.mana || skill.cd) facts.push(['Mana', free ? 'Free' : skill.mana || 'Free']);
+    if (cd) facts.push(['Cooldown', free && free.kind !== 'paid' ? 'None' : round(cd) + 's']);
+    if (skill.castTime && free?.kind !== 'answer') {
+      const wind = spellTiming(skill, stats ?? { speed: 100, attrs: {} }, swift).wind;
+      facts.push(['Cast', Math.round(wind * 1000) / 1000 + 's']);
+    }
+    if (skill.channel) facts.push(['Channel', round(channelDuration(skill)) + 's']);
+  }
+  return { name: skill.name, kind, level, text, facts };
+}
+
+export function draughtText(id, binding) {
+  const potion = POTIONS[id];
+  if (!binding) return potion.desc;
+  const amount = potion.manaPct ?? binding.first ?? potion.hpPct;
+  return 'Recover ' + percent(amount / (binding.sips ?? 1)) + ' of maximum ' + (potion.hpPct ? 'HP.' : 'mana.');
+}
+
+/** v comes from the server after defense and scaling. A boss reacts differently to control effects. */
+export function statusText(id, v, foe = false) {
+  const status = STATUSES[id];
+  if (id === 'shield') return v ? 'Absorbs up to ' + Math.ceil(v) + ' damage before you lose HP.' : 'Absorbs damage before you lose HP.';
+  if (foe) return status.boss ?? status.foe ?? status.desc;
+  if (id === 'stun') return 'Cannot move, attack, dodge or use skills and items.';
+  if (id === 'frightened') return 'Forces the affected hero to flee and prevents all actions.';
+  if (!v) return status.desc;
+  switch (id) {
+    case 'bleed': case 'poison': case 'burn':
+      return round(v) + ' damage per second. This effect cannot remove the last HP.';
+    case 'slow': return 'Reduces movement speed by ' + percent(v) + '.';
+    case 'weaken': return 'Reduces damage dealt by ' + percent(v) + '.';
+    case 'guard': return 'Reduces damage from direct hits by ' + percent(v) + '.';
+    case 'regen': return 'Restores ' + round(v) + ' HP per second.';
+    case 'aegis': return 'Blocks the next ' + (v === 1 ? 'hit.' : v + ' hits.');
+    case 'focus': case 'might': case 'verve': return 'Increases damage by ' + percent(v) + '.';
+    case 'tempo': return 'Cooldowns recover ' + percent(v) + ' faster.';
+    case 'flow': return 'Mana regenerates ' + percent(v) + ' faster.';
+    default: return status.desc;
+  }
+}

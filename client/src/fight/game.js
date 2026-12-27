@@ -1593,7 +1593,7 @@ export class Game {
       const o = songs.find((x) => [skillAt(x.s, x.l)].some(({ aid, to }) => [...aid.flatMap((a) => a.grant ?? []), ...to].some((s) => s.id === id)));
       return { id, until: o?.until ?? null, span: o ? o.until - o.born : 0, v, song: true };
     });
-    if (u.shield > 0 && u.ward > now) list.push({ id: 'shield', until: u.ward, span: u.wardSpan });
+    if (u.shield > 0 && u.ward > now) list.push({ id: 'shield', until: u.ward, span: u.wardSpan, v: u.shield });
     return list;
   }
   /** Where the player's own hero stands on the screen. */
