@@ -498,6 +498,7 @@ export default function Hud({ game, leave }) {
       {touch && game.travelling && !game.over && <TravelActions input={game.input} jump={(e) => game.input.tap('jump', e.timeStamp)} />}
       {game.me && (!game.path || game.stage === 'wave') && (
         <div className="hud-bound">
+          {s.exposure > 0 && <div className="text-gold"><span className="max-sm:sr-only">Enemies take </span>+{s.exposure}% damage</div>}
           {Object.entries(game.me.bound).map(([key, b]) => <div key={key}>{key === 'space' && !touch ? 'Space' : ({ space: 'Dodge', parry: 'Parry', blow: 'Attack', draught: 'Potion', help: 'Revive' })[key]} · {BOUND[b.id].name}</div>)}
         </div>
       )}

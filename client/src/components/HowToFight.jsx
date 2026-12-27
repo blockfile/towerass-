@@ -54,6 +54,7 @@ function Guide({ open, onClose, onStart, floorId, label }) {
           <p><strong>Gold can be parried.</strong> Parry it to stop the blow and wear the boss down until it breaks.</p>
         </li>
       </ul>
+      <p className="mt-4"><strong>Long fights.</strong> After 7 minutes 30 seconds of combat, enemies take increasing damage. Walking between rooms pauses this timer.</p>
       <p className="mt-5">
         <strong>Wait for the flash, then answer.</strong> On floor {floorId} the blow lands {seconds(leadOf(floorId))} after it, and sooner the higher you climb. The faster you answer, the better: a perfect answer makes you hit harder for a while.
       </p>

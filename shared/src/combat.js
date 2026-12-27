@@ -1,5 +1,15 @@
 /** Timing, geometry and formulas both sides of a fight must agree on. Times in seconds, distances in world units, yaw 0 faces +Z. */
 export const TICK = 1 / 30;
+
+/** Long fights expose enemies to more damage. The clock pauses in corridors.
+ * At 8 minutes of combat the bonus reaches 75%. Damage still requires a hit or effect. */
+export function exposure(seconds) {
+  const late = Math.max(0, seconds - 450);
+  // A depleted party gets a stronger finish in minute ten.
+  const finalMinute = Math.max(0, late - 90);
+  return 1 + Math.min(17, (late * late / 1200) * (1 + finalMinute / 45));
+}
+
 export const ARENA_RADIUS = 12;
 export const BODY = 0.45;
 

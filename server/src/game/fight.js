@@ -9,7 +9,7 @@
  * heroes.js, skills.js, statuses.js, unseen.js, enemies.js, missiles.js.
  *
  * Events sent to players (`k` is the kind, `id` the unit it is about, all times in room time, `l` a skill's level):
- *   stage   { stage: intro|wave|boss|won|lost, until? }      spawn { unit, at, wake }    die { id }      left { id }
+ *   stage   { stage: intro|way|wave|breath|boss|won|lost, until?, walked }      spawn { unit, at, wake }    die { id }      left { id }
  *   warn    { by, s, t0, flash, hit, parry, track, clip, go?, sky?, ailment? }   lock { id, s, go? }          cancel { ids }
  *   shots   { by, side, r, born, until, fx, list: [[id, x, z, vx, vz]] }                            gone { id, x, z, blast? }
  *   ring    { id, by, x, z, r0, speed, width, born, until }  blink { id, x, z, yaw }                phase { id }
@@ -208,7 +208,7 @@ export class Fight {
   view(characterId) {
     const me = this.hero(characterId);
     return {
-      floorId: this.floorId, monsterLevel: this.scale.level, difficultyId: this.difficultyId, stage: this.stage, until: this.stageUntil,
+      floorId: this.floorId, monsterLevel: this.scale.level, difficultyId: this.difficultyId, stage: this.stage, until: this.stageUntil, walked: r3(this.walked),
       way: this.wayView(),
       units: [...this.heroes.filter((h) => !h.gone).map((h) => this.heroView(h)), ...this.foes.map((f) => this.foeView(f))],
       u: this.snapshot(),
@@ -263,7 +263,7 @@ export class Fight {
   setStage(stage, lasts) {
     this.stage = stage;
     this.stageUntil = lasts === undefined ? null : r3(this.now + lasts);
-    this.emit('stage', { stage, until: this.stageUntil });
+    this.emit('stage', { stage, until: this.stageUntil, walked: r3(this.walked) });
   }
 
   progress() {

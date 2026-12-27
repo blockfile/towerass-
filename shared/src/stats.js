@@ -179,8 +179,8 @@ export function referenceHero(floorId) {
 
 /** Hero power at which a floor is a fair fight. */
 export function recommendedPower(floorId, difficultyId = 'normal') {
-  const { strength } = difficultyOf(difficultyId);
-  return Math.round((powerOf(referenceHero(floorId)) * strength ** 0.75) / 10) * 10;
+  const threat = Math.sqrt(difficultyHealth(floorId, difficultyId) * difficultyAttack(difficultyId));
+  return Math.round(powerOf(referenceHero(floorId)) * threat / 10) * 10;
 }
 
 const PARTY_LEVEL_TOLERANCE = 3;
@@ -242,6 +242,16 @@ function endurance(floorId) {
   return 0.48 * t * t;
 }
 
+// A party can still lose heroes to missed dodges, but losing one early on
+// Legendary should not leave the survivors fighting for half an hour.
+const difficultyAttack = id => 1 + (difficultyOf(id).strength - 1) * 0.25;
+
+/** Legendary adds 84% HP early and 28% once the five-hero encounters begin.
+ * The same multiplier applies to waves, bosses and the Tower preview. */
+export function difficultyHealth(floorId, difficultyId) {
+  return 1 + (difficultyOf(difficultyId).strength - 1) * (0.24 - 0.16 * endurance(floorId));
+}
+
 /** Boss HP in seconds of reference DPS. Measured rotations take longer because
  * of movement, defense and mana. Aim for 5-8 minutes of boss combat from 81. */
 export function bossSeconds(floorId) {
@@ -266,18 +276,20 @@ function groupHealth(floorId, level, partySize, boss) {
   // size throughout the ramp so adding the fifth recommended hero causes no HP dip.
   const recommended = recommendedParty(TOP_FLOOR);
   const surplus = Math.max(0, partySize - recommended) / (PARTY_LIMIT - recommended);
-  return (1 + group * extra) * (1 + 0.28 * endurance(floorId) * surplus);
+  // The final boss has no preceding waves and already gets the full group
+  // multiplier above. A second large premium makes eight-hero clears drag.
+  const premium = rooms === 0 ? 0.08 : 0.28;
+  return (1 + group * extra) * (1 + premium * endurance(floorId) * surplus);
 }
 
 /**
  * Enemy stats. HP is set for the recommended party. A smaller one only lacks what they would do for each other; a larger one raises it.
- * Difficulty strength multiplies HP in full and damage by a smaller share, because blows are already heavy.
+ * Extra HP tapers as the base fight gets longer. Threat comes mostly from harder hits.
  */
 export function foeStats(enemyId, floorId, difficultyId, partySize = 1, scale = {}) {
   const e = ENEMIES[enemyId];
   const { level = floorOf(floorId).level, tuning = 1, veteran = 1 } = scale;
   const ref = referenceHero(level);
-  const { strength } = difficultyOf(difficultyId);
   // Keep each floor's patterns and pacing. Higher-level parties have stronger rotations.
   const pace = steadyDps(floorId) + 0.35 * (steadyDps(level) - steadyDps(floorId));
   const dps = ref.atk * ref.knack * critFactor(ref) * pace * tuning * veteran;
@@ -287,9 +299,10 @@ export function foeStats(enemyId, floorId, difficultyId, partySize = 1, scale = 
   // New heroes recover slowly between basic attacks. Late bosses face much faster builds.
   const bossHealth = 0.68 + 0.36 * progress;
   const seconds = boss ? bossSeconds(floorId) * e.hp * (1 + TOGETHER * (partySize - 1)) : 4.2 * e.hp;
-  const harder = 1 + (strength - 1) * 0.35;
+  const harder = difficultyAttack(difficultyId);
+  const health = difficultyHealth(floorId, difficultyId);
   const minimum = scale.solo && foeStats(enemyId, floorId, difficultyId, 1, scale.solo);
-  const hp = Math.round(dps * seconds * (boss ? heads * bossHealth : 1 + (heads - 1) * 0.5) * strength * groupHealth(floorId, level, partySize, boss));
+  const hp = Math.round(dps * seconds * (boss ? heads * bossHealth : 1 + (heads - 1) * 0.5) * health * groupHealth(floorId, level, partySize, boss));
   const atk = ((blowShare(floorId) * ref.hp) / (1 - mitigation(ref.def, level))) * tuning * harder * (1 + partyAttackBonus(partySize));
   return {
     hp: Math.max(hp, minimum?.hp ?? 0),

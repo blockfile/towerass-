@@ -1,6 +1,6 @@
 /**
  * Repeat-farming simulation, including waves, travel, stairs and wipes.
- * node server/scripts/farming.mjs 4 50,75,81,90,95,100 nightmare,abyssal,legendary 5,8 skilled
+ * node server/scripts/farming.mjs 4 50,75,81-100 nightmare,abyssal,legendary 5,8 skilled
  */
 import { DIFFICULTY_IDS, PARTY_LIMIT, Rng, SIGNS, TICK, TOP_FLOOR, dropChances, repeatDrops, floorOf, levelFor } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
@@ -56,6 +56,8 @@ export function summary(samples) {
   const duration = key => wins.length ? Math.round(sum(wins, key) / wins.length) : null;
   return { floorId, difficultyId, size, player, attempts: samples.length, wins: wins.length,
     timeout: samples.filter(r => r.timeout).length, clearSec: duration('seconds'), bossSec: duration('boss'),
+    longestClearSec: wins.length ? Math.ceil(wins.reduce((max, r) => Math.max(max, r.seconds), 0)) : null,
+    clearsOverTenMinutes: wins.filter(r => r.seconds > 600).length,
     itemsPerHour: +(3600 * sum(samples, 'items') / time).toFixed(2),
     legendaryPerHour: +(3600 * sum(samples, 'legendary') / time).toFixed(3) };
 }
@@ -63,7 +65,15 @@ export function summary(samples) {
 if (process.argv[1]?.endsWith('farming.mjs')) {
   const [runs = '4', floors = '81,100', difficulties = 'nightmare,abyssal,legendary', sizes = '5,8', player = 'skilled'] = process.argv.slice(2);
   if (!Number.isInteger(+runs) || +runs < 1) throw Error('Expected a positive number of runs');
-  for (const floorId of floors.split(',').map(Number)) for (const difficultyId of difficulties.split(',')) for (const size of sizes.split(',').map(Number)) {
+  const ids = floors.split(',').flatMap(part => {
+    const range = /^(\d+)(?:-(\d+))?$/.exec(part.trim());
+    if (!range) throw Error('Expected a floor number or range');
+    const first = Number(range[1]);
+    const last = Number(range[2] ?? first);
+    if (first < 1 || last > TOP_FLOOR || first > last) throw Error('Invalid floor range');
+    return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  });
+  for (const floorId of new Set(ids)) for (const difficultyId of difficulties.split(',')) for (const size of sizes.split(',').map(Number)) {
     const group = Array.from({ length: +runs }, (_, i) => farm({ floorId, difficultyId, size, player, i }));
     console.log(JSON.stringify(summary(group)));
   }
