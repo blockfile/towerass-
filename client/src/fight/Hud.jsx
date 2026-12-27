@@ -9,7 +9,7 @@ import { draughtText } from '../lib/inspect.js';
 import { useMe } from '../lib/me.js';
 import { Bar, Button, Dialog } from '../components/ui.jsx';
 import { FOE_SIGNS } from './signs.js';
-import { cx, number, SLOT_KEYS as KEYS } from '../lib/format.js';
+import { cx, number, runTime, SLOT_KEYS as KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { boundArt } from '../art/bound.js';
 import TravelActions from '../components/TravelActions.jsx';
@@ -369,6 +369,15 @@ function Me({ me }) {
   );
 }
 
+function RunClock() {
+  const [elapsed, setElapsed] = useState(() => runTime(net.now()));
+  useEffect(() => {
+    const timer = setInterval(() => setElapsed(runTime(net.now())), 500);
+    return () => clearInterval(timer);
+  }, []);
+  return <span className="run-clock" role="timer" aria-label="Run time">{elapsed}</span>;
+}
+
 function HudTools({ floor, monsterLevel, difficulty, size, onSize, sound, onSound, onLeave, ping }) {
   return (
     <div className="hud-tools">
@@ -384,7 +393,12 @@ function HudTools({ floor, monsterLevel, difficulty, size, onSize, sound, onSoun
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H4v16h8M9 12h12m-5-5 5 5-5 5" /></svg><span>Leave</span>
         </button>
       </div>
-      <div className="hud-floor">{ping > 90 && <span>{ping} ms</span>}<Glyph id="tower" className="size-4" /> Floor {floor} · Lv. {monsterLevel}<b>{difficultyOf(difficulty).name}</b></div>
+      <div className="hud-floor">
+        <RunClock />
+        {ping > 90 && <span>{ping} ms</span>}
+        <div className="hud-location"><Glyph id="tower" className="size-4" /> Floor {floor} · Lv. {monsterLevel}</div>
+        <b>{difficultyOf(difficulty).name}</b>
+      </div>
     </div>
   );
 }

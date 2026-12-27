@@ -23,7 +23,7 @@ import { ALL_BUILDS, career, readBuild } from './career.mjs';
 import { PLAYERS, Player } from './player.mjs';
 
 // Use the same party cores and seeds at both sizes to isolate extra party scaling.
-const UPPER = [
+export const UPPER = [
   ['warrior:bulwark', 'cleric:mercy', 'mage:ruin', 'assassin:shadow', 'bard:hymns', 'archer:marksman', 'warrior:warpath', 'mage:rime'],
   ['warrior:bulwark', 'cleric:mercy', 'archer:marksman', 'bard:hymns', 'mage:rime', 'assassin:venom', 'archer:trapper', 'mage:ruin'],
   ['warrior:bulwark', 'cleric:mercy', 'assassin:venom', 'mage:rime', 'archer:trapper', 'bard:dirges', 'assassin:shadow', 'warrior:warpath'],

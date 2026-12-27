@@ -1,6 +1,11 @@
 import { CLASSES, STATS, skillAt } from '@ascension/shared';
 
 export const number = (n) => Math.round(n).toLocaleString('en-US');
+export function runTime(seconds) {
+  const total = Math.max(0, Math.floor(seconds));
+  return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+}
+
 /** "62%", "2.5%" */
 export const percent = (n) => `${(Math.round(n * 10) / 10).toLocaleString('en-US')}%`;
 export const statValue = (id, v) => `${(Math.round(v * 10) / 10).toLocaleString('en-US')}${STATS[id].pct ? '%' : ''}`;

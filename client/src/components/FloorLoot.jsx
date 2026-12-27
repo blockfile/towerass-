@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BOUND, CLASSES, FINE_FLOOR, LEAST, SLOTS, STATS, difficultyOf, dropChances, floorOf, itemProfile, modsOfItem, lootOf, powerWords, rarityOf, rarityRank, relicOf, weaponClass } from '@ascension/shared';
-import { DropTable, findWords } from './DropChances.jsx';
+import { DropTable, FarmingOdds, findWords } from './DropChances.jsx';
 import { ItemIcon } from './icons.jsx';
 import { Button, Dialog } from './ui.jsx';
 
@@ -19,7 +19,7 @@ function Picture({ piece, preview, className }) {
 }
 
 /** What a hero of this class can find on a floor, the relic of its boss first. Opens to names, powers and all chances. */
-export default function FloorLoot({ floorId, difficultyId, classId }) {
+export default function FloorLoot({ floorId, difficultyId, classId, compact = false }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState('common');
   const choices = dropChances(floorId, difficultyId);
@@ -29,6 +29,7 @@ export default function FloorLoot({ floorId, difficultyId, classId }) {
   const ownWeapon = pieces.find(p => p.weapon === CLASSES[classId].weapon);
   return (
     <>
+      {compact ? <button type="button" className="loot-link" aria-haspopup="dialog" onClick={() => setOpen(true)}>Loot odds</button> :
       <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="fd-loot group">
         <span className="fd-loot-icons flex shrink-0" aria-hidden="true">{pieces.slice(0, 4).map((p) => <Picture key={p.id} piece={p} className="size-8" />)}</span>
         <span className="fd-loot-text min-w-0 flex-1">
@@ -37,8 +38,13 @@ export default function FloorLoot({ floorId, difficultyId, classId }) {
         </span>
         <span className="fd-loot-short">Loot &amp; odds</span>
         <svg viewBox="0 0 12 18" className="w-2 text-gold" aria-hidden="true"><path d="m2 1 8 8-8 8" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
-      </button>
+      </button>}
       <Dialog open={open} onClose={() => setOpen(false)} title={`Found on floor ${floorId}`} className="w-[92vw] sm:max-w-3xl!" actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
+        <div className="loot-summary">
+          <Picture piece={relic} preview={preview} className="size-16" />
+          <div><strong>{relic.name}</strong><p>{findWords(difficultyId)}</p></div>
+        </div>
+        <FarmingOdds floorId={floorId} difficultyId={difficultyId} />
         {ownWeapon && <p className="mb-3 text-sm text-bone-dim">Any job can find and sell these weapons. Each job equips its own. Your first clear also gives <strong className="text-gold">{ownWeapon.name}</strong> at Rare or better.</p>}
         <p className="mb-2 text-sm text-bone-dim">Each item has fixed traits. Higher rarities unlock more of them. A job name on an accessory or armor suggests a build.</p>
         <div role="group" aria-label="Preview rarity" className="mb-3 flex flex-wrap items-center gap-1.5">
@@ -64,7 +70,7 @@ export default function FloorLoot({ floorId, difficultyId, classId }) {
           ))}
         </ul>
         <h3 className="mt-3 mb-1 text-2xl">Chances on {difficultyOf(difficultyId).name}</h3>
-        <p className="text-sm text-bone-dim">{findWords(difficultyId)}</p>
+        <p className="text-sm text-bone-dim">Rarity chances for each type of drop.</p>
         <DropTable floorId={floorId} difficultyId={difficultyId} />
         {floorId < FINE_FLOOR && <p className="mt-2 text-sm text-bone-dim">Mythical and Legendary pieces begin at floor {FINE_FLOOR}.</p>}
       </Dialog>

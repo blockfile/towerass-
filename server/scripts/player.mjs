@@ -91,7 +91,10 @@ export class Player {
       const clear = (dx, dz) => {
         for (let t = 0; t <= 0.6; t += 0.06) {
           const [x, z] = [this.x + dx * walk * t, this.z + dz * walk * t];
-          if (Math.hypot(x, z) > ARENA_RADIUS - 0.5) return t;
+          if (fight.lab && fight.stage === 'wave') {
+            const [px, pz] = fight.ground.place(x, z, 0.5);
+            if (Math.hypot(px - x, pz - z) > 0.001) return t;
+          } else if (Math.hypot(x, z) > ARENA_RADIUS - 0.5) return t;
           for (const s of seen) if (now + t >= s.born && Math.hypot(s.x + s.vx * (now + t - s.born) - x, s.z + s.vz * (now + t - s.born) - z) < s.r + 0.38) return t;
         }
         return 1;
@@ -140,7 +143,9 @@ export class Player {
       }
     }
     const r = Math.hypot(this.x, this.z);
-    if (r > ARENA_RADIUS - 0.5) {
+    if (fight.lab && fight.stage === 'wave') {
+      [this.x, this.z] = fight.ground.place(this.x, this.z);
+    } else if (r > ARENA_RADIUS - 0.5) {
       this.x *= (ARENA_RADIUS - 0.5) / r;
       this.z *= (ARENA_RADIUS - 0.5) / r;
       this.side *= -1;

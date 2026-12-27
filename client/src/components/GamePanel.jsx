@@ -24,6 +24,7 @@ export default function GamePanel({ active }) {
     const dialog = ref.current;
     const title = document.title;
     dialog.showModal();
+    dialog.querySelector('.panel-heading-name').focus({ preventScroll: true });
     return () => {
       dialog.close();
       document.title = title;
@@ -41,7 +42,7 @@ export default function GamePanel({ active }) {
       onClick={(e) => { if (backdrop.current && e.target === ref.current && e.detail < 2) close(); }}>
       <div className="panel-frame">
         <header className="panel-heading">
-          <div className="panel-heading-name">
+          <div className="panel-heading-name" tabIndex={-1}>
             <Glyph id={id} className="size-6" />
             <strong>{name}</strong>
             <span>{hero ? character.name : SHOPS[id].merchant.name}</span>

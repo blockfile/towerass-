@@ -15,13 +15,13 @@ function Draught({ id, c, change }) {
   const total = draughtPrice(id, c.progress) * n;
   const gives = hpPct ? `Gives back ${number(c.stats.hp * hpPct)} of your ${number(c.stats.hp)} HP` : `Gives back ${number(c.stats.mana * manaPct)} of your ${number(c.stats.mana)} mana`;
   return (
-    <Slab as="li" className="@container flex min-w-0 flex-col p-4 sm:p-6">
+    <Slab as="li" data-potion={id} className="potion-card @container flex min-w-0 flex-col p-4 sm:p-6">
       <div className="flex items-center gap-3 sm:flex-col sm:text-center">
-        <div className="grid shrink-0 place-items-center bg-[radial-gradient(circle,var(--glow),transparent_68%)] sm:size-[clamp(8rem,24dvh,14rem)]" style={{ '--glow': GLOW[id] }}><ThingIcon id={id} art eager className="size-20 @min-[18rem]:size-28 sm:size-[92%]" /></div>
+        <div className="potion-orbit grid shrink-0 place-items-center bg-[radial-gradient(circle,var(--glow),transparent_68%)] sm:size-[clamp(8rem,24dvh,14rem)]" style={{ '--glow': GLOW[id] }}><ThingIcon id={id} art eager className="size-20 @min-[18rem]:size-28 sm:size-[92%]" /></div>
         <div>
           <h2 className="text-3xl sm:text-4xl">{name}</h2>
           <p className="mt-1.5">{gives}</p>
-          <p className="mt-1 text-dusk-300">You have {number(c.potions[id] ?? 0)}</p>
+          <p className="potion-held">In bag <strong>{number(c.potions[id] ?? 0)}</strong></p>
         </div>
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-3 sm:mt-7">
@@ -30,7 +30,7 @@ function Draught({ id, c, change }) {
           <output className="w-11 text-center text-lg font-bold">{n}</output>
           <Button className="w-12 px-0" aria-label="One more" disabled={n >= MOST} onClick={() => setN(n + 1)}>+</Button>
         </div>
-        <Button className="min-w-32 flex-1 px-3" disabled={c.gold < total} busy={change.isPending && change.variables.id === id} onClick={() => change.mutate({ id, quantity: n }, { onSuccess: () => setN(1) })}>
+        <Button variant="primary" className="min-w-32 flex-1 px-3" disabled={c.gold < total} busy={change.isPending && change.variables.id === id} onClick={() => change.mutate({ id, quantity: n }, { onSuccess: () => setN(1) })}>
           Buy for <Money amount={total} short={c.gold < total} />
         </Button>
       </div>

@@ -8,11 +8,12 @@ import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemPower, ItemStats, ItemTile, fullName, gearKind, rarityColor } from '../components/ItemCard.jsx';
 import Experience from '../components/Experience.jsx';
 import { SkillTile } from '../components/SkillTree.jsx';
+import FloorLoot from '../components/FloorLoot.jsx';
 import { Things } from '../components/Things.jsx';
 import { SellDialog } from '../components/market/SellForm.jsx';
 import { Bar, Button, Dialog, Slab } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
-import { cx, number } from '../lib/format.js';
+import { cx, number, runTime } from '../lib/format.js';
 import { refreshMe, useMe } from '../lib/me.js';
 import { toast } from '../lib/toast.js';
 import { floorForReaction, placeName, wayTo } from '../lib/tower.js';
@@ -191,7 +192,7 @@ export default function Results({ fightId, result: r, allies }) {
         <header className="report-title">
           <img src={crest} alt="" />
           <div>
-            <p className="report-location">Floor {floor.id} <span>·</span> {floor.name} <span>·</span> {difficultyOf(r.difficultyId).name}</p>
+            <p className="report-location">Floor {floor.id} <span>·</span> {floor.name} <span>·</span> {difficultyOf(r.difficultyId).name}{Number.isFinite(r.duration) && <b className="report-time">Run {runTime(r.duration)}</b>}</p>
             <h1>{r.won ? 'Floor cleared' : 'You have fallen'}</h1>
             {!r.won && <p>You got {Math.round(r.progress * 100)}% of the way.</p>}
             {r.firstClear && <p className="report-first">First clear · {r.part < 1 ? 'Bonus' : 'Double'} EXP and gold</p>}
@@ -206,7 +207,10 @@ export default function Results({ fightId, result: r, allies }) {
           {selected && <Loot items={r.items} selected={selected} onSelect={setSelectedId} worn={worn} offer={offer} onPick={setItem} />}
 
           <section className="report-card report-rewards" aria-label="Rewards">
-            <h2>Rewards</h2>
+            <div className="report-reward-heading">
+              <h2>Rewards</h2>
+              {me?.character && <FloorLoot classId={me.character.classId} floorId={floor.id} difficultyId={r.difficultyId} compact />}
+            </div>
             <Things things={things} className="report-things" />
             <dl>
               <Fact name="Base EXP">+{number(r.exp)}</Fact>

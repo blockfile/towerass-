@@ -105,7 +105,7 @@ function Destinations({ town, sales }) {
         const place = placeOf(id);
         const sold = id === 'market' && sales > 0;
         return (
-          <button key={id} type="button" className={cx(id === 'gate' && 'is-gate')} onClick={() => town.goTo(id)}
+          <button key={id} type="button" data-stop={id} className={cx(id === 'gate' && 'is-gate')} onClick={() => town.goTo(id)}
             title={place.name + ' · ' + place.does} aria-label={'Walk to ' + inSentence(place.name) + (sold ? ', ' + soldWords(sales) : '')}>
             <Glyph id={SIGN[id]} />
             {STOP_LABEL[id]}

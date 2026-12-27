@@ -26,7 +26,7 @@ const SIDE = {
 function Side({ kind, wallet, fresh, on, main, onConnect, onRobinhood, onDisconnect }) {
   const { title, others, connect, explorers, place } = SIDE[kind];
   return (
-    <section aria-labelledby={`side-${kind}`} className={cx('flex min-w-0 flex-col items-start lg:row-start-1 lg:self-start lg:pt-30', place)}>
+    <section aria-labelledby={`side-${kind}`} className={cx('vault-choice flex min-w-0 flex-col items-start lg:row-start-1', place)}>
       <h2 id={`side-${kind}`} tabIndex={-1} className="flex items-center gap-3 text-3xl outline-none">
         <Emblem kind={kind} className={cx('size-9 lg:hidden', wallet ? 'text-gold' : 'text-dusk-500')} />
         {title}
@@ -151,7 +151,7 @@ export default function Vault() {
   }, [next, calm]);
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 pt-5 pb-14 sm:pt-8 lg:px-6">
+    <div className="vault-room mx-auto w-full max-w-[1500px] px-4 pt-5 pb-14 sm:pt-8 lg:px-6">
       <h1 className="text-5xl">The Vault</h1>
       <p className="mt-3 text-lg text-bone-dim">
         “{MAREN.lines[0]}” <span className="text-base whitespace-nowrap text-dusk-300">{MAREN.name}, {MAREN.role}</span>
@@ -163,7 +163,7 @@ export default function Vault() {
         </p>
       )}
 
-      <div className="mt-4 grid items-center gap-x-10 gap-y-9 lg:grid-cols-[1fr_minmax(0,29rem)_1fr]">
+      <div className="vault-choices mt-4 grid items-center gap-x-10 gap-y-9 lg:grid-cols-[1fr_minmax(0,29rem)_1fr]">
         <div ref={door} className="mx-auto w-full max-w-[clamp(8rem,100dvh-32rem,21rem)] scroll-mt-20 scroll-mb-20 lg:col-start-2 lg:row-start-1 lg:max-w-none">
           <VaultDoor set={{ solana: !!mine.solana, evm: !!mine.evm }} onPick={on ? (kind) => setAsking({ kind }) : undefined} />
         </div>
@@ -187,7 +187,7 @@ export default function Vault() {
         The Ascension will never ask for your recovery phrase.
       </p>
 
-      <div className="mt-14 grid gap-x-16 gap-y-12 lg:grid-cols-2">
+      <div className="vault-info mt-14 grid gap-x-16 gap-y-12 lg:grid-cols-2">
         <section aria-labelledby="vault-mail">
           <h2 id="vault-mail" tabIndex={-1} className="text-2xl outline-none">Email and password</h2>
           {me.hasPassword ? (

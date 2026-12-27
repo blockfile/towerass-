@@ -153,6 +153,7 @@ On your own computer this works without any setting. Online, set `PUBLIC_ORIGIN`
 | `npm run dev` | API and WebSocket on port 4100, client on port 5180. Saving a file in `server/src` or `shared/src` starts the server again, which ends running fights |
 | `npm test` | Tests of the rules, client warnings and town hints, fight engine, API, parties and rewards |
 | `npm run balance` | Simulates players of four skill levels on ten floors and prints how often they win. `npm run balance -- 24 40,100 roles` compares parties, `paths` the skill paths; see the top of `server/scripts/balance.mjs` |
+| `node server/scripts/farming.mjs 4 90 nightmare,abyssal,legendary 5,8 skilled` | Measures full clears, boss time and per-hero farming yield including wipes. See the [494-attempt farming report](docs/farming-benchmark.md). |
 | `npm run balance -- 4 81,90,100 upper skilled` | Compares geared parties of five and eight on Normal. The `boss(s)` column averages winning fights from the boss waking up to defeat. The target for floors 81–100 is 5–8 minutes. |
 | `node server/scripts/skill-audit.mjs` | Checks each rank of every skill. Add `--json` for stationary target measurements. |
 | `npm run build`, then `npm start` | Builds the client and serves the whole game from port 4100 |
