@@ -267,7 +267,7 @@ export class Game {
     for (const f of fight.fields) this.auras.field(f, f.by === m.id);
     for (const s of fight.songs) this.auras.song(s, s.by === m.id);
     useFight.setState({
-      phase: 'live', offline: false, problem: null, floorId: fight.floorId, difficultyId: fight.difficultyId, boss: null,
+      phase: 'live', offline: false, problem: null, floorId: fight.floorId, monsterLevel: fight.monsterLevel, difficultyId: fight.difficultyId, boss: null,
       ...(fight.stage === 'intro' && { banner: { key: 'intro', title: floor.name, sub: `Floor ${floor.id}${fight.difficultyId === 'normal' ? '' : `, ${difficultyOf(fight.difficultyId).name}`}`, tone: 'floor' } }),
     });
     // The names say who the others are; a ring on the floor says which one is you.
@@ -391,13 +391,11 @@ export class Game {
       el.append(name);
     }
     let signs = null;
-    if (u.view.crowned) {
-      const crown = document.createElement('span');
-      crown.textContent = '♛ Elite';
-      crown.style.color = '#ffdc7b';
-      el.append(crown);
-    }
     if (u.kind === 'foe') {
+      const level = document.createElement('span');
+      level.className = u.view.crowned ? 'enemy-level is-elite' : 'enemy-level';
+      level.textContent = `${u.view.crowned ? '♛ Elite · ' : ''}Lv. ${u.view.level}`;
+      el.append(level);
       signs = document.createElement('em');
       el.append(signs);
     }
@@ -490,7 +488,7 @@ export class Game {
         if (e.unit.boss) {
           const def = ENEMIES[e.unit.enemyId];
           this.boss = s;
-          this.banner({ title: def.name, sub: def.title, tone: 'boss' });
+          this.banner({ title: def.name, sub: `Lv. ${e.unit.level} · ${def.title}`, tone: 'boss' });
           sfx.boss();
           this.jolt(0.6);
           this.at(e.wake - 0.9, () => !s.gone && s.actor.play('cast'));
@@ -1632,7 +1630,7 @@ export class Game {
       },
       songs,
       allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
-      boss: boss && { incoming, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
+      boss: boss && { incoming, level: boss.view.level, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
     };
     // Only what changed is handed on, so the HUD is not drawn again for nothing.
     this.shown ??= {};

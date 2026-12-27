@@ -222,7 +222,7 @@ function Boss({ game, boss, compact }) {
               <Sign id={boss.incoming} className="size-5" />
               Incoming · {boss.incoming === 'frightened' ? 'Fear' : STATUSES[boss.incoming].name}
             </HoverTip>
-          ) : boss.name}
+          ) : <>Lv. {boss.level} · {boss.name}</>}
         </h2>
         <strong>{Math.ceil(boss.hp / boss.maxHp * 100)}%</strong>
       </div>
@@ -354,7 +354,7 @@ function Me({ me }) {
   );
 }
 
-function HudTools({ floor, difficulty, size, onSize, sound, onSound, onLeave, ping }) {
+function HudTools({ floor, monsterLevel, difficulty, size, onSize, sound, onSound, onLeave, ping }) {
   return (
     <div className="hud-tools">
       <div className="hud-tool-row">
@@ -369,7 +369,7 @@ function HudTools({ floor, difficulty, size, onSize, sound, onSound, onLeave, pi
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H4v16h8M9 12h12m-5-5 5 5-5 5" /></svg><span>Leave</span>
         </button>
       </div>
-      <div className="hud-floor">{ping > 90 && <span>{ping} ms</span>}<Glyph id="tower" className="size-4" /> Floor {floor}<b>{difficultyOf(difficulty).name}</b></div>
+      <div className="hud-floor">{ping > 90 && <span>{ping} ms</span>}<Glyph id="tower" className="size-4" /> Floor {floor} · Lv. {monsterLevel}<b>{difficultyOf(difficulty).name}</b></div>
     </div>
   );
 }
@@ -474,7 +474,7 @@ export default function Hud({ game, leave }) {
 
       {touch && <div className="pad pointer-events-auto absolute inset-0 z-0"><Stick game={game} /></div>}
 
-      <HudTools floor={s.floorId} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
+      <HudTools floor={s.floorId} monsterLevel={s.monsterLevel} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
         onSound={() => { unlockSound(); setSound(!sound); toggle(!sound); }} onLeave={() => setAsking(true)} />
 
       {s.reviving && !idle && (

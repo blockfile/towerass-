@@ -33,7 +33,7 @@ export const FLOORS = FLOOR_ROWS.map(([name, lore], i) => {
   return {
     id, name, lore,
     region: region.id,
-    /** Enemy level, item level and the hero level the floor expects. */
+    /** Minimum enemy level, item level and the hero level the floor expects. */
     level: id,
     /** Floor multiplier of the reward formula. */
     reward: Math.round((1 + 0.25 * i + 0.012 * i * i) * 100) / 100,

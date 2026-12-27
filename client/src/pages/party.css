@@ -83,7 +83,7 @@
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  flex: 1 0 clamp(11rem,30dvh,22rem);
+  flex: 1 0 clamp(10rem, 100dvh - 40.5rem, min(30dvh, 22rem));
   border-block: 1px solid #aa90684f;
   background: #0e192d;
 }

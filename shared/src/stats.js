@@ -3,7 +3,8 @@ import { ATTRS, PER_POINT, spendStats, statPoints, statFactor, PATH_STATS, canPr
 import { SKILLS, skillAt, spellTiming } from './skills.js';
 import { SUPERIOR } from './superior.js';
 import { CLASSES, CLASS_IDS } from './classes.js';
-import { leadOf, partyAttackBonus, recommendedParty } from './combat.js';
+import { fightsOn } from './labyrinth.js';
+import { PARTY_LIMIT, leadOf, partyAttackBonus, recommendedParty } from './combat.js';
 import { ENEMIES } from './foes.js';
 import { TOP_FLOOR, difficultyOf, floorOf } from './floors.js';
 import { ENHANCE_STEP, SLOTS, STATS, STAT_IDS, canEquip, itemStats } from './items.js';
@@ -182,6 +183,48 @@ export function recommendedPower(floorId, difficultyId = 'normal') {
   return Math.round((powerOf(referenceHero(floorId)) * strength ** 0.75) / 10) * 10;
 }
 
+const SYNC_RANGE = 3;
+
+/** Snapshot once on entry. Only base levels set monster level. Power softens the
+ * climb for heroes who have outlevelled their equipment. Floor rewards stay fixed. */
+export function dungeonScale(floorId, party) {
+  const floor = floorOf(floorId).level;
+  const average = Math.round(party.reduce((sum, h) => sum + h.level, 0) / party.length);
+  const level = Math.max(floor, Math.min(TOP_FLOOR, average));
+  const sync = party.some(h => Math.abs(h.level - average) > SYNC_RANGE);
+  // Keep ordinary climbs close to the authored encounter. Blend toward the
+  // party's relative strength over the first twenty levels above the floor.
+  const gap = Math.min(1, (level - floor) / 20);
+  let relative = 0;
+  let veteran = 1;
+  for (const h of party) {
+    const ratio = (h.power ?? powerOf(h.stats)) / powerOf(referenceHero(h.level));
+    relative += Math.min(1.4, Math.max(0.35, Math.sqrt(ratio)));
+    // The strongest overlevelled member retains advanced skills and crits.
+    // Bringing extra beginners must not turn those into a one-shot clear.
+    const excess = Math.max(0, h.level - level - SYNC_RANGE);
+    veteran = Math.max(veteran, 1 + excess / 30 * Math.min(1, ratio));
+  }
+  return { level, sync, veteran, tuning: 1 + gap * (relative / party.length - 1) };
+}
+
+/** Mixed parties fight within three levels of the average. Apply the normal
+ * growth ratios to combat stats only, keeping gear advantages and learned skills. */
+export function dungeonHero(hero, scale) {
+  if (!scale.sync) return hero;
+  const combatLevel = Math.max(scale.level - SYNC_RANGE, Math.min(scale.level + SYNC_RANGE, hero.level));
+  if (hero.level === combatLevel) return hero;
+  // Class growth excludes equipment and learned skills. A lightly geared
+  // newcomer should never outgrow an equally equipped veteran by syncing.
+  const from = classStats(hero.classId, hero.level);
+  const to = classStats(hero.classId, combatLevel);
+  const stats = { ...hero.stats };
+  for (const key of ['hp', 'def', 'atk', 'matk']) {
+    stats[key] = Math.round(stats[key] * to[key] / from[key]);
+  }
+  return { ...hero, combatLevel, stats };
+}
+
 /** 0 on the first floor, 1 on the last, rising faster at the start for a smaller `bend`. */
 const climb = (floorId, bend = 1) => ((floorId - 1) / (TOP_FLOOR - 1)) ** bend;
 /** Evasion against physical attacks. Effective DEX includes job bonuses. */
@@ -198,15 +241,34 @@ const TOGETHER = 0.03;
 /** Seconds a full recommended party of steady players needs for the boss. */
 export const bossSeconds = (floorId) => 40 + 50 * climb(floorId, 0.6);
 
+/** Early bosses have fewer rooms and little protection from eight simultaneous
+ * openers. Aim for a 2–3 minute full run on Normal. The last regions already
+ * sustain this pace. All extra time is earned in combat, with no damage gates. */
+function groupHealth(floorId, level, partySize, boss) {
+  const group = ((partySize - 1) / (PARTY_LIMIT - 1)) ** 2;
+  const early = Math.min(1, Math.max(0, (80 - floorId) / 55));
+  const gap = (level - floorId) / (TOP_FLOOR - 1);
+  if (!boss) return 1 + group * (0.35 * early + 1.1 * gap);
+  const rooms = fightsOn(floorId);
+  const opening = Math.max(0, (10 - floorId) / 9);
+  // Three long waves already take a substantial share of the later dungeons.
+  const extra = rooms === 3 ? 1.35 * early + 0.45 * gap - 0.15 * (1 - early)
+    : (1.35 * early + (1.25 + 1.6 * opening) * gap) * (rooms === 1 ? 1.2 : 1);
+  return 1 + group * extra;
+}
+
 /**
  * Enemy stats. HP is set for the recommended party. A smaller one only lacks what they would do for each other; a larger one raises it.
  * Difficulty strength multiplies HP in full and damage by a smaller share, because blows are already heavy.
  */
-export function foeStats(enemyId, floorId, difficultyId, partySize = 1) {
+export function foeStats(enemyId, floorId, difficultyId, partySize = 1, scale = {}) {
   const e = ENEMIES[enemyId];
-  const ref = referenceHero(floorId);
+  const { level = floorOf(floorId).level, tuning = 1, veteran = 1 } = scale;
+  const ref = referenceHero(level);
   const { strength } = difficultyOf(difficultyId);
-  const dps = ref.atk * ref.knack * critFactor(ref) * steadyDps(floorId);
+  // Keep each floor's patterns and pacing. Higher-level parties have stronger rotations.
+  const pace = steadyDps(floorId) + 0.35 * (steadyDps(level) - steadyDps(floorId));
+  const dps = ref.atk * ref.knack * critFactor(ref) * pace * tuning * veteran;
   const heads = Math.max(partySize, recommendedParty(floorId));
   const boss = e.rank === 'boss';
   const progress = climb(floorId);
@@ -215,13 +277,13 @@ export function foeStats(enemyId, floorId, difficultyId, partySize = 1) {
   const seconds = boss ? bossSeconds(floorId) * e.hp * (1 + TOGETHER * (partySize - 1)) : 4.2 * e.hp;
   const harder = 1 + (strength - 1) * 0.35;
   return {
-    hp: Math.round(dps * seconds * (boss ? heads * bossHealth : 1 + (heads - 1) * 0.5) * strength),
-    armor: boss ? Math.round(floorId * progress) : 0,
-    evasion: enemyEvasion(floorId, boss),
+    hp: Math.round(dps * seconds * (boss ? heads * bossHealth : 1 + (heads - 1) * 0.5) * strength * groupHealth(floorId, level, partySize, boss)),
+    armor: boss ? Math.round(level * climb(level)) : 0,
+    evasion: enemyEvasion(level, boss),
     /** Damage of a blow with dmg 1, before the hero's defense. */
-    atk: ((blowShare(floorId) * ref.hp) / (1 - mitigation(ref.def, floorId))) * harder * (1 + partyAttackBonus(partySize)),
+    atk: ((blowShare(floorId) * ref.hp) / (1 - mitigation(ref.def, level))) * tuning * harder * (1 + partyAttackBonus(partySize)),
     speed: e.speed * (0.95 + 0.25 * ((floorId - 1) / 99)),
-    level: floorOf(floorId).level,
+    level,
     lead: leadOf(floorId),
   };
 }

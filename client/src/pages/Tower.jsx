@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, entryBlock, floorOf, hardestFor, highestCleared, isUnlocked, levelFor, levelsShort, recommendedParty, recommendedPower, regionOf, winPays } from '@ascension/shared';
+import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, dungeonScale, entryBlock, floorOf, foeStats, hardestFor, highestCleared, isUnlocked, levelFor, levelsShort, recommendedParty, recommendedPower, regionOf, winPays } from '@ascension/shared';
 import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { DropChances } from '../components/DropChances.jsx';
@@ -143,11 +143,15 @@ function FloorDetail({ me, floorId, wide }) {
   // Whoever is taken along needs nothing but the level.
   const along = block && taken && party.difficultyId === difficultyId;
   const way = !along ? wayInto(c, floorId, difficultyId) : short ? wayTo(c, needed) : null;
+  const group = along ? party.members : [c];
+  const scale = dungeonScale(floorId, group);
+  const boss = foeStats(floor.boss, floorId, difficultyId, group.length, scale);
   const wanted = recommendedPower(floorId, difficultyId);
   // Without the level, the power does not matter yet. And a floor that is not open yet has another reason first.
   const closed = short > 0 && (along || block === 'level');
-  const [words, tone] = closed ? [`${short} ${short === 1 ? 'level' : 'levels'} short.`, 'text-[#ff9aa9]'] : short ? ['', ''] : verdict(c.power, wanted);
-  const measures = short ? [['Your level', c.level], ['Required', needed]] : [['Your power', c.power], ['Suggested', wanted]];
+  const [words, tone] = closed ? [`${short} ${short === 1 ? 'level' : 'levels'} short.`, 'text-[#ff9aa9]'] : short ? ['', '']
+    : scale.level > floor.level ? [`Enemies Lv. ${scale.level}`, 'text-gold'] : verdict(c.power, wanted);
+  const measures = short ? [['Your level', c.level], ['Required', needed]] : [['Your power', c.power], scale.level > floor.level ? ['Boss HP', boss.hp] : ['Suggested', wanted]];
   const pay = winPays(c, floorId, difficultyId);
   const harder = DIFFICULTIES[DIFFICULTIES.findIndex((d) => d.id === difficultyId) + 1];
 
@@ -198,7 +202,7 @@ function FloorDetail({ me, floorId, wide }) {
         </header>
 
         <div className="fd-encounter">
-          <BossCard className="fd-boss" floorId={floorId} label={<span className="fd-kicker"><Glyph id="crown" className="size-4" />Floor boss</span>} />
+          <BossCard className="fd-boss" floorId={floorId} label={<span className="fd-kicker"><Glyph id="crown" className="size-4" />{along ? 'Party' : 'Solo'} boss · Lv. {boss.level}</span>} />
           <details className="fd-company">
             <summary>
               <span>Enemies &amp; party</span>
@@ -207,6 +211,7 @@ function FloorDetail({ me, floorId, wide }) {
                 {partySize === 1 ? 'Solo friendly' : `${partySize} heroes advised`}
               </span>
             </summary>
+            <p className="my-2 text-sm text-bone-dim">Enemies match your level or the party average. EXP and loot still come from floor {floorId}.</p>
             <Company floorId={floorId} />
             <PartySize floorId={floorId} />
           </details>
