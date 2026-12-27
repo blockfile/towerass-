@@ -39,9 +39,18 @@ export function KeySets({ c, load }) {
   );
 }
 
+const TIERS = ['Job 31–37', 'Job 38–45', 'Job 46–60'];
+const tier = (id) => {
+  const level = placeOfSkill(id).opens;
+  return level < 38 ? 0 : level < 46 ? 1 : 2;
+};
+
 export default function JobSkills({ page, c, selected, raised, onPick, onSource, onSuggest, grab }) {
   const job = SUPERIOR[c.job];
   const way = wayOf(c);
+  const available = jobSkills(c.job);
+  const shown = tier(selected);
+  const group = available.filter(id => tier(id) === shown);
   const skills = loanOptions(c.classId);
   const sources = Object.values(CLASSES).filter((cls) => cls.id !== c.classId);
   const source = SKILLS[selected].lent ? placeOfSkill(SKILLS[selected].lent).classId : sources[0].id;
@@ -52,16 +61,25 @@ export default function JobSkills({ page, c, selected, raised, onPick, onSource,
   );
   return (
     <>
-      {page === 'job' && job && <section className="grid gap-3 border-t border-dusk-700 pt-5">
+      {page === 'job' && job && <section className="grid gap-2 pt-2">
         <header className="flex flex-wrap items-center justify-between gap-1">
-          <h2 className="text-3xl">{job.name}</h2>
+          <h2 className="text-2xl">Job skills <span className="font-body text-sm text-verdigris">{available.filter(id => c.skills[id]).length} learned</span></h2>
           {onSuggest && <Button size="sm" onClick={onSuggest}>Choose for me</Button>}
         </header>
-        <p className="text-bone-dim">Chains use the same key as their first skill. Complete a chain, trigger a strong combo or make a perfect dodge or parry to shorten the wait for {SKILLS[job.master].name}.</p>
-        {nodes(jobSkills(c.job).filter((id) => !SKILLS[id].way))}
-        <h3 className="text-2xl">{way ? 'Your way · ' + SKILLS[way].name : 'Choose a way · Job ' + WAY_LEVEL}</h3>
-        <p className="text-bone-dim">Pick one of these two skills. The first rank is free. Reset skills to change your choice.</p>
-        {nodes(jobSkills(c.job).filter((id) => SKILLS[id].way))}
+        <div className="skill-pages job-tiers" role="group" aria-label="Second job levels">
+          {TIERS.map((label, index) => (
+            <button key={label} type="button" aria-pressed={shown === index} onClick={() => onSource(available.find(id => tier(id) === index))}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {nodes(group.filter(id => !SKILLS[id].way))}
+        {shown === 1 && <>
+          <h3 className="text-xl">{way ? 'Your way · ' + SKILLS[way].name : 'Choose a way · Job ' + WAY_LEVEL}</h3>
+          <p className="text-sm text-bone-dim">Choose one. The first rank is free. Reset skills to change your choice.</p>
+          {nodes(group.filter(id => SKILLS[id].way))}
+        </>}
+        <p className="text-sm text-bone-dim">Chains share a key with their opening skill. Five-rank active skills gain upgrades at ranks 3 and 5.</p>
       </section>}
       {page === 'borrowed' && <section>
         <h2 className="pb-2 text-2xl">Borrowed skills <span className="text-verdigris">{borrowed(c.skills).length} / {LOAN_LEVELS.filter((n) => c.jobLevel >= n).length}</span></h2>

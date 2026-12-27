@@ -1,5 +1,6 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, SKILLS, TAKES, WEAK, WRONG, barred, criticalStatus, forward, givesWay, haste, spellTiming, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { BREAK, SKILLS, TAKES, WEAK, WRONG, attackOf, barred, criticalStatus, forward, givesWay, haste, spellTiming, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { linkCast } from './sequences.js';
 import { dist, mod, r2, r3 } from './measure.js';
 
 /** An ally this close to the aim point is the one that is meant. */
@@ -157,6 +158,7 @@ export const skills = {
       h, at: hit + skill.ends.after, first: true,
       job: { ...job, skill: skill.ends, axe: skill.ends.from && this.axeOf(job), judged: new Map(), struck: new Map(), splashed: new Set() },
     });
+    job.direct = skill.id !== h.basic && !job.again && !skill.part;
     if (skill.iframes) h.safe.push([at, at + skill.iframes]);
     if (skill.kind === 'dash' || skill.kind === 'leap') this.allow(h, skill.range + 0.4, at);
     if (skill.kind === 'blink') {
@@ -179,7 +181,8 @@ export const skills = {
   /** One hit of a cast lands; `first` is when everything else it does happens too. */
   land({ h, job, first }) {
     const { skill } = job;
-    if (skill.kind === 'aid') for (const f of this.under(job)) this.afflict(h, f, skill.to, true, { run: job.run });
+    if (first && (skill.kind === 'aid' || skill.kind === 'song')) linkCast(this, job);
+    if (skill.kind === 'aid') for (const f of this.under(job)) this.afflict(h, f, skill.to, true, { run: job.run, skill });
     else if (!skill.jar) this.strike(h, this.under(job), job);
     if (skill.fever && first && !this.result) this.spreadFever(skill, job);
     if (this.result) return;
@@ -188,7 +191,7 @@ export const skills = {
     }
     if (!first) return;
     if (skill.kind === 'song') this.sing(h, skill);
-    if (skill.kind === 'field') this.layField(h, skill, job.tx, job.tz, { cover: job.cover, craft: job.craft, run: job.run, extra: job.extra });
+    if (skill.kind === 'field') this.layField(h, skill, job.tx, job.tz, { direct: job.direct, cover: job.cover, craft: job.craft, run: job.run, extra: job.extra });
     if (skill.leaves) this.layField(h, { ...skillOf(h, skill.leaves, skill.level), time: skill.leavesTime }, job.tx, job.tz, job);
     if (skill.lingers) this.layField(h, lingering(skill), job.tx, job.tz);
     if (skill.keepSong) this.finishSong(h, skill.keepSong);
@@ -248,6 +251,7 @@ export const skills = {
     // What everyone meets is settled before the first blow lands. What this cast spreads counts for the next one.
     for (const f of foes) if (!f.dead && !this.sleeping(f)) this.judge(h, f, job);
     const before = job.struck.size;
+    if (job.direct && !before && job.judged.size) linkCast(this, job);
     const hit = foes.filter((f) => this.strikeFoe(h, f, job, share));
     this.reached(h, hit, job);
     if (!hit.length) return;
@@ -284,7 +288,7 @@ export const skills = {
     const poison = skill.spreadTo && foe.statuses.get('poison');
     if (poison && !(job.poison?.dps >= poison.dps)) job.poison = { ...poison, from: foe };
     this.hit(h, foe, power * part * (1 + (x >= 1 ? 0 : mark)), skill, {
-      ...met, x: x >= 1 ? Math.min(POT, x + mark) : x, sneak: fresh || skill.kind !== 'field' ? met.sneak : 0,
+      ...met, x: x >= 1 ? Math.min(POT, x + mark + (job.sequenceBonus ?? 0)) : x, sneak: fresh || skill.kind !== 'field' ? met.sneak : 0,
     });
     if (fresh) {
       if (mark) this.strip(foe, 'mark');
@@ -298,7 +302,7 @@ export const skills = {
       return true;
     }
     this.addPoise(foe, skill.poise * part * (1 + mod(h, 'poise') + 0.003 * (h.attrs?.str ?? 0) + this.value(h, 'sway')) * (combo?.poise ?? 1));
-    this.afflict(h, foe, leaves, fresh, { run: job.run });
+    this.afflict(h, foe, leaves, fresh, { run: job.run, skill });
     return true;
   },
   /** What a skill leaves on an enemy. What tires the enemy takes hold once per cast, not with every hit. */
@@ -339,7 +343,7 @@ export const skills = {
     if (!combo.stays) this.strip(foe, combo.on);
     if (h.master && isStrong(combo)) this.makeReady(h, [h.master], SOONER.combo);
     if (combo.rest && !foe.dead) this.wound(foe, h, st.dps * (st.until - st.paid) * this.force(h, foe), { s: skill.id, c: combo.id });
-    if (combo.to && !foe.dead) this.grant(foe, combo.to, h);
+    if (combo.to && !foe.dead) this.grant(foe, combo.to, h, { skill });
     const power = skill.power * (skill.kind === 'field' ? FIELD_BLOW : 1);
     for (const f of others) {
       if (this.result) return;
@@ -350,7 +354,7 @@ export const skills = {
       } else {
         // One cast bursts over the same enemy once, however many it sets off.
         splashed.add(f.id);
-        this.wound(f, h, h.stats.atk * power * combo.burst.share * this.force(h, f), { s: skill.id, c: combo.id });
+        this.wound(f, h, attackOf(h.stats, skill) * power * combo.burst.share * this.force(h, f), { s: skill.id, c: combo.id });
       }
     }
   },
@@ -364,11 +368,12 @@ export const skills = {
     return (1 + this.value(h, 'might') + this.value(h, 'focus') + this.value(h, 'verve') + h.heat * mod(h, 'heat')) * (1 - this.value(h, 'weaken')) * (1 + this.value(foe, 'sunder'));
   },
   /** A single blow of `power` x attack, with everything that only blows profit from. */
-  hit(h, foe, power, { id, s = id, critIf, element: e }, { x, combo, wrong, critical, sneak = 0 } = NOTHING) {
+  hit(h, foe, power, skill, { x, combo, wrong, critical, sneak = 0 } = NOTHING) {
+    const { id, s = id, critIf, element: e } = skill;
     const broken = foe.brokenUntil > this.now;
     const sure = critical || (critIf && !wrong && (critIf === 'any' || (broken && [critIf].flat().includes('broken'))));
     const crit = sneak > 0 || sure || this.rng.chance(h.stats.crit / 100 + this.value(h, 'keen'));
-    let n = h.stats.atk * power * (x + sneak) * this.force(h, foe) * this.rng.range(0.95, 1.05);
+    let n = attackOf(h.stats, skill) * power * (x + sneak) * this.force(h, foe) * this.rng.range(0.95, 1.05);
     if (crit) n *= h.stats.critDmg / 100;
     if (broken) n *= 1 + BREAK.bonus + mod(h, 'vsBroken');
     if (foe.statuses.size) n *= 1 + mod(h, 'vsStatus') + (h.classId === 'assassin' ? 0.2 : 0);
@@ -454,7 +459,7 @@ export const skills = {
   layField(h, skill, x, z, from) {
     const field = {
       id: this.nextId++, h, skill, x, z, born: this.now, until: this.now + skill.time, next: this.now,
-      job: { h, skill, tx: x, tz: z, run: from?.run, extra: from?.extra, area: { x, z, r: skill.r }, judged: from?.judged ?? new Map(), struck: from?.struck ?? new Map(), splashed: from?.splashed ?? new Set(), cover: from?.cover, craft: from?.craft },
+      job: { h, skill, direct: from?.direct && !from.skill, tx: x, tz: z, run: from?.run, extra: from?.extra, area: { x, z, r: skill.r }, judged: from?.judged ?? new Map(), struck: from?.struck ?? new Map(), splashed: from?.splashed ?? new Set(), cover: from?.cover, craft: from?.craft },
     };
     this.fields.push(field);
     this.events.push(this.fieldView(field));
@@ -467,7 +472,11 @@ export const skills = {
       if (f.skill.power) this.strike(f.h, this.foesIn({ k: 'circle', ...f.job.area }), f.job);
       // Only the moment it is laid can be an ambush. Later it gives nobody away.
       Object.assign(f.job, { cover: undefined, ambush: 0 });
-      for (const a of f.skill.aid) this.aid(f.h, a, this.receivers(a, f.job));
+      for (const a of f.skill.aid) {
+        const targets = this.receivers(a, f.job);
+        if (targets.length) linkCast(this, f.job);
+        this.aid(f.h, a, targets);
+      }
       if (this.result) return;
     }
     this.fields = this.fields.filter((f) => this.now < f.until);
@@ -508,7 +517,7 @@ export const skills = {
   soundSong(song, time) {
     const { h, skill, r } = song;
     const area = { x: h.x, z: h.z, r };
-    const how = { song, time, beat: this.now < h.beatUntil ? 1 + mod(h, 'beat') : 1 };
+    const how = { song, skill, time, beat: this.now < h.beatUntil ? 1 + mod(h, 'beat') : 1 };
     for (const a of skill.aid) this.aid(h, a, this.receivers(a, { h, skill, area }), how);
     const hear = skill.to.length ? this.foesIn({ k: 'circle', ...area }) : [];
     for (const f of hear) this.afflict(h, f, skill.to, true, how);

@@ -5,7 +5,7 @@ import Experience from '../components/Experience.jsx';
 import { useMe } from '../lib/me.js';
 import { Bar, Button, Dialog } from '../components/ui.jsx';
 import { FOE_SIGNS } from './signs.js';
-import { cx, number } from '../lib/format.js';
+import { cx, number, SLOT_KEYS as KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { boundArt } from '../art/bound.js';
 import Route from './Route.jsx';
@@ -21,7 +21,6 @@ const Drawing = memo(SkillIcon);
 const Flask = memo(PotionIcon);
 const Sign = memo(StatusIcon);
 const ManaDrop = memo(() => <svg viewBox="0 0 24 24" className="lack" aria-hidden="true"><path d="M12 2c4.5 5.7 7 9.3 7 12.8a7 7 0 0 1-14 0C5 11.3 7.5 7.7 12 2z" fill="currentColor" /></svg>);
-const KEYS = ['1', '2', '3', '4', 'Q', 'R'];
 /** How long a key stays down after a press, in seconds. */
 const PRESS = 0.14;
 

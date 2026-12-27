@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { leadOf } from '@ascension/shared';
 import { useMedia } from '../lib/hooks.js';
+import { SLOT_KEYS } from '../lib/format.js';
 import { seconds } from '../lib/tower.js';
 import { Button, Dialog } from './ui.jsx';
 
@@ -8,7 +9,7 @@ const KEYS = [
   [['W', 'A', 'S', 'D'], 'Move'],
   [['Space'], 'Dodge'],
   [['Mouse'], 'Aim'],
-  [['1', '2', '3', '4', 'Q', 'R'], 'Skills'],
+  [SLOT_KEYS, 'Skills'],
   [['Left click'], 'Attack'],
   [['Z', 'X'], 'Potions'],
   [['Right click'], 'Parry'],
@@ -73,7 +74,7 @@ function Guide({ open, onClose, onStart, floorId, label }) {
         </dl>
       )}
       <ul className="mt-5 grid gap-2">
-        <li><strong>Six skills</strong> can come with you. Choose them on your hero’s page.</li>
+        <li><strong>Eight skills</strong> can come with you. Choose them on your hero’s page.</li>
         <li><strong>Ground with soft edges is yours.</strong> Clouds, fires and healing light from your party never hurt you.</li>
         <li><strong>Unseen</strong> means no enemy finds you. They strike where you vanished, so step away. Your next blow is an ambush and shows you again, and so does being hit.</li>
         <li><strong>A song</strong> works while you stand inside the bard’s ring of notes.</li>

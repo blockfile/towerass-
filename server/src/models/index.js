@@ -93,6 +93,7 @@ const itemSchema = new Schema({
   rarity: { type: String, enum: RARITY_IDS, required: true },
   level: { type: Number, required: true },
   stats: { type: Mixed, required: true },
+  splitAttack: Boolean,
   subs: { type: [{ _id: false, stat: String, value: Number }], default: [] },
   /** One of POWERS, on epic and legendary finds. */
   power: { type: String, default: undefined },

@@ -109,7 +109,7 @@ test('the best combo counts, a wrong effect only without one, and light blows ne
   assert.deepEqual(G.skillReactions('icelance').wrong, ['frozen']);
 });
 
-test('every skill with a reach reaches further with every level, about a third in all', () => {
+test('every skill with a reach reaches further with every level, at the same rate per rank', () => {
   const far = ({ kind }) => Object.entries(G.REACH[kind] ?? {}).filter(([, share]) => share === 1).map(([k]) => k);
   for (const s of active) {
     const keys = far(s).filter((k) => s[k]);
@@ -122,7 +122,7 @@ test('every skill with a reach reaches further with every level, about a third i
       const share = G.skillAt(s.id, 4)[k] / s[k];
       assert.ok(share > 1.08 && share < 1.14, `${s.id} ${k} ${share}`);
       const all = G.skillAt(s.id, s.max)[k] / s[k];
-      assert.ok(all > (s.lent ? 1.12 : 1.3) && (s.kind === 'song' || all < 1.9), `${s.id} ${k} ${all}`);
+      assert.ok(all > (s.lent || s.advanced ? 1.12 : 1.3) && (s.kind === 'song' || all < 1.9), `${s.id} ${k} ${all}`);
     }
   }
 });

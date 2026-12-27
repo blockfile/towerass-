@@ -9,7 +9,7 @@
  * Whatever takes away an enemy's choices tires: see TAKES and TIRED in shared/src/effects.js. The enemy keeps count
  * per kind in `tired`: { [word]: { n, until } }, so nothing can hold it for ever.
  */
-import { EFFECT, PUTS_OUT, STATUSES, TAKES, TIRED, barred, mitigation } from '@ascension/shared';
+import { EFFECT, PUTS_OUT, STATUSES, TAKES, TIRED, attackOf, barred, mitigation } from '@ascension/shared';
 import { mod, r3 } from './measure.js';
 
 /** Damage and healing over time are given once per second. */
@@ -24,7 +24,7 @@ export const statuses = {
   },
 
   /** The stronger one of a kind stays, an equal one lasts longer. A song may always change what it gave itself. */
-  give(u, id, { until, value = 0, dps = 0, h = null, by = null, song = null, run }) {
+  give(u, id, { until, value = 0, dps = 0, h = null, by = null, song = null, run, attack }) {
     const foe = !u.characterId;
     const old = u.statuses.get(id);
     if (foe && barred(id, u.statuses)) return;
@@ -37,7 +37,7 @@ export const statuses = {
       if (!veil) return;
       ({ until, value } = veil);
     } else if (id === 'taunt') this.reveal(u);
-    const st = { until, value, dps, h, by, song, run, paid: this.now, told: old?.told ?? 0, since: this.now };
+    const st = { until, value, dps, attack, h, by, song, run, paid: this.now, told: old?.told ?? 0, since: this.now };
     const more = old ? strength(st) - strength(old) : 1;
     const equal = Math.abs(more) < 1e-6;
     if (old) {
@@ -108,13 +108,14 @@ export const statuses = {
   },
 
   /** A status from a hero's skill, as strong as that hero makes it. */
-  grant(u, s, h, { time = s.time, beat = 1, song = null, run } = {}) {
+  grant(u, s, h, { time = s.time, beat = 1, song = null, run, skill } = {}) {
     const other = u.characterId && u !== h;
+    const attack = skill && !u.characterId ? attackOf(h.stats, skill) : h.stats.atk;
     this.give(u, s.id, {
-      run,
+      run, attack,
       until: this.now + time * (other ? 1 + mod(h, 'buffTime') : 1),
       value: (s.value ?? 0) * beat,
-      dps: (s.power ?? 0) * beat * h.stats.atk * (u.characterId ? 1 : 1 + mod(h, 'dot')),
+      dps: (s.power ?? 0) * beat * attack * (u.characterId ? 1 : 1 + mod(h, 'dot')),
       h, song,
     });
   },

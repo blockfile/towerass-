@@ -3,11 +3,11 @@ import { SLOT_KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 
 /** Where the buttons of ARC in fight/keys.js sit under the thumb. */
-const PLACES = ['inner', 'lower left', 'left', 'upper left', 'top', 'top right'];
+const PLACES = ['inner', 'lower left', 'left', 'upper left', 'top', 'top right', 'outer left', 'outer top'];
 const KEYS = { touch: false, one: 'key', click: 'Click', at: (i) => `key ${SLOT_KEYS[i]}` };
 const BUTTONS = { touch: true, one: 'button', click: 'Tap', at: (i) => `the ${PLACES[i]} button` };
 
-/** What the six places are called. A phone has no keys, so there they are buttons, named by where they are in the fight. */
+/** What the eight places are called. A phone has no keys, so there they are buttons, named by where they are in the fight. */
 export const useSpots = () => (useMedia('(hover: none) and (pointer: coarse)') ? BUTTONS : KEYS);
 
 /** Whether a skill, once learned, wants a key: not the basic attack, and nothing that is always active. */

@@ -19,7 +19,8 @@ export const rarityOf = (id) => RARITIES.find((r) => r.id === id);
 export const rarityRank = (id) => RARITY_IDS.indexOf(id);
 
 export const STATS = {
-  atk: { name: 'Attack', base: 2.5, perLevel: 0.62 },
+  atk: { name: 'ATK', base: 2.5, perLevel: 0.62 },
+  matk: { name: 'M.ATK', base: 2.5, perLevel: 0.62 },
   hp: { name: 'HP', base: 18, perLevel: 6 },
   def: { name: 'Defense', base: 3, perLevel: 0.78 },
   crit: { name: 'Crit rate', base: 1.5, perLevel: 0.06, pct: true },
@@ -162,6 +163,11 @@ export function rollItem(rng, { templateId, rarity, level, classId }) {
   for (const [stat, mult] of Object.entries(SLOTS[template.slot].leans[template.lean])) {
     stats[stat] = round(stat, curve(stat, level) * mult * r.mult * bonus * rng.range(0.94, 1.06));
   }
+  // The primary weapon roll supplies both attack bases. Extra rolls are independent.
+  if (stats.atk != null) {
+    const focus = template.weapon === 'staff' ? 1.08 : ['lute', 'mace'].includes(template.weapon) ? 1.05 : template.lean === 'mana' ? 1.25 : 1;
+    stats.matk = round('matk', stats.atk * focus);
+  }
   const pool = STAT_IDS.filter((s) => !(s in stats));
   const subs = [];
   for (let i = 0; i < r.subs && pool.length; i++) {
@@ -169,7 +175,7 @@ export function rollItem(rng, { templateId, rarity, level, classId }) {
     subs.push({ stat, value: Math.max(1, round(stat, curve(stat, level) * 0.42 * r.mult * rng.range(0.85, 1.15))) });
   }
   const power = r.power && !template.boss && !template.bound && rng.pick(Object.keys(POWERS).filter((id) => !POWERS[id].good || POWERS[id].good.includes(classId)));
-  return { templateId, slot: template.slot, rarity, level, stats, subs, ...(power && { power }), enhance: 0 };
+  return { templateId, slot: template.slot, rarity, level, stats, subs, splitAttack: true, ...(power && { power }), enhance: 0 };
 }
 
 /** What a piece does besides its stats: { [mod]: amount }, empty for most. */
@@ -185,6 +191,8 @@ export function itemStats(item) {
   const add = (stat, v) => (out[stat] = round(stat, (out[stat] ?? 0) + v * mult));
   for (const [stat, v] of Object.entries(item.stats)) add(stat, v);
   for (const s of item.subs ?? []) add(s.stat, s.value);
+  // Legacy gear granted its full attack to spells, including any enhanced substat.
+  if (!item.splitAttack && out.atk != null) out.matk ??= out.atk;
   return out;
 }
 

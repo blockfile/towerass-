@@ -4,7 +4,7 @@ import * as G from '../src/index.js';
 
 const all = Object.values(G.SKILLS);
 const KINDS = ['cone', 'nova', 'line', 'dash', 'leap', 'blink', 'shot', 'zone', 'field', 'song', 'aid', 'passive', 'chain'];
-const STAT_MODS = ['hpPct', 'manaPct', 'atkPct', 'defPct', 'crit', 'critDmg', 'speed'];
+const STAT_MODS = ['hpPct', 'manaPct', 'atkPct', 'matkPct', 'defPct', 'crit', 'critDmg', 'speed'];
 
 test('five classes, each with a basic attack and two paths of seven skills nobody else has', () => {
   assert.deepEqual(G.CLASS_IDS, ['warrior', 'assassin', 'mage', 'cleric', 'bard']);
@@ -25,9 +25,10 @@ test('five classes, each with a basic attack and two paths of seven skills nobod
   for (const job of Object.values(G.SUPERIOR)) {
     for (const id of G.jobSkills(job.id)) {
       assert.equal(G.placeOfSkill(id).job, job.id);
+      assert.ok(!seen.has(id), id);
       seen.add(id);
     }
-    for (const step of G.SKILLS[job.chain].steps) seen.add(step);
+    for (const step of G.SKILLS[job.chain].steps) { assert.ok(!seen.has(step), step); seen.add(step); }
   }
   for (const id of Object.keys(G.LOANS)) seen.add(G.lent(id));
   assert.equal(seen.size, all.length, 'no skill without an owner');
@@ -64,7 +65,7 @@ test('every skill can be read and used at every level, and never gets weaker', (
     else if (base.kind === 'chain') assert.equal(base.steps.length, 2);
     else if (base.lent) assert.equal(base.max, G.LOAN_PRICE);
     else {
-      assert.equal(G.skillMilestones(base.id).length, 2, `${base.id} gets something new at 5 and 10`);
+      assert.deepEqual(G.skillMilestones(base.id).map(([rank]) => rank), base.advanced ? [3, 5] : [5, 10], base.id);
       assert.ok(base.clip && base.fx && base.dur > 0 && base.wind >= 0, base.id);
     }
   }
@@ -114,7 +115,8 @@ test('an empty key stays empty, and what may not be on a key leaves its key empt
   const keys = (slots) => G.cleanKeys('mage', skills, slots);
   assert.deepEqual(keys([null, 'frostNova', null, null, null, 'fireball']), [null, 'frostNova', null, null, null, 'fireball']);
   assert.deepEqual(keys(['kindling', 'fireball', 'fireball', 'mend', 'frostNova', null]), [null, 'fireball', null, null, 'frostNova']);
-  assert.deepEqual(keys([null, null, null, null, null, null, 'fireball']), []);
+  assert.deepEqual(keys([...Array(7).fill(null), 'fireball']), [...Array(7).fill(null), 'fireball']);
+  assert.deepEqual(keys([...Array(8).fill(null), 'fireball']), []);
   assert.deepEqual(keys([]), []);
 });
 
@@ -122,13 +124,15 @@ test('a new skill takes the first free key and pushes nobody off', () => {
   assert.deepEqual(G.onFreeKey(['a'], 'n'), ['a', 'n']);
   assert.deepEqual(G.onFreeKey(['a', null, 'b', null], 'n'), ['a', 'n', 'b', null]);
   const six = ['a', 'b', 'c', 'd', 'e', 'f'];
-  assert.equal(G.onFreeKey(six, 'n'), six);
+  const eight = G.onFreeKey(G.onFreeKey(six, 'g'), 'h');
+  assert.deepEqual(eight, [...six, 'g', 'h']);
+  assert.equal(G.onFreeKey(eight, 'n'), eight);
 });
 
 test('choosing for someone fills their empty keys and moves nothing', () => {
   const slots = [null, null, 'fireball', null, null, 'frostNova'];
   const next = G.spendPoints({ classId: 'mage', level: 30, progress: {}, skills: { ...G.newSkills('mage'), frostNova: 1 }, slots }, 'rime');
-  assert.equal(next.slots.length, 6);
+  assert.equal(next.slots.length, G.SKILL_SLOTS);
   assert.ok(next.slots.every(Boolean));
   assert.equal(next.slots[5], 'frostNova');
   assert.ok(['fireball', 'icelance', 'spellweave', 'manaWard', 'blizzard'].includes(next.slots[2]));

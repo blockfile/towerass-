@@ -222,7 +222,7 @@ describe('other help', () => {
 describe('fields', () => {
   it('strike every `every` seconds from landing to end: attack x power per second in all', () => {
     const { fight, foe, h } = duel({ party: [['mage', { skills: { cinderfield: 1 } }]], dice: evenDice });
-    h.stats = { ...h.stats, atk: 1000 };
+    h.stats = { ...h.stats, matk: 1000 };
     const s = skillAt('cinderfield', 1);
     cast(fight, h, 'cinderfield');
     const events = run(fight, s.time + 1.5);

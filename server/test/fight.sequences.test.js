@@ -1,0 +1,91 @@
+import { expect, it } from 'vitest';
+import { SKILLS, SUPERIOR, jobSkills } from '@ascension/shared';
+import { duel, evenDice, of, press, run } from './support/arena.js';
+
+function practice(job, slots, extra = {}, foes = 1) {
+  const skills = { ...Object.fromEntries(slots.map(id => [id, 1])), ...extra };
+  const { fight, h, foe } = duel({
+    party: [[SUPERIOR[job].classId, { level: 95, job, jobLevel: 70, skills, slots, stats: { mana: 200 } }]],
+    dice: evenDice, foes,
+  });
+  function play(skill, time = 1, tx = 0) {
+    press(fight, h, 'cast', fight.now, { skill, tx, tz: 0 });
+    const events = run(fight, time);
+    expect(of(events, 'deny')).toEqual([]);
+    return events;
+  }
+  return { fight, h, foe, play };
+}
+
+it('a same-key chain can extend into six real casts across both jobs', () => {
+  const slots = ['judgement', 'palmSeal', 'pilgrimFlurry', 'mountainFall'];
+  const { fight, play, h } = practice('dawnhammer', slots, { judgement: 5, hammerAndDawn: 2 });
+  const skills = [...Array(3).fill('judgement'), 'palmSeal', 'pilgrimFlurry', 'mountainFall'];
+  const events = skills.flatMap(id => play(id));
+  expect(of(events, 'cast').map(x => x.s)).toEqual(['judgement', 'hammerfall', 'dawnstroke', ...slots.slice(1)]);
+  expect(of(events, 'sequence', { effect: 'finish' })).toMatchObject([{ s: 'mountainFall', count: 6 }]);
+  expect(h.sequence).toBeNull();
+  expect(h.ready.mountainFall).toBeGreaterThan(fight.now);
+  expect(h.mana).toBeLessThan(h.stats.mana);
+});
+
+it('one payoff covers a whole flurry without granting extra links per hit or enemy', () => {
+  const slots = ['ghostWalk', 'hunterMoon', 'nightParade'];
+  const { play, h } = practice('duskwalker', slots, {}, 3);
+  play('ghostWalk');
+  play('hunterMoon');
+  const events = play('nightParade');
+  expect(of(events, 'sequence')).toMatchObject([{ effect: 'finish', count: 3 }]);
+  const hits = of(events, 'dmg', { s: 'nightParade' });
+  expect(hits.length).toBeGreaterThan(5);
+  expect(h.sequence).toBeNull();
+  const control = practice('duskwalker', slots, {}, 3);
+  control.play('hunterMoon');
+  const plain = of(control.play('nightParade'), 'dmg', { s: 'nightParade' });
+  expect(hits.length).toBe(plain.length);
+  for (let i = 0; i < hits.length; i++) {
+    expect(hits[i].n).toBeGreaterThan(plain[i].n * 1.15);
+    expect(hits[i].n).toBeLessThan(plain[i].n * 1.21);
+  }
+});
+
+it('real elemental reactions can extend a sequence, defensive casts spend it early', () => {
+  const { play, h } = practice('stormcaller', ['rainNeedle', 'fork', 'ionPulse', 'staticMantle']);
+  play('rainNeedle');
+  expect(of(play('fork'), 'sequence')).toMatchObject([{ effect: 'link', count: 2 }]);
+  expect(of(play('ionPulse'), 'sequence')).toMatchObject([{ effect: 'link', count: 3 }]);
+  expect(of(play('staticMantle'), 'sequence')).toMatchObject([{ effect: 'shelter', count: 4 }]);
+  expect(h.shield).toBeGreaterThan(h.stats.atk * .74);
+  expect(h.sequence).toBeNull();
+});
+
+it('misses, repeated attacks, cancelled casts, expiry and falling cannot carry a chain', () => {
+  const { fight, h, play } = practice('stormcaller', ['rainNeedle', 'fork', 'sunLance', 'staticMantle']);
+  play('fork', 1, 9);
+  expect(h.sequence).toBeFalsy();
+  play('rainNeedle');
+  play('sunLance', .12);
+  fight.cancelCast(h, fight.now);
+  expect([...h.sequence.keys]).toEqual(['rainNeedle']);
+  h.ready.rainNeedle = 0;
+  play('rainNeedle');
+  expect(h.sequence.keys.size).toBe(1);
+  run(fight, 3);
+  expect(h.sequence).toBeNull();
+  expect(of(play('sunLance', 1.6), 'sequence')).toHaveLength(0);
+  expect(h.sequence.keys.size).toBe(1);
+  h.down = true;
+  fight.tendWays();
+  expect(h.sequence).toBeNull();
+});
+
+for (const j of Object.values(SUPERIOR)) {
+  it(j.name + ' has a working independent starter, link and finisher', () => {
+    const attacks = jobSkills(j.id).filter(id => SKILLS[id].advanced && SKILLS[id].power);
+    expect(attacks).toHaveLength(4);
+    const { play, h } = practice(j.id, attacks);
+    const events = [attacks[0], attacks[1], attacks[3]].flatMap(id => play(id, 1.15));
+    expect(of(events, 'sequence', { effect: 'finish' })).toMatchObject([{ s: attacks[3], count: 3 }]);
+    expect(h.sequence).toBeNull();
+  });
+}

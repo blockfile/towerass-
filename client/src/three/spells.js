@@ -11,7 +11,7 @@
  * c = { a: the caster, at: where they stood, spot: the aim point, yaw, s: the skill, i } and for hit { dir, big, at }
  */
 import * as THREE from 'three';
-import { forward } from '@ascension/shared';
+import { ELEMENTS, forward } from '@ascension/shared';
 
 export const FALL = 0.42;
 const TAU = Math.PI * 2;
@@ -219,6 +219,44 @@ export const FX = {
     hit: (v, t, c) => { v.ring(c.at, c.color, { to: 1.1 * c.big, life: 0.28, vertical: true }); splash(v, c, 9, { dir: null }); } },
 };
 export const fxOf = (name) => FX[name] ?? FX.slash;
+
+// A promoted skill can share the impact palette of a different weapon.
+// Draw the footprint of the actual cast, including its rank-scaled reach.
+export function castFx(skill) {
+  const base = fxOf(skill.fx);
+  if (!skill.advanced) return base;
+  const color = ELEMENTS[skill.element]?.color ?? base.color;
+  const spark = base.spark ?? '#ffedba';
+  return { color, spark, ground: color,
+    cast(v, c) {
+      const { kind, range, w, r, aid } = c.s;
+      if (kind === 'aid') {
+        seal(v, c.at, color, 1.4);
+        lift(v, c.a, spark);
+        v.ring(flat(c.a), color, { to: aid[0].r ?? 1.6, life: .55, width: .09 });
+      } else if (kind === 'line' || kind === 'dash') {
+        const height = .55 + .2 * (c.i % 3);
+        const end = ahead(c, range, height);
+        if (kind === 'dash') v.streak(c.at, c.a, spark, { width: w * .4, life: .36 });
+        v.beam(high(c.at, height), end, color, { width: w * .52, life: .24, power: 1.1 });
+        v.flare(end, spark, 1.1, .23);
+      } else if (kind === 'cone') {
+        swing(v, c, color, { life: .25 });
+        if (!c.i) swing(v, c, spark, { r: r * .8, life: .33 });
+      } else if (kind === 'nova') {
+        spin(v, c, spark);
+        v.ring(flat(c.a), color, { to: r, life: .42, width: .14 });
+      }
+    },
+    land(v, c) {
+      const at = high(c.spot, .07);
+      if (!c.i) seal(v, at, color, c.s.r, .48);
+      v.beam(high(at, 5), at, spark, { width: .65, life: .21 });
+      v.ring(at, color, { to: c.s.r, life: .36, width: .13 });
+      v.emit({ at, color: spark, n: 14, speed: 3, up: 2.4, life: .4, size: .055 });
+    },
+  };
+}
 
 /** What an enemy sees of a skill that strikes it. */
 export function strikeWith(v, name, source, target) {

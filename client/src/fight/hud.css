@@ -5,7 +5,7 @@
   --top: max(env(safe-area-inset-top), var(--gap));
   --left: max(env(safe-area-inset-left), var(--gap));
   --right: max(env(safe-area-inset-right), var(--gap));
-  --key: min(7.1vw, 10vh, calc(var(--scale) * clamp(54px, 4.45vw, 84px)));
+  --key: min(6vw, 10vh, calc(var(--scale) * clamp(54px, 4.45vw, 84px)));
   --ink: #101624f7;
   --rim: #ac9166;
   --plate: linear-gradient(120deg, #1d2a3cf7, #101624f7 62%, #162237f5);
@@ -257,7 +257,7 @@
   .hud-directions button { padding: 6px; }
 }
 @media (max-width: 620px) {
-  .combat-hud { --key: min(12vw, calc(var(--scale) * 53px), 11vh); }
+  .combat-hud { --key: min(10vw, calc(var(--scale) * 53px), 11vh); }
   .hud-keys { display: grid; grid-template-columns: 2fr 1fr 2fr; row-gap: 22px; padding-top: 12px; }
   .hud-spells { grid-area: 1/1/2/-1; }
   .hud-defense { justify-self: end; }

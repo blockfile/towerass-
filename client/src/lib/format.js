@@ -11,7 +11,7 @@ export const aClass = (id) => `${/^[AEIOU]/.test(CLASSES[id].name) ? 'an' : 'a'}
 export const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
 /** The keys of the skill slots, first to last. */
-export const SLOT_KEYS = ['1', '2', '3', '4', 'Q', 'R'];
+export const SLOT_KEYS = ['1', '2', '3', '4', 'Q', 'R', 'C', 'V'];
 /** "14 mana, every 6 seconds" */
 export function skillCost(id, level = 1) {
   const { kind, mana, cd } = skillAt(id, level);

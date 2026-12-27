@@ -75,7 +75,7 @@ describe('damage a hero does', () => {
     for (const [id, value] of Object.entries(own)) fight.give(h, id, { until: forever, value });
     for (const [id, value] of Object.entries(theirs)) fight.give(foe, id, { until: forever, value });
     if (broken) foe.brokenUntil = forever;
-    h.stats = { ...h.stats, atk: 10_000 };
+    h.stats = { ...h.stats, atk: 10_000, matk: 10_000 };
     const id = skill ?? fight.view('h0').me.skills[0];
     cast(fight, h, id);
     return sum(of(run(fight, 0.6), 'dmg', { s: id })) / (h.stats.atk * skillAt(id, h.skills[id]).power);

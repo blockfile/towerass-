@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOANS, SKILLS, SUPERIOR, WAYS, isActive, lent, placeOfSkill, startingAttrs } from '@ascension/shared';
+import { LOANS, SKILLS, SUPERIOR, jobSkills, isActive, lent, placeOfSkill, startingAttrs } from '@ascension/shared';
 import { cast, duel, evenDice, of, press, run, throwBlow } from './support/arena.js';
 
 const setup = (j, skills, slots = Object.keys(skills)) => duel({
@@ -48,7 +48,7 @@ describe('the ten superior jobs', () => {
       expect(fight.view(h.characterId).me.freeCasts[key]).toBeUndefined();
       healthy(fight);
     });
-    for (const id of [j.craft, j.master, ...WAYS[j.id].map(([w]) => w)]) {
+    for (const id of jobSkills(j.id).filter(id => id !== j.chain)) {
       it(j.name + ' uses ' + id, () => {
         const { fight, h } = setup(j, { [id]: SKILLS[id].max });
         if (isActive(id)) {

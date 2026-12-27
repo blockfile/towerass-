@@ -1,7 +1,7 @@
 import { Fragment, memo, useState } from 'react';
 import {
   CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
-  helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
+  STATS, attackStat, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
   skillText, spellTiming, statFactor, statsOf,
 } from '@ascension/shared';
 import { cx } from '../lib/format.js';
@@ -51,6 +51,7 @@ export function SkillHead({ c, id, raised }) {
       <div>
         <h2 className="text-3xl">{name}</h2>
         <div className="mt-1 flex flex-wrap items-center gap-x-3">
+          {SKILLS[id].kind === 'passive' && <span className="font-bold text-verdigris">Passive</span>}
           {element && <p className="flex items-center gap-1.5 font-bold"><ElementIcon id={element} className="size-5" />{ELEMENTS[element].name}</p>}
           <p className="text-bone-dim" role="status">{level ? `Level ${level} of ${max}` : 'Not learned'}</p>
         </div>
@@ -161,21 +162,22 @@ function OnKey({ c, id, onOff, onAsk }) {
 const pct = (n) => `${Math.round(n * 10000) / 100}%`;
 
 /** The skill text and the comparison already include this bonus. */
-function Scaling({ label, attrs, keys, share = 1 }) {
+function Scaling({ label, attrs, keys, stat, value, share = 1 }) {
   const hybrid = keys.length > 1;
   const rate = (hybrid ? PER_POINT.two : PER_POINT.one) * share;
   const bonus = (statFactor(attrs, keys) - 1) * share;
   const source = keys.map((k) => `${k.toUpperCase()} ${attrs[k]}`).join(' + ');
   return (
     <p className="skill-scaling">
-      Includes <strong>+{pct(bonus)} {label}</strong> from {source} ({hybrid && share !== 1 ? '≈' : '+'}{pct(rate)} per rank{hybrid && ' in either stat'}).
+      <strong>{STATS[stat].name} {value}</strong> · Includes <strong>+{pct(bonus)} {label}</strong> from {source} ({hybrid && share !== 1 ? '≈' : '+'}{pct(rate)} per rank{hybrid && ' in either stat'}).
     </p>
   );
 }
 
 /** Fixed buffs and effects based on maximum HP do not receive a stat multiplier. */
 function SkillStats({ s, stats }) {
-  const damage = [s, s.ends, s.again, s.jar, s.dare, s.stands?.answer].some((part) => part?.power || part?.to.some((x) => x.power));
+  const damage = [s, s.ends, s.again, s.jar, s.dare, s.stands?.answer].find((part) => part?.power || part?.to.some((x) => x.power || x.id === 'cursed'));
+  const stat = damage && attackStat(damage);
   const heal = s.wordHeal || s.lingers?.heal || s.aid.some((a) => a.heal?.power || a.grant?.some((x) => x.power));
   const shield = s.home?.power || s.aid.some((a) => a.shield?.power);
   const help = heal && shield ? 'healing and shielding' : heal ? 'healing' : 'shielding';
@@ -190,8 +192,8 @@ function SkillStats({ s, stats }) {
         </dl>
       )}
       {s.castTime && <p>Dodge before release to cancel the cast and refund your mana.</p>}
-      {damage && <Scaling label="damage" attrs={stats.attrs} keys={statsOf(s.id)} />}
-      {(heal || shield) && <Scaling label={'attack-based ' + help} attrs={stats.attrs} keys={helpStatsOf(s.id)} share={HELP_SHARE} />}
+      {damage && <Scaling label="damage" stat={stat} value={stats[stat]} attrs={stats.attrs} keys={statsOf(s.id, s)} />}
+      {(heal || shield) && <Scaling label={help} stat="atk" value={stats.atk} attrs={stats.attrs} keys={helpStatsOf(s.id)} share={HELP_SHARE} />}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { modsOf, statsOf } from './build.js';
+import { attackStat, modsOf, statsOf } from './build.js';
 import { ATTRS, PER_POINT, spendStats, statPoints, statFactor, PATH_STATS, jobBonus, totalAttrs } from './jobs.js';
 import { SKILLS, skillAt, spellTiming } from './skills.js';
 import { SUPERIOR } from './superior.js';
@@ -19,6 +19,8 @@ const tidy = (s) => ({
   hp: Math.round(s.hp),
   mana: Math.round(s.mana),
   atk: Math.round(s.atk),
+  matk: Math.round(s.matk),
+  magicShare: s.magicShare,
   def: Math.round(s.def),
   crit: Math.min(CRIT_CAP, Math.round(s.crit * 10) / 10),
   critDmg: Math.round(s.critDmg * 10) / 10,
@@ -50,6 +52,7 @@ function classStats(classId, level) {
   const { base, growth } = CLASSES[classId];
   const s = { ...base };
   for (const [k, per] of Object.entries(growth)) s[k] += per * (level - 1);
+  s.matk = s.atk;
   return s;
 }
 
@@ -75,7 +78,12 @@ export function heroStats(hero) {
   const mods = modsOf(skills, items);
   for (const k of ['hp', 'mana', 'atk', 'def']) s[k] *= 1 + (mods[`${k}Pct`] ?? 0);
   for (const k of ['crit', 'critDmg', 'speed']) s[k] += mods[k] ?? 0;
-  if (attrs) applyAttrs(s, attrs, attackKnack(classId, attrs, Object.keys(skills).filter((id) => skills[id])));
+  // Existing percentage bonuses are universal. Spell-specific training adds only to M.ATK.
+  s.matk *= 1 + (mods.atkPct ?? 0) + (mods.matkPct ?? 0);
+  const basic = CLASSES[classId].basic;
+  const attacks = [basic, ...Object.keys(skills).filter(id => skills[id] && id !== basic && SKILLS[id]?.power)];
+  s.magicShare = attacks.filter(id => attackStat(SKILLS[id]) === 'matk').length / attacks.length;
+  if (attrs) applyAttrs(s, attrs, attackKnack(classId, attrs, attacks));
   return tidy(s);
 }
 
@@ -86,7 +94,8 @@ export const critFactor = (s) => 1 + (s.crit / 100) * (s.critDmg / 100 - 1);
 
 /** One number to compare builds: the geometric mean of damage output and staying power. */
 export function powerOf(s) {
-  const offense = s.atk * (s.knack ?? 1) * critFactor(s) * (0.6 + 0.4 * (s.speed / 100));
+  const attack = s.atk + ((s.matk ?? s.atk) - s.atk) * (s.magicShare ?? 0);
+  const offense = attack * (s.knack ?? 1) * critFactor(s) * (0.6 + 0.4 * (s.speed / 100));
   const defense = s.hp * (1 + s.def / 150);
   return Math.round(Math.sqrt(offense * defense) * 2);
 }
@@ -128,7 +137,8 @@ export function referenceHero(floorId) {
   const subs = 0.3 + 1.9 * Math.min(1, floorId / 30);
   const gear = {};
   for (const slot of Object.values(SLOTS)) {
-    const [main] = Object.values(slot.leans);
+    const main = { ...Object.values(slot.leans)[0] };
+    if (main.atk) main.matk = main.atk;
     const share = (slot.id === 'weapon' ? 1 : have) * enhance * rarity;
     const spare = STAT_IDS.filter((s) => !(s in main));
     for (const stat of STAT_IDS) {
@@ -136,7 +146,7 @@ export function referenceHero(floorId) {
       gear[stat] = (gear[stat] ?? 0) + (STATS[stat].base + STATS[stat].perLevel * gearLevel) * mult * share;
     }
   }
-  const s = { hp: 0, mana: 0, atk: 0, def: 0, crit: 0, critDmg: 0, speed: 0 };
+  const s = { hp: 0, mana: 0, atk: 0, matk: 0, magicShare: 0.6, def: 0, crit: 0, critDmg: 0, speed: 0 };
   for (const id of CLASS_IDS) for (const [k, v] of Object.entries(classStats(id, floorId))) s[k] += v / CLASS_IDS.length;
   for (const [k, v] of Object.entries(gear)) s[k] += v;
   {
