@@ -60,7 +60,7 @@ function Anvil({ item, beat }) {
   const place = (n) => `rotate(${((n - 1) * 360) / MAX_ENHANCE} 100 100)`;
   const MARK = 'M100 5l7 8-7 12-7-12z';
   return (
-    <div className={cx('anvil @container relative mx-auto grid aspect-square w-full max-w-46 place-items-center lg:max-w-[clamp(16rem,100dvh-19rem,30rem)]', broken && 'is-cold', beat && `is-${beat.result}`, beat?.first && 'is-first')}>
+    <div className={cx('anvil @container relative mx-auto grid aspect-square w-full max-w-46 place-items-center lg:max-w-[clamp(16rem,100dvh-22rem,30rem)]', broken && 'is-cold', beat && `is-${beat.result}`, beat?.first && 'is-first')}>
       <div key={`glow-${beat?.n ?? 0}`} className="anvil-glow" style={{ '--glow': rarityColor(item.rarity) }} />
       <svg viewBox="0 0 200 200" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
         {Array.from({ length: MAX_ENHANCE }, (_, i) => <path key={i} d={MARK} transform={place(i + 1)} fill={mark(i + 1)} stroke={i < item.enhance ? 'none' : 'var(--color-dusk-700)'} />)}
@@ -233,13 +233,12 @@ export default function Forge() {
       <div className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center gap-4 px-6 py-20 text-center">
         <h1 className="text-5xl">Nothing to work on</h1>
         <p className="text-bone-dim">Bring a piece of gear and the forge can make it stronger, up to +{MAX_ENHANCE}.</p>
-        <Button variant="primary" to="/town" className="mt-2">Back to town</Button>
       </div>
     );
   }
   const [said, tone] = beat ? saidOf(beat) : [];
   return (
-    <div className="mx-auto grid w-full max-w-[1500px] gap-5 px-4 py-5 max-lg:grid-cols-[minmax(0,1fr)] lg:py-6 lg:h-[calc(100dvh-4rem-3px)] lg:grid-cols-[16rem_1fr_19rem] lg:gap-5 lg:px-6 xl:grid-cols-[20rem_1fr_23rem] xl:gap-8">
+    <div className="mx-auto grid w-full max-w-[1500px] gap-5 px-4 py-5 max-lg:grid-cols-[minmax(0,1fr)] lg:py-6 lg:h-[calc(100dvh-7rem-3px)] lg:grid-cols-[16rem_1fr_19rem] lg:gap-5 lg:px-6 xl:grid-cols-[20rem_1fr_23rem] xl:gap-8">
       <section aria-labelledby="forge-title" className="flex min-h-0 flex-col lg:col-start-1 lg:row-start-1">
         <h1 id="forge-title" className="room-heading mb-4 text-4xl lg:text-5xl">Forge</h1>
         <Pieces items={items} picked={item.id} onPick={pick} />

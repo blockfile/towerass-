@@ -6,7 +6,7 @@ import { useReducedMotion, useTitle } from '../lib/hooks.js';
 import { useMe } from '../lib/me.js';
 import canDraw from '../town/canDraw.js';
 import { Cover, PlacesAsLinks } from '../town/Cover.jsx';
-import { DOORS, cameFrom, forgetDoor } from '../town/doors.js';
+import { cameFrom, entrance, forgetDoor } from '../town/doors.js';
 import { useTown } from '../town/store.js';
 import TownHud from '../town/TownHud.jsx';
 import '../fight/fight.css';
@@ -31,14 +31,14 @@ function Visit({ from }) {
   const go = useNavigate();
   const calm = useReducedMotion();
   const [town, setTown] = useState(null);
-  const news = useMe().data.character.unseenSales > 0;
   const phase = useTown((s) => s.phase);
   const problem = useTown((s) => s.problem);
   useEffect(() => {
-    // Whoever comes to the Market because something was sold wants to see what.
-    const path = (place) => (place === 'market' && news ? `${DOORS.market}?tab=stall` : DOORS[place]);
-    town?.onUse((place, { search = '', state } = {}) => DOORS[place] && go(search ? DOORS[place] + search : path(place), { state: { ...state, door: place } }));
-  }, [town, go, news]);
+    town?.onUse((place, { search = '', state } = {}) => {
+      const path = entrance(place);
+      if (path) go(path + search, { state: { ...state, door: place } });
+    });
+  }, [town, go]);
   const ready = !!town && (phase === 'live' || phase === 'entering');
   const stage = !town ? 'loading' : ready ? 'ready' : phase === 'joining' ? 'joining' : 'drawing';
 
