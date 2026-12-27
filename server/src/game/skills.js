@@ -1,5 +1,5 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, SKILLS, TAKES, supportPower, healingPower, basicMana, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, resolveAid, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { BREAK, exposure, SKILLS, TAKES, supportPower, healingPower, basicMana, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, resolveAid, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { linkCast } from './sequences.js';
 import { dist, mod, r2, r3 } from './measure.js';
 
@@ -421,7 +421,8 @@ export const skills = {
     if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s, e, echo: true });
   },
   wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a }) {
-    const n = Math.max(1, Math.round(amount * (1 - mitigation(foe.armor, h.level))));
+    const taken = 1 - mitigation(foe.armor, h.level);
+    const n = Math.max(1, Math.round(amount * exposure(this.now - this.walked) * taken));
     h.tally.damage += Math.min(n, foe.hp);
     foe.hp -= n;
     this.threadHeal(foe, h, n);

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, dungeonScale, entryBlock, floorOf, foeStats, hardestFor, highestCleared, isUnlocked, levelFor, levelsShort, recommendedParty, recommendedPower, regionOf, winPays } from '@ascension/shared';
+import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, difficultyHealth, dungeonScale, entryBlock, floorOf, foeStats, hardestFor, highestCleared, isUnlocked, levelFor, levelsShort, recommendedParty, recommendedPower, regionOf, winPays } from '@ascension/shared';
 import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { DropChances } from '../components/DropChances.jsx';
@@ -13,7 +13,7 @@ import UnspentPoints from '../components/UnspentPoints.jsx';
 import { Glyph, PotionIcon } from '../components/icons.jsx';
 import { Button, Dialog, Money, Slab, toast } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
-import { cx, number } from '../lib/format.js';
+import { cx, number, percent } from '../lib/format.js';
 import { useMedia, useTitle } from '../lib/hooks.js';
 import { refreshMe, setMe, useMe } from '../lib/me.js';
 import { send, useParty } from '../lib/party.js';
@@ -62,7 +62,7 @@ function TowerCrest() {
 }
 
 /** What a difficulty changes, in words. */
-const terms = (d) => (d.strength === 1 ? 'Standard' : `${d.strength}× strength · ${d.reward}× rewards`);
+const terms = (floorId, d) => d.strength === 1 ? 'Standard' : `+${percent(100 * (difficultyHealth(floorId, d.id) - 1))} HP · ${d.reward}× rewards`;
 
 /** Every one can be looked at. Whether it can be entered, and why not, is said below. */
 function Difficulties({ c: { level, progress }, floorId, value, onPick, ref }) {
@@ -70,7 +70,7 @@ function Difficulties({ c: { level, progress }, floorId, value, onPick, ref }) {
     <div ref={ref} role="radiogroup" aria-labelledby="difficulty">
       <div className="fd-label-row">
         <h2 id="difficulty" className="fd-kicker">Difficulty</h2>
-        <p className="fd-terms text-sm text-bone-dim" aria-hidden="true">{terms(difficultyOf(value))}</p>
+        <p className="fd-terms text-sm text-bone-dim" aria-hidden="true">{terms(floorId, difficultyOf(value))}</p>
       </div>
       <div className="fd-ways">
         {DIFFICULTIES.map((d, i) => {
@@ -80,8 +80,8 @@ function Difficulties({ c: { level, progress }, floorId, value, onPick, ref }) {
           const needed = levelFor(floorId, d.id);
           const short = levelsShort(level, floorId, d.id) > 0;
           return (
-            <label key={d.id} className={cx('slab slab-btn fd-way', done && 'is-cleared', !open && 'is-locked')} title={`${d.name}: ${terms(d)}${until ? `. Opens when ${until}` : ''}`}>
-              <input type="radio" name="difficulty" value={d.id} checked={d.id === value} onChange={() => onPick(d.id)} aria-label={[d.name, done ? 'cleared' : until && `locked until ${until}`, `Level ${needed}${short ? `, you are level ${level}` : ''}`, terms(d)].filter(Boolean).join(', ')} className="sr-only" />
+            <label key={d.id} className={cx('slab slab-btn fd-way', done && 'is-cleared', !open && 'is-locked')} title={`${d.name}: ${terms(floorId, d)}${until ? `. Opens when ${until}` : ''}`}>
+              <input type="radio" name="difficulty" value={d.id} checked={d.id === value} onChange={() => onPick(d.id)} aria-label={[d.name, done ? 'cleared' : until && `locked until ${until}`, `Level ${needed}${short ? `, you are level ${level}` : ''}`, terms(floorId, d)].filter(Boolean).join(', ')} className="sr-only" />
               <span className="fd-glass" aria-hidden="true">{done ? <Glyph id="check" /> : open && !short ? <i /> : <Glyph id="lock" />}</span>
               <span className="fd-way-name">{d.name}</span>
               <span className={cx('fd-way-level', short && 'is-short')}>Lv. {needed}</span>

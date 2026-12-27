@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, exposure, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
@@ -238,6 +238,7 @@ export class Game {
     this.clear();
     this.floorId = fight.floorId;
     this.stage = fight.stage;
+    this.walked = fight.walked ?? 0;
     const floor = floorOf(fight.floorId);
     loadWay(this, floor, fight.way);
     this.largeParty = fight.units.filter((v) => v.kind === 'hero').length > 5;
@@ -737,7 +738,8 @@ export class Game {
     }
   }
 
-  onStage({ stage }) {
+  onStage({ stage, walked = 0 }) {
+    this.walked = walked;
     if (stage === 'breath' && stage !== this.stage) doorSound('stairs');
     if (this.stage === 'way' && stage !== 'way') this.endTravel();
     this.stage = stage;
@@ -1662,6 +1664,7 @@ export class Game {
     if (m.strokeUntil < now) m.strokes = 0;
     const next = {
       strokes: m.strokes, allyId: m.allyId,
+      exposure: this.stage === 'wave' || this.stage === 'boss' ? Math.round((exposure(now - this.walked) - 1) * 100) : 0,
       stage: this.stage, route: this.path && this.stage === 'way' ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.finds, Math.floor(now)] : null,
       freeCasts: m.freeCasts,
       me: {
