@@ -63,18 +63,38 @@ describe('critical combinations on a target', () => {
   });
 });
 
-it('Mend heals a regenerating ally for 25% more without ending Renewal', () => {
+it('Mend heals a regenerating ally for 10% more without ending Renewal', () => {
   const { fight, h } = duel({ party: [['cleric', { skills: { renewal: 1, mend: 1 } }], 'warrior'] });
   const ally = fight.heroes[1];
   ally.hp /= 2;
   const heal = () => {
+    const before = ally.hp;
     cast(fight, h, 'mend', ally);
-    return of(run(fight, 0.4), 'heal', { id: ally.id })[0].n;
+    run(fight, 0.4);
+    return ally.hp - before;
   };
   const plain = heal();
   cast(fight, h, 'renewal', ally);
   run(fight, 0.5);
   const boosted = heal();
   expect(ally.statuses.has('regen')).toBe(true);
-  expect(Math.abs(boosted - plain * 1.25)).toBeLessThanOrEqual(1);
+  expect(plain).toBeGreaterThan(0);
+  expect(boosted).toBeCloseTo(plain * 1.10, 6);
+});
+
+it.each([5, 10])('rank %i Mend gets the same 10% bonus from its own regeneration', (mend) => {
+  const { fight, h } = duel({ party: [['cleric', { skills: { mend } }], 'warrior'] });
+  const ally = fight.heroes[1];
+  ally.hp = ally.stats.hp / 2;
+  const before = ally.hp;
+  cast(fight, h, 'mend', ally);
+  run(fight, 0.5);
+  const first = ally.hp - before;
+  const regen = ally.statuses.get('regen');
+  expect(regen.until - regen.since).toBeCloseTo(5);
+  expect(first).toBeGreaterThan(0);
+  const after = ally.hp;
+  cast(fight, h, 'mend', ally);
+  run(fight, 0.4);
+  expect(ally.hp - after).toBeCloseTo(first * 1.10, 6);
 });
