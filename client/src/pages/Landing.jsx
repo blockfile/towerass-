@@ -34,7 +34,6 @@ function useClimb(root) {
     let stops = [];
     let frame = 0;
     const read = () => {
-      frame = 0;
       const y = window.scrollY + window.innerHeight / 2;
       let i = stops.findIndex((s) => s.y > y);
       if (i < 0) i = stops.length - 1;
@@ -53,12 +52,17 @@ function useClimb(root) {
       read();
     };
     const onScroll = () => {
-      frame ||= requestAnimationFrame(read);
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        read();
+      });
     };
     const size = new ResizeObserver(measure);
     size.observe(page);
     const target = document.getElementById(window.location.hash.slice(1));
     if (target && page.contains(target) && !window.scrollY) target.scrollIntoView();
+    // A deep link can scroll before the first ResizeObserver callback.
+    measure();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', measure);
     return () => {
