@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 
 const FRESH = {
-  /** loading: not drawn or not answered yet. live. entering: walking through the gate. */
+  /** Loading the scene, joining the town, live, then entering a building. */
   phase: 'loading',
   /** The camera is still coming down along the Tower. Any key, click or tap ends it. */
   arriving: false,

@@ -197,6 +197,7 @@ export class Town {
     this.me.body.hidden = true;
     this.me.body.grow = 0;
     this.ready = true;
+    useTown.setState({ phase: 'joining' });
     this.enter();
   }
 

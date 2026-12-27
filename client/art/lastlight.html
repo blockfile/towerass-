@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lastlight · Loading screen preview</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import { createElement } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import '@fontsource/cormorant-garamond/700.css';
+      import '@fontsource-variable/source-sans-3';
+      import '../src/index.css';
+      import { Cover } from '../src/town/Cover.jsx';
+
+      // Preview all milestones without needing an account or slowing down the playable town.
+      const root = createRoot(document.getElementById('root'));
+      const stages = ['loading', 'drawing', 'joining', 'ready'];
+      let i = 0;
+
+      const render = () => root.render(createElement(Cover, { stage: stages[i++ % stages.length] }));
+      render();
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(render, 1800);
+    </script>
+  </body>
+</html>

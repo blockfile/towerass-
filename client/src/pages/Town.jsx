@@ -39,7 +39,8 @@ function Visit({ from }) {
     const path = (place) => (place === 'market' && news ? `${DOORS.market}?tab=stall` : DOORS[place]);
     town?.onUse((place, { search = '', state } = {}) => DOORS[place] && go(search ? DOORS[place] + search : path(place), { state: { ...state, door: place } }));
   }, [town, go, news]);
-  const ready = !!town && phase !== 'loading';
+  const ready = !!town && (phase === 'live' || phase === 'entering');
+  const stage = !town ? 'loading' : ready ? 'ready' : phase === 'joining' ? 'joining' : 'drawing';
 
   return (
     <div className="town">
@@ -47,7 +48,7 @@ function Visit({ from }) {
         <TownView calm={calm} from={from} onTown={setTown} />
       </Suspense>
       {ready && !problem && <TownHud town={town} />}
-      <Cover done={ready || !!problem} />
+      <Cover stage={stage} done={ready || !!problem} />
       {problem && (
         <div className="absolute inset-0 grid place-content-center gap-6 bg-dusk-950/90 px-6 text-center" role="alert">
           <p className="max-w-md text-2xl">{problem}</p>
