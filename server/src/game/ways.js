@@ -1,5 +1,5 @@
 /** What the ways need beyond casting, hitting and healing. Methods of Fight. */
-import { FOCUS, forward, inShape, skillOf } from '@ascension/shared';
+import { FOCUS, forward, inShape, skillOf, supportPower } from '@ascension/shared';
 import { dist, mod } from './measure.js';
 
 const wallShape = (j) => ({ k: 'line', x: j.x - Math.cos(j.yaw) * j.skill.wall / 2, z: j.z + Math.sin(j.yaw) * j.skill.wall / 2, yaw: j.yaw + Math.PI / 2, len: j.skill.wall, w: 1 });
@@ -84,7 +84,7 @@ export const ways = {
         b.answered.add(near.id);
         near.safe.push([at, b.hit + 0.15]);
         for (const o of new Set([near, h])) this.give(o, 'focus', { until: this.now + FOCUS.time, value: FOCUS.bonus, h });
-        if (skill.wordHeal) this.heal(near, skill.wordHeal * h.stats.atk, h);
+        if (skill.wordHeal) this.heal(near, skill.wordHeal * supportPower(h), h);
         job.saved = true;
         job.inTime = skill.wordSoon;
       }
@@ -125,7 +125,7 @@ export const ways = {
     const { power, time } = skillOf(h, 'homewardHammer', h.skills.homewardHammer).home;
     const [ax, az] = job.axe;
     const line = { k: 'line', x: ax, z: az, yaw: Math.atan2(h.x - ax, h.z - az), len: Math.hypot(h.x - ax, h.z - az), w: 2.4 };
-    for (const o of this.standing()) if (o === h || inShape(line, o.x, o.z, 0.5)) this.shield(o, power * h.stats.atk, time);
+    for (const o of this.standing()) if (o === h || inShape(line, o.x, o.z, 0.5)) this.shield(o, power * supportPower(h), time);
   },
   breakJar(j, wait = 0.06) {
     const i = this.jars.indexOf(j);

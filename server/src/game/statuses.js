@@ -9,7 +9,7 @@
  * Whatever takes away an enemy's choices tires: see TAKES and TIRED in shared/src/effects.js. The enemy keeps count
  * per kind in `tired`: { [word]: { n, until } }, so nothing can hold it for ever.
  */
-import { EFFECT, PUTS_OUT, STATUSES, TAKES, TIRED, attackOf, barred, mitigation } from '@ascension/shared';
+import { EFFECT, PUTS_OUT, STATUSES, TAKES, TIRED, attackOf, supportPower, barred, mitigation } from '@ascension/shared';
 import { mod, r3 } from './measure.js';
 
 /** Damage and healing over time are given once per second. */
@@ -110,7 +110,7 @@ export const statuses = {
   /** A status from a hero's skill, as strong as that hero makes it. */
   grant(u, s, h, { time = s.time, beat = 1, song = null, run, skill } = {}) {
     const other = u.characterId && u !== h;
-    const attack = skill && !u.characterId ? attackOf(h.stats, skill) : h.stats.atk;
+    const attack = u.characterId ? supportPower(h) : skill ? attackOf(h.stats, skill) : h.stats.atk;
     this.give(u, s.id, {
       run, attack,
       until: this.now + time * (other ? 1 + mod(h, 'buffTime') : 1),

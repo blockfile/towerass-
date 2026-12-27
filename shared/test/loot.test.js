@@ -167,3 +167,35 @@ test('the level a find needs rises with it, and wearableLevel is its other side'
   for (let level = 2; level <= 116; level++) assert.ok(G.levelNeeded({ level }) >= G.levelNeeded({ level: level - 1 }));
   for (let hero = 1; hero <= 100; hero++) for (let level = 1; level <= 116; level++) assert.equal(G.levelNeeded({ level }) <= hero, level <= G.wearableLevel(hero), `${hero} ${level}`);
 });
+
+test('weapons roll the same attack stats and powers regardless of who picks them up', () => {
+  for (const weapon of G.WEAPON_KINDS) {
+    const owner = G.weaponClass(weapon).id;
+    const types = { sword: ['atk'], daggers: ['atk'], staff: ['matk'], mace: ['atk', 'matk'], lute: ['atk', 'matk'] }[weapon];
+    for (let seed = 0; seed < 100; seed++) {
+      const roll = classId => G.rollItem(new G.Rng(seed), { classId, templateId: 'en.' + weapon, level: 70, rarity: 'legendary' });
+      const item = roll(owner);
+      for (const finder of G.CLASS_IDS) assert.deepEqual(roll(finder), item);
+      const stats = G.itemStats(item);
+      assert.deepEqual(['atk', 'matk'].filter(k => k in stats), types);
+      assert.equal(item.subs.length, 4);
+      const fits = G.powerFits(G.modsOfItem(item));
+      assert.ok(!fits || fits.includes(owner), weapon + ' ' + item.power);
+      if (types.length === 1) assert.notEqual(item.power, 'atkPct');
+    }
+  }
+});
+
+test('shared gear rolls for the finder and all rarities retain their extra stat count', () => {
+  const rng = new G.Rng(840);
+  for (const classId of G.CLASS_IDS) for (const t of Object.values(G.ITEM_TEMPLATES)) {
+    if (t.weapon) continue;
+    const rarity = rng.pick(G.RARITIES);
+    const item = G.rollItem(rng, { classId, templateId: t.id, level: t.floor, rarity: rarity.id });
+    const stats = G.itemStats(item);
+    if (classId === 'mage') assert.equal(stats.atk, undefined, item.templateId);
+    if (classId === 'warrior' || classId === 'assassin') assert.equal(stats.matk, undefined, item.templateId);
+    assert.equal(item.subs.length, rarity.subs, item.templateId);
+    assert.equal(Object.keys(stats).length, Object.keys(item.stats).length + rarity.subs);
+  }
+});

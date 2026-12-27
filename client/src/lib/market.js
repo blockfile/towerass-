@@ -1,6 +1,6 @@
 /** What the screens of the Market share: questions to the server, and how a thing for sale is told. */
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { CLASSES, ITEM_TEMPLATES, MATERIALS, POTIONS, canEquip, heroStats, levelToWear, powerOf } from '@ascension/shared';
+import { CLASSES, ITEM_TEMPLATES, MATERIALS, POTIONS, canEquip, heroStats, levelToWear, powerOf, weaponClass } from '@ascension/shared';
 import { api } from './api.js';
 import { aClass, number } from './format.js';
 import { queryClient, useChange, useMe } from './me.js';
@@ -69,8 +69,6 @@ export const useCancel = (onDone) => useChange('/market/cancel', { onDone: (outc
 
 // ---- what a piece would do for this hero
 
-const wearer = (weapon) => Object.values(CLASSES).find((c) => c.weapon === weapon);
-
 /**
  * `diff` is the change of power if the hero wore it instead of what they wear there now. `block` says why they cannot:
  * class or level. `need` is the hero level it takes.
@@ -78,7 +76,7 @@ const wearer = (weapon) => Object.values(CLASSES).find((c) => c.weapon === weapo
 export function fitOf(item, c) {
   const worn = c.items.find((i) => i.equipped && i.slot === item.slot) ?? null;
   const need = levelToWear(item);
-  if (!canEquip(CLASSES[c.classId].weapon, item)) return { block: 'class', need, worn: null, by: aClass(wearer(ITEM_TEMPLATES[item.templateId].weapon).id) };
+  if (!canEquip(CLASSES[c.classId].weapon, item)) return { block: 'class', need, worn: null, by: aClass(weaponClass(ITEM_TEMPLATES[item.templateId].weapon).id) };
   const items = c.items.filter((i) => i.equipped && i !== worn);
   const { level } = c;
   return { block: level < need ? 'level' : null, need, worn, diff: powerOf(heroStats({ ...c, items: [...items, item] })) - c.power };

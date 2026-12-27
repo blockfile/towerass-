@@ -30,7 +30,7 @@ An account has room for one hero of each class: Warrior, Assassin, Mage, Cleric 
 
 Select a hero to see who they are, to invite them to a party or to mute them.
 
-Equipment shows separate ATK and M.ATK. Physical attacks and attack-based healing or shielding use ATK. Spells and their damage over time use M.ATK. Old equipment keeps its original value for both. Skill details show the attack value and the attribute bonus separately.
+Equipment shows separate ATK and M.ATK. Physical hits use ATK and spells use M.ATK. Both can critically hit. Damage over time cannot crit. Attack-based healing and shielding use M.ATK for Mages and ATK for the other jobs. Skill details show the attack value and the attribute bonus separately.
 
 Base levels grant three stat points each, plus four more every ten levels from 40 to 100. Spend them under **Hero → Job & stats**. Job levels 2–69 grant one skill point each and level 70 grants two, for a total of 70. Each first clear of a region guardian adds two more, up to 16 bonus points. At base level 35 and job level 30, choose one of your class’s two superior jobs. The first promotion is free. The job cap is 70.
 
@@ -41,6 +41,8 @@ Under **Hero → Skills**, use the First job and Second job tabs to spend shared
 When you learn a skill, press or select one of the eight keys to put it there. Open **Hero → Skills** to move or swap skills or leave keys empty. Choose **Loadout** for saved key sets, class traits and skill resets. Select **Rank details** on an active skill to compare ranks.
 
 On phones, switch between **Equipped** and **Bag** under Equipment. Under Job & stats, select a stat name to view its effects, or **Job & promotion** to compare superior jobs. On the Tower screen, **Regions** jumps directly to a group of floors.
+
+On floors with weapons, any job can find and sell all five weapon types. The extra first-clear reward on those floors is a matching weapon of Rare quality or better. Only the matching job can equip a weapon. Swords and daggers roll ATK, staves roll M.ATK, and maces and lutes roll both. New armor and accessories roll attack stats for the finder. Trading gear preserves its rolls.
 
 The bag holds 80 unequipped items, including gear you list on the market. A fight can put you over 80. You keep every drop. Sell, salvage or equip enough pieces to leave at least one space before the next fight. Each party member needs a free space.
 

@@ -1,4 +1,4 @@
-import { MAX_LEVEL } from './classes.js';
+import { CLASSES, MAX_LEVEL } from './classes.js';
 import { difficultyOf, regionOf } from './floors.js';
 import { LOOT_ROWS, WEAPON_KINDS } from './loot/index.js';
 import { POWERS, RELIC_ROWS, powerFrom } from './relics.js';
@@ -154,27 +154,44 @@ export const POTIONS_PER_RUN = 3;
 const round = (stat, v) => (STATS[stat].pct || stat === 'speed' ? Math.round(v * 10) / 10 : Math.round(v));
 const curve = (stat, level) => STATS[stat].base + STATS[stat].perLevel * level;
 
-/** Roll a new item (no owner or id yet). With `classId` the power of a rare find is one that this class can use. */
+const wielders = Object.fromEntries(Object.values(CLASSES).map(c => [c.weapon, c]));
+export const weaponClass = (weapon) => wielders[weapon];
+
+/** A weapon rolls for its wielder even if someone else finds it. Universal gear
+ * follows the finder. Maces and lutes serve physical and magical skills. */
+export function gearAttacks(template, classId) {
+  const weapon = template.weapon ?? CLASSES[classId]?.weapon;
+  if (weapon === 'staff') return ['matk'];
+  if (weapon === 'sword' || weapon === 'daggers') return ['atk'];
+  return ['atk', 'matk'];
+}
+
+/** Roll a new item, with no owner or id yet. */
 export function rollItem(rng, { templateId, rarity, level, classId }) {
   const template = ITEM_TEMPLATES[templateId];
+  const wearer = weaponClass(template.weapon)?.id ?? classId;
+  const attacks = gearAttacks(template, wearer);
   const r = rarityOf(rarity);
   const bonus = template.boss ? 1.05 : 1;
   const stats = {};
   for (const [stat, mult] of Object.entries(SLOTS[template.slot].leans[template.lean])) {
     stats[stat] = round(stat, curve(stat, level) * mult * r.mult * bonus * rng.range(0.94, 1.06));
   }
-  // The primary weapon roll supplies both attack bases. Extra rolls are independent.
-  if (stats.atk != null) {
+  if (stats.atk != null && attacks.includes('matk')) {
     const focus = template.weapon === 'staff' ? 1.08 : ['lute', 'mace'].includes(template.weapon) ? 1.05 : template.lean === 'mana' ? 1.25 : 1;
     stats.matk = round('matk', stats.atk * focus);
+    if (!attacks.includes('atk')) delete stats.atk;
   }
-  const pool = STAT_IDS.filter((s) => !(s in stats));
+  const pool = STAT_IDS.filter(s => !(s in stats) && (s !== 'atk' && s !== 'matk' || attacks.includes(s)));
   const subs = [];
   for (let i = 0; i < r.subs && pool.length; i++) {
     const stat = pool.splice(rng.int(0, pool.length - 1), 1)[0];
     subs.push({ stat, value: Math.max(1, round(stat, curve(stat, level) * 0.42 * r.mult * rng.range(0.85, 1.15))) });
   }
-  const power = r.power && !template.boss && !template.bound && rng.pick(Object.keys(POWERS).filter((id) => !POWERS[id].good || POWERS[id].good.includes(classId)));
+  const power = r.power && !template.boss && !template.bound && rng.pick(Object.keys(POWERS).filter(id => {
+    if (id === 'atkPct' && attacks.length === 1) return false;
+    return !POWERS[id].good || POWERS[id].good.includes(wearer);
+  }));
   return { templateId, slot: template.slot, rarity, level, stats, subs, splitAttack: true, ...(power && { power }), enhance: 0 };
 }
 
