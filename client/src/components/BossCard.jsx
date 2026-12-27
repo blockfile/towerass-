@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ENEMIES, PARTY_LIMIT, bossOf, floorOf, recommendedParty } from '@ascension/shared';
+import { ENEMIES, PARTY_LIMIT, PATTERNS, STATUSES, bossOf, floorOf, recommendedParty } from '@ascension/shared';
 import { cx } from '../lib/format.js';
-import { Glyph } from './icons.jsx';
+import { Glyph, StatusIcon } from './icons.jsx';
 
 /** Picture of an enemy, drawn from its real model once the page has settled. */
 function useFace(id) {
@@ -41,6 +41,14 @@ export default function BossCard({ floorId, className, label }) {
         <h2 className="boss-name text-[1.75rem]">{boss.name}</h2>
         <p className="boss-title mt-0.5 leading-snug text-bone-dim">{boss.title}</p>
         <p className="boss-words mt-1.5 leading-snug">{boss.desc}</p>
+        <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm font-bold leading-tight text-[#ffbfaf]" aria-label="Boss ailments">
+          {Object.entries(boss.ailments).map(([move, { id, time }]) => (
+            <li key={move} className="flex items-center gap-1" title={STATUSES[id].desc}>
+              <StatusIcon id={id} className="size-4 shrink-0" />
+              <span>{PATTERNS[move].name} · {STATUSES[id].name} {time}s</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );

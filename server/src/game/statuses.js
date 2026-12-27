@@ -9,7 +9,7 @@
  * Whatever takes away an enemy's choices tires: see TAKES and TIRED in shared/src/effects.js. The enemy keeps count
  * per kind in `tired`: { [word]: { n, until } }, so nothing can hold it for ever.
  */
-import { EFFECT, PUTS_OUT, STATUSES, TAKES, TIRED, attackOf, supportPower, barred, mitigation } from '@ascension/shared';
+import { CONTROL_RECOVERY, stopsHero, yawTo, EFFECT, PUTS_OUT, STATUSES, TAKES, TIRED, attackOf, supportPower, barred, mitigation } from '@ascension/shared';
 import { mod, r3 } from './measure.js';
 
 /** Damage and healing over time are given once per second. */
@@ -122,7 +122,20 @@ export const statuses = {
 
   /** A status an enemy's blow leaves on the hero it hurt. */
   inflict(h, s, foe) {
-    this.give(h, s.id, { until: this.now + s.time, value: s.value, dps: (s.power ?? 0) * foe.atk * (1 - mitigation(h.stats.def, foe.level)), by: foe.id });
+    const until = this.now + s.time;
+    if (stopsHero(s.id)) {
+      if (this.now < h.controlReadyAt) return;
+      h.controlReadyAt = until + CONTROL_RECOVERY;
+      h.controlledThrough = this.now;
+      // Leave time to take a step after losing control, even in a volley.
+      h.mercyUntil = Math.max(h.mercyUntil, until + 0.15);
+      h.reviving = null;
+      h.parryUntil = h.glideUntil = h.extra = h.slack = 0;
+      const cancelled = this.cancelCast(h);
+      if (cancelled) this.tellCancel(h, cancelled, true);
+      if (s.id === 'frightened') h.yaw = yawTo(foe.x, foe.z, h.x, h.z);
+    }
+    this.give(h, s.id, { until, value: s.value, dps: (s.power ?? 0) * foe.atk * (1 - mitigation(h.stats.def, foe.level)), by: foe.id });
   },
 
   /** Take a status away before its time. Of a fallen enemy nobody needs to hear it. */

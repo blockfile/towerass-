@@ -1,7 +1,7 @@
 import { reacts, skillReactions, isStrong } from '@ascension/shared';
 
 /** Statuses worth a glance on an ally. The most pressing come first. */
-export const ALLY_SIGNS = ['stun', 'poison', 'burn', 'bleed', 'slow', 'weaken', 'aegis', 'oath', 'veil', 'guard', 'regen', 'might'];
+export const ALLY_SIGNS = ['stun', 'frightened', 'poison', 'burn', 'bleed', 'slow', 'weaken', 'aegis', 'oath', 'veil', 'guard', 'regen', 'might'];
 /** Everything an enemy can carry: first what combos are made of, then what only helps by itself. */
 export const FOE_SIGNS = ['frozen', 'stun', 'frightened', 'wet', 'shocked', 'burn', 'poison', 'bleed', 'rooted', 'blinded', 'silenced', 'cursed', 'mark', 'sunder', 'weaken', 'slow'];
 

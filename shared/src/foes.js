@@ -8,6 +8,7 @@
  *     patterns  attacks from patterns.js. One that stands there twice is chosen twice as often
  * Every enemy lives on one floor. Its body is in client/src/three/foes/f<floor>.js, under the same id.
  */
+import { BOSS_AILMENTS } from './ailments.js';
 import { PATTERNS } from './patterns.js';
 import { FLOOR_ROWS } from './tower.js';
 import a from './foes/f001-010.js';
@@ -40,6 +41,7 @@ export const BOSSES = FLOOR_ROWS.map(([, , id, name, title, patterns, later], i)
     /** What to watch for, in the player's words. */
     desc: `Watch for ${watch[0]} and ${watch[1]}.`,
     rank: 'boss',
+    ailments: BOSS_AILMENTS[id],
     floorId: i + 1,
     speed, radius,
     hp: 1,

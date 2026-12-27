@@ -10,7 +10,7 @@
  *
  * Events sent to players (`k` is the kind, `id` the unit it is about, all times in room time, `l` a skill's level):
  *   stage   { stage: intro|wave|boss|won|lost, until? }      spawn { unit, at, wake }    die { id }      left { id }
- *   warn    { by, s, t0, flash, hit, parry, track, clip, go?, sky? }   lock { id, s, go? }          cancel { ids }
+ *   warn    { by, s, t0, flash, hit, parry, track, clip, go?, sky?, ailment? }   lock { id, s, go? }          cancel { ids }
  *   shots   { by, side, r, born, until, fx, list: [[id, x, z, vx, vz]] }                            gone { id, x, z, blast? }
  *   ring    { id, by, x, z, r0, speed, width, born, until }  blink { id, x, z, yaw }                phase { id }
  *   cast    { id, s, l, at, hit, x, z, yaw, tx, tz, ready }  dodge { id, at, dx, dz }   parry { id, at }
@@ -44,7 +44,7 @@
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  boundOn, SUPERIOR, SKILLS, answersOf, cleanKeys, ARENA, SIGNS, labyrinth, BREAK, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, yawTo,
+  boundOn, SUPERIOR, SKILLS, answersOf, cleanKeys, ARENA, SIGNS, labyrinth, BREAK, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
 } from '@ascension/shared';
 import { bindings, bound } from './bound.js';
 import { way } from './way.js';
@@ -102,7 +102,7 @@ export class Fight {
       hp: h.stats.hp, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
       x: formationX(i, heroes.length), z: 5, yaw: Math.PI, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
       charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, givesWay: Infinity, steadyAt: 0, ready: {}, potionAt: 0,
-      lastSeen: null, cover: 0, safe: [], mercyUntil: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true, reviving: null, revived: 0,
+      lastSeen: null, cover: 0, safe: [], mercyUntil: 0, controlledThrough: 0, controlReadyAt: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true, reviving: null, revived: 0,
       tally: { damage: 0, healing: 0, taken: 0 }, skill: { reaction: 0, samples: 0, best: null, perfectDodges: 0, dodges: 0, parries: 0, hits: 0 },
     }));
     for (const h of this.heroes) {
@@ -122,6 +122,12 @@ export class Fight {
   input(characterId, m) {
     const h = this.hero(characterId);
     if (!h || h.gone || this.result) return;
+    if (heroControlled(h.statuses) || m.at < h.controlledThrough) {
+      // Undo actions predicted before the client heard about the hit.
+      if (m.t === 'dodge') this.emit('deny', { id: h.id, what: 'dodge', charges: h.charges, chargeAt: r3(h.chargeAt) });
+      if (m.t === 'cast') this.emit('deny', { id: h.id, what: m.skill, why: 'busy', ready: r3(h.ready[m.skill] ?? 0), busy: r3(h.busyUntil) });
+      return;
+    }
     if (m.t === 'in') this.move(h, m);
     else if (m.t === 'glide.end') h.glideUntil = 0;
     else if (this.stage === 'way' || (this.lab && this.stage === 'intro')) return;
