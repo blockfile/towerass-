@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import HeroView from '../three/HeroView.jsx';
+import { lookOf } from '../three/actor.js';
 import { useLocation } from 'react-router';
 import {
   ANSWER, ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CHAIN_TIME, CLASSES, CLASS_ANSWER, DODGE,
@@ -286,8 +288,15 @@ export default function JobTab({ c }) {
           </Button>)}
       </>}>
         {preview && <div className="grid gap-3">
-          <strong className="text-verdigris">{preview.role} · Job bonuses {preview.stats.join(' / ').toUpperCase()}</strong>
-          <p className="text-bone-dim">{c.job ? 'You can switch jobs and keep your job level. Skills exclusive to your old job are refunded.' : <>Choose at base {JOB_BASE} and job {FIRST_JOB}. Extra job EXP waits for you, then counts toward your next levels up to {JOB_MAX}.</>}</p>
+          <div className="flex items-center gap-3">
+            <div className="relative h-36 w-32 shrink-0 overflow-hidden rounded bg-radial from-slate-600 to-transparent">
+              <HeroView classId={c.classId} look={{ ...lookOf(c.items), job: preview.id }} distance={6.6} aim={1.15} />
+            </div>
+            <div className="grid gap-2">
+              <strong className="text-verdigris">{preview.role} · Job bonuses {preview.stats.join(' / ').toUpperCase()}</strong>
+              <p className="text-bone-dim">{c.job ? 'You can switch jobs and keep your job level. Skills exclusive to your old job are refunded.' : <>Choose at base {JOB_BASE} and job {FIRST_JOB}. Extra job EXP waits for you, then counts toward your next levels up to {JOB_MAX}.</>}</p>
+            </div>
+          </div>
           <p className="text-sm text-bone-dim">Skills at level 1 before stat bonuses</p>
           {jobSkills(preview.id).map((id) => (
             <div key={id} className="flex items-start gap-3 border-t border-dusk-700 pt-3">

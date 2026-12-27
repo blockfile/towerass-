@@ -3,7 +3,7 @@ import { signText } from './way.js';
 
 const color = { purse: '#ffce68', heart: '#ff96ac', sword: '#9bd8ff', crown: '#deb1ff' };
 
-export default function Route({ game }) {
+export default function Route({ game, touch }) {
   const w = game.path;
   if (!w || game.over) return null;
   const { lab, picks, goals, auto, gate, signs } = w;
@@ -28,7 +28,7 @@ export default function Route({ game }) {
         {w.finds.length > 0 && <div className="capitalize text-xs text-bone-dim">{w.finds.join(' · ')}</div>}
       </div>
       {walking && <div className="hud-directions pointer-events-auto absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 mx-auto w-fit max-w-[96vw] text-center">
-        <div className="mb-1 text-sm font-bold [text-shadow:0_2px_4px_black]">{gate?.at ? 'Gate closing' : auto != null ? 'Following the path · move to steer' : 'Move freely or select a route'}</div>
+        <div className="mb-1 text-sm font-bold [text-shadow:0_2px_4px_black]">{gate?.at ? 'Gate closing' : auto != null ? 'Following the path · move to steer' : touch ? 'Move freely or select a route' : 'Space to jump · Hold Tab to sprint'}</div>
         <div className="flex justify-center gap-2">
           {goals.map((g, k) => {
             const sign = pair?.[k];

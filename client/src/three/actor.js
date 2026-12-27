@@ -29,6 +29,7 @@ import * as THREE from 'three';
 import { ENEMIES, ITEM_TEMPLATES } from '@ascension/shared';
 import { bodyOf } from './foes/index.js';
 import { circleShadow } from './textures.js';
+import { advanceJump, travelPose } from './travel.js';
 import { buildHero, clipOf, poseHumanoid, windupOf } from './humanoid.js';
 import { damp, disposeTree, ease } from './kit.js';
 
@@ -152,6 +153,7 @@ export class Actor {
     if (this.dead || !clip) return;
     const c = this.clipInfo(clip);
     this.clip = clip;
+    this.basic = null;
     this.blow = { t0, flash, hit, clip, wind: this.model.humanoid ? windupOf(c) : c.at * 0.6, at: c.at, dur: c.dur };
   }
   /** Let go of a held attack. */
@@ -173,10 +175,35 @@ export class Actor {
   play(name) {
     if (this.dead && name !== 'death') return { dur: 0, at: 0 };
     this.clip = name;
+    this.basic = null;
     this.clipTime = 0;
     this.blow = null;
     const { dur, at } = this.clipInfo(name);
     return { dur, at };
+  }
+
+  /** Match the wind-up and recovery to server time, even at maximum attack speed. */
+  playBasic(name, { at, hit, duration }) {
+    if (this.dead) return;
+    if (this.kind === 'warrior') {
+      this.returning = !this.returning;
+      if (!this.returning) name = 'returnCut';
+    }
+    if (this.kind === 'mage') name = 'staffPulse';
+    this.play(name);
+    this.basic = { at, hit, end: at + duration };
+  }
+
+  basicTime(c, now) {
+    const { at, hit, end } = this.basic;
+    if (now < hit) return c.at * Math.max(0, (now - at) / (hit - at));
+    // Twin fangs strikes again 80 ms later. Leave time to return both blades to guard.
+    if (this.clip === 'flurry') {
+      const second = Math.min(hit + .08, end - .02);
+      if (now < second) return c.at + (.4 - c.at) * (now - hit) / (second - hit);
+      return .4 + (c.dur - .4) * (now - second) / (end - second);
+    }
+    return c.at + (c.dur - c.at) * (now - hit) / (end - hit);
   }
 
   /** A weaker flash never replaces a stronger one: warnings must stay visible under a rain of hits. */
@@ -242,9 +269,11 @@ export class Actor {
     if (this.clip) {
       c = this.clipInfo(this.clip);
       if (this.blow) this.clipTime = this.blowTime(now);
+      else if (this.basic) this.clipTime = this.basicTime(c, now);
       else this.clipTime += dt;
       if (this.clipTime >= c.dur && !c.hold) {
         this.clip = null;
+        this.basic = null;
         this.blow = null;
         c = null;
       } else this.clipTime = Math.min(this.clipTime, c.dur);
@@ -252,7 +281,10 @@ export class Actor {
 
     if (this.model.humanoid) {
       const held = this.blow && now < this.blow.hit - 0.1 ? Math.sin(time * 46) * 0.012 : 0;
-      poseHumanoid(this.model, { time: t, clip: this.clip, clipTime: this.clipTime, tired: this.tired, moving: this.moving, song: this.playing });
+      this.stride += dt * (this.sprinting ? 16 : 11);
+      poseHumanoid(this.model, { time: t, stride: this.stride, clip: this.clip, clipTime: this.clipTime, tired: this.tired, moving: this.moving, song: this.playing });
+      const jump = advanceJump(this, dt);
+      if (jump || this.sprinting) travelPose(this.model.joints, jump, this.sprinting ? this.moving : 0, -Math.sin(this.stride));
       this.pivot.position.x = held;
       this.model.tick?.({ time: t, attack: this.blow ? (now < this.blow.hit ? -1 : 0) : 0, heavy: false, cast: 0, guard: 0, hit: this.clip === 'hit' ? 1 : 0, death: this.dead ? Math.min(1, this.clipTime) : 0 });
     } else {

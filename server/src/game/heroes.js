@@ -1,7 +1,7 @@
 /** What heroes do and suffer apart from their skills: moving, answering blows, potions, wounds, falling. Methods of Fight. */
 import {
   ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, MANA_REGEN, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE,
-  evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, statFactor, statsOf,
+  SPRINT, evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, statFactor, statsOf,
 } from '@ascension/shared';
 import { PAD, dist, lerp, mod, r2, r3 } from './measure.js';
 
@@ -82,7 +82,7 @@ export const heroes = {
   move(h, m) {
     if (h.down || this.shut?.climb != null || m.at < h.jumpedAt) return;
     const at = Math.max(h.movedAt, this.timeOf(m.at));
-    const speed = (at < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed) * (this.stage === 'way' ? this.lab.pace : at < h.glideUntil ? h.bound.space.pace : 1);
+    const speed = (at < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed) * (this.stage === 'way' ? this.lab.pace * (m.sprint && !this.shut ? SPRINT : 1) : at < h.glideUntil ? h.bound.space.pace : 1);
     h.slack = Math.min(speed * 0.4, h.slack + speed * 1.08 * (at - h.movedAt));
     if (at > h.extraUntil) h.extra = 0;
     const [tx, tz] = this.ground.place(m.x, m.z);

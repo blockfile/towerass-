@@ -30,7 +30,7 @@ export function bow({ n, rank, base, metal, trim, stone, light }) {
   };
   return [
     bit(cyl(.062,.062,.43), S.hide), limb(-1), limb(1),
-    bit(cyl(.014,.014,3.32,5), S.ivory, { p: [tips,0,0] }),
+    bit(cyl(.014,.014,3.32,5), S.ivory, { p: [tips,0,0], tag: 'bowstring' }),
     isPicture() && [
       bit(cyl(.032,.032,1.78), metal, { p: [.12,0,.09], r: [0,0,90] }),
       bit(slab([[.77,-.14],[1.26,0],[.77,.14],[.86,0]], .085, .01), trim, { p: [0,0,.09] }),

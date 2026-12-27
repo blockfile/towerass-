@@ -6,11 +6,12 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, skillOf, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, JUMP_TIME, SPRINT, skillOf, targetedAid, aidProblem, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
 import { leaveWay, loadWay, walk, wayEvent } from './way.js';
+import { beginJump, jumpHeight } from '../three/travel.js';
 import { Actor } from '../three/actor.js';
 import { keepClear } from '../three/clear.js';
 import { damp, ease, glowMaterial } from '../three/kit.js';
@@ -260,8 +261,11 @@ export class Game {
     }
     this.auras.me = u;
     this.order = signOrder(m.skills, (id) => this.skill(id));
-    /** Skills that go to one ally: then it matters who the pointer is on. */
-    this.me.helps = m.skills.some((id) => this.skill(id).aid.some((a) => a.who === 'ally' && !a.onHit));
+    this.me.allyId = null;
+    this.me.helps = m.skills.some((id) => {
+      const skill = this.skill(id);
+      return targetedAid(skill) || skill.aid.some((a) => a.who === 'allies' && !a.onHit);
+    });
     for (const b of fight.blows) this.warn(b);
     for (const s of [...fight.shots, ...fight.rings]) this.on(s);
     for (const f of fight.fields) this.auras.field(f, f.by === m.id);
@@ -446,6 +450,7 @@ export class Game {
     const u = this.units.get(e.id);
     const mine = e.id === this.me?.id;
     if (this.path) wayEvent(this, e);
+    if (e.k === 'gate' && e.climb != null) this.endTravel();
     switch (e.k) {
       case 'go':
         if (this.path?.gate?.at) break;
@@ -519,6 +524,7 @@ export class Game {
         this.puff(u.x, u.z, '#a99bc7', 20, 0.5);
         this.drop(u);
         this.units.delete(u.id);
+        if (this.me?.allyId === u.id) this.me.allyId = null;
         break;
       case 'warn':
         this.warn(e);
@@ -599,6 +605,9 @@ export class Game {
         break;
       case 'miss':
         if (u && e.by === this.me?.id) this.float(u, 'MISS', 'miss');
+        break;
+      case 'jump':
+        if (!mine && u && this.travelling) beginJump(u.actor, net.now() - e.at);
         break;
       case 'evade':
         if (!u) break;
@@ -722,8 +731,17 @@ export class Game {
     }
   }
 
+  endTravel() {
+    this.input?.held.delete('sprint');
+    for (const { actor } of this.heroes()) {
+      actor.jumpTime = null;
+      actor.sprinting = false;
+    }
+  }
+
   onStage({ stage }) {
     if (stage === 'breath' && stage !== this.stage) doorSound('stairs');
+    if (this.stage === 'way' && stage !== 'way') this.endTravel();
     this.stage = stage;
     if (stage === 'won' || stage === 'lost') {
       for (const id of [...this.marks.keys()]) this.unwarn(id);
@@ -933,6 +951,7 @@ export class Game {
       m.ready[e.what] = e.ready;
       m.busyUntil = e.busy ?? m.busyUntil;
       if (e.why === 'mana') this.float(m.u, 'Not enough mana', 'note');
+      else if (e.why === 'target') this.float(m.u, 'Check ally and range', 'note');
       else if (e.why === 'alone') this.float(m.u, 'Nobody to help here', 'note');
     }
   }
@@ -1035,10 +1054,18 @@ export class Game {
 
   // ================================================================ what the player does
 
+  get travelling() {
+    return this.stage === 'way' && !this.path?.gate?.at;
+  }
+
   /** A key or button went down. `stamp` is the event's own time. */
   press(what, stamp) {
     const m = this.me;
     if (!m || this.over || m.down || heroControlled(m.u) || !net.online()) return;
+    if (what === 'jump') {
+      if (this.travelling && beginJump(m.u.actor)) net.send({ t: 'jump', at: net.now() });
+      return;
+    }
     if (this.path && this.stage !== 'wave') return;
     this.pressed[what] = net.now();
     const at = Math.min(net.now(), net.at(stamp));
@@ -1113,7 +1140,14 @@ export class Game {
     return skillOf(this.me, id, this.me.levels[id] ?? 1);
   }
 
-  cast(id, at, pressed = false) {
+  selectAlly(id) {
+    const m = this.me;
+    if (!m?.helps || (id != null && this.units.get(id)?.kind !== 'hero')) return;
+    m.allyId = id === m.allyId ? null : id;
+    this.refreshHud();
+  }
+
+  cast(id, at, pressed = false, allyId = this.me.allyId) {
     const m = this.me;
     if (this.path && this.stage !== 'wave') return false;
     if (m.glide && this.input.held.has('dodge') && !m.bound.space.strikes) return false;
@@ -1133,21 +1167,32 @@ export class Game {
       if (pressed) this.float(m.u, 'Not enough mana', 'note');
       return false;
     }
+    const aid = allyId == null ? null : targetedAid(s);
+    const target = allyId == null ? null : this.units.get(allyId);
+    if (aid) {
+      const problem = aidProblem(aid, m, target) ?? (target.bits & UNIT_FLAG.offline ? 'Ally offline' : null);
+      if (problem) {
+        if (pressed) this.float(m.u, problem, 'note');
+        return false;
+      }
+    }
     if (s.kind === 'aid' && !s.aid.some((a) => this.canHelp(a))) {
       if (pressed) this.float(m.u, 'Nobody to help here', 'note');
       return false;
     }
     if (now < hands || now < ready) {
-      if (pressed) m.buffered = id;
+      if (pressed) m.buffered = { id, allyId };
       return false;
     }
-    const aim = this.aimFor(s);
+    // A placed healing circle aims at their position. It stays on the ground after casting.
+    const circle = target && !target.down && (s.kind === 'zone' || s.kind === 'field') && s.range > 1 && s.aid.some((a) => a.heal);
+    const aim = aid || circle ? target : this.aimFor(s);
     const yaw = aim ? yawTo(m.x, m.z, aim.x, aim.z) : m.yaw;
     let [tx, tz] = aim ? [aim.x, aim.z] : [m.x + forward(yaw)[0] * 4, m.z + forward(yaw)[1] * 4];
     const reach = Math.hypot(tx - m.x, tz - m.z);
     if (s.range && reach > s.range) [tx, tz] = [lerp(m.x, tx, s.range / reach), lerp(m.z, tz, s.range / reach)];
     [tx, tz] = this.ground.place(tx, tz);
-    net.send({ t: 'cast', skill: id, ...this.where(), yaw, tx, tz, at });
+    net.send({ t: 'cast', skill: id, ...(aid && { allyId }), ...this.where(), yaw, tx, tz, at });
     m.yaw = yaw;
     if (!free) m.mana -= s.mana;
     if (free) delete m.freeCasts[id];
@@ -1162,7 +1207,7 @@ export class Game {
     m.stride = basic ? m.bound.blow?.pace : m.bound.blow?.skills;
     m.givesWay = basic ? at + givesWay(s, wind) : Infinity;
     const hit = at + wind;
-    showCast(this, m.u, s, { s: s.id, at, x: m.x, z: m.z, yaw, tx, tz, hit, ...(s.channel && { channelUntil: hit + channelDuration(s) }) });
+    showCast(this, m.u, s, { s: s.id, at, x: m.x, z: m.z, yaw, tx, tz, hit, ...(basic && { duration: dur }), ...(s.channel && { channelUntil: hit + channelDuration(s) }) });
     this.travel(s, yaw, tx, tz, hit);
     return true;
   }
@@ -1295,6 +1340,7 @@ export class Game {
       m.buffered = null;
       m.rollAt = null;
       m.u.actor.running = 0;
+      m.u.actor.sprinting = false;
       return;
     }
     const aim = this.aimPoint();
@@ -1305,6 +1351,7 @@ export class Game {
       net.send({ t: 'glide.end' });
     }
     if (m.glide && !ix && !iz) [ix, iz] = [m.glide.dx, m.glide.dz];
+    const sprint = this.travelling && this.input.held.has('sprint');
     let going = 0;
     if (m.dash && now < m.dash.until) {
       m.x += m.dash.x * m.dash.speed * dt;
@@ -1312,7 +1359,7 @@ export class Game {
     } else {
       m.dash = null;
       const speed = moveSpeed(m.stats, m.u.value('swift'), m.u.value('slow')) * (now < m.lockUntil ? 0.35 : now < m.busyUntil ? (m.stride ?? 0.5) : 1) * (this.reviving && !m.bound.help ? 0 : 1) * (m.glide ? m.bound.space.pace : 1);
-      const step = speed * dt * (this.stage === 'way' ? this.path.lab.pace : 1);
+      const step = speed * dt * (this.stage === 'way' ? this.path.lab.pace : 1) * (sprint ? SPRINT : 1);
       [m.x, m.z] = this.ground.step(m.x, m.z, ix * step, iz * step);
       going = Math.hypot(ix, iz);
       for (const f of this.foes()) {
@@ -1326,14 +1373,15 @@ export class Game {
     }
     [m.x, m.z] = this.ground.place(m.x, m.z);
     m.u.actor.running = going > 0.15 ? 1 : 0;
+    m.u.actor.sprinting = sprint && going > 0.15;
 
     const waits = this.unseen.waits(this.input);
     if (m.rollAt && now >= m.rollAt) this.dodge(now);
     if (m.buffered) {
-      const id = m.buffered;
+      const { id, allyId } = m.buffered;
       m.buffered = null;
       // Remembers it again as long as it has to wait.
-      this.cast(id, now, true);
+      this.cast(id, now, true, allyId);
     }
     if (!m.buffered && !waits && this.input.held.has('attack') && now >= m.busyUntil) {
       // A held attack was ready between frames. Keep that time without catching up after a stall.
@@ -1342,7 +1390,7 @@ export class Game {
     this.tendAllies();
     if (now - this.sentAt > 0.048) {
       this.sentAt = now;
-      net.send({ t: 'in', ...this.where(), yaw: Math.round(m.yaw * 100) / 100, at: now });
+      net.send({ t: 'in', ...this.where(), ...(sprint && { sprint }), yaw: Math.round(m.yaw * 100) / 100, at: now });
     }
   }
 
@@ -1395,6 +1443,7 @@ export class Game {
           u.yaw = turnTo(u.yaw, yaw, 1 - Math.exp(-20 * dt));
           const speed = Math.hypot(u.x - px, u.z - pz) / Math.max(dt, 0.001);
           u.pace = damp(u.pace ?? 0, speed, 12, dt);
+          u.actor.sprinting = this.travelling && u.pace > u.view.speed * this.path.lab.pace * 1.18;
           u.actor.running = u.pace > 0.6 && !u.override ? Math.min(1, u.pace / 3) : 0;
         }
       }
@@ -1421,8 +1470,9 @@ export class Game {
   /** A pale ring under the ally the pointer is on, for heroes who can help one. */
   point(p, aim) {
     const m = this.me;
-    let best = null;
-    if (m.helps && p && aim) for (const h of this.heroes()) {
+    const selected = this.units.get(m.allyId);
+    let best = selected && !this.over ? { h: selected } : null;
+    if (!best && m.helps && p && aim) for (const h of this.heroes()) {
       const d = Math.hypot(h.x - p.x, h.z - p.z);
       if (h !== m.u && !h.down && d < (best?.d ?? POINTING)) best = { h, d };
     }
@@ -1580,7 +1630,8 @@ export class Game {
   moveBars() {
     for (const u of this.units.values()) {
       if (!u.bar || u.gone) continue;
-      const p = this.project(u.actor.at(1).setY(u.actor.object.position.y + u.actor.height + 0.25));
+      const lift = jumpHeight((u.actor.jumpTime ?? 0) / JUMP_TIME);
+      const p = this.project(u.actor.at(1).setY(u.actor.object.position.y + u.actor.height + 0.25 + lift));
       u.bar.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
     }
   }
@@ -1620,7 +1671,7 @@ export class Game {
     });
     if (m.strokeUntil < now) m.strokes = 0;
     const next = {
-      strokes: m.strokes,
+      strokes: m.strokes, allyId: m.allyId,
       stage: this.stage, route: this.path && this.stage === 'way' ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.finds, Math.floor(now)] : null,
       freeCasts: m.freeCasts,
       me: {
@@ -1629,7 +1680,7 @@ export class Game {
         statuses: this.lasting(u, now),
       },
       songs,
-      allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
+      allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, distance: m.helps ? Math.ceil(Math.hypot(h.x - m.x, h.z - m.z)) : null, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
       boss: boss && { incoming, level: boss.view.level, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
     };
     // Only what changed is handed on, so the HUD is not drawn again for nothing.

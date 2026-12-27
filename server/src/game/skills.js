@@ -1,5 +1,5 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, SKILLS, TAKES, supportPower, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { BREAK, SKILLS, TAKES, supportPower, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, aidProblem, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { linkCast } from './sequences.js';
 import { dist, mod, r2, r3 } from './measure.js';
 
@@ -73,13 +73,20 @@ export const skills = {
     const { yaw } = m;
     let tx = m.tx ?? from.x + forward(yaw)[0] * 5;
     let tz = m.tz ?? from.z + forward(yaw)[1] * 5;
+    const aid = m.allyId == null ? null : targetedAid(skill);
+    const ally = aid && this.heroes.find((o) => o.id === m.allyId);
+    if (aid) {
+      if (aidProblem(aid, h, ally)) return void no('target');
+      tx = ally.x;
+      tz = ally.z;
+    }
     const reach = Math.hypot(tx - from.x, tz - from.z);
     if (skill.range && reach > skill.range) {
       tx = from.x + ((tx - from.x) / reach) * skill.range;
       tz = from.z + ((tz - from.z) / reach) * skill.range;
     }
     [tx, tz] = this.ground.place(tx, tz);
-    const job = { h, skill, yaw, tx, tz, x: from.x, z: from.z, judged: new Map(), struck: new Map(), splashed: new Set(), run: run ?? this.nextId++, again, extra: 0 };
+    const job = { h, skill, ally, yaw, tx, tz, x: from.x, z: from.z, judged: new Map(), struck: new Map(), splashed: new Set(), run: run ?? this.nextId++, again, extra: 0 };
     if (skill.kind === 'aid' && !skill.aid.some((a) => this.receivers(a, job).length)) return void no('alone');
     const swift = this.value(h, 'swift');
     const { wind, dur } = spellTiming(skill, h.stats, swift);
@@ -112,6 +119,7 @@ export const skills = {
     }
     if (skill.cd && !free) h.ready[skill.id] = r3(at + cooldownSeconds(skill, h.stats, this.value(h, 'tempo')) - (job.inTime ?? 0));
     const event = { id: h.id, key: m.skill, s: skill.id, l: skill.level, at: r3(at), hit: r3(hit), x: r2(from.x), z: r2(from.z), yaw: r2(yaw), tx: r2(tx), tz: r2(tz), ready: h.ready[skill.id] ?? 0 };
+    if (skill.id === h.basic) event.duration = r3(dur);
     if (skill.castTime) {
       // Reserve the cost now. No shot, damage, heat or follow-up exists until release.
       const end = hit + channelDuration(skill);
@@ -447,6 +455,8 @@ export const skills = {
     if (a.who === 'self') return [h];
     const area = a.r ? { x: h.x, z: h.z, r: a.r } : (job.area ?? { x: tx, z: tz, r: skill.r });
     const near = (a.raise ? this.heroes.filter((o) => o.down && !o.gone) : this.standing()).filter((o) => !(a.others && o === h) && dist(o, area) <= area.r);
+    // Resolve again at impact. A missed rescue must never move silently to a different hero.
+    if (job.ally && (a.who === 'ally' || a.raise?.n === 1) && !a.onHit) return near.filter((o) => o === job.ally);
     const aim = { x: tx, z: tz };
     if (a.raise) return near.sort((p, q) => dist(p, aim) - dist(q, aim)).slice(0, a.raise.n);
     if (a.who === 'allies') return near;

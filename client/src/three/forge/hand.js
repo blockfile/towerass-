@@ -79,7 +79,7 @@ function edgeOf(bits, n = 14) {
  * `trim`: the colour of the rarity. For daggers `side` is 'R' or 'L'.
  * => { body, light, strings: geometries or null, orb: { geometry, at, color }, rows, spine: see edgeOf, or null, thick, collars }
  */
-export function forgeForHand(id, recipe, { trim, side = 'R' } = {}) {
+export function forgeForHand(id, recipe, { trim, side = 'R', draw = false } = {}) {
   setDetail(DETAIL);
   let bits;
   try {
@@ -91,6 +91,16 @@ export function forgeForHand(id, recipe, { trim, side = 'R' } = {}) {
   const hold = new THREE.Matrix4().makeScale(wide, long, wide).multiply(new THREE.Matrix4().makeTranslation(0, -palm, 0));
   for (const b of bits) b.g.applyMatrix4(hold);
 
+  // A stowed bow can share one baked mesh. In hand its string moves independently.
+  const string = draw && bits.find((b) => b.tag === 'bowstring');
+  let nock;
+  if (string) {
+    string.g.computeBoundingBox();
+    const { min, max } = string.g.boundingBox;
+    nock = [(min.x + max.x) / 2, max.y];
+    bits = bits.filter((b) => b !== string);
+    string.g.dispose();
+  }
   const rarity = trim && new THREE.Color(trim);
   const [solid, shining, strings, orbs, edge] = [bits.filter((b) => !b.of.glow), bits.filter((b) => b.of.glow && b.tag !== 'orb' && b.tag !== 'strings'), bits.filter((b) => b.tag === 'strings'), bits.filter((b) => b.tag === 'orb' && b.of.glow), bits.filter((b) => b.tag === 'edge')];
   let orb = null;
@@ -108,6 +118,7 @@ export function forgeForHand(id, recipe, { trim, side = 'R' } = {}) {
   });
   const thick = Math.max(0.02, ...edge.flatMap((b) => { b.g.computeBoundingBox(); return b.g.boundingBox.max.z * 2; }));
   return {
+    nock,
     collars,
     thick,
     body: merged(solid, (b, color) => b.tag === 'trim' && rarity && fill(color, rarity)),

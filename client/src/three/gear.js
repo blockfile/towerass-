@@ -18,18 +18,43 @@ const isBright = (g) => RANK[g.rarity] >= 3 || (g.enhance ?? 0) >= 10;
 /** A stone turns by itself and grows with a great skill, so it is there from the start, however late its shape comes. */
 const NOTHING = () => octa(0.001);
 
-/**
- * A weapon from its recipe (./forge/floors). Its file may still be on the way: then the hand stays empty for a moment, and
- * what others hold on to (orb, strings, edge) gets its shape later.
- */
-function buildForged(g, type, gear, solid, glow) {
+function bowString(g, [x, y], solid, tint) {
+  // Each half runs from a fixed limb tip to the same moving nocking point.
+  const halves = [-1, 1].map((side) => {
+    const half = attach(g, [part(cyl(.008, .008, 1, 5), '#fff5cf')], solid);
+    half.position.y = side * y / 2;
+    return half;
+  });
+  const arrow = attach(g, [
+    part(cyl(.012, .012, .88, 5), '#ffebae', { p: [.44, 0, .042], r: [0, 0, -Math.PI / 2] }),
+    part(octa(.057), tint, { p: [.86, 0, .042], s: [2.1, 1, .45] }),
+    part(octa(.05), '#fff4dc', { p: [.087, 0, .042], s: [1.75, .92, .32] }),
+  ], solid);
+  const draw = (pull, loaded) => {
+    const offset = (.72 + x) * pull;
+    halves.forEach((half, i) => {
+      half.position.x = x - offset / 2;
+      half.rotation.z = (i ? -1 : 1) * Math.atan2(offset, y);
+      half.scale.y = Math.hypot(offset, y);
+    });
+    arrow.visible = loaded;
+    arrow.position.x = x - offset;
+    return arrow.position.x;
+  };
+  draw(0, false);
+  return draw;
+}
+
+/** Weapons can load after the rig. Keep references to their working parts on the grip. */
+function buildForged(g, type, gear, solid, glow, draw) {
   const rank = RANK[gear.rarity];
   const bright = isBright(gear);
   const orb = type === 'staff' ? lightbit(g, NOTHING(), glowMaterial(GEM[gear.region], 2.4)) : null;
   const strings = type === 'lute' ? lamp(bright ? RARITY_COLOR[gear.rarity] : '#f0e2c4', bright ? 1.9 : 0.85) : null;
   Object.assign(g.userData, { orb, strings, edge: null });
   const fill = ({ recipe, forgeForHand }) => {
-    const made = forgeForHand(gear.id, recipe, { trim: TRIM[gear.rarity], side: gear.side });
+    const made = forgeForHand(gear.id, recipe, { trim: TRIM[gear.rarity], side: gear.side, draw });
+    if (made.nock) g.userData.draw = bowString(g, made.nock, solid, RARITY_COLOR[gear.rarity]);
     if (made.body) attach(g, made.body, solid);
     if (made.light) lightbit(g, made.light, glowMaterial('#fff', 1, { vertexColors: true }));
     if (strings && made.strings) lightbit(g, made.strings, strings);
@@ -61,14 +86,14 @@ export function edgeLight(weapon, material) {
 }
 
 /** Weapon with its grip at the origin, pointing along +Y. `gear.side`: 'L' for the dagger in the left hand. */
-export function buildWeapon(parent, type, gear, solid) {
+export function buildWeapon(parent, type, gear, solid, draw = false) {
   const g = joint(parent);
   const metal = METAL[gear.region];
   const trim = TRIM[gear.rarity];
   const rank = RANK[gear.rarity];
   const glow = glowMaterial(RARITY_COLOR[gear.rarity], 1.2 + rank * 0.35 + (gear.enhance ?? 0) * 0.05);
 
-  if (gear.id && isForged(gear.id, gear.rarity)) buildForged(g, type, gear, solid, glow);
+  if (gear.id && isForged(gear.id, gear.rarity)) buildForged(g, type, gear, solid, glow, draw);
   else if (FORGED[type]) {
     const { parts, glow: shine, lamp: gems, orb, edge } = FORGED[type][gear.region]({ trim, k: 1 + rank * 0.05 });
     attach(g, parts, solid);

@@ -15,7 +15,9 @@ export function showCast(game, u, s, e) {
   const a = u.actor;
   const own = u === game.me.u;
   const until = e.channelUntil ?? e.hit;
-  if (s.castTime && until > net.now()) {
+  if (e.duration) {
+    a.playBasic(s.clip, e);
+  } else if (s.castTime && until > net.now()) {
     trackCast(game, u, s, e);
     if (own && e.hit - net.now() > 0.16) sfx.charge(s);
     a.threaten(s.clip, e.at, e.at, until);

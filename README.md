@@ -71,6 +71,8 @@ At the forge every try up to +4 works. After that a try can fail, and its chance
 
 ## The way to the boss
 
+In town and dungeon passages, hold **Tab** to sprint at 1.55× speed and press **Space** to jump. You can sprint while following a route. Jumping keeps the same collision rules as walking. In enemy rooms, Space returns to dodge.
+
 The 100 floors use daily layouts that change at midnight UTC. Walk with the movement controls or select a route to follow it. Moving manually cancels automatic walking. A party takes one route together. Once half the online heroes gather at a gate, the others have eight seconds to join before they are brought along.
 
 - A purse gives extra gold and embers. A crown adds an elite enemy for a chance at an extra item and more job EXP. These rewards and the 10% extra gold per jar require a victory.
@@ -92,6 +94,10 @@ Under **Hero → Job & stats**, preview the values before spending any points. A
 | AGI | Faster basic attacks, movement and dodge recharge. Each point adds 0.1 percentage point of automatic evasion against non-boss hits, up to 10% |
 | LUK | Critical chance and damage, plus up to 30 ms more time for a manual Perfect Dodge |
 
+Pick a promotion under **Job & stats** to preview its outfit with your equipped gear. Bulwark training and Holdfast job bonuses favor VIT and DEX. STR still improves the Warrior’s normal melee attacks.
+
+When you have support skills equipped, click or tap a teammate’s health bar to select them. A green ring marks your choice. **Self** selects your hero. **Auto** or clicking the selected teammate again restores normal aiming. Single-target heals, shields and buffs follow your choice within range. Songs and group buffs keep their usual area.
+
 Open the character menu in town to adjust **Music** and **Effects** separately. The speaker in combat toggles both. Audio starts after your first input.
 
 Use the **HUD size** button beside the sound control to cycle through Auto, Large and Compact. Your browser remembers the setting. The controls adapt to the space available.
@@ -112,6 +118,9 @@ A cast bar shows the time left until a spell releases. Dodge before release to c
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
 | Move | W A S D or arrow keys | Left thumb |
+| Sprint while exploring | Hold Tab | Hold Sprint |
+| Jump while exploring | Space | Jump |
+| Select a support target | Click a party row | Tap a party row |
 | Aim | Mouse | Automatic |
 | Attack | Left button or J | Large button |
 | Parry | Right button, F or K | Crossed blades |

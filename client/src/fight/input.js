@@ -10,14 +10,15 @@ import { keyOrder } from './keys.js';
 
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Space: 'dodge', ShiftLeft: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack', KeyE: 'revive',
+  Tab: 'sprint', Space: 'dodge', ShiftLeft: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack', KeyE: 'revive',
   ...Object.fromEntries(SLOT_KEYS.map((key, i) => [(/^[0-9]$/.test(key) ? 'Digit' : 'Key') + key, 'skill' + (i + 1)])),
   KeyZ: 'health', KeyX: 'mana',
 };
-const HELD = new Set(['up', 'down', 'left', 'right', 'attack', 'revive']);
+const HELD = new Set(['up', 'down', 'left', 'right', 'attack', 'revive', 'sprint']);
 
 export class Input {
-  constructor(el, press) {
+  constructor(el, press, travelling) {
+    this.travelling = travelling;
     this.el = el;
     this.press = press;
     this.held = new Set();
@@ -33,7 +34,7 @@ export class Input {
     document.addEventListener('visibilitychange', () => document.hidden && this.clear(), o);
     // The keys lie over the arena and take the mouse only to say what they do. A click on one is meant for the arena.
     const root = el.closest('.fight');
-    const onArena = (e) => el.contains(e.target) || e.target.closest('div.skill, [data-inspect]');
+    const onArena = (e) => !e.target.closest('[data-support]') && (el.contains(e.target) || e.target.closest('div.skill, [data-inspect]'));
     root.addEventListener('contextmenu', (e) => onArena(e) && e.preventDefault(), o);
     root.addEventListener('pointermove', (e) => onArena(e) && this.point(e), o);
     window.addEventListener('pointerdown', (e) => (this.pointer = e.pointerType), { ...o, capture: true });
@@ -55,12 +56,16 @@ export class Input {
     this.aim = { x: e.clientX - r.left, y: e.clientY - r.top };
   }
   key(e, down) {
-    const what = KEYS[e.code];
+    const travel = this.travelling?.();
+    const what = e.code === 'Space' && travel ? 'jump' : KEYS[e.code];
+    if (!down && e.code === 'Space') this.held.delete('dodge');
+    if (what === 'sprint' && down && (!travel || e.shiftKey)) return;
     // Typing in a field, using a dialog or pressing a browser shortcut is not playing.
     if (!what || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, select')) {
       if (!down && what) this.held.delete(what);
       return;
     }
+    if (e.target.closest?.('[data-support] button') && e.code === 'Space') return;
     if (e.target.closest?.('button, a') && (e.code === 'Space' || e.code === 'Enter')) e.target.blur();
     e.preventDefault();
     if (what === 'dodge') {
