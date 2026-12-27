@@ -403,7 +403,7 @@ export const skills = {
     if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s, e, echo: true });
   },
   wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a }) {
-    const n = Math.max(1, Math.round(amount * (1 - mitigation(foe.armor, h.level))));
+    const n = Math.max(1, Math.round(amount * (1 - mitigation(foe.armor, h.combatLevel))));
     h.tally.damage += Math.min(n, foe.hp);
     foe.hp -= n;
     this.threadHeal(foe, h, n);

@@ -45,7 +45,7 @@
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  boundOn, SUPERIOR, SKILLS, answersOf, cleanKeys, ARENA, SIGNS, labyrinth, BREAK, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
+  boundOn, SUPERIOR, SKILLS, answersOf, cleanKeys, ARENA, SIGNS, labyrinth, BREAK, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, dungeonHero, floorOf, foeStats, steadyDps, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
 } from '@ascension/shared';
 import { bindings, bound } from './bound.js';
 import { way } from './way.js';
@@ -92,8 +92,9 @@ export class Fight {
     this.fields = [];
     this.jars = [];
     this.songs = [];
-    this.heroes = heroes.map((h, i) => ({
-      id: i + 1, characterId: String(h.characterId), name: h.name, classId: h.classId, level: h.level, stats: h.stats, look: h.look ?? {},
+    this.scale = dungeonScale(floorId, heroes);
+    this.heroes = heroes.map(h => dungeonHero(h, this.scale)).map((h, i) => ({
+      id: i + 1, characterId: String(h.characterId), name: h.name, classId: h.classId, level: h.level, combatLevel: h.combatLevel ?? h.level, stats: h.stats, look: h.look ?? {},
       potions: { health: 0, mana: 0, ...h.potions }, used: { health: 0, mana: 0 },
       bound: bindings(boundOn(h.gear ?? [])),
       basic: CLASSES[h.classId].basic, skills: h.skills, slots: cleanSlots(h.classId, h.skills, h.slots), mods: modsOf(h.skills, h.gear), beatUntil: 0,
@@ -203,7 +204,7 @@ export class Fight {
   view(characterId) {
     const me = this.hero(characterId);
     return {
-      floorId: this.floorId, difficultyId: this.difficultyId, stage: this.stage, until: this.stageUntil,
+      floorId: this.floorId, monsterLevel: this.scale.level, difficultyId: this.difficultyId, stage: this.stage, until: this.stageUntil,
       way: this.wayView(),
       units: [...this.heroes.filter((h) => !h.gone).map((h) => this.heroView(h)), ...this.foes.map((f) => this.foeView(f))],
       u: this.snapshot(),
@@ -336,8 +337,9 @@ export class Fight {
 
   spawn(enemyId, x, z, inert = 0.9, crowned = false) {
     const def = ENEMIES[enemyId];
-    const heads = Math.max(1, this.heroes.filter((h) => !h.gone).length);
-    const s = foeStats(enemyId, this.floorId, this.difficultyId, heads);
+    // A wide party cannot lower the level at entry and then shed its extra HP by leaving.
+    const heads = this.scale.sync ? this.heroes.length : Math.max(1, this.heroes.filter(h => !h.gone).length);
+    const s = foeStats(enemyId, this.floorId, this.difficultyId, heads, this.scale);
     const boss = def.rank === 'boss';
     const [mx, mz] = this.middle();
     const foe = {
@@ -390,7 +392,9 @@ export class Fight {
    * healers and buffers in a party of equals do at least a third of one.
    */
   part(h) {
-    const work = ({ tally }) => tally.damage + tally.healing;
+    // A synced beginner has fewer skills. Compare their work with the rotation
+    // available at their actual level. No damage or healing still earns zero.
+    const work = ({ tally, level, combatLevel }) => (tally.damage + tally.healing) * (combatLevel === level ? 1 : steadyDps(combatLevel) / steadyDps(level));
     const all = this.heroes.reduce((sum, x) => sum + work(x), 0);
     return all ? r3(Math.min(1, work(h) / ((all / this.heroes.length) * 0.25))) : 1;
   }
@@ -411,7 +415,7 @@ export class Fight {
     return { id: h.id, kind: 'hero', characterId: h.characterId, name: h.name, classId: h.classId, level: h.level, look: h.look, maxHp: h.stats.hp, maxMana: h.stats.mana, speed: r2(moveSpeed(h.stats)), online: h.online, ward: h.shield ? r3(h.shieldUntil) : 0, st: this.statusList(h) };
   }
   foeView(f) {
-    return { id: f.id, kind: 'foe', enemyId: f.enemyId, crowned: f.crowned, boss: f.boss, maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
+    return { id: f.id, kind: 'foe', enemyId: f.enemyId, level: f.level, crowned: f.crowned, boss: f.boss, maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
   }
 }
 

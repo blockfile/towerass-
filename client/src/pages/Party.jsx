@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { CLASSES, DIFFICULTIES, SUPERIOR, difficultyOf, entryBlock, floorOf, highestFor, isUnlocked, levelFor, levelsShort, partyAttackBonus, recommendedParty, recommendedPower, winPays, withinReach } from '@ascension/shared';
+import { CLASSES, DIFFICULTIES, SUPERIOR, difficultyOf, dungeonScale, entryBlock, floorOf, foeStats, highestFor, isUnlocked, levelFor, levelsShort, partyAttackBonus, recommendedParty, winPays, withinReach } from '@ascension/shared';
 import BossCard, { Company } from '../components/BossCard.jsx';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { floorOptions } from '../components/FloorPicker.jsx';
@@ -273,12 +273,13 @@ function InParty({ me, party, online }) {
   const size = recommendedParty(party.floorId);
   const places = Array.from({ length: PARTY_LIMIT }, (_, i) => party.members[i] ?? null);
   const locked = !isUnlocked(c.progress, party.floorId, party.difficultyId);
-  const wanted = recommendedPower(party.floorId, party.difficultyId);
   const count = party.members.length;
+  const scale = dungeonScale(party.floorId, party.members);
+  const boss = foeStats(floorOf(party.floorId).boss, party.floorId, party.difficultyId, count, scale);
   const attack = Math.round(partyAttackBonus(count) * 100);
   const ready = party.members.filter((m) => m.online && (m.ready || m.characterId === party.leaderId) && !m.bagFull && !low.includes(m)).length;
   const host = party.members.find((m) => m.characterId === party.leaderId);
-  const prompt = count < size ? `This floor still scales for ${size} heroes.` : 'Enemies grow stronger as more heroes join.';
+  const prompt = count < size ? `This floor still scales for ${size} heroes.` : 'Enemy level follows the party average.';
 
   return (
     <div className="party-page party-room" data-view={showPlan ? 'plan' : 'roster'}>
@@ -334,16 +335,18 @@ function InParty({ me, party, online }) {
         <Destination c={c} floorId={party.floorId} difficultyId={party.difficultyId} disabled={!leading} onChange={(to) => send('party.set', to)} />
         <dl className="plan-stats">
           <div><dt>Min. level</dt><dd className={cx(low.length > 0 && 'text-[#ff9aa9]')}>{needed}</dd></div>
-          <div><dt>Suggested power</dt><dd><Glyph id="power" className="size-4 text-gold" />{number(wanted)}</dd></div>
+          <div><dt>Boss HP</dt><dd className="text-gold">{number(boss.hp)}</dd></div>
           <div><dt>Suggested party</dt><dd className={cx(count < size && 'text-gold')}>{size} {size === 1 ? 'hero' : 'heroes'}</dd></div>
         </dl>
         <div className="plan-enemies">
-          <BossCard floorId={party.floorId} className="plan-boss" label={<span className="plan-caption">Floor boss</span>} />
+          <BossCard floorId={party.floorId} className="plan-boss" label={<span className="plan-caption">Floor boss · Lv. {boss.level}</span>} />
           <Company floorId={party.floorId} />
         </div>
         <p className="plan-scale">
           <Glyph id="party" className="size-5 shrink-0 text-gold" />
-          <span>{attack > 0 ? <>{count} heroes · <strong className="text-ember">Enemy ATK +{attack}%</strong></> : prompt}</span>
+          <span>{attack > 0 && <strong className="text-ember">Enemy ATK +{attack}% · </strong>}
+            {scale.sync ? <>Party average Lv. {scale.level}. Combat stats sync for this run. Rewards follow the floor and your contribution.</> : prompt}
+          </span>
         </p>
         {locked && !way && <p className="text-bone-dim">You have not opened this floor yourself yet. You still earn EXP, Gold and gear here, but clearing it will not count for you.</p>}
         {instead && (
