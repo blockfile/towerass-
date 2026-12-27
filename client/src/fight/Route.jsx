@@ -7,6 +7,7 @@ export default function Route({ game }) {
   const w = game.path;
   if (!w || game.over) return null;
   const { lab, picks, goals, auto, gate, signs } = w;
+  if (gate?.climb != null) return <div role="status" className="stair-caption">Ascending to the boss</div>;
   const i = picks.length;
   const m = game.me;
   const pair = signs[i];

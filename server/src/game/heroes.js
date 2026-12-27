@@ -70,7 +70,7 @@ export const heroes = {
   },
 
   move(h, m) {
-    if (h.down || m.at < h.jumpedAt) return;
+    if (h.down || this.shut?.climb != null || m.at < h.jumpedAt) return;
     const at = Math.max(h.movedAt, this.timeOf(m.at));
     const speed = (at < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed) * (this.stage === 'way' ? this.lab.pace : at < h.glideUntil ? h.bound.space.pace : 1);
     h.slack = Math.min(speed * 0.4, h.slack + speed * 1.08 * (at - h.movedAt));
