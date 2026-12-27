@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { FINE_FLOOR, SKILLS, SLOTS, TOP_FLOOR, canTrade, difficultyOf, entryBlock, expToNext, floorOf, levelFor, rarityOf, sellBlock, skillWords } from '@ascension/shared';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemPower, ItemStats, ItemTile, fullName, rarityColor } from '../components/ItemCard.jsx';
+import Experience from '../components/Experience.jsx';
 import { SkillTile } from '../components/SkillTree.jsx';
 import { Things } from '../components/Things.jsx';
 import { SellDialog } from '../components/market/SellForm.jsx';
@@ -208,13 +209,15 @@ export default function Results({ fightId, result: r, allies }) {
           <Slab className="p-5">
             <h2 className="text-2xl">Rewards</h2>
             <Things things={things} className="mt-4 flex flex-wrap gap-x-3 gap-y-4 sm:gap-x-8" />
-            <dl className="mt-4"><Fact name="EXP">{number(r.exp)}</Fact>
+            <dl className="mt-4"><Fact name="Base EXP">{number(r.exp)}</Fact>
               {r.jobExp > 0 && <Fact name={r.master ? 'Job EXP · Master floor' : 'Job EXP'}>{number(r.jobExp)}{r.crownJobExp > 0 && ' including ' + r.crownJobExp + ' from the crown'}</Fact>}
               {r.jobLevel > r.oldJobLevel && <Fact name="Job level">{r.oldJobLevel} → {r.jobLevel}</Fact>}
               {r.finds?.length > 0 && <Fact name={r.won ? 'On the way' : 'Finds lost'}>{r.finds.join(' · ')}</Fact>}
             </dl>
             <p className="mt-2 mb-1 flex justify-between"><strong>Level {r.after.level}</strong>{levels > 0 && <strong className="text-gold">{levels === 1 ? 'Level up' : `${levels} levels up`}</strong>}</p>
-            <Bar value={r.after.exp} max={Number.isFinite(expToNext(r.after.level)) ? expToNext(r.after.level) : 1} tone="exp" label="EXP to the next level" className="h-3" />
+            {me?.character && !me.fight ? <Experience character={me.character} /> : (
+              <Bar value={r.after.exp} max={Number.isFinite(expToNext(r.after.level)) ? expToNext(r.after.level) : 1} tone="exp" label="EXP to the next level" className="h-3" />
+            )}
             {r.reducedBy > 0 && r.part !== 0 && <p className="mt-3 text-bone-dim">EXP and Gold were {r.reducedBy}% lower because your level is far above this floor.</p>}
             {r.part === 0 && <p className="mt-3 text-gold">You did almost nothing in this fight, so there is no reward for you and the floor does not count as cleared. Attack or heal, and you get your share.</p>}
             {r.part > 0 && r.part < 1 && <p className="mt-3 text-bone-dim">You did less than your part in this fight, so you got {Math.round(r.part * 100)}% of the EXP, Gold and materials.</p>}

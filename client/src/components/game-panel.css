@@ -1,0 +1,109 @@
+/* The game stays under the panel. Only the panel's content scrolls. */
+html:has(dialog.game-panel[open]) { overflow: hidden; }
+dialog.game-panel {
+  --panel-margin: clamp(1rem, 3.5dvh, 2.75rem);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  width: min(98rem, 95vw);
+  height: calc(100dvh - 2 * var(--panel-margin));
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: visible;
+  color: var(--color-bone);
+  background: transparent;
+}
+dialog.game-panel::backdrop {
+  background: rgb(3 9 20 / .58);
+  backdrop-filter: blur(3px);
+}
+dialog.game-panel[open] .panel-frame { animation: settle .16s var(--ease-stone); }
+.panel-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: radial-gradient(ellipse at 42% -25%, #293f59bd, transparent 65%), #0d1728ef;
+  border: 1px solid #b9955c;
+  border-radius: .7rem;
+  box-shadow: inset 0 1px #ffe5a877, 0 1.5rem 6rem #02050cd9;
+  overflow: hidden;
+}
+.panel-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 1rem;
+  padding: .35rem .75rem .35rem 1.4rem;
+  min-height: 3.75rem;
+  border-bottom: 1px solid #c39f616e;
+  background: linear-gradient(100deg,#243650,#121e33 54%,#1c2b42);
+}
+.panel-heading::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 2%;
+  width: 35%;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--color-gold) 20%, transparent);
+}
+.panel-heading-name, .panel-tools, .panel-hero-link, .panel-close {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.panel-heading-name { min-width: 0; max-width: 42%; white-space: nowrap; color: var(--color-gold); }
+.panel-heading-name > svg { flex: none; }
+.panel-heading-name strong { font: 700 clamp(1.4rem,2vw,1.85rem)/1 var(--font-display); color: var(--color-bone); }
+.panel-heading-name span { overflow: hidden; text-overflow: ellipsis; padding-left: .75rem; border-left: 1px solid #d7b57273; }
+.panel-tools { flex: none; gap: 1rem; font-weight: 650; }
+.panel-hero-link, .panel-close {
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: .35rem;
+  color: var(--color-bone);
+  border: 1px solid #8da1c55e;
+  background: #0e1929b8;
+}
+.panel-hero-link { gap: .45rem; width: auto; padding-inline: .8rem; text-decoration: none; }
+.panel-hero-link svg { color: var(--color-gold); }
+:is(.panel-hero-link,.panel-close):is(:focus-visible,:hover) { color: var(--color-gold); background: #293c55; border-color: var(--color-gold); }
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.panel-body > * { flex-shrink: 0; }
+.panel-body > .hero-fit { flex: 1 0 auto; }
+dialog.game-panel.panel-still { max-width: 60rem; height: fit-content; max-height: calc(100dvh - 2 * var(--panel-margin)); }
+.panel-still .panel-frame { height: auto; max-height: calc(100dvh - 2 * var(--panel-margin)); }
+.panel-still h1.room-heading { display: none; }
+.panel-still .room-heading + p { margin-top: 0; }
+@media (width < 64rem), (height < 44rem) {
+  dialog.game-panel { --panel-margin: .5rem; width: 98vw; }
+  .panel-heading { min-height: 3.25rem; padding: .25rem .5rem .25rem .8rem; gap: .5rem; }
+  .panel-heading-name, .panel-tools { gap: .5rem; }
+  .panel-body .skill-dock { bottom: 0; }
+}
+@media (width < 40rem) {
+  dialog.game-panel { --panel-margin: 0px; width: 100vw; }
+  .panel-frame { padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); border-radius: 0; border: none; background-color: #0d1728; }
+  .panel-hero .panel-tools > span { display: none; }
+  .panel-heading-name span, .panel-hero-link span { display: none; }
+  .panel-hero-link { width: 2.75rem; padding: 0; }
+  .panel-tools { font-size: .9rem; gap: .375rem; }
+}
+@media (width <= 23rem) {
+  .panel-heading-name > svg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.game-panel[open] .panel-frame { animation: none; }
+}

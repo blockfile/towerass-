@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 import { cx, number } from '../lib/format.js';
 import { dismiss, useToasts } from '../lib/toast.js';
+import PanelLink from './PanelLink.jsx';
 import { GoldIcon } from './icons.jsx';
 
 export { toast } from '../lib/toast.js';
@@ -13,7 +14,7 @@ const SIZE = { sm: 'min-h-10 px-4 text-sm', md: 'min-h-12 px-6', lg: 'min-h-14 p
 export function Button({ variant = 'quiet', size = 'md', busy = false, disabled, to, className, children, type = 'button', ...rest }) {
   const cls = cx('slab slab-btn slab-action inline-flex items-center justify-center text-center leading-tight no-underline select-none', VARIANT[variant], SIZE[size], className);
   const inner = <span className={cx('inline-flex min-w-0 items-center justify-center gap-2', busy && 'animate-[busy-pulse_1s_infinite]')}>{children}</span>;
-  if (to && !disabled) return <Link to={to} className={cls} {...rest}>{inner}</Link>;
+  if (to && !disabled) return <PanelLink to={to} className={cls} {...rest}>{inner}</PanelLink>;
   return (
     <button type={type} className={cls} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
       {inner}

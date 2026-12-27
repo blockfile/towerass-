@@ -1,40 +1,3 @@
-/* Service screens keep the exit just below the account bar, including while browsing wares. */
-.shop-return {
-  position: sticky;
-  top: calc(4rem + 3px);
-  z-index: 8;
-  background: linear-gradient(90deg, #101b2ef7, #19273bf5, #101b2ef7);
-  box-shadow: 0 1px #ceac714f, 0 5px 15px #080f1d55;
-}
-.shop-return > div {
-  margin: auto;
-  padding-inline: clamp(.65rem, 2vw, 1.5rem);
-  max-width: 1500px;
-  height: 3rem;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-}
-.shop-leave, .shop-return-merchant, .shop-caption, .shop-heading h1 {
-  display: inline-flex;
-  align-items: center;
-  gap: .5rem;
-  min-height: 2.75rem;
-  font-weight: 650;
-  white-space: nowrap;
-  text-decoration: none;
-}
-.shop-leave { color: var(--color-gold); justify-self: start; }
-.shop-return-merchant { justify-self: end; grid-column: 3; }
-.shop-leave:hover, .shop-return-merchant:hover { color: white; text-decoration: underline; }
-.shop-caption, .shop-heading h1 { font: 700 1.6rem/1 var(--font-display); }
-.shop-caption svg, .shop-return-merchant svg, .shop-heading h1 svg { color: var(--color-gold); }
-@media (width < 40rem) {
-  .shop-caption { display: none; }
-  .shop-return > div { grid-template-columns: auto 1fr auto; }
-  .shop-return a { font-size: .9375rem; gap: .3rem; }
-}
-
 .shop-room { isolation: isolate; container: shop / size; }
 .shop-hud {
   position: absolute;
@@ -62,7 +25,8 @@
   align-items: center;
   border-radius: .45rem;
 }
-.shop-heading h1 { border-left: 1px solid var(--rim); min-height: 1.85rem; padding-left: 1rem; margin-left: 1rem; }
+.shop-heading h1 { display: flex; align-items: center; gap: .55rem; min-height: 2.55rem; font-size: 1.6rem; }
+.shop-heading h1 svg { color: var(--color-gold); }
 .shop-map {
   right: var(--gap);
   top: var(--gap);
@@ -137,16 +101,17 @@ dialog.sheet .shop-dialogue {
 .shop-choices > * { flex: 1 1 auto; padding-inline: .75rem; }
 
 @container shop (width < 57rem) {
-  .shop-heading { display: grid; padding: 0 .75rem .55rem; }
-  .shop-heading h1 { font-size: 1.3rem; margin: 0; padding: .35rem 0 0; border: 0; border-top: 1px solid var(--rim); }
+  .shop-heading { padding: 0 .75rem; }
+  .shop-heading h1 { font-size: 1.3rem; }
   .shop-move { display: none; }
   .shop-map { width: 6.65rem; }
   .shop-talk { font-size: 1rem; padding: .5rem .8rem; }
 }
 @container shop (height < 32rem) or (width <= 31.25rem) {
   .shop-nameplate { font-size: 1rem; padding: .3rem .6rem; min-height: 2.25rem; }
-  .shop-nameplate small, .shop-heading h1, .shop-move { display: none; }
+  .shop-nameplate small, .shop-move { display: none; }
   .shop-heading { padding: 0 .6rem; }
+  .shop-heading h1 { font-size: 1.25rem; }
   .shop-map { width: 6rem; }
   .shop-talk { min-height: 2.75rem; padding: .45rem .65rem; font-size: 1rem; }
   .shop-exit { min-height: 2.25rem; padding: 0 .6rem; }

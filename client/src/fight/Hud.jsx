@@ -1,6 +1,8 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { BOUND, CLASSES, DODGE, PARRY, STATUSES, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR, statusColor } from '../components/icons.jsx';
+import Experience from '../components/Experience.jsx';
+import { useMe } from '../lib/me.js';
 import { Bar, Button, Dialog } from '../components/ui.jsx';
 import { FOE_SIGNS } from './signs.js';
 import { cx, number } from '../lib/format.js';
@@ -299,6 +301,12 @@ function readSize() {
   return HUD_SIZES[0];
 }
 
+// EXP changes when the room awards loot. The live HP and mana below update every frame.
+const CombatExperience = memo(function CombatExperience() {
+  const { data } = useMe();
+  return <Experience character={data?.character} combat />;
+});
+
 function Me({ me }) {
   return (
     <div className={cx('hud-hero', !me.down && me.hp <= me.maxHp * 0.25 && 'is-critical')}>
@@ -315,6 +323,7 @@ function Me({ me }) {
         <div className="hud-vital"><b>HP</b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label="Your HP" className="grow" /></div>
         <div className="hud-vital"><b>MP</b><Bar value={me.mana} max={me.maxMana} showValue tone="mana" label="Your mana" className="grow" /></div>
       </div>
+      <CombatExperience />
       {me.shield > 0 && <span className="hero-shield">+{number(me.shield)} shield</span>}
     </div>
   );

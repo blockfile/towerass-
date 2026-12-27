@@ -500,6 +500,12 @@ export class Town {
     this.walk(x, z, way);
     this.goal.scale.setScalar(size);
   }
+  /** A panel can open mid-stride. Cancel both keyboard movement and any pending walk through a door. */
+  pauseWalk() {
+    this.stand();
+    this.input.clear();
+    this.me.pace = 0;
+  }
   stand() {
     this.way = null;
     this.later = null;
@@ -523,6 +529,8 @@ export class Town {
   goIn(id, door) {
     if (this.leaving) return;
     this.stand();
+    // Opening Hero at the inn keeps this visit and the multiplayer session alive.
+    if (id === 'inn') return this.used?.(id, door);
     this.leaving = { id, door, t: 0 };
     if (this.here) net.send({ t: 'town.leave', via: id });
     if (id !== 'gate') return void this.gone();
