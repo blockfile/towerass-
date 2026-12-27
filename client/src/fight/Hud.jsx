@@ -1,7 +1,11 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { BOUND, CLASSES, DODGE, PARRY, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { BOUND, CLASSES, DODGE, PARRY, POTIONS, POTION_GAP, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
+import HoverTip from '../components/HoverTip.jsx';
+import SkillTip, { BindingTip } from '../components/SkillTip.jsx';
+import StatusTip from '../components/StatusTip.jsx';
 import Experience from '../components/Experience.jsx';
+import { draughtText } from '../lib/inspect.js';
 import { useMe } from '../lib/me.js';
 import { Bar, Button, Dialog } from '../components/ui.jsx';
 import { FOE_SIGNS } from './signs.js';
@@ -32,7 +36,7 @@ const PRESS = 0.14;
  *   short, count       not enough mana; how many are left
  *   place              only under a thumb, where a key is a button
  */
-function Action({ game, what, left, name, hint, count, short, color, face, place, foot, children }) {
+function Action({ game, what, skill, free, left, name, hint, count, short, color, face, place, foot, children }) {
   const ref = useRef();
   const shade = useRef();
   const text = useRef();
@@ -80,7 +84,17 @@ function Action({ game, what, left, name, hint, count, short, color, face, place
     </>
   );
   const cls = cx('skill', bindKey && 'key-' + bindKey, short && 'is-short', count === 0 && 'is-gone');
-  if (!place) return <div ref={ref} className={cls} title={name}>{inner}</div>;
+  if (!place) {
+    const tip = skill ? <SkillTip id={skill} game={game} hint={hint} free={free} binding={binding} /> : (
+      <section>
+        <header><strong>{name}</strong><kbd>{hint}</kbd></header>
+        <p>{POTIONS[what] ? draughtText(what, binding) : (what === 'parry' ? 'Time a parry with a gold flash or an incoming shot to block the hit.' : 'Roll in your movement direction to evade a hit. Stand still to dodge backward.')}</p>
+        {POTIONS[what] && <p className="tip-extra">Shared cooldown · {binding?.gap ?? POTION_GAP}s</p>}
+        <BindingTip binding={binding} />
+      </section>
+    );
+    return <HoverTip as="div" ref={ref} className={cls} tabIndex={0} aria-label={name} tip={tip}>{inner}</HoverTip>;
+  }
   // Around the thumb: [centre from the right edge, centre from the bottom edge, size].
   const style = { '--size': `${place[2]}px`, right: place[0] - place[2] / 2, bottom: place[1] - place[2] / 2 };
   const down = (e) => {
@@ -119,7 +133,7 @@ function actions(game, me, touch) {
     const level = me.levels[id] ?? 1;
     const s = skillAt(id, level);
     const left = (now) => [free && free.kind !== 'paid' ? 0 : (m.ready[id] ?? 0) - now, m.waits[id] || s.cd || s.dur];
-    skills[key] = <Action key={id} game={game} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={!free && me.mana < s.mana} foot={free && <span className="free-cast absolute -top-5 rounded bg-dusk-950 px-2 text-xs font-bold text-gold">{free.name}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
+    skills[key] = <Action key={id} game={game} skill={id} free={free} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={!free && me.mana < s.mana} foot={free && <span className="free-cast absolute -top-5 rounded bg-dusk-950 px-2 text-xs font-bold text-gold">{free.name}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
   });
   // A keyboard shows the keys that are still free; under a thumb they would only be in the way.
   if (!touch) for (const key of order.filter((key) => !skills[key])) skills[key] = <div key={key} className="skill is-empty"><span className="slab" /><span className="hint">{KEYS[key]}</span></div>;
@@ -128,7 +142,7 @@ function actions(game, me, touch) {
       <Flask id={id} art={game.painted} eager className="flask" />
     </Action>
   ));
-  const attack = <Action game={game} what="attack" name={skillAt(me.skills[0]).name} hint={touch ? null : 'Left'} left={() => [0, 1]} face={picture(me.skills[0])} place={at(THUMB.attack)} />;
+  const attack = <Action game={game} skill={me.skills[0]} what="attack" name={skillAt(me.skills[0]).name} hint={touch ? null : 'Left'} left={() => [0, 1]} face={picture(me.skills[0])} place={at(THUMB.attack)} />;
   const parry = (
     <Action game={game} what="parry" name="Parry" hint={touch ? null : 'Right'} left={(now) => [m.lockUntil - now, PARRY.recover]} color={SKILL_COLOR.parry} face={picture('parry')} place={at(THUMB.parry)} />
   );
@@ -204,10 +218,10 @@ function Boss({ game, boss, compact }) {
         </svg>}
         <h2 className="truncate" aria-live="polite">
           {boss.incoming ? (
-            <span className="boss-warning">
+            <HoverTip data-inspect="" className="boss-warning" tip={<StatusTip id={boss.incoming} source="Incoming" />}>
               <Sign id={boss.incoming} className="size-5" />
               Incoming · {boss.incoming === 'frightened' ? 'Fear' : STATUSES[boss.incoming].name}
-            </span>
+            </HoverTip>
           ) : boss.name}
         </h2>
         <strong>{Math.ceil(boss.hp / boss.maxHp * 100)}%</strong>
@@ -239,10 +253,15 @@ const Signs = memo(() => (
 ));
 
 /** On a phone the fight needs the room: there an ally's statuses take the place of the level. */
-function Allies({ allies, compact }) {
+function Allies({ game, allies, compact }) {
   const large = allies.some((a) => a.marker);
   const slim = compact || large;
-  const signs = (a, n, size) => a.statuses.slice(0, n).map((s) => <Sign key={s} id={s} className={size} title={STATUSES[s].name} />);
+  const signs = (a, n, size) => a.statuses.slice(0, n).map((s) => (
+    <HoverTip key={s} data-inspect="" aria-label={STATUSES[s].name}
+      tip={<StatusTip game={game} id={s} source={a.name} {...game.units.get(a.id)?.st.get(s)} />}>
+      <Sign id={s} className={size} />
+    </HoverTip>
+  ));
   return (
     <ul aria-label="Party health" className={cx('grid', large ? 'hud-allies-large w-52 gap-1' : compact ? 'w-36 gap-1.5' : 'w-52 gap-2.5')}>
       {allies.map((a) => (
@@ -442,7 +461,7 @@ export default function Hud({ game, leave }) {
       <div className="hud-party">
         <Me me={me} />
         <Statuses game={game} me={me} className="is-small max-w-full" />
-        {s.allies.length > 0 && <Allies allies={s.allies} compact={touch} />}
+        {s.allies.length > 0 && <Allies game={game} allies={s.allies} compact={touch} />}
         <Songs songs={s.songs} compact={touch} className="grid gap-1.5" />
       </div>
       <Signs />

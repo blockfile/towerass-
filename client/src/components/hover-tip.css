@@ -1,0 +1,35 @@
+/* Escape the scrollable tree, remain in the active dialog or fullscreen game. */
+.inspect-tip {
+  position: fixed;
+  inset: auto;
+  z-index: 200;
+  width: min(21rem, calc(100vw - 20px));
+  pointer-events: none;
+  user-select: none;
+  text-align: left;
+  color: #f8f3e5;
+  background: linear-gradient(135deg, #1b2c45, #0b1221 68%);
+  border: 1px solid #a58c64;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 3px #111929, 0 8px 24px #030715a8;
+  font: 480 .875rem/1.45 'Inter Variable', var(--font-body);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.inspect-tip section { padding: .9rem 1rem; }
+.inspect-tip header { display: flex; gap: .75rem; align-items: center; }
+.inspect-tip header > div { min-width: 0; }
+.inspect-tip .tip-art { width: 2.9rem; height: 2.9rem; flex: none; border-radius: 6px; }
+.inspect-tip header strong { display: block; font: 690 1.15rem/1.2 'Cinzel Variable', serif; }
+.inspect-tip small { display: block; font: 720 .69rem/1.6 'Inter Variable', sans-serif; text-transform: uppercase; letter-spacing: .09em; color: var(--accent, #f4cc87); }
+.inspect-tip kbd { margin-left: auto; white-space: nowrap; padding: .1rem .4rem; border: 1px solid #a58c6488; border-radius: 4px; background: #090f1e; color: var(--color-gold); font: 700 .8rem/1.5 'Inter Variable', sans-serif; }
+.inspect-tip p { margin-top: .6rem; color: #d8e3f4; }
+.inspect-tip dl { display: flex; gap: .25rem; margin-top: .75rem; padding-top: .6rem; border-top: 1px solid #7895b848; text-align: center; }
+.inspect-tip dl > div { flex: 1; }
+.inspect-tip dl > div + div { border-left: 1px solid #7895b838; }
+.inspect-tip dt { font-size: .74rem; color: #afc3df; }
+.inspect-tip dd { font-weight: 680; color: #ffda94; }
+.inspect-tip .tip-extra { font-size: .8rem; color: #ffda94; }
+@media (any-hover: hover) {
+  .combat-hud [data-inspect] { pointer-events: auto; }
+}

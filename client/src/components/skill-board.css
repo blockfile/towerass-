@@ -1,0 +1,108 @@
+/* The tree, selected skill and quick slots use the same type scale as the in-fight cards. */
+.skill-layout, .sheet:has(.skill-detail), .hero-fit .page-tabs {
+  --font-body: 'Inter Variable', 'Segoe UI', sans-serif;
+  --font-display: 'Cinzel Variable', Georgia, serif;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.hero-fit .page-tabs .tab-label { font: 670 clamp(.78rem, 3.55vw, 1.15rem)/1.25 var(--font-display); }
+.panel-frame:has(.hero-fit) .panel-heading-name strong { font-family: 'Cinzel Variable', Georgia, serif; font-size: clamp(1rem, 1.55vw, 1.38rem); }
+.skill-layout .hero-panel {
+  --trim: #9d865ce0;
+  border-radius: 8px;
+  background: radial-gradient(ellipse 85% 18rem at 20% 0, #24476852, transparent), linear-gradient(145deg, #111e32, #0b1323 70%);
+  box-shadow: inset 0 0 0 3px #0d1625, inset 0 0 0 4px #dcb8751f, 0 5px 18px #06091745;
+}
+.skill-layout .skill-inspector {
+  background: radial-gradient(ellipse at 50% 12%, #20365b, transparent 55%), linear-gradient(#101b2d, #0b1322 70%);
+}
+.skill-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .5;
+  background: url('./skill-seal.svg') no-repeat center 18% / auto 93%;
+  mask-image: linear-gradient(#000 50%, transparent 94%);
+}
+.skill-head h2, .skill-layout .skill-board-head h2 { font: 670 clamp(1.15rem, 1.65vw, 1.65rem)/1.22 var(--font-display); color: #ffedc8; }
+.skill-layout .skill-board-head h2 span { font: 650 .8rem/1.2 var(--font-body); letter-spacing: .015em; }
+.skill-layout .skill-pool { font-size: clamp(.78rem,1.65cqi,.92rem); font-weight: 620; }
+.skill-layout .skill-inspector .skill-head { padding: .55rem 0 .8rem; border-color: #a58a515e; }
+.skill-head p { font-weight: 560; font-size: .82rem; }
+.skill-layout .skill-detail { line-height: 1.48; font-weight: 460; font-size: clamp(.875rem,1.7dvh,1rem); }
+.skill-detail .text-sm { font-size: .805rem; line-height: 1.45; }
+.skill-detail .skill-costs { background: linear-gradient(100deg,#1c2b42,#17253b); border: 1px solid #6f9ec33d; border-radius: 5px; }
+.skill-costs dt { font-size: .74rem; font-weight: 560; }
+.skill-costs dd { font-size: .94rem; color: #ffdfa2; font-weight: 690; }
+.skill-costs > div + div { border-left: 1px solid #aabfd022; }
+.skill-layout .skill-groups button { border-radius: 4px 4px 0 0; font-size: .82rem; }
+.skill-layout .skill-groups button[aria-pressed=true] {
+  color: #99f2dc;
+  border-bottom-color: #6fe5c6;
+  background: linear-gradient(to top, #2c776a68, #1e434e60);
+  box-shadow: inset 0 -6px 12px #48b7ad15;
+}
+.skill-layout .skill-groups small { font-size: .73rem; font-weight: 520; }
+.skill-layout .tree { --branch: #7addec; }
+.skill-layout .tree-path.is-left { --branch: #ffc882; }
+.skill-layout .path-title h2 { font: 630 clamp(1.25rem,3.15cqi,2rem)/1.15 var(--font-display); color: var(--branch); }
+.skill-layout .path-title p { font-size: .78rem; }
+.skill-layout .tree-path header > p { font-size: .845rem; margin-top: .25rem; line-height: 1.32; }
+.skill-layout .path-title .slab-btn { font-size: .76rem; min-height: 2rem; font-weight: 600; }
+.skill-layout .tree-path .skill-node { gap: clamp(.5rem,1.55cqi,1rem); }
+.skill-layout .skill-name { font: 630 clamp(.84rem,1.83cqi,1.07rem)/1.25 var(--font-body); }
+.skill-layout .skill-words .text-sm, .skill-layout .tree-root .skill-level { font-size: clamp(.73rem,1.53cqi,.855rem); font-weight: 510; line-height: 1.35; }
+.skill-layout .tree-root .skill-name { font-size: .8rem; }
+.skill-layout .tree-path > ol > li + li { border-color: #7192b127; }
+.tree-path .skill-node { --toward: to right; }
+.tree-path.is-left .skill-node { --toward: to left; }
+.tree-path .skill-node[aria-pressed=true], .tree-path .skill-node:hover {
+  background: linear-gradient(var(--toward), color-mix(in srgb, var(--branch) 13%, transparent), transparent 92%);
+  box-shadow: inset 0 1px #ffe5ad13, inset 0 -1px #ffe5ad13;
+}
+.tree-path .skill-node[aria-pressed=true] .skill-name { color: var(--branch); }
+.tree-path > ol > li.is-reached::before, .tree-path > ol > li.is-leading::after, .tree-path .tree-twig.is-reached {
+  background: color-mix(in srgb, var(--branch) 60%, #14233a);
+}
+.skill-layout .tree-levels .slab { font: 620 clamp(.92rem,1.9dvh,1.2rem)/1 var(--font-display); --edge: #526785; --face: #172337; }
+.skill-layout .tree-levels .is-unlocked .slab { --edge: #b89659; --face: #302b27; }
+.skill-layout .key-bar { --face: #14233a; --edge: #817357; }
+.skill-layout .key-bar.is-asking { --edge: var(--color-gold); }
+.skill-layout .key-row p strong { font: 620 1.9rem/1.05 var(--font-display); }
+.skill-layout .key-row p span, .skill-layout .key-rest > p { font-size: .735rem; font-weight: 570; }
+.skill-layout .key-text > div { font-size: .8rem; line-height: 1.35; }
+.skill-layout .key-text strong { font-size: .86rem; }
+.skill-layout .key-link { font-size: .785rem; }
+.skill-layout .key-cap { font: 700 .74rem/1.4 var(--font-body); color: #ffe2ac; border: 1px solid #796445; background: #0e1829; border-radius: 3px; }
+.skill-layout .is-asked .key-cap { background: #f1c580; color: #0e1829; }
+.skill-layout .key-slot .skill-tile.is-empty { --edge: #5e7492; --face: #0d192c; }
+.skill-layout .skill-tile.is-empty::after { color: #9ab2cd; }
+.skill-layout .key-slot:is(:hover,:focus-visible) .skill-tile { --edge: #ffcf82; --face: #273758; }
+.skill-layout .key-slot:is(:hover,:focus-visible) .key-cap { background: #ffcf82; color: #0d192c; }
+@container board (width < 37rem) {
+  .skill-layout .skill-groups button { font-size: .755rem; }
+  .skill-layout .tree-path .skill-node { gap: .4rem; }
+  .skill-layout .tree-path header > p { font-size: .76rem; }
+  .skill-layout .path-title p { font-size: .7rem; }
+  .skill-layout .path-title .slab-btn { font-size: .71rem; }
+  .skill-layout .skill-board-head h2 span { margin: 0; }
+}
+@container board (width < 30rem) {
+  .skill-layout .skill-board-head h2 { font-size: 0; }
+  .skill-layout .skill-name { font-size: .79rem; }
+  .skill-layout .skill-words .text-sm { font-size: .69rem; }
+}
+@container board (width < 26rem) {
+  .skill-layout .key-grid { flex-basis: 15.5rem; gap: .4rem; }
+  .skill-layout .key-slot .key-place { width: 1.35rem; border-radius: 4px; left: auto; right: -.15rem; bottom: .05rem; transform: none; background: #172338; }
+  .skill-layout .key-slot .skill-tile { width: min(100%, 3rem); }
+  .skill-layout .key-slot { display: grid; justify-items: center; }
+  .skill-layout .tree .tree-root .skill-name { font-size: .73rem; }
+}
+@media (width >= 64rem) and (height < 50rem) {
+  .skill-layout .skill-inspector .skill-head { padding-block: .3rem; }
+  .skill-layout .skill-inspector .skill-stage { flex-basis: 5rem; }
+  .skill-layout .skill-detail { font-size: .855rem; }
+  .skill-detail .text-sm { font-size: .76rem; }
+}
