@@ -253,10 +253,29 @@ describe('whole fights', () => {
     expect(result.heroes[0].performance.score).toBeLessThanOrEqual(1.3);
   });
 
-  it('floor 100: no average player clears it alone, a skilled party does', () => {
-    const wins = (classesOf, player, n) => Array.from({ length: n }, (_, i) => playFight({ floorId: 100, classes: classesOf(i), player, seed: 500 + i }).result?.won).filter(Boolean).length;
-    expect(wins((i) => [ALL_BUILDS[i]], 'average', ALL_BUILDS.length)).toBe(0);
-    expect(wins(() => ['warrior:bulwark', 'assassin:shadow', 'mage:ruin', 'cleric:mercy', 'bard:hymns'], 'skilled', 6)).toBeGreaterThanOrEqual(5);
+  it('no average player clears floor 100 alone', () => {
+    for (const [i, build] of ALL_BUILDS.entries()) {
+      const { result, bossTime } = playFight({ floorId: 100, classes: [build], player: 'average', seed: 500 + i });
+      expect(result?.won).not.toBe(true);
+      expect(bossTime).toBeNull();
+    }
+  });
+
+  it.each([
+    [81, ['warrior:bulwark', 'cleric:mercy', 'mage:ruin', 'assassin:shadow', 'bard:hymns', 'archer:marksman', 'warrior:warpath', 'mage:rime'], 3],
+    [100, ['warrior:bulwark', 'assassin:shadow', 'mage:ruin', 'cleric:mercy', 'bard:hymns'], 6],
+  ])('skilled parties average five to eight minutes fighting the boss on floor %i', (floorId, classes, runs) => {
+    const wins = [];
+    for (let i = 0; i < runs; i++) {
+      const { fight, result, bossTime } = playFight({ floorId, classes, player: 'skilled', seed: 500 + i });
+      if (!result?.won) continue;
+      expect(bossTime).toBeCloseTo(fight.now - fight.boss.inertUntil);
+      wins.push(bossTime);
+    }
+    expect(wins.length).toBeGreaterThanOrEqual(runs - 1);
+    const mean = wins.reduce((n, time) => n + time, 0) / wins.length;
+    expect(mean).toBeGreaterThanOrEqual(300);
+    expect(mean).toBeLessThanOrEqual(480);
   });
 
   it('the modelled player of every path uses each skill in their slots', () => {

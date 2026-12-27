@@ -51,8 +51,8 @@ export const ARCHERY = [
 
 export const ARCHER_JOBS = [
   { id: 'crosswind', kind: 'chain', name: 'Crosswind', of: 'twinShot', steps: ['fletching', 'lastFeather'] },
-  bow('fletching', 'Red fletching', 'Mark a {range} m line with a shot for {power%} damage and {to.0.power%} bleeding per second for {to.0.time} s.', 1.05, 0, 0, { step: 1, to: [bleed(.17)] }),
-  bow('lastFeather', 'Last feather', 'Shoot {range} m down the same line for {power%} damage. Pierces armor, raising damage taken by {to.0.value%} for {to.0.time} s.', 1.7, 0, 0, { step: 2, critIf: 'bleed', to: [{ id: 'sunder', time: 4, value: .08 }] }),
+  bow('fletching', 'Red fletching', 'Mark a {range} m line with a shot for {power%} damage and {to.0.power%} bleeding per second for {to.0.time} s.', .9, 0, 0, { step: 1, to: [bleed(.17)] }),
+  bow('lastFeather', 'Last feather', 'Shoot {range} m down the same line for {power%} damage. Pierces armor, raising damage taken by {to.0.value%} for {to.0.time} s.', 1.3, 0, 0, { step: 2, critIf: 'bleed', to: [{ id: 'sunder', time: 4, value: .08 }] }),
   bow('falconBolt', 'Falcon bolt', 'A heavy arrow deals {power%} physical damage within {blast} m of impact.', 2.95, 18, 9, { blast: 2.4, poise: 7, five: ['The burst is 30% wider.', s => { s.blast *= 1.3; }], ten: breakMore }),
   bow('horizonShot', 'Beyond the horizon', 'Loose a great arrow for {power%} physical damage through all enemies within {range} m.', 7.2, 35, 36,
     { master: true, castTime: true, wind: .9, dur: 1.2, range: 23, speed: 38, size: .65, poise: 17, pierce: true, critIf: ['broken', 'sunder'], five: breakMore, ten: ['Draw 30% faster.', s => { s.wind -= .27; s.dur -= .27; }] }),

@@ -279,7 +279,7 @@ function InParty({ me, party, online }) {
   const attack = Math.round(partyAttackBonus(count) * 100);
   const ready = party.members.filter((m) => m.online && (m.ready || m.characterId === party.leaderId) && !m.bagFull && !low.includes(m)).length;
   const host = party.members.find((m) => m.characterId === party.leaderId);
-  const prompt = count < size ? `This floor still scales for ${size} heroes.` : 'Enemy level follows the party average.';
+  const prompt = count < size ? `This floor still scales for ${size} heroes.` : 'Enemy level follows the party average. You keep your own stats.';
 
   return (
     <div className="party-page party-room" data-view={showPlan ? 'plan' : 'roster'}>
@@ -345,7 +345,7 @@ function InParty({ me, party, online }) {
         <p className="plan-scale">
           <Glyph id="party" className="size-5 shrink-0 text-gold" />
           <span>{attack > 0 && <strong className="text-ember">Enemy ATK +{attack}% · </strong>}
-            {scale.sync ? <>Party average Lv. {scale.level}. Combat stats sync for this run. Rewards follow the floor and your contribution.</> : prompt}
+            {scale.mixed ? <>Enemies Lv. {scale.level}. Heroes keep their stats. Low-level heroes may fall in one hit. Rewards depend on contribution.</> : prompt}
           </span>
         </p>
         {locked && !way && <p className="text-bone-dim">You have not opened this floor yourself yet. You still earn EXP, Gold and gear here, but clearing it will not count for you.</p>}

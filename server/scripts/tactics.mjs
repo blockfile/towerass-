@@ -122,7 +122,7 @@ export class Tactics {
           const a = yaw + (skill.n > 1 ? (i / (skill.n - 1) - 0.5) * skill.spread : 0);
           const hit = foes.filter((f) => inShape({ k: 'line', x: me.x, z: me.z, yaw: a, len: skill.range, w: skill.size * 2 }, f.x, f.z, f.radius));
           const first = skill.pierce ? hit : hit.sort((p, q) => near(p, me.x, me.z) - near(q, me.x, me.z)).slice(0, 1);
-          for (const f of first) count.set(f, (count.get(f) ?? 0) + 1);
+          for (const f of first) count.set(f, count.has(f) ? count.get(f) + (skill.repeatPower ?? 1) : 1);
         }
         return [...count];
       }

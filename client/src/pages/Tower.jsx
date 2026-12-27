@@ -211,7 +211,7 @@ function FloorDetail({ me, floorId, wide }) {
                 {partySize === 1 ? 'Solo friendly' : `${partySize} heroes advised`}
               </span>
             </summary>
-            <p className="my-2 text-sm text-bone-dim">Enemies match your level or the party average. EXP and loot still come from floor {floorId}.</p>
+            <p className="my-2 text-sm text-bone-dim">Enemies match your level or the party average. Heroes keep their stats. Rewards come from floor {floorId}.</p>
             <Company floorId={floorId} />
             <PartySize floorId={floorId} />
           </details>

@@ -12,14 +12,23 @@
  *   paths        every path of every class alone
  *   path:<class> both paths of one class alone
  *   <line-up>    a party such as warrior:bulwark,cleric:mercy,bard:hymns; several with a + between them
+ *   upper        compare four rotations with a tank and healer at recommended and full size
  *   roles        parties of five with and without a tank, a healer and a buffer
  */
 import os from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { CLASS_IDS, Rng, SKILLS, TICK, powerOf, recommendedParty, recommendedPower } from '@ascension/shared';
+import { CLASS_IDS, PARTY_LIMIT, Rng, SKILLS, TICK, powerOf, recommendedParty, recommendedPower } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
 import { ALL_BUILDS, career, readBuild } from './career.mjs';
 import { PLAYERS, Player } from './player.mjs';
+
+// Use the same party cores and seeds at both sizes to isolate extra party scaling.
+const UPPER = [
+  ['warrior:bulwark', 'cleric:mercy', 'mage:ruin', 'assassin:shadow', 'bard:hymns', 'archer:marksman', 'warrior:warpath', 'mage:rime'],
+  ['warrior:bulwark', 'cleric:mercy', 'archer:marksman', 'bard:hymns', 'mage:rime', 'assassin:venom', 'archer:trapper', 'mage:ruin'],
+  ['warrior:bulwark', 'cleric:mercy', 'assassin:venom', 'mage:rime', 'archer:trapper', 'bard:dirges', 'assassin:shadow', 'warrior:warpath'],
+  ['warrior:bulwark', 'cleric:mercy', 'mage:ruin', 'bard:hymns', 'assassin:shadow', 'archer:marksman', 'mage:rime', 'archer:trapper'],
+];
 
 const ROLES = [
   'assassin:shadow,mage:ruin,warrior:warpath,assassin:shadow,mage:ruin',
@@ -72,7 +81,8 @@ export function playFight({ keys, floorId, difficultyId = 'normal', classes, pla
     for (const e of fight.step(++tick * TICK)) if (e.k === 'combo') met[e.c] = (met[e.c] ?? 0) + 1;
     for (const p of players) p.act(TICK);
   }
-  return { fight, result: fight.result, power: heroes.reduce((sum, h) => sum + powerOf(h.stats), 0) / heroes.length, ticks: tick, combos: met };
+  const bossTime = fight.result?.won ? Math.max(0, fight.now - fight.boss.inertUntil) : null;
+  return { fight, result: fight.result, bossTime, power: heroes.reduce((sum, h) => sum + powerOf(h.stats), 0) / heroes.length, ticks: tick, combos: met };
 }
 
 /** A changing party for the general table: five classes in turn, now one path, now the other. */
@@ -80,13 +90,15 @@ const mixed = (n, i) => Array.from({ length: n }, (_, k) => ALL_BUILDS[((i + k) 
 
 if (!isMainThread) {
   parentPort.on('message', (job) => {
-    const out = { job, won: 0, time: 0, progress: 0, hits: 0, down: 0, react: [], power: 0, dps: 0, heal: 0, combos: 0 };
+    const out = { job, won: 0, time: 0, bossTime: 0, progress: 0, hits: 0, down: 0, react: [], power: 0, dps: 0, heal: 0, combos: 0 };
     for (let i = 0; i < workerData.runs; i++) {
-      const { fight, result, power, combos } = playFight({ combos: workerData.combos, floorId: job.floor, classes: job.team ?? mixed(job.size, i), player: job.player, seed: 1000 + i * 131 + job.floor, difficultyId: workerData.difficultyId });
+      const classes = job.upper ? UPPER[i % UPPER.length].slice(0, job.size) : job.team ?? mixed(job.size, i);
+      const { fight, result, power, combos, bossTime } = playFight({ combos: workerData.combos, floorId: job.floor, classes, player: job.player, seed: 1000 + i * 131 + job.floor, difficultyId: workerData.difficultyId });
       const heroes = fight.heroes.map((h) => fight.heroResult(h));
       const each = (f) => heroes.reduce((s, h, k) => s + f(h, fight.heroes[k]), 0) / heroes.length;
       out.won += result?.won ? 1 : 0;
       out.time += fight.now;
+      out.bossTime += bossTime ?? 0;
       out.progress += result?.progress ?? fight.progress();
       out.hits += each((h) => h.skill.hits);
       out.down += each((h) => (h.alive ? 0 : 1));
@@ -108,6 +120,7 @@ if (!isMainThread) {
   const jobs = floors.flatMap((floor) => {
     const player = who ?? (floor < 20 ? 'average' : 'skilled');
     const alone = (builds) => builds.map((b) => ({ floor, size: 1, player, team: [b] }));
+    if (what === 'upper') return [recommendedParty(floor), PARTY_LIMIT].map((size) => ({ floor, size, player, upper: true }));
     if (what === 'paths') return alone(ALL_BUILDS);
     if (what.startsWith('path:')) return alone(ALL_BUILDS.filter((b) => b.startsWith(`${what.slice(5)}:`)));
     if (what !== 'all') return (what === 'roles' ? ROLES : what.split('+')).map((line) => line.split(',').map((b) => Object.values(readBuild(b)).join(':'))).map((team) => ({ floor, size: team.length, player, team }));
@@ -137,14 +150,14 @@ if (!isMainThread) {
     w.on('error', reject);
     next();
   })));
-  console.log('floor size player    clear%  progress  time  hits  fallen  healed  reaction  avgPwr/need  dps(xatk)  combos/min  who');
+  console.log('floor size player    clear%  progress  time  boss(s)  hits  fallen  healed  reaction  avgPwr/need  dps(xatk)  combos/min  who');
   for (const job of jobs) {
     const r = results.get(JSON.stringify(job));
     const mean = (n) => n / runs;
     const ms = r.react.length ? Math.round(r.react.reduce((a, b) => a + b, 0) / r.react.length) : 0;
     console.log([
       String(job.floor).padStart(5), String(job.size).padStart(4), job.player.padEnd(9), String(Math.round(100 * mean(r.won))).padStart(6), mean(r.progress).toFixed(2).padStart(9), mean(r.time).toFixed(0).padStart(5),
-      mean(r.hits).toFixed(1).padStart(5), mean(r.down).toFixed(2).padStart(7), mean(r.heal).toFixed(2).padStart(7), String(ms).padStart(9), `${Math.round(mean(r.power))}/${recommendedPower(job.floor, difficultyId)}`.padStart(12), mean(r.dps).toFixed(2).padStart(9), mean(r.combos).toFixed(1).padStart(10), ` ${job.team?.join(' ') ?? 'changing'}`,
+      (r.won ? (r.bossTime / r.won).toFixed(0) : '-').padStart(8), mean(r.hits).toFixed(1).padStart(5), mean(r.down).toFixed(2).padStart(7), mean(r.heal).toFixed(2).padStart(7), String(ms).padStart(9), `${Math.round(mean(r.power))}/${recommendedPower(job.floor, difficultyId)}`.padStart(12), mean(r.dps).toFixed(2).padStart(9), mean(r.combos).toFixed(1).padStart(10), ` ${job.team?.join(' ') ?? 'changing'}`,
     ].join(' '));
   }
   console.log(`${jobs.length * runs} fights in ${((performance.now() - t) / 1000).toFixed(1)} s`);

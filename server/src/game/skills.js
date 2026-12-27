@@ -321,7 +321,9 @@ export const skills = {
     const power = (1 + (job.extra ?? 0)) * (skill.execute && foe.hp < foe.maxHp * skill.execute.below ? skill.execute.power : skill.power);
     const poison = skill.spreadTo && foe.statuses.get('poison');
     if (poison && !(job.poison?.dps >= poison.dps)) job.poison = { ...poison, from: foe };
-    this.hit(h, foe, power * part * (1 + (x >= 1 ? 0 : mark)), skill, {
+    // Each target takes one full hit per spread. Extra projectiles still crit and apply their effects.
+    const overlap = fresh ? 1 : skill.repeatPower ?? 1;
+    this.hit(h, foe, power * part * overlap * (1 + (x >= 1 ? 0 : mark)), skill, {
       ...met, x: x >= 1 ? Math.min(POT, x + mark + (job.sequenceBonus ?? 0)) : x, sneak: fresh || skill.kind !== 'field' ? met.sneak : 0,
     });
     if (fresh) {
@@ -419,7 +421,7 @@ export const skills = {
     if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s, e, echo: true });
   },
   wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a }) {
-    const n = Math.max(1, Math.round(amount * (1 - mitigation(foe.armor, h.combatLevel))));
+    const n = Math.max(1, Math.round(amount * (1 - mitigation(foe.armor, h.level))));
     h.tally.damage += Math.min(n, foe.hp);
     foe.hp -= n;
     this.threadHeal(foe, h, n);

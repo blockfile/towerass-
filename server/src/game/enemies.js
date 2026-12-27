@@ -1,5 +1,5 @@
 /** What enemies do: choosing a target and an attack, warning, striking, breaking and dying. Methods of Fight. */
-import { BREAK, EFFECT, GRACE, PATTERNS, forward, inShape, yawTo } from '@ascension/shared';
+import { BREAK, EFFECT, ENDGAME_FLOOR, GRACE, PATTERNS, forward, inShape, yawTo } from '@ascension/shared';
 import { PAD, dist, lerp, r2, r3, tidyShape } from './measure.js';
 
 const steps = new Map();
@@ -252,7 +252,10 @@ export const enemies = {
     this.lookAbout(foe);
     foe.plan = null;
     foe.target = null;
-    const base = foe.boss ? lerp(1.3, 0.55, (this.floorId - 1) / 99) * (foe.wounded ? 0.75 : 1) : 1.7;
+    // A final push on high floors. Keep the full warning and reaction window.
+    const pressing = this.floorId >= ENDGAME_FLOOR && foe.hp <= foe.maxHp / 4;
+    const recovery = pressing ? 0.5 : foe.wounded ? 0.75 : 1;
+    const base = foe.boss ? lerp(1.3, 0.55, (this.floorId - 1) / 99) * recovery : 1.7;
     foe.restUntil = this.now + base * this.rng.range(0.6, 1.4) * (1 + this.value(foe, 'slow'));
   },
 
