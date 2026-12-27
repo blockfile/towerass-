@@ -1,25 +1,21 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { CHARACTER_LIMIT, CLASSES, floorOf, levelsShort, shortAddress } from '@ascension/shared';
 import { api } from '../lib/api.js';
 import { cx, number } from '../lib/format.js';
 import { setMe, useMe } from '../lib/me.js';
 import { send, tooLowWords, useParty } from '../lib/party.js';
 import { net } from '../net/socket.js';
-import forge from '../assets/rooms/forge.webp';
 import hall from '../assets/rooms/hall.webp';
-import inn from '../assets/rooms/inn.webp';
-import market from '../assets/rooms/market.webp';
 import { Glyph, ItemIcon, Spire } from './icons.jsx';
-import { Bar, Button, Loading, Money, Slab, toast } from './ui.jsx';
+import Experience from './Experience.jsx';
+import { Button, Loading, Money, Slab, toast } from './ui.jsx';
 
 /** What a hero has with them everywhere. The Tower, the forge and the market are places: their doors are in town. */
 const LINKS = [['/town', 'Town', 'town'], ['/party', 'Party', 'party'], ['/hero', 'Hero', 'hero']];
-/** The house in town a page belongs to, seen behind it. The Tower, the town and the Vault draw their own picture. */
-const ROOMS = { '/party': hall, '/hero': inn, '/still': market, '/market': market, '/forge': forge };
 const WEAPON = { warrior: 'en.sword', assassin: 'en.daggers', mage: 'en.staff', cleric: 'en.mace', bard: 'en.lute' };
-const COMPACT_GOLD_AT = 100_000_000;
+const COMPACT_GOLD_AT = 100_000;
 
 export const ClassIcon = ({ id, className = 'size-7' }) => <ItemIcon item={{ templateId: WEAPON[id], rarity: 'common' }} className={className} style={{ color: 'var(--color-bone)' }} />;
 
@@ -170,10 +166,11 @@ function NavIcon({ id }) {
 }
 
 function MainNav({ waiting, mobile = false }) {
+  const here = useLocation();
   return (
     <nav aria-label="Main" className={mobile ? 'game-dock fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 pb-[env(safe-area-inset-bottom)] md:hidden' : 'hidden h-full md:flex'}>
       {LINKS.map(([to, label, icon]) => (
-        <NavLink key={to} to={to} className="game-link">
+        <NavLink key={to} to={to} state={to === '/hero' ? { behind: here } : undefined} className="game-link">
           <NavIcon id={icon} />
           <span>{label}</span>
           <Waiting {...waiting[to]} className="absolute top-1 left-[calc(50%+0.6rem)] md:static" />
@@ -187,16 +184,11 @@ function MainNav({ waiting, mobile = false }) {
 export default function Shell({ wallet = null }) {
   const { data: me } = useMe();
   const { pathname } = useLocation();
-  const way = useNavigationType();
   const { party } = useParty();
-  // A page opens at its top. Only the browser's own "back" returns to where it was left.
-  useLayoutEffect(() => {
-    if (way !== 'POP') window.scrollTo(0, 0);
-  }, [pathname]);
   // When the session is over, the socket hears of it a moment before the route that leads to the sign-in page.
   if (!me) return null;
   const c = me.character;
-  const room = ROOMS[pathname];
+  const room = pathname === '/party' && hall;
   const waiting = { '/hero': { n: c.points, what: c.points === 1 ? 'skill point to spend' : 'skill points to spend' } };
   return (
     <div className="flex min-h-dvh flex-col">
@@ -208,13 +200,13 @@ export default function Shell({ wallet = null }) {
             <span className="hidden font-display text-[1.65rem] leading-none tracking-[.035em] whitespace-nowrap xl:block">The Ascension</span>
           </Link>
           <MainNav waiting={waiting} />
+          <Experience character={c} />
           <div className="game-account ml-auto flex items-center gap-2 sm:gap-3 lg:gap-4">
             <Money amount={c.gold} compact={c.gold >= COMPACT_GOLD_AT} className="game-gold sm:text-lg" />
             {wallet}
             <HeroMenu me={me} />
           </div>
         </div>
-        <Bar tone="exp" value={c.expToNext ? c.exp : 1} max={c.expToNext ?? 1} label={c.expToNext ? `EXP towards level ${c.level + 1}` : 'Highest level reached'} className="h-[3px] [clip-path:none]" />
       </header>
       {me.fight && pathname !== '/tower' && (
         <div className="relative z-10 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-dusk-800 px-4 py-2 text-center">

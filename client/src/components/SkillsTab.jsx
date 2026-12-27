@@ -196,7 +196,8 @@ export default function SkillsTab({ c: hero, look }) {
     const press = (e) => {
       if (document.querySelector('dialog[open] .skill-reference')) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest?.('input, select, textarea')) return;
-      if (asked && ((e.key === 'Escape' && !document.querySelector('dialog[open]')) || (e.key === 'Enter' && asked.fresh && e.target === document.body))) {
+      if (asked && ((e.key === 'Escape' && !document.querySelector('dialog.sheet[open]')) || (e.key === 'Enter' && asked.fresh && e.target === document.body))) {
+        e.preventDefault();
         settle();
         return;
       }

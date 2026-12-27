@@ -51,7 +51,7 @@ export default function Sell({ first, onBuy }) {
 
   if (!items.length && !stacks.length) {
     return (
-      <Empty title="You have nothing to sell yet" action={<><Button variant="primary" to="/town">Back to town</Button><Button onClick={onBuy}>See what others sell</Button></>}>
+      <Empty title="You have nothing to sell yet" action={<Button variant="primary" onClick={onBuy}>See what others sell</Button>}>
         Bosses drop gear and materials. Bring some down from the Tower and name your price here. What you wear has to come off first{bound && ', and the gear you started with stays with you'}.
       </Empty>
     );

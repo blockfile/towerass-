@@ -41,7 +41,11 @@ export function useSkillDrag(onDrop) {
     const signal = { signal: listen.signal };
     window.addEventListener('pointermove', move, signal);
     window.addEventListener('pointercancel', stop, signal);
-    window.addEventListener('keydown', (k) => k.key === 'Escape' && stop(), signal);
+    window.addEventListener('keydown', (k) => {
+      if (k.key !== 'Escape') return;
+      k.preventDefault();
+      stop();
+    }, signal);
     window.addEventListener('pointerup', (u) => {
       stop();
       if (over === undefined) return;

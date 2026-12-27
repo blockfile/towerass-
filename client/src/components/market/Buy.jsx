@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useLocation, useOutletContext, useSearchParams } from 'react-router';
+import PanelLink from '../PanelLink.jsx';
 import { CLASSES, INVENTORY_LIMIT, MARKET, RARITIES, SLOT_IDS, canEquip, canTrade, tooWeak } from '@ascension/shared';
 import { aClass, capital, cx, number } from '../../lib/format.js';
 import { useMedia } from '../../lib/hooks.js';
@@ -36,14 +37,22 @@ const kindsFor = (classId) => [
 
 /** The filters live in the address, so that they are still there after a look at the hero or the forge. */
 function useFilters() {
+  const { state } = useLocation();
   const [params, setParams] = useSearchParams();
   const text = params.toString();
   const filters = useMemo(() => Object.fromEntries([...new URLSearchParams(text)].filter(([k, v]) => FILTERS.includes(k) && v)), [text]);
-  const set = (change) => setParams((old) => {
-    const next = new URLSearchParams(old);
-    for (const [k, v] of Object.entries(change)) v ? next.set(k, v) : next.delete(k);
-    return next;
-  }, { replace: true });
+  // A delayed text search must not replace Hero if it opened while the player was typing.
+  const { active } = useOutletContext();
+  const [pending, set] = useState(null);
+  useEffect(() => {
+    if (!active || !pending) return;
+    setParams((old) => {
+      const next = new URLSearchParams(old);
+      for (const [k, v] of Object.entries(pending)) v ? next.set(k, v) : next.delete(k);
+      return next;
+    }, { replace: true, state });
+    set(null);
+  }, [active, pending, setParams, state]);
   return [filters, set];
 }
 
@@ -190,7 +199,7 @@ function buyBlock(l, c) {
   if (!canTrade(c)) return `Clear floor ${MARKET.floor} first. Then you can trade with others.`;
   if (tooWeak(l.thing, c)) return `Too weak for you. ${reachOf(l.thing.floor)}.`;
   if (c.gold < l.price) return <>You need <Price currency={l.currency} amount={l.price - c.gold} /> more.</>;
-  if (l.item && c.items.filter((i) => !i.equipped).length >= INVENTORY_LIMIT) return <>Your bag is full. <Link to="/hero" className="font-bold text-ember underline underline-offset-4">Make room in it</Link> first.</>;
+  if (l.item && c.items.filter((i) => !i.equipped).length >= INVENTORY_LIMIT) return <>Your bag is full. <PanelLink to="/hero" className="font-bold text-ember underline underline-offset-4">Make room in it</PanelLink> first.</>;
   return null;
 }
 
@@ -366,7 +375,8 @@ export default function Buy({ onSell }) {
     if (picked && card.current) aside.current?.focus({ preventScroll: true });
   }, [picked]);
   const back = (e) => {
-    if (e.key !== 'Escape' || !card.current || e.target.closest('dialog')) return;
+    if (e.key !== 'Escape' || !card.current || e.target.closest('dialog.sheet')) return;
+    e.preventDefault();
     card.current.focus();
     card.current = null;
   };

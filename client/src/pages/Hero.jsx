@@ -6,13 +6,13 @@ import {
 } from '@ascension/shared';
 import { BagCount } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemTile, flawWords, fullName } from '../components/ItemCard.jsx';
-import JobTab, { JobBar } from '../components/JobTab.jsx';
+import JobTab from '../components/JobTab.jsx';
 import SkillsTab from '../components/SkillsTab.jsx';
 import { SellDialog } from '../components/market/SellForm.jsx';
 import { Price } from '../components/market/parts.jsx';
 import { ThingIcon, Things, materialWords } from '../components/Things.jsx';
 import { Glyph, ItemIcon } from '../components/icons.jsx';
-import { Bar, Button, Dialog, Money, Select, Slab, toast } from '../components/ui.jsx';
+import { Button, Dialog, Money, Select, Slab, toast } from '../components/ui.jsx';
 import { aClass, capital, cx, listOf, number, statValue } from '../lib/format.js';
 import { useMedia, useTitle } from '../lib/hooks.js';
 import { timeLeft, useCancel, useStall } from '../lib/market.js';
@@ -132,11 +132,6 @@ function Sheet({ c, look, worn, picked, onPick }) {
           <span className="flex items-center justify-end gap-1 text-sm text-bone-dim"><Glyph id="power" className="size-4 text-gold" />Power</span>
         </p>
       </div>
-      <div>
-        <Bar tone="exp" value={c.expToNext ? c.exp : 1} max={c.expToNext ?? 1} label="EXP" className="h-2.5" />
-        <p className="mt-1.5 text-sm text-bone-dim">{c.expToNext ? `${number(c.exp)} of ${number(c.expToNext)} EXP to level ${c.level + 1}` : 'Highest level reached'}</p>
-      </div>
-      <JobBar c={c} />
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 lg:gap-x-7">
         {STAT_ORDER.filter((s) => STAT_IDS.includes(s)).map((s) => (
           <div key={s} className="flex flex-wrap justify-between gap-x-1.5 border-b border-dusk-500/35 py-0.5" title={fromGear[s] ? `${statValue(s, fromGear[s])} from equipment` : undefined}>
@@ -296,8 +291,7 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
         <p className="font-display text-3xl">Your bag is empty</p>
         <p className="mt-2 mb-5 max-w-xs text-bone-dim">Bosses drop gear, and other heroes sell theirs on the market.</p>
         <div className="flex flex-wrap justify-center gap-3">
-          <Button variant="primary" to="/town">Back to town</Button>
-          <Button to="/market">Look at the market</Button>
+          <Button variant="primary" to="/market">Look at the market</Button>
         </div>
       </div>
     );
@@ -330,7 +324,7 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
         <p className="py-12 text-center text-bone-dim">Nothing in your bag matches. <button type="button" className="font-bold text-ember underline underline-offset-4" onClick={() => { setSlot(''); setRarity(''); }}>Show everything</button></p>
       )}
       {marked && (
-        <Slab className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 mt-6 flex flex-wrap items-center gap-2 p-3 *:grow @xl:*:grow-0 [--edge:var(--color-brass)] [--face:var(--color-dusk-800)] md:bottom-4 [@media(max-height:28rem)]:static">
+        <Slab className="sticky bottom-0 z-10 mt-6 flex flex-wrap items-center gap-2 p-3 *:grow @xl:*:grow-0 [--edge:var(--color-brass)] [--face:var(--color-dusk-800)] md:bottom-4 [@media(max-height:28rem)]:static">
           <div className="flex w-full flex-wrap gap-2 *:grow @xl:*:grow-0">
             {atOnce.map(([name, those], n) => <Button key={name} size="sm" variant={n ? 'quiet' : 'primary'} disabled={!those.length} onClick={() => setMarked((m) => new Set([...m, ...those.map((i) => i.id)]))}>{name}</Button>)}
           </div>
@@ -373,7 +367,8 @@ export default function Hero() {
   const c = me.character;
   const roomy = useMedia('(min-width: 1280px)');
   const [params, setParams] = useSearchParams();
-  const makeRoom = !!useLocation().state?.makeRoom;
+  const { state } = useLocation();
+  const makeRoom = !!state?.makeRoom;
   const [showBag, setShowBag] = useState(makeRoom);
   const tab = ['skills', 'job'].includes(params.get('tab')) ? params.get('tab') : 'equipment';
   const [picked, setPicked] = useState(null);
@@ -444,7 +439,7 @@ export default function Hero() {
     <div className="hero-workspace hero-fit mx-auto w-full max-w-[1560px] px-4 py-3 lg:px-6">
       <Tabs
         value={tab}
-        onChange={(id) => setParams(id !== 'equipment' ? { tab: id } : {}, { replace: true })}
+        onChange={(id) => setParams(id !== 'equipment' ? { tab: id } : {}, { replace: true, state })}
         tabs={[['equipment', 'Equipment'],
           ['job', 'Job & stats', !c.job && canPromote(c) ? <span className="text-sm font-bold text-verdigris">Promote</span> : c.statPoints > 0 && <span className="text-sm font-bold text-ember">+{c.statPoints}</span>],
           ['skills', 'Skills', c.points > 0 && <span className="text-sm font-bold text-ember">+{c.points}</span>]]}

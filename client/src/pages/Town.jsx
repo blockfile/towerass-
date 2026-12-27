@@ -1,8 +1,9 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { TOWN_NAME } from '@ascension/shared';
 import { Button } from '../components/ui.jsx';
 import { useReducedMotion, useTitle } from '../lib/hooks.js';
+import { panelOptions } from '../lib/panels.js';
 import { useMe } from '../lib/me.js';
 import canDraw from '../town/canDraw.js';
 import { Cover, PlacesAsLinks } from '../town/Cover.jsx';
@@ -16,7 +17,7 @@ const view = () => import('../town/TownView.jsx');
 view().catch(() => {});
 const TownView = lazy(view);
 
-export default function Town() {
+export default function Town({ covered }) {
   useTitle(TOWN_NAME);
   const { data: me } = useMe();
   const { id } = me.character;
@@ -24,11 +25,12 @@ export default function Town() {
   const [door] = useState(() => ({ id, from: cameFrom() }));
   useEffect(() => forgetDoor, []);
   if (!canDraw()) return <PlacesAsLinks />;
-  return <Visit key={id} from={door.id === id ? door.from : undefined} />;
+  return <Visit key={id} covered={covered} from={door.id === id ? door.from : undefined} />;
 }
 
-function Visit({ from }) {
+function Visit({ from, covered }) {
   const go = useNavigate();
+  const here = useLocation();
   const calm = useReducedMotion();
   const [town, setTown] = useState(null);
   const phase = useTown((s) => s.phase);
@@ -36,9 +38,12 @@ function Visit({ from }) {
   useEffect(() => {
     town?.onUse((place, { search = '', state } = {}) => {
       const path = entrance(place);
-      if (path) go(path + search, { state: { ...state, door: place } });
+      if (path) go(path + search, panelOptions(here, path, { ...state, door: place }));
     });
-  }, [town, go]);
+  }, [town, go, here]);
+  useLayoutEffect(() => {
+    if (covered) town?.pauseWalk();
+  }, [covered, town]);
   const ready = !!town && (phase === 'live' || phase === 'entering');
   const stage = !town ? 'loading' : ready ? 'ready' : phase === 'joining' ? 'joining' : 'drawing';
 

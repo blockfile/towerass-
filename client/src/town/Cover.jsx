@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import PanelLink from '../components/PanelLink.jsx';
 import { PLACES, TOWN_NAME } from '@ascension/shared';
 import panorama from '../assets/lastlight.webp';
 import { cx } from '../lib/format.js';
@@ -85,10 +85,10 @@ export function PlacesAsLinks() {
         <ul>
           {PLACES.filter((p) => DOORS[p.id]).map((p) => (
             <li key={p.id}>
-              <Link to={DOORS[p.id]} className="slab slab-btn">
+              <PanelLink to={DOORS[p.id]} className="slab slab-btn">
                 <strong>{p.name}</strong>
                 <span>{p.does}</span>
-              </Link>
+              </PanelLink>
             </li>
           ))}
         </ul>

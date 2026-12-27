@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import Buy from '../components/market/Buy.jsx';
 import Sell from '../components/market/Sell.jsx';
@@ -16,13 +16,11 @@ export default function Market() {
   const [params, setParams] = useSearchParams();
   const tab = TABS.some(([id]) => id === params.get('tab')) ? params.get('tab') : 'buy';
   const refs = useRef({});
-  // One gets here from the foot of the bag, too.
-  useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const open = (id) => setParams((old) => {
     const next = new URLSearchParams(old);
     id === 'buy' ? next.delete('tab') : next.set('tab', id);
     return next;
-  }, { replace: true });
+  }, { replace: true, state });
   const step = (e) => {
     const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (!d) return;
@@ -32,7 +30,7 @@ export default function Market() {
     refs.current[id].focus();
   };
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 pt-5 pb-28 max-sm:pt-2 lg:px-6 lg:py-3">
+    <div className="mx-auto w-full max-w-[1500px] px-4 pt-5 pb-5 max-sm:pt-2 lg:px-6 lg:py-3">
       <h1 className="sr-only">Market</h1>
       <div role="tablist" aria-label="Market" className="page-tabs" onKeyDown={step}>
         {TABS.map(([id, name]) => (

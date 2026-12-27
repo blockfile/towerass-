@@ -5,7 +5,7 @@ import { Glyph } from '../components/icons.jsx';
 import { Button, Dialog } from '../components/ui.jsx';
 import { useTitle } from '../lib/hooks.js';
 import { useMe } from '../lib/me.js';
-import { TownLink } from '../shop/ShopNavigation.jsx';
+import '../shop/shop.css';
 import Trade from '../shop/Trade.jsx';
 import ShopScene from '../shop/ShopScene.jsx';
 import { SHOPS, destination, nearby } from '../shop/shops.js';
@@ -24,7 +24,7 @@ function Conversation({ place, sales, onClose }) {
         {choices.map(([label, search], i) => {
           const stall = search === '?tab=stall';
           return (
-            <Button key={label} to={DOORS[place] + search} state={{ door: place }} replace
+            <Button key={label} to={DOORS[place] + search} onClick={onClose}
               variant={(sales ? stall : i === 0) ? 'primary' : 'quiet'}>
               {label}{stall && sales > 0 && ' · ' + sales + ' sold'}
             </Button>
@@ -62,13 +62,13 @@ function Map({ marker, place, onPick }) {
   );
 }
 
-function Room({ place, character }) {
+function Room({ place, character, covered }) {
   const { name } = placeOf(place);
   const { merchant } = SHOPS[place];
   useTitle(name);
   const go = useNavigate();
   const { state } = useLocation();
-  const player = useRef({ x: 0, z: state?.atCounter ? 0.25 : 2.4, yaw: Math.PI });
+  const player = useRef({ x: 0, z: 2.4, yaw: Math.PI });
   const target = useRef(state?.withMerchant ? destination('talk') : null);
   const marker = useRef(null);
   const npc = useRef(null);
@@ -105,22 +105,21 @@ function Room({ place, character }) {
   useEffect(() => {
     function key(e) {
       if (talking || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open], #hero-menu')) return;
-      if (e.key === 'Escape') arrive('exit');
-      else if (e.code === 'KeyE' || (e.key === 'Enter' && !e.target.closest('button, a'))) approach(nearby(player.current) || 'talk');
+      if (e.key === 'Escape') target.current = null;
+      else if (e.code === 'KeyE' || (e.key === 'Enter' && !e.target.closest?.('button, a'))) approach(nearby(player.current) || 'talk');
       else return;
       e.preventDefault();
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [arrive, approach, talking]);
+  }, [approach, talking]);
 
   return (
     <div className="town shop-room">
       <ShopScene place={place} character={character} merchant={merchant} player={player} target={target}
-        paused={talking} onArrive={arrive} onFrame={onFrame} />
+        paused={talking || covered} onArrive={arrive} onFrame={onFrame} />
       <div className="shop-hud">
         <div className="shop-heading">
-          <TownLink />
           <h1><Glyph id={place} className="size-6" />{name}</h1>
         </div>
         <Map marker={marker} place={place} onPick={approach} />
@@ -142,10 +141,10 @@ function Room({ place, character }) {
   );
 }
 
-export default function Shop() {
+export default function Shop({ covered }) {
   const { place } = useParams();
   const { character } = useMe().data;
   if (!Object.hasOwn(SHOPS, place)) return <Navigate to="/town" replace />;
   if (!canDraw()) return <Navigate to={DOORS[place]} replace />;
-  return <Room key={place + character.id} place={place} character={character} />;
+  return <Room key={place + character.id} place={place} character={character} covered={covered} />;
 }

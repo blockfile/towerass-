@@ -21,7 +21,7 @@
 }
 
 /* ---- beside the list: as tall as the room below the tabs, before the page is scrolled ---- */
-.market-side { position: sticky; top: 8rem; display: flex; flex-direction: column; max-height: calc(100dvh - 10.5rem); }
+.market-side { position: sticky; top: .75rem; display: flex; flex-direction: column; max-height: calc(100dvh - 10.5rem); }
 /* What one has to decide on stays in sight at the foot of it, and in a dialog; only the description scrolls. */
 .deal { --pad: 1.5rem; position: sticky; z-index: 1; bottom: calc(-1 * var(--pad)); margin: 1rem calc(2px - var(--pad)) calc(2px - var(--pad)); padding: 0.75rem calc(var(--pad) - 2px) calc(var(--pad) - 2px); border-top: 1px solid var(--color-dusk-700); background: var(--face); }
 @media (min-width: 640px) { dialog .deal { --pad: 2rem; } }

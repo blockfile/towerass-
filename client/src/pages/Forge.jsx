@@ -164,7 +164,7 @@ function Bench({ item, c, change }) {
     change.mutate({ itemId: item.id, from: item.enhance, flaw: item.flaw ?? null });
   };
   return (
-    <Slab className="grid gap-5 p-5 lg:p-6 xl:p-7 lg:low:gap-3 lg:low:p-5">
+    <Slab className="grid gap-3 p-4 lg:gap-5 lg:p-6 xl:p-7 lg:low:gap-3 lg:low:p-5">
       <h2 className="text-3xl max-lg:sr-only">Enhance to +{item.enhance + 1}</h2>
       <dl className="grid grid-cols-[1fr_auto_auto] gap-x-5 gap-y-1 lg:low:gap-y-0 lg:low:leading-5.5">
         {Object.keys(then).map((s) => (
@@ -183,8 +183,7 @@ function Bench({ item, c, change }) {
           {Object.entries(cost.materials).map(([k, n]) => <Need key={k} id={k} name={MATERIALS[k].name} need={n} have={c.materials[k] ?? 0} />)}
         </ul>
       </div>
-      {/* On a phone the button waits above the menu, so the item and what becomes of it stay in sight. */}
-      <div className="relative grid gap-3 max-lg:sticky max-lg:bottom-16 max-lg:-mb-5 max-lg:bg-(--face) max-lg:pb-5 max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:bottom-full max-lg:before:h-5 max-lg:before:bg-linear-to-t max-lg:before:from-(--face) max-lg:before:to-transparent">
+      <div className="relative grid gap-3">
         {asks ? (
           <div className="grid grid-cols-2 gap-2.5">
             <button ref={leave} type="button" className="slab slab-btn min-h-14 px-2 leading-tight" onClick={(e) => e.detail < 2 && setAsked(false)}>Leave it at +{item.enhance}</button>
@@ -238,9 +237,9 @@ export default function Forge() {
   }
   const [said, tone] = beat ? saidOf(beat) : [];
   return (
-    <div className="mx-auto grid w-full max-w-[1500px] gap-5 px-4 py-5 max-lg:grid-cols-[minmax(0,1fr)] lg:py-6 lg:h-[calc(100dvh-7rem-3px)] lg:grid-cols-[16rem_1fr_19rem] lg:gap-5 lg:px-6 xl:grid-cols-[20rem_1fr_23rem] xl:gap-8">
+    <div className="mx-auto grid w-full max-w-[1500px] gap-5 px-4 py-5 max-lg:gap-3 max-lg:py-3 max-lg:grid-cols-[minmax(0,1fr)] lg:py-6 lg:h-full lg:grid-cols-[16rem_1fr_19rem] lg:gap-5 lg:px-6 xl:grid-cols-[20rem_1fr_23rem] xl:gap-8">
       <section aria-labelledby="forge-title" className="flex min-h-0 flex-col lg:col-start-1 lg:row-start-1">
-        <h1 id="forge-title" className="room-heading mb-4 text-4xl lg:text-5xl">Forge</h1>
+        <h1 id="forge-title" className="room-heading mb-4 text-4xl max-lg:sr-only lg:text-5xl">Equipment</h1>
         <Pieces items={items} picked={item.id} onPick={pick} />
       </section>
       {/* On a phone the words stand beside the anvil. */}

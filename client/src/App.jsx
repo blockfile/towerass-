@@ -1,11 +1,12 @@
-import { Component, Suspense, lazy, useEffect } from 'react';
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { Component, Suspense, lazy, useEffect, useLayoutEffect } from 'react';
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router';
 import Shell from './components/Shell.jsx';
 import SaleNews from './components/market/SaleNews.jsx';
 import { Button, Loading, Problem, Toasts } from './components/ui.jsx';
 import { useMe } from './lib/me.js';
 import { onFightStart } from './net/socket.js';
-import ShopNavigation from './shop/ShopNavigation.jsx';
+import GamePanel from './components/GamePanel.jsx';
+import { panelLayers } from './lib/panels.js';
 import { Cover } from './town/Cover.jsx';
 import { DOORS, visited } from './town/doors.js';
 import WalletButton from './wallet/WalletButton.jsx';
@@ -73,7 +74,14 @@ function NotFound() {
 
 export default function App() {
   const navigate = useNavigate();
-  const { pathname, state } = useLocation();
+  const { base, panels } = panelLayers(useLocation());
+  const { pathname, state } = base;
+  const covered = panels.length > 0;
+  const way = useNavigationType();
+  // Keep the page's scroll position when a panel opens or closes.
+  useLayoutEffect(() => {
+    if (way !== 'POP') window.scrollTo(0, 0);
+  }, [pathname]);
   useEffect(() => {
     onFightStart(navigate);
   }, [navigate]);
@@ -82,7 +90,7 @@ export default function App() {
     <>
       <Catch>
         <Suspense fallback={<Loading />}>
-          <Routes>
+          <Routes location={base}>
             <Route path="/" element={<Front />} />
             <Route path="/enter" element={<Enter />} />
             <Route element={<Account hero={false} />}>
@@ -91,26 +99,28 @@ export default function App() {
             <Route element={<Account />}>
               <Route path="/fight/:id" element={<Fight />} />
               <Route element={<Shell wallet={<WalletButton />} />}>
-                <Route path="/town" element={<Suspense fallback={<div className="town"><Cover /></div>}><Town /></Suspense>} />
+                <Route path="/town" element={<Suspense fallback={<div className="town"><Cover /></div>}><Town covered={covered} /></Suspense>} />
                 <Route path="/tower" element={<Tower />} />
                 <Route path="/party" element={<Party />} />
-                <Route path="/hero" element={<Hero />} />
-                <Route path="/shop/:place" element={<Shop />} />
-                <Route element={<ShopNavigation place="forge" />}>
-                  <Route path="/forge" element={<Forge />} />
-                </Route>
-                <Route element={<ShopNavigation place="market" />}>
-                  <Route path="/market" element={<Market />} />
-                </Route>
-                <Route element={<ShopNavigation place="still" />}>
-                  <Route path="/still" element={<Still />} />
-                </Route>
-                <Route path="/shop" element={<Navigate to="/market" replace />} />
+                <Route path="/shop/:place" element={<Shop covered={covered} />} />
+                <Route path="/shop" element={<Navigate to="/shop/market" replace />} />
                 {DOORS.vault && <Route path={DOORS.vault} element={<Vault />} />}
               </Route>
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
+          {panels.map((panel) => (
+            <Routes key={panel.pathname} location={panel}>
+              <Route element={<Account />}>
+                <Route element={<GamePanel active={panel === panels.at(-1)} />}>
+                  <Route path="/hero" element={<Hero />} />
+                  <Route path="/market" element={<Market />} />
+                  <Route path="/forge" element={<Forge />} />
+                  <Route path="/still" element={<Still />} />
+                </Route>
+              </Route>
+            </Routes>
+          ))}
         </Suspense>
       </Catch>
       <SaleNews />

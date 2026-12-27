@@ -43,7 +43,30 @@
   display: grid;
   gap: 8px;
 }
-.hud-hero { display: flex; align-items: center; gap: 12px; padding: 9px 12px 11px; position: relative; }
+.hud-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px 12px;
+  padding: 9px 12px 10px;
+  position: relative;
+}
+.hud-hero .exp-combat { grid-column: 1 / -1; height: auto; }
+.exp-combat .exp-pair { grid-template-columns: 1fr 1fr; gap: 8px; }
+.exp-combat .exp-gauge { gap: 3px; }
+.exp-combat .exp-caption { font-size: clamp(11px, calc(var(--text) * .82), 14px); }
+.exp-combat .exp-line { height: 4px; }
+.exp-combat .exp-count { display: none; }
+.exp-combat .exp-short { display: block; }
+@container experience (width < 18rem) {
+  .exp-combat .exp-caption strong > span { display: none; }
+}
+@container experience (width < 16rem) {
+  .exp-combat .exp-short { display: none; }
+}
+@container experience (width < 10rem) {
+  .exp-combat .exp-caption strong span { display: none; }
+}
 .hud-hero .hero-rank {
   position: relative;
   isolation: isolate;
@@ -206,20 +229,20 @@
   .hud-tool-row button span, .hud-floor b, .hud-hero .hero-rank { display: none; }
   .hud-tool-row button { padding: 0; }
   .hud-party { width: 24vw; }
-  .hud-hero { padding: 6px 8px 8px; }
+  .hud-hero { padding: 6px 8px 8px; grid-template-columns: minmax(0, 1fr); row-gap: 5px; }
   .combat-hud .boss-plate { padding: 6px 11px; width: 44vw; }
   .hud-hero .hero-name span { display: none; }
   .combat-hud { --text: clamp(12px, calc(13px * var(--scale)), 14px); }
   .hud-bound { max-width: 25vw; }
 }
 @media (max-width: 700px) and (min-height: 521px), (max-width: 550px) {
-  .combat-hud .boss-plate { top: calc(var(--top) + 81px); width: calc(100% - 44px); }
+  .combat-hud .boss-plate { top: calc(var(--top) + 102px); width: calc(100% - 44px); }
   .combat-hud .boss-title h2 { font-size: clamp(16px, 5.3vw, 22px); }
   .hud-party { width: min(56vw, calc(100vw - 148px)); }
   .has-boss .hud-party > ul { transform: translateY(120px); }
   .hud-hero { padding: 6px 7px 7px; }
   .hud-floor { margin-top: 3px; font-size: 12px; }
-  .has-boss .hud-bound { top: calc(var(--top) + 192px); max-width: 42vw; }
+  .has-boss .hud-bound { top: calc(var(--top) + 213px); max-width: 42vw; }
   .hud-directions { bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(100% - 16px); }
   .hud-directions button { padding: 6px; }
 }
