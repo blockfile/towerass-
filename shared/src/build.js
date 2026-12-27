@@ -9,7 +9,7 @@ import { SKILLS, skillAt } from './skills.js';
 import { ADVANCED } from './advanced.js';
 import { SUPERIOR } from './superior.js';
 import { WAYS, WAY_LEVEL, LOANS, LOAN_LEVELS, LOAN_PRICE, lent } from './weave.js';
-import { JOB_MAX, BASIC_STATS, statFactor, HELP_SHARE } from './jobs.js';
+import { FIRST_JOB, JOB_MAX, BASIC_STATS, statFactor, HELP_SHARE } from './jobs.js';
 
 export const SKILL_SLOTS = 8;
 /** The guardian of each region teaches two more points, once. */
@@ -28,7 +28,9 @@ for (const c of Object.values(CLASSES)) {
 }
 for (const [job, j] of Object.entries(SUPERIOR)) {
   const row = (id, opens, needs = null) => { place[id] = { classId: j.classId, path: j.path, job, step: 9, opens, needs }; };
-  row(j.craft, 31); row(j.chain, 35, { id: SKILLS[j.chain].of, level: 5 }); row(j.master, 45, { id: j.craft, level: 5 });
+  row(j.craft, FIRST_JOB + 1);
+  row(j.chain, FIRST_JOB + 5, { id: SKILLS[j.chain].of, level: 5 });
+  row(j.master, FIRST_JOB + 15, { id: j.craft, level: 5 });
   for (const { id, opens, requires } of ADVANCED[job]) row(id, opens, requires && { id: requires, level: 1 });
   for (const step of SKILLS[j.chain].steps) chainRoot[step] = SKILLS[j.chain].of;
   for (const [w, root] of WAYS[job]) row(w, WAY_LEVEL, { id: root, level: 5 });
@@ -50,9 +52,10 @@ export function statsOf(id, s = SKILLS[id]) {
  * Mage conjurations remain magic even when the impact is a blade or hammer. */
 export function attackStat(skill) {
   const id = skill.id ?? skill.s;
+  const element = skill.element ?? SKILLS[id]?.element;
+  if (['fire', 'ice', 'light', 'lightning', 'arcane', 'sound'].includes(element)) return 'matk';
   if (!SKILLS[id]) return 'atk';
-  const element = skill.element ?? SKILLS[id].element;
-  if (sourceClass(id) === 'mage' || ['fire', 'ice', 'light', 'lightning', 'arcane', 'sound'].includes(element)) return 'matk';
+  if (sourceClass(id) === 'mage') return 'matk';
   if (element === 'shadow' && statsOf(id).includes('int')) return 'matk';
   return 'atk';
 }

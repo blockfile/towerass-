@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { CLASSES, JOB_MAX, SKILLS, SUPERIOR, classSkills, jobSkills, learnBlock, loanOptions, placeOfSkill, pointsSpent, resetCost, skillAllocation, skillPoints, spendPoints } from '@ascension/shared';
+import { CLASSES, FIRST_JOB, JOB_MAX, SKILLS, SUPERIOR, classSkills, jobSkills, learnBlock, loanOptions, placeOfSkill, pointsSpent, resetCost, skillAllocation, skillPoints, spendPoints } from '@ascension/shared';
 import { SLOT_KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { useChange } from '../lib/me.js';
@@ -266,7 +266,7 @@ export default function SkillsTab({ c: hero, look }) {
       )}
       <div className="hero-panel skill-board">
         <div className="skill-board-head">
-          <h2 className="text-3xl">{SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name} <span>Job {c.jobLevel}/{JOB_MAX}</span></h2>
+          <h2 className="text-3xl">{SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name} <span>Job {c.jobLevel}/{c.job ? JOB_MAX : FIRST_JOB}</span></h2>
           <strong className="skill-pool" role="status">{c.points} / {skillPoints(c)} shared points left</strong>
         </div>
         <SkillGroups c={c} page={page} onPage={changePage} />

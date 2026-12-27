@@ -1,5 +1,5 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, SKILLS, TAKES, supportPower, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, givesWay, haste, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { BREAK, SKILLS, TAKES, supportPower, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { linkCast } from './sequences.js';
 import { dist, mod, r2, r3 } from './measure.js';
 
@@ -96,7 +96,7 @@ export const skills = {
     // What was cut off, or begun a little early, is still owed: nobody gets more done by it.
     const priorBusy = h.busyUntil;
     h.busyUntil = Math.max(at, priorBusy) + dur;
-    h.givesWay = skill.id === h.basic ? at + givesWay(skill, haste(h.stats, swift)) : Infinity;
+    h.givesWay = skill.id === h.basic ? at + givesWay(skill, wind) : Infinity;
     const until = at + dur + CHAIN_TIME + 0.004 * (h.attrs?.dex ?? 0);
     const chain = step === undefined && h.chainOf?.of === skill.id
       ? { x: from.x, z: from.z, of: skill.id, next: 0, run: job.run, until } : null;
@@ -255,6 +255,16 @@ export const skills = {
   /** A cast hits these enemies at one moment. `share` lowers the damage of side shots. */
   strike(h, foes, job, share = 1) {
     const { skill } = job;
+    // Roll once per target, before consuming marks, granting mana or triggering on-hit effects.
+    if (attackStat(skill) === 'atk') foes = foes.filter(foe => {
+      if (foe.dead || this.sleeping(foe) || job.missed?.has(foe.id)) return false;
+      if (job.struck.has(foe.id)) return true;
+      const chance = missChance(h.attrs, foe.evasion);
+      if (!chance || !this.accuracy.chance(chance)) return true;
+      (job.missed ??= new Set()).add(foe.id);
+      this.emit('miss', { id: foe.id, by: h.id, s: skill.id });
+      return false;
+    });
     this.spring(h, job, foes);
     // What everyone meets is settled before the first blow lands. What this cast spreads counts for the next one.
     for (const f of foes) if (!f.dead && !this.sleeping(f)) this.judge(h, f, job);
@@ -393,7 +403,7 @@ export const skills = {
     if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s, e, echo: true });
   },
   wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a }) {
-    const n = Math.max(1, Math.round(amount));
+    const n = Math.max(1, Math.round(amount * (1 - mitigation(foe.armor, h.level))));
     h.tally.damage += Math.min(n, foe.hp);
     foe.hp -= n;
     this.threadHeal(foe, h, n);
@@ -469,7 +479,7 @@ export const skills = {
   layField(h, skill, x, z, from) {
     const field = {
       id: this.nextId++, h, skill, x, z, born: this.now, until: this.now + skill.time, next: this.now,
-      job: { h, skill, direct: from?.direct && !from.skill, tx: x, tz: z, run: from?.run, extra: from?.extra, area: { x, z, r: skill.r }, judged: from?.judged ?? new Map(), struck: from?.struck ?? new Map(), splashed: from?.splashed ?? new Set(), cover: from?.cover, craft: from?.craft },
+      job: { h, skill, direct: from?.direct && !from.skill, tx: x, tz: z, run: from?.run, extra: from?.extra, area: { x, z, r: skill.r }, judged: from?.judged ?? new Map(), struck: from?.struck ?? new Map(), missed: from?.missed, splashed: from?.splashed ?? new Set(), cover: from?.cover, craft: from?.craft },
     };
     this.fields.push(field);
     this.events.push(this.fieldView(field));

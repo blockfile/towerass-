@@ -1,5 +1,5 @@
 import { attackStat, modsOf, statsOf } from './build.js';
-import { ATTRS, PER_POINT, spendStats, statPoints, statFactor, PATH_STATS, jobBonus, totalAttrs } from './jobs.js';
+import { ATTRS, PER_POINT, spendStats, statPoints, statFactor, PATH_STATS, canPromote, jobBonus, totalAttrs } from './jobs.js';
 import { SKILLS, skillAt, spellTiming } from './skills.js';
 import { SUPERIOR } from './superior.js';
 import { CLASSES, CLASS_IDS } from './classes.js';
@@ -49,7 +49,7 @@ export function usualAttrs(classId, path, level, jobLevel, job) {
   return s;
 }
 /** Job level counted through that a normal climb has in front of a floor. */
-export const usualJobLevel = (f) => { const at = [[1, 1], [10, 11.5], [20, 20.5], [32, 30], [33, 31], [40, 43.5], [50, 52], [60, 57.5], [80, 65], [100, 70]]; const i = Math.max(1, at.findIndex(([k]) => f <= k)); const [[a, b], [c, d]] = [at[i - 1], at[i]]; return Math.round(b + ((d - b) * (f - a)) / (c - a)); };
+export const usualJobLevel = (f) => { const at = [[1, 1], [10, 11.5], [20, 20.5], [32, 30], [37, 39], [38, 41], [40, 43.5], [50, 52], [60, 57.5], [80, 65], [100, 70]]; const i = Math.max(1, at.findIndex(([k]) => f <= k)); const [[a, b], [c, d]] = [at[i - 1], at[i]]; return Math.round(b + ((d - b) * (f - a)) / (c - a)); };
 function classStats(classId, level) {
   const { base, growth } = CLASSES[classId];
   const s = { ...base, cdr: 0 };
@@ -162,8 +162,9 @@ export function referenceHero(floorId) {
     let knack = 0;
     const level = Math.min(100, floorId + Math.round(1.5 * Math.min(1, floorId / 10)));
     const jobs = Object.entries(SUPERIOR);
+    const jobLevel = usualJobLevel(floorId);
     for (const [job, j] of jobs) {
-      const a = usualAttrs(j.classId, j.path, level, usualJobLevel(floorId), floorId >= 34 ? job : null);
+      const a = usualAttrs(j.classId, j.path, level, jobLevel, canPromote({ level, jobLevel }) ? job : null);
       for (const k of ATTRS) mean[k] += a[k] / jobs.length;
       const path = CLASSES[j.classId].paths.find((p) => p.id === j.path);
       knack += attackKnack(j.classId, a, path.skills) / jobs.length;
@@ -183,6 +184,11 @@ export function recommendedPower(floorId, difficultyId = 'normal') {
 
 /** 0 on the first floor, 1 on the last, rising faster at the start for a smaller `bend`. */
 const climb = (floorId, bend = 1) => ((floorId - 1) / (TOP_FLOOR - 1)) ** bend;
+/** Evasion against physical attacks. Effective DEX includes job bonuses. */
+export const SURE_HIT_DEX = 99;
+export const enemyEvasion = (floorId, boss) => boss ? 0.025 + 0.125 * climb(floorId) : 0.01 + 0.09 * climb(floorId);
+export const missChance = (attrs, evasion) => evasion * Math.max(0, 1 - (attrs?.dex ?? 0) / SURE_HIT_DEX);
+
 /** Damage per second of a steady player before critical hits, as a multiple of attack. Measured by server/scripts/balance.mjs. */
 export const steadyDps = (floorId) => 1.9 + 3.2 * climb(floorId, 0.4) + 5.8 * climb(floorId, 1.9);
 /** Share of the reference hero's HP lost to a normal blow. */
@@ -202,10 +208,16 @@ export function foeStats(enemyId, floorId, difficultyId, partySize = 1) {
   const { strength } = difficultyOf(difficultyId);
   const dps = ref.atk * ref.knack * critFactor(ref) * steadyDps(floorId);
   const heads = Math.max(partySize, recommendedParty(floorId));
-  const seconds = e.rank === 'boss' ? bossSeconds(floorId) * e.hp * (1 + TOGETHER * (partySize - 1)) : 4.2 * e.hp;
+  const boss = e.rank === 'boss';
+  const progress = climb(floorId);
+  // New heroes recover slowly between basic attacks. Late bosses face much faster builds.
+  const bossHealth = 0.68 + 0.36 * progress;
+  const seconds = boss ? bossSeconds(floorId) * e.hp * (1 + TOGETHER * (partySize - 1)) : 4.2 * e.hp;
   const harder = 1 + (strength - 1) * 0.35;
   return {
-    hp: Math.round(dps * seconds * (e.rank === 'boss' ? heads : 1 + (heads - 1) * 0.5) * strength),
+    hp: Math.round(dps * seconds * (boss ? heads * bossHealth : 1 + (heads - 1) * 0.5) * strength),
+    armor: boss ? Math.round(floorId * progress) : 0,
+    evasion: enemyEvasion(floorId, boss),
     /** Damage of a blow with dmg 1, before the hero's defense. */
     atk: ((blowShare(floorId) * ref.hp) / (1 - mitigation(ref.def, floorId))) * harder * (1 + partyAttackBonus(partySize)),
     speed: e.speed * (0.95 + 0.25 * ((floorId - 1) / 99)),

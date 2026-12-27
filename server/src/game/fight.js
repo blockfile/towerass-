@@ -16,6 +16,7 @@
  *   cast    { id, s, l, at, hit, x, z, yaw, tx, tz, ready }  dodge { id, at, dx, dz }   parry { id, at }
  *   castCancel { id, s, at, busy, mana }      evade { id, passive: true } for an automatic evade
  *   evade   { id, perfect, ms }   parried { id, by, perfect, ms, blow? | shot? }   early { id }     broken { id, until }
+ *   miss    { id, by, s }: the enemy evaded this physical cast
  *   dmg     { id, by, n, crit?, echo?, soaked?, dot?, s?, oath?, e?, up?, low?, c?, a? }
  *           `dot`: the status that did it, also `cursed`   `oath`: taken for an ally   `e`: the element of a skill's blow
  *           `up`: 1, a combo made this blow stronger   `low`: 1, the enemy's effect made it weaker ("Resisted")
@@ -72,6 +73,8 @@ export class Fight {
     this.difficultyId = difficultyId;
     this.floor = floorOf(floorId);
     this.rng = new Rng(seed);
+    // Accuracy rolls do not advance the enemy and damage dice.
+    this.accuracy = new Rng(seed ^ 0x53da02e1);
     this.now = 0;
     /** How far this step lies in the past, when the room catches up: no warning may flash before it can be seen. */
     this.late = 0;
@@ -339,7 +342,7 @@ export class Fight {
     const [mx, mz] = this.middle();
     const foe = {
       // Whoever arrives looks at the heroes and a little towards the player.
-      id: this.nextId++, enemyId, def, boss, x, z, yaw: yawTo(x, z, mx, mz + 3), hp: s.hp, maxHp: s.hp, atk: s.atk, speed: s.speed, lead: s.lead, level: s.level,
+      id: this.nextId++, enemyId, def, boss, x, z, yaw: yawTo(x, z, mx, mz + 3), hp: s.hp, maxHp: s.hp, armor: s.armor, evasion: s.evasion, atk: s.atk, speed: s.speed, lead: s.lead, level: s.level,
       radius: def.radius, poise: 0, poiseMax: boss ? BREAK.max * (1 + 0.55 * (Math.max(heads, 1) - 1)) : 26, poisedAt: 0, brokenUntil: 0, statuses: new Map(), tired: {}, bittenAt: -9,
       plan: null, want: null, target: null, hunt: null, motion: null, wounded: false, called: false, last: null, dead: false,
       inertUntil: this.now + inert, restUntil: this.now + inert + (boss ? 0.4 : this.rng.range(0.2, 1.4)), side: this.rng.chance(0.5) ? 1 : -1,

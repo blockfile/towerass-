@@ -2,20 +2,48 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as G from '../src/index.js';
 
-test('job EXP banks at 30, resumes at promotion and caps at 70', () => {
-  const base = { jobLevel: 29, jobExp: G.jobExpToNext(29) - 1 };
-  const bank = G.gainJobExp(base, G.jobExpToNext(31) + 1);
-  assert.deepEqual(bank, { jobLevel: 30, jobExp: G.jobExpToNext(31) });
-  assert.equal(G.canPromote({ ...bank, level: 34 }), false);
-  assert.equal(G.canPromote({ ...bank, level: 35 }), true);
+test('job EXP banks at 40, resumes at promotion and caps at 70', () => {
+  const base = { jobLevel: 39, jobExp: G.jobExpToNext(39) - 1 };
+  const bank = G.gainJobExp(base, G.jobExpToNext(41) + 1);
+  assert.deepEqual(bank, { jobLevel: 40, jobExp: G.jobExpToNext(41) });
+  assert.equal(G.canPromote({ ...bank, level: 39 }), false);
+  assert.equal(G.canPromote({ ...bank, level: 40 }), true);
   assert.equal(G.canPromote({ ...base, level: 99 }), false);
-  const promoted = { ...bank, jobLevel: 31, job: 'holdfast' };
-  assert.deepEqual(G.gainJobExp(promoted, 0), { jobLevel: 32, jobExp: 0 });
+  const promoted = { ...G.promotionProgress(bank, 'holdfast'), job: 'holdfast' };
+  assert.deepEqual(promoted, { job: 'holdfast', jobLevel: 42, jobExp: 0 });
   assert.deepEqual(G.gainJobExp(promoted, 1000000), { jobLevel: 70, jobExp: 0 });
   for (let n = 1; n < G.JOB_MAX; n++) assert.ok(G.jobExpToNext(n) > 0 && Number.isFinite(G.jobExpToNext(n)));
   assert.equal(G.jobReward(100, 8, true, 0.5).jobExp, 180);
   assert.equal(G.jobReward(100, 3, false, 1).jobExp, 50);
   assert.equal(G.jobReward(100, 4, true).jobExp, 50);
+});
+
+test('first and second job milestones stay within their point budgets', () => {
+  assert.equal(G.FIRST_JOB, 40);
+  assert.equal(G.JOB_BASE, 40);
+  assert.equal(G.skillPoints({ jobLevel: 40 }), 39);
+  assert.equal(G.WAY_LEVEL, 50);
+  for (const j of Object.values(G.SUPERIOR)) {
+    const levels = G.jobSkills(j.id).map(id => G.placeOfSkill(id).opens);
+    assert.equal(Math.min(...levels), 41);
+    assert.equal(Math.max(...levels), 70);
+    assert.equal(G.placeOfSkill(j.chain).opens, 45);
+    assert.equal(G.placeOfSkill(j.master).opens, 55);
+    for (let n = 1; n <= 70; n++) {
+      const bonuses = G.jobBonus(j.classId, n, n > 40 ? j.id : null);
+      assert.equal(Object.values(bonuses).reduce((a, b) => a + b), Math.floor(n / 3));
+    }
+  }
+});
+
+test('any two trained stats can reach 99 at base 100 with no bonuses required', () => {
+  for (const a of G.ATTRS) for (const b of G.ATTRS) {
+    if (a === b) continue;
+    const attrs = { ...G.startingAttrs(), [a]: 99, [b]: 99 };
+    assert.equal(G.statPointsLeft({ level: 100, attrs }), 0);
+    assert.ok(G.statPointsLeft({ level: 99, attrs }) < 0);
+    assert.ok(G.statPointsLeft({ level: 100, attrs: { ...attrs, [a]: 100 } }) < 0);
+  }
 });
 
 test('job 70 completes one shared budget of 70 points before guardian bonuses', () => {
@@ -83,8 +111,8 @@ test('paid ranks have increasing costs and job bonuses are free', () => {
   assert.equal(G.statPoints(35), 102);
   assert.equal(G.statPoints(39), 114);
   assert.equal(G.statPoints(40), 121);
-  assert.equal(G.statPoints(100), 325);
-  assert.equal(G.statPointsLeft(hero), 301);
+  assert.equal(G.statPoints(100), 490);
+  assert.equal(G.statPointsLeft(hero), 466);
   assert.equal(Object.values(G.jobBonus(hero.classId, hero.jobLevel, hero.job)).reduce((a, b) => a + b), 23);
   assert.ok(G.heroStats(hero).hp > G.heroStats({ ...hero, attrs: G.startingAttrs() }).hp);
   const before = G.skillAt('shieldBash', 5).power;
@@ -113,15 +141,15 @@ test('Vitality increases max HP and defense for every class without changing att
 
 test('all superior choices have gated skills, exclusive ways and a free craft', () => {
   for (const j of Object.values(G.SUPERIOR)) {
-    const hero = { job: j.id, classId: j.classId, level: 100, jobLevel: 35, skills: { ...G.newSkills(j.classId), [j.craft]: 1 } };
-    assert.equal(G.pointsLeft(hero), 34);
+    const hero = { job: j.id, classId: j.classId, level: 100, jobLevel: 45, skills: { ...G.newSkills(j.classId), [j.craft]: 1 } };
+    assert.equal(G.pointsLeft(hero), 44);
     const root = G.SKILLS[j.chain].of;
     assert.equal(G.learnBlock(hero, j.chain), 'needs');
     hero.skills[root] = 5;
     assert.equal(G.learnBlock(hero, j.chain), null);
     assert.equal(G.learnBlock({ ...hero, job: null }, j.chain), 'job');
     assert.equal(G.learnBlock(hero, j.master), 'level');
-    hero.jobLevel = 45;
+    hero.jobLevel = 55;
     assert.equal(G.learnBlock(hero, j.master), 'needs');
     hero.skills[j.craft] = 5;
     assert.equal(G.learnBlock(hero, j.master), null);

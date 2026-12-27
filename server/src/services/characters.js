@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
+import { CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, gainJobExp, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { Account, Character, Fight, Item, Sale, WalletLink } from '../models/index.js';
@@ -25,15 +25,22 @@ function skillView(s = {}) {
   };
 }
 
+/** An old first-job save may have banked EXP at level 30. Apply it before
+ * showing the roster, spending points or granting the next fight's rewards. */
+function jobProgressOf(c) {
+  const job = SUPERIOR[c.job]?.classId === c.classId ? c.job : null;
+  const jobLevel = c.jobLevel ?? oldJobLevel(c.level);
+  const jobExp = c.jobExp ?? oldJobExp(c.level);
+  return { job, ...gainJobExp({ jobLevel, jobExp, job }, 0) };
+}
+
 /**
  * What decides a hero's skills, as shared/build.js wants it. A hero from before skills had levels starts like a new one, with
  * every point unspent. A skill the game no longer has is left out, which gives its points back.
  */
 export function buildOf(c) {
   const { classId, level, progress = {}, skills, slots } = c;
-  const job = SUPERIOR[c.job]?.classId === classId ? c.job : null;
-  const jobLevel = c.jobLevel ?? oldJobLevel(level);
-  const jobExp = c.jobExp ?? oldJobExp(level);
+  const { job, jobLevel, jobExp } = jobProgressOf(c);
   const known = Object.entries(skills ?? newSkills(classId)).filter(([id]) => {
     const at = placeOfSkill(id);
     if (at?.lent) return placeOfSkill(SKILLS[id].lent).classId !== classId;
@@ -85,7 +92,7 @@ export async function meView(account) {
     email: account.email ?? null,
     hasPassword: !!account.passwordHash,
     wallets: wallets.map(({ kind, address, name }) => ({ kind, address, name })),
-    characters: characters.map((c) => ({ id: String(c._id), name: c.name, classId: c.classId, level: c.level, job: c.job ?? null, jobLevel: c.jobLevel ?? oldJobLevel(c.level), progress: c.progress })),
+    characters: characters.map((c) => ({ id: String(c._id), name: c.name, classId: c.classId, level: c.level, job: c.job ?? null, jobLevel: jobProgressOf(c).jobLevel, progress: c.progress })),
     character: current && (await characterView(current)),
     fight: fight ? { id: String(fight._id), floorId: fight.floorId } : null,
   };

@@ -191,7 +191,8 @@ export const heroes = {
     h.reviving = null;
     h.parryLock = at + PARRY.recover;
     h.busyUntil = Math.max(h.busyUntil, h.parryLock);
-    h.givesWay = Infinity;
+    // A slow basic can still yield to a skill once the parry has recovered.
+    h.givesWay = Math.max(h.givesWay, h.parryLock);
     h.reflected = 0;
     h.parryUntil = at + (h.bound.parry?.window ?? PARRY.window);
     this.emit('parry', { id: h.id, at: r3(at) });

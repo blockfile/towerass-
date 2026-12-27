@@ -112,6 +112,7 @@
 .fight-float.is-block { font-size: 1.5rem; color: #dbe4ff; animation-duration: 1s; }
 .fight-float.is-ailment { font-size: 1.2rem; animation-duration: 1s; }
 .fight-float.is-interrupted { font-size: 1.15rem; color: #ff9a91; animation-duration: 1s; }
+.fight-float.is-miss { font-size: 1.05rem; color: #d2d9ef; letter-spacing: 0.08em; animation-duration: 0.75s; }
 .fight-float.is-note { font-size: 1.15rem; color: var(--color-dusk-300); animation-duration: 1.1s; }
 .fight-float.is-good { font-size: 1.4rem; color: #b9f3e6; animation-duration: 1s; }
 .fight-float.is-perfect { font: 600 2.6rem/1 var(--font-display); color: #ffe08a; animation: fight-perfect 1.1s var(--ease-stone) both; }
