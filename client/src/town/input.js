@@ -7,7 +7,7 @@
  *   on.wake()     any key or press at all; returning true keeps a click from meaning anything else
  *   pointer       where the mouse is, or null (touch has no hover)
  */
-const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyE: 'use' };
+const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyE: 'use', Space: 'jump', Tab: 'sprint' };
 /** Pixels a finger or mouse may slip before a click becomes a drag. */
 const SLIP = 7;
 
@@ -48,10 +48,13 @@ export class TownInput {
       if (!down && what) this.held.delete(what);
       return;
     }
-    if (down && !e.repeat) this.on.wake();
+    if (down && (what === 'jump' || what === 'sprint') && (e.shiftKey || e.target.closest?.('button, a, [contenteditable]'))) return;
+    const waking = down && !e.repeat && this.on.wake();
     if (!what) return;
     e.preventDefault();
-    if (what === 'use') {
+    if (what === 'jump') {
+      if (down && !waking && !e.repeat) this.on.jump();
+    } else if (what === 'use') {
       if (down && !e.repeat) this.on.use();
     } else if (down) this.held.add(what);
     else this.held.delete(what);

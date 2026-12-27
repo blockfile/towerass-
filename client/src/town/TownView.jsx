@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useMe } from '../lib/me.js';
+import { lookOf } from '../three/actor.js';
 import Stage from '../three/Stage.jsx';
 import { buildTown } from '../three/town.js';
 import { resetTown } from './store.js';
@@ -28,6 +30,15 @@ export default function TownView({ calm, from, onTown }) {
   const layer = useRef();
   const scene = useRef();
   const [now, setNow] = useState(null);
+  const { data: me } = useMe();
+  const character = me?.character;
+  useEffect(() => {
+    const town = now?.town;
+    if (!town || town.me.characterId !== character?.id) return;
+    const look = { ...lookOf(character.items), job: character.job };
+    const body = town.me.body;
+    if (JSON.stringify(body.look) !== JSON.stringify(look)) town.crowd.dress(body, look);
+  }, [character, now]);
   useEffect(() => {
     resetTown();
     let made = null;

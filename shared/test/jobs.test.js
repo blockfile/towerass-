@@ -56,6 +56,16 @@ test('job 70 completes one shared budget of 70 points before guardian bonuses', 
   assert.equal(G.skillPoints({ jobLevel: 69, progress }), 84);
 });
 
+test('Bulwark training and Holdfast progression reward vitality while Reaver retains strength', () => {
+  assert.deepEqual(G.PATH_STATS.bulwark, ['vit', 'dex']);
+  assert.deepEqual(G.statsOf('stormwall'), ['vit', 'dex']);
+  const tank = G.jobBonus('warrior', 70, 'holdfast');
+  const damage = G.jobBonus('warrior', 70, 'reaver');
+  assert.equal(tank.vit, damage.vit + 5);
+  assert.equal(tank.str, damage.str - 5);
+  assert.deepEqual(G.statsOf('strike'), ['str']);
+});
+
 test('paid ranks in either job, a chosen way and loans all draw from the same points', () => {
   for (const job of Object.keys(G.SUPERIOR)) {
     const { classId, craft, path } = G.SUPERIOR[job];

@@ -4,6 +4,7 @@
  * people far away or out of sight are posed less often, and only the nearest few throw a real shadow.
  */
 import * as THREE from 'three';
+import { advanceJump } from '../three/travel.js';
 import { loadWeapons, weaponHere } from '../three/forge/load.js';
 import { damp, ease } from '../three/kit.js';
 import { circleShadow } from '../three/textures.js';
@@ -100,7 +101,8 @@ export class Crowd {
       const before = b.facing;
       b.facing += turnBy(b.facing, b.yaw) * (1 - Math.exp(-11 * dt));
       b.turn = damp(b.turn, turnBy(before, b.facing) / Math.max(dt, 0.001), 14, dt);
-      if (b.speed > 0.7 && !fig.free) fig.stop();
+      const jump = advanceJump(b, dt);
+      if ((b.speed > 0.7 || jump) && !fig.free) fig.stop();
 
       const { mesh } = fig;
       mesh.position.set(b.x, b.y, b.z);
@@ -111,7 +113,7 @@ export class Crowd {
       b.seen = view.intersectsSphere(sphere.set(V, 2));
       b.due += dt;
       if ((this.frame + b.id) % (b.seen ? everyAt(b.d) : 12) === 0) {
-        fig.pose(Math.min(b.due, 0.25), time, b.speed, b.turn);
+        fig.pose(Math.min(b.due, 0.25), time, b.speed, b.turn, jump);
         b.due = 0;
       }
       if (n < MOST && b.seen && !b.hidden) {

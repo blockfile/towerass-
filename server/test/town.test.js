@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FOUNTAIN, PLACES, Rng, TOWN_BODY, TOWN_LIMIT, TOWN_SOLIDS, TOWN_SPAWN, TOWN_SPEED, placeOf, townFree, townPath, townStep } from '@ascension/shared';
+import { FOUNTAIN, JUMP_TIME, SPRINT, PLACES, Rng, TOWN_BODY, TOWN_LIMIT, TOWN_SOLIDS, TOWN_SPAWN, TOWN_SPEED, placeOf, townFree, townPath, townStep } from '@ascension/shared';
 import { createTown, wayLength } from '../src/net/town.js';
 
 /** Messages to each hero, in order. A slow hero misses droppable ones. */
@@ -323,6 +323,26 @@ describe('walking', () => {
       go('a', Math.round(x * 100) / 100, Math.round(z * 100) / 100);
     }
     expect(gateway.read('a', 'town.put')).toEqual([]);
+  });
+
+  it('passes a jump to others once and verifies sprint steps against the town map', async () => {
+    const { n, x, z } = await enter('a');
+    await enter('b');
+    const leap = () => town.handle('a', { t: 'town.jump' });
+    await leap();
+    await leap();
+    expect(gateway.read('b', 'town.jump')).toEqual([{ t: 'town.jump', n }]);
+    expect(gateway.read('a', 'town.jump')).toHaveLength(0);
+    wait(JUMP_TIME + .01);
+    await leap();
+    expect(gateway.read('b', 'town.jump')).toHaveLength(1);
+    for (let i = 1; i <= 30; i++) {
+      wait(.1);
+      await town.handle('a', { t: 'town.go', sprint: true, x: x + (i % 2) * TOWN_SPEED * SPRINT * .1, z, yaw: 0 });
+    }
+    expect(gateway.read('a', 'town.put')).toHaveLength(0);
+    await town.handle('a', { t: 'town.go', sprint: true, x: x + 25, z, yaw: 0 });
+    expect(gateway.read('a', 'town.put')).toHaveLength(1);
   });
 
   it('stops teleports, walls and the edge of the world, and says where the hero is', async () => {

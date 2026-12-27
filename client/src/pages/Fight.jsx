@@ -58,7 +58,7 @@ function Round({ id }) {
     const input = new Input(scene.current, (what, stamp) => {
       unlockSound();
       g.press(what, stamp);
-    });
+    }, () => g.travelling);
     g.input = input;
     setGame(g);
     if (navigator.userActivation?.hasBeenActive) unlockSound();

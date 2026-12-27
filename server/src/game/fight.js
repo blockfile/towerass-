@@ -45,7 +45,7 @@
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  boundOn, SUPERIOR, SKILLS, answersOf, cleanKeys, ARENA, SIGNS, labyrinth, BREAK, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, dungeonHero, floorOf, foeStats, steadyDps, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
+  boundOn, SUPERIOR, SKILLS, answersOf, cleanKeys, ARENA, SIGNS, labyrinth, JUMP_TIME, BREAK, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, dungeonHero, floorOf, foeStats, steadyDps, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
 } from '@ascension/shared';
 import { bindings, bound } from './bound.js';
 import { way } from './way.js';
@@ -133,7 +133,11 @@ export class Fight {
       return;
     }
     if (m.t === 'in') this.move(h, m);
-    else if (m.t === 'glide.end') h.glideUntil = 0;
+    else if (m.t === 'jump') {
+      if (this.stage !== 'way' || this.shut || h.down || this.now < h.landAt) return;
+      h.landAt = this.now + JUMP_TIME;
+      this.emit('jump', { id: h.id, at: this.now });
+    } else if (m.t === 'glide.end') h.glideUntil = 0;
     else if (this.stage === 'way' || (this.lab && this.stage === 'intro')) return;
     else if (m.t === 'dodge') this.dodge(h, m);
     else if (m.t === 'parry') this.parry(h, m);

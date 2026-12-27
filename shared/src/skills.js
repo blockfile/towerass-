@@ -291,6 +291,22 @@ for (const s of SUPERIOR_ROWS) if (s.kind === 'chain') {
   const [a, b] = s.steps.map((id) => SKILLS[id].name);
   SKILLS[s.id].text = 'After ' + SKILLS[s.of].name + ', press the same key twice to cast ' + a + ' and ' + b + ' for free.';
 }
+/** The part of a support cast that can follow a selected hero. Auras and group effects stay centred on the caster. */
+export function targetedAid(skill) {
+  if (skill.kind !== 'aid') return null;
+  if (skill.thread) return { others: true, r: Infinity };
+  return skill.aid.find((a) => !a.onHit && (a.who === 'ally' || a.raise?.n === 1)) ?? null;
+}
+
+/** Shared eligibility for a manual choice. The server also checks membership in this fight. */
+export function aidProblem(aid, caster, target) {
+  if (!target || target.gone || target.online === false) return 'Ally unavailable';
+  if (aid.others && caster.id === target.id) return 'Choose another ally';
+  if (target.down !== !!aid.raise) return aid.raise ? 'Choose a fallen ally' : 'That ally is down';
+  if (Math.hypot(caster.x - target.x, caster.z - target.z) > aid.r) return 'Ally out of range';
+  return null;
+}
+
 const tidy = (n) => Math.round(n * 1e4) / 1e4;
 const cache = new Map();
 /** A skill as it is at `level`: plain numbers, nothing left to work out. Do not change the result. */

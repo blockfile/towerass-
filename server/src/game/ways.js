@@ -58,7 +58,7 @@ export const ways = {
     if (skill.dare) h.dare = { until: at + skill.dare.time, skill, h };
     if (skill.thread) {
       const foe = this.nearestFoe(job.tx, job.tz);
-      const ally = this.standing().find((o) => o !== h && Math.hypot(o.x - job.tx, o.z - job.tz) <= 1.6);
+      const ally = job.ally ?? this.standing().find((o) => o !== h && Math.hypot(o.x - job.tx, o.z - job.tz) <= 1.6);
       h.thread = { ally, foe: ally ? null : foe, until: at + skill.thread.time, value: skill.thread.value };
       if (!ally && foe && skill.thread.weaken) this.grant(foe, { id: 'weaken', time: skill.thread.time, value: skill.thread.weaken }, h);
     }
@@ -78,7 +78,7 @@ export const ways = {
       this.emit('warn', this.blowView(b));
     }
     if (skill.word) {
-      const near = this.standing().filter((o) => Math.hypot(o.x - job.tx, o.z - job.tz) < 1.8).sort((a, b) => Math.hypot(a.x - job.tx, a.z - job.tz) - Math.hypot(b.x - job.tx, b.z - job.tz))[0] ?? h;
+      const near = job.ally ?? this.standing().filter((o) => Math.hypot(o.x - job.tx, o.z - job.tz) < 1.8).sort((a, b) => Math.hypot(a.x - job.tx, a.z - job.tz) - Math.hypot(b.x - job.tx, b.z - job.tz))[0] ?? h;
       const b = this.threats(near, at).find((x) => at >= x.flash && !x.answered.has(near.id));
       if (b) {
         b.answered.add(near.id);

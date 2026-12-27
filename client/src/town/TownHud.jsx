@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { EMOTES, PLACES, TOWN_NAME, placeOf, regionOf } from '@ascension/shared';
 import { Glyph } from '../components/icons.jsx';
 import { Slab } from '../components/ui.jsx';
+import TravelActions from '../components/TravelActions.jsx';
 import { Stick } from '../fight/Hud.jsx';
 import { cx } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
@@ -308,6 +309,7 @@ export default function TownHud({ town }) {
       >
         {touch && !below && <div className="pad town-stick">{newcomer && !s.walked && <p className="town-note town-first">Walk to the shining gate</p>}<Stick game={town} left={28} rest="var(--rest)" /></div>}
 
+        {touch && town && !below && !busy && !chatting && !s.arriving && !s.line && <TravelActions input={town.input} jump={() => town.jump()} />}
         <div className="town-west">
           <World counts={s.counts} offline={s.offline} fighting={!!me?.fight} brief={busy} />
           {lines && <Next ref={next} lit={lit} quiet={quiet} progress={me.character.progress} onGo={(step) => town.goTo(step.place, step)} />}

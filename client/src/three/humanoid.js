@@ -7,6 +7,7 @@ import { attach, box, cone, cyl, dodeca, ease, glowMaterial, ico, joint, lightbi
 import { EMOTE_CLIPS } from './emotes.js';
 import { METAL, RARITY_COLOR, TRIM, buildShield, buildWeapon, edgeLight } from './gear.js';
 import { brim, halfCape, plume } from './finery.js';
+import { reach } from './reach.js';
 import { player } from './lute.js';
 import { dress, lamp, lights, lookFrom, shade, tones } from './monsters/common.js';
 
@@ -83,6 +84,8 @@ const mounts = (j, { r = 0.19, top = 0.36, wide = 0.33, tall = 0.56, girth = 0.2
 
 /** One of the heroes. Bosses that wear a hero's shape pass a palette and adornments. */
 const REGALIA = {
+  sharpshooter: ['#305491', '#142444', '#ffe197', 'falcon'],
+  ranger: ['#5b8434', '#163829', '#c8ef75', 'leaves'],
   holdfast: ['#295372', '#152b48', '#badeff', 'tower'],
   reaver: ['#af3132', '#451525', '#ff9a52', 'horns'],
   plaguewright: ['#456c38', '#173930', '#cdff71', 'vials'],
@@ -104,6 +107,19 @@ function regalia(j, parts, metal, glows) {
     const pin = (geo, x, y, z, angle = 0, color = tint) => set.push(part(geo, color, { p: [x * d, y, z], r: [0, 0, d * angle] }));
     pin(taper(0.19, 0.25, 0.1, 0.3, 0.32), 0.3, 0.44, -0.006, -0.18, dark);
     pin(box(0.21, 0.026, 0.32), 0.3, 0.49, -0.006, -0.18);
+    if (kind === 'falcon') {
+      // Gold-edged ivory flight feathers, with a longer fan on the bow shoulder.
+      for (let k = 0; k < (d < 0 ? 4 : 2); k++) {
+        const x = .29 + k * .063, y = .62 - k * .056, tilt = -.48 - .22 * k;
+        pin(taper(.01, .105, .39, .035, .08), x, y, -.13, tilt, k % 2 ? tint : '#f9fbff');
+        pin(taper(.02, .065, .29, .035, .08), x - .017, y - .05, -.08, tilt, dark);
+      }
+    }
+    if (kind === 'leaves') for (let k = 0; k < 3; k++) {
+      pin(plate([[0,.12],[.09,0],[.06,-.09],[0,-.23],[-.08,-.04]], .043),
+        .25 + k * .072, .46 + k * .021, .155 - k * .033, .32 + k * .18, ['#8ab745', '#396c38', '#254f31'][k]);
+      pin(octa(.034), .26 + k * .072, .48 + k * .021, .182 - k * .033);
+    }
     if (kind === 'tower') for (const k of [0, 1, 2]) pin(box(0.055, 0.13, 0.09), 0.3, 0.54, k * 0.115 - 0.115);
     if (kind === 'horns') pin(cone(0.095, 0.39, 6), 0.4, 0.64, -0.05, -0.57);
     if (kind === 'vials') {
@@ -122,6 +138,29 @@ function regalia(j, parts, metal, glows) {
     if (kind === 'water') pin(torus(0.095, 0.019, 12), 0.31, 0.59, -0.04);
     glows.push(lightbit(j.chest, octa(0.046), lamp, [0.31 * d, 0.505, -0.15]));
   }
+  if (kind === 'tower' || kind === 'horns') {
+    const guard = kind === 'tower';
+    attach(j.head, [-1, 1].flatMap(d => [
+      part(plate([[0,-.12],[.077,0],[.063,.12],[-.05,.11]],.052), dark, { p: [d*.144,.246,.18], r: [0,d*.31,0] }),
+      part(octa(.04), tint, { p: [d*.16,.285,.206] }),
+      ...[0,1,2].map(k => part(guard ? taper(.005,.068,.22,.07,.094) : cone(.069,.26,5),
+        k === 1 ? parts[0] : tint, { p: [d*(.19+.03*k),.395-.038*k,-.01-.088*k], r: [guard ? -.52 : -.24,0,-d*(guard ? .4 : .86)] })),
+    ]), metal);
+    set.push(part(plate([[-.15,.14],[.15,.14],[.13,0],[0,-.13],[-.13,0]],.045), dark, { p: [0,.33,.205] }),
+      part(octa(.072), tint, { p: [0,.34,.241], s: [.79,1.4,.54] }));
+  }
+  if (kind === 'falcon') attach(j.head, [
+    part(taper(.29,.43,.085,.32,.45), tint, { p: [0,.337,-.01] }),
+    part(plate([[-.23,.055],[0,-.043],[.23,.055],[0,.08]],.046), dark, { p: [0,.27,.204] }),
+    part(octa(.069), tint, { p: [0,.305,.238], s: [.77,1.42,.5] }),
+    ...[0,1,2].map(i => part(octa(.093), i === 1 ? tint : '#fff4da', { p: [-.2,.47-i*.032,-.08-i*.093], s: [.66,2.55,.45], r: [-.46-i*.34,0,.22] })),
+  ], metal);
+  if (kind === 'leaves') attach(j.head, [
+    part(taper(.12,.48,.23,.26,.44,-.1), parts[0], { p: [0,.42,-.055], r: [-.21,0,0] }),
+    part(cone(.14,.36,6), dark, { p: [0,.43,-.24], r: [-1.93,0,0] }),
+    ...[-1,1].flatMap(d => [0,1,2].map(k => part(octa(.081), k === 2 ? tint : '#699336',
+      { p: [d*(.178 + .03*k),.32 + k*.053,-.03-k*.083], s: [.75,1.59,.39], r: [-1.17+k*.23,0,-d*.52] }))),
+  ], metal);
   if (kind === 'sun' || kind === 'moon') {
     glows.push(lightbit(j.chest, torus(0.31, 0.019, 24), lamp, [0, 0.69, -0.32]));
     if (kind === 'sun') for (let k = 0; k < 12; k++) {
@@ -133,7 +172,7 @@ function regalia(j, parts, metal, glows) {
   attach(j.chest, set, metal);
 }
 
-export function buildHero(classId, look = {}, { palette, adorn } = {}) {
+export function buildHero(classId, look = {}, { palette, adorn, stowed = false } = {}) {
   const colors = !palette && REGALIA[look.job];
   const c = palette ? { cloth: palette.main, cloth2: palette.dark, leather: shade(palette.dark, 0.8) } : colors ? { ...PALETTE[classId], cloth: colors[0], cloth2: colors[1] } : PALETTE[classId];
   const skin = palette ? shade(palette.accent, 0.75) : SKIN[classId];
@@ -142,7 +181,8 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
   const gloves = look.gloves ?? bare;
   const boots = look.boots ?? bare;
   const weapon = classId === 'archer' && !look.weapon?.id ? { ...bare, ...look.weapon, id: 'en.bow' } : look.weapon ?? bare;
-  const plateColor = palette ? shade(palette.accent, 0.62) : plateOf(classId, armor.region);
+  const basePlate = palette ? shade(palette.accent, 0.62) : plateOf(classId, armor.region);
+  const plateColor = colors ? new THREE.Color(basePlate).lerp(new THREE.Color(c.cloth), 0.6) : basePlate;
   const trim = palette ? palette.accent : TRIM[armor.rarity];
   const solid = solidMaterial();
   const metal = solidMaterial({ metalness: 0.45, roughness: 0.42 });
@@ -309,7 +349,7 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
       ...[-1, 1].map((s) => part(taper(0.05, 0.05, 0.22, 0.2, 0.13), helmPlate, { p: [s * 0.148, 0.15, 0.06] })),
       part(taper(0.36, 0.36, 0.045, 0.37, 0.37), helm, { p: [0, 0.255, 0] }),
       part(box(0.035, 0.16, 0.03), helm, { p: [0, 0.2, 0.175] }),
-      ...Array.from({ length: 4 + crest }, (_, i) => part(taper(0.045, 0.06, 0.2 + crest * 0.02, 0.09, 0.11), i % 2 ? '#c94f3f' : '#a83c3a', { p: [0, 0.45 + Math.sin((i / (3 + crest)) * Math.PI) * 0.06, 0.13 - i * 0.085], r: [-0.25 - i * 0.12, 0, 0] })),
+      ...Array.from({ length: 4 + crest }, (_, i) => part(taper(0.045, 0.06, 0.2 + crest * 0.02, 0.09, 0.11), colors ? (i % 2 ? colors[2] : c.cloth) : i % 2 ? '#c94f3f' : '#a83c3a', { p: [0, 0.45 + Math.sin((i / (3 + crest)) * Math.PI) * 0.06, 0.13 - i * 0.085], r: [-0.25 - i * 0.12, 0, 0] })),
     );
   } else if (classId === 'archer') {
     headParts.push(
@@ -319,7 +359,7 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
       part(plate([[-.2, .02], [0, -.042], [.2, .02], [0, .08]], .04), c.cloth, { p: [0, .28, .17] }),
       part(taper(.38, .4, .032, .4, .42), helmet.missing ? c.leather : helmPlate, { p: [0, .29, -.02] }),
       part(octa(.055), '#ffcb63', { p: [-.184, .29, .11] }),
-      part(octa(.07), '#ffb439', { p: [-.224, .41, .05], s: [.65, 2.38, .45], r: [-.56, 0, .34] }),
+      ...(!colors ? [part(octa(.07), '#ffb439', { p: [-.224, .41, .05], s: [.65, 2.38, .45], r: [-.56, 0, .34] })] : []),
     );
   } else if (classId === 'assassin') {
     headParts.push(part(taper(0.29, 0.26, 0.12, 0.29, 0.27), c.cloth, { p: [0, 0.085, 0.01] }));
@@ -396,7 +436,7 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
   const type = { warrior: 'sword', assassin: 'dagger', mage: 'staff', cleric: 'mace', bard: 'lute', archer: 'bow' }[classId];
   // The lute hangs on its strap; the hands come to it.
   if (bard) j.lute = joint(j.chest, -0.1, 0.07, 0.28);
-  const main = buildWeapon(bard ? j.lute : j.handR, type, weapon, bard ? solid : metal);
+  const main = buildWeapon(bard ? j.lute : j.handR, type, weapon, bard ? solid : metal, type === 'bow' && !stowed);
   if (!bard) {
     main.position.set(0, -0.05, 0.02);
     main.rotation.x = Math.PI / 2;
@@ -420,7 +460,7 @@ export function buildHero(classId, look = {}, { palette, adorn } = {}) {
   }
   if (palette) glows.push(...[-1, 1].map((e) => lightbit(j.head, octa(0.03), glowMaterial(palette.glow, 3), [e * 0.06, 0.185, 0.15])));
   const tick = adorn?.length ? dress(adorn, mounts(j, { wide: classId === 'warrior' ? 0.4 : 0.31 }), lookFrom(palette, { metal: '#b57a34', cloth: c.cloth, dark: c.cloth2, glow: '#ffd36a' }), solid) : null;
-  const built = { ...rig, tick, materials: [solid, metal], glows, capeSegs, feathers, orb: main.userData.orb, height: classId === 'mage' && !helmet.missing ? 2.25 : 1.95, stance: STANCES[classId], clips: CLIPS[classId] ?? {} };
+  const built = { ...rig, weapon: main, flourish: (rank[weapon.rarity] ?? 0) / 4, tick, materials: [solid, metal], glows, capeSegs, feathers, orb: main.userData.orb, height: classId === 'mage' && !helmet.missing ? 2.25 : 1.95, stance: STANCES[classId], clips: CLIPS[classId] ?? {} };
   return bard ? withLute(built, main.userData.strings) : { ...built, surge: surgeOf(classId, j, { weapons, halo, orb: main.userData.orb, tint: palette?.glow }) };
 }
 
@@ -793,9 +833,40 @@ const CLIPS = {
       foreL: [[.08, -.75, 0, -.9], [.18, -1.8, 0, -1.66], [.25, -1.9, 0, -1.63]],
     } },
   },
-  warrior: { shout: rally },
-  mage: { potion: { ...BASE_CLIPS.potion } },
-  cleric: { shout: rally },
+  warrior: {
+    shout: rally,
+    returnCut: { dur: .65, at: .27, keys: {
+      hips: [[.14, .07, .34, 0], [.27, 0, -.15, 0]],
+      chest: [[.14, .2, .71, -.1], [.27, -.02, -.18, .06], [.39, -.12, -.63, .16]],
+      armR: [[.14, -.82, 0, .89], [.27, -1.46, .15, -.26], [.39, -2.12, .2, -1.2]],
+      foreR: [[.14, -.67, .7, .13], [.27, -.12, 0, 0], [.39, -.48, 0, 0]],
+      handR: [[.14, .61, .38, .2], [.27, .73, -.38, -.25], [.39, .14, -.69, -.44]],
+      armL: [[.1, -.98, .06, .44], [.3, -.46, 0, .64]],
+    } },
+  },
+  mage: {
+    potion: { ...BASE_CLIPS.potion },
+    staffPulse: { dur: .64, at: .26, keys: {
+      chest: [[.15, -.15, -.38, .12], [.26, .17, .34, -.05], [.37, .08, .2, -.04]],
+      armR: [[.14, -.78, -.21, -.86], [.26, -1.55, .03, .09], [.4, -1.15, .09, -.17]],
+      foreR: [[.14, -1.41, .24, 0], [.26, -.2, 0, 0], [.4, -.65, 0, 0]],
+      handR: [[.14, 1.92, -.35, .67], [.26, 2.67, 0, -.04], [.37, 1.82, 0, -.09]],
+      armL: [[.13, -.95, 0, .07], [.26, -.36, .24, .95]],
+    } },
+  },
+  cleric: {
+    shout: rally,
+    attack: { dur: .76, at: .33, keys: {
+      body: [[.2, 0, .06, -.07], [.33, 0, -.1, .16], [.47, 0, -.065, .1]],
+      chest: [[.2, -.21, -.29, .11], [.33, .38, .24, -.07], [.46, .36, .28, -.07]],
+      armR: [[.19, -2.79, 0, -.37], [.33, -1.31, 0, .02], [.46, -.84, 0, .06]],
+      foreR: [[.18, -.87, 0, 0], [.33, -.23, 0, 0], [.48, -.35, 0, 0]],
+      handR: [[.19, 1.01, 0, -.07], [.33, 1.04, 0, 0], [.45, .87, 0, 0]],
+      armL: [[.18, -1.19, 0, .45], [.36, .22, .04, .87]],
+      legL: [[.2, -.42, 0, .18], [.34, -.61, 0, .18]],
+      shinL: [[.3, .79, 0, 0], [.49, .58, 0, 0]],
+    } },
+  },
   // Whatever happens, the bard keeps hold of the lute.
   bard: {
     attack: 'strum', flurry: 'strum', cast: 'strum', heavy: 'strumBig', castBig: 'strumBig',
@@ -841,11 +912,38 @@ export const windupOf = (c) => {
 /** Bend plumes back, each segment from the one before. `stir(segment, plume)` moves them. */
 export const layFeathers = (feathers, stir = () => 0) => feathers?.forEach((f, n) => f.forEach((s, i) => (s.rotation.x = [-0.55, -0.5, -0.55][i] - n * 0.2 + stir(i, n))));
 
+// Keep the arrow on the firing line as the shoulders turn, then let the drawing hand recoil.
+const aimBow = new THREE.Quaternion();
+const alignBow = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
+const elbow = new THREE.Vector3(.95, .26, -.65);
+const nock = new THREE.Vector3();
+const restArm = new THREE.Quaternion();
+const restFore = new THREE.Quaternion();
+
+function shoot(j, bow, t, at) {
+  const pulled = t < 0 ? ease(Math.min(1, (t + at) / (at * .87))) : t < .2 ? Math.cos(85 * t) * Math.exp(-45 * t) : 0;
+  const x = bow.userData.draw(pulled, t < 0);
+  if (t > .16) return;
+  const aim = Math.min(1, (t + at) / (at * .69), (.16 - t) / .1);
+  aimBow.copy(j.hips.quaternion).multiply(j.chest.quaternion).multiply(j.armR.quaternion).multiply(j.foreR.quaternion).invert()
+    .multiply(alignBow).multiply(restFore.copy(bow.quaternion).invert());
+  j.handR.quaternion.slerp(aimBow, ease(aim));
+  if (t > .08) return;
+  nock.set(t < 0 ? x : -.72 - t, .01, .04);
+  for (const bone of [bow, j.handR, j.foreR, j.armR]) nock.applyQuaternion(bone.quaternion).add(bone.position);
+  restArm.copy(j.armL.quaternion);
+  restFore.copy(j.foreL.quaternion);
+  reach(j.armL, j.foreL, elbow, nock);
+  const relax = 1 - ease(Math.min(aim, (.08 - t) / .08));
+  j.armL.quaternion.slerp(restArm, relax);
+  j.foreL.quaternion.slerp(restFore, relax);
+}
+
 /** Pose every joint for time t: stance + breathing + the running clip. */
-export function poseHumanoid(rig, { time, clip, clipTime, tired = 0, moving = 0, song = 0 }) {
+export function poseHumanoid(rig, { time, stride = time * 11, clip, clipTime, tired = 0, moving = 0, song = 0 }) {
   const { joints: j, stance } = rig;
   const breath = Math.sin(time * 1.9);
-  const step = Math.sin(time * 11) * moving;
+  const step = Math.sin(stride) * moving;
   const c = clip && clipOf(rig, clip);
   for (const [name, node] of Object.entries(j)) {
     const rest = name === 'body' ? ZERO : (stance[name] ?? ZERO);
@@ -873,6 +971,18 @@ export function poseHumanoid(rig, { time, clip, clipTime, tired = 0, moving = 0,
       if (name === 'shinR' || name === 'shinL') x += Math.abs(step) * 0.4;
     }
     node.rotation.set(x, y, z);
+  }
+  // Higher-tier weapons put more body rotation into the wind-up and follow-through.
+  if (rig.flourish && c && ['attack', 'returnCut', 'staffPulse', 'flurry', 'draw', 'strum'].includes(clip)) {
+    const phase = clipTime < c.at ? clipTime / c.at : 1 + (clipTime - c.at) / (c.dur - c.at);
+    const flourish = rig.flourish * Math.sin(phase * Math.PI);
+    j.chest.rotation.z += flourish * .13;
+    if (!j.lute) j.handR.rotation.z += flourish * (clip === 'draw' ? .16 : .4);
+    else j.lute.rotation.z -= flourish * .22;
+  }
+  if (rig.weapon?.userData.draw) {
+    if (clip === 'draw') shoot(j, rig.weapon, clipTime - c.at, c.at);
+    else rig.weapon.userData.draw(0, false);
   }
   rig.surge?.(c?.big ? (clipTime < c.at ? ease(clipTime / c.at) : Math.exp((c.at - clipTime) * 4)) : 0);
   rig.play?.({ time, song: Math.max(song, c?.song ?? 0), struck: c?.strum ? clipTime - c.at : null, loud: c?.strum, free: (name) => !!c?.keys[name], at: (name, rest) => (c?.keys[name] ? sample(c.keys[name], clipTime, c.dur, rest, c.hold) : rest) });

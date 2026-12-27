@@ -12,6 +12,7 @@ import { FOE_SIGNS } from './signs.js';
 import { cx, number, SLOT_KEYS as KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { boundArt } from '../art/bound.js';
+import TravelActions from '../components/TravelActions.jsx';
 import Route from './Route.jsx';
 import { net } from '../net/socket.js';
 import { ARC } from './keys.js';
@@ -253,7 +254,12 @@ const Signs = memo(() => (
 ));
 
 /** On a phone the fight needs the room: there an ally's statuses take the place of the level. */
-function Allies({ game, allies, compact }) {
+function Allies({ game, allies, compact, selected }) {
+  const support = game.me?.helps;
+  const pick = (e, id) => {
+    if (e.detail) e.currentTarget.blur();
+    game.selectAlly(id);
+  };
   const large = allies.some((a) => a.marker);
   const slim = compact || large;
   const signs = (a, n, size) => a.statuses.slice(0, n).map((s) => (
@@ -263,15 +269,24 @@ function Allies({ game, allies, compact }) {
     </HoverTip>
   ));
   return (
-    <ul aria-label="Party health" className={cx('grid', large ? 'hud-allies-large w-52 gap-1' : compact ? 'w-36 gap-1.5' : 'w-52 gap-2.5')}>
+    <ul aria-label="Party health" data-support={support ? '' : undefined} className={cx('grid', support && 'hud-support', large ? 'hud-allies-large w-52 gap-1' : compact ? 'w-36 gap-1.5' : 'w-52 gap-2.5')}>
+      {support && <li className="support-controls">
+        <span>Target</span>
+        <button type="button" aria-pressed={selected == null} onClick={(e) => pick(e, null)}>Auto</button>
+        <button type="button" aria-pressed={selected === game.me.id} onClick={(e) => pick(e, game.me.id)}>Self</button>
+      </li>}
       {allies.map((a) => (
-        <li key={a.id} className={cx('min-w-0', (a.down || a.offline) && 'opacity-60')}>
+        <li key={a.id} className={cx('min-w-0', support && 'support-ally', selected === a.id && 'is-target', (a.down || a.offline) && 'opacity-60')}>
+          {support && <button type="button" disabled={a.offline} aria-pressed={selected === a.id} aria-label={`Target ${a.name}`} onClick={(e) => pick(e, a.id)} />}
           <div className="flex justify-between gap-2 text-sm leading-tight font-bold [text-shadow:0_1px_3px_#1b1430]">
-            <span className="truncate" title={a.name}>{a.marker && <span className="mr-1 text-gold tabular-nums">{a.marker}</span>}{a.name}</span>
-            <span className={cx('flex shrink-0 gap-0.5', a.down ? 'text-blood' : 'text-bone-dim')}>{a.offline ? 'Offline' : a.down ? 'Down' : slim ? signs(a, large && compact ? 2 : 4, 'size-4') : `Level ${a.level}`}</span>
+            <span className="truncate" title={a.name}>{selected === a.id && <span className="mr-1 text-verdigris">◆</span>}{a.marker && <span className="mr-1 text-gold tabular-nums">{a.marker}</span>}{a.name}</span>
+            <span className={cx('flex shrink-0 gap-0.5', a.down ? 'text-blood' : 'text-bone-dim')}>{a.offline ? 'Offline' : a.down ? 'Down' : support ? <>
+              <span className="support-range">{a.distance} m</span>
+              <b className={a.hp < a.maxHp * 0.35 ? 'text-blood' : 'text-bone'}>{Math.ceil(100 * a.hp / a.maxHp)}%</b>
+            </> : slim ? signs(a, large && compact ? 2 : 4, 'size-4') : `Level ${a.level}`}</span>
           </div>
           <Bar value={a.down ? a.revive : a.hp} max={a.down ? 100 : a.maxHp} shield={a.shield} tone={a.down ? 'rise' : 'hp'} label={a.down ? `Reviving ${a.name}` : `${a.name} HP`} className={slim ? 'mt-0.5 h-2' : 'mt-1 h-2.5'} />
-          {!slim && a.statuses.length > 0 && !a.down && <span className="mt-1 flex gap-1">{signs(a, 6, 'size-[18px]')}</span>}
+          {(!slim || support) && a.statuses.length > 0 && !a.down && <span className={support ? 'support-status' : 'mt-1 flex gap-1'}>{signs(a, slim ? 2 : 6, slim ? 'size-4' : 'size-[18px]')}</span>}
         </li>
       ))}
     </ul>
@@ -461,11 +476,12 @@ export default function Hud({ game, leave }) {
       <div className="hud-party">
         <Me me={me} />
         <Statuses game={game} me={me} className="is-small max-w-full" />
-        {s.allies.length > 0 && <Allies game={game} allies={s.allies} compact={touch} />}
+        {s.allies.length > 0 && <Allies game={game} selected={s.allyId} allies={s.allies} compact={touch} />}
         <Songs songs={s.songs} compact={touch} className="grid gap-1.5" />
       </div>
       <Signs />
-      <Route game={game} />
+      <Route game={game} touch={touch} />
+      {touch && game.travelling && !game.over && <TravelActions input={game.input} jump={(e) => game.input.tap('jump', e.timeStamp)} />}
       {game.me && (!game.path || game.stage === 'wave') && (
         <div className="hud-bound">
           {Object.entries(game.me.bound).map(([key, b]) => <div key={key}>{key === 'space' && !touch ? 'Space' : ({ space: 'Dodge', parry: 'Parry', blow: 'Attack', draught: 'Potion', help: 'Revive' })[key]} · {BOUND[b.id].name}</div>)}

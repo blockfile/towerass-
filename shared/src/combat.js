@@ -3,6 +3,10 @@ export const TICK = 1 / 30;
 export const ARENA_RADIUS = 12;
 export const BODY = 0.45;
 
+/** Travel only. A jump follows the ground collision path and grants no immunity. */
+export const SPRINT = 1.55;
+export const JUMP_TIME = 0.68;
+
 /** Impacts settle this late, so a press made in time still counts after crossing the network. */
 export const GRACE = 0.12;
 /** Oldest press timestamp the server accepts. */

@@ -10,8 +10,9 @@
 import * as THREE from 'three';
 import { doorSound } from '../fight/sound.js';
 import {
-  CHAT_LIMIT, EMOTE_IDS, PLACES, TOWNSFOLK, TOWN_SPAWN, TOWN_SPEED, placeAt, placeOf, townHeight, townPath, townStep, yawTo,
+  CHAT_LIMIT, EMOTE_IDS, PLACES, TOWNSFOLK, JUMP_TIME, SPRINT, TOWN_SPAWN, TOWN_SPEED, placeAt, placeOf, townHeight, townPath, townStep, yawTo,
 } from '@ascension/shared';
+import { beginJump, jumpHeight } from '../three/travel.js';
 import { lookOf } from '../three/actor.js';
 import { damp } from '../three/kit.js';
 import { Vfx } from '../three/vfx.js';
@@ -99,6 +100,7 @@ export class Town {
 
     this.input = new TownInput(scene, {
       use: () => this.use(),
+      jump: () => this.jump(),
       click: (p) => this.click(p),
       turn: (dx, dy) => {
         this.led = false;
@@ -147,6 +149,7 @@ export class Town {
       net.on('town.f', ({ u }) => this.receive(u)),
       net.on('town.hero', ({ hero }) => this.refresh(hero)),
       net.on('town.say', (m) => this.heard(m)),
+      net.on('town.jump', ({ n }) => beginJump(this.people.get(n)?.body)),
       net.on('town.emote', ({ n, id }) => n !== this.n && this.gesture(this.people.get(n)?.body, id)),
       net.on('town.put', (m) => this.put(m)),
       net.on('town.counts', ({ counts }) => useTown.setState({ counts })),
@@ -381,7 +384,7 @@ export class Town {
       p.yaw = turnTo(a[3], b[3], k);
       // After a gap in the news they hurry a little to catch up instead of leaping.
       const behind = Math.hypot(gx - px, gz - pz);
-      const share = behind > 4 ? 1 : Math.min(1, (Math.max(TOWN_SPEED * 1.25, behind * 6) * dt) / (behind || 1));
+      const share = behind > 4 ? 1 : Math.min(1, (Math.max(TOWN_SPEED * SPRINT * 1.1, behind * 6) * dt) / (behind || 1));
       p.x = lerp(px, gx, share);
       p.z = lerp(pz, gz, share);
       const step = Math.hypot(p.x - px, p.z - pz);
@@ -396,7 +399,7 @@ export class Town {
   headOf(body) {
     const low = body.fig?.clip === 'sit' && !body.fig.rising ? 0.7 : 0;
     body.head = body.head === undefined ? 2.25 : body.head + ((body.fig?.height ?? 1.95) + 0.3 - low - body.head) * 0.12;
-    return body.head;
+    return body.head + jumpHeight((body.jumpTime ?? 0) / JUMP_TIME);
   }
 
   // ================================================================ talk
@@ -626,6 +629,7 @@ export class Town {
         most = left;
       }
     }
+    if (this.input.held.has('sprint')) want *= SPRINT;
     me.pace = damp(me.pace, want, want ? 13 : 20, dt);
     if (me.pace < 0.05) return (me.pace = 0);
     const step = Math.min(me.pace * dt, most);
@@ -652,6 +656,11 @@ export class Town {
     then?.();
   }
 
+  jump() {
+    if (!this.live || this.leaving || this.view.arriving || this.view.mapOn || !beginJump(this.me.body)) return;
+    if (this.here) net.send({ t: 'town.jump' });
+  }
+
   report() {
     if (!this.here || this.leaving || !net.online()) return;
     const now = clock();
@@ -659,7 +668,7 @@ export class Town {
     const [x, z] = [round(this.me.x), round(this.me.z)];
     const yaw = round(Math.atan2(Math.sin(this.me.yaw), Math.cos(this.me.yaw)));
     if (x === this.sent.x && z === this.sent.z && yaw === this.sent.yaw) return;
-    if (net.send({ t: 'town.go', x, z, yaw })) Object.assign(this, { sent: { x, z, yaw, at: now }, prompted: false });
+    if (net.send({ t: 'town.go', x, z, yaw, sprint: this.me.pace > TOWN_SPEED })) Object.assign(this, { sent: { x, z, yaw, at: now }, prompted: false });
   }
 
   /** The door I stand at and the townsperson in reach. Only one of them is offered, the nearer. */

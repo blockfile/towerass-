@@ -1,4 +1,4 @@
-import { TOWN_BODY, TOWN_LIMIT, TOWN_SPAWN, TOWN_SPEED, highestCleared, placeAt, placeOf, townClear, townFree, townPlace, townStep } from '@ascension/shared';
+import { JUMP_TIME, SPRINT, TOWN_BODY, TOWN_LIMIT, TOWN_SPAWN, TOWN_SPEED, highestCleared, placeAt, placeOf, townClear, townFree, townPlace, townStep } from '@ascension/shared';
 import { bucket } from '../lib/bucket.js';
 import { GameError } from '../lib/errors.js';
 import { log } from '../lib/logger.js';
@@ -222,12 +222,12 @@ export function createTown({ gateway, load, inFight, inParty, matesOf, world, in
     gateway.send(h.characterId, { t: 'town.put', x, z, yaw });
   }
 
-  function go(id, { x, z, yaw }) {
+  function go(id, { x, z, yaw, sprint }) {
     const h = here(id);
     // Steps may still arrive from someone who has just gone in somewhere.
     if (!h) return;
     const moves = Math.hypot(x - h.x, z - h.z) >= STILL;
-    if (moves && !h.legs.take(wayLength(h.x, h.z, x, z))) {
+    if (moves && !h.legs.take(wayLength(h.x, h.z, x, z) / (sprint ? SPRINT : 1))) {
       h.astray = true;
       put(h);
       return;
@@ -300,6 +300,12 @@ export function createTown({ gateway, load, inFight, inParty, matesOf, world, in
     'town.enter': enter,
     'town.leave': (id, { via }) => remove(id, via),
     'town.go': go,
+    'town.jump'(id) {
+      const h = here(id);
+      if (!h || now() < h.landAt) return;
+      h.landAt = now() + JUMP_TIME;
+      tell(h.square, { t: 'town.jump', n: h.n }, id);
+    },
     'town.say'(id, { text }) {
       const h = present(id);
       const clean = chatText(text);

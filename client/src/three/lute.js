@@ -3,6 +3,7 @@
  * Built like every weapon, pointing along +Y: the middle of the soundboard is the origin, the strings face +Z.
  */
 import * as THREE from 'three';
+import { reach } from './reach.js';
 import { attach, box, cone, cyl, octa, part, plate, taper, torus } from './kit.js';
 import { lamp, lights, mirror, shade } from './monsters/common.js';
 
@@ -103,24 +104,7 @@ export function buildLute(g, gear, solid, { metal, trim, gem, rarity, rank, brig
 const FRET = [0.035, 0.5, -0.02];
 const PLUCK = [-0.02, -0.1, 0.085];
 const ELBOW = { armR: new THREE.Vector3(-0.75, -0.55, -0.5), armL: new THREE.Vector3(0.5, -1, 0.1) };
-const BONE = 0.27;
-
-const [to, along, bend, side] = Array.from({ length: 4 }, () => new THREE.Vector3());
-const basis = new THREE.Matrix4();
-
-/** Bend an arm so that its wrist is at `to`, in the space its shoulder hangs in, with the elbow towards `pole`. */
-function reach(upper, fore, pole) {
-  along.subVectors(to, upper.position);
-  const d = Math.min(BONE * 2 - 0.004, Math.max(0.12, along.length()));
-  along.normalize();
-  bend.copy(pole).addScaledVector(along, -pole.dot(along)).normalize();
-  const a = Math.acos(d / 2 / BONE);
-  // The upper arm points along -Y and the forearm swings towards +Z, away from the elbow.
-  const y = along.clone().multiplyScalar(-Math.cos(a)).addScaledVector(bend, -Math.sin(a));
-  const z = along.multiplyScalar(Math.sin(a)).addScaledVector(bend, -Math.cos(a));
-  upper.quaternion.setFromRotationMatrix(basis.makeBasis(side.crossVectors(y, z), y, z));
-  fore.rotation.set(-2 * a, 0, 0);
-}
+const to = new THREE.Vector3();
 
 /**
  * Hands for a rig whose `lute` joint carries the instrument. Returns a function to call after the body is posed:
@@ -132,7 +116,7 @@ function reach(upper, fore, pole) {
 export function player(j, strings) {
   const hand = (arm, fore, p) => {
     to.set(...p).applyQuaternion(j.lute.quaternion).add(j.lute.position);
-    reach(j[arm], j[fore], ELBOW[arm]);
+    reach(j[arm], j[fore], ELBOW[arm], to);
   };
   return ({ time = 0, song = 0, struck = null, loud = 1, at = (_, rest) => rest, free = () => false }) => {
     const beat = time * 7.4;

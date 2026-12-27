@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { weaponHere } from '../three/forge/load.js';
+import { SPRINT, TOWN_SPEED } from '@ascension/shared';
+import { travelPose } from '../three/travel.js';
 import { buildHero, clipOf, layFeathers, poseHumanoid } from '../three/humanoid.js';
 import { clamp, damp, lerp, smoothstep, solidMaterial } from '../three/kit.js';
 import { DISSOLVE } from '../three/townYard.js';
@@ -43,7 +45,7 @@ function disarm({ joints: j }) {
 
 /** One geometry for a whole body. `fab` holds metalness, roughness and whether the facet glows. */
 function bakeBody(classId, look, armed) {
-  const model = buildHero(classId, look);
+  const model = buildHero(classId, look, { stowed: true });
   if (armed) stow(model, classId);
   else disarm(model);
   const root = model.object;
@@ -279,7 +281,7 @@ export class Figure {
   }
 
   /** `speed` over the ground in units a second, `turn` in radians a second. */
-  pose(dt, time, speed = 0, turn = 0) {
+  pose(dt, time, speed = 0, turn = 0, jump = 0) {
     const { rig } = this;
     const j = rig.joints;
     const t = time + this.phase * 3.1;
@@ -319,6 +321,7 @@ export class Figure {
         o.position.y = lerp(o.position.y, y, k);
       });
     }
+    travelPose(j, jump, smoothstep(this.pace, TOWN_SPEED, TOWN_SPEED * SPRINT), Math.sin(this.step));
     this.bones.updateMatrixWorld();
     THREE.Skeleton.prototype.update.call(this.skeleton);
   }
