@@ -292,7 +292,7 @@ const ITEM = {
 /** Pass an item (or anything with templateId), or `slot` for an empty place, which is always a symbol. */
 export function ItemIcon({ item, slot, art, eager, hold, className, style }) {
   const t = item && ITEM_TEMPLATES[item.templateId];
-  return <Art src={art && item && itemArt(item.templateId)} eager={eager} hold={hold} shapes={ITEM[t?.weapon ?? t?.slot ?? (slot === 'weapon' ? 'sword' : slot)]} className={className} style={{ ...(item && { color: `var(--color-rarity-${item.rarity})` }), ...style }} />;
+  return <Art src={art && item && itemArt(item.templateId, item.rarity)} eager={eager} hold={hold} shapes={ITEM[t?.weapon ?? t?.slot ?? (slot === 'weapon' ? 'sword' : slot)]} className={className} style={{ ...(item?.rarity && { color: `var(--color-rarity-${item.rarity})` }), ...style }} />;
 }
 
 const MATERIAL = {

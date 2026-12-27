@@ -1,24 +1,29 @@
-/**
- * Fetches the recipes of a floor's weapons when somebody carries one: `floors/f7.js` holds the five of floor 7.
- * The shapes behind them come along the first time, so that a player who holds none of them never loads any.
- */
+/** Load the weapon recipes a player can see, sharing the cache across town, hero and combat. */
 import { ITEM_TEMPLATES } from '@ascension/shared';
+import { variantKey } from '../../art/variant.js';
 
 const files = import.meta.glob('./floors/*.js');
 const ready = new Map();
 const fileOf = (id) => `./floors/f${ITEM_TEMPLATES[id]?.floor}.js`;
 
-/** Is there a recipe file for this weapon? The first set of each region has its models in ../weapons.js. */
-export const isForged = (id) => Boolean(files[fileOf(id)]) && !/^[a-z]{2}\./.test(id);
-/** { recipe, forgeForHand } if it is here already. */
-export const forgedNow = (id) => ready.get(id);
-/** Can this look be built whole at once? */
-export const weaponHere = (look) => !look?.weapon?.id || !isForged(look.weapon.id) || ready.has(look.weapon.id);
-export async function loadForged(id) {
-  if (ready.has(id) || !isForged(id)) return ready.get(id);
-  const [{ default: recipes }, { forgeForHand }] = await Promise.all([files[fileOf(id)](), import('./hand.js')]);
-  if (recipes[id]) ready.set(id, { recipe: recipes[id], forgeForHand });
-  return ready.get(id);
+// The first Common weapons of a region still use the models in ../weapons.js.
+export const isForged = (id, rarity) => Boolean(ITEM_TEMPLATES[id]?.weapon &&
+  (variantKey(id, rarity) || (files[fileOf(id)] && !/^[a-z]{2}\./.test(id))));
+export const forgedNow = (id, rarity) => ready.get(variantKey(id, rarity) ?? id);
+export const weaponHere = (look) => {
+  const weapon = look?.weapon;
+  return !weapon || !isForged(weapon.id, weapon.rarity) || Boolean(forgedNow(weapon.id, weapon.rarity));
+};
+
+export async function loadForged(id, rarity) {
+  const variant = variantKey(id, rarity);
+  const key = variant ?? id;
+  if (ready.has(key) || !isForged(id, rarity)) return ready.get(key);
+  const [models, { forgeForHand }] = await Promise.all([variant ? import('./variants.js') : files[fileOf(id)](), import('./hand.js')]);
+  const recipe = variant ? () => models.weaponVariant(ITEM_TEMPLATES[id], rarity) : models.default[id];
+  if (recipe) ready.set(key, { recipe, forgeForHand });
+  return ready.get(key);
 }
+
 /** For a loading screen: every weapon in these looks. */
-export const loadWeapons = (looks) => Promise.all(looks.map((look) => look?.weapon?.id && loadForged(look.weapon.id).catch(() => null)));
+export const loadWeapons = (looks) => Promise.all(looks.map((look) => look?.weapon?.id && loadForged(look.weapon.id, look.weapon.rarity).catch(() => null)));

@@ -20,7 +20,7 @@ export async function heroes(templates, draw, fail) {
   camera.lookAt(0, 1.22, 0);
   for (const [i, t] of templates.entries()) {
     try {
-      await loadForged(t.id);
+      await loadForged(t.id, 'epic');
       const kind = HOLDS[t.weapon];
       const worn = { rarity: 'rare', enhance: 0, region: t.region };
       const actor = new Actor(kind, { look: { weapon: { ...worn, rarity: 'epic', id: t.id }, armor: worn, helmet: worn, gloves: worn, boots: worn } }).place(0, 0, { sword: -0.7, daggers: -0.25, staff: -0.2, mace: -0.7, lute: 0.15 }[t.weapon]);

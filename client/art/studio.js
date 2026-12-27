@@ -5,6 +5,7 @@
  * make.mjs opens this page to save.
  */
 import { BOUND_IDS, CLASSES, ITEM_TEMPLATES, MATERIAL_IDS, POTION_IDS, RARITY_IDS, SKILLS } from '@ascension/shared';
+import { variantKey } from '../src/art/variant.js';
 import { SKILL_COLOR } from '../src/components/icons.jsx';
 import { RARITY_COLOR } from '../src/three/gear.js';
 import { pictureOf } from './forged.js';
@@ -32,7 +33,7 @@ const WANTED = [
   ...['parry', 'dodge'].map((id) => ['skills', 'moves', id]),
   ...Object.values(CLASSES).flatMap((c) => [c.basic, ...c.paths.flatMap((p) => p.skills)].map((id) => ['skills', c.id, id])),
 ];
-const LIMIT = { items: 16, things: 16, skills: 20 };
+const LIMIT = { gear: 16, items: 16, things: 16, skills: 20 };
 
 let sent = Promise.resolve();
 /** One after the other, so that nothing is said after `done`. */
@@ -121,11 +122,27 @@ function sheet(name, width, height) {
 const shelf = words.filter((w) => w.startsWith('parts/'));
 const parts = shelf.length ? Object.entries((await import('./parts/index.js')).PARTS).filter(([id]) => shelf.some((w) => `parts/${id}`.startsWith(w))) : [];
 for (const w of words) if (!shelf.includes(w) && !WANTED.some((x) => begins(w, x))) fail(`Nothing begins with "${w}". Give the start of an id (en. or fireball), of a file (frost, skills/mage), or the number of a floor (7, 11-17).`);
+const variants = query.get('variants');
 const list = [...(shelf.length && shelf.length === typed.length ? [] : WANTED.filter(asked)), ...parts.map(([id]) => ['parts', '', id])];
-const all = await painters(list.filter(([folder]) => folder !== 'parts'));
+const all = variants ? new Map() : await painters(list.filter(([folder]) => folder !== 'parts'));
 for (const [id, make] of parts) all.set(`parts/${id}`, pictureOf(id, make));
+if (variants) {
+  const { weaponVariant } = await import('../src/three/forge/variants.js');
+  const { equipmentVariant } = await import('./variants.js');
+  for (const [folder, , id] of list.splice(0)) {
+    const piece = ITEM_TEMPLATES[id];
+    if (folder !== 'items' || variants !== 'all' && Boolean(piece.weapon) !== (variants === 'weapons')) continue;
+    for (const rarity of RARITY_IDS.slice(1)) {
+      const key = variantKey(id, rarity);
+      const recipe = piece.weapon ? weaponVariant : equipmentVariant;
+      all.set('gear/' + key, pictureOf(id, () => recipe(piece, rarity)));
+      list.push(['gear', '', key]);
+    }
+  }
+}
 const picture = createStage();
 const done = [];
+const showSheet = !variants || query.has('sheet') || !query.has('save');
 for (const [folder, , id] of list) {
   const make = all.get(`${folder}/${id}`);
   if (!make) continue;
@@ -135,10 +152,10 @@ for (const [folder, , id] of list) {
     const ms = Math.round(performance.now() - start);
     const card = new OffscreenCanvas(image.width, image.height);
     card.getContext('2d').putImageData(image, 0, 0);
-    done.push({ folder, id, card });
+    done.push({ folder, id, card: showSheet ? card : null });
     if (!query.has('save') || folder === 'parts') continue;
     let blob;
-    for (let quality = 0.9; quality > 0.4 && (!blob || blob.size > LIMIT[folder] * 1024); quality -= 0.06) blob = await card.convertToBlob({ type: 'image/webp', quality });
+    for (let quality = variants ? 0.82 : 0.9; quality > (variants ? 0.22 : 0.4) && (!blob || blob.size > LIMIT[folder] * 1024); quality -= 0.06) blob = await card.convertToBlob({ type: 'image/webp', quality });
     if (blob.size > LIMIT[folder] * 1024) throw new Error(`${(blob.size / 1024).toFixed(1)} KB even at the lowest quality, the limit is ${LIMIT[folder]}. Calm its smallest details.`);
     await send('picture', blob, `${folder}/${id}.webp`);
     await say(`${folder}/${id}  ${ms} ms  ${(blob.size / 1024).toFixed(1)} KB`);
@@ -147,7 +164,7 @@ for (const [folder, , id] of list) {
   }
 }
 
-if (done.length) {
+if (done.length && showSheet) {
   const columns = Number(query.get('columns') ?? Math.min(4, Math.ceil(Math.sqrt(done.length))));
   const width = Math.max(columns * (Number(query.get('size') ?? 256) + 16), 560) + 16;
   const [wide, small] = [Math.floor((width - 16) / 100), Math.floor((width - 16) / 60)];
@@ -163,8 +180,9 @@ if (done.length) {
     g.fillStyle = '#d8ccec';
     g.fillText(ITEM_TEMPLATES[d.id] ? `${d.id}  ${ITEM_TEMPLATES[d.id].name}` : d.id, x + 2, y + big + 11, big + 6);
     if (library) return;
-    tile(g, 16 + (i % wide) * 100, from[1] + Math.floor(i / wide) * 100, d.folder === 'skills' ? 88 : 96, d);
-    tile(g, 16 + (i % small) * 60, from[2] + Math.floor(i / small) * 60, d.folder === 'skills' ? 44 : 48, d);
+    const rarity = d.folder === 'gear' ? d.id.split('.').at(-1) : 'common';
+    tile(g, 16 + (i % wide) * 100, from[1] + Math.floor(i / wide) * 100, d.folder === 'skills' ? 88 : 96, d, rarity);
+    tile(g, 16 + (i % small) * 60, from[2] + Math.floor(i / small) * 60, d.folder === 'skills' ? 44 : 48, d, rarity);
   });
   await keep();
 }
@@ -179,7 +197,7 @@ if (query.has('hands')) {
   }, fail);
   await keep();
 }
-if (things.length) {
+if (things.length && !variants) {
   const [g, keep] = sheet('tiles', 5 * 104 + 5 * 60 + 40, things.length * 104 + 16);
   things.forEach((d, y) => RARITY_IDS.forEach((rarity, x) => {
     tile(g, 16 + x * 104, 16 + y * 104, 96, d, rarity);

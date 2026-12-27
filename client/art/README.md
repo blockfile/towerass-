@@ -2,6 +2,12 @@
 
 `npm run art -w client -- fr. 7 11-17 fireball skills/mage [--sheet a.png] [--tiles b.png] [--hands c.png] [--dry]` paints everything whose id or file begins with a word and all loot of a floor, saves it to `src/art` and lists what is missing. Live view: `/art/studio.html?filter=fr.` on the dev server. Contract: `docs/superpowers/specs/2026-12-26-art-design.md`.
 
+## Equipment rarities
+
+The original `src/art/items` pictures represent Common gear. Run `npm run art -w client -- --variants all` to rebuild the other four rarities in `public/gear`. Substitute `weapons` or `equipment` for `all` to paint weapons or non-weapons separately. For a preview of one staff, use `npm run art -w client -- --variants weapons f1.staff --dry --columns 4 --sheet staff.png`.
+
+The painter and the equipped weapon share `src/three/forge/variants.js`. Other slots use `art/variants.js`. Each recipe picks parts and materials from the floor, slot and rarity. Keep every variant within the same 16 KiB limit and check the full set with `node --test client/test/loot-art.test.js`.
+
 ## Adding one
 Loot is made from recipes, see below. The rest, and the first set of each region:
 1. `items/<region>.js`, `items/relics.js`, `things/things.js`, `skills/<class>.js`, or `skills/moves.js` for parrying and dodging: `export default { 'fr.ring': (s) => object }`. The id must exist in the game.

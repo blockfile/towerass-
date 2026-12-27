@@ -1,23 +1,29 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { ITEM_TEMPLATES } from '@ascension/shared';
+import { ITEM_TEMPLATES, RARITY_IDS } from '@ascension/shared';
+import { variantFile, variantKey } from '../src/art/variant.js';
 import { forgeForHand, triangles } from '../src/three/forge/hand.js';
+import { weaponVariant } from '../src/three/forge/variants.js';
 
 const pieces = Object.values(ITEM_TEMPLATES);
 const pictures = new URL('../src/art/items/', import.meta.url);
 
-test('every item has its own 256 px transparent WebP within the 16 KiB budget', () => {
+test('every item and rarity has its own 256 px transparent WebP within the 16 KiB budget', () => {
   const seen = new Map();
-  for (const { id } of pieces) {
-    const bytes = readFileSync(new URL(id + '.webp', pictures));
+  for (const { id: template } of pieces) for (const rarity of RARITY_IDS) {
+    const variant = variantKey(template, rarity);
+    const id = variant ?? template;
+    const path = variant ? new URL('../public/' + variantFile(variant), import.meta.url) : new URL(template + '.webp', pictures);
+    const bytes = readFileSync(path);
     assert.ok(bytes.length <= 16 * 1024, id);
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', id);
     assert.equal(bytes.readUInt32LE(4) + 8, bytes.length, id);
     assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8X', id);
     assert.ok(bytes[20] & 0x10, id);
     assert.deepEqual([bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1], [256, 256], id);
-    const key = bytes.toString('base64');
+    const key = createHash('sha256').update(bytes).digest('hex');
     assert.ok(!seen.has(key), `${id} shares the picture of ${seen.get(key)}`);
     seen.set(key, id);
   }
@@ -48,24 +54,35 @@ test('each forged weapon builds in hand, including both daggers and the parts us
   const forge = await recipes(new URL('../src/three/forge/floors/', import.meta.url));
   const expected = pieces.filter((t) => t.weapon && !/^[a-z]{2}\./.test(t.id));
   assert.deepEqual([...forge.keys()].sort(), expected.map((t) => t.id).sort());
-  for (const { id, weapon } of expected) {
-    for (const side of weapon === 'daggers' ? ['R', 'L'] : ['R']) {
-      const made = forgeForHand(id, forge.get(id), { side, trim: '#e9a640' });
-      assert.ok(made.body && triangles(made) <= 900, id);
-      for (const mesh of [made.body, made.strings, made.light, made.orb?.geometry].filter(Boolean)) {
-        for (const attribute of Object.values(mesh.attributes)) assert.ok(attribute.array.every(Number.isFinite), id);
-      }
-      if (weapon === 'sword' || weapon === 'daggers') {
-        assert.ok(made.rows?.length && made.spine?.length, id);
-      } else {
-        assert.ok(made.collars.length, id);
-      }
-      if (weapon === 'staff') {
-        assert.ok(made.orb?.geometry && made.orb.at.every(Number.isFinite), id);
-        made.body.computeBoundingBox();
-        assert.ok(made.body.boundingBox.max.y <= 1.3, id);
-      }
-      if (weapon === 'lute') assert.ok(made.strings, id);
+  for (const t of expected) checkWeapon(t, forge.get(t.id));
+});
+
+test('every rarity keeps its weapon within the hand budget and supports its skills', () => {
+  for (const piece of pieces.filter(t => t.weapon)) {
+    for (const rarity of RARITY_IDS.slice(1)) {
+      checkWeapon(piece, () => weaponVariant(piece, rarity), rarity);
     }
   }
 });
+
+function checkWeapon({ id: template, weapon }, recipe, rarity) {
+  const id = variantKey(template, rarity) ?? template;
+  for (const side of weapon === 'daggers' ? ['R', 'L'] : ['R']) {
+    const made = forgeForHand(template, recipe, { side, trim: '#e9a640' });
+    assert.ok(made.body && triangles(made) <= 900, id);
+    for (const mesh of [made.body, made.strings, made.light, made.orb?.geometry].filter(Boolean)) {
+      for (const attribute of Object.values(mesh.attributes)) assert.ok(attribute.array.every(Number.isFinite), id);
+    }
+    if (weapon === 'sword' || weapon === 'daggers') {
+      assert.ok(made.rows?.length && made.spine?.length, id);
+    } else {
+      assert.ok(made.collars.length, id);
+    }
+    if (weapon === 'staff') {
+      assert.ok(made.orb?.geometry && made.orb.at.every(Number.isFinite), id);
+      made.body.computeBoundingBox();
+      assert.ok(made.body.boundingBox.max.y <= 1.3, id);
+    }
+    if (weapon === 'lute') assert.ok(made.strings, id);
+  }
+}
