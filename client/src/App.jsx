@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useEffect, useLayoutEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router';
+import { Soundscape } from './components/AudioSettings.jsx';
 import Shell from './components/Shell.jsx';
 import SaleNews from './components/market/SaleNews.jsx';
 import { Button, Loading, Problem, Toasts } from './components/ui.jsx';
@@ -88,6 +89,7 @@ export default function App() {
   useEffect(() => visited(pathname, state?.door), [pathname, state]);
   return (
     <>
+      <Soundscape path={pathname} />
       <Catch>
         <Suspense fallback={<Loading />}>
           <Routes location={base}>

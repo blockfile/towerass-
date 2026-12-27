@@ -8,6 +8,7 @@
  * close() at the end. What the screen shows goes through the store.
  */
 import * as THREE from 'three';
+import { doorSound } from '../fight/sound.js';
 import {
   CHAT_LIMIT, EMOTE_IDS, PLACES, TOWNSFOLK, TOWN_SPAWN, TOWN_SPEED, placeAt, placeOf, townHeight, townPath, townStep, yawTo,
 } from '@ascension/shared';
@@ -529,6 +530,7 @@ export class Town {
   goIn(id, door) {
     if (this.leaving) return;
     this.stand();
+    doorSound(id);
     // Opening Hero at the inn keeps this visit and the multiplayer session alive.
     if (id === 'inn') return this.used?.(id, door);
     this.leaving = { id, door, t: 0 };

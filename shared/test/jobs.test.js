@@ -16,7 +16,55 @@ test('job EXP banks at 30, resumes at promotion and caps at 70', () => {
   assert.equal(G.jobReward(100, 8, true, 0.5).jobExp, 180);
   assert.equal(G.jobReward(100, 3, false, 1).jobExp, 50);
   assert.equal(G.jobReward(100, 4, true).jobExp, 50);
-  assert.equal(G.skillPoints({ jobLevel: 70, progress: Object.fromEntries(G.GUARDIAN_FLOORS.map((f) => [f, 1])) }), 85);
+});
+
+test('job 70 completes one shared budget of 70 points before guardian bonuses', () => {
+  for (let n = 1; n < G.JOB_MAX; n++) assert.equal(G.skillPoints({ jobLevel: n }), n - 1);
+  assert.equal(G.skillPoints({ jobLevel: 70 }), 70);
+  assert.equal(G.skillPoints({ jobLevel: 71 }), 70);
+  assert.equal(G.skillPoints({ jobLevel: 70, legacyPoints: 94 }), 94);
+  const progress = Object.fromEntries(G.GUARDIAN_FLOORS.map((f) => [f, 2]));
+  assert.equal(G.skillPoints({ jobLevel: 70, progress }), 86);
+  assert.equal(G.skillPoints({ jobLevel: 69, progress }), 84);
+});
+
+test('paid ranks in either job, a chosen way and loans all draw from the same points', () => {
+  for (const job of Object.keys(G.SUPERIOR)) {
+    const { classId, craft, path } = G.SUPERIOR[job];
+    const skills = { ...G.newSkills(classId), [craft]: 1 };
+    const c = { job, classId, jobLevel: 70, level: 99, skills };
+    const starter = G.CLASSES[classId].starter;
+    assert.deepEqual(G.skillAllocation(c), { first: 0, second: 0, borrowed: 0 });
+    for (const id of [starter, craft, starter, craft]) {
+      const before = G.pointsLeft(c);
+      assert.equal(G.learnBlock(c, id), null);
+      skills[id]++;
+      assert.equal(G.pointsLeft(c), before - 1);
+    }
+    assert.deepEqual(G.skillAllocation(c), { first: 2, second: 2, borrowed: 0 });
+    const [[way, root], [other]] = G.WAYS[job];
+    skills[root] = 5;
+    const left = G.pointsLeft(c);
+    assert.equal(G.learnBlock(c, way), null);
+    skills[way] = 1;
+    assert.equal(G.pointsLeft(c), left);
+    skills[G.loanOptions(classId)[0]] = G.LOAN_PRICE;
+    assert.equal(G.pointsLeft(c), left - G.LOAN_PRICE);
+    const suggested = { ...c, ...G.spendPoints(c, path) };
+    const totals = G.skillAllocation(suggested);
+    assert.ok(suggested.skills[way] > 1);
+    assert.equal(suggested.skills[other], undefined);
+    assert.ok(totals.first > 2 && totals.second > 2);
+    assert.equal(totals.borrowed, G.LOAN_PRICE);
+    assert.equal(totals.first + totals.second + totals.borrowed, 70);
+    assert.equal(G.pointsLeft(suggested), 0);
+    assert.equal(G.learnBlock(suggested, starter), 'points');
+    assert.equal(G.learnBlock(suggested, craft), 'points');
+    const basic = { ...c, skills: { ...G.newSkills(classId), [craft]: 1 } };
+    const auto = G.spendPoints(basic, path);
+    assert.equal(G.wayOf({ job, skills: auto.skills }), undefined);
+    if (auto.skills[G.SUPERIOR[job].chain]) assert.ok(auto.slots.includes(G.SKILLS[G.SUPERIOR[job].chain].of));
+  }
 });
 
 test('paid ranks have increasing costs and job bonuses are free', () => {

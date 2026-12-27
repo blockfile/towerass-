@@ -1,5 +1,5 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, SKILLS, TAKES, WEAK, WRONG, barred, forward, givesWay, haste, spellTiming, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { BREAK, SKILLS, TAKES, WEAK, WRONG, barred, criticalStatus, forward, givesWay, haste, spellTiming, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { dist, mod, r2, r3 } from './measure.js';
 
 /** An ally this close to the aim point is the one that is meant. */
@@ -264,7 +264,14 @@ export const skills = {
     const { skill } = job;
     // A mark or an effect counts for every hit of the first cast that finds it, unless that cast was already hitting this enemy.
     const fresh = !job.struck.has(foe.id);
-    if (fresh) job.struck.set(foe.id, this.surprise(h, foe, job, { ...this.judge(h, foe, job), mark: skill.id === h.basic ? 0 : this.value(foe, 'mark') }));
+    if (fresh) {
+      const reaction = this.judge(h, foe, job);
+      // Remember the setup per target before the first wave consumes a mark or another effect.
+      job.struck.set(foe.id, this.surprise(h, foe, job, {
+        ...reaction, mark: skill.id === h.basic ? 0 : this.value(foe, 'mark'),
+        critical: criticalStatus(skill, foe.statuses, reaction.wrong),
+      }));
+    }
     const met = job.struck.get(foe.id);
     const { mark, combo, x } = met;
     // A combo brings its own effect, and what was wet or frozen when it was hit does not catch fire.
@@ -357,9 +364,9 @@ export const skills = {
     return (1 + this.value(h, 'might') + this.value(h, 'focus') + this.value(h, 'verve') + h.heat * mod(h, 'heat')) * (1 - this.value(h, 'weaken')) * (1 + this.value(foe, 'sunder'));
   },
   /** A single blow of `power` x attack, with everything that only blows profit from. */
-  hit(h, foe, power, { id, s = id, critIf, element: e }, { x, combo, wrong, sneak = 0 } = NOTHING) {
+  hit(h, foe, power, { id, s = id, critIf, element: e }, { x, combo, wrong, critical, sneak = 0 } = NOTHING) {
     const broken = foe.brokenUntil > this.now;
-    const sure = critIf && !wrong && [critIf].flat().some((c) => (c === 'any' || c === 'broken' ? c === 'any' || broken : foe.statuses.has(c)));
+    const sure = critical || (critIf && !wrong && (critIf === 'any' || (broken && [critIf].flat().includes('broken'))));
     const crit = sneak > 0 || sure || this.rng.chance(h.stats.crit / 100 + this.value(h, 'keen'));
     let n = h.stats.atk * power * (x + sneak) * this.force(h, foe) * this.rng.range(0.95, 1.05);
     if (crit) n *= h.stats.critDmg / 100;
@@ -368,14 +375,14 @@ export const skills = {
     if (CHILLED.some((id) => foe.statuses.has(id))) n *= 1 + mod(h, 'vsSlow');
     this.wound(foe, h, n, { crit, s, e, up: combo && isStrong(combo), low: wrong, a: sneak });
     const echo = this.value(h, 'echo');
-    if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s });
+    if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s, e, echo: true });
   },
-  wound(foe, h, amount, { crit, dot, s, e, up, low, c, a }) {
+  wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a }) {
     const n = Math.max(1, Math.round(amount));
     h.tally.damage += Math.min(n, foe.hp);
     foe.hp -= n;
     this.threadHeal(foe, h, n);
-    this.emit('dmg', { id: foe.id, by: h.id, n, ...(crit && { crit: 1 }), ...(dot && { dot }), ...(s && { s }), ...(e && { e }), ...(up && { up: 1 }), ...(low && { low: 1 }), ...(c && { c }), ...(a && { a: 1 }) });
+    this.emit('dmg', { id: foe.id, by: h.id, n, ...(crit && { crit: 1 }), ...(echo && { echo: 1 }), ...(dot && { dot }), ...(s && { s }), ...(e && { e }), ...(up && { up: 1 }), ...(low && { low: 1 }), ...(c && { c }), ...(a && { a: 1 }) });
     if (foe.hp <= 0) this.kill(foe);
     else if (foe.boss && !foe.wounded && foe.hp < foe.maxHp / 2) {
       foe.wounded = true;
@@ -431,7 +438,10 @@ export const skills = {
       const worth = ({ power = 0, hpPct = 0, ownHpPct = 0, self = 1 }) => (power * h.stats.atk + hpPct * o.stats.hp + ownHpPct * h.stats.hp) * (o === h ? self : 1);
       if (a.raise) this.raise(o, a.raise);
       if (a.cleanse) this.cleanse(o);
-      if (a.heal) this.heal(o, worth(a.heal) * (hpShare(o) < LOW ? (a.heal.low ?? 1) : 1), h);
+      if (a.heal) {
+        const bonus = a.heal.regen && o.statuses.has('regen') ? 1 + a.heal.regen : 1;
+        this.heal(o, worth(a.heal) * bonus * (hpShare(o) < LOW ? (a.heal.low ?? 1) : 1), h);
+      }
       if (a.mana) this.fillMana(o, a.mana);
       if (a.shield) this.shield(o, worth(a.shield), a.shield.time * (o === h ? 1 : 1 + mod(h, 'buffTime')));
       for (const s of a.grant ?? []) this.grant(o, s, h, { beat, time: time ?? s.time, song });

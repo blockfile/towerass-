@@ -1,13 +1,13 @@
 import { Fragment, memo, useState } from 'react';
 import {
-  CHAIN_TIME, COMBOS, ELEMENTS, GUARDIAN_FLOORS, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS, STATUSES,
-  WRONG, helpStatsOf, isActive, isStrong, placeOfSkill, reacts, skillAt, skillMilestones, skillOf, skillReactions,
+  CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
+  helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
   skillText, spellTiming, statFactor, statsOf,
 } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { compare, gains } from '../lib/skillFacts.js';
 import HeroView from '../three/HeroView.jsx';
-import { ElementIcon, Glyph, SKILL_COLOR, StatusIcon } from './icons.jsx';
+import { ElementIcon, Glyph, SKILL_COLOR } from './icons.jsx';
 import SkillArea, { hasArea } from './SkillArea.jsx';
 import { useSpots } from './keys.js';
 import { SkillTile, standing } from './SkillTree.jsx';
@@ -119,39 +119,6 @@ function Upgrade({ id, level, from = 0, lookup }) {
   );
 }
 
-const Effect = ({ id, children }) => <li className="flex items-center gap-1.5 whitespace-nowrap"><StatusIcon id={id} className="size-6 shrink-0" />{STATUSES[id].name}{children}</li>;
-
-/** What a skill is strong and weak against, and what it leaves for the next one. */
-function Reactions({ id, level, onTable }) {
-  const s = skillAt(id, Math.max(1, level));
-  const { combos, wrong } = skillReactions(id);
-  const leaves = [...new Set(s.to.map((t) => t.id))].filter((e) => WRONG[e]);
-  if (!s.element && !leaves.length) return null;
-  const line = 'flex flex-wrap items-center gap-x-4 gap-y-1.5';
-  return (
-    <section className="grid gap-3 border-t border-dusk-700 pt-3" aria-label="Combos">
-      {s.element && !reacts(s) && <p className="text-bone-dim">The basic attack makes no combos.</p>}
-      {(combos.length > 0 || leaves.length > 0) && (
-        <dl className="skill-reactions">
-          {combos.some(isStrong) && <><dt>Strong on</dt><dd><ul className={line}>{combos.filter(isStrong).map((k) => <Effect key={k.id} id={k.on}><strong className="text-gold">×{k.x}</strong></Effect>)}</ul></dd></>}
-          {combos.filter((k) => !isStrong(k)).map((k) => <Fragment key={k.id}><dt>Turns</dt><dd className={line}><ul className="contents"><Effect id={k.on} /></ul>into <ul className="contents"><Effect id={k.to.id} /></ul></dd></Fragment>)}
-          {wrong.length > 0 && <><dt>Weak on</dt><dd><ul className={line}>{wrong.map((e) => <Effect key={e} id={e}><strong className="text-dusk-300">×½</strong></Effect>)}</ul></dd></>}
-          {leaves.map((e) => (
-            <Fragment key={e}>
-              <dt>Leaves</dt>
-              <dd className={line}>
-                <ul className="contents"><Effect id={e} /></ul>
-                <span className="flex items-center gap-1.5">for {Object.values(COMBOS).filter((k) => k.on === e && isStrong(k)).map((k) => <ElementIcon key={k.id} id={k.with} title={ELEMENTS[k.with].name} className="size-6" />)}</span>
-              </dd>
-            </Fragment>
-          ))}
-        </dl>
-      )}
-      <button type="button" className="min-h-8 justify-self-start font-bold text-ember underline underline-offset-4" onClick={onTable}>All combos</button>
-    </section>
-  );
-}
-
 /** What stands between this hero and the next level of the skill, and what to do about it. */
 function Missing({ c, id, block, onPick }) {
   const { opens, needs } = placeOfSkill(id);
@@ -162,8 +129,8 @@ function Missing({ c, id, block, onPick }) {
   if (block === 'points') {
     if (SKILLS[id].lent) return <p className="text-bone-dim">Borrowing costs {LOAN_PRICE} points. You have {c.points}.</p>;
     const guardian = GUARDIAN_FLOORS.find((f) => !c.progress[f]);
-    const ways = [c.jobLevel < JOB_MAX && `at job level ${c.jobLevel + 1}`, guardian && `for beating the guardian of floor ${guardian} for the first time`].filter(Boolean);
-    return <p className="text-bone-dim">{ways.length ? `No points left. You get the next one ${ways.join(', or ')}.` : 'You have spent every point there is.'}</p>;
+    const ways = [c.jobLevel < JOB_MAX && `${c.jobLevel + 1 === JOB_MAX ? 2 : 1} at job level ${c.jobLevel + 1}`, guardian && `2 on your first clear of floor ${guardian}`].filter(Boolean);
+    return <p className="text-bone-dim">{ways.length ? `No points left. Earn ${ways.join(', or ')}.` : 'You have spent every point there is.'}</p>;
   }
   return (
     <ul className="grid gap-1 text-bone-dim">
@@ -233,9 +200,8 @@ function SkillStats({ s, stats }) {
  * What a skill does, what the next level brings and what can be done with it. SkillHead stands above it.
  *   onAsk   lets the player choose its key, onOff takes it off
  *   from      the level it had a moment ago, if a point has just gone into it
- *   onTable   opens the table of combos
  */
-export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff, onAsk, onTable }) {
+export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff, onAsk }) {
   const { level, block } = standing(c, id);
   const [expanded, setExpanded] = useState(false);
   const preview = { attrs: c.stats.attrs };
@@ -270,13 +236,12 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
       {(active || milestones.length > 0 || from > 0) && !s.steps && (
         <>
           <button type="button" className="skill-more" aria-haspopup="dialog" onClick={() => setExpanded(true)}>
-            {from > 0 ? 'See level ' + level + ' gains' : active ? 'Ranks & combos' : 'Skill milestones'} <span aria-hidden="true">›</span>
+            {from > 0 ? 'See level ' + level + ' gains' : active ? 'Rank details' : 'Skill milestones'} <span aria-hidden="true">›</span>
           </button>
           <Dialog open={expanded} title={s.name} onClose={() => setExpanded(false)} actions={<Button onClick={() => setExpanded(false)}>Close</Button>}>
             <div className="skill-reference grid gap-4">
               <p className="text-bone-dim">{s.lent ? 'Borrowed skill' : 'Level ' + rank + ' of ' + s.max} · {words.map((p) => typeof p === 'string' ? p : p.now).join('')}</p>
               {!s.lent && !s.steps && (active || from > 0) && <Upgrade key={id} id={id} level={level} lookup={lookup} from={from} />}
-              {active && <Reactions id={id} level={rank} onTable={onTable} />}
               {milestones.length > 0 && (
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-dusk-700 pt-3">
                   {milestones.map(([at, what]) => (

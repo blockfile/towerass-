@@ -96,11 +96,28 @@ export const newSlots = (classId) => [CLASSES[classId].starter];
 export function skillPoints({ level, progress = {}, jobLevel, legacyPoints = 0 }) {
   const guardians = GUARDIAN_FLOORS.filter((f) => (progress[f] ?? 0) > 0).length;
   if (jobLevel == null) return Math.min(MAX_LEVEL, level) - 1 + guardians;
-  return Math.max(legacyPoints, Math.min(JOB_MAX, jobLevel) - 1 + 2 * guardians);
+  // Ranks 2–69 each pay one point. The final rank pays two so both jobs share 70 points before bonuses.
+  const levels = jobLevel >= JOB_MAX ? JOB_MAX : jobLevel - 1;
+  return Math.max(legacyPoints, levels + 2 * guardians);
 }
 /** The basic attack, starter, job craft and chosen way each grant their first rank. */
-export const pointsSpent = (classId, skills, job) => Object.values(skills).reduce((s, n) => s + n, 0)
-  - Object.keys(newSkills(classId)).length - Number(!!job) - Number(!!wayOf({ job, skills }));
+export function skillAllocation({ classId, skills, job }) {
+  const { basic, starter } = CLASSES[classId];
+  const craft = SUPERIOR[job]?.craft;
+  const way = wayOf({ job, skills });
+  const spent = { first: 0, second: 0, borrowed: 0 };
+  for (const [id, rank] of Object.entries(skills)) {
+    if (!rank) continue;
+    const free = id === basic || id === starter || id === craft || id === way;
+    const group = place[id]?.lent ? 'borrowed' : place[id]?.job ? 'second' : 'first';
+    spent[group] += rank - Number(free);
+  }
+  return spent;
+}
+export const pointsSpent = (classId, skills, job) => {
+  const { first, second, borrowed } = skillAllocation({ classId, skills, job });
+  return first + second + borrowed;
+};
 export const pointsLeft = (hero) => skillPoints(hero) - pointsSpent(hero.classId, hero.skills, hero.job);
 
 export function learnBlock(hero, id) {
@@ -177,8 +194,10 @@ export const roleOf = (classId, skills, job) => SUPERIOR[job]?.role ?? mainPath(
  */
 export function spendPoints({ classId, level, progress, skills = newSkills(classId), slots = [], jobLevel, job, legacyPoints }, path = mainPath(classId, skills).id) {
   const next = { ...skills };
+  if (job) next[SUPERIOR[job].craft] ??= 1;
   const hero = { classId, level, progress, skills: next, jobLevel, job, legacyPoints };
-  const all = [...classSkills(classId), ...(job ? [SUPERIOR[job].craft, SUPERIOR[job].chain, SUPERIOR[job].master] : [])];
+  // Improve a chosen way, but never choose one for the player.
+  const all = [...classSkills(classId), ...jobSkills(job).filter((id) => !SKILLS[id].way || next[id])];
   const wish = (id) => {
     const at = place[id];
     const weight = at.job ? 1.4 : at.path === null ? 0.35 : (at.path === path ? 1 : 0.4) * (isActive(id) ? 1 : 0.6) * (1 + at.step * 0.03);
@@ -190,8 +209,11 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
     const best = open.reduce((a, b) => (wish(b) > wish(a) ? b : a));
     next[best] = (next[best] ?? 0) + 1;
   }
+  // Chains share their first skill's key. Give it priority among vacant slots.
+  const chain = SUPERIOR[job]?.chain;
+  const root = next[chain] && SKILLS[chain].of;
   const known = all.filter((id) => next[id] && isActive(id) && place[id].path !== null)
-    .sort((a, b) => (place[b].path === path) - (place[a].path === path) || next[b] - next[a] || place[b].step - place[a].step);
+    .sort((a, b) => (b === root) - (a === root) || (place[b].path === path) - (place[a].path === path) || next[b] - next[a] || place[b].step - place[a].step);
   let keys = cleanKeys(classId, next, slots);
   for (const id of known) {
     if (keys.includes(id)) continue;

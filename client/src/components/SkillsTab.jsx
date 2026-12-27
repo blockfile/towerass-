@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { CLASSES, SKILLS, SUPERIOR, classSkills, jobSkills, learnBlock, placeOfSkill, pointsSpent, resetCost, spendPoints } from '@ascension/shared';
+import { useLocation, useNavigate } from 'react-router';
+import { CLASSES, JOB_MAX, SKILLS, SUPERIOR, classSkills, jobSkills, learnBlock, loanOptions, placeOfSkill, pointsSpent, resetCost, skillAllocation, skillPoints, spendPoints } from '@ascension/shared';
 import { SLOT_KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { useChange } from '../lib/me.js';
 import { giveWay, hasKey, loose, moved, placed, useSpots } from './keys.js';
 import JobSkills, { KeySets } from './JobSkills.jsx';
 import { Answer } from './JobTab.jsx';
-import Combos from './Combos.jsx';
 import SkillDetail, { Performance, SkillHead } from './SkillDetail.jsx';
 import SkillSlots, { Cap, useSkillDrag } from './SkillSlots.jsx';
-import SkillTree, { SkillTile } from './SkillTree.jsx';
+import SkillTree, { SkillGroups, SkillTile } from './SkillTree.jsx';
 import { Button, Dialog, Money } from './ui.jsx';
 
 /** What to show first: something new to learn, or else the first skill of the class. */
@@ -19,15 +19,21 @@ function Suggest({ c, path, busy, onClose, onConfirm }) {
   const s = useSpots();
   const { skills: after, slots } = path ? spendPoints(c, path.id) : {};
   const gains = path ? [...classSkills(c.classId), ...jobSkills(c.job)].filter((id) => after[id] > (c.skills[id] ?? 0)) : [];
-  const n = c.points === 1 ? 'one point' : `${c.points} points`;
+  const before = skillAllocation(c);
+  const next = after ? skillAllocation({ ...c, skills: after }) : before;
+  const first = next.first - before.first, second = next.second - before.second;
+  const count = first + second;
+  const n = count === 1 ? 'one point' : count + ' points';
   return (
     <Dialog
       open={!!path}
       onClose={onClose}
-      title={`Spend ${n} on ${path?.name}?`}
-      actions={<><Button onClick={onClose}>Not now</Button><Button variant="primary" busy={busy} onClick={onConfirm}>Spend {n}</Button></>}
+      title={`Spend ${n} favoring ${path?.name}?`}
+      actions={<><Button onClick={onClose}>Not now</Button><Button variant="primary" busy={busy} disabled={!count} onClick={onConfirm}>Spend {n}</Button></>}
     >
       {path && <p className="mb-3 text-bone-dim">{path.desc}</p>}
+      {c.job && <p className="mb-3 text-sm font-bold text-verdigris">First job +{first} · Second job +{second}</p>}
+      {path && count < c.points && <p className="mb-3 text-bone-dim">{c.points - count} points will remain for later.</p>}
       {/* It ends in the middle of a row, so that it is seen to go on. A row is 48 px and the gap 10. */}
       <ul className="scroll-thin grid max-h-[calc(round(down,45dvh,58px)+22px)] gap-2.5 overflow-y-auto">
         {gains.map((id) => (
@@ -64,13 +70,15 @@ function Unlearn({ c, open, busy, onClose, onConfirm }) {
 /** Everything about a hero's skills: both paths, the one selected in full, and the keys for the fight. */
 export default function SkillsTab({ c: hero, look }) {
   const wide = useMedia('(min-width: 64rem) and (min-height: 35rem)');
-  const [shown, setShown] = useState(() => ({ id: first(hero), n: 0 }));
-  const [page, setPage] = useState('paths');
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const [page, setPage] = useState(hero.job && hash === '#second-job' ? 'job' : 'paths');
+  const [shown, setShown] = useState(() => ({ id: page === 'job' ? SUPERIOR[hero.job].craft : first(hero), n: 0 }));
+  const selection = useRef({ [page]: shown.id });
   const [open, setOpen] = useState(false); // the selected skill in a dialog, where there is no room beside the paths
   const [raised, setRaised] = useState(null);
   const [path, setPath] = useState(null);
   const [unlearning, setUnlearning] = useState(false);
-  const [table, setTable] = useState(false);
 
   const spots = useSpots();
   const row = useRef(null);
@@ -80,8 +88,20 @@ export default function SkillsTab({ c: hero, look }) {
   const turn = useRef(null); // the key that gets the focus next, or 'ask' for the one the row suggests
 
   const play = (id) => {
-    setPage(SKILLS[id].lent ? 'borrowed' : placeOfSkill(id)?.job ? 'job' : 'paths');
+    const group = SKILLS[id].lent ? 'borrowed' : placeOfSkill(id)?.job ? 'job' : 'paths';
+    selection.current[group] = id;
+    setPage(group);
     setShown((s) => ({ id, n: s.n + 1 }));
+  };
+  const changePage = (group) => {
+    if (page === group) return;
+    if (group === 'job' && !hero.job) return navigate('/hero?tab=job#superior-jobs');
+    setAsk(null);
+    setRaised(null);
+    say(null);
+    if (group === 'loadout') return setPage(group);
+    const initial = () => group === 'paths' ? first(hero) : group === 'job' ? SUPERIOR[hero.job].craft : loanOptions(hero.classId)[0];
+    play(selection.current[group] ?? initial());
   };
   const learnedAt = useRef(-Infinity);
   const learn = useChange('/skills/learn', {
@@ -192,7 +212,7 @@ export default function SkillsTab({ c: hero, look }) {
 
   // The keys themselves work here too: press one to put the selected skill on it.
   useEffect(() => {
-    if (path || unlearning || table) return undefined;
+    if (path || unlearning) return undefined;
     const press = (e) => {
       if (document.querySelector('dialog[open] .skill-reference')) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest?.('input, select, textarea')) return;
@@ -225,13 +245,14 @@ export default function SkillsTab({ c: hero, look }) {
       from={raised?.id === id && c.skills[id] === raised.from + 1 ? raised.from : 0}
       onLearn={raise}
       onPick={pick}
-      onTable={() => setTable(true)}
       onOff={() => put(id, null)}
       onAsk={() => askFor(id)}
     />
   );
   const head = <SkillHead c={c} id={id} raised={raised?.id === id ? raised.n : 0} />;
-  const { passive } = CLASSES[c.classId];
+  const { passive, paths } = CLASSES[c.classId];
+  const suggestible = c.points > 0 && [...classSkills(c.classId), ...jobSkills(c.job)]
+    .some((key) => (!SKILLS[key].way || c.skills[key]) && !learnBlock(c, key));
 
   return (
     <div onMouseDownCapture={early} onClickCapture={early} className="skill-layout">
@@ -245,14 +266,10 @@ export default function SkillsTab({ c: hero, look }) {
       )}
       <div className="hero-panel skill-board">
         <div className="skill-board-head">
-          <h2 className="text-3xl">{SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name} <span>Job {c.jobLevel}</span></h2>
-          <Button size="sm" onClick={() => setTable(true)}>All combos</Button>
+          <h2 className="text-3xl">{SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name} <span>Job {c.jobLevel}/{JOB_MAX}</span></h2>
+          <strong className="skill-pool" role="status">{c.points} / {skillPoints(c)} shared points left</strong>
         </div>
-        <div className="skill-pages" role="group" aria-label="Skill groups">
-          {Object.entries({ paths: 'Class skills', ...(c.job && { job: 'Job skills' }), borrowed: 'Borrowed', loadout: 'Loadout' }).map(([key, label]) => (
-            <button type="button" key={key} aria-pressed={key === page} onClick={() => setPage(key)}>{label}</button>
-          ))}
-        </div>
+        <SkillGroups c={c} page={page} onPage={changePage} />
         <div key={page} className="skill-content scroll-thin">
           {page === 'paths' && (
             <SkillTree
@@ -261,18 +278,16 @@ export default function SkillsTab({ c: hero, look }) {
               raised={raised}
               onPick={pick}
               grab={drag.grab}
-              head={(p) => c.points > 0 && <Button size="sm" aria-label={`Choose for me · ${p.name}`} onClick={() => setPath(p)}>Choose for me</Button>}
+              head={(p) => suggestible && <Button size="sm" aria-label={`Choose for me · ${p.name}`} onClick={() => setPath(p)}>Choose for me</Button>}
             />
           )}
           {(page === 'job' || page === 'borrowed') && (
-            <JobSkills page={page} c={c} selected={id} raised={raised} onPick={pick} grab={drag.grab} />
+            <JobSkills page={page} c={c} selected={id} raised={raised} onPick={pick} grab={drag.grab}
+              onSource={(key) => { setAsk(null); say(null); play(key); }}
+              onSuggest={suggestible && (() => setPath(paths.find((p) => p.id === SUPERIOR[c.job].path)))} />
           )}
           {page === 'loadout' && (
             <div className="grid gap-3">
-              <div className="flex items-center justify-between sm:hidden">
-                <h2 className="text-xl">{SUPERIOR[c.job]?.name ?? CLASSES[c.classId].name} · Job {c.jobLevel}</h2>
-                <Button size="sm" onClick={() => setTable(true)}>All combos</Button>
-              </div>
               <Answer c={c} />
               <KeySets c={c} load={(slots) => {
                 setAsk(null);
@@ -300,7 +315,6 @@ export default function SkillsTab({ c: hero, look }) {
       )}
       <Suggest c={c} path={path} busy={suggest.isPending} onClose={() => setPath(null)} onConfirm={spend} />
       <Unlearn c={c} open={unlearning} busy={reset.isPending} onClose={() => setUnlearning(false)} onConfirm={() => reset.mutate({ price: c.freeSkills ? 0 : resetCost(c.level) })} />
-      <Combos open={table} onClose={() => setTable(false)} c={c} />
       {drag.ghost}
     </div>
   );

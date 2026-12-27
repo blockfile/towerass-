@@ -57,7 +57,7 @@ export const setSlots = (characterId, { slots }) => relearn(characterId, (hero) 
 export const suggest = (characterId, { path }) => relearn(characterId, (hero) => {
   if (!CLASSES[hero.classId].paths.some((p) => p.id === path)) throw illegal('class', 'Your class does not have that path.');
   const next = spendPoints(hero, path);
-  const spent = pointsSpent(hero.classId, next.skills) - pointsSpent(hero.classId, hero.skills);
+  const spent = pointsSpent(hero.classId, next.skills, hero.job) - pointsSpent(hero.classId, hero.skills, hero.job);
   if (!spent) throw illegal('points', REFUSAL.points);
   return { ...next, outcome: { spent } };
 });

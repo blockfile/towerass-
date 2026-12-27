@@ -18,7 +18,7 @@ const AT_FEET = 6;
 
 const Sign = memo(StatusIcon);
 
-function Worn({ game, id, until, span, v, song, foe = false, lit = false }) {
+function Worn({ game, id, until, span, v, song, foe = false }) {
   const soon = foe ? SOON_ON_FOE : Math.min(SOON, span / 3);
   const box = useRef(), text = useRef(), rest = useRef();
   useEffect(() => {
@@ -36,7 +36,7 @@ function Worn({ game, id, until, span, v, song, foe = false, lit = false }) {
   }, [game, until, span, soon]);
   const { name, desc, bad, boss } = about(id);
   return (
-    <li ref={box} className={cx('worn', foe ? 'is-foe' : bad && 'is-bad', lit && 'is-lit')} style={foe ? { '--sign': statusColor(id) } : undefined} title={`${name}: ${(foe && boss) || desc}${song ? ' From a song.' : ''}`}>
+    <li ref={box} className={cx('worn', foe ? 'is-foe' : bad && 'is-bad')} style={foe ? { '--sign': statusColor(id) } : undefined} title={`${name}: ${(foe && boss) || desc}${song ? ' From a song.' : ''}`}>
       <span className="worn-top">
         <Sign id={id} title={name} />
         {id === 'aegis' && v > 1 && <b className="worn-count">{v}</b>}

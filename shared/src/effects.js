@@ -133,11 +133,20 @@ for (const e of Object.keys(ELEMENTS)) {
 /** Everything that reacts with an element: { combos: [combo], wrong: [effect] }, the strongest first. */
 export const reactionsOf = (element) => byElement[element];
 
+/** The status that guarantees a critical hit. A resistant target suppresses this bonus.
+ * Unconditional and Break bonuses have no status icon and are resolved with the hit.
+ */
+export function criticalStatus({ critIf }, effects, wrong) {
+  if (!critIf || wrong) return;
+  const matches = (id) => id !== 'any' && id !== 'broken' && effects.has(id);
+  return Array.isArray(critIf) ? critIf.find(matches) : matches(critIf) ? critIf : undefined;
+}
+
 /** Whether a skill reacts at all. Takes a skill from SKILLS or skillAt(). */
 export const reacts = (skill) => !!skill.element && (skill.cd > 0 || !!skill.step || !!skill.part);
 /**
  * What a skill meets on an enemy: { combo } or { wrong: effect } or null. `effects` is anything with has(id): the
- * enemy's effects, or a Set of ids. Both the server and the lit-up keys ask here.
+ * enemy's effects, or a Set of ids.
  */
 export function meet(skill, effects) {
   if (!reacts(skill)) return null;

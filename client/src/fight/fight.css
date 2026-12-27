@@ -59,7 +59,37 @@
   margin-top: 0.2em;
   font: 700 0.95rem/1 var(--font-body);
 }
-.fight-float.is-crit { font-size: 2.1rem; color: #ffb163; }
+/* A shared rise keeps hits in neighbouring rows separate, regardless of text size. */
+.fight-float:where(.is-damage, .is-strong, .is-low) {
+  animation-name: fight-hit;
+  -webkit-text-stroke: 3px var(--color-dusk-950);
+  paint-order: stroke fill;
+}
+.fight-float.is-crit {
+  color: #ffce73;
+  font-size: clamp(1.65rem, 4vmin, 2.1rem);
+  font-weight: 900;
+  z-index: 1;
+}
+.fight-float:is(.is-crit, .is-echo) b {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 0.16em);
+  transform: translateX(-50%) skew(-9deg);
+  font: 900 0.8125rem/1.25 var(--font-body);
+  letter-spacing: 0.06em;
+  padding: 0 0.7em;
+  color: #281321;
+  background: linear-gradient(#fff0ae, #ffb841 72%, #ff853e);
+  clip-path: polygon(0 50%, 12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%);
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+}
+.fight-float.is-echo b {
+  color: #211934;
+  background: linear-gradient(#ede3ff, #b79dff);
+  letter-spacing: 0;
+}
 .fight-float.is-hurt { font-size: 1.7rem; color: #ff7d8d; animation-duration: 1s; }
 .fight-float.is-heal { color: #9deab4; }
 .fight-float.is-burn { font-size: 1.1rem; color: #ffae6b; }
@@ -67,13 +97,13 @@
 .fight-float.is-bleed { font-size: 1.1rem; color: #ff9aa8; }
 .fight-float.is-cursed { font-size: 1.1rem; color: #cbaaff; }
 /* A combo: the number larger than any other, its name over the enemy. What the enemy resists is small and grey. */
-.fight-float.is-strong { font-size: 2.5rem; z-index: 1; }
-.fight-float.is-combo { font: 600 2.7rem/1 var(--font-display); z-index: 1; animation: fight-perfect 1.1s var(--ease-stone) both; }
+.fight-float.is-strong { font-size: clamp(1.8rem, 4.5vmin, 2.5rem); z-index: 1; }
+.fight-float.is-combo { font: 600 clamp(2rem, 5vmin, 2.7rem)/1 var(--font-display); z-index: 1; animation: fight-perfect 1.1s var(--ease-stone) both; }
 .fight-float.is-combo small { font-size: 1.05rem; color: var(--color-bone); }
 .fight-float.is-turn { font-size: 1.3rem; animation-duration: 1.1s; }
 /* Being unseen, and the first blow out of it. */
 .fight-float.is-unseen { font: 600 2.1rem/1 var(--font-display); color: #c9b8ff; animation-duration: 1.5s; }
-.fight-float.is-ambush { font: 600 2.9rem/1 var(--font-display); color: #e6dcff; z-index: 1; animation: fight-perfect 1.1s var(--ease-stone) both; }
+.fight-float.is-ambush { font: 600 clamp(2rem, 5.25vmin, 2.9rem)/1 var(--font-display); color: #e6dcff; z-index: 1; animation: fight-perfect 1.1s var(--ease-stone) both; }
 .fight-float.is-seen { font-size: 1.3rem; color: #d9d0f0; animation-duration: 1.2s; }
 .fight-float:is(.is-unseen, .is-ambush) small { font-size: 1.05rem; color: var(--color-bone); }
 .fight-float:is(.is-strong, .is-combo, .is-turn, .is-low, .is-shrug, .is-unseen, .is-seen, .is-ambush) { -webkit-text-stroke: 4px var(--color-dusk-950); paint-order: stroke fill; }
@@ -83,6 +113,12 @@
 .fight-float.is-note { font-size: 1.15rem; color: var(--color-dusk-300); animation-duration: 1.1s; }
 .fight-float.is-good { font-size: 1.4rem; color: #b9f3e6; animation-duration: 1s; }
 .fight-float.is-perfect { font: 600 2.6rem/1 var(--font-display); color: #ffe08a; animation: fight-perfect 1.1s var(--ease-stone) both; }
+@keyframes fight-hit {
+  0% { transform: translate(-50%, -25%) scale(0.8); opacity: 0; }
+  14% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+  30%, 65% { transform: translate(-50%, calc(-50% - 6px)); opacity: 1; }
+  100% { transform: translate(-50%, calc(-50% - 26px)); opacity: 0; }
+}
 @keyframes fight-rise {
   0% { transform: translate(-50%, -20%) scale(0.7); opacity: 0; }
   15% { transform: translate(-50%, -70%) scale(1.12); opacity: 1; }
@@ -125,7 +161,6 @@
 .fight-bar em svg { display: block; width: 19px; height: 19px; margin-inline: auto; }
 .fight-bar em small { display: block; font: 800 1rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
 .fight-bar em s { position: absolute; inset: auto 2px 2px; height: 2px; background: var(--sign); transform-origin: left; }
-.fight-bar em .is-lit { box-shadow: 0 0 0 2px var(--sign); }
 .fight-bar.is-hero i { width: 66px; }
 .fight-bar.is-hero b { background: var(--color-verdigris); }
 .fight-bar.is-down { opacity: 0.55; }
@@ -215,41 +250,6 @@
 .is-idle .pip.is-full { background: var(--color-dusk-500); outline-color: var(--color-dusk-500); }
 
 .skill[data-down] { transform: scale(0.93); }
-/*
- * This one would make a stronger combo right now: a second edge around the key in the colour of the effect it would use,
- * and that effect's sign on top. The enemy carries the same sign in the same colour.
- */
-.skill.is-strong::after {
-  --o: calc(var(--cut) + 3px);
-  --i: calc(var(--cut) + 4.5px);
-  content: '';
-  position: absolute;
-  inset: -7px;
-  background: var(--lit);
-  clip-path: polygon(
-    evenodd,
-    var(--o) 0, calc(100% - var(--o)) 0, 100% var(--o), 100% calc(100% - var(--o)), calc(100% - var(--o)) 100%, var(--o) 100%, 0 calc(100% - var(--o)), 0 var(--o), var(--o) 0,
-    var(--i) 3px, calc(100% - var(--i)) 3px, calc(100% - 3px) var(--i), calc(100% - 3px) calc(100% - var(--i)), calc(100% - var(--i)) calc(100% - 3px), var(--i) calc(100% - 3px), 3px calc(100% - var(--i)), 3px var(--i), var(--i) 3px
-  );
-  animation: lure-in 0.28s var(--ease-stone);
-}
-.skill .lure {
-  position: absolute;
-  z-index: 1;
-  top: -19px;
-  left: 50%;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  margin-left: -15px;
-  background: var(--lit);
-  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
-  animation: lure-in 0.28s var(--ease-stone);
-}
-.skill .lure::before { content: ''; position: absolute; inset: 2px; background: var(--color-dusk-950); clip-path: inherit; }
-.skill .lure svg { position: relative; width: 20px; height: 20px; opacity: 1; filter: none; }
-@keyframes lure-in { from { opacity: 0; transform: scale(1.35); } }
 /* The attack is held down for most of a fight, so it says so quietly. */
 .skill[data-held] .slab { --edge: var(--color-bone); }
 .skill[data-held] { transform: scale(0.96); }
@@ -305,7 +305,6 @@
 .worn.is-bad { --line: #ff5f73; box-shadow: inset 0 0 0 2px var(--color-blood); }
 /* On an enemy: the colour of the effect itself, and a full edge while a key could use it. */
 .worn.is-foe { --line: var(--sign); }
-.worn.is-foe.is-lit { box-shadow: inset 0 0 0 2.5px var(--sign), 0 0 0 1.5px rgb(10 16 28 / 0.86); }
 .worn-top { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; }
 .worn-top svg { width: 32px; height: 32px; flex: none; }
 .worn-left { min-width: 1.05em; font: 800 1.625rem/1 var(--font-body); text-align: left; font-variant-numeric: tabular-nums; text-shadow: 0 2px 3px #0c1220; }
@@ -375,7 +374,7 @@
 .grade { font: 700 7.5rem/0.8 var(--font-display); }
 
 @media (prefers-reduced-motion: reduce) {
-  .worn, .worn.is-ending .worn-left, .skill .lure, .skill.is-strong::after { animation: none; }
+  .worn, .worn.is-ending .worn-left { animation: none; }
   /* The rule for everything in index.css would end these at once, and the words with them. */
   .fight-float { animation: fight-still 0.9s linear both; animation-duration: 0.9s !important; }
   .fight-float:is(.is-perfect, .is-combo, .is-unseen, .is-ambush) { animation: fight-still 1.1s linear both; animation-duration: 1.1s !important; }

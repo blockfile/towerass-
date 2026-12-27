@@ -95,7 +95,7 @@ describe('every skill', () => {
   it('is built from parts the engine knows', () => {
     const known = {
       skill: 'id name text kind element r arc w range n spread speed size blast castTime wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent',
-      aid: 'who r others onHit everyHit heal shield grant mana cleanse raise', heal: 'power hpPct self low', shield: 'power hpPct ownHpPct time self', raise: 'hp n mercy up', status: 'id time value power lesser',
+      aid: 'who r others onHit everyHit heal shield grant mana cleanse raise', heal: 'power hpPct self low regen', shield: 'power hpPct ownHpPct time self', raise: 'hp n mercy up', status: 'id time value power lesser',
     };
     const check = (what, o, id) => expect(Object.keys(o).filter((k) => !known[what].split(' ').includes(k)), `${id} ${what}`).toEqual([]);
     for (const id of Object.keys(SKILLS)) {

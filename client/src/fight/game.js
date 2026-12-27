@@ -19,13 +19,13 @@ import { strikeWith } from '../three/spells.js';
 import { Vfx } from '../three/vfx.js';
 import { net } from '../net/socket.js';
 import { Auras } from './auras.js';
+import { blowStyle, placeBlow } from './blows.js';
 import { showBlast, showCast, showCombo, showResisted } from './casting.js';
 import { stopCast } from './castClock.js';
-import { chances } from './chances.js';
 import { Shots, lob, showLanding } from './shots.js';
 import { statusColor } from '../components/icons.jsx';
 import { ALLY_SIGNS, signOrder } from './signs.js';
-import { sfx } from './sound.js';
+import { doorSound, sfx } from './sound.js';
 import { useFight } from './store.js';
 import { GOLD, Mark, RED } from './telegraph.js';
 import { Unseen } from './unseen.js';
@@ -74,6 +74,7 @@ export class Game {
     };
     this.unseen = new Unseen(this);
     this.units = new Map();
+    this.blows = new Set();
     this.marks = new Map();
     this.shots = new Shots(this.root);
     this.rings = new Map();
@@ -155,7 +156,7 @@ export class Game {
       const el = document.createElement('div');
       el.className = `fight-float is-${tone}`;
       el.style.cssText = `left: ${8 + i * 5}%; top: 60%; animation: none; opacity: 0.02`;
-      el.innerHTML = '0123456789<small>ms</small>';
+      el.innerHTML = tone === 'crit' ? '<b>CRIT</b>1234' : '0123456789<small>ms</small>';
       this.layer.append(el);
       return el;
     });
@@ -258,7 +259,6 @@ export class Game {
     }
     this.auras.me = u;
     this.order = signOrder(m.skills, (id) => this.skill(id));
-    this.chance = { keys: {}, on: {} };
     /** Skills that go to one ally: then it matters who the pointer is on. */
     this.me.helps = m.skills.some((id) => this.skill(id).aid.some((a) => a.who === 'ally' && !a.onHit));
     for (const b of fight.blows) this.warn(b);
@@ -405,8 +405,7 @@ export class Game {
   }
   /** What an enemy carries, what one of the player's keys could use first: see lasting(). */
   carried(u, now) {
-    const lit = this.chance?.on[u.id];
-    return this.lasting(u, now).sort((a, b) => this.order.indexOf(a.id) - this.order.indexOf(b.id)).map((s) => (lit?.has(s.id) ? { ...s, lit: true } : s));
+    return this.lasting(u, now).sort((a, b) => this.order.indexOf(a.id) - this.order.indexOf(b.id));
   }
   /** Small signs above an enemy's bar, each with the seconds left. The drawings are in the page once, put there by the HUD. */
   signs(u) {
@@ -419,14 +418,13 @@ export class Game {
       bar.shown = key;
       bar.signs.innerHTML = list.map(({ id }) => `<span style="--sign: ${statusColor(id)}"><svg viewBox="0 0 24 24"><use href="#sign-${id}"/></svg><small></small><s></s></span>`).join('');
     }
-    list.forEach(({ until, span, lit }, i) => {
+    list.forEach(({ until, span }, i) => {
       const el = bar.signs.children[i];
       const [, text, rest] = el.children;
       const left = until === null ? null : Math.max(0, until - now);
       const words = left === null ? '' : String(Math.ceil(left));
       if (text.textContent !== words) text.textContent = words;
       rest.style.transform = `scaleX(${left === null ? 1 : Math.min(1, left / Math.max(span, 0.1)).toFixed(2)})`;
-      el.classList.toggle('is-lit', !!lit);
     });
   }
 
@@ -563,7 +561,6 @@ export class Game {
         break;
       case 'phase':
         if (!u) break;
-        this.banner({ title: `${u.name} is wounded`, sub: 'New attacks', tone: 'phase' });
         u.actor.flash('#ff5a2c', 1.4);
         // Over the floor, and not in red: that means a blow is coming.
         for (let i = 0; i < 3; i++) this.vfx.ring(u.actor.at(0).setY(0.05), '#b48cff', { from: 1, to: 6, life: 0.5, width: 0.05, delay: i * 0.12 });
@@ -713,6 +710,7 @@ export class Game {
   }
 
   onStage({ stage }) {
+    if (stage === 'breath' && stage !== this.stage) doorSound('stairs');
     this.stage = stage;
     if (stage === 'won' || stage === 'lost') {
       for (const id of [...this.marks.keys()]) this.unwarn(id);
@@ -798,17 +796,18 @@ export class Game {
       if (own) this.gather(u, e.dot, e.n);
       return;
     }
+    if (own) sfx.hit(e, SKILLS[e.s]?.poise > 7);
     // A rain of needles or a storm hits many times in one moment: one spark for all of it.
     const now = performance.now();
     if (e.low) {
       if (now > (u.sparkAt ?? 0)) showResisted(this, u, by);
       u.sparkAt = now + 90;
       if (own) this.tellBlow(e, u);
-      return void sfx.dull(own);
+      return;
     }
     if (by && e.s && !e.c && now > (u.sparkAt ?? 0)) {
       u.sparkAt = now + (own ? 45 : 90);
-      this.vfx.dimly(own ? 0.5 : 0.3, own ? 0.8 : 0.35, () => strikeWith(this.vfx, SKILLS[e.s].fx, by.actor, u.actor));
+      this.vfx.dimly(own ? 0.5 : 0.3, own ? 0.8 : 0.35, () => strikeWith(this.vfx, SKILLS[e.s]?.fx, by.actor, u.actor));
     }
     // A boss is hit all the time: a strong flash would drown the one that has to be answered.
     u.actor.flash('#ffffff', (e.crit ? 1 : 0.6) * (u.view.boss ? 0.35 : 1));
@@ -817,20 +816,24 @@ export class Game {
     if (!own) return;
     this.tellBlow(e, u);
     if (e.crit) this.jolt(0.12);
-    sfx.hit(e.crit || SKILLS[e.s]?.poise > 7);
   }
 
-  /** The number of a blow, in the colour of its element: large when a combo or an ambush made it stronger, small and grey when the enemy resisted. */
+  /** Keep the damage amount and its critical marker on one moving element. */
   tellBlow(e, u) {
-    const color = ELEMENTS[e.e ?? COMBOS[e.c]?.with]?.color;
-    const n = String(e.n);
-    if (!e.low) return void this.float(u, n, e.up || e.a ? 'strong' : e.crit ? 'crit' : 'damage', null, color);
-    // The word once for many hits.
+    const { tone, color, tag } = blowStyle(e);
+    // Say "Resisted" once during a flurry, but show each critical hit.
     const now = net.now();
-    const said = now < (u.resistAt ?? 0);
-    if (!said) u.resistAt = now + 0.8;
-    this.float(u, n, 'low', said ? null : 'Resisted');
+    const resisted = e.low && now >= (u.resistAt ?? 0);
+    if (resisted) u.resistAt = now + 0.8;
+    const el = this.float(u, String(e.n), tone, resisted ? 'Resisted' : null, color);
+    if (el && tag) {
+      el.classList.add(e.echo ? 'is-echo' : 'is-crit');
+      const label = document.createElement('b');
+      label.textContent = tag;
+      el.prepend(label);
+    }
   }
+
   /** The name of a combo over the enemy it happened to. One cast that sets off the same on many says it once. */
   sayCombo({ c, by, with: helper, s }, u) {
     const combo = COMBOS[c];
@@ -1221,6 +1224,7 @@ export class Game {
     if (this.closed) return;
     this.camera = camera;
     this.size = size;
+    this.plateBottom = null;
     this.vfx.camera = camera;
     const dt = Math.min(rawDt, 0.05);
     const now = net.now();
@@ -1520,15 +1524,20 @@ export class Game {
   }
   float(u, text, tone, small = null, color = '') {
     if (!u || !this.camera || this.layer.childElementCount > 70) return;
-    const number = ['damage', 'crit', 'strong', 'low'].includes(tone);
+    const number = ['damage', 'strong', 'low'].includes(tone);
     // The name of a combo stands at the feet of the enemy: clear of its number and of the signs above it.
     const under = ['combo', 'turn', 'shrug'].includes(tone);
-    const p = this.project(u.actor.at(under ? 0 : number ? 0.75 : 1.05));
-    if (under) p.y += tone === 'shrug' ? 44 : 14;
+    let p = this.project(u.actor.at(under ? 0 : number ? 0.75 : 1.05));
+    // The plate can move below the hero HUD. Measure it once per frame with hits.
+    if (u.view.boss) this.plateBottom ??= document.querySelector('.boss-plate')?.getBoundingClientRect().bottom ?? 0;
+    if (number) {
+      p = placeBlow(p, this.size, [...this.blows], u.view.boss, u.view.boss ? this.plateBottom : 0);
+      this.blows.add(p);
+    } else if (under) p.y += tone === 'shrug' ? 44 : 14;
     else if (tone === 'ambush' && u.bar) p.y -= u.bar.shown ? 68 : 24;
     // Clear of the damage that may be the reason for it.
     else if (tone === 'seen') p.y -= 30;
-    else if (u.view.boss && !number) p.y = Math.max(p.y, (document.querySelector('.boss-plate')?.getBoundingClientRect().bottom ?? 0) + 62);
+    else if (u.view.boss) p.y = Math.max(p.y, this.plateBottom + 62);
     const el = document.createElement('div');
     el.className = `fight-float is-${tone}`;
     el.textContent = text;
@@ -1538,10 +1547,12 @@ export class Game {
       s.textContent = small;
       el.append(s);
     }
-    const loose = number ? 60 : 0;
-    el.style.left = `${(p.x + (Math.random() - 0.5) * loose).toFixed(0)}px`;
-    el.style.top = `${(p.y + (Math.random() - 0.5) * loose * 0.4).toFixed(0)}px`;
-    el.addEventListener('animationend', () => el.remove());
+    el.style.left = `${p.x.toFixed(0)}px`;
+    el.style.top = `${p.y.toFixed(0)}px`;
+    el.addEventListener('animationend', () => {
+      if (number) this.blows.delete(p);
+      el.remove();
+    });
     this.layer.append(el);
     return el;
   }
@@ -1573,21 +1584,6 @@ export class Game {
     return this.me && this.camera ? this.project(this.me.u.actor.at(0)) : null;
   }
 
-  /** Which keys would make a stronger combo now, and with what on whom. */
-  lookForChances(now) {
-    const m = this.me;
-    if (m.down || this.over || !this.input || m.u.has('stun')) return { keys: {}, on: {} };
-    const usable = m.skills.slice(1).map((id) => this.skill(id)).filter((s) => m.mana >= s.mana && now >= (m.ready[s.id] ?? 0));
-    const foes = this.foes().filter((f) => now >= (f.wakeAt ?? 0)).map((f) => ({
-      id: f.id, x: f.x, z: f.z, radius: f.radius,
-      lasts: (id) => (f.has(id) ? (f.st.get(id).until ?? Infinity) : 0),
-    }));
-    const found = chances(usable, m, foes.length ? this.aimPoint() : null, foes, now);
-    // Out of sight the next blow is an ambush, whichever it is.
-    if (m.u.veiled) for (const s of [this.skill(m.skills[0]), ...usable]) if (s.power) found.keys[s.id] ??= 'veil';
-    return found;
-  }
-
   refreshHud(all = false) {
     const { me: m } = this;
     if (!m) return;
@@ -1600,13 +1596,11 @@ export class Game {
       const by = this.units.get(o.by);
       return { s: o.s, by: by?.name, mine: o.own, near: !!by && Math.hypot(by.x - u.x, by.z - u.z) <= o.r, until: o.until };
     });
-    this.chance = this.lookForChances(now);
     if (m.strokeUntil < now) m.strokes = 0;
     const next = {
       strokes: m.strokes,
       stage: this.stage, route: this.path && this.stage === 'way' ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.finds, Math.floor(now)] : null,
       freeCasts: m.freeCasts,
-      lit: this.chance.keys,
       me: {
         id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, levels: m.levels, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,
         charges: m.charges, maxCharges: m.maxCharges, health: m.potions.health, manaPotions: m.potions.mana, focus: u.has('focus'), down: u.down, revive: u.revive,

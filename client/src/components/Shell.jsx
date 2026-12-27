@@ -9,6 +9,7 @@ import { send, tooLowWords, useParty } from '../lib/party.js';
 import { net } from '../net/socket.js';
 import hall from '../assets/rooms/hall.webp';
 import { Glyph, ItemIcon, Spire } from './icons.jsx';
+import AudioSettings from './AudioSettings.jsx';
 import Experience from './Experience.jsx';
 import { Button, Loading, Money, Slab, toast } from './ui.jsx';
 
@@ -98,6 +99,7 @@ function HeroMenu({ me }) {
                 </li>
               ))}
             </ul>
+            <AudioSettings />
             <div className="mt-4 grid gap-2 border-t border-dusk-700 pt-4">
               {me.characters.length < CHARACTER_LIMIT && <Button to="/create" size="sm">Create another hero</Button>}
               <Button to="/vault" size="sm" onClick={() => setOpen(false)}>Open the Vault</Button>
