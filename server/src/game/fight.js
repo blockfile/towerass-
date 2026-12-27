@@ -45,7 +45,7 @@
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  boundOn, SUPERIOR, SKILLS, answersOf, cleanKeys, ARENA, SIGNS, labyrinth, JUMP_TIME, BREAK, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, dungeonHero, floorOf, foeStats, steadyDps, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
+  boundOn, SUPERIOR, SKILLS, answersOf, cleanKeys, ARENA, SIGNS, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
 } from '@ascension/shared';
 import { bindings, bound } from './bound.js';
 import { way } from './way.js';
@@ -93,8 +93,8 @@ export class Fight {
     this.jars = [];
     this.songs = [];
     this.scale = dungeonScale(floorId, heroes);
-    this.heroes = heroes.map(h => dungeonHero(h, this.scale)).map((h, i) => ({
-      id: i + 1, characterId: String(h.characterId), name: h.name, classId: h.classId, level: h.level, combatLevel: h.combatLevel ?? h.level, stats: h.stats, look: h.look ?? {},
+    this.heroes = heroes.map((h, i) => ({
+      id: i + 1, characterId: String(h.characterId), name: h.name, classId: h.classId, level: h.level, stats: h.stats, look: h.look ?? {},
       potions: { health: 0, mana: 0, ...h.potions }, used: { health: 0, mana: 0 },
       bound: bindings(boundOn(h.gear ?? [])),
       basic: CLASSES[h.classId].basic, skills: h.skills, slots: cleanSlots(h.classId, h.skills, h.slots), mods: modsOf(h.skills, h.gear), beatUntil: 0,
@@ -342,14 +342,14 @@ export class Fight {
   spawn(enemyId, x, z, inert = 0.9, crowned = false) {
     const def = ENEMIES[enemyId];
     // A wide party cannot lower the level at entry and then shed its extra HP by leaving.
-    const heads = this.scale.sync ? this.heroes.length : Math.max(1, this.heroes.filter(h => !h.gone).length);
+    const heads = this.scale.mixed ? this.heroes.length : Math.max(1, this.heroes.filter(h => !h.gone).length);
     const s = foeStats(enemyId, this.floorId, this.difficultyId, heads, this.scale);
     const boss = def.rank === 'boss';
     const [mx, mz] = this.middle();
     const foe = {
       // Whoever arrives looks at the heroes and a little towards the player.
       id: this.nextId++, enemyId, def, boss, x, z, yaw: yawTo(x, z, mx, mz + 3), hp: s.hp, maxHp: s.hp, armor: s.armor, evasion: s.evasion, atk: s.atk, speed: s.speed, lead: s.lead, level: s.level,
-      radius: def.radius, poise: 0, poiseMax: boss ? BREAK.max * (1 + 0.55 * (Math.max(heads, 1) - 1)) : 26, poisedAt: 0, brokenUntil: 0, statuses: new Map(), tired: {}, bittenAt: -9,
+      radius: def.radius, poise: 0, poiseMax: s.poiseMax, poisedAt: 0, brokenUntil: 0, statuses: new Map(), tired: {}, bittenAt: -9,
       plan: null, want: null, target: null, hunt: null, motion: null, wounded: false, called: false, last: null, dead: false,
       inertUntil: this.now + inert, restUntil: this.now + inert + (boss ? 0.4 : this.rng.range(0.2, 1.4)), side: this.rng.chance(0.5) ? 1 : -1,
     };
@@ -396,9 +396,7 @@ export class Fight {
    * healers and buffers in a party of equals do at least a third of one.
    */
   part(h) {
-    // A synced beginner has fewer skills. Compare their work with the rotation
-    // available at their actual level. No damage or healing still earns zero.
-    const work = ({ tally, level, combatLevel }) => (tally.damage + tally.healing) * (combatLevel === level ? 1 : steadyDps(combatLevel) / steadyDps(level));
+    const work = ({ tally }) => tally.damage + tally.healing;
     const all = this.heroes.reduce((sum, x) => sum + work(x), 0);
     return all ? r3(Math.min(1, work(h) / ((all / this.heroes.length) * 0.25))) : 1;
   }

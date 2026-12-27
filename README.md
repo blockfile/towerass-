@@ -48,7 +48,7 @@ The bag holds 80 unequipped items, including gear you list on the market. A figh
 
 ## The level a floor needs
 
-Every floor needs a level, and more on a harder difficulty. In a party every hero needs it, not only the leader.
+Every floor needs a level, and more on a harder difficulty. Every hero must meet it. Heroes keep their own stats in a party. Enemy levels follow the party average with the floor level as a minimum. In a mixed-level group, enemy HP and attack stay at least as high as they would for the highest-level hero alone. Rewards depend on each hero’s damage and healing.
 
 | Floor | Normal | Hard | Nightmare | Abyssal | Legendary |
 | --- | --- | --- | --- | --- | --- |
@@ -153,6 +153,8 @@ On your own computer this works without any setting. Online, set `PUBLIC_ORIGIN`
 | `npm run dev` | API and WebSocket on port 4100, client on port 5180. Saving a file in `server/src` or `shared/src` starts the server again, which ends running fights |
 | `npm test` | Tests of the rules, client warnings and town hints, fight engine, API, parties and rewards |
 | `npm run balance` | Simulates players of four skill levels on ten floors and prints how often they win. `npm run balance -- 24 40,100 roles` compares parties, `paths` the skill paths; see the top of `server/scripts/balance.mjs` |
+| `npm run balance -- 4 81,90,100 upper skilled` | Compares geared parties of five and eight on Normal. The `boss(s)` column averages winning fights from the boss waking up to defeat. The target for floors 81–100 is 5–8 minutes. |
+| `node server/scripts/skill-audit.mjs` | Checks each rank of every skill. Add `--json` for stationary target measurements. |
 | `npm run build`, then `npm start` | Builds the client and serves the whole game from port 4100 |
 
 With the development server running, http://localhost:5180/gallery.html shows any character or boss on its own, for example `gallery.html?kind=warrior`. It is not part of the production build.

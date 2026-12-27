@@ -94,7 +94,7 @@ describe('every skill', () => {
 
   it('is built from parts the engine knows', () => {
     const known = {
-      skill: 'id name text kind element r arc w range n spread speed size blast castTime channel wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent emblem advanced opens requires bridge finish arrow',
+      skill: 'id name text kind element r arc w range n spread speed size blast castTime channel wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides repeatPower iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent emblem advanced opens requires bridge finish arrow',
       aid: 'who r others onHit everyHit heal shield grant mana cleanse raise', heal: 'power self low regen', shield: 'power hpPct ownHpPct time self', raise: 'hp n mercy up', status: 'id time value power lesser',
     };
     const check = (what, o, id) => expect(Object.keys(o).filter((k) => !known[what].split(' ').includes(k)), `${id} ${what}`).toEqual([]);
@@ -136,6 +136,19 @@ describe('shapes', () => {
       cast(fight, h, 'icelance', { x: 0, z: 5 });
       const hits = of(run(fight, 1.2), 'dmg').map((e) => e.id);
       expect(hits).toEqual([fight.foes[1], fight.foes[2], fight.foes[0]].slice(0, count).map((f) => f.id));
+    }
+  });
+
+  it('a second cast gets its own full first needle, even when the target is still poisoned', () => {
+    const { fight, h, foe } = duel({ party: [['assassin', { skills: { thousandStings: 10 } }]], dice: evenDice });
+    Object.assign(foe, { radius: 1.5, armor: 0 });
+    for (let i = 0; i < 2; i++) {
+      cast(fight, h, 'thousandStings');
+      const [first, ...rest] = of(run(fight, 1), 'dmg', { s: 'thousandStings' });
+      expect(rest.length).toBeGreaterThan(0);
+      const full = skillAt('thousandStings', 10).power * h.stats.atk;
+      expect(first.n).toBe(Math.round(full * (i ? 1.2 : 1)));
+      for (const hit of rest) expect(hit.n).toBe(Math.round(full * 1.2 * 0.6));
     }
   });
 

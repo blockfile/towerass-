@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { BODY, BREAK, PARTY_LIMIT, dungeonScale, foeStats, floorOf, powerOf, recommendedParty, referenceHero } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
-import { cast, duel, hero, run } from './support/arena.js';
+import { cast, duel, evenDice, hero, run } from './support/arena.js';
 
 it('adds pressure above five without increasing the recommended minimum or shortening warnings', () => {
   const { boss, minions } = floorOf(100);
@@ -15,6 +15,22 @@ it('adds pressure above five without increasing the recommended minimum or short
       expect(stats(n).lead).toBe(stats(5).lead);
     }
   }
+});
+
+it.each([80, 81, 100])('changes the final quarter of boss recovery starting on floor 81 (floor %i)', floorId => {
+  const fight = new Fight({ floorId, difficultyId: 'normal', heroes: [hero(0, 'warrior', { level: floorId })], seed: 4 });
+  fight.rng = evenDice;
+  const boss = fight.spawn(fight.floor.boss, 0, 0);
+  const lead = boss.lead;
+  boss.wounded = true;
+  const recovery = fraction => {
+    boss.hp = boss.maxHp * fraction;
+    fight.rest(boss);
+    return boss.restUntil - fight.now;
+  };
+  const middle = recovery(0.4);
+  expect(recovery(0.25)).toBeCloseTo(floorId >= 81 ? middle * 2 / 3 : middle);
+  expect(boss.lead).toBe(lead);
 });
 
 it('fits the whole party in the entrance and scales newly spawned enemies to the remaining group', () => {
@@ -69,19 +85,27 @@ it.each([
   }
 });
 
-it('a level 1 can contribute alongside a level 100 without changing either saved build or allowing a departure to weaken the boss', () => {
+it('keeps each hero at their own strength and awards participation only for actual work', () => {
   const heroes = [hero(0, 'mage', { level: 100 }), hero(1, 'warrior', { level: 1 })];
   const before = structuredClone(heroes);
   const fight = new Fight({ floorId: 1, difficultyId: 'normal', heroes, seed: 12 });
   const [veteran, novice] = fight.heroes;
-  expect(veteran.stats.matk).toBeLessThan(before[0].stats.matk);
-  expect(novice.stats.atk).toBeGreaterThan(before[1].stats.atk);
-  expect(novice.stats.hp).toBeGreaterThan(before[1].stats.hp);
+  expect(veteran.stats).toEqual(before[0].stats);
+  expect(novice.stats).toEqual(before[1].stats);
+  expect(novice.hp).toBe(before[1].stats.hp);
   expect(heroes).toEqual(before);
   const boss = fight.spawn(fight.floor.boss, 0, 0);
-  expect(boss.atk).toBeLessThan(novice.hp);
+  const solo = foeStats(fight.floor.boss, 1, 'normal', 1, dungeonScale(1, [heroes[0]]));
+  expect(boss.maxHp).toBeGreaterThanOrEqual(solo.hp);
+  expect(boss.atk).toBeGreaterThanOrEqual(solo.atk);
+  fight.rng = evenDice;
+  fight.hurt(novice, 1, boss, fight.now);
+  expect(novice.down).toBe(true);
+  expect(veteran.down).toBe(false);
   veteran.tally.damage = 500;
   expect(fight.part(novice)).toBe(0);
+  novice.tally.damage = 10;
+  expect(fight.part(novice)).toBeCloseTo(10 / 510 * 8, 3);
   novice.tally.damage = 100;
   expect(fight.part(novice)).toBe(1);
   fight.forfeit('h1');
@@ -90,7 +114,7 @@ it('a level 1 can contribute alongside a level 100 without changing either saved
   expect(later.maxHp).toBe(boss.maxHp);
 });
 
-it('a full party faces extra early HP while solo and maximum-floor balance stay intact', () => {
+it('each additional hero above five increases enemy HP throughout the tower', () => {
   for (const floorId of [1, 10, 35, 60, 80, 100]) {
     const { boss, minions } = floorOf(floorId);
     for (const enemy of [boss, minions[0]]) {
@@ -114,6 +138,14 @@ it('uses the same HP in the party preview and on the server, even with seven low
   expect(boss.maxHp).toBe(foeStats(fight.floor.boss, 1, 'normal', PARTY_LIMIT, preview).hp);
   const peers = heroes.map(() => ({ level: 13, power: powerOf(referenceHero(13)) }));
   expect(boss.maxHp).toBeGreaterThan(foeStats(fight.floor.boss, 1, 'normal', PARTY_LIMIT, dungeonScale(1, peers)).hp);
+  const solo = dungeonScale(1, [heroes[0]]);
+  for (const enemy of [fight.floor.boss, fight.floor.minions[0]]) {
+    const alone = foeStats(enemy, 1, 'normal', 1, solo);
+    const group = foeStats(enemy, 1, 'normal', PARTY_LIMIT, preview);
+    expect(group.atk).toBeGreaterThanOrEqual(alone.atk);
+    expect(group.hp).toBeGreaterThanOrEqual(alone.hp);
+  }
+  expect(fight.heroes.map(h => h.stats)).toEqual(heroes.map(h => h.stats));
   const [veteran, novice, idle] = fight.heroes;
   veteran.tally.damage = 10000;
   novice.tally.healing = 150;

@@ -22,6 +22,19 @@ function setup(rank, job, extra = {}) {
   return { fight, h, centre, left, right, use };
 }
 
+it('applies the overlap reduction separately to each enemy in a fan', () => {
+  const { centre, left, right, use } = setup(10);
+  const hits = of(use('fanOfKnives', 0.75), 'dmg', { s: 'fanOfKnives' });
+  const full = hits[0].n;
+  for (const foe of [centre, left, right]) {
+    const [first, ...rest] = hits.filter(hit => hit.id === foe.id);
+    expect(first.n).toBe(full);
+    expect(rest.length).toBeGreaterThan(0);
+    // Opportunist adds 20% once bleeding. Each overlapping knife retains 70%.
+    for (const hit of rest) expect(Math.abs(hit.n - full * 1.2 * 0.7)).toBeLessThan(1);
+  }
+});
+
 describe('Smoke veil into Fan of knives', () => {
   it.each([1, 10])('makes every rank %i knife critical, including later hits after the veil breaks', (rank) => {
     const { fight, h, centre, left, right, use } = setup(rank);
