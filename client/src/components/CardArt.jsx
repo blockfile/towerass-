@@ -1,9 +1,10 @@
 import { useRef } from 'react';
-import { CARD_DEFS, SLOTS, cardText } from '@ascension/shared';
+import { CARD_DEFS, SLOTS, cardText, itemName } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { useNear } from '../lib/hooks.js';
 import useFace from '../lib/useFace.js';
 import { Glyph } from './icons.jsx';
+import { Button, Dialog } from './ui.jsx';
 import './cards.css';
 
 /** Share the same cached portraits as the tower. Offscreen market rows can wait. */
@@ -16,6 +17,29 @@ export default function CardArt({ id, size = 64, className }) {
     <span ref={ref} className={cx('monster-art', boss && 'is-boss', className)} style={{ width: size }} aria-hidden="true">
       {face ? <img alt="" src={face} /> : <Glyph id={boss ? 'crown' : 'int'} className="size-2/5" />}
     </span>
+  );
+}
+
+/** A card already fitted to this item. Count copies on this item only. */
+export function SocketedCard({ id, item, onClose }) {
+  const card = CARD_DEFS[id];
+  const copies = item.cards.filter(other => other === id).length;
+  return (
+    <Dialog open title="Socketed card" onClose={onClose} className="w-[92vw] sm:max-w-sm!"
+      actions={<Button size="sm" onClick={onClose}>Close</Button>}>
+      <div className="mounted-detail">
+        <CardArt id={id} size={128} />
+        <div>
+          <small>{card.rank} · Floor {card.floor}</small>
+          <h3>{card.name}</h3>
+          <p>{card.room}</p>
+        </div>
+        <div>
+          <small>{itemName(item)} · {copies === 1 ? '1 copy' : copies + ' copies combined'}</small>
+          <strong>{cardText(id, copies)}</strong>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 

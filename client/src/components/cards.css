@@ -188,13 +188,15 @@
   .album-library h2 { font-size: 1.18rem; }
 }
 
-/* Keep the enhancement number and the worn/market badges clear of the card frames. */
-.weapon-sockets {
+/* The markers sit above the artwork, clear of enhancement and sale badges. */
+.gear-sockets {
+  --slot: min(19cqi, 1.25rem);
   position: absolute;
   top: max(3%, var(--line));
   left: 50%;
   translate: -50% 0;
   display: flex;
+  align-items: center;
   gap: clamp(1px, 2cqi, 4px);
   padding: clamp(1px, 2cqi, 4px);
   background: linear-gradient(#081222, #10182bf2);
@@ -202,50 +204,49 @@
   box-shadow: 0 1px 3px #01040fb3;
   pointer-events: none;
 }
-.weapon-sockets svg { display: block; width: min(19cqi, 1.125rem); }
-.socket-filled { --socket-face: #54edce; color: #c6fff2; }
+.gear-sockets > * { display: grid; width: var(--slot); aspect-ratio: 5/6; }
+.socket-filled { background: #61ecda; padding: 1px; border-radius: 12%; }
+.socket-filled .monster-art { height: 100%; aspect-ratio: auto; --frame: #61ecda; }
+.socket-filled .monster-art::after { display: none; }
 .socket-empty { --socket-face: #182f4e; color: #c6e4ff; }
 .socket-locked { --socket-face: #34241c; color: #ffcb71; }
-.item-tile:not(.is-wide) > .item-art:has(+ .weapon-sockets) { scale: .9; translate: 0 6%; }
-.item-tile:has(.is-worn, .is-listed) .weapon-sockets { left: 59%; }
-.item-tile.is-marked .weapon-sockets { left: 41%; }
-.item-tile.is-marked:has(.is-worn, .is-listed) .weapon-sockets { left: 50%; top: 27%; }
-.item-tile.is-wide .weapon-sockets,
-.anvil .weapon-sockets {
+.item-tile:not(.is-wide) > .item-art:has(+ .gear-sockets) { scale: .9; translate: 0 6%; }
+.item-tile:has(.is-worn, .is-listed) .gear-sockets { left: 59%; }
+.item-tile.is-marked .gear-sockets { left: 41%; }
+.item-tile.is-marked:has(.is-worn, .is-listed) .gear-sockets { left: 50%; top: 27%; }
+.item-tile.is-wide .gear-sockets {
+  --slot: clamp(15px, 14cqi, 2rem);
   pointer-events: auto;
   top: max(5%, 5px);
   border: 1px solid #879dc280;
 }
-.item-tile.is-wide .weapon-sockets svg { width: clamp(12px, 12cqi, 22px); }
-.anvil .weapon-sockets { top: 2.5%; }
-.anvil .weapon-sockets svg { width: min(10cqi, 2rem); }
-.anvil-piece:has(+ .weapon-sockets) { scale: .93; translate: 0 4%; }
+.gear-sockets button:is(:hover,:focus-visible) { outline: 2px solid var(--color-gold); filter: brightness(1.25); }
 @container (width < 10rem) {
-  .item-tile.is-wide .weapon-sockets { top: 3%; padding: 1cqi; }
-  .item-tile.is-wide > :has(+ .weapon-sockets) { scale: .82; translate: 0 8%; }
+  .item-tile.is-wide .gear-sockets { top: 3%; padding: 1cqi; }
+  .item-tile.is-wide > :has(+ .gear-sockets) { scale: .78; translate: 0 9%; }
 }
 @container (min-width: 10rem) {
-  .item-tile.is-wide .weapon-sockets { left: 6%; translate: 0; }
+  .item-tile.is-wide .gear-sockets { left: 6%; translate: 0; --slot: min(11cqi, 2rem); }
 }
-.gear-pips {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(2px, 4cqi, 5px);
-  top: 2%;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #071124ec;
-  padding: 5% 7%;
-  border-radius: 0 0 .25rem .25rem;
-}
-.gear-pips i { width: clamp(4px, 8cqi, 8px); aspect-ratio: 1; rotate: 45deg; border: 1px solid #c4d5ec; }
-.gear-pips i.is-full { background: #81ffe4; border-color: #c2fff2; box-shadow: 0 0 5px #47ccce; }
 .gear-cards { margin-top: .6rem; color: #bfcee4; font-size: .87rem; line-height: 1.32; }
 .gear-cards > strong { display: block; color: #8ce0cb; }
-.gear-cards > div { display: flex; gap: .5rem; margin-top: .45rem; align-items: center; }
-.gear-cards b { color: #ffdd9e; }
+.gear-card {
+  display: flex; width: 100%; text-align: left; gap: .55rem; margin-top: .35rem; align-items: center;
+  background: linear-gradient(90deg,#163040,#11203555); border: 1px solid #395163;
+  padding: .23rem .55rem .23rem .23rem; border-radius: .3rem;
+}
+.gear-card:is(:focus-visible,:hover) { border-color: #74e4d0; }
+.gear-card b { display: block; color: #ffdd9e; }
+.gear-card > :last-child { margin-left: auto; color: #c3f4e9; font-size: 1.35rem; }
+.mounted-detail {
+  display: grid; justify-items: center; gap: .95rem; text-align: center; padding: 1rem .75rem;
+  background: radial-gradient(ellipse at 50% 27%,#4d6170,#172942 48%,#101725);
+  border: 1px solid #a68656;
+}
+.mounted-detail h3 { font-size: 1.8rem; margin: .2rem 0; color: #ffdfa5; }
+.mounted-detail small { display: block; font-weight: 700; color: #d4dfef; }
+.mounted-detail strong { display: block; color: #7decd6; font-size: 1.1rem; }
+.mounted-detail > div:last-child { width: 100%; padding-top: .65rem; border-top: 1px solid #d5b37570; }
 .report-monsters { display: grid; gap: .45rem; }
 .report-monsters > strong { color: #ffda95; }
 .report-monsters > a { display: block; color: var(--color-bone); padding: .5rem .7rem; background: linear-gradient(115deg,#46364b,#18344d); text-decoration: none; border: 1px solid #b19763; border-radius: .4rem; }

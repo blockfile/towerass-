@@ -14,7 +14,9 @@ export function socketLayout(item) {
   const locked = total - capacity;
   const summary = [filled && filled + ' filled', capacity > filled && (capacity - filled) + ' empty', locked && locked + ' locked']
     .filter(Boolean).join(' · ');
-  return { weapon, capacity, slots, summary };
+  const installed = Object.entries(counts(item?.cards)).map(([id, n]) =>
+    CARD_DEFS[id].name + (n > 1 ? ' ×' + n : '')).join(', ');
+  return { weapon, capacity, slots, summary, installed };
 }
 
 export function counts(ids = []) {

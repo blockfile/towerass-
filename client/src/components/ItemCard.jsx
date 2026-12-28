@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { CARD_DEFS, cardText, CLASSES, ENEMIES, ITEM_TEMPLATES, MAX_ENHANCE, SLOTS, STATS, STAT_IDS, floorOf, itemProfile, itemName, itemStats, modsOfItem, powerFits, powerWords, rarityOf, weaponClass } from '@ascension/shared';
 import { aClass, cx, listOf, signed, statValue } from '../lib/format.js';
 import { useMe } from '../lib/me.js';
 import { counts, socketLayout } from '../lib/album.js';
-import CardArt from './CardArt.jsx';
+import CardArt, { SocketedCard } from './CardArt.jsx';
 import { ItemArt } from './ItemArt.jsx';
 
 export const gearKind = (item) => {
@@ -21,27 +22,31 @@ export const FLAW_WORDS = { cracked: 'Cracked. A failed enhancement can break it
 export const flawWords = ({ flaw }) => (flaw ? `, ${flaw}` : '');
 export const fullName = (item) => `${itemName(item)}${item.enhance ? ` +${item.enhance}` : ''}`;
 
-/** One card frame per weapon socket. The symbols also distinguish states without color. */
-export function WeaponSockets({ item, layout = socketLayout(item), decorative = false }) {
-  if (!layout.weapon) return null;
-  const label = 'Card sockets · ' + layout.summary;
+/** Reuse the actual monster portrait in every occupied socket, even in bag tiles. */
+export function EquipmentSockets({ item, layout = socketLayout(item), decorative = false, onInspect }) {
+  if (!layout.capacity) return null;
+  const label = ['Card sockets', layout.summary, layout.installed].filter(Boolean).join(' · ');
   return (
-    <span className="weapon-sockets" {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label, title: label })}>
-      {layout.slots.map((state, n) => (
-        <svg key={n} className={'socket-' + state} viewBox="0 0 20 24" aria-hidden="true">
+    <span className="gear-sockets" {...(decorative ? { 'aria-hidden': true } : { 'aria-label': label, role: onInspect ? 'group' : 'img', title: label })}>
+      {layout.slots.map((state, n) => {
+        if (state === 'filled') {
+          const id = item.cards[n];
+          const title = CARD_DEFS[id].name + ' · ' + cardText(id);
+          const art = <CardArt id={id} size="100%" />;
+          return onInspect
+            ? <button key={n} type="button" className="socket-filled" title={title} aria-label={'View ' + CARD_DEFS[id].name + ' in socket ' + (n + 1)}
+                aria-haspopup="dialog" onClick={() => onInspect(id)}>{art}</button>
+            : <span key={n} className="socket-filled" title={title}>{art}</span>;
+        }
+        return <svg key={n} className={'socket-' + state} viewBox="0 0 20 24" aria-hidden="true">
           <path d="M4 1h12l3 3v16l-3 3H4l-3-3V4Z" fill="var(--socket-face)" stroke="currentColor" strokeWidth="1.8" />
-          {state === 'locked' && <>
+          {state === 'locked' ? <>
             <path d="M6 12V9a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="2.4" />
             <rect x="4" y="10" width="12" height="9" rx="1.5" fill="currentColor" />
             <path d="M10 13v3.3" stroke="var(--socket-face)" strokeWidth="2.2" strokeLinecap="round" />
-          </>}
-          {state === 'empty' && <path d="M4.5 12h11M10 6.5v11" stroke="currentColor" strokeWidth="2.8" />}
-          {state === 'filled' && <>
-            <path d="m10 4 6 8-6 8-6-8Z" fill="#064953" />
-            <path d="m10 8 2.6 4-2.6 4-2.6-4Z" fill="#d6fff8" />
-          </>}
-        </svg>
-      ))}
+          </> : <path d="M4.5 12h11M10 6.5v11" stroke="currentColor" strokeWidth="2.8" />}
+        </svg>;
+      })}
     </span>
   );
 }
@@ -59,8 +64,9 @@ export function ItemTile({ item, onClick, selected, marked, equipped, listed, ea
   const Tag = onClick ? 'button' : 'div';
   const layout = socketLayout(item);
   const title = label ?? `${fullName(item)}, ${rank.name} ${gearKind(item)}, level ${item.level}${flawWords(item)}${equipped ? ', equipped' : ''}${listed ? ', on the market' : ''}`;
-  const text = title && layout.capacity ? title + ', card sockets · ' + layout.summary : title;
-  const hint = layout.weapon ? (text || 'Card sockets · ' + layout.summary) : !onClick && (text || fullName(item));
+  const status = ['Card sockets', layout.summary, layout.installed].filter(Boolean).join(' · ');
+  const text = title && layout.capacity ? title + ', ' + status : title;
+  const hint = layout.weapon || layout.installed ? (text || status) : !onClick && (text || fullName(item));
   return (
     <Tag
       {...(onClick ? { type: 'button', onClick, 'aria-label': text, 'aria-pressed': !!(selected || marked) } : text ? { role: 'img', 'aria-label': text } : { 'aria-hidden': true })}
@@ -69,9 +75,7 @@ export function ItemTile({ item, onClick, selected, marked, equipped, listed, ea
       className={cx('slab item-tile', `is-${item.rarity}`, selected && 'is-selected', marked && 'is-marked', className)}
     >
       <ItemArt item={item} eager={eager} hold className="item-art size-[92%]" />
-      {layout.weapon ? <WeaponSockets layout={layout} decorative /> : layout.capacity > 0 && (
-        <span className="gear-pips" aria-hidden="true"><i className={item.cards?.[0] && 'is-full'} /></span>
-      )}
+      <EquipmentSockets item={item} layout={layout} decorative />
       {equipped && <span className="item-sign is-worn" title="Equipped" />}
       {listed && <span className="item-sign is-listed" title="On the market" />}
       {marked && <span className="item-sign is-tick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 2.5l2.5 2.4L6.4 14.3.5 8.8l2.3-2.5L6.3 9.5z" fill="currentColor" /></svg></span>}
@@ -82,12 +86,16 @@ export function ItemTile({ item, onClick, selected, marked, equipped, listed, ea
 }
 
 /** The picture of an item, large, on the ground of its rarity. `className` gives the size. The name stands next to it. */
-export const ItemPicture = ({ item, className }) => (
-  <div style={{ '--rarity': rarityColor(item.rarity) }} className={cx('slab item-tile is-wide grid-rows-[minmax(0,1fr)]', `is-${item.rarity}`, className)}>
-    <ItemArt item={item} eager className="aspect-square h-[94%] w-auto" />
-    <WeaponSockets item={item} />
-  </div>
-);
+export function ItemPicture({ item, className }) {
+  const [inspect, setInspect] = useState(null);
+  return (
+    <div style={{ '--rarity': rarityColor(item.rarity) }} className={cx('slab item-tile is-wide grid-rows-[minmax(0,1fr)]', `is-${item.rarity}`, className)}>
+      <ItemArt item={item} eager className="aspect-square h-[94%] w-auto" />
+      <EquipmentSockets item={item} onInspect={setInspect} />
+      {inspect && item.cards?.includes(inspect) && <SocketedCard id={inspect} item={item} onClose={() => setInspect(null)} />}
+    </div>
+  );
+}
 
 /** The stats to list for an item: its fixed ones first, and last what only `against` has. */
 function statsOf(item, against) {
@@ -98,17 +106,20 @@ function statsOf(item, against) {
 }
 
 function SocketInfo({ item, comparison = false }) {
+  const [inspect, setInspect] = useState(null);
   const { capacity, summary } = socketLayout(item);
   if (!capacity || (comparison && !item.cards?.length)) return null;
   return (
     <div className="gear-cards">
       <strong>{comparison ? 'Cards on your current gear' : 'Card sockets'} · {summary}</strong>
       {Object.entries(counts(item.cards)).map(([id, n]) => (
-        <div key={id}>
-          <CardArt id={id} size={36} />
-          <p><b>{CARD_DEFS[id].name}{n > 1 && ' ×' + n}</b> {cardText(id, n)}</p>
-        </div>
+        <button type="button" key={id} className="gear-card" aria-haspopup="dialog" onClick={() => setInspect(id)}>
+          <CardArt id={id} size={42} />
+          <span><b>{CARD_DEFS[id].name}{n > 1 && ' ×' + n}</b> {cardText(id, n)}</span>
+          <span aria-hidden="true">›</span>
+        </button>
       ))}
+      {inspect && item.cards?.includes(inspect) && <SocketedCard id={inspect} item={item} onClose={() => setInspect(null)} />}
     </div>
   );
 }

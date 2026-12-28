@@ -17,6 +17,9 @@ test('weapon pictures show locked, empty and filled sockets as cards and upgrade
   assert.deepEqual(socketLayout(sword).slots, ['filled', 'filled', 'empty']);
   const full = socketLayout({ ...sword, cards: [...sword.cards, 'lastLantern'] });
   assert.equal(full.summary, '3 filled');
+  assert.equal(full.installed, CARD_DEFS.gatekeeper.name + ' ×2, ' + CARD_DEFS.lastLantern.name);
+  assert.equal(socketLayout({ templateId: 'f100.helmet', cards: ['lostLookout'] }).installed, CARD_DEFS.lostLookout.name);
+  assert.equal(socketLayout({ templateId: 'f1.staff' }).installed, '');
 });
 
 test('gear with a fixed socket or no sockets never shows locked weapon slots', () => {

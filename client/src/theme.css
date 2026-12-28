@@ -167,21 +167,13 @@
 .panel-market .ware:focus-visible, .panel-market .ware:hover { --edge:#ffda8b; }
 .panel-forge .panel-frame {
   background:
-    radial-gradient(ellipse at 50% 60%,#b8491d50,transparent 40%),
-    linear-gradient(100deg,#0a1224f5 5%,#151327be 48%,#10172bfa 88%),
+    radial-gradient(ellipse at 46% 60%,#d15f223d,transparent 48%),
+    linear-gradient(100deg,#0a1224e8 4%,#19162257 46%,#10172bed 90%),
     var(--mural) center/cover;
 }
-.panel-forge .anvil {
-  background:radial-gradient(closest-side,#ff9f5055,transparent),url('./art/star-dial.svg') center / 94% no-repeat;
-}
-.panel-forge .room-heading { color:#ffdfa2; }
-.panel-forge [aria-label=Enhancement] .slab-panel {
-  --face:linear-gradient(140deg,#342739,#161b30 55%);
-  background:var(--gilt);
-}
 .panel-forge [aria-label="Your materials"] {
-  border-block:1px solid #f0c58044;
-  background:linear-gradient(90deg,transparent,#091225c0,transparent);
+  border-top: 1px solid #f0c58044;
+  background: linear-gradient(90deg,transparent,#091225c0,transparent);
 }
 .panel-still .potion-card {
   --liquid:#ff7893;
