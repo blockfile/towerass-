@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BUFFS, SKILLS, CLASS_IDS, attackRate, classSkills, cooldownSeconds, healingPower, placeOfSkill,
+  BUFFS, SKILLS, CLASS_IDS, jobBonus, attackRate, classSkills, cooldownSeconds, healingPower, placeOfSkill,
   learnBlock, newSkills, pointsLeft, skillAt, skillBuff, skillOf, spellTiming, startingAttrs, targetedAid, withBoon,
 } from '@ascension/shared';
 import { buildOf } from '../src/services/characters.js';
@@ -69,7 +69,10 @@ describe('temporary class attributes', () => {
         const attrs = { ...base[i].attrs };
         if (got) for (const k of b.attrs) attrs[k] += bonus.value;
         expect(o.attrs).toEqual(attrs);
-        expect(fight.view(o.characterId).me.stats.attrs).toEqual(attrs);
+        const view = fight.view(o.characterId).me;
+        expect(view.stats.attrs).toEqual(attrs);
+        expect(view.baseAttrs).toEqual(original[i].attrs);
+        expect(view.jobBonus).toEqual(jobBonus(o.classId, i === 0 ? 40 : 0));
       }
       expect(base).toEqual(original);
       run(fight, bonus.time);

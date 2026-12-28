@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { BOUND, CLASSES, DODGE, PARRY, POTIONS, POTION_GAP, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { ATTRS, BOUND, CLASSES, DODGE, PARRY, POTIONS, POTION_GAP, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
 import HoverTip from '../components/HoverTip.jsx';
 import SkillTip, { BindingTip } from '../components/SkillTip.jsx';
@@ -348,7 +348,32 @@ const CombatExperience = memo(function CombatExperience() {
   return <Experience character={data?.character} combat />;
 });
 
-function Me({ me }) {
+function CombatStats({ base, bonus, attrs }) {
+  return (
+    <section>
+      <header><strong>Combat stats</strong></header>
+      <table className="combat-stats">
+        <thead><tr><th>Stat</th><th>Trained</th><th>Job</th><th>Buff</th><th>Total</th></tr></thead>
+        <tbody>{ATTRS.map(k => {
+          const buff = attrs[k] - base[k];
+          return (
+            <tr key={k} className={buff ? 'is-buffed' : undefined}>
+              <th scope="row">{k.toUpperCase()}</th>
+              <td>{base[k] - bonus[k]}</td>
+              <td className="text-verdigris">{bonus[k] ? '+' + bonus[k] : '0'}</td>
+              <td>{buff > 0 && '+'}{buff}</td>
+              <td className="text-gold">{attrs[k]}</td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </section>
+  );
+}
+
+function Me({ me, hero }) {
+  const tip = hero?.baseAttrs && hero.jobBonus && me.attrs &&
+    <CombatStats base={hero.baseAttrs} bonus={hero.jobBonus} attrs={me.attrs} />;
   return (
     <div className={cx('hud-hero', !me.down && me.hp <= me.maxHp * 0.25 && 'is-critical')}>
       <div className="hero-rank">
@@ -360,7 +385,9 @@ function Me({ me }) {
         <small>LV</small><strong>{me.level}</strong>
       </div>
       <div className="min-w-0 grow">
-        <div className="hero-name"><strong className="truncate">{me.name}</strong><span>{CLASSES[me.classId].name}</span></div>
+        <HoverTip as="div" className="hero-name" showOnPress tabIndex={0} tip={tip}>
+          <strong className="truncate">{me.name}</strong><span>{CLASSES[me.classId].name}</span>
+        </HoverTip>
         <div className="hud-vital"><b>HP</b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label="Your HP" className="grow" /></div>
         <div className="hud-vital"><b>MP</b><Bar value={me.mana} max={me.maxMana} showValue tone="mana" label="Your mana" className="grow" /></div>
       </div>
@@ -489,7 +516,7 @@ export default function Hud({ game, leave }) {
       {s.boss && <Boss game={game} boss={s.boss} compact={touch} />}
 
       <div className="hud-party">
-        <Me me={me} />
+        <Me me={me} hero={game.me} />
         <Statuses game={game} me={me} className="is-small max-w-full" />
         {s.allies.length > 0 && <Allies game={game} selected={s.allyId} allies={s.allies} compact={touch} />}
         <Songs songs={s.songs} compact={touch} className="grid gap-1.5" />

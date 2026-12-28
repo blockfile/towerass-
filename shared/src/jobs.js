@@ -1,4 +1,5 @@
 /** Base levels, job levels and trainable attributes. Everything a page, the server and the simulated players must agree on. */
+import { jobMilestones } from './jobGrowth.js';
 import { expToNext } from './economy.js';
 import { ANSWER_LEVEL, CLASS_ANSWER, SUPERIOR } from './superior.js';
 
@@ -71,14 +72,14 @@ export const PATH_STATS = {
 };
 /** Each class's basic attack uses one stat. */
 export const BASIC_STATS = { warrior: ['str'], assassin: ['str'], mage: ['int'], cleric: ['int'], bard: ['int'], archer: ['dex'] };
-const FIRST_BONUS = { warrior: ['str', 'agi', 'str', 'dex'], assassin: ['agi', 'dex', 'luk'], mage: ['int', 'dex', 'int', 'agi'], cleric: ['int', 'str', 'int', 'dex'], bard: ['dex', 'int', 'luk', 'agi'], archer: ['dex', 'agi', 'dex', 'luk'] };
-/** One point free with every third job level, beyond price and limit. */
+export { jobMilestones };
+/** Derived from the current path, independent of training cost and cap. */
 export function jobBonus(classId, jobLevel, job) {
-  const out = Object.fromEntries(ATTRS.map((k) => [k, 0]));
-  const give = (from, to, list) => { for (let n = from, i = 0; n <= to; n += 3, i++) out[list[i % list.length]] += 1; };
-  give(3, Math.min(jobLevel, FIRST_JOB), FIRST_BONUS[classId]);
-  // The first superior bonus is still on a multiple of three (42).
-  if (job) give(FIRST_JOB - FIRST_JOB % 3 + 3, jobLevel, SUPERIOR[job].stats);
+  const out = { str: 0, agi: 0, vit: 0, int: 0, dex: 0, luk: 0 };
+  for (const { level, stat } of jobMilestones(classId, job)) {
+    if (level > (jobLevel ?? 0)) break;
+    out[stat]++;
+  }
   return out;
 }
 /** Spend points so that the stats keep the weights of `plan`: [[stat, weight]]. */

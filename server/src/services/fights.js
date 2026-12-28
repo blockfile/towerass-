@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import {
-  dayOf, DIFFICULTY_IDS, INVENTORY_LIMIT, PARTY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, gainJobExp, jobReward, jobSkills, statPoints, heroStats, isUnlocked, learnBlock, levelsShort, lookOf, powerOf, roleOf, skillPoints,
+  dayOf, DIFFICULTY_IDS, INVENTORY_LIMIT, PARTY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, gainJobExp, jobMilestones, jobReward, jobSkills, statPoints, heroStats, isUnlocked, learnBlock, levelsShort, lookOf, powerOf, roleOf, skillPoints,
 } from '@ascension/shared';
 import { checkEntry, othersTooLow } from '../lib/entry.js';
 import { GameError } from '../lib/errors.js';
@@ -162,6 +162,12 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
   }
   recordSkill(c, hero.skill);
   const build = buildOf(c);
+  const jobStatGains = {};
+  if (build.jobLevel > buildBefore.jobLevel) {
+    for (const { level, stat } of jobMilestones(c.classId, build.job)) {
+      if (level > buildBefore.jobLevel && level <= build.jobLevel) jobStatGains[stat] = (jobStatGains[stat] ?? 0) + 1;
+    }
+  }
 
   const items = reward.items.length
     ? await Item.insertMany(reward.items.map((i) => ({ ...i, characterId: c._id, source: { kind: 'drop', floorId, difficultyId, fightId: fight._id } })), { session })
@@ -176,7 +182,7 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
     floorId,
     difficultyId,
     exp: reward.exp,
-    ...jobPay, oldJobLevel: buildBefore.jobLevel, jobLevel: build.jobLevel,
+    ...jobPay, oldJobLevel: buildBefore.jobLevel, jobLevel: build.jobLevel, jobStatGains,
     newStatPoints: statPoints(c.level) - statPoints(before.level),
     gold: reward.gold,
     materials: reward.materials,

@@ -6,7 +6,7 @@ import {
   ANSWER, ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CHAIN_TIME, CLASSES, CLASS_ANSWER, DODGE,
   FIRST_JOB, HEALING, healingPower, JOB_BASE, JOB_MAX, MAX_LEVEL, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, jobSkills, placeOfSkill, attackRate, canPromote, castReduction, cooldownReduction, totalCastReduction,
   MAX_ATTACK_AGI, MAX_ATTACK_RATE, SURE_HIT_DEX, TOP_FLOOR, enemyEvasion, missChance,
-  evasion, heroStats, jobBonus, jobChangeCost, jobsOf, moveSpeed, perfectBonus, powerOf, resetCost, skillWords,
+  evasion, heroStats, jobBonus, jobMilestones, jobChangeCost, jobsOf, moveSpeed, perfectBonus, powerOf, resetCost, skillWords,
   promotionProgress, spendStats, startingAttrs, statCost, statPointsLeft, stepPrice,
 } from '@ascension/shared';
 import { cx, number } from '../lib/format.js';
@@ -57,7 +57,9 @@ function TrainingGuide({ perfect, dex }) {
       <button type="button" className="hero-help" onClick={() => setOpen(true)}>How stats work</button>
       <Dialog open={open} title="How stats work" onClose={() => setOpen(false)} actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
         <div className="grid gap-2 pb-3 text-base text-bone-dim">
-          <p>Gain 3 points per level through base 45, then 6 per level. Every tenth level from 40 adds 4 more. At level 100 you have 490 points, enough for two stats at 99. The price rises by one point every 25 ranks. Every third job level grants a free bonus in green.</p>
+          <p>Gain 3 points per level through base 45, then 6 per level. Every tenth level from 40 adds 4 more. At level 100 you have 490 points, enough for two stats at 99. The price rises by one point every 25 ranks.</p>
+          <p><strong>Trained</strong> includes your starting rank. <strong>Job</strong> shows automatic bonuses from class and job milestones. These cost no points and can take your total above 100. See Job rewards for all levels.</p>
+          <p><strong>Buff</strong> shows temporary gains. During combat, hover over or hold your name above your HP bar to check your live stats.</p>
           <p><strong>ATK</strong> powers physical hits. <strong>M.ATK</strong> powers spells. Both can crit on direct hits. Damage over time cannot crit.</p>
           <p>Healing spells use your <strong>INT</strong>. Healing power starts at {HEALING.base} and gains {HEALING.perInt} per INT. Attack-based shields use M.ATK for Mages and ATK for other jobs.</p>
           <p>Single-stat attacks gain {pct(PER_POINT.one)} damage per rank. Hybrid attacks gain {pct(PER_POINT.two)} per rank in either stat.</p>
@@ -165,10 +167,11 @@ function Training({ c }) {
               </Label>
               <div className="training-controls">
                 <Button size="sm" disabled={!changed} onClick={() => raise(-1)} aria-label={'Undo ' + traits[k]}>−</Button>
-                <strong className="tabular-nums">
-                  {value}{bonus[k] > 0 && <span className="text-verdigris" title="Job bonus"> +{bonus[k]}<span className="sr-only"> job bonus</span></span>}
-                </strong>
+                <div className="stat-rank"><small>Trained</small><strong>{value}</strong></div>
                 <Button size="sm" disabled={value === ATTR_MAX || cost > left} onClick={() => raise(1)} aria-label={'Raise ' + traits[k]}>+</Button>
+                <div className="stat-rank stat-job"><small>Job</small><strong>{bonus[k] ? '+' + bonus[k] : '0'}</strong></div>
+                <div className="stat-rank stat-buff"><small>Buff</small><strong>{stats.attrs[k] - value - bonus[k]}</strong></div>
+                <div className="stat-rank stat-total"><small>Total</small><strong>{stats.attrs[k]}</strong></div>
               </div>
               <dl className="training-effects" hidden={compact && expanded !== k}>
                 {effects[k].map(([label, n]) => (
@@ -219,7 +222,58 @@ export function Answer({ c }) {
   );
 }
 
+function JobGrowth({ c, milestones }) {
+  const earned = milestones.filter(m => m.level <= c.jobLevel).length;
+  return (
+    <section className="growth-rewards">
+      <h3>Job stats <span>+{earned} / {milestones.length}</span></h3>
+      <p>Each listed job level grants +1 to that stat. Earned levels are highlighted.</p>
+      <dl>
+        {ATTRS.map(k => {
+          const gains = milestones.filter(m => m.stat === k);
+          if (!gains.length) return null;
+          return (
+            <div key={k}>
+              <dt>{k.toUpperCase()} <strong>+{gains.filter(m => m.level <= c.jobLevel).length}</strong></dt>
+              <dd>{gains.map(({ level }) => (
+                <span key={level} className={level <= c.jobLevel ? 'earned' : undefined}>
+                  <span className="sr-only">{level <= c.jobLevel ? 'Earned at job ' : 'At job '}</span>{level}
+                </span>
+              ))}</dd>
+            </div>
+          );
+        })}
+      </dl>
+      <p>Keep your first {FIRST_JOB} levels of bonuses through promotion. Switching jobs replaces only the bonuses earned after Job {FIRST_JOB}.</p>
+    </section>
+  );
+}
+
+function GrowthPreview({ c, job, level }) {
+  const bonus = jobBonus(c.classId, level, job);
+  const current = jobBonus(c.classId, c.jobLevel, c.job);
+  return (
+    <div className="growth-preview">
+      <strong>Bonus stats at Job {level}</strong>
+      <dl>{ATTRS.map(k => {
+        const diff = bonus[k] - current[k];
+        return (
+          <div key={k}>
+            <dt>{k.toUpperCase()}</dt>
+            <dd>{bonus[k] ? '+' + bonus[k] : '0'}
+              {diff !== 0 && <small className={diff > 0 ? 'text-verdigris' : 'text-blood'}>{diff > 0 && '+'}{diff}</small>}
+            </dd>
+          </div>
+        );
+      })}</dl>
+      {ATTRS.some(k => bonus[k] !== current[k]) && <p>The second row shows the change from your current bonuses.</p>}
+    </div>
+  );
+}
+
 export default function JobTab({ c }) {
+  const milestones = jobMilestones(c.classId, c.job);
+  const next = milestones.find(m => m.level > c.jobLevel);
   const [choice, setChoice] = useState(null);
   const { hash } = useLocation();
   const [profile, setProfile] = useState(hash === '#superior-jobs');
@@ -251,7 +305,9 @@ export default function JobTab({ c }) {
           <JobBar c={c} />
           <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
             <button type="button" className="hero-help" onClick={() => setRewards(true)}>Job rewards</button>
+            <span className="text-verdigris">{next ? 'Job ' + next.level + ' · +1 ' + next.stat.toUpperCase() : '+' + milestones.length + ' job stats'}</span>
             <Dialog open={rewards} title="Job rewards" onClose={() => setRewards(false)} actions={<Button onClick={() => setRewards(false)}>Close</Button>}>
+              <JobGrowth c={c} milestones={milestones} />
               <p className="mb-2 text-bone-dim">Earn one skill point per job level from 2 to {JOB_MAX - 1} and two at level {JOB_MAX}, for {JOB_MAX} total. Each first guardian clear adds two bonus points.</p>
               <p className="text-bone-dim">After promotion, spend these points in either job. Win floors ending in 3 or 8 for triple job EXP.</p>
             </Dialog>
@@ -293,10 +349,11 @@ export default function JobTab({ c }) {
               <HeroView classId={c.classId} look={{ ...lookOf(c.items), job: preview.id }} distance={6.6} aim={1.15} />
             </div>
             <div className="grid gap-2">
-              <strong className="text-verdigris">{preview.role} · Job bonuses {preview.stats.join(' / ').toUpperCase()}</strong>
+              <strong className="text-verdigris">{preview.role} · Suggested training {preview.stats.join(' / ').toUpperCase()}</strong>
               <p className="text-bone-dim">{c.job ? 'You can switch jobs and keep your job level. Skills exclusive to your old job are refunded.' : <>Choose at base {JOB_BASE} and job {FIRST_JOB}. Extra job EXP waits for you, then counts toward your next levels up to {JOB_MAX}.</>}</p>
             </div>
           </div>
+          <GrowthPreview c={c} job={preview.id} level={JOB_MAX} />
           <p className="text-sm text-bone-dim">Skills at level 1 before stat bonuses</p>
           {jobSkills(preview.id).map((id) => (
             <div key={id} className="flex items-start gap-3 border-t border-dusk-700 pt-3">
@@ -308,7 +365,9 @@ export default function JobTab({ c }) {
         </div>}
       </Dialog>
       <Dialog open={!!choice} title={'Become a ' + (choice?.name ?? '') + '?'} onClose={() => setChoice(null)} actions={<><Button onClick={() => setChoice(null)}>Cancel</Button><Button variant="primary" busy={change.isPending} disabled={price > c.gold} onClick={() => change.mutate({ job: choice.id, from: c.job, price })}>Confirm job</Button></>}>
-        {choice && <>{!c.job && <p className="mb-3 text-gold">Your saved EXP will bring you to Job {promotionProgress(c, choice.id).jobLevel}.</p>}<p>You gain {SKILLS[choice.craft].name}, one free stat reset and one free skill reset. Assign your new skill on the Skills tab.</p>
+        {choice && <>{!c.job && <p className="mb-3 text-gold">Your saved EXP will bring you to Job {promotionProgress(c, choice.id).jobLevel}.</p>}
+          <GrowthPreview c={c} job={choice.id} level={c.job ? c.jobLevel : promotionProgress(c, choice.id).jobLevel} />
+          <p>You gain {SKILLS[choice.craft].name}, one free stat reset and one free skill reset. Assign your new skill on the Skills tab.</p>
           {price > 0 && <p className="mt-3">This costs <Money amount={price} short={price > c.gold} />. Your old job skills and way are refunded. Your other skills and keys stay in place.</p>}</>}
       </Dialog>
     </div>

@@ -58,12 +58,23 @@
 .training-label { display: flex; flex-wrap: wrap; gap: 0 .625rem; align-items: baseline; font-weight: bold; }
 .training-label strong { color: var(--color-ember); letter-spacing: .055em; }
 .training-label small { color: var(--color-dusk-300); font-weight: 500; font-size: var(--text-sm); }
-.training-controls { display: grid; grid-template-columns: 2.75rem 4.75rem 2.75rem; align-items: center; text-align: center; }
+.training-controls {
+  --button: 2.75rem;
+  display: grid;
+  grid-template-columns: var(--button) 3.65rem var(--button) repeat(3, 2.85rem);
+  align-items: center;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.stat-rank { display: grid; gap: .1rem; font-weight: 650; line-height: 1.15; }
+.stat-rank small { font-size: .75rem; color: var(--color-bone-dim); }
+.stat-job { color: var(--color-verdigris); }
+.stat-buff { color: var(--color-dusk-300); }
+.stat-total { color: var(--color-gold); border-left: 1px solid #8dacc84d; }
 .training-controls .slab-btn { padding: 0; min-height: 2.75rem; font-size: 1.35rem; }
 .training-controls button:last-child:enabled { color: var(--color-gold); --edge: var(--trim); }
-.training-controls strong { font-size: 1.25rem; }
-.training-controls strong span { font-size: 1rem; }
-.training-row.is-drafted .training-controls strong { color: var(--color-gold); }
+.training-controls strong { font-size: 1.075rem; }
+.training-row.is-drafted .stat-rank:first-of-type strong { color: var(--color-gold); }
 .training-effects { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem 1.25rem; font-size: var(--text-sm); }
 .training-effects > div { display: flex; align-items: baseline; gap: .35rem; justify-content: space-between; }
 .training-effects dt, .training-result dt { color: var(--color-bone-dim); }
@@ -532,13 +543,13 @@
 .training-result dd { font-size: clamp(.95rem, 3cqi, 1.25rem); }
 @container stats (width >= 31rem) {
   .training-row { padding-block: .45rem; gap: .08rem .6rem; line-height: 1.25; }
-  .training-controls { grid-column: 2; grid-row: 1 / 3; grid-template-columns: 2.5rem 4.2rem 2.5rem; }
+  .training-controls { grid-column: 2; grid-row: 1 / 3; --button: 2.5rem; }
   .training-controls .slab-btn { min-height: 2.5rem; }
   .training-effects { grid-column: 1; gap: 0 .5rem; line-height: 1.25; }
   .training-effects > div { justify-content: start; flex-wrap: wrap; gap: 0 .35rem; }
 }
-@container stats (width >= 44rem) {
-  .training-row { grid-template-columns: 9.5rem 1fr auto; gap: 1rem; }
+@container stats (width >= 51rem) {
+  .training-row { grid-template-columns: 9.5rem 1fr auto; gap: .75rem; }
   .training-controls { grid-area: 1 / 3; }
   .training-label { display: grid; grid-template-columns: max-content 1fr; gap: .1rem .5rem; }
   .training-label small { grid-column: 1 / -1; padding-inline-start: 1.5rem; }
@@ -603,7 +614,7 @@
   .hero-fit { padding-block: .4rem; }
   .hero-fit .page-tabs { margin-bottom: .4rem; }
   .hero-fit .page-tabs [role=tab] { min-height: 2.5rem; }
-  .job-profile, .job-choices { gap: .5rem; }
+  .job-profile, .job-choices { gap: .45rem; }
   .job-profile header .skill-tile { width: 3rem; }
   .job-profile header h1, .skill-board-head h2 { font-size: 1.65rem; }
   .job-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -621,9 +632,8 @@
     .training-result { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .25rem; }
     .training-result dl { margin-bottom: 0; }
     .training-effects { font-size: .8125rem; line-height: 1.14; gap: 0 .25rem; }
-    .training-controls { grid-template-columns: 2.25rem 3.8rem 2.25rem; }
+    .training-controls { --button: 2.25rem; }
     .training-controls strong { font-size: 1rem; }
-    .training-controls strong span { font-size: .875rem; }
   }
   .skill-board { gap: .3rem; }
   .skill-pages button { min-height: 2.125rem; }
@@ -636,6 +646,35 @@
 
 .job-picker { display: none; }
 .training-effects[hidden] { display: none; }
+@container stats (width < 38rem) {
+  .training-controls { grid-template-columns: var(--button) 3.2rem var(--button) repeat(3, 2.4rem); }
+  .stat-rank small { font-size: .7rem; }
+}
+@container stats (width < 26rem) {
+  button.training-label > span { display: none; }
+  .training-label small::after { display: none; }
+  button.training-label::before { content: '⌄'; color: var(--color-gold); }
+  button.training-label[aria-expanded=true]::before { content: '⌃'; }
+}
+@container stats (width < 20rem) {
+  .training-controls { grid-template-columns: 2.25rem 3rem 2.25rem repeat(3, 2.1rem); }
+}
+@container stats (width < 17.25rem) {
+  .training-row { grid-template-columns: minmax(0, 1fr); }
+  .training-controls { grid-template-columns: var(--button) minmax(3.2rem, 1.3fr) var(--button) repeat(3, 1fr); }
+  button.training-label > span { display: inline; }
+  .training-label small { flex: 1; }
+}
+@media (40rem <= width < 64rem) {
+  .training { padding: .7rem; }
+  .training-row { padding: .23rem .2rem; gap: 0 .4rem; }
+  .training-rows, .path-preview { margin-top: .35rem; }
+  .training-label { font-size: .9375rem; }
+  .training-effects { font-size: .8125rem; line-height: 1.2; }
+  .training-result { position: static; padding: .4rem; }
+  .training-result dl { margin-bottom: .35rem; }
+  .training-result .slab-btn { min-height: 2.4rem; padding: .35rem .5rem; }
+}
 @media (width < 64rem) {
   .job-picker { display: flex; background: var(--color-dusk-950); }
   .job-layout { gap: .5rem; }
@@ -663,9 +702,7 @@
   .training-label small::after { content: ' · Details ⌄'; color: var(--color-gold); }
   .training-label[aria-expanded=true] small::after { content: ' · Hide ⌃'; }
   .training-label .trait-icon { display: none; }
-  .training-controls { grid-template-columns: 2.75rem 3.4rem 2.75rem; }
-  .training-controls strong { font-size: 1.0625rem; }
-  .training-controls strong span { font-size: .875rem; }
+  .training-controls strong { font-size: 1rem; }
   .training-effects { padding-block: .375rem; }
   .training-result { padding: .5rem; margin-inline: -.25rem; }
   .training-result dl { margin-bottom: .45rem; }
@@ -865,3 +902,23 @@
   .key-slot { padding-bottom: .35rem; }
   .key-slot .key-place { bottom: .1rem; }
 }
+
+/* Job milestones and the promotion comparison use the same stat order as training. */
+.growth-rewards { margin-bottom: .85rem; }
+.growth-rewards h3, .growth-preview > strong { font-size: 1.1rem; color: var(--color-gold); }
+.growth-rewards h3 { display: flex; justify-content: space-between; }
+.growth-rewards p, .growth-preview p { color: var(--color-bone-dim); font-size: .875rem; }
+.growth-rewards dl, .growth-preview dl { margin-block: .5rem; font-variant-numeric: tabular-nums; }
+.growth-rewards dl > div { display: grid; grid-template-columns: 4.75rem 1fr; align-items: center; padding-block: .35rem; border-top: 1px solid var(--color-dusk-700); }
+.growth-rewards dt { font-weight: 700; }
+.growth-rewards dt strong { color: var(--color-verdigris); }
+.growth-rewards dd { display: flex; flex-wrap: wrap; gap: .2rem; }
+.growth-rewards dd > span { background: #111a2d; border: 1px solid #586681; color: #bbc9df; min-width: 1.7rem; text-align: center; font-size: .875rem; border-radius: 4px; }
+.growth-rewards dd .earned { color: #90fae1; border-color: #40887e; background: #213f48; }
+.growth-preview { padding: .65rem; background: #09132599; border: 1px solid var(--color-dusk-700); }
+.growth-preview + p { margin-top: .5rem; }
+.growth-preview dl { display: grid; grid-template-columns: repeat(6, 1fr); text-align: center; }
+.growth-preview dl > div + div { border-left: 1px solid var(--color-dusk-700); }
+.growth-preview dt { font-size: .8125rem; color: var(--color-bone-dim); }
+.growth-preview dd { font-weight: 700; }
+.growth-preview small { display: block; font-size: .8125rem; }

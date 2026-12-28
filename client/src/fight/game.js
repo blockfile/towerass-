@@ -248,6 +248,7 @@ export class Game {
     const u = this.units.get(fight.me.id);
     const m = fight.me;
     this.me = {
+      baseAttrs: m.baseAttrs, jobBonus: m.jobBonus,
       u, id: m.id, classId: u.view.classId, attrs: m.stats.attrs, bound: m.bound ?? {}, freeCasts: m.freeCasts ?? {}, stats: m.stats, skills: m.skills, levels: m.levels, ready: { ...m.ready }, waits: {}, charges: m.charges, maxCharges: m.maxCharges, chargeAt: m.chargeAt,
       potions: { ...m.potions }, potionAt: m.potionAt, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, givesWay: Infinity, lockUntil: 0, lastDodge: -9, rollAt: null, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
     };
@@ -295,7 +296,8 @@ export class Game {
       // While the room moves a frightened hero, keep local control ready to resume at that spot.
       if (unit === this.me.u && heroControlled(unit)) Object.assign(this.me, { x: r[1], z: r[2], yaw: r[3] });
     }
-    if (now - this.hudAt > 0.06) {
+    // No later snapshot will clear expired buffs or HP after the final hit.
+    if (this.over || now - this.hudAt > 0.06) {
       this.hudAt = now;
       this.refreshHud();
     }
@@ -1692,7 +1694,7 @@ export class Game {
       me: {
         id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, levels: m.levels, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,
         charges: m.charges, maxCharges: m.maxCharges, health: m.potions.health, manaPotions: m.potions.mana, focus: u.has('focus'), down: u.down, revive: u.revive,
-        statuses: this.lasting(u, now),
+        attrs: m.attrs, statuses: this.lasting(u, now),
       },
       songs,
       allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, distance: m.helps ? Math.ceil(Math.hypot(h.x - m.x, h.z - m.z)) : null, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),

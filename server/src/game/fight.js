@@ -46,7 +46,7 @@
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  boundOn, SUPERIOR, SKILLS, answersOf, cleanKeys, ARENA, SIGNS, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
+  boundOn, SUPERIOR, SKILLS, answersOf, jobBonus, cleanKeys, ARENA, SIGNS, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
 } from '@ascension/shared';
 import { bindings, bound } from './bound.js';
 import { way } from './way.js';
@@ -99,7 +99,7 @@ export class Fight {
       potions: { health: 0, mana: 0, ...h.potions }, used: { health: 0, mana: 0 },
       bound: bindings(boundOn(h.gear ?? [])),
       basic: CLASSES[h.classId].basic, skills: h.skills, slots: cleanSlots(h.classId, h.skills, h.slots), mods: modsOf(h.skills, h.gear), beatUntil: 0,
-      keys: cleanKeys(h.classId, h.skills, h.slots), attrs: h.stats.attrs, job: h.job ?? null,
+      keys: cleanKeys(h.classId, h.skills, h.slots), attrs: h.stats.attrs, job: h.job ?? null, jobLevel: h.jobLevel,
       answers: answersOf(h.classId, h.job, h.jobLevel ?? 0), answerUntil: 0, answerNext: 0,
       chainOf: h.job && h.skills[SUPERIOR[h.job].chain] ? SKILLS[SUPERIOR[h.job].chain] : null,
       master: h.job ? SUPERIOR[h.job].master : null, chain: null, book: new Map(),
@@ -219,6 +219,8 @@ export class Fight {
       fields: [...this.fields, ...this.jars].map((f) => this.fieldView(f)),
       songs: this.songs.map((s) => this.songView(s)),
       me: me && {
+        // A reconnect can arrive mid-buff. Keep the permanent baseline separate.
+        baseAttrs: (me.unbuffed ?? me.stats).attrs, jobBonus: jobBonus(me.classId, me.jobLevel, me.job),
         id: me.id, bound: me.bound, stats: me.stats, skills: [me.basic, ...me.slots], keys: [me.basic, ...me.keys], freeCasts: this.freeCasts(me), levels: me.skills, mods: me.mods, ready: me.ready, charges: me.charges, maxCharges: me.maxCharges, chargeAt: me.chargeAt,
         ...(me.casting && { casting: me.casting.event, busy: r3(me.busyUntil) }),
         potions: me.potions, potionAt: me.potionAt, x: r2(me.x), z: r2(me.z),
