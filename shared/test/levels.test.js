@@ -38,6 +38,25 @@ test('says what keeps a hero out: the floor below, the easier difficulty or the 
   assert.equal(G.levelsShort(40, 12, 'normal'), 0);
 });
 
+test('full tower access preserves level requirements, actual wins and first-clear rewards', () => {
+  const progress = { 1: 1, allFloorsUnlocked: true };
+  const hero = { level: 100, jobLevel: 70, progress };
+  for (const { id } of G.FLOORS) {
+    for (const difficulty of G.DIFFICULTY_IDS) assert.equal(G.entryBlock(hero, id, difficulty), null);
+  }
+  assert.equal(G.isUnlocked(progress, 101, 'normal'), false);
+  assert.equal(G.isUnlocked(progress, 1, 'unknown'), false);
+  assert.equal(G.entryBlock({ ...hero, level: 99 }, 100, 'legendary'), 'level');
+  assert.equal(G.highestFor(hero), 100);
+  assert.equal(G.highestCleared(progress), 1);
+  assert.equal(G.skillPoints(hero), 70);
+  assert.equal(G.winPays(hero, 1, 'normal').first, false);
+  assert.equal(G.winPays(hero, 81, 'normal').first, true);
+  assert.equal(G.nextUncleared({ ...progress, 100: 1 }), 2);
+  assert.equal(G.nextUncleared({ ...progress, ...cleared(100) }), null);
+  assert.equal(G.entryBlock({ level: 100, progress: {} }, 81, 'normal'), 'floor');
+});
+
 test('the heroes the owner plays can enter their next floor', () => {
   for (const [level, done] of [[4, 2], [4, 3], [6, 5]]) {
     const hero = { level, progress: cleared(done) };

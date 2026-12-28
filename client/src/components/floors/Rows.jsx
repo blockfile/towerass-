@@ -38,18 +38,18 @@ function option(id, on, state, able, here) {
 }
 
 /** `rests`: the list may come to rest with this floor on top. */
-export const Row = memo(function Row({ id, done, able, on, here, rests }) {
+export const Row = memo(function Row({ id, done, able, on, here, rests, open }) {
   const { name } = floorOf(id);
   const boss = bossOf(id).name;
   return (
-    <div {...option(id, on, done ? `${done} of ${ALL} difficulties cleared` : 'locked', able, here)} className={cx('fl-row', !done && 'is-locked', on && 'is-on', rests && 'can-rest')}>
+    <div {...option(id, on, done ? `${done} of ${ALL} difficulties cleared` : open ? 'open' : 'locked', able, here)} className={cx('fl-row', !open && 'is-locked', on && 'is-on', rests && 'can-rest')}>
       <span className="fl-number">
         <span className="font-display leading-none">{id}</span>
         {done > 0 ? <Windows id={id} lit={done} able={able} /> : <Level id={id} able={able} brief />}
       </span>
       <span className="fl-label">
         <span className="fl-name" title={name}>{name}<Fine id={id} /></span>
-        <span className="fl-boss" title={boss}>{!done && <Glyph id="lock" className="size-3" />}{boss}</span>
+        <span className="fl-boss" title={boss}>{!open && <Glyph id="lock" className="size-3" />}{boss}</span>
       </span>
       {here > 0 && <Fighting here={here} />}
     </div>
@@ -66,7 +66,7 @@ function reason(id, done, able) {
 }
 
 /** The floor to beat next. Once all are beaten, the last one. `small`: no room for its boss. */
-export const Card = memo(function Card({ id, done, able, on, here, rests, small }) {
+export const Card = memo(function Card({ id, done, able, on, here, rests, small, allOpen }) {
   return (
     <div
       {...option(id, on, done ? `${done} of ${ALL} difficulties cleared` : 'next to clear', able, here)}
@@ -82,7 +82,7 @@ export const Card = memo(function Card({ id, done, able, on, here, rests, small 
       </span>
       <span className="fl-name" title={floorOf(id).name}>{floorOf(id).name}<Fine id={id} /></span>
       {!small && <Champion kind={bossOf(id).id} beaten={done > 0} />}
-      <span className="fl-why">{reason(id, done, able)}</span>
+      <span className="fl-why">{allOpen && !done ? 'All floors and difficulties unlocked' : reason(id, done, able)}</span>
     </div>
   );
 });

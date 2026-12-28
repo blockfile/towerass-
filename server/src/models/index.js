@@ -57,7 +57,7 @@ export const Character = model('Character', new Schema({
   gold: count,
   materials: { ember: count, resin: count, core: count },
   potions: { health: count, mana: count },
-  /** { [floorId]: number of difficulties cleared } */
+  /** Numeric keys hold clear ranks. An optional allFloorsUnlocked flag grants entry independently. */
   progress: { type: Mixed, default: {} },
   runs: count,
   wins: count,

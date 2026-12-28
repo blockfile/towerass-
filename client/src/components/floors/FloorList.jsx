@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { DIFFICULTIES, TOP_FLOOR, floorOf, highestCleared, levelsShort, regionOf } from '@ascension/shared';
+import { DIFFICULTIES, FLOORS, TOP_FLOOR, floorOf, isUnlocked, levelsShort, nextUncleared, regionOf } from '@ascension/shared';
 import { api } from '../../lib/api.js';
 import { cx } from '../../lib/format.js';
 import { useReducedMotion } from '../../lib/hooks.js';
@@ -47,8 +47,8 @@ export default function FloorList({ progress, level, value, onPick, className })
   const [away, setAway] = useState(null);
   const climbing = useClimbing();
 
-  const done = highestCleared(progress);
-  const next = done < TOP_FLOOR ? done + 1 : null;
+  const done = FLOORS.filter(f => progress[f.id]).length;
+  const next = nextUncleared(progress);
 
   // The floor asked for last. The page takes a moment to pass it back as `value`, longer than a held key waits.
   const [aim, setAim] = useState(value);
@@ -288,7 +288,7 @@ export default function FloorList({ progress, level, value, onPick, className })
                 <RegionHeading region={region} size={ids.length} cleared={ids.filter((id) => progress[id]).length} />
                 {ids.map((id) => {
                   const facts = { id, done: progress[id] ?? 0, able: DIFFICULTIES.filter((d) => !levelsShort(level, id, d.id)).length, on: id === at, here: climbing[id] ?? 0, rests: layout.rests.includes(layout.top[id] - 1) };
-                  return id === (next ?? TOP_FLOOR) ? <Card key={id} {...facts} small={layout.tall < 3} /> : <Row key={id} {...facts} />;
+                  return id === (next ?? TOP_FLOOR) ? <Card key={id} {...facts} small={layout.tall < 3} allOpen={progress.allFloorsUnlocked} /> : <Row key={id} {...facts} open={isUnlocked(progress, id, 'normal')} />;
                 })}
               </div>
             );

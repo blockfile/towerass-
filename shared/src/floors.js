@@ -53,9 +53,18 @@ export const bossOf = (floorId) => ENEMIES[floorOf(floorId).boss];
 export function isUnlocked(progress, floorId, difficultyId) {
   const d = DIFFICULTY_IDS.indexOf(difficultyId);
   if (d < 0 || !floorOf(floorId)) return false;
+  // A server-granted pass changes access only. Numeric keys record real clears.
+  if (progress.allFloorsUnlocked === true) return true;
   if (d > 0) return (progress[floorId] ?? 0) >= d;
   return floorId === 1 || (progress[floorId - 1] ?? 0) >= 1;
 }
+/** Heroes with full access may have cleared later floors before earlier ones. */
+export function nextUncleared(progress) {
+  if (progress.allFloorsUnlocked === true) return FLOORS.find(f => !progress[f.id])?.id ?? null;
+  const top = highestCleared(progress);
+  return top < TOP_FLOOR ? top + 1 : null;
+}
+
 export function highestCleared(progress) {
   return FLOORS.reduce((top, f) => ((progress[f.id] ?? 0) > 0 ? f.id : top), 0);
 }

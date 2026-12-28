@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, difficultyHealth, dungeonScale, entryBlock, floorOf, foeStats, hardestFor, highestCleared, isUnlocked, levelFor, levelsShort, recommendedParty, recommendedPower, regionOf, winPays } from '@ascension/shared';
+import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, difficultyHealth, dungeonScale, entryBlock, floorOf, foeStats, hardestFor, isUnlocked, levelFor, levelsShort, nextUncleared, recommendedParty, recommendedPower, regionOf, winPays } from '@ascension/shared';
 import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { PartyStrip } from '../components/Shell.jsx';
@@ -160,8 +160,9 @@ function FloorDetail({ me, floorId, wide }) {
   const taken = party?.floorId === floorId && !leading; // their party goes to this floor
   const [picked, setPicked] = useState(null);
   const [company, setCompany] = useState(false);
-  // The hardest one they can enter is the one still worth clearing.
-  const difficultyId = picked ?? hardestFor(c, floorId) ?? (taken ? party.difficultyId : 'normal');
+  // Full access should not automatically select Legendary on unplayed floors.
+  const suggested = c.progress.allFloorsUnlocked ? null : hardestFor(c, floorId);
+  const difficultyId = picked ?? suggested ?? (taken ? party.difficultyId : 'normal');
   const partySize = recommendedParty(floorId);
   const floor = floorOf(floorId);
   const block = entryBlock(c, floorId, difficultyId);
@@ -204,7 +205,7 @@ function FloorDetail({ me, floorId, wide }) {
         </div>
       </div>
       <p className="fd-bonus">
-        {pay.first && <><strong>First clear</strong> · 2× EXP &amp; gold + {floorId < FINE_FLOOR ? 'Rare gear' : 'Rare or better'}{harder && `. Opens ${harder.name}`}. </>}
+        {pay.first && <><strong>First clear</strong> · 2× EXP &amp; gold + {floorId < FINE_FLOOR ? 'Rare gear' : 'Rare or better'}{harder && !isUnlocked(c.progress, floorId, harder.id) && `. Opens ${harder.name}`}. </>}
         {pay.less > 0 ? `Level penalty −${Math.round(pay.less * 100)}% EXP & gold.` : !pay.first && 'A cleaner fight pays more.'}
       </p>
       {wide && <DropChances floorId={floorId} difficultyId={difficultyId} />}
@@ -322,7 +323,7 @@ export default function Tower() {
   const [params, setParams] = useSearchParams();
   const [choosing, setChoosing] = useState(false);
   const wide = useMedia('(min-width: 1024px)');
-  const next = Math.min(highestCleared(progress) + 1, TOP_FLOOR);
+  const next = nextUncleared(progress) ?? TOP_FLOOR;
   const asked = Number(params.get('floor'));
   const floorId = FLOORS.some((f) => f.id === asked) ? asked : (me.fight?.floorId ?? next);
   const pick = (id) => setParams({ floor: id }, { replace: true, preventScrollReset: true });
@@ -330,7 +331,7 @@ export default function Tower() {
   return (
     <div className="tower-map relative isolate flex-1 lg:absolute lg:inset-0 lg:overflow-hidden">
       <div className="tower-landscape absolute inset-x-0 top-0 -z-10 h-[clamp(12rem,30dvh,20rem)] lg:inset-0 lg:h-auto" aria-hidden="true">
-        <TowerView mode="map" floor={floorId} unlocked={next} onSelect={pick} />
+        <TowerView mode="map" floor={floorId} unlocked={progress.allFloorsUnlocked ? TOP_FLOOR : next} onSelect={pick} />
       </div>
       {/* The empty middle lets clicks and drags through to the tower. */}
       <div className="tower-layout">
