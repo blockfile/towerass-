@@ -32,7 +32,7 @@ const recipes = {
   antlerPriest: ['weapon', 'Healing and support', 'Healing you give +@8%.'],
   altarHare: ['boots', 'Movement and dodge', 'Dodge recharge time −@3%.'],
   antlerOffering: ['ring', 'Healing and support', 'Healing you receive +@4%.'],
-  lastLantern: ['weapon', 'Attack and cast speed', 'Cast times −@6%.'],
+  lastLantern: ['weapon', 'Attack and cast speed', 'Cast times −@8%.'],
   emptyWaders: ['weapon', 'Attack and cast speed', 'Attack speed +@4%.'],
   lampHeron: ['weapon', 'Damage', 'Ranged physical damage +@5%.'],
   eldergrove: ['armor', 'Healing and support', 'When your HP drops below 30%, gain a shield for @6% of max HP for 5 s. Once every 30 s.'],

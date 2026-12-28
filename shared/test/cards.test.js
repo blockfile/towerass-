@@ -172,9 +172,9 @@ test('stacked static bonuses affect hero stats and actual attack and casting tim
   assert.ok(attackRate('warrior', { ...fast, attrs: { agi: 99 } }) <= MAX_ATTACK_RATE);
   const caster = stats(weapon('lastLantern', 'devourHour', 'lastLantern'), gear('helmet', 'bellringer'));
   close(caster.cooldown, .07);
-  close(caster.castSpeed, .12);
+  close(caster.castSpeed, .16);
   const fire = skillAt('fireball');
-  close(spellTiming(fire, caster).wind / spellTiming(fire, base).wind, .88);
+  close(spellTiming(fire, caster).wind / spellTiming(fire, base).wind, .84);
   const armor = stats(gear('armor'));
   assert.ok(Math.abs(stats(gear('armor', 'cisternHeart')).hp - 1.05 * armor.hp) < 1);
   assert.ok(Math.abs(stats(gear('armor', 'sandcastle')).def - 1.04 * armor.def) < 1);

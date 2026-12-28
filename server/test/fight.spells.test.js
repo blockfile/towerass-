@@ -42,6 +42,37 @@ it.each(['fireball', 'starfall', 'blizzard', 'cataclysm', 'skyAnswers', 'midwint
   expect(foe.hp).toBe(foe.maxHp);
 });
 
+it.each([[1, .16, 3], [10, 3, 2]])('rank %i Cloudburst starts its rain and lightning timer only at release', (rank, wind, rain) => {
+  const { fight, h, foe } = arena('cloudburst', 0, { job: 'stormcaller', jobLevel: 70, skills: { cloudburst: rank } });
+  cast(fight, h, 'cloudburst');
+  expect(h.casting.hit - fight.now).toBeCloseTo(wind);
+  expect(h.ready.cloudburst - fight.now).toBeCloseTo(13);
+  expect(of(run(fight, wind - .08), 'field')).toHaveLength(0);
+  expect(foe.hp).toBe(foe.maxHp);
+  const events = run(fight, rain);
+  const [field] = of(events, 'field', { s: 'cloudburst' });
+  expect(field.until - field.born).toBeCloseTo(rain);
+  const ticks = of(events, 'dmg', { s: 'cloudburst' });
+  expect(ticks).toHaveLength(rain * 2);
+  const lightning = of(run(fight, .2), 'dmg', { s: 'cloudburst' });
+  expect(lightning).toHaveLength(1);
+  expect(lightning[0].n).toBeGreaterThan(ticks[0].n);
+});
+
+it('interrupting rank 10 Cloudburst refunds the cast and leaves no rain or delayed lightning', () => {
+  const { fight, h, foe } = arena('cloudburst', 0, { job: 'stormcaller', jobLevel: 70, skills: { cloudburst: 10 } });
+  cast(fight, h, 'cloudburst');
+  run(fight, 2.8);
+  expect(h.mana).toBeLessThan(h.stats.mana);
+  press(fight, h, 'dodge');
+  expect(h.ready.cloudburst).toBeLessThanOrEqual(fight.now);
+  expect(h.mana).toBe(h.stats.mana);
+  const events = run(fight, 4);
+  expect(of(events, 'castCancel')).toHaveLength(1);
+  expect(of(events, 'field')).toHaveLength(0);
+  expect(foe.hp).toBe(foe.maxHp);
+});
+
 it('a failed dodge leaves the cast intact and a dodge after release cannot refund a falling spell', () => {
   const { fight, h, foe } = arena('cataclysm', 100);
   const at = fight.now;

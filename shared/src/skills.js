@@ -297,7 +297,7 @@ export const SKILLS = Object.fromEntries([...list, ...SUPERIOR_ROWS, ...WAY_ROWS
 // release, the recovery after release and the interval between pulses separate.
 const maxCast = {
   fireball: 3, cinderfield: 2, starfall: 4, blizzard: 4.5, cataclysm: 5,
-  skyAnswers: 4, midwinter: 4.5, fork: .55, sunLance: 3, winterBreath: .6, fallingShelf: 3,
+  cloudburst: 3, skyAnswers: 4, midwinter: 4.5, fork: .55, sunLance: 3, winterBreath: .6, fallingShelf: 3,
   longDraw: 1.2, skyfallVolley: 1.8, briarMaze: .9, horizonShot: 3, wildHunt: 1.5,
   lanceBolt: .95, blackthorn: .7,
   judgement: 1.5, daybreak: 3, callBack: .9, fountain: .7, hallowedRain: 2,
