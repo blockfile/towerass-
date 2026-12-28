@@ -5,7 +5,7 @@ import { apiLimit, authLimit, body, hasCharacter, idParam, objectId, signedIn } 
 import { GameError } from '../lib/errors.js';
 import { Account } from '../models/index.js';
 import { SESSION_COOKIE, addEmail, login, readSession, register, sessionCookie, signIn } from '../services/auth.js';
-import { createCharacter, meView, selectCharacter } from '../services/characters.js';
+import { createCharacter, deleteCharacter, meView, selectCharacter } from '../services/characters.js';
 import { getFight } from '../services/fights.js';
 import { addSocket, buyDraught, dispose, enhance, equip, insertCard, removeSocket, unequip } from '../services/inventory.js';
 import { learn, reset, setSlots, setCastRank, suggest, train, resetStats, changeJob, saveKeys } from '../services/skills.js';
@@ -78,6 +78,13 @@ export function apiRoutes(live) {
   r.post('/characters/:id/select', idParam, async (req, res) => {
     await selectCharacter(req.account, req.params.id);
     if (String(req.account.characterId) !== req.params.id) live.heroSwitched(req.account._id);
+    res.json(await me(req));
+  });
+
+  r.post('/characters/:id/delete', idParam, body(z.strictObject({ name: z.string().min(1).max(32) })), async (req, res) => {
+    const switched = await deleteCharacter(req.account, req.params.id, req.input.name);
+    if (switched) live.heroSwitched(req.account._id);
+    live.heroDeleted(req.params.id);
     res.json(await me(req));
   });
 

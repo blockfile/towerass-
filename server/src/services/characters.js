@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, cleanCastRanks, gainJobExp, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
-import { Account, Character, Fight, Item, Sale, WalletLink } from '../models/index.js';
+import { Account, Character, Fight, Item, Listing, Sale, WalletLink } from '../models/index.js';
 
 export const secureRng = () => new Rng(crypto.randomBytes(4).readUInt32LE());
 
@@ -107,14 +107,18 @@ export async function meView(account) {
 const keyOf = (name) => name.normalize('NFKC').toLowerCase();
 const FOLK = new Set(TOWNSFOLK.map((f) => keyOf(f.name)));
 
+/** Serialize roster changes so selection cannot point to a hero deleted by another tab. */
+const lockRoster = (account, session) => Account.findOneAndUpdate(
+  { _id: account._id }, { $set: { updatedAt: new Date() } }, { session },
+);
+
 export async function createCharacter(account, { name, classId }) {
   const nameKey = keyOf(name);
   if (FOLK.has(nameKey)) throw new GameError(409, 'name_taken', 'Someone in town already has that name.');
   const starter = [`en.${CLASSES[classId].weapon}`, 'en.armor'].map((templateId) => makeItem({ templateId, rarity: 'common', level: 1 }));
   try {
     await withTransaction(async (session) => {
-      // Writing to the account serializes two simultaneous creations, so the limit holds.
-      const locked = await Account.findOneAndUpdate({ _id: account._id }, { $set: { updatedAt: new Date() } }, { session });
+      const locked = await lockRoster(account, session);
       if ((await Character.countDocuments({ accountId: locked._id }).session(session)) >= CHARACTER_LIMIT) {
         throw new GameError(409, 'character_limit', `An account can have ${CHARACTER_LIMIT} heroes.`);
       }
@@ -129,6 +133,37 @@ export async function createCharacter(account, { name, classId }) {
 }
 
 export async function selectCharacter(account, id) {
-  if (!(await Character.exists({ _id: id, accountId: account._id }))) throw new GameError(404, 'no_character', 'That hero does not exist.');
-  await Account.updateOne({ _id: account._id }, { characterId: id });
+  await withTransaction(async (session) => {
+    const locked = await lockRoster(account, session);
+    if (!(await Character.exists({ _id: id, accountId: locked._id }).session(session))) throw new GameError(404, 'no_character', 'That hero does not exist.');
+    await Account.updateOne({ _id: locked._id }, { characterId: id }, { session });
+  });
+}
+
+/** Only current possessions belong to this hero. Keep settled trades and shared fight history. */
+export function deleteCharacter(account, id, name) {
+  return withTransaction(async (session) => {
+    const locked = await lockRoster(account, session);
+    const owner = { accountId: locked._id };
+    const hero = await Character.findOne({ ...owner, _id: id }).select('name fightId').session(session).lean();
+    if (!hero) throw new GameError(404, 'no_character', 'That hero does not exist.');
+    if (hero.name !== name) throw new GameError(400, 'wrong_name', 'Enter the exact name of the hero to delete.');
+    if (hero.fightId) throw new GameError(409, 'in_fight', 'Finish this hero’s fight before deleting them.');
+    if (await Listing.exists({ $or: [
+      { sellerId: id, status: { $in: ['open', 'held'] } },
+      { 'hold.buyerId': id, status: 'held' },
+    ] }).session(session)) {
+      throw new GameError(409, 'listed', 'Remove this hero’s listings and finish any pending market trades first.');
+    }
+
+    // Competing gear, trade and fight transactions also write this hero, forcing a retry on conflict.
+    await Character.deleteOne({ ...owner, _id: id }, { session });
+    await Item.deleteMany({ characterId: id }, { session });
+    const switched = String(locked.characterId) === id;
+    if (switched) {
+      const next = await Character.findOne(owner).sort({ createdAt: 1, _id: 1 }).select('_id').session(session).lean();
+      await Account.updateOne({ _id: locked._id }, { characterId: next?._id ?? null }, { session });
+    }
+    return switched;
+  });
 }

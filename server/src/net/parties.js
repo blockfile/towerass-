@@ -271,6 +271,12 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
     has: (id) => partyOf.has(id),
     matesOf: (id) => (partyOf.has(id) ? ids(partyOf.get(id)).filter((other) => other !== id) : []),
     refresh,
+    forget(id) {
+      const party = partyOf.get(id);
+      if (party) remove(party, id);
+      invitations = invitations.filter((invite) => invite.host !== id && invite.guest !== id);
+      manners.delete(id);
+    },
     connected(id) {
       const p = partyOf.get(id);
       if (!p) return gateway.send(id, { t: 'party', party: null });

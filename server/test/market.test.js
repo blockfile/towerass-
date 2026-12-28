@@ -111,6 +111,19 @@ describe('monster card listings', () => {
 });
 
 describe('selling and buying', () => {
+  it('protects open listings and keeps sold gear with the buyer when a seller is deleted', async () => {
+    const seller = await trader();
+    const buyer = await trader();
+    const itemId = await give(seller);
+    const listing = await list(seller, { itemId, price: 100 });
+    const path = `/characters/${seller.id}/delete`;
+    expect(await code(seller, path, { name: seller.name }, 409)).toBe('listed');
+    await post(buyer, '/market/buy', { listingId: listing.id, price: 100 });
+    await post(seller, path, { name: seller.name });
+    expect(String((await Item.findById(itemId)).characterId)).toBe(buyer.id);
+    expect(await Sale.countDocuments({ sellerId: seller.id })).toBe(1);
+  });
+
   it('lets a Warrior sell a looted staff to a Mage while enforcing equipment restrictions', async () => {
     const [warrior, mage] = await Promise.all([trader(), trader({ classId: 'mage' })]);
     const itemId = await give(warrior, { templateId: 'en.staff', classId: 'warrior' });

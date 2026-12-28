@@ -11,7 +11,7 @@ import hall from '../assets/rooms/hall.webp';
 import { Glyph, ItemIcon, Spire } from './icons.jsx';
 import AudioSettings from './AudioSettings.jsx';
 import Experience from './Experience.jsx';
-import { Button, Loading, Money, Slab, toast } from './ui.jsx';
+import { Button, Dialog, Loading, Money, Slab, toast } from './ui.jsx';
 
 /** What a hero has with them everywhere. The Tower, the forge and the market are places: their doors are in town. */
 const LINKS = [['/town', 'Town', 'town'], ['/party', 'Party', 'party'], ['/hero', 'Hero', 'hero']];
@@ -33,7 +33,48 @@ export function useSignOut() {
   });
 }
 
+function DeleteHero({ hero, current, onClose }) {
+  const [name, setName] = useState('');
+  const remove = useMutation({
+    mutationFn: () => api.post(`/characters/${hero.id}/delete`, { name }),
+    onSuccess: ({ me }) => {
+      setMe(me);
+      if (current !== me.character?.id && me.character) net.takeOver();
+      onClose();
+      toast(`${hero.name} deleted.${current === hero.id && me.character ? ` Now playing ${me.character.name}.` : ''}`, 'good');
+    },
+    onError: (error) => toast(error.message, 'bad'),
+  });
+
+  return (
+    <Dialog open title="Delete character?" onClose={onClose} actions={(
+      <>
+        <Button size="sm" disabled={remove.isPending} onClick={onClose}>Cancel</Button>
+        <Button size="sm" variant="danger" busy={remove.isPending} disabled={name !== hero.name} onClick={() => remove.mutate()}>Delete character</Button>
+      </>
+    )}>
+      <div className="mb-4 flex items-center gap-3 border-y border-dusk-600 bg-dusk-950/50 p-3">
+        <ClassIcon id={hero.classId} className="size-11 shrink-0" />
+        <div>
+          <strong className="block text-xl wrap-anywhere text-gold">{hero.name}</strong>
+          <span className="text-sm text-bone-dim">Level {hero.level} {CLASSES[hero.classId].name} · Job {hero.jobLevel}</span>
+        </div>
+      </div>
+      <p><strong className="text-blood">This is permanent.</strong> You’ll lose this hero’s progress, equipment, cards, gold and everything in their bag.</p>
+      <p className="mt-2 text-sm text-bone-dim">Your account, linked wallets and other heroes will stay intact.</p>
+      <label className="mt-5 block">
+        Type <strong className="wrap-anywhere text-gold">{hero.name}</strong> exactly to confirm
+        <span className="slab slab-field mt-2 block [--edge:var(--color-dusk-500)] [--face:var(--color-dusk-950)]">
+          <input className="h-12 w-full bg-transparent px-3 text-bone outline-none" value={name} onChange={(e) => setName(e.target.value)} disabled={remove.isPending} autoCapitalize="none" autoComplete="off" spellCheck={false} />
+        </span>
+      </label>
+      {remove.isError && <p role="alert" className="mt-3 text-blood">{remove.error.message}</p>}
+    </Dialog>
+  );
+}
+
 function HeroMenu({ me }) {
+  const [deleting, setDeleting] = useState(null);
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const trigger = useRef(null);
@@ -84,8 +125,8 @@ function HeroMenu({ me }) {
             {c.gold >= COMPACT_GOLD_AT && <Money amount={c.gold} className="mb-3 lg:hidden" />}
             <ul className="grid gap-2">
               {me.characters.map((h) => (
-                <li key={h.id}>
-                  <button type="button" aria-pressed={h.id === c.id} disabled={select.isPending} onClick={() => (h.id === c.id ? setOpen(false) : select.mutate(h.id))} className="slab slab-btn flex min-h-12 w-full items-center gap-3 px-3 text-left">
+                <li key={h.id} className="flex items-stretch gap-1.5">
+                  <button type="button" aria-pressed={h.id === c.id} disabled={select.isPending} onClick={() => (h.id === c.id ? setOpen(false) : select.mutate(h.id))} className="slab slab-btn flex min-h-12 min-w-0 flex-1 items-center gap-3 px-3 text-left">
                     <ClassIcon id={h.classId} className="size-7" />
                     <span className="min-w-0 flex-1 py-2">
                       <span className="block leading-tight font-bold wrap-anywhere">{h.name}</span>
@@ -95,6 +136,15 @@ function HeroMenu({ me }) {
                       {h.id === c.id && <span className="block text-sm text-gold">{c.expToNext ? `${number(c.exp)} / ${number(c.expToNext)} EXP` : 'Highest level reached'}</span>}
                     </span>
                     {h.id === c.id && <Glyph id="check" className="size-5 text-verdigris" />}
+                  </button>
+                  <button type="button" className="flex min-h-11 min-w-12 flex-col items-center justify-center gap-1 rounded-sm text-xs text-bone-dim hover:bg-blood/10 hover:text-blood focus-visible:text-blood" aria-label={`Delete ${h.name}`} aria-haspopup="dialog" disabled={select.isPending} onClick={() => {
+                    setOpen(false);
+                    setDeleting(h);
+                  }}>
+                    <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                    </svg>
+                    Delete
                   </button>
                 </li>
               ))}
@@ -111,6 +161,10 @@ function HeroMenu({ me }) {
           </div>
         </Slab>
       )}
+      {deleting && <DeleteHero hero={deleting} current={c.id} onClose={() => {
+        setDeleting(null);
+        trigger.current?.focus();
+      }} />}
     </div>
   );
 }

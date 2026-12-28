@@ -11,7 +11,9 @@ const missingItem = () => new GameError(404, 'no_item', 'You no longer have that
 
 /** Load and lock the character: bumping a field makes concurrent changes to the same hero run one after another. */
 export async function lockCharacter(id, session) {
-  return Character.findOneAndUpdate({ _id: id }, { $set: { updatedAt: new Date() } }, { session, returnDocument: 'after' });
+  const hero = await Character.findOneAndUpdate({ _id: id }, { $set: { updatedAt: new Date() } }, { session, returnDocument: 'after' });
+  if (!hero) throw new GameError(404, 'no_character', 'That hero does not exist.');
+  return hero;
 }
 
 export async function bagCount(characterId, session) {
