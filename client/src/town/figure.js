@@ -34,6 +34,7 @@ function stow({ joints: j }, classId) {
     put(j.hips, main, [-0.2, 0.05, -0.1], [-2.6, 0, -0.25]);
     put(j.hips, held(j.handL), [0.2, 0.05, -0.1], [-2.6, 0, 0.25]);
   } else if (classId === 'archer') put(j.chest, main, [0, 0.26, -0.38], [0, 0, 0.75]);
+  else if (classId === 'necromancer') put(j.chest, main, [-.047, .226, -.324], [.14, Math.PI, .28]);
   else if (classId === 'mage') put(j.chest, main, [0.02, 0.08, -0.32], [0, 0, 0.5]);
   // The lute shows its face, neck over the right shoulder.
   else if (classId === 'bard') put(j.chest, main, [0.06, 0.1, -0.3], [0.08, Math.PI, 0.55]);
@@ -171,6 +172,7 @@ export class Wardrobe {
 const AT_EASE = {
   warrior: { chest: [-0.03, -0.05, 0], head: [0.03, 0.03, 0], armR: [0.02, 0, -0.2], foreR: [-0.3, 0, 0.1], armL: [0.05, 0, 0.2], foreL: [-0.26, 0, -0.1], legR: [0.03, -0.15, -0.09], legL: [-0.06, 0.15, 0.09], shinL: [0.06, 0, 0] },
   assassin: { hips: [0, 0.18, 0.04], chest: [0.06, -0.12, -0.05], head: [0, -0.06, 0], armR: [0.12, 0, -0.32], foreR: [-0.85, 0, 0.55], armL: [0.08, 0, 0.14], foreL: [-0.3, 0, 0], legR: [0.02, -0.1, -0.12], legL: [-0.14, 0.2, 0.06], shinL: [0.2, 0, 0] },
+  necromancer: { chest: [.035,.14,-.03], head: [.083,-.15,.02], armR: [-.34,0,-.28], foreR: [-.9,0,.63], armL: [-.15,0,.27], foreL: [-.36,0,-.12], legR: [.065,0,-.046], legL: [-.083,0,.052] },
   mage: { chest: [-0.02, 0.06, 0], head: [0.04, -0.04, 0], armR: [-0.42, 0, 0.02], foreR: [-1.2, 0, 0.62], armL: [-0.42, 0, -0.02], foreL: [-1.15, 0, -0.62], legR: [0.03, 0, -0.03], legL: [-0.03, 0, 0.03] },
   cleric: { chest: [0, -0.04, 0], head: [0.05, 0.03, 0], armR: [-0.3, 0, 0.02], foreR: [-0.95, 0, 0.6], armL: [-0.3, 0, -0.02], foreL: [-0.9, 0, -0.6], legR: [0.04, 0, -0.03], legL: [-0.05, 0, 0.03] },
   // One hand on the strap, one on the hip.
@@ -223,7 +225,7 @@ export class Figure {
     this.wardrobe = wardrobe;
     this.classId = classId;
     this.phase = phase;
-    this.robed = classId === 'mage' || classId === 'cleric';
+    this.robed = classId === 'mage' || classId === 'cleric' || classId === 'necromancer';
     this.body = wardrobe.take(classId, look, armed);
     this.height = this.body.height;
     const { root, inverses, geometry, joints, capeSegs, orb, drape } = this.body;

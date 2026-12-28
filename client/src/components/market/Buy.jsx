@@ -15,7 +15,7 @@ import { Button, Dialog, Select, Slab, toast } from '../ui.jsx';
 import { Empty, GoodsTile, Price, StackArt, Verdict, goodsColor, goodsLine, goodsTitle, kindOf, priceWords, reachOf, returnedTo } from './parts.jsx';
 
 const SORTS = [['', 'Newest first'], ['best', 'Best for me'], ['cheap', 'Cheapest first'], ['dear', 'Dearest first'], ['level', 'Highest level'], ['rarity', 'Rarest first']];
-const WEAPONS = Object.values(CLASSES).map((c) => [c.weapon, { sword: 'Swords', daggers: 'Daggers', staff: 'Staves', mace: 'Maces', lute: 'Lutes', bow: 'Bows' }[c.weapon]]);
+const WEAPONS = Object.values(CLASSES).map((c) => [c.weapon, { sword: 'Swords', daggers: 'Daggers', staff: 'Staves', mace: 'Maces', lute: 'Lutes', bow: 'Bows', grimoire: 'Grimoires' }[c.weapon]]);
 const PLURAL = { weapon: 'Weapons', helmet: 'Helmets', armor: 'Armor', gloves: 'Gloves', boots: 'Boots', ring: 'Rings', necklace: 'Necklaces', artifact: 'Artifacts' };
 
 /** Orders that only make sense for gear. */

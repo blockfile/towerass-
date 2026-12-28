@@ -33,7 +33,7 @@ import { advanceJump, travelPose } from './travel.js';
 import { buildHero, clipOf, poseHumanoid, windupOf } from './humanoid.js';
 import { damp, disposeTree, ease } from './kit.js';
 
-export const CLASS_MODELS = ['warrior', 'assassin', 'mage', 'cleric', 'bard', 'archer'];
+export const CLASS_MODELS = ['warrior', 'assassin', 'mage', 'cleric', 'bard', 'archer', 'necromancer'];
 /** No boss may hide the arena behind itself. */
 const TALLEST = 4.7;
 const WIDEST = 2.4;
@@ -190,6 +190,7 @@ export class Actor {
       if (!this.returning) name = 'returnCut';
     }
     if (name !== 'draw' && this.kind === 'mage') name = 'staffPulse';
+    if (this.kind === 'necromancer') name = 'attack';
     this.play(name);
     this.basic = { at, hit, end: at + duration };
   }

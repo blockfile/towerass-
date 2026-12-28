@@ -29,6 +29,7 @@
  */
 import { CLASSES } from './classes.js';
 import { PER_POINT } from './jobs.js';
+import { NECROMANCY } from './necromancy.js';
 import { ARCHERY } from './archery.js';
 import { haste } from './combat.js';
 import { reactionsOf, reacts } from './effects.js';
@@ -39,6 +40,7 @@ import { WAY_ROWS, LOANS, LOAN_PRICE, lent } from './weave.js';
 import { UNSEEN } from './unseen.js';
 
 export const STATUSES = {
+  wraith: { name: 'Wraith', bad: false, desc: 'A restless spirit strikes an enemy within 13 m every 1.2 s.' },
   ...Object.fromEntries(Object.entries(BUFFS).map(([id, { name, desc }]) => [id, { name, desc, bad: false }])),
   burn: { name: 'Burn', bad: true, desc: 'Takes fire damage every second.' },
   poison: { name: 'Poison', bad: true, desc: 'Takes poison damage every second.' },
@@ -100,6 +102,7 @@ const LAST_STEP = 0.02;
 
 const list = [
   ...ARCHERY,
+  ...NECROMANCY,
   // ================================================================ Warrior
   { id: 'strike', name: 'Strike', text: 'A wide swing for {power%} blade damage, {r} m far. Hits restore up to {gain} mana per second.', element: 'blade', kind: 'cone', r: 3, arc: 2.2, wind: 0.13, dur: 0.46, power: 1, poise: 1.6, gain: 5, clip: 'attack', fx: 'slash',
     five: ['Hits restore up to 7 mana per second.', (s) => { s.gain = 7; }], ten: ['Reaches further still and fills more of the Break bar.', (s) => { s.r *= 1.05; s.poise = 2.6; }] },
@@ -297,6 +300,8 @@ export const SKILLS = Object.fromEntries([...list, ...SUPERIOR_ROWS, ...WAY_ROWS
 // Preparation at the last native rank, in seconds. Keep the first rank's
 // release, the recovery after release and the interval between pulses separate.
 const maxCast = {
+  raiseDead: 1.4, soulSiphon: 1.7, phantomHost: 4, graveMist: 1.6, deathKnell: 3,
+  soulPyre: 2.2, blackProcession: 4.5, lastJudgment: 4, starlessSky: 3, graveTide: 2.5,
   fireball: 3, cinderfield: 2, starfall: 4, blizzard: 4.5, cataclysm: 5,
   cloudburst: 3, skyAnswers: 4, midwinter: 4.5, fork: .55, sunLance: 3, winterBreath: .6, fallingShelf: 3,
   longDraw: 1.2, skyfallVolley: 1.8, briarMaze: .9, horizonShot: 3, wildHunt: 1.5,

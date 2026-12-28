@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Group, Vector3 } from 'three';
+import { wraith } from '../src/fight/wraith.js';
 import { LOAN_PRICE, SKILLS, placeOfSkill, skillAt, spellTiming } from '@ascension/shared';
 import { skillDemo } from '../src/lib/skillDemo.js';
 import { castFx, fxOf } from '../src/three/spells.js';
@@ -64,6 +66,35 @@ test('only the selected skill’s own follow-ups are included', () => {
   assert.deepEqual(skillDemo(c, 'crosswind').map(a => [a.s.id, a.s.level]),
     [['twinShot', 6], ['fletching', 4], ['lastFeather', 4]]);
   assert.deepEqual(skillDemo(hero('mage'), 'hangingStar').map(a => a.s.kind), ['aid', 'zone']);
+});
+
+test('the Necromancer preview and combat show a single spirit that follows its owner', () => {
+  const c = hero('necromancer');
+  assert.equal(skillDemo(c, 'raiseDead')[0].result, 'Wraith attacks');
+  assert.equal(skillDemo(c, 'soulKeeper')[0].s.id, 'raiseDead');
+  assert.equal(skillDemo(c, 'wakeBell')[0].target, 'ally');
+  const root = new Group();
+  const owner = { id: 1, actor: { object: new Group() }, has: () => false };
+  const ghost = wraith(root, owner);
+  const [mesh] = root.children;
+  ghost.update(.25, 0);
+  assert.equal(mesh.visible, false);
+  owner.has = id => id === 'wraith';
+  ghost.update(.25, .25);
+  assert.equal(mesh.visible, true);
+  const start = mesh.position.clone();
+  owner.actor.object.position.x += 3;
+  ghost.update(.25, .5);
+  assert.ok(mesh.position.x - start.x > 2);
+  const beams = [];
+  ghost.strike({ beam: (p, q) => beams.push([p, q]) }, { actor: { at: () => new Vector3(0, 1, 5) } });
+  assert.deepEqual(beams[0][0], mesh.position);
+  assert.equal(root.children.length, 1);
+  owner.down = true;
+  ghost.update(.25, .75);
+  assert.equal(mesh.visible, false);
+  ghost.dispose();
+  assert.equal(root.children.length, 0);
 });
 
 test('Hammerfall uses a cone sweep even though it shares a dash palette', () => {

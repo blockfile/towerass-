@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Actor } from './actor.js';
 import { castFx, FALL, strikeWith } from './spells.js';
 import { Vfx } from './vfx.js';
+import { wraith } from '../fight/wraith.js';
 import { Shots } from '../fight/shots.js';
 
 const GOLD = '#ffd484';
@@ -25,6 +26,7 @@ export class SkillRehearsal {
     this.v.camera = camera;
     this.v.calm = true;
     this.shots = new Shots(root);
+    this.root = root;
     root.add(this.v.object, ...this.actors.map(a => a.object));
   }
 
@@ -36,7 +38,10 @@ export class SkillRehearsal {
     this.queue = [];
     this.end = 0;
     this.songUntil = 0;
-    const foe = steps.some(step => step.target === 'enemy');
+    this.spirit?.dispose();
+    this.spirit = null;
+    const summon = steps.some(step => step.s?.id === 'raiseDead');
+    const foe = summon || steps.some(step => step.target === 'enemy');
     const friend = steps.some(step => step.party || step.target === 'ally' || groupHeal(step));
     const close = steps.some(step => step.reaction || compact(step.s));
     const width = close ? 1.1 : 1.72;
@@ -170,6 +175,16 @@ export class SkillRehearsal {
       });
       this.at(release + travel, () => this.impact(step, recipient, fx, i));
     }
+    if (s.id === 'raiseDead') {
+      this.at(first, () => { this.spirit = wraith(this.root, { actor: hero, id: 1, has: () => true }); });
+      for (const t of [.48, 1.68]) this.at(first + t, () => {
+        this.spirit.strike(v, { actor: this.enemy });
+        strikeWith(v, s.fx, hero, this.enemy);
+        this.enemy.play('hit');
+        this.hp.enemy -= .22;
+      });
+    }
+    if (s.id === 'soulSiphon') this.at(first + travel, () => v.mend(hero, MINT));
     this.at(last + travel + .48, () => {
       if (target !== 'self') hero.object.rotation.y = hero.object.position.x < recipient.object.position.x ? .95 : -.95;
     });
@@ -230,12 +245,14 @@ export class SkillRehearsal {
     while (this.queue[0]?.time <= this.time) this.queue.shift().run();
     this.hero.song = this.time < this.songUntil;
     for (const actor of this.actors) if (actor.object.visible) actor.update(dt, this.time, this.time);
+    this.spirit?.update(dt, this.time);
     this.shots.update(this.time, dt, this.v.camera, this.v);
     this.v.update(dt, this.time);
     return this.time < this.end;
   }
 
   dispose() {
+    this.spirit?.dispose();
     this.shots.dispose();
     this.v.dispose();
     for (const actor of this.actors) actor.dispose();

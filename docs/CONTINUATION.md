@@ -1,6 +1,14 @@
-# The Ascension · 28 December 2026
+# The Ascension · 29 December 2026
 
 Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost:5180 and the API listens on port 4100. Saving a file under `server/src` or `shared/src` during development restarts the server and ends active fights.
+
+## Necromancer
+
+- The seventh class adds a seventh character slot. Choose Create another hero from the character menu. A new Necromancer starts at Base 1 and Job 1 with a bound grimoire, Soul bolt and Raise dead on key 1.
+- Raise dead summons one timed wraith that follows the caster and attacks on its own. The server credits its owner for damage. The wraith does not occupy a party slot. It stops attacking when the caster goes offline, disappears if the caster falls, and returns on reconnect while the bond is active.
+- The Revenants and Hexes paths lead to Lich and Harbinger. Promotion opens at Base 40 and Job 40. The same 70-point progression and bonus skill points apply. Each promotion offers 16 choices. Grimoires use M.ATK. Every class can find and trade an unbound grimoire, and only Necromancers can equip one.
+- With the larger loot pool, the excess-member boss HP multiplier for rooms with preceding waves now reaches 22% at eight players. The recommended party size and solo HP remain unchanged. The existing 8% multiplier on the final boss still applies.
+- Regression checks include `server/test/necromancer.test.js`, account creation and promotion cases in `server/test/api.test.js`, and the spirit preview in `client/test/skill-demo.test.js`. Use `npm run art -w client -- skills/necromancer` to regenerate its 23 painted icons.
 
 ## Enemy weaknesses and upper-floor cards
 

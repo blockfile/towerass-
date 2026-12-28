@@ -349,7 +349,7 @@ function groupHealth(floorId, level, partySize, boss) {
   const surplus = Math.max(0, partySize - recommended) / (PARTY_LIMIT - recommended);
   // The final boss has no preceding waves and already gets the full group
   // multiplier above. A second large premium makes eight-hero clears drag.
-  const premium = rooms === 0 ? 0.08 : 0.28;
+  const premium = rooms === 0 ? 0.08 : 0.22;
   return (1 + group * extra) * (1 + premium * endurance(floorId) * surplus);
 }
 

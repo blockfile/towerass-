@@ -1,4 +1,4 @@
-import { cardSkill, weaponContact, weaponElement, propertyRate, FAVORED_SIZE, SIZE_BONUS, ITEM_TEMPLATES } from '@ascension/shared';
+import { WRAITH, cardSkill, weaponContact, weaponElement, propertyRate, FAVORED_SIZE, SIZE_BONUS, ITEM_TEMPLATES } from '@ascension/shared';
 import { buffCards, spent, interruptedCards, refreshPace } from './cardActions.js';
 import { contact, allDamage, cardHit, extraHit, buildBreak } from './cardDamage.js';
 import { shieldGiven } from './cardSupport.js';
@@ -308,6 +308,27 @@ export const skills = {
 
   // ---------------------------------------------------------------- damage
 
+  // A summon is a timed effect owned by its caster. It cannot draw aggro, take a
+  // party slot, roll loot or trigger effects that require another player input.
+  tendWraith(h) {
+    const bond = h.statuses.get('wraith');
+    if (!bond || this.result || !h.online || this.now >= bond.until || this.now < (bond.next ?? bond.since + .3)) return;
+    let target;
+    let best = Infinity;
+    for (const foe of this.foes) {
+      if (foe.dead || this.sleeping(foe)) continue;
+      const distance = dist(h, foe) - foe.radius;
+      if (distance > WRAITH.reach) continue;
+      const priority = foe.statuses.has('cursed') ? distance - WRAITH.reach - 1 : distance;
+      if (priority < best) { target = foe; best = priority; }
+    }
+    if (!target) return;
+    bond.next = this.now + WRAITH.interval;
+    const damage = attackOf(h.stats, SKILLS.raiseDead) * bond.value * (1 + mod(h, 'wraithPower'))
+      * (target.statuses.has('cursed') ? 1 + WRAITH.cursedBonus : 1) * this.force(h, target);
+    this.wound(target, h, damage, { s: 'raiseDead', e: 'shadow' });
+  },
+
   /** A cast hits these enemies at one moment. `share` lowers the damage of side shots. */
   strike(h, foes, job, share = 1) {
     const { skill } = job;
@@ -330,6 +351,11 @@ export const skills = {
     const hit = foes.filter((f) => this.strikeFoe(h, f, job, share));
     this.reached(h, hit, job);
     if (!hit.length) return;
+    if (skill.id === 'soulBolt' && h.classId === 'necromancer' && this.now >= (h.harvestAt ?? 0)
+        && hit.some(f => f.statuses.has('cursed'))) {
+      this.fillMana(h, .01);
+      h.harvestAt = this.now + 2;
+    }
     if (job.sequence && job.sequence === h.sequence) h.sequence.until = this.now + h.sequence.window;
     if (!before) {
       // The first hit of each successful basic cast draws only the recovery earned since the last.

@@ -4,7 +4,7 @@
  * A player with `combos` also sees what effects make of a skill, theirs and their allies': they set up, wait a
  * moment for a combo, leave it to the greatest blow and keep the wrong element back. Everyone else plays as if there were no combos.
  */
-import { CLASSES, STATUSES, TAKES, UNSEEN, WEAK, healingPower, forward, spellTiming, inShape, isBehind, isStrong, meet, skillAt, skillOf } from '@ascension/shared';
+import { CLASSES, STATUSES, TAKES, UNSEEN, WEAK, WRAITH, healingPower, forward, spellTiming, inShape, isBehind, isStrong, meet, skillAt, skillOf } from '@ascension/shared';
 
 /** Damage per second of an ordinary hero as a multiple of attack. */
 const DPS = 2.5;
@@ -275,6 +275,13 @@ export class Tactics {
     const time = adds(fight, o, s.id, this.strength(s), lasts);
     const dps = (DPS * o.stats.atk) / h.stats.atk;
     switch (s.id) {
+      case 'wraith': {
+        // A refresh adds time to a single spirit. Value only the extra strikes.
+        const targets = fight.foes.filter(f => !f.dead && near(f, o.x, o.z) <= WRAITH.reach + f.radius);
+        if (!targets.length) return 0;
+        const bonus = targets.some(f => f.statuses.has('cursed')) ? WRAITH.cursedBonus : 0;
+        return time / WRAITH.interval * s.value * (1 + bonus) * (1 + (h.mods.wraithPower ?? 0));
+      }
       case 'echo':
         return time * s.value * dps * 0.9;
       case 'might':

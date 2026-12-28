@@ -167,7 +167,7 @@ export function itemProfile(template, rarity) {
   const ring = slot === 'ring' && !boss;
   const weights = ring ? { [main]: { hp: 1.55, def: 1.3, speed: 1.6, mana: 1.8, atk: .98, matk: 1.08, crit: 2.1, critDmg: 1.85 }[main] }
     : { ...(fixed ?? SLOTS[slot].leans[lean]) };
-  if (weapon === 'staff') {
+  if (weapon === 'staff' || weapon === 'grimoire') {
     weights.matk = weights.atk * 1.08;
     delete weights.atk;
     if (weights.crit) {

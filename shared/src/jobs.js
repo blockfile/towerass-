@@ -71,7 +71,7 @@ export const PATH_STATS = {
   hymns: ['int', 'dex'],
 };
 /** Each class's basic attack uses one stat. */
-export const BASIC_STATS = { warrior: ['str'], assassin: ['str'], mage: ['int'], cleric: ['int'], bard: ['int'], archer: ['dex'] };
+export const BASIC_STATS = { warrior: ['str'], assassin: ['str'], mage: ['int'], cleric: ['int'], bard: ['int'], archer: ['dex'], necromancer: ['int'] };
 export { jobMilestones };
 /** Derived from the current path, independent of training cost and cap. */
 export function jobBonus(classId, jobLevel, job) {

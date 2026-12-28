@@ -100,6 +100,22 @@ export const CLASSES = {
     ],
     passive: { id: 'clearShot', name: 'Clear shot', desc: 'Your arrows deal 12% more damage to targets at least 6 m away on impact.' },
   },
+  necromancer: {
+    id: 'necromancer',
+    name: 'Necromancer',
+    role: 'Summoner or weakener',
+    summary: 'Raise a wraith to fight at your side. Bind enemies with curses or call the dead to finish them.',
+    weapon: 'grimoire',
+    base: { hp: 103, mana: 94, atk: 17, def: 8, crit: 7, critDmg: 150, speed: 100 },
+    growth: { hp: 13.4, mana: 4.6, atk: 3, def: 1.5 },
+    basic: 'soulBolt',
+    starter: 'raiseDead',
+    paths: [
+      { id: 'revenants', name: 'Revenants', role: 'Damage', desc: 'Summon the dead and direct their attacks.', skills: ['raiseDead', 'boneLance', 'soulKeeper', 'boneMantle', 'soulSiphon', 'deadLetters', 'phantomHost'] },
+      { id: 'hexes', name: 'Hexes', role: 'Weakener', desc: 'Spread curses, bind foes and shelter the living.', skills: ['evilEye', 'graspingHands', 'graveChill', 'wakeBell', 'graveMist', 'lastRites', 'deathKnell'] },
+    ],
+    passive: { id: 'soulHarvest', name: 'Soul harvest', desc: 'Your basic attacks restore 1% of maximum mana on hitting a cursed enemy, once every 2 s.' },
+  },
 };
 
 export const CLASS_IDS = Object.keys(CLASSES);

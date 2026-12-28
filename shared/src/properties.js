@@ -36,7 +36,7 @@ export const imbueCost = (item, element) => element ? 20 + 2 * item.level : 0;
 
 // A size advantage applies to direct weapon hits only. Unfavoured sizes keep full damage.
 export const FAVORED_SIZE = {
-  sword: 'medium', daggers: 'small', bow: 'large', mace: 'large', staff: 'medium', lute: 'small',
+  sword: 'medium', daggers: 'small', bow: 'large', mace: 'large', staff: 'medium', lute: 'small', grimoire: 'medium',
 };
 export const SIZE_BONUS = 5;
 

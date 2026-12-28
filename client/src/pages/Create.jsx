@@ -56,7 +56,7 @@ export default function Create() {
 
         <section className="creation-choices">
           <h1>Choose your class</h1>
-          <fieldset className="scroll-thin">
+          <fieldset className="scroll-thin" style={{ '--classes': CLASS_IDS.length }}>
             <legend className="sr-only">Class</legend>
             {CLASS_IDS.map(id => (
               <label key={id} className="slab slab-btn slab-field class-card" style={{ '--class': classColors[id] }}>

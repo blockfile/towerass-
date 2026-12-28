@@ -87,6 +87,32 @@ function attack(id, name, emblem, fx, kind, element, status, power, mana, cd, hi
 }
 
 export const ADVANCED = {
+  lich: [
+    attack('cryptFrost', 'Crypt frost', 'graspingHands', 'frost', 'line', 'ice', 'slow', 1.95, 13, 7),
+    passive('lostPages', 'Lost pages', 'deadLetters', 'manaPct'),
+    passive('reliquary', 'Reliquary', 'boneMantle', 'defPct'),
+    rally('soulVessel', 'Soul vessel', 'raiseDead', 'ward', 'swift', 'shield', true),
+    passive('hollowFlame', 'Hollow flame', 'phantomHost', 'dot'),
+    attack('ashenRoad', 'Ashen road', 'boneLance', 'cinder', 'line', 'fire', 'burn', 3.25, 21, 12, 2),
+    passive('veilPiercer', 'Veil piercer', 'soulBolt', 'vsStatus'),
+    passive('unearthly', 'Unearthly', 'soulKeeper', 'perfectMana'),
+    attack('starlessSky', 'Starless sky', 'phantomHost', 'phantomHost', 'zone', 'shadow', 'cursed', 5.38, 31, 18, 3, .72),
+    passive('lichLore', 'Lich lore', 'deadLetters', 'matkPct'),
+    passive('unquiet', 'Unquiet', 'raiseDead', 'vsBroken'),
+  ],
+  harbinger: [
+    attack('tombSeal', 'Tomb seal', 'evilEye', 'hexSeal', 'zone', 'shadow', 'silenced', 1.6, 12, 7),
+    passive('mournersVeil', 'Mourner’s veil', 'wakeBell', 'buffTime'),
+    passive('graveDust', 'Grave dust', 'graveMist', 'dot'),
+    passive('pallbearer', 'Pallbearer', 'graveChill', 'defPct'),
+    passive('elegy', 'Elegy', 'deathKnell', 'vsSlow'),
+    attack('direPortent', 'Dire portent', 'evilEye', 'hexSeal', 'line', 'shadow', 'sunder', 3, 19, 12, 2),
+    rally('soulShelter', 'Soul shelter', 'wakeBell', 'ward', 'tempo', 'shield'),
+    passive('graveStone', 'Gravestone', 'boneMantle', 'hpPct'),
+    attack('graveTide', 'Grave tide', 'deathKnell', 'siphon', 'zone', 'shadow', 'weaken', 4.95, 27, 17, 3, .66),
+    passive('darkScript', 'Dark script', 'deadLetters', 'matkPct'),
+    passive('omen', 'Omen', 'lastRites', 'poise'),
+  ],
   sharpshooter: [
     technique('whistleBolt', 'Wind reader', 'quickArrow', 0.02, 'Arrows deal {mods.whistleBolt%} more damage when you are at least 9 m away at impact.'),
     rally('spotter', 'Spotter', 'eagleEye', 'bless', 'keen', 'shield'),

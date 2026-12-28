@@ -48,7 +48,50 @@ function springSurge(v, c) {
   v.emit({ at, n: 30, color: '#adffeb', speed: 2.7, up: 5, gravity: 11, life: .83, size: .063, spread: .4 });
 }
 
+// The sigils show the exact footprint at impact. The companion's dart is
+// drawn from its current position in the arena, independently of the caster.
+function graveSeal(color, spark, wisps = 0, drain = false) {
+  return { color, spark, ground: color,
+    land(v, c) {
+      const at = high(c.spot, .085), r = c.s.r;
+      if (!c.i) seal(v, at, color, r, .71);
+      v.ring(at, color, { to: r, life: .39, width: .1 });
+      for (let i = 0; i < wisps; i++) {
+        const a = TAU * i / wisps + c.i * .72;
+        const p = new THREE.Vector3(at.x + Math.sin(a) * r * .66, at.y, at.z + Math.cos(a) * r * .66);
+        v.pillar(p, spark, { radius: .19, height: 1.56, life: .41, power: .72 });
+      }
+      if (drain) v.beam(high(at, .77), c.a.at(.6), spark, { width: .22, life: .33, power: .85, style: 2 });
+      v.emit({ at, color: spark, n: 17, up: 3, speed: r * .63, life: .5, size: .062, spread: .48 });
+    },
+    hit(v, t, c) { v.ring(c.at, spark, { vertical: true, to: c.big * .91, width: .086, life: .32 }); },
+  };
+}
+
 export const FX = {
+  soulBolt: { color: '#76ffdb', spark: '#ac8aff', shot: { look: 'gem', size: .78, trail: 3.5, halo: 2.8 },
+    cast(v, c) { v.flare(c.a.at(.68), '#84ffe3', .88); },
+    hit(v, t, c) { v.flare(c.at, c.color, 1.36); splash(v, c, 10, { dir: null, gravity: -1, drag: 3.5, life: .5 }); } },
+  raiseDead: { color: '#57ffd9', spark: '#b1a1ff',
+    cast(v, c) {
+      const at = flat(c.a);
+      seal(v, at, '#57ffd9', 1.55);
+      v.ring(at, '#cbb1ff', { to: 1.66, width: .105, life: .57 });
+      lift(v, c.a, '#62ffd5', 28);
+    },
+    hit(v, t, c) { v.flare(c.at, c.color, 1.18); splash(v, c, 8, { dir: null, gravity: -.7, drag: 3, life: .44 }); } },
+  boneSpear: { color: '#fff1ce', spark: '#79ffdd',
+    cast(v, c) {
+      const { range, w } = c.s;
+      v.beam(ahead(c, .45, .8), ahead(c, range, .8), '#f8f3dc', { width: .19, life: .22, power: 1.2 });
+      v.beam(ahead(c, .45, .08), ahead(c, range, .08), '#79ffdd', { width: w * .72, life: .39, power: .5 });
+      roll(v, c, '#79ffdd', range, 6, .41);
+    },
+    hit(v, t, c) { splash(v, c, 12, { speed: 6, gravity: 5, life: .41 }); } },
+  hexSeal: graveSeal('#c591ff', '#82ffca'),
+  grip: graveSeal('#9f80ff', '#dcd1ff', 6),
+  siphon: graveSeal('#9a7bff', '#72ffcf', 0, true),
+  phantomHost: graveSeal('#66ebcc', '#b8a2ff', 5),
   spring: { color: '#87f4dd', spark: '#d2ffce', ground: '#4bd6cd', field: 'light',
     cast: springSurge, land: springSurge, expire: springSurge,
     hit: (v, t, c) => splash(v, c, 7, { dir: null, speed: 1.6, up: 2.5, gravity: 6 }) },

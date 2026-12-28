@@ -12,6 +12,7 @@ export const pair = (right, left = mirror(right), o = {}) => [...flat(right).map
 
 /** Units of the recipe => metres in the hand: along the weapon, across it, and what lies in the palm. */
 export const HELD = {
+  grimoire: { long: .235, wide: .235, palm: 0 },
   bow: { long: .43, wide: .43, palm: 0 },
   sword: { long: 0.68, wide: 0.56, palm: -0.21 },
   daggers: { long: 0.44, wide: 0.4, palm: -0.21 },

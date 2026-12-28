@@ -61,6 +61,11 @@ const SWORD = [['M21.5 2.5L20.5 7 10.5 17 7 13.5 17 3.5z'], ['M21.5 2.5L8.7 15.2
 
 /** One line per path: related colours, neighbours easy to tell apart. A skill that mainly gives one status shares its colour. */
 export const SKILL_COLOR = {
+  necromancer: '#83ffed', soulBolt: '#7ce6ff',
+  raiseDead: '#7affe2', boneLance: '#e5e4b8', soulKeeper: '#8ed7fc', boneMantle: '#b2fff2',
+  soulSiphon: '#95d5ff', deadLetters: '#c6bcfe', phantomHost: '#44f5c8',
+  evilEye: '#ca96ff', graspingHands: '#f2c2ee', graveChill: '#a0daff', wakeBell: '#e5b3ff',
+  graveMist: '#8fe9ad', lastRites: '#f9d397', deathKnell: '#ef8ed5',
   quickArrow: '#a1ffdf', twinShot: '#ffe792', broadhead: '#f77758', eagleEye: '#fff395',
   splitVolley: '#ffd088', longDraw: '#ffe2aa', steadyGrip: '#ffa33f', skyfallVolley: '#ffe9c2',
   pinningShot: '#90ffe3', thornSnare: '#aff075', woodcraft: '#93dd87', windstep: '#73e9ff',
@@ -87,7 +92,27 @@ export const SKILL_COLOR = {
 const shaft = [['M2 22l2-6 3-1 8-8-2-2 9-3-3 9-2-2-8 8-1 3z'], ['M4 20L21 3l-2 8-2-2-8 8-1 3z','d']];
 const draw = [['M2 4Q21 3 20 22L17 20Q17 7 4 7zM3 4L20 21 19 22 2 5Z'], ...shaft];
 const leaf = [['M3 21C2 7 10 7 21 3 19 17 12 21 6 19L2 23Z'], ['M5 19L19 6 10 18Z','d']];
+const wraith = [
+  ['M12 1 19 5 21 14 23 18 18 17 18 22 12 18 6 22 6 17 1 18 3 14 5 5Z M12 5 7 8 8 13 12 16 16 13 17 8Z'],
+  ['M12 1V5L7 8 8 13 3 14 5 5Z','l'], ...both('M8 8 11 10V12L9 11Z'),
+];
+const bell = [['M2 17L5 13 6 7 10 4 11 1H13L14 4 18 7 19 13 22 17V19H2ZM9 20H15L13 23H11Z'],['M4 17L7 12 8 8 11 6 10 15Z','l']];
 const SKILL = {
+  soulBolt: [['M23 1 20 11 15 16 14 13 11 10 8 9 15 5 13 8Z'],['M6 10 11 12 14 17 11 22 5 23 1 19 2 13Z'],['M2 13 6 10 11 12 6 14 1 19Z','l']],
+  raiseDead: wraith,
+  boneLance: [['M23 1 20 11 18 9 8 19 8 22 5 23 4 20 1 19 2 16 5 16 15 6 13 4Z'],['M5 16 15 6 13 4 23 1Z','l']],
+  soulKeeper: ringed(...at('translate(4 4) scale(.67)', wraith)),
+  boneMantle: [['M12 1 22 5 21 14 12 23 3 14 2 5 12 1ZM12 5 6 8 7 13 12 18 17 13 18 8Z'],['M12 6 15 9 12 16 9 9Z','l']],
+  soulSiphon: [...around(3,'M12 4 15 1 16 4Q24 8 20 16Q21 8 15 7L15 10Z'),['M12 8 15 13 12 16 9 13Z','l']],
+  deadLetters: [...both('M1 4 10 6 11 21 1 18Z'),...both('M3 8 8 9V11L3 10ZM3 12 8 13V15L3 14Z','d')],
+  phantomHost: [...at('translate(-1 1) scale(.56)',wraith),...at('translate(12 1) scale(.56)',wraith),...at('translate(5 10) scale(.58)',wraith)],
+  evilEye: [['M1 12 7 6 12 4 17 6 23 12 17 18 12 20 7 18ZM5 12 12 17 19 12 12 7Z'],['M12 7 15 12 12 17 9 12Z','l']],
+  graspingHands: [...both('M1 2 5 5 4 11 8 14 6 9 9 10 11 16 10 22 4 19 6 17 1 12Z')],
+  graveChill: around(6, 'M12 1 13 4 16 3 13 7 13 12H11V7L8 3 11 4Z'),
+  wakeBell: bell,
+  graveMist: [['M2 14H17L14 9Q22 9 22 15L20 17H4ZM1 19H21L18 22H4Z'],['M3 12 6 4 10 2 15 9 12 12Z','l']],
+  lastRites: [['M10 1H14V6H21V10H14V22H10V10H3V6H10Z'],['M10 1H12V22H10V10H3V6H10Z','l']],
+  deathKnell: [...at('translate(3 3) scale(.76)', bell),...both('M1 12 2 6 7 2 4 9 4 15Z','l')],
   quickArrow: shaft, twinShot: draw, broadhead: shaft, eagleEye: [['M1 12Q12 -2 23 12Q12 26 1 12ZM7 12L12 17 17 12 12 7Z']],
   splitVolley: draw, longDraw: draw, steadyGrip: draw, skyfallVolley: at(90, shaft),
   pinningShot: at(90, shaft), thornSnare: leaf, woodcraft: leaf, windstep: at(40, leaf), viperShot: shaft, trailSense: leaf, briarMaze: leaf,
@@ -187,6 +212,8 @@ const CLAW = [['M4 2l5 8 .5 11L6 14z'], ['M10 1.5l5 8.5v12l-3.5-8z'], ['M16 3l4.
 
 /** Job skills carry the emblem of a related skill. The tint distinguishes the new cast on the keys. */
 const emblem = {
+  soulPyre: 'fireball', blackProcession: 'phantomHost', plagueBearer: 'graveMist', lastJudgment: 'deathKnell',
+  spiritWalk: 'soulBolt', deathless: 'boneMantle', nightTerrors: 'evilEye', undertaker: 'lastRites',
   falconBolt: 'broadhead', horizonShot: 'longDraw', adderNest: 'viperShot', wildHunt: 'skyfallVolley',
   heartSeeker: 'eagleEye', silentFlight: 'quickArrow', tripWire: 'thornSnare', pathfinder: 'trailSense',
   stormwall: 'aegis', notOneStep: 'unbroken', bedrock: 'ironResolve', standard: 'anthem',
@@ -211,6 +238,8 @@ for (const [id, s] of Object.entries(SKILLS)) {
 
 // A matching crest on the skill, equipped key and timed status.
 const BUFF_ART = {
+  marrowWard: ['#88efde', 'M16 2 28 7 26 20 16 30 6 20 4 7ZM16 6 8 10 10 19 16 25 22 19 24 10Z', 'M16 8 20 12 16 22 12 12ZM5 8 15 3 14 6 8 9Z'],
+  ghostChoir: ['#e5b3ff', 'M6 25 10 20 11 10 16 5 21 10 22 20 26 25 18 23 16 29 14 23ZM12 12 13 17 15 18 15 14ZM20 12 17 14 17 18 19 17Z', 'M3 9 9 5 6 14 7 20 3 17ZM29 9 23 5 26 14 25 20 29 17Z'],
   hawkFocus: ['#67eac5', 'M2 9L12 11L16 16L20 11L30 9L25 16L20 17L16 24L12 17L7 16ZM16 3L20 7L16 12L12 7Z', 'M5 11L13 13L16 18ZM27 11L19 13L16 18Z'],
   trailWind: ['#5de5b5', 'M3 10H19Q24 10 21 6Q26 4 27 9Q27 14 20 14H7ZM5 16H27L23 20H9ZM10 22H20L15 26Z', 'M4 10H18L7 12ZM8 16H26L19 18Z'],
   quiverRhythm: ['#ffce61', 'M7 26L12 6L17 12L13 12L10 27ZM15 26L21 4L25 11L22 10L18 27Z', 'M3 14H28L26 16H5ZM5 18H26L24 20H7Z'],
@@ -240,6 +269,7 @@ export function SkillIcon({ id, art, eager, hold, className, style, plain = fals
 }
 
 const STATUS = {
+  wraith: [SKILL_COLOR.raiseDead, wraith],
   heat: ['#ff9c66', SKILL.kindling],
   overheat: ['#ff5f74', SKILL.cataclysm],
   echo: ['#bc95ff', SKILL.afterimage],
@@ -314,6 +344,13 @@ export function ElementIcon({ id, className = 'size-5', title }) {
 }
 
 const ITEM = {
+  grimoire: [
+    ['M5 2h15l1 1v15H6c-1.5 0-1.5 2 0 2h15v2H5l-2-2V4z'],
+    ['M6 2h2v16H6l-1 .5V3zM6 18h14v2H6l-1-1z','l'],
+    ['M9 7l2.5-2h5L19 7v4l-2.2 1V15h-5.6v-3L9 11z','d'],
+    ['M10.3 8l3 1-.9 1.2-2.1-.3zm7.4 0-3 1 .9 1.2 2.1-.3zM13.6 12h.8v3h-.8z','l'],
+    ['M10 19h3v5l-1.5-1-1.5 1z','d'],
+  ],
   bow: draw,
   sword: SKILL.strike,
   daggers: SKILL.twinFangs,

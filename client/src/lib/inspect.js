@@ -54,6 +54,7 @@ export function statusText(id, v, foe = false) {
       return round(v) + ' damage per second. This effect cannot remove the last HP.';
     case 'slow': return 'Reduces movement speed by ' + percent(v) + '.';
     case 'weaken': return 'Reduces damage dealt by ' + percent(v) + '.';
+    case 'wraith': return 'Strikes an enemy within 13 m for ' + percent(v) + ' shadow damage every 1.2 s.';
     case 'guard': return 'Reduces damage from direct hits by ' + percent(v) + '.';
     case 'regen': return 'Restores ' + round(v) + ' HP per second.';
     case 'aegis': return 'Blocks the next ' + (v === 1 ? 'hit.' : v + ' hits.');

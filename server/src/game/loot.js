@@ -31,7 +31,7 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
   const { classId } = hero;
   const level = floor.level + difficulty.itemLevel;
   const finds = lootOf(floorId);
-  // Roll a slot first. Five weapon types share one slot so armor and accessory
+  // Roll a slot first. All weapon types share one slot so armor and accessory
   // odds stay the same. Only the guaranteed first-clear gift targets the hero.
   const pools = [...Map.groupBy(finds, t => t.slot).values()];
   const ordinary = () => {

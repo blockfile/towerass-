@@ -8,7 +8,7 @@
 import { useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useFrame } from '@react-three/fiber';
-import { Actor } from './three/actor.js';
+import { Actor, CLASS_MODELS } from './three/actor.js';
 import { ENEMIES } from '@ascension/shared';
 import { disposeTree } from './three/kit.js';
 import { bodyOf, loadFoe } from './three/foes/index.js';
@@ -16,7 +16,8 @@ import Stage from './three/Stage.jsx';
 import './gallery.css';
 
 const q = new URLSearchParams(location.search);
-const kinds = (q.get('kind') ?? 'warrior,assassin,mage,cleric,bard,archer').split(',');
+const kinds = q.get('kind')?.split(',') ?? CLASS_MODELS;
+const jobs = q.get('job')?.split(',');
 const num = (k, d) => Number(q.get(k) ?? d);
 const gear = { rarity: q.get('rarity') ?? 'uncommon', region: q.get('region') ?? 'entrance', enhance: num('enhance', 0) };
 const look = q.get('bare') ? {} : { weapon: gear, armor: gear, helmet: gear, gloves: gear, boots: gear };
@@ -46,7 +47,7 @@ function rawMonster(kind, i) {
   }
   return m;
 }
-const build = (k, i) => (ENEMIES[k] && !bodyOf(k)().humanoid && (poses || q.get('stats')) ? rawMonster(k, i) : new Actor(k, { look, elite: !!q.get('elite') }));
+const build = (k, i) => (ENEMIES[k] && !bodyOf(k)().humanoid && (poses || q.get('stats')) ? rawMonster(k, i) : new Actor(k, { look: { ...look, job: jobs?.[i] }, elite: !!q.get('elite') }));
 
 function Lineup() {
   const actors = useMemo(() => kinds.map((k, i) => build(k, i).place((i - (kinds.length - 1) / 2) * num('gap', 1.7), 0, num('yaw', 0.45))), []);

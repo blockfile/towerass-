@@ -8,11 +8,13 @@
  *   fever   metres: every effect on an enemy it strikes also goes to all others that near, and starts anew
  *   readies skills that are ready again at once    back: the hero returns to where the chain began
  */
+import { DEATH_JOBS } from './necromancy.js';
 import { ARCHER_JOBS } from './archery.js';
 
 const again = (...ids) => (s) => { s.readies = ids; };
 export const SUPERIOR_ROWS = [
   ...ARCHER_JOBS,
+  ...DEATH_JOBS,
   // ================================================================ Holdfast (warrior, Bulwark)
   { id: 'aftershocks', kind: 'chain', name: 'Aftershocks', of: 'earthshaker', steps: ['aftershock', 'groundbreak'] },
   { id: 'aftershock', step: 1, name: 'Aftershock', text: 'Follow the tremor, shield first: {range} m forward for {power%} blunt damage to everything in the way. You take {aid.0.grant.0.value%} less damage for {aid.0.grant.0.time} s.', element: 'blunt', kind: 'dash', range: 4, w: 2.6, wind: 0.14, dur: 0.42, power: 1.3, poise: 8, aid: [{ who: 'self', grant: [{ id: 'guard', time: 3, value: 0.1 }] }], clip: 'heavy', fx: 'impact',
@@ -117,6 +119,7 @@ export const SUPERIOR_ROWS = [
 
 /** What a perfect dodge or parry opens from job level 10 on: this old skill, free, and as `change` makes it. */
 export const CLASS_ANSWER = {
+  necromancer: { skill: 'raiseDead', text: 'Raise dead is free and summons your wraith instantly.', change: s => { s.castTime = false; s.wind = .02; s.dur = .34; } },
   archer: { skill: 'twinShot', text: 'Twin shot is free and both arrows strike critically.', change: s => { s.critIf = 'any'; } },
   warrior: { skill: 'shieldBash', text: 'Shield bash is free and fills twice as much of the Break bar.', change: (s) => { s.poise *= 2; } },
   assassin: { skill: 'venomBlade', text: 'Venom blade is free and leaves a bleeding wound too.', change: (s) => { s.to.push({ id: 'bleed', time: 4, power: 0.2 }); } },
@@ -126,6 +129,10 @@ export const CLASS_ANSWER = {
 };
 /** `home`: the skill of the path that "Choose for me" leaves off the keys once the masterpiece is learned. */
 export const SUPERIOR = {
+  lich: { classId: 'necromancer', path: 'revenants', name: 'Lich', role: 'Damage', stats: ['int', 'dex'], chain: 'osseousChain', craft: 'soulPyre', master: 'blackProcession', home: 'boneMantle',
+    answer: { skill: 'boneLance', text: 'Bone lance is free and deals twice the Break damage.', change: s => { s.poise *= 2; } } },
+  harbinger: { classId: 'necromancer', path: 'hexes', name: 'Harbinger', role: 'Weakener', stats: ['int', 'vit'], chain: 'malison', craft: 'plagueBearer', master: 'lastJudgment', home: 'wakeBell',
+    answer: { skill: 'evilEye', text: 'Evil eye is free and weakens enemies by 15% for 5 s.', change: s => { s.to.push({ id: 'weaken', value: .15, time: 5 }); } } },
   sharpshooter: { classId: 'archer', path: 'marksman', name: 'Sharpshooter', role: 'Damage', stats: ['dex', 'luk'], chain: 'crosswind', craft: 'falconBolt', master: 'horizonShot', home: 'splitVolley',
     answer: { skill: 'twinShot', text: 'Twin shot is free. Both arrows pierce and strike critically.', change: s => { s.pierce = true; s.critIf = 'any'; } } },
   ranger: { classId: 'archer', path: 'trapper', name: 'Ranger', role: 'Control', stats: ['dex', 'agi'], chain: 'snareLine', craft: 'adderNest', master: 'wildHunt', home: 'windstep',
