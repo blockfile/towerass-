@@ -19,6 +19,18 @@ describe('attack source in combat', () => {
     expect(burn.crit).toBeUndefined();
   });
 
+  it('adds high M.ATK to both the critical hit and the non-critical burn, without amplifying wards', () => {
+    const { fight, h } = setup('mage', { manaWard: 1 });
+    Object.assign(h.stats, { matk: 1200, crit: 100, critDmg: 180 });
+    cast(fight, h, 'fireball');
+    const events = run(fight, 2);
+    expect(of(events, 'dmg', { s: 'fireball' })[0]).toMatchObject({ n: 6720, crit: 1 });
+    expect(of(events, 'dmg', { dot: 'burn' })[0].n).toBe(864);
+    cast(fight, h, 'manaWard');
+    run(fight, .5);
+    expect(h.shield).toBeCloseTo(1200 * skillAt('manaWard').aid[0].shield.power);
+  });
+
   it('scales mage wards with the magic attack supplied by staves', () => {
     const { fight, h } = setup('mage', { manaWard: 1 });
     cast(fight, h, 'manaWard');

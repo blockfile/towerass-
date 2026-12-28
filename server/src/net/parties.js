@@ -18,7 +18,7 @@ const refuse = (code, message) => new GameError(409, code, message);
 /**
  * Parties, in memory.
  *   gateway   { send, broadcast, isOnline }
- *   load(characterId)   current { characterId, name, classId, level, role, power, look, progress, bagFull }
+ *   load(characterId)   current { characterId, name, classId, level, role, power, offense, look, progress, bagFull }
  *   inFight(characterId)
  *   launch({ characterIds, leaderId, floorId, difficultyId }) -> fight id
  *   onChange(characterId)   joined or left a party
@@ -33,7 +33,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
 
   const ids = (p) => p.members.map((m) => m.characterId);
   const memberOf = (p, id) => p.members.find((m) => m.characterId === id);
-  const publicMember = ({ characterId, name, classId, level, job, jobLevel, role, power, look, bagFull, ready, online }) => ({ characterId, name, classId, level, job, jobLevel, role, power, look, bagFull, ready, online });
+  const publicMember = ({ characterId, name, classId, level, job, jobLevel, role, power, offense, look, bagFull, ready, online }) => ({ characterId, name, classId, level, job, jobLevel, role, power, offense, look, bagFull, ready, online });
   const view = (p) => ({ code: p.code, leaderId: p.leaderId, floorId: p.floorId, difficultyId: p.difficultyId, open: p.open, fighting: !!p.fightId, members: p.members.map(publicMember) });
   const tell = (p) => gateway.broadcast(ids(p), { t: 'party', party: view(p) });
   const unready = (p) => p.members.forEach((m) => (m.ready = false));

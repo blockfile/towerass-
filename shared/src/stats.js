@@ -1,5 +1,5 @@
 import { BUFFS } from './buffs.js';
-import { attackStat, modsOf, statsOf } from './build.js';
+import { attackStat, modsOf, spellBonus, statsOf } from './build.js';
 import { ATTRS, PER_POINT, spendStats, statPoints, statFactor, PATH_STATS, canPromote, jobBonus, totalAttrs } from './jobs.js';
 import { SKILLS, skillAt, spellTiming } from './skills.js';
 import { SUPERIOR } from './superior.js';
@@ -11,6 +11,12 @@ import { TOP_FLOOR, difficultyOf, floorOf } from './floors.js';
 import { ENHANCE_STEP, SLOTS, STATS, STAT_IDS, canEquip, itemStats } from './items.js';
 
 export const CRIT_CAP = 75;
+export const CRIT_DAMAGE = { soft: 350, hard: 500, perPercent: 4 };
+
+function critDamage(raw) {
+  const { soft, hard, perPercent } = CRIT_DAMAGE;
+  return Math.min(hard, Math.min(raw, soft) + Math.max(0, raw - soft) / perPercent);
+}
 
 /** Basic attack cycles per second. A multi-hit attack still takes one cycle. */
 export function attackRate(classId, stats) {
@@ -27,7 +33,9 @@ const tidy = (s) => ({
   castSpeed: s.castSpeed ?? 0,
   def: Math.round(s.def),
   crit: Math.min(CRIT_CAP, Math.round(s.crit * 10) / 10),
-  critDmg: Math.round(s.critDmg * 10) / 10,
+  critDmg: Math.round(critDamage(s.critDmg) * 10) / 10,
+  // Buffs add to the original total, before diminishing returns.
+  ...(s.critDmg > CRIT_DAMAGE.soft && { rawCritDmg: s.critDmg }),
   speed: Math.round(s.speed * 10) / 10,
   ...(s.attrs && { knack: s.knack, attrs: s.attrs }),
 });
@@ -56,7 +64,7 @@ export function combatStats(base, statuses) {
   if (!active) return base;
   const attrs = Object.fromEntries(ATTRS.map(k => [k, (base.attrs?.[k] ?? 0) + added[k]]));
   // HP and mana are multiplicative. Speed, defense and critical bonuses are additive.
-  const result = { ...base };
+  const result = { ...base, critDmg: base.rawCritDmg ?? base.critDmg };
   applyAttrs(result, added, base.knack);
   result.attrs = attrs;
   result.hp = base.hp * hpFactor(attrs) / hpFactor(base.attrs);
@@ -121,12 +129,19 @@ export const mitigation = (def, attackerLevel) => def / (def + 60 + 11 * attacke
 
 export const critFactor = (s) => 1 + (s.crit / 100) * (s.critDmg / 100 - 1);
 
-/** One number to compare builds: the geometric mean of damage output and staying power. */
-export function powerOf(s) {
-  const attack = s.atk + ((s.matk ?? s.atk) - s.atk) * (s.magicShare ?? 0);
+/** Offense is independent of health and defense so adding a tank never penalizes the group for its HP. */
+export function offenseOf(s) {
+  const magic = s.matk ?? s.atk;
+  const share = s.magicShare ?? 0;
+  const attack = (s.atk + (magic - s.atk) * share) * critFactor(s) + magic * spellBonus(magic) * share;
   // Only a fraction of combat time is spent waiting for skills or casting.
   const timing = 1 + .35 * (s.cooldown ?? 0) + .15 * (s.castSpeed ?? 0);
-  const offense = attack * timing * (s.knack ?? 1) * critFactor(s) * (0.6 + 0.4 * (s.speed / 100));
+  return attack * timing * (s.knack ?? 1) * (0.6 + 0.4 * (s.speed / 100));
+}
+
+/** One number to compare builds: the geometric mean of damage output and staying power. */
+export function powerOf(s) {
+  const offense = offenseOf(s);
   const defense = s.hp * (1 + s.def / 150);
   return Math.round(Math.sqrt(offense * defense) * 2);
 }
@@ -222,8 +237,14 @@ export function dungeonScale(floorId, party) {
   let solo = null;
   let relative = 0;
   let veteran = 1;
+  let surplus = 0;
   for (const h of party) {
-    const ratio = (h.power ?? powerOf(h.stats)) / powerOf(referenceHero(h.level));
+    const ref = referenceHero(h.level);
+    const ratio = (h.power ?? powerOf(h.stats)) / powerOf(ref);
+    // Only count exceptional damage builds. The party preview sends the same
+    // offensive rating as the server computes from equipped gear on entry.
+    const offense = h.offense ?? (h.stats && offenseOf(h.stats));
+    if (offense) surplus += Math.min(5, Math.max(0, offense / offenseOf(ref) - 1.5));
     const strength = Math.min(1.4, Math.max(0.35, Math.sqrt(ratio)));
     relative += strength;
     // Low-level guests cannot reduce HP or attack below the highest hero's solo encounter.
@@ -238,7 +259,10 @@ export function dungeonScale(floorId, party) {
     const excess = Math.max(0, h.level - level - PARTY_LEVEL_TOLERANCE);
     veteran = Math.max(veteran, 1 + excess / 30 * Math.min(1, ratio));
   }
-  return { level, mixed, solo, veteran, tuning: 1 + gap * (relative / party.length - 1) };
+  // Only bosses get extra endurance. Spread it across the expected party
+  // so one well-geared hero cannot set the multiplier for the entire group.
+  const bossHealth = 1 + endurance(floorId) * surplus / Math.max(party.length, recommendedParty(floorId));
+  return { level, mixed, solo, veteran, bossHealth, tuning: 1 + gap * (relative / party.length - 1) };
 }
 
 /** 0 on the first floor, 1 on the last, rising faster at the start for a smaller `bend`. */
@@ -265,6 +289,21 @@ function endurance(floorId) {
   return 0.48 * t * t;
 }
 
+// Leave the opening and all dodge timings alone. The shortage is fixed at
+// spawn so a knockout never starts a chain of harder hits for the survivors.
+export const PRESSURE_START = 60;
+export const PRESSURE_PEAK = 360;
+export function bossPressure(floorId, size) {
+  const missing = Math.max(0, recommendedParty(floorId) - size);
+  const depth = Math.min(1, Math.max(0, (floorId - 60) / (ENDGAME_FLOOR - 60)));
+  return (missing / 2) ** 3 * depth;
+}
+
+export function pressureBonus(pressure, seconds) {
+  const ramp = Math.max(0, Math.min(1, (seconds - PRESSURE_START) / (PRESSURE_PEAK - PRESSURE_START)));
+  return pressure * ramp ** 1.5;
+}
+
 // A party can still lose heroes to missed dodges, but losing one early on
 // Legendary should not leave the survivors fighting for half an hour.
 const difficultyAttack = id => 1 + (difficultyOf(id).strength - 1) * 0.25;
@@ -280,7 +319,7 @@ export function difficultyHealth(floorId, difficultyId) {
 export function bossSeconds(floorId) {
   // Reference DPS already grows sharply, so taper the extra HP toward the top.
   const late = Math.max(0, (floorId - ENDGAME_FLOOR) / (TOP_FLOOR - ENDGAME_FLOOR));
-  return (40 + 50 * climb(floorId, 0.6)) * (1 + endurance(floorId) * (1.44 - 0.34 * late));
+  return (40 + 50 * climb(floorId, 0.6)) * (1 + endurance(floorId) * (1.8 - 0.39 * late));
 }
 
 /** Early bosses have fewer rooms and little protection from eight simultaneous
@@ -320,7 +359,7 @@ export function foeStats(enemyId, floorId, difficultyId, partySize = 1, scale = 
   const boss = e.rank === 'boss';
   const progress = climb(floorId);
   // New heroes recover slowly between basic attacks. Late bosses face much faster builds.
-  const bossHealth = 0.68 + 0.36 * progress;
+  const bossHealth = (0.68 + 0.36 * progress) * (scale.bossHealth ?? 1);
   const seconds = boss ? bossSeconds(floorId) * e.hp * (1 + TOGETHER * (partySize - 1)) : 4.2 * e.hp;
   const harder = difficultyAttack(difficultyId);
   const health = difficultyHealth(floorId, difficultyId);
@@ -329,6 +368,7 @@ export function foeStats(enemyId, floorId, difficultyId, partySize = 1, scale = 
   const atk = ((blowShare(floorId) * ref.hp) / (1 - mitigation(ref.def, level))) * tuning * harder * (1 + partyAttackBonus(partySize));
   return {
     hp: Math.max(hp, minimum?.hp ?? 0),
+    pressure: boss ? bossPressure(floorId, partySize) : 0,
     // Large groups otherwise keep the late bosses staggered for almost half the fight.
     poiseMax: boss ? BREAK.max * (1 + 0.55 * (partySize - 1)) * (1 + 0.2 * endurance(floorId)) : 26,
     armor: boss ? Math.round(level * climb(level)) : 0,

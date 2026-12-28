@@ -265,7 +265,7 @@ describe('fields', () => {
     const [field] = of(events, 'field');
     expect(field).toMatchObject({ by: 1, s: 'cinderfield', l: 1, x: 0, z: 0, r: 3 });
     expect(field.until - field.born).toBeCloseTo(6, 2);
-    expect(of(events, 'dmg', { s: 'cinderfield' }).map((e) => e.n)).toEqual(Array(12).fill(1000 * s.power * 0.5));
+    expect(of(events, 'dmg', { s: 'cinderfield' }).map((e) => e.n)).toEqual(Array(12).fill(Math.round(1000 * 1.5 * s.power * 0.5)));
     expect(foe.poise).toBeCloseTo(s.poise * s.time, 0);
     expect(of(events, 'fieldEnd')).toEqual([]);
     expect(fight.fields).toEqual([]);

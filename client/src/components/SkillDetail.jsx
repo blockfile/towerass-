@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import {
   BUFFS, skillBuff, CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
-  STATS, attackStat, channelDuration, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
+  STATS, attackStat, spellBonus, channelDuration, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
   skillText, targetedAid, spellTiming, cooldownSeconds, statFactor, statsOf, supportStat,
 } from '@ascension/shared';
 import { cx } from '../lib/format.js';
@@ -157,10 +157,12 @@ function Scaling({ label, attrs, keys, stat, value, share = 1 }) {
   const hybrid = keys.length > 1;
   const rate = (hybrid ? PER_POINT.two : PER_POINT.one) * share;
   const bonus = (statFactor(attrs, keys) - 1) * share;
+  const spell = stat === 'matk' && label === 'damage' ? spellBonus(value) : 0;
   const source = keys.map((k) => `${k.toUpperCase()} ${attrs[k]}`).join(' + ');
   return (
     <p className="skill-scaling">
       <strong>{STATS[stat].name} {value}</strong> · Includes <strong>+{pct(bonus)} {label}</strong> from {source} ({hybrid && share !== 1 ? '≈' : '+'}{pct(rate)} per rank{hybrid && ' in either stat'}).
+      {spell > 0 && <> <strong>+{pct(spell)} spell damage</strong> from M.ATK.</>}
     </p>
   );
 }

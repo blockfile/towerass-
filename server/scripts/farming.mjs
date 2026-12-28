@@ -8,12 +8,12 @@ import { UPPER } from './balance.mjs';
 import { career } from './career.mjs';
 import { PLAYERS, Player } from './player.mjs';
 
-export function farm({ floorId, difficultyId, size, player = 'skilled', i }) {
+export function farm({ floorId, difficultyId, size, player = 'skilled', i, roster }) {
   if (!floorOf(floorId) || !DIFFICULTY_IDS.includes(difficultyId) || !PLAYERS[player] || !Number.isInteger(size) || size < 1 || size > PARTY_LIMIT) throw Error('Invalid farming setup');
   const seed = 1000 + i * 131 + floorId;
   const rng = new Rng(seed ^ 0x5bd1e995);
   const heroes = UPPER[i % UPPER.length].slice(0, size).map((build, j) => {
-    const hero = career(build, (seed + j * 77) % 12)[TOP_FLOOR];
+    const hero = roster?.get(build) ?? career(build, (seed + j * 77) % 12)[TOP_FLOOR];
     if (hero.level < levelFor(floorId, difficultyId)) throw Error('Hero below required level');
     return { ...hero, name: 'H' + j, characterId: 'h' + j, look: {}, potions: { health: 3, mana: 3 } };
   });

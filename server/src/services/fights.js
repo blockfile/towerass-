@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import {
-  dayOf, DIFFICULTY_IDS, INVENTORY_LIMIT, PARTY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, gainJobExp, jobMilestones, jobReward, jobSkills, statPoints, heroStats, isUnlocked, learnBlock, levelsShort, lookOf, powerOf, roleOf, skillPoints,
+  dayOf, DIFFICULTY_IDS, INVENTORY_LIMIT, PARTY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, gainJobExp, jobMilestones, jobReward, jobSkills, statPoints, heroStats, isUnlocked, learnBlock, levelsShort, lookOf, offenseOf, powerOf, roleOf, skillPoints,
 } from '@ascension/shared';
 import { checkEntry, othersTooLow } from '../lib/entry.js';
 import { GameError } from '../lib/errors.js';
@@ -22,9 +22,10 @@ export async function heroSummary(characterId) {
   const [c, items, held] = await Promise.all([Character.findById(characterId).lean(), equipped(characterId), bagCount(characterId, null)]);
   if (!c) throw new GameError(404, 'no_character', 'That hero does not exist.');
   const build = buildOf(c);
+  const stats = heroStats({ ...build, items });
   return {
     characterId: String(c._id), name: c.name, classId: c.classId, level: c.level, role: roleOf(c.classId, build.skills, build.job), job: build.job, jobLevel: build.jobLevel,
-    power: powerOf(heroStats({ ...build, items })), look: { ...lookOf(items), job: build.job }, progress: build.progress,
+    power: powerOf(stats), offense: offenseOf(stats), look: { ...lookOf(items), job: build.job }, progress: build.progress,
     bagFull: held >= INVENTORY_LIMIT,
   };
 }

@@ -41,7 +41,8 @@ const outcome = (c) => until(() => c.inbox.find((m) => m.t === 'party.invite' ||
 describe('the town over the wire', () => {
   it('shows heroes as they are, moves them, and lets them talk', async () => {
     const [a, b] = await pair(s, [{ from: 'forge', classId: 'cleric', progress: { 1: 3, 2: 1 } }, { from: 'market' }]);
-    const { progress, bagFull, ...summary } = await heroSummary(a.id);
+    const { progress, bagFull, offense, ...summary } = await heroSummary(a.id);
+    expect(offense).toBeGreaterThan(0);
     const [x, z] = placeOf('forge').out;
     expect(b.state.heroes.find((h) => h.characterId === a.id)).toEqual({ n: a.n, ...summary, top: 2, party: false, x, z, yaw: 1.57 });
     expect(summary.look).toMatchObject({ weapon: { rarity: 'common', enhance: 0, region: 'entrance' }, armor: { rarity: 'common' } });

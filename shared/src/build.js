@@ -59,7 +59,21 @@ export function attackStat(skill) {
   if (element === 'shadow' && statsOf(id).includes('int')) return 'matk';
   return 'atk';
 }
-export const attackOf = (stats, skill) => stats[attackStat(skill)] ?? stats.atk;
+// Fully enhanced caster gear trades away the critical stats on physical gear.
+// Add the two bonuses, so a hybrid cannot multiply both endgame curves together.
+export const SPELL_SCALING = { start: 800, perPercent: 4, maxPercent: 320 };
+export function spellBonus(matk) {
+  const { start, perPercent, maxPercent } = SPELL_SCALING;
+  return Math.min(maxPercent, Math.max(0, (matk - start) / perPercent)) / 100;
+}
+
+/** Damage only. Periodic damage shares the spell bonus but cannot roll a critical. */
+export function attackOf(stats, skill, critical = false) {
+  const factor = critical ? stats.critDmg / 100 : 1;
+  if (attackStat(skill) !== 'matk') return stats.atk * factor;
+  const magic = stats.matk ?? stats.atk;
+  return magic * (factor + spellBonus(magic));
+}
 
 /** A mage's gear supplies M.ATK for wards. */
 export const supportStat = (classId) => classId === 'mage' ? 'matk' : 'atk';

@@ -352,7 +352,7 @@ export class Fight {
     const [mx, mz] = this.middle();
     const foe = {
       // Whoever arrives looks at the heroes and a little towards the player.
-      id: this.nextId++, enemyId, def, boss, x, z, yaw: yawTo(x, z, mx, mz + 3), hp: s.hp, maxHp: s.hp, armor: s.armor, evasion: s.evasion, atk: s.atk, speed: s.speed, lead: s.lead, level: s.level,
+      id: this.nextId++, enemyId, def, boss, x, z, yaw: yawTo(x, z, mx, mz + 3), hp: s.hp, maxHp: s.hp, armor: s.armor, evasion: s.evasion, pressure: s.pressure, atk: s.atk, speed: s.speed, lead: s.lead, level: s.level,
       radius: def.radius, poise: 0, poiseMax: s.poiseMax, poisedAt: 0, brokenUntil: 0, statuses: new Map(), tired: {}, bittenAt: -9,
       plan: null, want: null, target: null, hunt: null, motion: null, wounded: false, called: false, last: null, dead: false,
       inertUntil: this.now + inert, restUntil: this.now + inert + (boss ? 0.4 : this.rng.range(0.2, 1.4)), side: this.rng.chance(0.5) ? 1 : -1,
@@ -421,7 +421,7 @@ export class Fight {
     return { id: h.id, kind: 'hero', characterId: h.characterId, name: h.name, classId: h.classId, level: h.level, look: h.look, maxHp: h.stats.hp, maxMana: h.stats.mana, speed: r2(moveSpeed(h.stats)), online: h.online, ward: h.shield ? r3(h.shieldUntil) : 0, st: this.statusList(h) };
   }
   foeView(f) {
-    return { id: f.id, kind: 'foe', enemyId: f.enemyId, level: f.level, crowned: f.crowned, boss: f.boss, maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
+    return { id: f.id, kind: 'foe', enemyId: f.enemyId, level: f.level, crowned: f.crowned, boss: f.boss, ...(f.pressure && { pressure: f.pressure, wake: f.inertUntil }), maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
   }
 }
 
