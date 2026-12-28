@@ -68,3 +68,17 @@ test('buff tooltips identify the target and show flat attributes at the selected
   assert.match(statusText('trailWind', 4), /\+4 AGI\./);
   assert.doesNotMatch(statusText('hawkFocus', 14), /%/);
 });
+
+test('selected rank agrees with preview, combat, DEX and live card bonuses including borrowed spells', async () => {
+  const { skillDemo } = await import('../src/lib/skillDemo.js');
+  const { spellTiming, skillAt } = await import('@ascension/shared');
+  const stats = { speed: 100, attrs: { dex: 100, int: 20 }, castSpeed: .12, cards: { lastLantern: 12 } };
+  const c = { classId: 'mage', stats, skills: { cataclysm: 10 }, castRanks: { cataclysm: 3 } };
+  const preview = skillDemo(c, 'cataclysm')[0];
+  assert.equal(preview.s.level, 3);
+  assert.equal(preview.wind, spellTiming(skillAt('cataclysm', 3), stats).wind);
+  assert.equal(Object.fromEntries(skillInfo('cataclysm', 10, stats).facts).Cast, '1.69s');
+  assert.equal(Object.fromEntries(skillInfo('cataclysm', 3, stats).facts).Cast, '1.033s');
+  assert.equal(skillInfo('lent_fireball', 1, stats).level, 1);
+  assert.equal(skillInfo('lent_fireball', undefined, stats).level, 5);
+});

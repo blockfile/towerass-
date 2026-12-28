@@ -34,7 +34,7 @@ function Track({ level, max, id }) {
 export function SkillHead({ c, id, raised }) {
   const level = c.skills[id] ?? 0;
   const { name, max, element } = SKILLS[id];
-  const buff = skillBuff(skillAt(id, level || 1));
+  const buff = skillBuff(skillAt(id, c.castRanks?.[id] ?? (level || 1)));
   return (
     <div className="skill-head">
       <SkillTile key={`${id} ${raised}`} id={id} eager className={raised ? 'is-raised' : 'is-new'} />
@@ -167,6 +167,23 @@ function Scaling({ label, attrs, keys, stat, value, share = 1 }) {
   );
 }
 
+const seconds = n => Math.round(n * 1000) / 1000 + ' s';
+
+function CastRank({ id, selected, learned, lookup, busy, onRank }) {
+  return (
+    <label className="cast-rank">
+      <span>Cast rank <small>{selected < learned ? 'Learned ' + learned : 'Auto · highest'}</small></span>
+      <select aria-label={'Cast rank for ' + SKILLS[id].name} value={selected} disabled={busy}
+        onChange={e => onRank(Number(e.target.value))}>
+        {Array.from({ length: learned }, (_, i) => {
+          const rank = learned - i;
+          return <option key={rank} value={rank}>{rank === learned ? 'Max ' : 'Rank '}{rank} · {seconds(lookup(id, rank).castSeconds)}</option>;
+        })}
+      </select>
+    </label>
+  );
+}
+
 /** Fixed buffs and effects based on maximum HP do not receive a stat multiplier. */
 function SkillStats({ s, stats, classId }) {
   const damage = [s, s.ends, s.again, s.jar, s.dare, s.stands?.answer].find((part) => part?.power || part?.to.some((x) => x.power || x.id === 'cursed'));
@@ -179,14 +196,17 @@ function SkillStats({ s, stats, classId }) {
       {(!s.step || s.delay > 0 || s.castTime) && (
         <dl className="skill-costs">
           {!s.step && <div><dt>Mana</dt><dd>{s.mana || 'Free'}</dd></div>}
-          {s.castTime && <div><dt>Cast time</dt><dd>{Math.round(spellTiming(s, stats).wind * 1000) / 1000} s</dd></div>}
+          {s.castTime && <div><dt>Cast time</dt><dd>{seconds(s.castSeconds)}</dd></div>}
           {s.channel && <div><dt>Channel</dt><dd>{Number(channelDuration(s).toFixed(2))} s</dd></div>}
           {s.delay > 0 && <div><dt>Impact delay</dt><dd>{s.delay} s</dd></div>}
           {s.attackPaced && <div><dt>ASPD interval</dt><dd>{Math.round(spellTiming(s, stats).dur * 1000) / 1000} s</dd></div>}
           {s.cd > 0 && <div><dt>Cooldown</dt><dd>{s.cd} s</dd></div>}
         </dl>
       )}
-      {s.castTime && <p>Dodging or losing HP to a direct hit interrupts the cast. You recover mana and reset the cooldown if interrupted before release.{s.channel && ' After the first pulse, only the remaining pulses are lost.'}</p>}
+      {s.castTime && <div className="cast-note">
+        {s.castSeconds < s.wind && <p><strong>{seconds(s.wind)} base → {seconds(s.castSeconds)}</strong> with DEX{stats.castSpeed > 0 ? ' and gear' : ''}</p>}
+        <p>Dodging or taking a direct hit that costs HP before release refunds mana and resets the cooldown.{s.channel && ' After the first pulse, only the remaining pulses are lost.'}</p>
+      </div>}
       {damage && <Scaling label="damage" stat={stat} value={stats[stat]} attrs={stats.attrs} keys={statsOf(s.id, s)} />}
       {target && <p className="skill-scaling"><strong>{target.enemy ? 'Ally or enemy' : target.others ? 'One teammate' : 'One hero'}</strong>{Number.isFinite(target.r) && ` · ${target.r} m`} · Select or aim directly</p>}
       {usesHealingPower(s) && <p className="skill-scaling"><strong>Healing power {healingPower(stats.attrs)}</strong> · {HEALING.base} base + {HEALING.perInt} per INT ({stats.attrs.int} INT)</p>}
@@ -200,16 +220,17 @@ function SkillStats({ s, stats, classId }) {
  *   onAsk   lets the player choose its key, onOff takes it off
  *   from      the level it had a moment ago, if a point has just gone into it
  */
-export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff, onAsk }) {
+export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff, onAsk, changingRank, onRank }) {
   const { level, block } = standing(c, id);
   const [expanded, setExpanded] = useState(false);
   const preview = { attrs: c.stats.attrs };
   const lookup = (key, rank) => {
     const base = skillOf(preview, key, rank);
     const skill = isActive(key) ? cardSkill(base, c.stats.cards) : base;
-    return { ...skill, cd: Math.round(cooldownSeconds(skill, c.stats) * 100) / 100 };
+    return { ...skill, cd: Math.round(cooldownSeconds(skill, c.stats) * 100) / 100,
+      ...(skill.castTime && { castSeconds: spellTiming(skill, c.stats).wind }) };
   };
-  const rank = SKILLS[id].lent ? LOAN_PRICE : Math.max(1, level);
+  const rank = c.castRanks?.[id] ?? (SKILLS[id].lent ? LOAN_PRICE : Math.max(1, level));
   const s = lookup(id, rank);
   const next = level > 0 && level < s.max ? skillAt(id, level + 1) : null;
   const active = isActive(id);
@@ -217,6 +238,7 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
   const words = skillText(id, rank, lookup);
   return (
     <div className="skill-detail grid gap-4">
+      {s.castTime && level > 1 && <CastRank id={id} selected={rank} learned={level} lookup={lookup} busy={changingRank} onRank={onRank} />}
       <div>
         <p>{words.map((p, i) => (typeof p === 'string' ? <Fragment key={i}>{p}</Fragment> : <Grows key={i} now={p.now} next={level && !active ? p.next : null} />))}</p>
         {active ? <SkillStats s={s} stats={c.stats} classId={c.classId} /> : (
@@ -240,16 +262,17 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
           </button>
           <Dialog open={expanded} title={s.name} onClose={() => setExpanded(false)} actions={<Button onClick={() => setExpanded(false)}>Close</Button>}>
             <div className="skill-reference grid gap-4">
-              <p className="text-bone-dim">{s.lent ? 'Borrowed skill' : 'Level ' + rank + ' of ' + s.max} · {words.map((p) => typeof p === 'string' ? p : p.now).join('')}</p>
+              <p className="text-bone-dim">{s.lent ? 'Borrowed skill · rank ' + rank : (s.castTime ? 'Cast rank ' : 'Level ') + rank + ' of ' + s.max} · {words.map((p) => typeof p === 'string' ? p : p.now).join('')}</p>
+              {rank < level && <p className="text-ember">Casting rank {rank}. Only bonuses up to this rank apply. You’ve learned rank {level}.</p>}
               {!s.lent && !s.steps && (active || from > 0) && <Upgrade key={id} id={id} level={level} lookup={lookup} from={from} />}
               {milestones.length > 0 && (
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-dusk-700 pt-3">
                   {milestones.map(([at, what]) => (
                     <Fragment key={at}>
-                      <dt className={cx('flex items-center gap-1.5 self-start', level >= at ? 'text-verdigris' : 'text-dusk-300')}>
-                        Level {at}{level >= at && <><Glyph id="check" className="size-4" /><span className="sr-only">, reached</span></>}
+                      <dt className={cx('flex items-center gap-1.5 self-start', rank >= at ? 'text-verdigris' : 'text-dusk-300')}>
+                        Level {at}{rank >= at && <><Glyph id="check" className="size-4" /><span className="sr-only">, reached</span></>}
                       </dt>
-                      <dd className={level >= at ? 'text-bone' : 'text-bone-dim'}>{what}</dd>
+                      <dd className={rank >= at ? 'text-bone' : 'text-bone-dim'}>{what}</dd>
                     </Fragment>
                   ))}
                 </dl>

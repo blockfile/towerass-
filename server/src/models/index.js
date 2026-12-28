@@ -75,6 +75,7 @@ export const Character = model('Character', new Schema({
   freeStats: Boolean,
   freeSkills: Boolean,
   keySets: { type: [Mixed], default: undefined },
+  castRanks: Mixed,
   slots: { type: [String], default: undefined },
   /** Lifetime reaction record. The average is reactionSum / samples. */
   skill: {
@@ -103,6 +104,7 @@ const itemSchema = new Schema({
   enhance: { type: Number, default: 0, min: 0, max: 15 },
   /** What failed tries at the forge left on it. Unset while it is whole. */
   flaw: { type: String, enum: FLAWS, default: undefined },
+  extraSockets: { type: Number, min: 0, max: 2, default: 0 },
   /** Occupied sockets, in insertion order. */
   cards: [String],
   equipped: { type: Boolean, default: false },

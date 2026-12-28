@@ -1,6 +1,7 @@
 /**
  * What a hero has learned. Stored on the hero as
  *   skills { [skillId]: level }   the basic attack and the starter skill are always there
+ *   castRanks  optional lower ranks for prepared spells, keyed by skill ID
  *   slots  up to SKILL_SLOTS learned active skills, in the order of their keys, and null for a key left empty
  */
 import { CLASSES, MAX_LEVEL, PATH_LEVELS } from './classes.js';
@@ -166,6 +167,13 @@ export function learnBlock(hero, id) {
 }
 /** Gold for unlearning everything. Free while a hero is still finding out. */
 export const resetCost = (level) => (level < 15 ? 0 : 20 * level);
+
+/** A missing rank means always use the highest learned rank. Remove stale
+ * choices when a reset or job change takes a spell out of the skill book. */
+export function cleanCastRanks(skills, ranks, slots) {
+  return Object.fromEntries(Object.entries(ranks ?? {}).filter(([id, n]) =>
+    SKILLS[id]?.castTime && Number.isInteger(n) && n >= 1 && n < skills[id] && (!slots || slots.includes(id))));
+}
 
 /** Only learned active skills of this class, each once, at most SKILL_SLOTS. */
 export function cleanSlots(classId, skills, slots) {

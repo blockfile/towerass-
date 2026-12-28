@@ -34,6 +34,7 @@ function facts(id, level, lookup) {
   if (s.kind === 'field') put('Lasts', s.time, secs);
   const buff = skillBuff(s);
   if (buff) for (const k of BUFFS[buff.id].attrs) put(k.toUpperCase(), buff.value, n => '+' + n);
+  if (s.castTime) put('Cast time', s.castSeconds ?? s.wind, v => Math.round(v * 1000) / 1000 + ' s');
   if (s.cd >= 1) put('Ready again after', s.cd, secs);
   return out;
 }

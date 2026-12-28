@@ -256,7 +256,8 @@ describe('special parts of skills', () => {
   it('leaves: burning ground of its own, at the level of the skill', () => {
     const { fight, h } = duel({ party: [['mage', { skills: { cataclysm: 10 } }]] });
     cast(fight, h, 'cataclysm');
-    const [field, ...more] = of(run(fight, 2.5), 'field');
+    const impact = h.casting.hit + h.casting.job.skill.delay;
+    const [field, ...more] = of(run(fight, impact - fight.now + .1), 'field');
     expect(more).toEqual([]);
     expect(field).toMatchObject({ by: 1, s: 'cinderfield', l: 10, x: 0, z: 0, r: skillAt('cinderfield', 10).r });
     expect(field.until - field.born).toBeCloseTo(5);
@@ -266,7 +267,7 @@ describe('special parts of skills', () => {
     const { fight, h } = duel({ party: [['cleric', { level: 80, skills: { daybreak: 10 } }], 'warrior'], dice: evenDice });
     const [, friend] = fight.heroes;
     cast(fight, h, 'daybreak', { x: 0, z: -2 });
-    const first = run(fight, 1);
+    const first = run(fight, h.casting.hit - fight.now + h.casting.job.skill.delay + .1);
     expect(of(first, 'field')[0]).toMatchObject({ s: 'daybreak', l: 10, r: skillAt('daybreak', 10).r });
     friend.hp = 1;
     h.hp = 1;

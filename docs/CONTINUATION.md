@@ -1,13 +1,20 @@
-# The Ascension · 27 December 2026
+# The Ascension · 28 December 2026
 
 Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost:5180 and the API listens on port 4100. Saving a file under `server/src` or `shared/src` during development restarts the server and ends active fights.
+
+## Spell ranks and sockets
+
+- In Hero → Skills, a learned spell with a cast time offers a rank selector from rank 2 onward. Max follows the highest learned rank. Choosing a lower rank uses its own damage, area, buffs, milestones and preparation time. The server snapshots these choices at the start of a run. Saved key sets include selected ranks.
+- DEX and equipment reduce preparation before release. Impact delay, shot travel, channel intervals and cooldown are separate. For example, Cataclysm prepares for 1.2 s at rank 1 and 2.4 s at rank 10 before bonuses. The last rank of charged Archer shots and advanced casts now shortens recovery after release.
+- Loot & odds → Monster cards lists personal chances per kill. The floor results put card drops in Loot alongside gear. See the [fixed catalog](monster-card-effects.html) for all 301 monsters.
+- Forge → select a weapon → Add socket. The confirmation shows the cost. Each purchase opens one socket permanently, up to three. The highest number of identical cards on a single weapon is two. Hero → Cards manages insertion and removal.
 
 ## Playable systems
 
 - The town, parties, forge, market and Still use the same saved characters and items as before. The bag keeps overflow drops and requires a free space before the next fight. The market uses Gold.
-- All 100 floors have dedicated enemy models and attack sets. The 600 regular items and 100 relics have individual painted pictures. Existing equipment IDs still work.
+- All 100 floors have dedicated enemy models and attack sets. The 650 regular items and 100 relics have individual painted pictures. Existing equipment IDs still work.
 - Labyrinth layouts are shared by floor and UTC day. The server determines movement, party gates, room signs, jar finds and eligibility for a stair retry. A player can move manually or follow a selected route.
-- The hero page includes stat allocation, job levels, ten superior jobs, specialization choices, borrowed skills and saved key layouts. Old heroes keep their learned skills and earned points. A binding on eligible gear is derived at equip time. No item conversion is required.
+- The hero page includes stat allocation, job levels, twelve superior jobs, specialization choices, borrowed skills and saved key layouts. Old heroes keep their learned skills and earned points. A binding on eligible gear is derived at equip time. No item conversion is required.
 
 ## Checks and recovery
 

@@ -132,6 +132,7 @@ export default function SkillsTab({ c: hero, look }) {
   };
   // One after the other, or the last of several quick changes might not be the one that counts.
   const keys = useChange('/skills/slots', { queue: 'skills' });
+  const casting = useChange('/skills/rank', { queue: 'skills' });
   const suggest = useChange('/skills/suggest', { queue: 'skills', onDone: () => setPath(null) });
   const spend = () => {
     const { slots: before, points } = c;
@@ -243,6 +244,8 @@ export default function SkillsTab({ c: hero, look }) {
       c={c}
       id={id}
       busy={learn.isPending}
+      changingRank={casting.isPending}
+      onRank={(level) => casting.mutate({ skillId: id, level })}
       from={raised?.id === id && c.skills[id] === raised.from + 1 ? raised.from : 0}
       onLearn={raise}
       onPick={pick}
@@ -290,10 +293,10 @@ export default function SkillsTab({ c: hero, look }) {
           {page === 'loadout' && (
             <div className="grid gap-3">
               <Answer c={c} />
-              <KeySets c={c} load={(slots) => {
+              <KeySets c={c} load={({ slots, castRanks = {} }) => {
                 setAsk(null);
                 say(null);
-                keys.mutate({ slots });
+                keys.mutate({ slots, castRanks });
               }} />
               <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4 pb-4">
                 <p className="max-w-xl text-bone-dim"><strong className="text-bone">{passive.name}</strong> comes with your class. {passive.desc}</p>

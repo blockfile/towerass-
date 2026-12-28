@@ -138,6 +138,7 @@ export default function SkillSlots({ ref, c, points, ask, note, rest, drag, s, o
                 >
                   <SkillTile key={struck ? note.n : 0} id={id ?? (guess === i ? ask.id : undefined)} className={cx(!id && 'is-empty', guess === i && 'is-guess', struck && 'is-raised')} />
                   {id && <Swap />}
+                  {c.castRanks?.[id] && <span className="key-cast-rank">R{c.castRanks[id]}</span>}
                   <Cap i={i} s={s} />
                 </HoverTip>
               );

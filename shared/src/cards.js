@@ -328,13 +328,29 @@ export function cardChance(id, difficultyId) {
   return CARD_DEFS[id].rank === 'Boss' ? bossRates[difficultyId] : .0003;
 }
 
-// Higher base attack trades a socket for raw power. Changing rarity or forging
-// a weapon never changes its capacity, including on previously saved gear.
+export const MAX_WEAPON_SOCKETS = 3;
+
+// A weapon starts with one to three sockets. Enhancing and changing rarity
+// preserve its capacity. The smith can open the remaining sockets separately.
 export function cardCapacity(item) {
   const template = ITEM_TEMPLATES[item?.templateId];
   if (!template) return 0;
-  if (template.slot === 'weapon') return { atk: 1, speed: 2, crit: 3 }[template.lean];
+  if (template.slot === 'weapon') {
+    const base = { atk: 1, speed: 2, crit: 3 }[template.lean];
+    const extra = Number.isInteger(item.extraSockets) ? Math.max(0, item.extraSockets) : 0;
+    return Math.min(MAX_WEAPON_SOCKETS, base + extra);
+  }
   return ['helmet', 'armor', 'boots', 'gloves', 'ring'].includes(template.slot) ? 1 : 0;
+}
+
+/** One permanent socket per purchase. The first upgrade uses early-floor materials. */
+export function socketCost(item) {
+  if (ITEM_TEMPLATES[item?.templateId]?.slot !== 'weapon') return null;
+  switch (cardCapacity(item)) {
+    case 1: return { gold: 250 + 10 * item.level, materials: { ember: 12 } };
+    case 2: return { gold: 750 + 25 * item.level, materials: { resin: 8, core: 2 } };
+    default: return null;
+  }
 }
 
 export const cardRemovalCost = item => ({ gold: 50 + 5 * item.level, core: 1 });

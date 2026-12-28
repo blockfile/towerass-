@@ -79,8 +79,8 @@ function attack(id, name, emblem, fx, kind, element, status, power, mana, cd, hi
       if (kind === 'dash') s.iframes = .24;
       else s.poise *= 1.35;
     }],
-    five: [cast ? 'Reduce cast time by 20%.' : 'Recover 4 mana on a hit, once per cast.', s => {
-      if (cast) { s.dur -= s.wind * .2; s.wind *= .8; }
+    five: [cast ? 'Reduce recovery after release by 20%.' : 'Recover 4 mana on a hit, once per cast.', s => {
+      if (cast) s.dur -= (s.dur - s.wind) * .2;
       else s.gain = 4;
     }],
   };

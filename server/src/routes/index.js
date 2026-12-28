@@ -7,8 +7,8 @@ import { Account } from '../models/index.js';
 import { SESSION_COOKIE, addEmail, login, readSession, register, sessionCookie, signIn } from '../services/auth.js';
 import { createCharacter, meView, selectCharacter } from '../services/characters.js';
 import { getFight } from '../services/fights.js';
-import { buyDraught, dispose, enhance, equip, insertCard, removeSocket, unequip } from '../services/inventory.js';
-import { learn, reset, setSlots, suggest, train, resetStats, changeJob, saveKeys } from '../services/skills.js';
+import { addSocket, buyDraught, dispose, enhance, equip, insertCard, removeSocket, unequip } from '../services/inventory.js';
+import { learn, reset, setSlots, setCastRank, suggest, train, resetStats, changeJob, saveKeys } from '../services/skills.js';
 import { marketRoutes } from './market.js';
 import { forgetWallet, walletRoutes } from './wallet.js';
 
@@ -95,6 +95,7 @@ export function apiRoutes(live) {
   const change = (path, schema, run) => r.post(path, body(schema), changing(run));
   change('/cards/insert', socket, insertCard);
   change('/cards/remove', socket.extend({ index: z.number().int().min(0) }), removeSocket);
+  change('/inventory/socket', itemRef.extend({ capacity: z.number().int().min(1).max(3) }), addSocket);
   change('/inventory/equip', itemRef, equip);
   change('/inventory/unequip', itemRef, unequip);
   change('/inventory/dispose', z.object({ itemIds: z.array(objectId).min(1, 'Choose at least one item.').max(100), mode: z.enum(['sell', 'salvage']) }), dispose);
@@ -111,7 +112,12 @@ export function apiRoutes(live) {
   change('/stats/reset', z.object({ price, from: attrs }), resetStats);
   change('/skills/keys', z.object({ index: z.number().int().min(0).max(2), name: z.string().trim().min(1).max(24) }), saveKeys);
   change('/skills/learn', z.object({ skillId, manual: z.boolean().optional(), from: z.number().int().min(0).max(99) }), learn);
-  change('/skills/slots', z.object({ slots: z.array(skillId.nullable()).max(SKILL_SLOTS, `There are ${SKILL_SLOTS} slots.`) }), setSlots);
+  const castRank = z.number().int().positive();
+  change('/skills/rank', z.object({ skillId, level: castRank }), setCastRank);
+  change('/skills/slots', z.object({
+    slots: z.array(skillId.nullable()).max(SKILL_SLOTS, `There are ${SKILL_SLOTS} slots.`),
+    castRanks: z.record(z.string(), castRank).optional(),
+  }), setSlots);
   change('/skills/suggest', z.object({ path: z.string().max(40) }), suggest);
   change('/skills/reset', z.object({ price: z.number().int().min(0) }), reset);
 
