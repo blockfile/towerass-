@@ -1,5 +1,6 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
 import { BREAK, exposure, SKILLS, TAKES, supportPower, healingPower, basicMana, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, resolveAid, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { extraBreak, extraDamage, onContact, onSongStart } from './techniques.js';
 import { linkCast } from './sequences.js';
 import { dist, mod, r2, r3 } from './measure.js';
 
@@ -283,6 +284,7 @@ export const skills = {
     const hit = foes.filter((f) => this.strikeFoe(h, f, job, share));
     this.reached(h, hit, job);
     if (!hit.length) return;
+    if (job.sequence && job.sequence === h.sequence) h.sequence.until = this.now + h.sequence.window;
     if (!before) {
       // The first hit of each successful basic cast draws only the recovery earned since the last.
       let mana = skill.gain;
@@ -306,7 +308,7 @@ export const skills = {
       const reaction = this.judge(h, foe, job);
       // Remember the setup per target before the first wave consumes a mark or another effect.
       job.struck.set(foe.id, this.surprise(h, foe, job, {
-        ...reaction, mark: skill.id === h.basic ? 0 : this.value(foe, 'mark'),
+        ...reaction, extraBreak: extraBreak(this, h, foe, skill, reaction.combo), mark: skill.id === h.basic ? 0 : this.value(foe, 'mark'),
         critical: criticalStatus(skill, foe.statuses, reaction.wrong),
       }));
     }
@@ -314,6 +316,7 @@ export const skills = {
     const { mark, combo, x } = met;
     // A combo brings its own effect, and what was wet or frozen when it was hit does not catch fire.
     const leaves = fresh ? skill.to.filter((s) => s.id !== combo?.to?.id && !barred(s.id, foe.statuses)) : skill.to;
+    if (fresh) onContact(this, h, foe, job);
     const others = fresh && combo ? this.goesOnTo(foe, job, combo) : [];
     if (fresh && combo && job.finisher) h.finisherAt = this.now + job.finisher;
     if (fresh && combo) this.announce(h, foe, job, met, others);
@@ -337,7 +340,7 @@ export const skills = {
       if (skill.resetOnKill) this.makeReady(h, [skill.id]);
       return true;
     }
-    this.addPoise(foe, skill.poise * part * (1 + mod(h, 'poise') + 0.003 * (h.attrs?.str ?? 0) + this.value(h, 'sway')) * (combo?.poise ?? 1));
+    this.addPoise(foe, skill.poise * part * (1 + met.extraBreak + mod(h, 'poise') + 0.003 * (h.attrs?.str ?? 0) + this.value(h, 'sway')) * (combo?.poise ?? 1));
     this.afflict(h, foe, leaves, fresh, { run: job.run, skill });
     return true;
   },
@@ -412,6 +415,7 @@ export const skills = {
     let n = attackOf(h.stats, skill) * power * (x + sneak) * this.force(h, foe) * this.rng.range(0.95, 1.05);
     if (skill.kind === 'shot' && attackStat(skill) === 'atk') n *= 1 + mod(h, 'ranged');
     if (h.classId === 'archer' && skill.arrow && Math.hypot(h.x - foe.x, h.z - foe.z) >= 6) n *= 1.12;
+    n *= 1 + extraDamage(h, foe, skill, sneak);
     if (crit) n *= h.stats.critDmg / 100;
     if (broken) n *= 1 + BREAK.bonus + mod(h, 'vsBroken');
     if (foe.statuses.size) n *= 1 + mod(h, 'vsStatus') + (h.classId === 'assassin' ? 0.2 : 0);
@@ -482,11 +486,16 @@ export const skills = {
     for (const o of to) {
       const shield = ({ power = 0, hpPct = 0, ownHpPct = 0, self = 1 }) => (power * supportPower(h) + hpPct * o.stats.hp + ownHpPct * h.stats.hp) * (o === h ? self : 1);
       if (a.raise) this.raise(o, a.raise);
-      if (a.cleanse) this.cleanse(o);
+      if (a.cleanse) {
+        const removed = this.cleanse(o);
+        if (removed && a.who === 'ally' && h.mods.cleanWard) this.shield(o, o.stats.hp * h.mods.cleanWard, 4);
+      }
       if (a.heal) {
         const bonus = a.heal.regen && o.statuses.has('regen') ? 1 + a.heal.regen : 1;
         const amount = a.heal.power * healingPower(h.attrs) * (o === h ? a.heal.self ?? 1 : 1);
-        this.heal(o, amount * bonus * (hpShare(o) < LOW ? (a.heal.low ?? 1) : 1), h);
+        const low = hpShare(o) < LOW;
+        const rescue = low && a.who === 'ally' && !a.onHit ? mod(h, 'clearPool') : 0;
+        this.heal(o, amount * bonus * (low ? (a.heal.low ?? 1) : 1) * (1 + rescue), h);
       }
       if (a.mana) this.fillMana(o, a.mana);
       if (a.shield) this.shield(o, shield(a.shield), a.shield.time * (o === h ? 1 : 1 + mod(h, 'buffTime')));
@@ -532,6 +541,7 @@ export const skills = {
   sing(h, skill) {
     this.nextSong(h, skill);
     const mine = this.songs.filter((s) => s.h === h);
+    onSongStart(this, h, mine.some(s => !s.fading && s.until > this.now && s.skill.id !== skill.id));
     let song = mine.find((s) => s.skill.id === skill.id);
     for (const s of mine) {
       if (s === song) continue;

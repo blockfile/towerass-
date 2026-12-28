@@ -1,8 +1,11 @@
 import { FIRST_JOB } from './jobs.js';
 import { SUPERIOR } from './superior.js';
 
-// Each job has four attacks, two support skills and
-// five passives here, in addition to its craft, chain, two ways and master.
+// Keep the same rank costs, unlocks and save IDs when a former active becomes a passive.
+// A technique uses its own ID as a modifier so progression and tooltips share one value.
+function technique(id, name, emblem, rate, text) {
+  return { id, name, emblem, kind: 'passive', mods: { [id]: rate }, text };
+}
 const effects = {
   bleed: [{ power: .14 }, 'Bleed for {to.0.power%} per second'],
   poison: [{ power: .13 }, 'Poison for {to.0.power%} per second'],
@@ -47,7 +50,8 @@ function rally(id, name, emblem, fx, buff, benefit, self = false) {
   const heal = benefit === 'heal';
   const target = self ? { who: 'self' } : { who: 'ally', r: 8 };
   const aid = { ...target, [benefit]: heal ? { power: .65 } : { power: .74, time: 5 }, grant: [{ id: buff, time: 5, value, up: .007 }] };
-  const text = (self ? 'You gain ' : 'One hero within {aid.0.r} m gains ') + '{aid.0.grant.0.value%} ' + effect + ' for {aid.0.grant.0.time} s. '
+  if (id === 'antitoxin') aid.cleanse = true;
+  const text = (aid.cleanse ? 'Remove harmful effects from yourself. ' : '') + (self ? 'You gain ' : 'One hero within {aid.0.r} m gains ') + '{aid.0.grant.0.value%} ' + effect + ' for {aid.0.grant.0.time} s. '
     + (heal ? 'Restore {aid.0.heal.power%} of your healing power as HP.' : 'The target gains a shield worth {aid.0.shield.power%} attack for {aid.0.shield.time} s.');
   return { id, name, emblem, fx, text, kind: 'aid', clip: self ? 'guard' : 'shout', wind: .11, dur: .38,
     mana: self ? 14 : 22, cd: self ? 11 : 16, aid: [aid],
@@ -84,28 +88,30 @@ function attack(id, name, emblem, fx, kind, element, status, power, mana, cd, hi
 
 export const ADVANCED = {
   sharpshooter: [
-    attack('whistleBolt', 'Whistling head', 'quickArrow', 'arrow', 'shot', 'blade', 'frightened', 1.84, 12, 6),
+    technique('whistleBolt', 'Wind reader', 'quickArrow', 0.02, 'Arrows deal {mods.whistleBolt%} more damage when you are at least 9 m away at impact.'),
     rally('spotter', 'Spotter', 'eagleEye', 'bless', 'keen', 'shield'),
-    passive('trueNorth', 'True north', 'longDraw', 'critDmg'),
+    passive('trueNorth', 'True north', 'perfectPitch', 'critDmg'),
     attack('armorPunch', 'Armor punch', 'broadhead', 'arrow', 'shot', 'blade', 'sunder', 2.45, 16, 8),
-    passive('sightLine', 'Sight line', 'eagleEye', 'crit'),
-    attack('hailLine', 'Hail of steel', 'splitVolley', 'arrowRain', 'zone', 'blade', 'bleed', 3.3, 21, 11, 3),
-    rally('stillBreath', 'Still breath', 'steadyGrip', 'ward', 'tempo', 'heal', true),
+    passive('sightLine', 'Sight line', 'pinningShot', 'crit'),
+    technique('hailLine', 'Arrow rhythm', 'splitVolley', 0.2, 'Every third Quick arrow hit takes {mods.hailLine} s off Long draw and Beyond the horizon. Once every 3 s.'),
+    technique('stillBreath', 'Steady breath', 'steadyGrip', 0.01, 'Hitting with a charged arrow restores {mods.stillBreath%} of your mana once per shot.'),
     passive('heavyString', 'Heavy string', 'twinShot', 'poise'),
-    attack('lanceBolt', 'Siege arrow', 'longDraw', 'arrow', 'shot', 'blade', 'stun', 5.8, 31, 17, 1, .58),
+    { ...attack('lanceBolt', 'Siege arrow', 'longDraw', 'arrow', 'shot', 'blade', 'stun', 5.8, 31, 17, 1, .58),
+      execute: { below: .25, power: 7 },
+      text: 'Stun for {to.0.time} s with one arrow over {range} m. Deal {power%} damage, or {execute.power%} below {execute.below%} HP.' },
     passive('rangeDrill', 'Range drill', 'quickArrow', 'atkPct'),
-    passive('deadCenter', 'Dead center', 'broadhead', 'vsBroken'),
+    passive('deadCenter', 'Dead center', 'noQuarter', 'vsBroken'),
   ],
   ranger: [
-    attack('siltShot', 'Silt shot', 'pinningShot', 'arrow', 'shot', 'blade', 'blinded', 1.8, 12, 6),
-    rally('fieldKit', 'Field dressing', 'woodcraft', 'heal', 'guard', 'heal'),
-    passive('leafMantle', 'Leaf mantle', 'woodcraft', 'hpPct'),
+    technique('siltShot', 'Dust veil', 'pinningShot', 0.4, 'Hitting a rooted enemy with an arrow blinds them for {mods.siltShot} s. Once every 6 s.'),
+    rally('fieldKit', 'Field dressing', 'mend', 'heal', 'guard', 'heal'),
+    passive('leafMantle', 'Leaf mantle', 'thickSkin', 'hpPct'),
     attack('webBolt', 'Web bolt', 'thornSnare', 'arrow', 'shot', 'blade', 'slow', 2.35, 15, 8),
     passive('sapCoat', 'Resin coating', 'viperShot', 'dot'),
-    attack('foxFire', 'Fox trap', 'briarMaze', 'venomCloud', 'zone', 'poison', 'poison', 3.05, 20, 11, 2),
-    rally('tailTrack', 'Fresh tracks', 'windstep', 'ward', 'swift', 'shield', true),
-    passive('ambushPoint', 'Ambush point', 'thornSnare', 'vsSlow'),
-    attack('blackthorn', 'Blackthorn volley', 'skyfallVolley', 'arrowRain', 'zone', 'blade', 'rooted', 5.5, 30, 17, 3, .53),
+    technique('foxFire', 'Venom bloom', 'briarMaze', 0.05, 'Your traps deal {mods.foxFire%} more direct damage to poisoned enemies.'),
+    technique('tailTrack', 'Fresh tracks', 'windstep', 0.04, 'After a Perfect Dodge, move and act {mods.tailTrack%} faster for 3 s.'),
+    passive('ambushPoint', 'Ambush point', 'opening', 'vsSlow'),
+    attack('blackthorn', 'Briar ring', 'briarMaze', 'quake', 'nova', 'blade', 'rooted', 5.5, 30, 17, 1, .38),
     passive('trailRations', 'Trail rations', 'woodcraft', 'manaPct'),
     passive('hunterInstinct', 'Hunting instinct', 'pinningShot', 'vsStatus'),
   ],
@@ -113,18 +119,18 @@ export const ADVANCED = {
     attack('anchorDrop', 'Anchor drop', 'earthshaker', 'quake', 'nova', 'blunt', 'rooted', 1.85, 12, 6),
     rally('ironCircle', 'Iron circle', 'oathguard', 'ward', 'guard', 'shield'),
     passive('keel', 'Stone keel', 'thickSkin', 'hpPct'),
-    attack('shieldRush', 'Shield rush', 'shieldBash', 'impact', 'dash', 'blunt', 'stun', 2.35, 15, 8),
+    technique('shieldRush', 'Shield rebound', 'shieldBash', 0.4, 'A perfect parry takes {mods.shieldRush} s off Shield bash and Iron resolve.'),
     passive('adamant', 'Adamant', 'ironResolve', 'defPct'),
     attack('staticFence', 'Static fence', 'arcLightning', 'lightning', 'line', 'lightning', 'shocked', 3.25, 21, 11, 2),
-    rally('brace', 'Brace', 'riposte', 'oath', 'sway', 'shield', true),
+    technique('brace', 'Brace', 'riposte', 0.06, 'While shielded, your hits deal {mods.brace%} more Break damage.'),
     passive('faultFinder', 'Fault finder', 'skysplitter', 'poise'),
     attack('bellTower', 'Bell tower', 'unbroken', 'skysplit', 'cone', 'blunt', 'sunder', 5.1, 29, 17, 3),
-    passive('shieldTutor', 'Shield drill', 'ironResolve', 'perfectMana'),
-    passive('siegeLore', 'Siege lore', 'earthshaker', 'vsBroken'),
+    passive('shieldTutor', 'Shield drill', 'aegis', 'perfectMana'),
+    passive('siegeLore', 'Siege lore', 'skysplitter', 'vsBroken'),
   ],
   reaver: [
-    attack('barbedEdge', 'Barbed edge', 'rend', 'rend', 'cone', 'blade', 'bleed', 1.75, 12, 6),
-    rally('redWind', 'Red wind', 'battleTrance', 'fury', 'swift', 'heal', true),
+    technique('barbedEdge', 'Blood harvest', 'rend', 0.005, 'Hit a bleeding enemy with a blade to recover {mods.barbedEdge%} of maximum HP. Once every 4 s.'),
+    technique('redWind', 'Red wind', 'battleTrance', 0.025, 'Below half HP, your direct attacks deal {mods.redWind%} more damage.'),
     passive('hotBlood', 'Hot blood', 'weaponMaster', 'atkPct'),
     attack('blackLunge', 'Black lunge', 'shadowstep', 'shadow', 'dash', 'shadow', 'blinded', 2.45, 16, 8),
     passive('wolfHeart', 'Wolf heart', 'thickSkin', 'hpPct'),
@@ -139,10 +145,10 @@ export const ADVANCED = {
     attack('thornStitch', 'Thorn stitch', 'fanOfKnives', 'knives', 'line', 'blade', 'bleed', 1.6, 11, 6, 2),
     rally('antitoxin', 'Antitoxin', 'purify', 'purify', 'guard', 'heal', true),
     passive('distillation', 'Distillation', 'toxicology', 'dot'),
-    attack('greenFlood', 'Green flood', 'venomCloud', 'venomCloud', 'zone', 'poison', 'poison', 2.25, 16, 8),
+    technique('greenFlood', 'Slow venom', 'venomCloud', 0.3, 'Your poison lasts {mods.greenFlood} s longer.'),
     passive('blackVial', 'Black vial', 'deepWell', 'manaPct'),
     attack('wick', 'Burning wick', 'fireball', 'fire', 'line', 'fire', 'burn', 3.5, 21, 11, 1, .44),
-    rally('smellingSalts', 'Smelling salts', 'renewal', 'renew', 'tempo', 'heal'),
+    technique('smellingSalts', 'Volatile salts', 'renewal', 0.01, 'Hitting a poisoned target with fire restores {mods.smellingSalts%} of maximum mana. Once every 5 s.'),
     passive('nightshade', 'Nightshade', 'opening', 'vsStatus'),
     attack('thornRain', 'Thorn rain', 'thousandStings', 'needles', 'zone', 'poison', 'weaken', 5.1, 30, 17, 5),
     passive('alembic', 'Arcane alembic', 'kindling', 'matkPct'),
@@ -152,14 +158,14 @@ export const ADVANCED = {
     attack('inkCut', 'Ink cut', 'smokeVeil', 'smoke', 'dash', 'shadow', 'blinded', 1.8, 12, 6),
     rally('ghostWalk', 'Ghost walk', 'afterimage', 'weave', 'swift', 'shield', true),
     passive('catEyes', 'Cat eyes', 'keenEdge', 'crit'),
-    attack('mirrorFangs', 'Mirror fangs', 'twinFangs', 'knives', 'cone', 'blade', 'bleed', 2.4, 16, 8, 3),
+    technique('mirrorFangs', 'Phantom edge', 'twinFangs', 0.024, 'Your ambush hits from stealth deal {mods.mirrorFangs%} more damage.'),
     passive('hollowEdge', 'Hollow edge', 'executioner', 'critDmg'),
     attack('stolenVoice', 'Stolen voice', 'moonless', 'moonless', 'nova', 'shadow', 'silenced', 3.15, 21, 11),
-    rally('hunterMoon', 'Hunter moon', 'battleTrance', 'fury', 'keen', 'heal'),
+    technique('hunterMoon', 'Moon trail', 'battleTrance', 0.3, 'Hitting a bleeding enemy with shadow damage takes {mods.hunterMoon} s off Smoke veil. Once every 4 s.'),
     passive('footfall', 'Quiet footfall', 'shadowstep', 'perfectMana'),
     attack('nightParade', 'Night parade', 'deathmark', 'shadow', 'line', 'shadow', 'cursed', 5.25, 29, 17, 5),
     passive('blindSpot', 'Blind spot', 'opening', 'vsStatus'),
-    passive('nightArmor', 'Midnight armor', 'smokeVeil', 'defPct'),
+    passive('nightArmor', 'Midnight armor', 'manaWard', 'defPct'),
   ],
   stormcaller: [
     attack('rainNeedle', 'Rain needle', 'icelance', 'lance', 'line', 'ice', 'wet', 1.75, 12, 6),
@@ -167,8 +173,8 @@ export const ADVANCED = {
     passive('capacitor', 'Capacitor', 'deepWell', 'manaPct'),
     attack('fork', 'Forked sky', 'arcLightning', 'lightning', 'zone', 'lightning', 'shocked', 2.55, 17, 8, 2, .35),
     passive('liveWire', 'Live wire', 'surge', 'perfectMana'),
-    attack('ionPulse', 'Ion pulse', 'arcaneBolt', 'arcane', 'nova', 'arcane', 'rooted', 3.35, 21, 11),
-    rally('tailwind', 'Tailwind', 'quickstep', 'weave', 'swift', 'shield'),
+    technique('ionPulse', 'Conductive air', 'arcaneBolt', 0.07, 'A strong elemental reaction adds {mods.ionPulse%} Break damage to the triggering attack.'),
+    technique('tailwind', 'Tailwind', 'quickstep', 0.035, 'Land a spell with a cast time to move and act {mods.tailwind%} faster for 3 s. Once every 6 s.'),
     passive('flashpoint', 'Flashpoint', 'kindling', 'atkPct'),
     attack('sunLance', 'Sun lance', 'cataclysm', 'cataclysm', 'zone', 'fire', 'burn', 6, 33, 18, 2, .85),
     passive('stormFocus', 'Storm focus', 'arcaneBolt', 'matkPct'),
@@ -180,19 +186,19 @@ export const ADVANCED = {
     passive('glacier', 'Glacier', 'manaWard', 'defPct'),
     attack('winterBreath', 'Winter breath', 'blizzard', 'blizzard', 'cone', 'ice', 'frozen', 2.5, 17, 8, 1, .35),
     passive('crystalLens', 'Crystal lens', 'coldSnap', 'vsSlow'),
-    attack('iceAnvil', 'Icefall', 'earthshaker', 'quake', 'zone', 'blunt', 'slow', 3.7, 22, 11, 1, .5),
-    rally('polarStar', 'Polar star', 'spellweave', 'weave', 'tempo', 'shield'),
+    technique('iceAnvil', 'Brittle ice', 'earthshaker', 0.07, 'Ice spells deal {mods.iceAnvil%} more Break damage to wet or frozen enemies.'),
+    technique('polarStar', 'Polar star', 'spellweave', 0.35, 'A Perfect Dodge takes {mods.polarStar} s off Frost nova and Mana ward.'),
     passive('snowpack', 'Snowpack', 'deepWell', 'manaPct'),
     { ...attack('fallingShelf', 'Falling shelf', 'starfall', 'starfall', 'zone', 'ice', 'frozen', 5.85, 33, 18, 3, .78),
       channel: true, delay: 0, every: .55 },
     passive('frostScript', 'Frost script', 'icelance', 'matkPct'),
-    passive('permafrost', 'Permafrost', 'coldSnap', 'hpPct'),
+    passive('permafrost', 'Permafrost', 'blizzard', 'hpPct'),
   ],
   wellkeeper: [
     attack('riverStone', 'River stone', 'smite', 'impact', 'line', 'blunt', 'wet', 1.65, 11, 6),
-    rally('clearPool', 'Clear pool', 'mend', 'heal', 'guard', 'heal'),
+    technique('clearPool', 'Clear pool', 'mend', 0.03, 'Direct heals on a single hero below 35% HP restore {mods.clearPool%} more HP.'),
     passive('sustenance', 'Sustenance', 'gentleHands', 'healing'),
-    attack('morningMist', 'Morning mist', 'radiance', 'radiance', 'nova', 'light', 'blinded', 2.15, 15, 8),
+    technique('morningMist', 'Morning mist', 'radiance', 0.008, 'Hitting a wet enemy with light restores {mods.morningMist%} of maximum mana. Once every 6 s.'),
     passive('deepRoots', 'Deep roots', 'thickSkin', 'hpPct'),
     { ...attack('fountain', 'Silver fountain', 'renewal', 'spring', 'zone', 'light', 'wet', 3.2, 19, 11, 3, .42),
       channel: true, delay: 0, every: .6,
@@ -201,25 +207,25 @@ export const ADVANCED = {
     rally('lifeRaft', 'Life raft', 'aegis', 'aegis', 'swift', 'shield'),
     passive('afterglow', 'Afterglow', 'lastingLight', 'buffTime'),
     attack('hallowedRain', 'Hallowed rain', 'daybreak', 'daybreak', 'zone', 'light', 'weaken', 5.25, 29, 17, 3, .65),
-    passive('sacredFont', 'Sacred font', 'smite', 'matkPct'),
+    passive('sacredFont', 'Sacred font', 'sanctuary', 'matkPct'),
     passive('springTide', 'Spring tide', 'deepWell', 'manaPct'),
   ],
   dawnhammer: [
     attack('palmSeal', 'Palm seal', 'smite', 'impact', 'cone', 'blunt', 'stun', 1.75, 12, 6),
-    rally('sunStance', 'Sun stance', 'blessing', 'bless', 'might', 'shield', true),
+    technique('sunStance', 'Sun stance', 'blessing', 0.4, 'Hitting with light within 4 m takes {mods.sunStance} s off Noonfall. Once every 5 s.'),
     passive('brightSteel', 'Bright steel', 'weaponMaster', 'poise'),
     attack('pilgrimFlurry', 'Pilgrim flurry', 'twinFangs', 'holy', 'cone', 'blade', 'cursed', 2.45, 16, 8, 4),
     passive('temperedSoul', 'Tempered soul', 'devotion', 'atkPct'),
-    attack('sunWheel', 'Sun wheel', 'radiance', 'radiance', 'nova', 'light', 'shocked', 3.3, 21, 11),
+    technique('sunWheel', 'Sun wheel', 'radiance', 0.06, 'Blunt hits deal {mods.sunWheel%} more Break damage against cursed enemies.'),
     rally('vigil', 'Vigil', 'oathguard', 'oath', 'sway', 'heal'),
     passive('resolve', 'Monastic resolve', 'ironResolve', 'perfectMana'),
     attack('mountainFall', 'Mountain fall', 'skysplitter', 'skysplit', 'cone', 'blunt', 'sunder', 5.5, 30, 17),
-    passive('sunPrayer', 'Sun prayer', 'smite', 'matkPct'),
+    passive('sunPrayer', 'Sun prayer', 'lastingLight', 'matkPct'),
     passive('ironBody', 'Iron body', 'thickSkin', 'defPct'),
   ],
   warsinger: [
-    attack('drumRoll', 'Drum roll', 'chord', 'dissonance', 'line', 'sound', 'frightened', 1.75, 11, 6, 3),
-    rally('upbeat', 'Upbeat', 'quickstep', 'crescendo', 'swift', 'heal'),
+    technique('drumRoll', 'Marching beat', 'chord', 0.05, 'While your song is playing, sound attacks deal {mods.drumRoll%} more Break damage.'),
+    technique('upbeat', 'Upbeat', 'quickstep', 0.01, 'Switching to a different song restores {mods.upbeat%} of maximum mana. Once every 6 s.'),
     passive('fullLungs', 'Full lungs', 'carryingVoice', 'buffTime'),
     attack('clefCut', 'Clef cut', 'whirlwind', 'slash', 'dash', 'blade', 'bleed', 2.4, 16, 8),
     passive('warDrums', 'War drums', 'onTheBeat', 'poise'),
@@ -231,8 +237,8 @@ export const ADVANCED = {
     passive('drillMaster', 'Drill master', 'keenEdge', 'critDmg'),
   ],
   gravesinger: [
-    attack('hush', 'Hush', 'lullaby', 'dissonance', 'cone', 'sound', 'silenced', 1.75, 11, 6),
-    rally('requital', 'Requital', 'hearthsong', 'renew', 'tempo', 'heal', true),
+    technique('hush', 'Hush', 'lullaby', 0.025, 'Deal {mods.hush%} more direct damage to silenced or frightened enemies.'),
+    technique('requital', 'Requital', 'hearthsong', 0.4, 'A perfect parry or Perfect Dodge takes {mods.requital} s off Empty chair and Requiem.'),
     passive('undertone', 'Undertone', 'heckler', 'vsStatus'),
     attack('lowVespers', 'Low vespers', 'requiem', 'requiem', 'line', 'shadow', 'cursed', 2.3, 15, 8, 2),
     passive('stillAir', 'Still air', 'deepWell', 'manaPct'),
@@ -240,7 +246,7 @@ export const ADVANCED = {
     rally('wakeSong', 'Wake song', 'dirgeOfDoubt', 'anthem', 'guard', 'shield'),
     passive('lastBreath', 'Last breath', 'shatterpoint', 'vsBroken'),
     attack('funeralBell', 'Funeral bell', 'dissonance', 'shatter', 'nova', 'sound', 'silenced', 5.65, 31, 17, 3, .6),
-    passive('darkHarmony', 'Dark harmony', 'requiem', 'matkPct'),
+    passive('darkHarmony', 'Dark harmony', 'perfectPitch', 'matkPct'),
     passive('requiemEcho', 'Final echo', 'perfectPitch', 'critDmg'),
   ],
 };
@@ -251,7 +257,7 @@ for (const [job, rows] of Object.entries(ADVANCED)) {
   rows.forEach((s, i) => {
     s.advanced = true;
     s.opens = FIRST_JOB + ranks[i];
-    if (i === 5) s.bridge = true;
+    if (i === 5 && s.power) s.bridge = true;
     if (i === 8) s.finish = true;
     if (s.kind !== 'passive') s.stats = SUPERIOR[job].stats;
     // Branches stay independent. One rank in the earlier technique is enough.

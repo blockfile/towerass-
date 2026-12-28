@@ -100,7 +100,7 @@ export function Node({ c, id, selected, raised, onPick, grab }) {
       <Mark id={id} look={look} raised={raised} open={!block} />
       <span className="skill-words min-w-0 text-sm leading-tight lg:text-lg lg:leading-tight">
         <span className="skill-name block font-bold">{SKILLS[id].name}</span>
-        <span className="block text-sm">{SKILLS[id].advanced && SKILLS[id].kind === 'passive' && <span className="font-bold text-verdigris">Passive · </span>}<Status c={c} id={id} level={level} block={block} /></span>
+        <span className="block text-sm">{SKILLS[id].kind === 'passive' && <span className="font-bold text-verdigris">Passive · </span>}<Status c={c} id={id} level={level} block={block} /></span>
       </span>
     </HoverTip>
   );

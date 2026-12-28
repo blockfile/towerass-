@@ -3,6 +3,7 @@ import {
   ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, manaRegen, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE,
   SPRINT, evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, statFactor, statsOf,
 } from '@ascension/shared';
+import { onPerfect } from './techniques.js';
 import { PAD, dist, lerp, mod, r2, r3 } from './measure.js';
 
 /** Seconds in which nothing can hurt a hero again after a blow. */
@@ -138,6 +139,7 @@ export const heroes = {
     } else h.skill.parries += 1;
     if (h.chain && h.chain.until >= this.now) h.chain.until = Math.max(h.chain.until, this.now + CHAIN_TIME);
     if (!perfect) return;
+    onPerfect(this, h, kind);
     this.wellAnswered(h);
     if (h.answers.length && this.now >= h.answerNext) { h.answerUntil = this.now + ANSWER_TIME; h.answerNext = this.now + ANSWER_GAP; }
     if (h.master) this.makeReady(h, [h.master], SOONER.perfect);

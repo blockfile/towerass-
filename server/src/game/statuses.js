@@ -109,6 +109,7 @@ export const statuses = {
 
   /** A status from a hero's skill, as strong as that hero makes it. */
   grant(u, s, h, { time = s.time, beat = 1, song = null, run, skill } = {}) {
+    if (!u.characterId && s.id === 'poison') time += mod(h, 'greenFlood');
     const other = u.characterId && u !== h;
     const attack = u.characterId ? healingPower(h.attrs) : skill ? attackOf(h.stats, skill) : h.stats.atk;
     this.give(u, s.id, {
@@ -143,7 +144,9 @@ export const statuses = {
     if (u.statuses.delete(id) && !u.dead) this.emit('st', { id: u.id, s: id, until: 0, v: 0 });
   },
   cleanse(h) {
+    const before = h.statuses.size;
     for (const id of h.statuses.keys()) if (STATUSES[id].bad) this.strip(h, id);
+    return before - h.statuses.size;
   },
 
   /** The song has stopped for this hero or enemy: what it gave fades by itself. */

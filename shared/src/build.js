@@ -237,9 +237,16 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
   }
   // Preserve assigned keys. Fill vacancies with the chain, perfect answer
   // and job abilities first so the two trees can work together.
+  // Include the actions the build's passives depend on, especially sustained songs.
+  const signature = {
+    warsinger: ['hearthsong', 'hymnOfValor'], gravesinger: ['dirgeOfDoubt'],
+    duskwalker: ['smokeVeil'], sharpshooter: ['longDraw'], ranger: ['windstep'],
+    winterwright: ['manaWard'], wellkeeper: ['callBack'],
+  };
   const preferred = promotion ? [chainRoot, promotion.answer.skill, promotion.craft,
-    promotion.master, wayOf(hero), ...all.filter(id => SKILLS[id].finish),
-    ...all.filter(id => SKILLS[id].advanced && SKILLS[id].power).slice(0, 2)] : [];
+    promotion.master, wayOf(hero), ...all.filter(id => SKILLS[id].finish), ...(signature[job] ?? []),
+    ...all.filter(id => SKILLS[id].advanced && isActive(id) && !SKILLS[id].finish)
+      .sort((a, b) => Number(!!SKILLS[b].power) - Number(!!SKILLS[a].power)).slice(0, 2)] : [];
   const priority = id => preferred.includes(id) ? preferred.length - preferred.indexOf(id) : 0;
   const known = all.filter((id) => next[id] && isActive(id) && place[id].path !== null)
     .sort((a, b) => priority(b) - priority(a) || (place[b].path === path) - (place[a].path === path) || next[b] - next[a] || place[b].step - place[a].step);

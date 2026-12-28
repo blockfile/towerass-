@@ -30,17 +30,17 @@ it('a same-key chain can extend into six real casts across both jobs', () => {
 });
 
 it('one payoff covers a whole flurry without granting extra links per hit or enemy', () => {
-  const slots = ['ghostWalk', 'hunterMoon', 'nightParade'];
+  const slots = ['ghostWalk', 'secondShadow', 'nightParade'];
   const { play, h } = practice('duskwalker', slots, {}, 3);
   play('ghostWalk');
-  play('hunterMoon');
+  play('secondShadow');
   const events = play('nightParade');
   expect(of(events, 'sequence')).toMatchObject([{ effect: 'finish', count: 3 }]);
   const hits = of(events, 'dmg', { s: 'nightParade' });
   expect(hits.length).toBeGreaterThan(5);
   expect(h.sequence).toBeNull();
   const control = practice('duskwalker', slots, {}, 3);
-  control.play('hunterMoon');
+  control.play('secondShadow');
   const plain = of(control.play('nightParade'), 'dmg', { s: 'nightParade' });
   expect(hits.length).toBe(plain.length);
   for (let i = 0; i < hits.length; i++) {
@@ -50,10 +50,10 @@ it('one payoff covers a whole flurry without granting extra links per hit or ene
 });
 
 it('real elemental reactions can extend a sequence, defensive casts spend it early', () => {
-  const { play, h } = practice('stormcaller', ['rainNeedle', 'fork', 'ionPulse', 'staticMantle']);
+  const { play, h } = practice('stormcaller', ['rainNeedle', 'fork', 'starfall', 'staticMantle']);
   play('rainNeedle');
   expect(of(play('fork'), 'sequence')).toMatchObject([{ effect: 'link', count: 2 }]);
-  expect(of(play('ionPulse'), 'sequence')).toMatchObject([{ effect: 'link', count: 3 }]);
+  expect(of(play('starfall', 1.25), 'sequence')).toMatchObject([{ effect: 'link', count: 3 }]);
   expect(of(play('staticMantle'), 'sequence')).toMatchObject([{ effect: 'shelter', count: 4 }]);
   expect(h.shield).toBeGreaterThan(h.stats.atk * .74);
   expect(h.sequence).toBeNull();
@@ -82,10 +82,11 @@ it('misses, repeated attacks, cancelled casts, expiry and falling cannot carry a
 for (const j of Object.values(SUPERIOR)) {
   it(j.name + ' has a working independent starter, link and finisher', () => {
     const attacks = jobSkills(j.id).filter(id => SKILLS[id].advanced && SKILLS[id].power);
-    expect(attacks).toHaveLength(4);
+    expect(attacks).toHaveLength(j.classId === 'archer' ? 2 : 3);
+    if (j.classId === 'archer') attacks.unshift(j.craft);
     const { play, h } = practice(j.id, attacks);
-    const events = [attacks[0], attacks[1], attacks[3]].flatMap(id => play(id, 1.15));
-    expect(of(events, 'sequence', { effect: 'finish' })).toMatchObject([{ s: attacks[3], count: 3 }]);
+    const events = attacks.flatMap(id => play(id, SKILLS[id].channel ? 2.1 : 1.2));
+    expect(of(events, 'sequence', { effect: 'finish' })).toMatchObject([{ s: attacks[2], count: 3 }]);
     expect(h.sequence).toBeNull();
   });
 }

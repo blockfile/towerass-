@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PASSIVE_ART, PassiveIcon } from './PassiveIcon.jsx';
 import { ELEMENTS, ITEM_TEMPLATES, SKILLS, SUPERIOR } from '@ascension/shared';
 import { itemArt, skillArt, thingArt } from '../art/index.js';
 import { cx } from '../lib/format.js';
@@ -210,6 +211,7 @@ for (const [id, s] of Object.entries(SKILLS)) {
 
 /** Any hero skill. Unknown ids (enemy moves) fall back to a claw mark. */
 export function SkillIcon({ id, art, eager, hold, className, style, plain = false }) {
+  if (art && PASSIVE_ART[id]) return <PassiveIcon motif={PASSIVE_ART[id]} className={className} style={style} />;
   const source = emblem[id] ?? id;
   const skill = SKILLS[id];
   const painted = art && skillArt(id);

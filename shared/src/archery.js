@@ -42,8 +42,9 @@ export const ARCHERY = [
   { id: 'windstep', name: 'Windstep', kind: 'aid', text: 'Gain {aid.0.grant.0.value%} speed for {aid.0.grant.0.time} s and a shield worth {aid.0.shield.power%} attack.',
     aid: [{ who: 'self', grant: [{ id: 'swift', value: .2, time: 4, up: .01 }], shield: { power: .9, time: 4 } }], wind: 0, dur: .18, mana: 15, cd: 13, clip: 'guard', fx: 'ward',
     five: ['Restore 8% of your mana.', s => { s.aid[0].mana = .08; }], ten: ['Avoid hits for the first 0.3 s.', s => { s.iframes = .3; }] },
-  bow('viperShot', 'Viper shot', 'A poisoned arrow flies {range} m, deals {power%} damage and poisons for {to.0.power%} per second over {to.0.time} s.', 1.7, 19, 10,
-    { element: 'poison', to: [sting(.34)], five: ['Also weakens by 12% for 4 s.', s => { s.to.push({ id: 'weaken', time: 4, value: .12 }); }] }),
+  // Ten ranks keep points already spent on Viper shot working in every saved build.
+  { id: 'viperShot', name: 'Viper coating', kind: 'passive', max: 10, mods: { viperShot: .028 },
+    text: 'Quick arrow poisons one target for {mods.viperShot%} of ATK per second for 4 s. Once every 5 s.' },
   { id: 'trailSense', name: 'Trail sense', kind: 'passive', text: 'Deal {mods.vsSlow%} more damage to slowed, stunned or frozen enemies.', mods: { vsSlow: .045 } },
   trail('briarMaze', 'Briar maze', 'Raise a thicket within {r} m for {time} s. It deals {power%} damage per second, silences for {to.0.time} s and makes targets take {to.1.value%} more damage.', .79, 29, 22,
     { castTime: true, wind: .52, dur: .8, r: 4.5, time: 6, to: [{ id: 'silenced', time: 2 }, { id: 'sunder', value: .09, time: 4 }] }),
