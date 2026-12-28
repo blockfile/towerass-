@@ -5,6 +5,7 @@ import HoverTip from '../components/HoverTip.jsx';
 import SkillTip, { BindingTip } from '../components/SkillTip.jsx';
 import StatusTip from '../components/StatusTip.jsx';
 import Experience from '../components/Experience.jsx';
+import { castOffer } from './castClock.js';
 import { draughtText } from '../lib/inspect.js';
 import { useMe } from '../lib/me.js';
 import { Bar, Button, Dialog } from '../components/ui.jsx';
@@ -130,12 +131,14 @@ function actions(game, me, touch) {
   const skills = [];
   me.skills.slice(1).forEach((id, i) => {
     if (!id) return;
-    const free = m.freeCasts[id]?.until > net.now() && m.freeCasts[id];
+    const holding = m.repeat?.id === id && game.input.held.has(m.repeat.key);
+    const free = castOffer(m.freeCasts[id], net.now(), holding);
     const key = order[i];
     const level = me.levels[id] ?? 1;
     const s = game.skill(id);
+    const costLabel = holding && !free ? s.mana + ' MP/pair' : free?.name;
     const left = (now) => [free && free.kind !== 'paid' ? 0 : (m.ready[id] ?? 0) - now, m.waits[id] || s.cd || s.dur];
-    skills[key] = <Action key={id} game={game} skill={id} free={free} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={!free && me.mana < s.mana} foot={free && <span className="free-cast absolute -top-5 rounded bg-dusk-950 px-2 text-xs font-bold text-gold">{free.name}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
+    skills[key] = <Action key={id} game={game} skill={id} free={free} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={!free && me.mana < s.mana} foot={costLabel && <span className="free-cast absolute -top-5 rounded bg-dusk-950 px-2 text-xs font-bold whitespace-nowrap text-gold">{costLabel}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
   });
   // A keyboard shows the keys that are still free; under a thumb they would only be in the way.
   if (!touch) for (const key of order.filter((key) => !skills[key])) skills[key] = <div key={key} className="skill is-empty"><span className="slab" /><span className="hint">{KEYS[key]}</span></div>;

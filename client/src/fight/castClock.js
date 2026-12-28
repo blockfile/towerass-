@@ -1,3 +1,8 @@
+/** Holding repeats the paid shot. Only a tap takes the free chain step. */
+export function castOffer(offer, now, held) {
+  return offer?.until > now && !(held && offer.kind === 'chain') ? offer : null;
+}
+
 /** A cancellation can arrive after the local cast bar filled, while a falling spell is still in flight. */
 export function trackCast(game, u, skill, e) {
   u.casting = e;

@@ -2,6 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { skillAt, spellTiming } from '@ascension/shared';
 
+test('a held shot stays paid while a free tap is available', async () => {
+  const { castOffer } = await import('../src/fight/castClock.js');
+  const chain = { kind: 'chain', id: 'fletching', until: 4 };
+  const answer = { kind: 'answer', id: 'twinShot', until: 4 };
+  assert.equal(castOffer(chain, 3, true), null);
+  assert.equal(castOffer(chain, 3, false), chain);
+  assert.equal(castOffer(answer, 3, true), answer);
+  assert.equal(castOffer(answer, 4, false), null);
+});
+
 test('Dexterity can let a delayed spell land before a target effect expires', () => {
   const skill = skillAt('cataclysm');
   const lands = (dex) => .08 + spellTiming(skill, { attrs: { dex }, speed: 100 }).wind + skill.delay;

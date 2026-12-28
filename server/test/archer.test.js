@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ATTACK_RATE, attackRate, cooldownSeconds, heroStats, makeItem, modsOf, reacts, skillAt, spellTiming } from '@ascension/shared';
+import { MAX_ATTACK_RATE, attackRate, cooldownSeconds, heroStats, makeItem, manaRegen, modsOf, reacts, skillAt, spellTiming } from '@ascension/shared';
 import { cast, duel, evenDice, of, press, run, sum } from './support/arena.js';
 
 function equipped(classId, ids, skills = {}) {
@@ -48,6 +48,51 @@ describe('Twin shot', () => {
     h.mana = 0;
     fire();
     expect(of(run(fight, .1), 'deny', { why: 'mana' })).toHaveLength(1);
+  });
+
+  it('limits the rank 5 refund to one paid hit every two seconds, even with piercing pairs', () => {
+    for (const rank of [5, 10]) {
+      const { fight, h } = duel({
+        party: [['archer', { skills: { twinShot: rank }, stats: { mana: 200, attrs: { agi: 99, dex: 99 } } }]],
+        dice: evenDice, foes: 2,
+      });
+      Object.assign(fight.foes[1], { x: 0, z: 1 });
+      const start = fight.now;
+      const paid = () => {
+        const before = h.mana;
+        press(fight, h, 'cast', fight.now, { skill: 'twinShot', held: true });
+        expect(h.mana).toBeCloseTo(before - 12);
+        const hits = of(run(fight, .2), 'dmg', { s: 'twinShot' });
+        expect(hits.length).toBe(rank === 10 ? 4 : 2);
+      };
+      const withoutRegen = () => h.mana - h.stats.mana * manaRegen(h.classId) * (fight.now - start);
+      for (let i = 0; i < 8; i++) paid();
+      expect(withoutRegen()).toBeCloseTo(200 - 8 * 12 + 5);
+      run(fight, .6);
+      paid();
+      expect(withoutRegen()).toBeCloseTo(200 - 9 * 12 + 10);
+    }
+  });
+
+  it('grants neither mana nor a refund timer on a free answer or a missed pair', () => {
+    const { fight, h } = duel({
+      party: [['archer', { jobLevel: 20, skills: { twinShot: 5 }, stats: { attrs: { agi: 99, dex: 99 } } }]],
+      dice: evenDice,
+    });
+    const start = fight.now;
+    h.mana = 30;
+    h.answerUntil = start + 1;
+    press(fight, h, 'cast', fight.now, { skill: 'twinShot' });
+    expect(h.mana).toBe(30);
+    expect(of(run(fight, .2), 'dmg', { s: 'twinShot' })).toHaveLength(2);
+    press(fight, h, 'cast', fight.now, { skill: 'twinShot', yaw: Math.PI });
+    expect(of(run(fight, .2), 'dmg', { s: 'twinShot' })).toHaveLength(0);
+    expect(h.mana).toBeCloseTo(18 + h.stats.mana * manaRegen('archer') * (fight.now - start));
+    press(fight, h, 'cast', fight.now, { skill: 'twinShot' });
+    run(fight, .2);
+    expect(h.mana).toBeCloseTo(11 + h.stats.mana * manaRegen('archer') * (fight.now - start));
+    press(fight, h, 'cast', fight.now, { skill: 'twinShot', held: true });
+    expect(of(run(fight, .2), 'deny', { why: 'mana' })).toHaveLength(1);
   });
 
   it('repeats paid pairs on hold and leaves Crosswind available on tap', () => {

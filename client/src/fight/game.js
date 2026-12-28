@@ -22,7 +22,7 @@ import { net } from '../net/socket.js';
 import { Auras } from './auras.js';
 import { blowStyle, placeBlow } from './blows.js';
 import { showBlast, showCast, showCombo, showResisted } from './casting.js';
-import { stopCast } from './castClock.js';
+import { castOffer, stopCast } from './castClock.js';
 import { Shots, lob, showLanding } from './shots.js';
 import { statusColor } from '../components/icons.jsx';
 import { ALLY_SIGNS, signOrder } from './signs.js';
@@ -1175,8 +1175,7 @@ export class Game {
     if (this.path && this.stage !== 'wave') return false;
     if (m.glide && this.input.held.has('dodge') && !m.bound.space.strikes) return false;
     const now = net.now();
-    const offer = m.freeCasts[id];
-    const free = offer?.until > now && !(held && offer.kind === 'chain') ? offer : null;
+    const free = castOffer(m.freeCasts[id], now, held);
     const original = free ? skillOf(m, free.id, free.level ?? m.levels[id] ?? 1) : this.skill(id);
     const s = free?.kind === 'answer' ? { ...original, castTime: false, wind: free.wind, dur: free.dur }
       : free?.kind === 'repeat' ? original.again ?? original : original;
