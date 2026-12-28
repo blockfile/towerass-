@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Actor } from './actor.js';
 import { castFx, FALL, strikeWith } from './spells.js';
 import { Vfx } from './vfx.js';
-import { wraith } from '../fight/wraith.js';
+import { raisedMonsters } from '../fight/raised.js';
 import { Shots } from '../fight/shots.js';
 
 const GOLD = '#ffd484';
@@ -176,9 +176,13 @@ export class SkillRehearsal {
       this.at(release + travel, () => this.impact(step, recipient, fx, i));
     }
     if (s.id === 'raiseDead') {
-      this.at(first, () => { this.spirit = wraith(this.root, { actor: hero, id: 1, has: () => true }); });
+      this.at(first, () => {
+        // The rehearsal already loads the Court crow and the Rubble golem together.
+        const raised = [{ id: 1, enemyId: 'graveCrow', x: -.65, z: .68, at: first }];
+        this.spirit = raisedMonsters(this.root, { actor: hero, has: () => true, st: new Map([['wraith', { raised }]]) }, Actor);
+      });
       for (const t of [.48, 1.68]) this.at(first + t, () => {
-        this.spirit.strike(v, { actor: this.enemy });
+        this.spirit.strike(v, { actor: this.enemy }, 1, this.time);
         strikeWith(v, s.fx, hero, this.enemy);
         this.enemy.play('hit');
         this.hp.enemy -= .22;
@@ -245,7 +249,7 @@ export class SkillRehearsal {
     while (this.queue[0]?.time <= this.time) this.queue.shift().run();
     this.hero.song = this.time < this.songUntil;
     for (const actor of this.actors) if (actor.object.visible) actor.update(dt, this.time, this.time);
-    this.spirit?.update(dt, this.time);
+    this.spirit?.update(dt, this.time, this.time);
     this.shots.update(this.time, dt, this.v.camera, this.v);
     this.v.update(dt, this.time);
     return this.time < this.end;

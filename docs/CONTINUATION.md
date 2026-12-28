@@ -5,10 +5,11 @@ Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost
 ## Necromancer
 
 - The seventh class adds a seventh character slot. Choose Create another hero from the character menu. A new Necromancer starts at Base 1 and Job 1 with a bound grimoire, Soul bolt and Raise dead on key 1.
-- Raise dead summons one timed wraith that follows the caster and attacks on its own. The server credits its owner for damage. The wraith does not occupy a party slot. It stops attacking when the caster goes offline, disappears if the caster falls, and returns on reconnect while the bond is active.
+- Raise dead recalls the party’s most recent non-boss kills in the current run. Before the first kill, a shade takes the shape of a local monster. Kills replace the shade and join the formation during the spell. Job levels 1, 15 and 30 allow 1, 2 and 3 summons. Lich raises 4 at promotion and 5 at Job 70.
+- The server tracks each death by unit ID and sends the monster identities with the Raised status. The spell pauses between rooms. Summons follow their caster, favor cursed enemies, use the original monster models and attack animations, and share the spell’s shadow damage with 10% more total damage per additional summon. They have no separate health, aggro, loot or party slots. They stop attacking offline and disappear when the caster falls.
 - The Revenants and Hexes paths lead to Lich and Harbinger. Promotion opens at Base 40 and Job 40. The same 70-point progression and bonus skill points apply. Each promotion offers 16 choices. Grimoires use M.ATK. Every class can find and trade an unbound grimoire, and only Necromancers can equip one.
 - With the larger loot pool, the excess-member boss HP multiplier for rooms with preceding waves now reaches 22% at eight players. The recommended party size and solo HP remain unchanged. The existing 8% multiplier on the final boss still applies.
-- Regression checks include `server/test/necromancer.test.js`, account creation and promotion cases in `server/test/api.test.js`, and the spirit preview in `client/test/skill-demo.test.js`. Use `npm run art -w client -- skills/necromancer` to regenerate its 23 painted icons.
+- Regression checks include `server/test/necromancer.test.js`, account creation and promotion cases in `server/test/api.test.js`, and the raised monster preview in `client/test/skill-demo.test.js`. Use `npm run art -w client -- skills/necromancer` to regenerate its 23 painted icons.
 
 ## Enemy weaknesses and upper-floor cards
 

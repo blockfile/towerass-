@@ -40,7 +40,7 @@ import { WAY_ROWS, LOANS, LOAN_PRICE, lent } from './weave.js';
 import { UNSEEN } from './unseen.js';
 
 export const STATUSES = {
-  wraith: { name: 'Wraith', bad: false, desc: 'A restless spirit strikes an enemy within 13 m every 1.2 s.' },
+  wraith: { name: 'Raised', bad: false, desc: 'Fallen monsters fight for you. Each attacks a nearby enemy every 1.2 s.' },
   ...Object.fromEntries(Object.entries(BUFFS).map(([id, { name, desc }]) => [id, { name, desc, bad: false }])),
   burn: { name: 'Burn', bad: true, desc: 'Takes fire damage every second.' },
   poison: { name: 'Poison', bad: true, desc: 'Takes poison damage every second.' },

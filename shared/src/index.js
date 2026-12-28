@@ -5,7 +5,7 @@ export * from './effects.js';
 export * from './ailments.js';
 export * from './unseen.js';
 export * from './skills.js';
-export { WRAITH } from './necromancy.js';
+export { WRAITH, raisedLimit, raisedPower } from './necromancy.js';
 export * from './buffs.js';
 export * from './build.js';
 export * from './classes.js';

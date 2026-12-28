@@ -1,5 +1,10 @@
-// A single spectral companion per caster. Refreshing its bond never creates a second attacker.
-export const WRAITH = { reach: 13, interval: 1.2, cursedBonus: 0.25 };
+// The server keeps one timed bond per caster, shared by the raised creatures.
+export const WRAITH = { reach: 13, interval: 1.2, cursedBonus: .25, extraPower: .1, max: 5 };
+export function raisedLimit({ job, jobLevel = 1 }) {
+  if (job === 'lich') return jobLevel >= 70 ? WRAITH.max : 4;
+  return jobLevel >= 30 ? 3 : jobLevel >= 15 ? 2 : 1;
+}
+export const raisedPower = count => 1 + (count - 1) * WRAITH.extraPower;
 const curse = (time, value = 0.28) => ({ id: 'cursed', time, value });
 const root = time => ({ id: 'rooted', time });
 const weaken = (time, value) => ({ id: 'weaken', time, value });
@@ -23,13 +28,13 @@ export const NECROMANCY = [
     n: 1, spread: 0, speed: 20, size: .32, range: 13, wind: .14, dur: .47, clip: 'cast', fx: 'soulBolt',
     five: ['Hits restore up to 6 mana per second.', s => { s.gain = 6; }], ten: ['Passes through enemies.', s => { s.pierce = true; }] },
   { id: 'raiseDead', name: 'Raise dead', kind: 'aid', mana: 19, cd: 15, wind: .35, dur: .7,
-    text: 'Summon one wraith for {aid.0.grant.0.time} s. Every 1.2 s it strikes an enemy within 13 m for {aid.0.grant.0.value%} shadow damage. Recasting refreshes it.',
+    text: 'Raise fallen monsters for {aid.0.grant.0.time} s. Until the first kill, summon a copy of a local monster. They share {aid.0.grant.0.value%} shadow damage every 1.2 s within 13 m, +10% per extra summon.',
     aid: [{ who: 'self', grant: [{ id: 'wraith', time: 10, value: .48, up: .035 }] }], clip: 'castBig', fx: 'raiseDead',
-    five: ['The wraith stays 2 s longer.', s => { s.aid[0].grant[0].time += 2; }],
+    five: ['Your summons stay 2 s longer.', s => { s.aid[0].grant[0].time += 2; }],
     ten: ['Summoning grants a shield worth 5% of your HP for 5 s.', s => { s.aid[0].shield = { hpPct: .05, time: 5 }; }] },
   lance('boneLance', 'Bone lance', 'Pierce a line {range} m long for {power%} arcane damage. Targets bleed for {to.0.power%} per second over {to.0.time} s.', 1.77,
     { mana: 15, cd: 6, to: [{ id: 'bleed', time: 4, power: .14 }] }),
-  passive('soulKeeper', 'Soul keeper', { wraithPower: .045 }, 'Your wraith deals {mods.wraithPower%} more damage.'),
+  passive('soulKeeper', 'Soul keeper', { wraithPower: .045 }, 'Your raised monsters deal {mods.wraithPower%} more damage.'),
   { id: 'boneMantle', name: 'Bone mantle', kind: 'aid', mana: 18, cd: 18, wind: .1, dur: .4, clip: 'guard', fx: 'ward',
     text: 'Shield yourself for {aid.0.shield.hpPct%} of maximum HP for {aid.0.shield.time} s.',
     aid: [{ who: 'self', shield: { hpPct: .09, time: 6 } }],

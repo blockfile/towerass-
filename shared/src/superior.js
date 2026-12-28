@@ -119,7 +119,7 @@ export const SUPERIOR_ROWS = [
 
 /** What a perfect dodge or parry opens from job level 10 on: this old skill, free, and as `change` makes it. */
 export const CLASS_ANSWER = {
-  necromancer: { skill: 'raiseDead', text: 'Raise dead is free and summons your wraith instantly.', change: s => { s.castTime = false; s.wind = .02; s.dur = .34; } },
+  necromancer: { skill: 'raiseDead', text: 'Raise dead is free and calls your monsters instantly.', change: s => { s.castTime = false; s.wind = .02; s.dur = .34; } },
   archer: { skill: 'twinShot', text: 'Twin shot is free and both arrows strike critically.', change: s => { s.critIf = 'any'; } },
   warrior: { skill: 'shieldBash', text: 'Shield bash is free and fills twice as much of the Break bar.', change: (s) => { s.poise *= 2; } },
   assassin: { skill: 'venomBlade', text: 'Venom blade is free and leaves a bleeding wound too.', change: (s) => { s.to.push({ id: 'bleed', time: 4, power: 0.2 }); } },

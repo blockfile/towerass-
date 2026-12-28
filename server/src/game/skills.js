@@ -1,4 +1,4 @@
-import { WRAITH, cardSkill, weaponContact, weaponElement, propertyRate, FAVORED_SIZE, SIZE_BONUS, ITEM_TEMPLATES } from '@ascension/shared';
+import { cardSkill, weaponContact, weaponElement, propertyRate, FAVORED_SIZE, SIZE_BONUS, ITEM_TEMPLATES } from '@ascension/shared';
 import { buffCards, spent, interruptedCards, refreshPace } from './cardActions.js';
 import { contact, allDamage, cardHit, extraHit, buildBreak } from './cardDamage.js';
 import { shieldGiven } from './cardSupport.js';
@@ -308,27 +308,6 @@ export const skills = {
 
   // ---------------------------------------------------------------- damage
 
-  // A summon is a timed effect owned by its caster. It cannot draw aggro, take a
-  // party slot, roll loot or trigger effects that require another player input.
-  tendWraith(h) {
-    const bond = h.statuses.get('wraith');
-    if (!bond || this.result || !h.online || this.now >= bond.until || this.now < (bond.next ?? bond.since + .3)) return;
-    let target;
-    let best = Infinity;
-    for (const foe of this.foes) {
-      if (foe.dead || this.sleeping(foe)) continue;
-      const distance = dist(h, foe) - foe.radius;
-      if (distance > WRAITH.reach) continue;
-      const priority = foe.statuses.has('cursed') ? distance - WRAITH.reach - 1 : distance;
-      if (priority < best) { target = foe; best = priority; }
-    }
-    if (!target) return;
-    bond.next = this.now + WRAITH.interval;
-    const damage = attackOf(h.stats, SKILLS.raiseDead) * bond.value * (1 + mod(h, 'wraithPower'))
-      * (target.statuses.has('cursed') ? 1 + WRAITH.cursedBonus : 1) * this.force(h, target);
-    this.wound(target, h, damage, { s: 'raiseDead', e: 'shadow' });
-  },
-
   /** A cast hits these enemies at one moment. `share` lowers the damage of side shots. */
   strike(h, foes, job, share = 1) {
     const { skill } = job;
@@ -507,7 +486,7 @@ export const skills = {
     const echo = this.value(h, 'echo');
     if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s, e, echo: true });
   },
-  wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a, ignore = 0, final = false }) {
+  wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a, summon, ignore = 0, final = false }) {
     // Echoes start from raw damage. A final card proc is already based on damage dealt.
     const rate = final ? 100 : damageRate(this, h, foe, e ?? PERIODIC[dot]);
     const taken = 1 - mitigation(foe.armor * (1 - ignore), h.level);
@@ -515,7 +494,7 @@ export const skills = {
     h.tally.damage += Math.min(n, foe.hp);
     foe.hp -= n;
     if (!final) this.threadHeal(foe, h, n);
-    this.emit('dmg', { id: foe.id, by: h.id, n, ...(crit && { crit: 1 }), ...(echo && { echo: 1 }), ...(dot && { dot }), ...(s && { s }), ...(e && { e }), ...(rate !== 100 && { rate }), ...(up && { up: 1 }), ...(low && { low: 1 }), ...(c && { c }), ...(a && { a: 1 }) });
+    this.emit('dmg', { id: foe.id, by: h.id, n, ...(summon != null && { summon }), ...(crit && { crit: 1 }), ...(echo && { echo: 1 }), ...(dot && { dot }), ...(s && { s }), ...(e && { e }), ...(rate !== 100 && { rate }), ...(up && { up: 1 }), ...(low && { low: 1 }), ...(c && { c }), ...(a && { a: 1 }) });
     if (foe.hp <= 0) this.kill(foe);
     else if (foe.boss && !foe.wounded && foe.hp < foe.maxHp / 2) {
       foe.wounded = true;

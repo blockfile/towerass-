@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import {
   BUFFS, skillBuff, cardSkill, CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
   STATS, attackStat, spellBonus, channelDuration, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
-  skillText, targetedAid, spellTiming, cooldownSeconds, statFactor, statsOf, supportStat,
+  skillText, raisedLimit, targetedAid, spellTiming, cooldownSeconds, statFactor, statsOf, supportStat,
 } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { compare, gains } from '../lib/skillFacts.js';
@@ -241,6 +241,7 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
       {s.castTime && level > 1 && <CastRank id={id} selected={rank} learned={level} lookup={lookup} busy={changingRank} onRank={onRank} />}
       <div>
         <p>{words.map((p, i) => (typeof p === 'string' ? <Fragment key={i}>{p}</Fragment> : <Grows key={i} now={p.now} next={level && !active ? p.next : null} />))}</p>
+        {id === 'raiseDead' && <p className="text-bone-dim"><strong className="text-verdigris">Summon limit {raisedLimit(c)}</strong> · 2 at Job 15, 3 at Job 30. Lich raises 4, then 5 at Job 70.</p>}
         {active ? <SkillStats s={s} stats={c.stats} classId={c.classId} /> : (
           <p className="mt-1.5 text-sm text-bone-dim">
             {s.steps ? 'Use the same key again within ' + (CHAIN_TIME + PER_POINT.chain * preview.attrs.dex).toFixed(3) + ' s.' : 'Always active, without a key.'}

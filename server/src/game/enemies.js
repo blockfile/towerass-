@@ -87,6 +87,7 @@ export const enemies = {
     this.interrupt(foe);
     this.emit('die', { id: foe.id });
     if (foe.boss) return void this.finish(true);
+    this.rememberFallen(foe);
     if (this.stage !== 'wave') return;
     this.killed += 1;
     if (this.foes.every((f) => f.dead)) this.takeBreath();

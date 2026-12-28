@@ -1,4 +1,4 @@
-import { BUFFS, buffLabel, cardSkill, skillBuff, ELEMENTS, LOAN_PRICE, healingPower, usesHealingPower, targetedAid, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
+import { BUFFS, raisedPower, buffLabel, cardSkill, skillBuff, ELEMENTS, LOAN_PRICE, healingPower, usesHealingPower, targetedAid, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
 
 const round = (n) => Math.round(n * 100) / 100;
 const percent = (v) => round(v * 100) + '%';
@@ -41,7 +41,7 @@ export function draughtText(id, binding) {
 }
 
 /** v comes from the server after defense and scaling. A boss reacts differently to control effects. */
-export function statusText(id, v, foe = false) {
+export function statusText(id, v, foe = false, count = 1) {
   const status = STATUSES[id];
   if (id === 'shield') return v ? 'Absorbs up to ' + Math.ceil(v) + ' damage before you lose HP.' : 'Absorbs damage before you lose HP.';
   if (foe) return status.boss ?? status.foe ?? status.desc;
@@ -54,7 +54,7 @@ export function statusText(id, v, foe = false) {
       return round(v) + ' damage per second. This effect cannot remove the last HP.';
     case 'slow': return 'Reduces movement speed by ' + percent(v) + '.';
     case 'weaken': return 'Reduces damage dealt by ' + percent(v) + '.';
-    case 'wraith': return 'Strikes an enemy within 13 m for ' + percent(v) + ' shadow damage every 1.2 s.';
+    case 'wraith': return 'Your summons share ' + percent(v * raisedPower(count)) + ' shadow damage every 1.2 s. They prefer cursed enemies within 13 m.';
     case 'guard': return 'Reduces damage from direct hits by ' + percent(v) + '.';
     case 'regen': return 'Restores ' + round(v) + ' HP per second.';
     case 'aegis': return 'Blocks the next ' + (v === 1 ? 'hit.' : v + ' hits.');
