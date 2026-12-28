@@ -13,7 +13,7 @@ test('six classes, each with a basic attack and two paths of seven skills nobody
     assert.equal(c.paths.length, 2);
     for (const p of c.paths) {
       assert.equal(p.skills.length, G.PATH_LEVELS.length);
-      assert.equal(p.skills.filter((id) => !G.isActive(id)).length, 2, `${p.id} has two passives`);
+      assert.equal(p.skills.filter((id) => !G.isActive(id)).length, p.id === 'trapper' ? 3 : 2, p.id);
     }
     for (const id of G.classSkills(c.id)) {
       assert.ok(G.SKILLS[id], id);

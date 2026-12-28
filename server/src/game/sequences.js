@@ -42,8 +42,11 @@ export function linkCast(fight, job) {
 
   if (depth === MAX_LINKS) keys.delete(keys.values().next().value);
   keys.add(skill.id);
+  const window = CHAIN_TIME + PER_POINT.chain * (h.attrs?.dex ?? 0) + .6;
   h.sequence = {
     keys, advanced: skill.advanced || (!fresh && prior.advanced),
-    until: fight.now + CHAIN_TIME + PER_POINT.chain * (h.attrs?.dex ?? 0) + .6,
+    until: fight.now + window, window,
   };
+  // Later pulses can keep this link alive, but never create extra links.
+  if (skill.channel) job.sequence = h.sequence;
 }

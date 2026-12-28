@@ -37,10 +37,10 @@ test('new gear has distinct enhanced attack types and M.ATK influences caster an
   assert.ok(change('warrior', { lent_fireball: 5 }) > 0);
 });
 
-test('each superior job has five new passive options and spell training only raises magic attack', () => {
+test('each superior job has conditional passive options and spell training only raises magic attack', () => {
   for (const job of Object.keys(G.SUPERIOR)) {
     const traits = G.jobSkills(job).filter(id => G.SKILLS[id].advanced && G.SKILLS[id].kind === 'passive');
-    assert.equal(traits.length, 5);
+    assert.equal(traits.length, G.SUPERIOR[job].classId === 'archer' ? 8 : 7, job);
     for (const id of traits) assert.ok(Object.keys(G.modsOf({ [id]: 5 })).length);
   }
   const base = sample('mage');
@@ -53,7 +53,7 @@ test('each superior job has five new passive options and spell training only rai
 });
 
 test('the source of conjured weapons, loans and altered attacks decides the damage base', () => {
-  for (const id of ['iceHammer', 'mirrorCut', 'lent_fireball', 'arcaneBolt', 'lowVespers', 'sunWheel', 'wick', 'chord']) {
+  for (const id of ['iceHammer', 'mirrorCut', 'lent_fireball', 'arcaneBolt', 'lowVespers', 'hallowedRain', 'wick', 'chord']) {
     assert.equal(G.attackStat(G.skillAt(id)), 'matk', id);
   }
   for (const id of ['strike', 'palmSeal', 'fanOfKnives', 'moonless', 'lent_fanOfKnives', 'venomBlade', 'hammerfall']) {
