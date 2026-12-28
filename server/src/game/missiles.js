@@ -1,5 +1,5 @@
 /** Shots of both sides, and the rings that spread from an enemy's slam. Methods of Fight. */
-import { GRACE, PARRY, forward } from '@ascension/shared';
+import { skillAt, GRACE, PARRY, forward } from '@ascension/shared';
 import { PAD, r2, r3 } from './measure.js';
 
 export const missiles = {
@@ -9,9 +9,10 @@ export const missiles = {
     const until = born + skill.range / skill.speed;
     const list = [];
     // Share the cast record so the second projectile never pays mana or triggers traits twice.
-    const rhythm = skill.id === 'quickArrow' && h.statuses.get('quiverRhythm');
-    if (rhythm) rhythm.shots = ((rhythm.shots ?? 0) + 1) % 3;
-    const extra = rhythm && rhythm.shots === 0;
+    const rank = skill.id === 'quickArrow' && h.skills.steadyGrip;
+    if (rank) h.gripShots = ((h.gripShots ?? 0) + 1) % 3;
+    const extra = rank && h.gripShots === 0;
+    if (extra) this.applySkillBuff(h, skillAt('steadyGrip', rank));
     const count = extra ? 2 : skill.n;
     for (let i = 0; i < count; i++) {
       const side = count > 1 ? i / (count - 1) - 0.5 : 0;

@@ -8,6 +8,7 @@ function wounded(party, share = 0.5, more = {}) {
   for (const h of d.fight.heroes) {
     h.stats = { ...h.stats, hp: 100_000, atk: 1000, matk: 1000 };
     h.attrs = { ...h.attrs, int: 77 };
+    h.stats.attrs = h.attrs;
     h.hp = 100_000 * share;
   }
   return d;
@@ -356,7 +357,7 @@ describe('songs', () => {
     expect([old.s, fresh.s]).toEqual(['hymnOfValor', 'quickstep']);
     expect(old.until - t).toBeCloseTo(5, 0);
     expect(fresh.until - t).toBeCloseTo(20, 0);
-    expect([...h.statuses.keys()]).toEqual(['might', 'swift']);
+    expect([...h.statuses.keys()]).toEqual(['might', 'tuningCall', 'swift']);
     cast(fight, h, 'hearthsong');
     expect(of(run(fight, 0.5), 'songEnd').map((e) => e.s)).toEqual(['hymnOfValor']);
     expect(fight.songs.map((s) => s.skill.id)).toEqual(['quickstep', 'hearthsong']);

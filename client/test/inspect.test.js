@@ -57,10 +57,13 @@ test('Twin shot shows its ASPD interval and responds to live haste', () => {
 });
 
 test('buff tooltips identify the target and show flat attributes at the selected rank', () => {
-  const self = skillInfo('hawkFocus', 5);
-  const party = skillInfo('trailWind', 1);
-  assert.equal(Object.fromEntries(self.facts).Target, 'Self');
-  assert.equal(Object.fromEntries(party.facts).Target, 'Entire party');
+  const self = skillInfo('longDraw', 10);
+  const party = skillInfo('windstep', 1);
+  assert.equal(Object.fromEntries(self.facts).Buff, 'Self');
+  assert.equal(Object.fromEntries(party.facts).Buff, 'Entire party');
+  const aid = Object.fromEntries(skillInfo('sanctuary', 7).facts);
+  assert.equal(aid.Target, 'One hero');
+  assert.equal(aid.Buff, 'Entire party');
   assert.match(self.text, /\+14 DEX \/ AGI/);
   assert.match(statusText('trailWind', 4), /\+4 AGI\./);
   assert.doesNotMatch(statusText('hawkFocus', 14), /%/);

@@ -1,40 +1,33 @@
-// Each cast leaves one timed status, even when it raises two attributes.
-// The same skill from multiple party members follows the usual strongest-wins rule.
-function buff(classId, unlock, name, attrs, emblem, clip, fx, desc) {
-  const party = unlock === 'party';
-  return { classId, opens: party ? 15 : unlock, name, attrs, emblem, clip, fx, desc, party };
+// Status IDs are stable for the HUD. Only the source skill is trainable or assignable.
+// A party bonus accompanies the cast without changing the original skill's targets.
+function buff(skill, name, attrs, time, desc, party = false) {
+  return { skill, name, attrs, time, desc, party };
 }
 
 export const BUFFS = {
-  hawkFocus: buff('archer', 5, 'Hawk focus', ['dex', 'agi'], 'longDraw', 'guard', 'weave', 'Improves bow damage, accuracy and attack speed.'),
-  trailWind: buff('archer', 'party', 'Trail wind', ['agi'], 'windstep', 'shout', 'banner', 'Increases attack speed, movement and evasion.'),
-  quiverRhythm: buff('archer', 30, 'Quiver rhythm', ['luk'], 'splitVolley', 'guard', 'fury', 'Every third Quick arrow fires a second arrow.'),
-  ironRoots: buff('warrior', 5, 'Iron roots', ['vit', 'str'], 'ironResolve', 'guard', 'ward', 'Raises maximum HP, defense and melee damage.'),
-  warCry: buff('warrior', 'party', 'War cry', ['str'], 'battleTrance', 'shout', 'banner', 'Strengthens melee attacks and increases maximum HP.'),
-  knifeDance: buff('assassin', 5, 'Knife dance', ['agi', 'str'], 'fanOfKnives', 'shout', 'fury', 'Increases attack speed, evasion and melee damage.'),
-  blackClover: buff('assassin', 'party', 'Black clover', ['luk'], 'smokeVeil', 'shout', 'weave', 'Improves critical hits and widens the Perfect Dodge window.'),
-  clearMind: buff('mage', 5, 'Clear mind', ['int', 'dex'], 'spellweave', 'castBig', 'weave', 'Strengthens spells and shortens casts and cooldowns.'),
-  astralLink: buff('mage', 'party', 'Astral link', ['int'], 'manaWard', 'castBig', 'arcane', 'Improves spell damage, healing and maximum mana.'),
-  innerLight: buff('cleric', 5, 'Inner light', ['int', 'vit'], 'renewal', 'cast', 'renew', 'Improves healing, maximum HP and defense.'),
-  sanctuaryBell: buff('cleric', 'party', 'Sanctuary bell', ['vit'], 'aegis', 'castBig', 'bless', 'Raises maximum HP and defense.'),
-  heartBeat: buff('bard', 5, 'Heartbeat', ['int', 'luk'], 'hearthsong', 'strum', 'songHearth', 'Improves healing and critical hits.'),
-  tuningCall: buff('bard', 'party', 'Tuning call', ['dex'], 'quickstep', 'strumBig', 'anthem', 'Improves accuracy and shortens casts and cooldowns.'),
+  hawkFocus: buff('longDraw', 'Hawk focus', ['dex', 'agi'], 9, 'Improves bow damage, accuracy and attack speed.'),
+  trailWind: buff('windstep', 'Trail wind', ['agi'], 10, 'Increases attack speed, movement and evasion.', true),
+  quiverRhythm: buff('steadyGrip', 'Quiver rhythm', ['luk'], 6, 'Every third Quick arrow fires a second arrow and renews this bonus.'),
+  ironRoots: buff('ironResolve', 'Iron roots', ['vit', 'str'], 11, 'Raises maximum HP, defense and melee damage.'),
+  warCry: buff('battleTrance', 'War cry', ['str'], 16, 'Strengthens melee attacks and increases maximum HP.', true),
+  knifeDance: buff('smokeVeil', 'Knife dance', ['agi', 'str'], 10, 'Increases attack speed, evasion and melee damage.'),
+  blackClover: buff('venomCloud', 'Black clover', ['luk'], 10, 'Improves critical hits and widens the Perfect Dodge window.', true),
+  clearMind: buff('manaWard', 'Clear mind', ['int', 'dex'], 10, 'Strengthens spells and shortens casts and cooldowns.'),
+  astralLink: buff('spellweave', 'Astral link', ['int'], 19, 'Improves spell damage, healing and maximum mana.', true),
+  innerLight: buff('renewal', 'Inner light', ['int', 'vit'], 8, 'Improves healing, maximum HP and defense.'),
+  sanctuaryBell: buff('sanctuary', 'Sanctuary bell', ['vit'], 16, 'Raises maximum HP and defense.', true),
+  heartBeat: buff('hearthsong', 'Heartbeat', ['int', 'luk'], 15, 'Improves healing and critical hits.'),
+  tuningCall: buff('quickstep', 'Tuning call', ['dex'], 15, 'Improves accuracy and shortens casts and cooldowns.', true),
 };
 
-export const classBuffs = classId => Object.keys(BUFFS).filter(id => BUFFS[id].classId === classId);
+const bySkill = new Map(Object.entries(BUFFS).map(([id, b]) => [b.skill, id]));
 export const buffLabel = (id, value) => '+' + value + ' ' + BUFFS[id].attrs.join(' / ').toUpperCase();
 
-export const BUFF_ROWS = Object.entries(BUFFS).map(([id, b]) => {
-  const { name, party, emblem, clip, fx, desc } = b;
-  const who = party ? 'party' : 'self';
-  const grant = [{ id, value: party ? 4 : 6, up: 2, more: 1, time: party ? 25 : 15 }];
-  const target = party ? 'You and all active party members gain' : 'Only you gain';
-  return {
-    id, name, kind: 'aid', max: 5, opens: b.opens, clip, fx, emblem,
-    text: target + ' ' + buffLabel(id, '{aid.0.grant.0.value}') + ' for {aid.0.grant.0.time} s. ' + desc,
-    wind: .15, dur: .4, mana: party ? 18 : 12, cd: party ? 40 : 28,
-    aid: [{ who, grant }],
-    three: ['Costs {mana} mana.', s => { s.mana -= 4; }],
-    five: ['Base cooldown falls to {cd} s.', s => { s.cd -= 4; }],
-  };
-});
+/** Match the original endpoints over the source's ranks. Borrowed copies have distinct IDs. */
+export function skillBuff(skill) {
+  const id = bySkill.get(skill.id);
+  if (!id || skill.part) return null;
+  const { time, party } = BUFFS[id];
+  const value = (party ? 4 : 6) + Math.round(8 * (skill.level - 1) / (skill.max - 1));
+  return { id, value, time };
+}

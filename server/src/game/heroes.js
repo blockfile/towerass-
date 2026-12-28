@@ -338,6 +338,7 @@ export const heroes = {
   },
   fall(h) {
     h.casting = null;
+    h.gripShots = 0;
     Object.assign(h, { hp: 0, down: true, shield: 0, revived: 0, reviving: null });
     for (const id of h.statuses.keys()) this.strip(h, id);
     this.effects = this.effects.filter((e) => e.h !== h);

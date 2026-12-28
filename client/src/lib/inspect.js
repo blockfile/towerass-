@@ -1,4 +1,4 @@
-import { BUFFS, buffLabel, ELEMENTS, LOAN_PRICE, healingPower, usesHealingPower, targetedAid, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
+import { BUFFS, buffLabel, skillBuff, ELEMENTS, LOAN_PRICE, healingPower, usesHealingPower, targetedAid, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
 
 const round = (n) => Math.round(n * 100) / 100;
 const percent = (v) => round(v * 100) + '%';
@@ -22,7 +22,8 @@ export function skillInfo(id, rank, stats, { swift = 0, tempo = 0, free } = {}) 
       facts.push(['Cast', Math.round(wind * 1000) / 1000 + 's']);
     }
     const target = targetedAid(skill);
-    if (BUFFS[skill.id]) facts.push(['Target', BUFFS[skill.id].party ? 'Entire party' : 'Self']);
+    const buff = skillBuff(skill);
+    if (buff) facts.push(['Buff', BUFFS[buff.id].party ? 'Entire party' : 'Self']);
     if (target) facts.push(['Target', target.enemy ? 'Ally or foe' : target.others ? 'Teammate' : 'One hero']);
     if (stats?.attrs && usesHealingPower(skill)) facts.push(['Healing power', healingPower(stats.attrs)]);
     if (skill.channel) facts.push(['Channel', round(channelDuration(skill)) + 's']);

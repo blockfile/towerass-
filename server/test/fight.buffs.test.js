@@ -1,37 +1,53 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BUFFS, CLASS_IDS, attackRate, classBuffs, classSkills, cooldownSeconds, healingPower,
-  learnBlock, newSkills, pointsLeft, skillAt, skillOf, spellTiming, startingAttrs, targetedAid, withBoon,
+  BUFFS, SKILLS, CLASS_IDS, attackRate, classSkills, cooldownSeconds, healingPower, placeOfSkill,
+  learnBlock, newSkills, pointsLeft, skillAt, skillBuff, skillOf, spellTiming, startingAttrs, targetedAid, withBoon,
 } from '@ascension/shared';
+import { buildOf } from '../src/services/characters.js';
 import { cast, duel, evenDice, of, run } from './support/arena.js';
 
-const hero = (id, rank = 5) => [BUFFS[id].classId, {
-  level: 50, jobLevel: 40, attrs: startingAttrs(), skills: { [id]: rank }, slots: [id],
-}];
+const hero = (id, rank = 10) => {
+  const { skill } = BUFFS[id];
+  return [placeOfSkill(skill).classId, {
+    level: 50, jobLevel: 40, attrs: startingAttrs(), skills: { [skill]: Math.min(SKILLS[skill].max, rank) },
+    slots: skill === 'steadyGrip' ? [] : [skill],
+  }];
+};
 const use = (fight, h, id) => {
-  cast(fight, h, id);
-  return run(fight, .5);
+  const skill = BUFFS[id]?.skill ?? id;
+  cast(fight, h, skill, targetedAid(skillAt(skill, h.skills[skill])) ? fight.heroes[1] ?? h : undefined);
+  return run(fight, 1);
 };
 
 describe('temporary class attributes', () => {
   for (const classId of CLASS_IDS) {
-    it(classId + ' can train self and party buffs using the shared pool', () => {
-      const ids = classBuffs(classId);
+    it(classId + ' keeps the original tree and recovers paid buff points and hotkeys', () => {
+      const skills = classSkills(classId);
+      expect(skills).toHaveLength(15);
+      const ids = Object.keys(BUFFS).filter(id => skills.includes(BUFFS[id].skill));
       expect(ids.map(id => BUFFS[id].party)).toEqual(expect.arrayContaining([false, true]));
-      for (const id of ids) {
-        const { opens } = BUFFS[id];
-        const c = { classId, jobLevel: opens, level: 50, skills: newSkills(classId) };
-        expect(classSkills(classId)).toContain(id);
-        expect(learnBlock({ ...c, classId: classId === 'mage' ? 'bard' : 'mage' }, id)).toBe('class');
-        expect(learnBlock({ ...c, jobLevel: opens - 1 }, id)).toBe('level');
-        expect(learnBlock(c, id)).toBeNull();
-        const budget = pointsLeft(c);
-        c.skills[id] = 5;
-        expect(pointsLeft(c)).toBe(budget - 5);
-        expect(learnBlock(c, id)).toBe('max');
-      }
+      const c = { classId, level: 50, jobLevel: 40, skills: newSkills(classId) };
+      const starter = Object.keys(c.skills)[1];
+      c.skills[starter] = 3;
+      const slots = [ids[0], starter, ids[1]];
+      const old = { ...c, skills: { ...c.skills, ...Object.fromEntries(ids.map(id => [id, 5])) }, slots, keySets: [{ slots }] };
+      const build = buildOf(old);
+      expect(build.skills).toEqual(c.skills);
+      expect(build.slots).toEqual([null, starter]);
+      expect(build.keySets[0].slots).toEqual(build.slots);
+      expect(pointsLeft(build)).toBe(pointsLeft(c));
+      expect(pointsLeft(build) - pointsLeft(old)).toBe(5 * ids.length);
+      for (const id of ids) expect(learnBlock(build, id)).toBe('class');
     });
   }
+
+  it('a cancelled Long draw and invalid party target grant no bonus', () => {
+    const { fight, h } = duel({ party: [hero('hawkFocus'), hero('astralLink')] });
+    cast(fight, h, 'longDraw');
+    expect(fight.cancelCast(h)).toBeTruthy();
+    cast(fight, fight.heroes[1], 'spellweave', { x: 7, z: 9 });
+    expect(of(run(fight, 1), 'stats')).toHaveLength(0);
+  });
 
   for (const [id, b] of Object.entries(BUFFS)) {
     it(id + ' reaches the intended heroes, survives reconnect and expires cleanly', () => {
@@ -42,20 +58,21 @@ describe('temporary class attributes', () => {
       all[4].x = 40;
       all[6].down = true;
       all[7].online = false;
-      const s = skillAt(id, 5);
-      expect(targetedAid(s)).toBeFalsy();
-      const events = use(fight, h, id);
+      const bonus = skillBuff(skillAt(b.skill, SKILLS[b.skill].max));
+      const events = b.skill === 'steadyGrip'
+        ? Array.from({ length: 3 }, () => use(fight, h, 'quickArrow')).flat()
+        : use(fight, h, id);
       expect(of(events, 'stats')).toHaveLength(b.party ? 6 : 1);
       for (const [i, o] of all.entries()) {
         const got = !i || (b.party && i < 6);
         expect(o.statuses.has(id)).toBe(got);
         const attrs = { ...base[i].attrs };
-        if (got) for (const k of b.attrs) attrs[k] += s.aid[0].grant[0].value;
+        if (got) for (const k of b.attrs) attrs[k] += bonus.value;
         expect(o.attrs).toEqual(attrs);
         expect(fight.view(o.characterId).me.stats.attrs).toEqual(attrs);
       }
       expect(base).toEqual(original);
-      run(fight, s.aid[0].grant[0].time);
+      run(fight, bonus.time);
       for (const [i, o] of all.entries()) expect(o.stats).toBe(base[i]);
     });
   }
@@ -64,7 +81,7 @@ describe('temporary class attributes', () => {
     const { fight, h } = duel({ party: [hero('hawkFocus')] });
     const base = h.stats;
     const normal = skillOf(h, 'quickArrow', 1);
-    const boost = id => fight.grant(h, skillAt(id, 5).aid[0].grant[0], h);
+    const boost = id => fight.grant(h, skillBuff(skillAt(BUFFS[id].skill, 10)), h);
     h.hp = base.hp * .33;
     h.mana = base.mana * .67;
     boost('hawkFocus');
@@ -116,7 +133,7 @@ describe('temporary class attributes', () => {
     archer[1].skills.twinShot = 1;
     archer[1].slots.push('twinShot');
     const { fight, h } = duel({ party: [archer], dice: evenDice });
-    use(fight, h, 'quiverRhythm');
+    expect(h.statuses.has('quiverRhythm')).toBe(false);
     for (const [id, n] of [['quickArrow', 1], ['twinShot', 2], ['quickArrow', 1], ['quickArrow', 2], ['quickArrow', 1]]) {
       const events = use(fight, h, id);
       expect(of(events, 'shots', { by: h.id })[0].list).toHaveLength(n);

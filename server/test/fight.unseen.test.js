@@ -486,9 +486,9 @@ describe('Smoke veil', () => {
     cast(fight, h, 'smokeVeil');
     run(fight, 0.2);
     expect(foe.statuses.has('blinded')).toBe(true);
-    expect([...h.statuses.keys()]).toEqual(['veil', 'swift', 'keen']);
+    expect([...h.statuses.keys()]).toEqual(['veil', 'swift', 'keen', 'knifeDance']);
     fight.reveal(h);
-    expect([...h.statuses.keys()]).toEqual(['swift', 'keen']);
+    expect([...h.statuses.keys()]).toEqual(['swift', 'keen', 'knifeDance']);
   });
   it('whole fights end with it, on every kind of floor', () => {
     for (const floorId of [3, 25, 62, FLOORS.length]) {

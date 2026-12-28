@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeOfSkill, skillAt } from '@ascension/shared';
+import { healingPower, placeOfSkill, skillAt, startingAttrs } from '@ascension/shared';
 import { cast, duel, evenDice, of, run } from './support/arena.js';
 
 const pairs = [
@@ -64,7 +64,7 @@ describe('critical combinations on a target', () => {
 });
 
 it('Mend heals a regenerating ally for 10% more without ending Renewal', () => {
-  const { fight, h } = duel({ party: [['cleric', { skills: { renewal: 1, mend: 1 } }], 'warrior'] });
+  const { fight, h } = duel({ party: [['cleric', { attrs: startingAttrs(), skills: { renewal: 1, mend: 1 } }], 'warrior'] });
   const ally = fight.heroes[1];
   ally.hp /= 2;
   const heal = () => {
@@ -73,13 +73,15 @@ it('Mend heals a regenerating ally for 10% more without ending Renewal', () => {
     run(fight, 0.4);
     return ally.hp - before;
   };
+  const beforePower = healingPower(h.attrs);
   const plain = heal();
   cast(fight, h, 'renewal', ally);
   run(fight, 0.5);
   const boosted = heal();
   expect(ally.statuses.has('regen')).toBe(true);
   expect(plain).toBeGreaterThan(0);
-  expect(boosted).toBeCloseTo(plain * 1.10, 6);
+  expect(h.attrs.int).toBe(7);
+  expect(boosted / healingPower(h.attrs)).toBeCloseTo(plain / beforePower * 1.10, 6);
 });
 
 it.each([5, 10])('rank %i Mend gets the same 10% bonus from its own regeneration', (mend) => {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  classBuffs, CLASSES, FIRST_JOB, JOB_MAX, LOAN_LEVELS, LOAN_PRICE, SKILLS, SUPERIOR, WAY_LEVEL, borrowed, jobSkills, loanOptions, placeOfSkill, wayOf,
+  CLASSES, FIRST_JOB, JOB_MAX, LOAN_LEVELS, LOAN_PRICE, SKILLS, SUPERIOR, WAY_LEVEL, borrowed, jobSkills, loanOptions, placeOfSkill, wayOf,
 } from '@ascension/shared';
 import { useChange } from '../lib/me.js';
 import { Node } from './SkillTree.jsx';
@@ -59,14 +59,6 @@ export default function JobSkills({ page, c, selected, raised, onPick, onSource,
   );
   return (
     <>
-      {page === 'buffs' && (
-        <section className="buff-skills">
-          <h3 className="text-2xl">Stat buffs</h3>
-          <p>Add a buff to your skill bar to cast it. Party buffs include you and need no target.</p>
-          {nodes(classBuffs(c.classId))}
-          <p>Different buffs add together. For the same skill, the strongest cast wins.</p>
-        </section>
-      )}
       {page === 'job' && job && <section className="grid gap-2 pt-2">
         <header className="flex flex-wrap items-center justify-between gap-1">
           <h2 className="text-2xl">Job skills <span className="font-body text-sm text-verdigris">{available.filter(id => c.skills[id]).length} learned</span></h2>

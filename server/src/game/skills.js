@@ -1,5 +1,5 @@
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BREAK, exposure, SKILLS, TAKES, supportPower, healingPower, basicMana, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, resolveAid, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { BUFFS, skillBuff, BREAK, exposure, SKILLS, TAKES, supportPower, healingPower, basicMana, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, resolveAid, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { extraBreak, extraDamage, onContact, onSongStart } from './techniques.js';
 import { linkCast } from './sequences.js';
 import { dist, mod, r2, r3 } from './measure.js';
@@ -174,6 +174,14 @@ export const skills = {
     }
   },
 
+  // Apply exactly once on release, never per target, song pulse or field tick.
+  applySkillBuff(h, skill) {
+    const buff = skillBuff(skill);
+    if (!buff) return;
+    if (!BUFFS[buff.id].party) return this.grant(h, buff, h);
+    for (const ally of this.standing()) if (ally.online) this.grant(ally, buff, h);
+  },
+
   launch(h, skill, job, hit, at) {
     if (skill.ends) this.effects.push({
       h, at: hit + skill.ends.after, first: true,
@@ -187,8 +195,10 @@ export const skills = {
       job.prey = this.nearestFoe(job.tx, job.tz);
     }
     if (!this.boundBlow(h, job, hit)) {
-      if (skill.kind === 'shot') this.shoot(h, job, hit);
-      else for (let i = 0; i < skill.hits; i++) this.effects.push({ h, job, at: hit + (skill.delay ?? 0) + i * skill.every, first: i === 0 });
+      if (skill.kind === 'shot') {
+        this.applySkillBuff(h, skill);
+        this.shoot(h, job, hit);
+      } else for (let i = 0; i < skill.hits; i++) this.effects.push({ h, job, at: hit + (skill.delay ?? 0) + i * skill.every, first: i === 0 });
     }
   },
 
@@ -213,6 +223,7 @@ export const skills = {
       for (const a of skill.aid) if (!a.raise && (a.everyHit || (first && !a.onHit))) this.aid(h, a, this.receivers(a, job));
     }
     if (!first) return;
+    this.applySkillBuff(h, skill);
     if (skill.kind === 'song') this.sing(h, skill);
     if (skill.kind === 'field') this.layField(h, skill, job.tx, job.tz, { direct: job.direct, cover: job.cover, craft: job.craft, run: job.run, extra: job.extra });
     if (skill.leaves) this.layField(h, { ...skillOf(h, skill.leaves, skill.level), time: skill.leavesTime }, job.tx, job.tz, job);
@@ -472,7 +483,6 @@ export const skills = {
   receivers(a, job) {
     const { h, skill, tx, tz } = job;
     if (a.who === 'self') return [h];
-    if (a.who === 'party') return this.standing().filter(o => o.online);
     if (a.who === 'ally' && !a.onHit) {
       const o = job.ally;
       if (!o || o.gone || o.online === false || o.down !== !!a.raise || (a.others && o === h) || dist(o, h) > a.r) return [];
