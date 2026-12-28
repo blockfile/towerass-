@@ -32,6 +32,16 @@ const create = async ({ c }, options) => {
 };
 
 describe('forming a party', () => {
+  it('releases a deleted leader’s spot and passes leadership on immediately', async () => {
+    const { team: [lead, mate] } = await s.party(2);
+    mate.c.forget();
+    const response = await lead.p.call('POST', `/characters/${lead.id}/delete`, { name: lead.p.name });
+    expect(response.status).toBe(200);
+    expect(await lead.c.gone()).toBe(4001);
+    const { party } = await mate.c.next('party', (m) => m.party?.members.length === 1);
+    expect(party.leaderId).toBe(mate.id);
+  });
+
   it('shows every member what the others are', async () => {
     const { team, code } = await s.party(3, { heroes: [{ classId: 'warrior' }, { classId: 'mage' }, { classId: 'cleric' }] });
     expect(code).toMatch(/^[ACDEFGHJKMNPQRTWXY34679]{5}$/);

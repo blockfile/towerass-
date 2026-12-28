@@ -89,6 +89,47 @@ describe('accounts and heroes', () => {
     await other.agent.post(`/api/characters/${me.character.id}/select`).expect(404);
   });
 
+  it('requires ownership, the exact name and a finished fight to delete a hero', async () => {
+    const { agent, id, me } = await player();
+    const path = `/api/characters/${id}/delete`;
+    const { name } = me.character;
+    await request(app).post(path).send({ name }).expect(401);
+    await (await player()).agent.post(path).send({ name }).expect(404);
+    await agent.post(path).send({}).expect(400);
+    await agent.post(path).send({ name: name.toLowerCase() }).expect(400);
+    await boost(id, { fightId: new mongoose.Types.ObjectId() });
+    expect((await agent.post(path).send({ name }).expect(409)).body.error.code).toBe('in_fight');
+    expect(await Item.countDocuments({ characterId: id })).toBe(2);
+    expect((await agent.get('/api/me')).body.character.id).toBe(id);
+  });
+
+  it('removes only the chosen hero and their belongings, frees the name and keeps the account', async () => {
+    const { agent, me } = await player();
+    const first = me.character;
+    const add = async (name) => (await agent.post('/api/characters').send({ name, classId: 'mage' }).expect(201)).body.me.character;
+    const remove = async ({ id, name }) => (await agent.post(`/api/characters/${id}/delete`).send({ name }).expect(200)).body.me;
+    const second = await add(`B${unique()}`);
+    const third = await add(`C${unique()}`);
+    await give(second.id);
+    expect((await remove(second)).character.id).toBe(third.id);
+    expect(await Character.exists({ _id: second.id })).toBeNull();
+    expect(await Item.countDocuments({ characterId: second.id })).toBe(0);
+    expect((await remove(third)).character.items).toEqual(first.items);
+    expect(await remove(first)).toMatchObject({ character: null, characters: [], email: me.email });
+    expect((await add(first.name)).id).not.toBe(first.id);
+  });
+
+  it('keeps the active hero valid when another tab selects a hero being deleted', async () => {
+    const { agent, id, me } = await player();
+    const other = (await agent.post('/api/characters').send({ name: `B${unique()}`, classId: 'mage' }).expect(201)).body.me.character;
+    const [select] = await Promise.all([
+      agent.post(`/api/characters/${id}/select`),
+      agent.post(`/api/characters/${id}/delete`).send({ name: me.character.name }).expect(200),
+    ]);
+    expect([200, 404]).toContain(select.status);
+    expect((await agent.get('/api/me')).body.character.id).toBe(other.id);
+  });
+
   it('refuses names that cannot be seen or look like somebody else’s', async () => {
     const { agent } = await player();
     const call = (name) => agent.post('/api/characters').send({ name, classId: 'bard' });
