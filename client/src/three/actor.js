@@ -185,11 +185,11 @@ export class Actor {
   /** Match the wind-up and recovery to server time, even at maximum attack speed. */
   playBasic(name, { at, hit, duration }) {
     if (this.dead) return;
-    if (this.kind === 'warrior') {
+    if (name !== 'draw' && this.kind === 'warrior') {
       this.returning = !this.returning;
       if (!this.returning) name = 'returnCut';
     }
-    if (this.kind === 'mage') name = 'staffPulse';
+    if (name !== 'draw' && this.kind === 'mage') name = 'staffPulse';
     this.play(name);
     this.basic = { at, hit, end: at + duration };
   }

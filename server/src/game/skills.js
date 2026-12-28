@@ -30,7 +30,7 @@ export const skills = {
     if (h.down || !(h.chain || h.again || h.answerUntil > this.now || h.paid?.until > this.now)) return casts;
     for (const id of [h.basic, ...h.slots]) {
       const { skill, step, answer, again } = this.meant(h, id);
-      const paid = h.paid?.n > 0 && this.now <= h.paid.until && skill.cd && !skill.paid;
+      const paid = h.paid?.n > 0 && this.now <= h.paid.until && (skill.cd || skill.attackPaced) && !skill.paid;
       if (step == null && !answer && !again && !paid) continue;
       const [kind, until] = step != null ? ['chain', h.chain.until] : answer ? ['answer', h.answerUntil]
         : again ? ['repeat', again.until] : ['paid', h.paid.until];
@@ -46,9 +46,13 @@ export const skills = {
     h.freeKey = signature;
   },
   /** What a key does now: the next blow of an open chain, an answer, or the skill itself. */
-  meant(h, id, at = this.now) {
+  meant(h, id, at = this.now, held = false) {
     const c = h.chain;
-    if (c && c.of === id && at <= c.until) return { skill: skillOf(h, h.chainOf.steps[c.next], h.skills[h.chainOf.id]), free: true, step: c.next, run: c.run };
+    // Repeating the paid shot leaves the next tap available for the chain.
+    if (c && c.of === id && at <= c.until) {
+      if (held && SKILLS[id].attackPaced) return { skill: skillOf(h, id, h.skills[id]) };
+      return { skill: skillOf(h, h.chainOf.steps[c.next], h.skills[h.chainOf.id]), free: true, step: c.next, run: c.run };
+    }
     if (h.again?.of === id && at <= h.again.until) return { skill: h.again.skill, free: true, again: h.again };
     const a = h.answerUntil > 0 && at <= h.answerUntil && h.answers.findLast((x) => x.skill === id);
     if (a) return { skill: skillOf(h, id, h.skills[id], a.change, `answer${h.answers.indexOf(a)}`), free: true, answer: true };
@@ -61,12 +65,12 @@ export const skills = {
     const no = (why) => this.emit('deny', { id: h.id, what: m.skill, why, ready: r3(h.ready[m.skill] ?? 0), busy: r3(h.busyUntil) });
     if (h.glideUntil > at && !h.bound.space.strikes) return void no('busy');
     if (!this.usable(h, m.skill)) return void this.emit('deny', { id: h.id, what: m.skill, why: 'locked', ready: 0 });
-    const { skill, free, step, answer, run, again } = this.meant(h, m.skill, at);
+    const { skill, free, step, answer, run, again } = this.meant(h, m.skill, at, m.held);
     const available = skill.id === h.basic ? h.busyUntil : Math.min(h.busyUntil, h.givesWay);
     if (h.casting || at < available - 0.08) return void no('busy');
     if (skill.mirror && !(h.mirror && at <= h.mirror.at + skill.mirror.time)) return void no('nothing');
     if (!free && at < (h.ready[skill.id] ?? 0) - 0.08) return void no('cooldown');
-    const paid = !free && h.paid?.n > 0 && at <= h.paid.until && skill.cd && !skill.paid ? h.paid : null;
+    const paid = !free && h.paid?.n > 0 && at <= h.paid.until && (skill.cd || skill.attackPaced) && !skill.paid ? h.paid : null;
     if (!free && !paid && h.mana < skill.mana) return void no('mana');
     const from = this.posAt(h, at);
     const { yaw } = m;
@@ -120,7 +124,7 @@ export const skills = {
     if (skill.cd && !free) h.ready[skill.id] = r3(at + cooldownSeconds(skill, h.stats, this.value(h, 'tempo')) - (job.inTime ?? 0));
     const event = { id: h.id, key: m.skill, s: skill.id, l: skill.level, at: r3(at), hit: r3(hit), x: r2(from.x), z: r2(from.z), yaw: r2(yaw), tx: r2(tx), tz: r2(tz), ready: h.ready[skill.id] ?? 0 };
     if (ally) event.allyId = ally.id;
-    if (skill.id === h.basic) event.duration = r3(dur);
+    if (skill.id === h.basic || skill.attackPaced) event.duration = r3(dur);
     if (skill.castTime) {
       // Reserve the cost now. No shot, damage, heat or follow-up exists until release.
       const end = hit + channelDuration(skill);

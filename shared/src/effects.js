@@ -143,7 +143,7 @@ export function criticalStatus({ critIf }, effects, wrong) {
 }
 
 /** Whether a skill reacts at all. Takes a skill from SKILLS or skillAt(). */
-export const reacts = (skill) => !!skill.element && (skill.cd > 0 || !!skill.step || !!skill.part);
+export const reacts = (skill) => !!skill.element && (skill.cd > 0 || !!skill.attackPaced || !!skill.step || !!skill.part);
 /**
  * What a skill meets on an enemy: { combo } or { wrong: effect } or null. `effects` is anything with has(id): the
  * enemy's effects, or a Set of ids.

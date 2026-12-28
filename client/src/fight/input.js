@@ -57,7 +57,8 @@ export class Input {
   }
   key(e, down) {
     const travel = this.travelling?.();
-    const what = e.code === 'Space' && travel ? 'jump' : KEYS[e.code];
+    const key = e.code === 'Space' && travel ? 'jump' : KEYS[e.code];
+    const what = key?.startsWith('skill') ? 'skill' + (this.order.indexOf(Number(key.slice(5)) - 1) + 1) : key;
     if (!down && e.code === 'Space') this.held.delete('dodge');
     if (what === 'sprint' && down && (!travel || e.shiftKey)) return;
     // Typing in a field, using a dialog or pressing a browser shortcut is not playing.
@@ -68,12 +69,12 @@ export class Input {
     if (e.target.closest?.('[data-support] button') && e.code === 'Space') return;
     if (e.target.closest?.('button, a') && (e.code === 'Space' || e.code === 'Enter')) e.target.blur();
     e.preventDefault();
-    if (what === 'dodge') {
-      if (down) this.held.add(what);
-      else this.held.delete(what);
+    if (what === 'dodge' || what.startsWith('skill')) {
+      if (!down) this.held.delete(what);
+      else if (!e.repeat) this.held.add(what);
     }
     if (HELD.has(what)) return void (down ? this.held.add(what) : this.held.delete(what));
-    if (down && !e.repeat) this.press(what.startsWith('skill') ? `skill${this.order.indexOf(what.slice(5) - 1) + 1}` : what, e.timeStamp);
+    if (down && !e.repeat) this.press(what, e.timeStamp);
   }
   /** From the on-screen controls. */
   hold(what, value) {

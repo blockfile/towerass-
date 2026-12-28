@@ -178,6 +178,7 @@ function SkillStats({ s, stats, classId }) {
           {s.castTime && <div><dt>Cast time</dt><dd>{Math.round(spellTiming(s, stats).wind * 1000) / 1000} s</dd></div>}
           {s.channel && <div><dt>Channel</dt><dd>{Number(channelDuration(s).toFixed(2))} s</dd></div>}
           {s.delay > 0 && <div><dt>Impact delay</dt><dd>{s.delay} s</dd></div>}
+          {s.attackPaced && <div><dt>ASPD interval</dt><dd>{Math.round(spellTiming(s, stats).dur * 1000) / 1000} s</dd></div>}
           {s.cd > 0 && <div><dt>Cooldown</dt><dd>{s.cd} s</dd></div>}
         </dl>
       )}

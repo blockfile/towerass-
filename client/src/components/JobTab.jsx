@@ -211,7 +211,7 @@ export function Answer({ c }) {
       <SkillTile id={answer.skill} className="w-12" />
       <div>
         <h3 className="text-2xl">Perfect answer {c.jobLevel < ANSWER_LEVEL && '· Job ' + ANSWER_LEVEL}</h3>
-        <p className="mt-1 text-bone-dim">After a perfect dodge or parry, use <strong className="text-bone">{SKILLS[answer.skill].name}</strong> within {ANSWER_TIME} s to ignore its cost and cooldown. This opens every {ANSWER_GAP} s.</p>
+        <p className="mt-1 text-bone-dim">After a perfect dodge or parry, use <strong className="text-bone">{SKILLS[answer.skill].name}</strong> within {ANSWER_TIME} s to ignore its cost{SKILLS[answer.skill].cd > 0 && ' and cooldown'}. This opens every {ANSWER_GAP} s.</p>
         <p className="mt-1">{answer.text}</p>
         {!c.slots.includes(answer.skill) && CLASSES[c.classId].basic !== answer.skill && <p className="mt-1 text-sm text-ember">Put {SKILLS[answer.skill].name} on a key to use this answer.</p>}
       </div>

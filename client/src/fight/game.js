@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, exposure, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, exposure, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
@@ -259,6 +259,8 @@ export class Game {
       this.input.order = keyOrder(m.keys.slice(1));
     }
     this.auras.me = u;
+    const repeatSlot = m.skills.findIndex(id => SKILLS[id]?.attackPaced);
+    if (repeatSlot > 0) this.me.repeat = { key: 'skill' + repeatSlot, id: m.skills[repeatSlot] };
     this.order = signOrder(m.skills, (id) => this.skill(id));
     this.me.allyId = null;
     this.me.helps = m.skills.some((id) => {
@@ -1147,12 +1149,13 @@ export class Game {
     this.refreshHud();
   }
 
-  cast(id, at, pressed = false, allyId = this.me.allyId) {
+  cast(id, at, pressed = false, allyId = this.me.allyId, held = false) {
     const m = this.me;
     if (this.path && this.stage !== 'wave') return false;
     if (m.glide && this.input.held.has('dodge') && !m.bound.space.strikes) return false;
     const now = net.now();
-    const free = m.freeCasts[id]?.until > now ? m.freeCasts[id] : null;
+    const offer = m.freeCasts[id];
+    const free = offer?.until > now && !(held && offer.kind === 'chain') ? offer : null;
     const original = free ? skillOf(m, free.id, free.level ?? m.levels[id] ?? 1) : this.skill(id);
     const s = free?.kind === 'answer' ? { ...original, castTime: false, wind: free.wind, dur: free.dur }
       : free?.kind === 'repeat' ? original.again ?? original : original;
@@ -1193,8 +1196,14 @@ export class Game {
     const reach = Math.hypot(tx - m.x, tz - m.z);
     if (s.range && reach > s.range) [tx, tz] = [lerp(m.x, tx, s.range / reach), lerp(m.z, tz, s.range / reach)];
     [tx, tz] = this.ground.place(tx, tz);
+    const swift = m.u.value('swift');
+    const { wind, dur } = spellTiming(s, m.stats, swift);
+    const hit = at + wind;
+    // Holding through an entrance should wait for a valid shot instead of retrying every frame.
+    if (s.attackPaced && this.boss?.wakeAt > hit &&
+        landsTooSoon(s, hit, this.foes().map(f => f.view.boss ? f.wakeAt ?? 0 : 0))) return false;
     const recipient = aid && target ? { allyId } : {};
-    net.send({ t: 'cast', skill: id, ...recipient, ...this.where(), yaw, tx, tz, at });
+    net.send({ t: 'cast', skill: id, ...(held && { held }), ...recipient, ...this.where(), yaw, tx, tz, at });
     m.yaw = yaw;
     if (!free) m.mana -= s.mana;
     if (free) delete m.freeCasts[id];
@@ -1203,13 +1212,10 @@ export class Game {
       m.waits[id] = cooldownSeconds(s, m.stats, m.u.value('tempo'));
       if (s.cd) m.ready[id] = at + m.waits[id];
     }
-    const swift = m.u.value('swift');
-    const { wind, dur } = spellTiming(s, m.stats, swift);
     m.busyUntil = Math.max(at, m.busyUntil) + dur;
     m.stride = basic ? m.bound.blow?.pace : m.bound.blow?.skills;
     m.givesWay = basic ? at + givesWay(s, wind) : Infinity;
-    const hit = at + wind;
-    showCast(this, m.u, s, { s: s.id, at, x: m.x, z: m.z, yaw, tx, tz, hit, ...recipient, ...(basic && { duration: dur }), ...(s.channel && { channelUntil: hit + channelDuration(s) }) });
+    showCast(this, m.u, s, { s: s.id, at, x: m.x, z: m.z, yaw, tx, tz, hit, ...recipient, ...((basic || s.attackPaced) && { duration: dur }), ...(s.channel && { channelUntil: hit + channelDuration(s) }) });
     this.travel(s, yaw, tx, tz, hit);
     return true;
   }
@@ -1379,9 +1385,12 @@ export class Game {
       // Remembers it again as long as it has to wait.
       this.cast(id, now, true, allyId);
     }
-    if (!m.buffered && !waits && this.input.held.has('attack') && now >= m.busyUntil) {
-      // A held attack was ready between frames. Keep that time without catching up after a stall.
-      this.cast(m.skills[0], Math.max(m.busyUntil, now - 1 / 30));
+    if (!m.buffered && !waits && now >= m.busyUntil) {
+      // Keep the cycle time between frames without catching up after a stall.
+      const at = Math.max(m.busyUntil, now - 1 / 30);
+      const repeat = m.repeat && this.input.held.has(m.repeat.key);
+      const fired = repeat && this.cast(m.repeat.id, at, false, null, true);
+      if (!fired && this.input.held.has('attack')) this.cast(m.skills[0], at);
     }
     this.tendAllies();
     if (now - this.sentAt > 0.048) {

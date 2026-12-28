@@ -43,7 +43,8 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
   const text = useRef();
   const glint = useRef();
   const was = useRef({ rest: 0, share: 0, down: false });
-  const hold = what === 'attack';
+  const repeat = what === game.me?.repeat?.key;
+  const hold = what === 'attack' || repeat;
   const bindKey = ({ attack: 'blow', dodge: 'space', parry: 'parry', health: 'draught', mana: 'draught' })[what];
   const binding = game.me?.bound[bindKey];
   if (binding) name += ' · ' + BOUND[binding.id].name;
@@ -104,7 +105,7 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
     unlockSound();
     if (what === 'dodge') game.input?.hold(what, true);
     if (hold) game.input?.hold(what, true);
-    else game.input?.tap(what, e.timeStamp);
+    if (!hold || repeat) game.input?.tap(what, e.timeStamp);
   };
   const up = () => (hold || what === 'dodge') && game.input?.hold(what, false);
   return <button type="button" ref={ref} className={cls} style={style} aria-label={name} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>{inner}</button>;

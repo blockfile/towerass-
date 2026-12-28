@@ -265,10 +265,12 @@ export const MAX_ATTACK_AGI = 99;
 
 export function spellTiming(skill, stats, swift = 0) {
   const pace = haste(stats, swift);
-  if (basics.has(skill.id)) {
+  if (basics.has(skill.id) || skill.attackPaced) {
+    // A repeatable skill shares its weapon's attack cycle, including the cap.
+    const cycle = skill.attackPaced ? SKILLS[skill.attackPaced].dur : skill.dur;
     // Low AGI lengthens recovery. Keep the first impact responsive even at zero AGI.
     const training = Math.min(1, Math.max(0, (stats.attrs?.agi ?? 0) / MAX_ATTACK_AGI));
-    const base = 0.55 * pace / skill.dur;
+    const base = 0.55 * pace / cycle;
     const rate = Math.min(MAX_ATTACK_RATE, base + (MAX_ATTACK_RATE - base) * training ** 1.4 * (1 + swift));
     return { wind: skill.wind / Math.max(pace, rate * skill.dur), dur: 1 / rate };
   }
