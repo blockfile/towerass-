@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BUFFS } from '@ascension/shared';
 import { Actor } from './actor.js';
 import { castFx, FALL, strikeWith } from './spells.js';
 import { Vfx } from './vfx.js';
@@ -150,6 +151,9 @@ export class SkillRehearsal {
         }
         if (kind === 'shot') this.fire(s, ctx, release, travel);
         if (kind === 'aid' && target === 'ally') {
+          if (BUFFS[s.id]?.party) {
+            for (const actor of [hero, recipient]) v.ring(ground(actor), MINT, { to: 1.5, life: .75 });
+          }
           v.beam(hero.at(), recipient.at(), fx.spark, { width: .08, life: s.thread ? 1.35 : .46, grow: .12 });
           ctx.a = recipient;
           ctx.at = ctx.spot;

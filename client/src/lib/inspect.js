@@ -1,4 +1,4 @@
-import { ELEMENTS, LOAN_PRICE, healingPower, usesHealingPower, targetedAid, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
+import { BUFFS, buffLabel, ELEMENTS, LOAN_PRICE, healingPower, usesHealingPower, targetedAid, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
 
 const round = (n) => Math.round(n * 100) / 100;
 const percent = (v) => round(v * 100) + '%';
@@ -22,6 +22,7 @@ export function skillInfo(id, rank, stats, { swift = 0, tempo = 0, free } = {}) 
       facts.push(['Cast', Math.round(wind * 1000) / 1000 + 's']);
     }
     const target = targetedAid(skill);
+    if (BUFFS[skill.id]) facts.push(['Target', BUFFS[skill.id].party ? 'Entire party' : 'Self']);
     if (target) facts.push(['Target', target.enemy ? 'Ally or foe' : target.others ? 'Teammate' : 'One hero']);
     if (stats?.attrs && usesHealingPower(skill)) facts.push(['Healing power', healingPower(stats.attrs)]);
     if (skill.channel) facts.push(['Channel', round(channelDuration(skill)) + 's']);
@@ -44,6 +45,7 @@ export function statusText(id, v, foe = false) {
   if (id === 'stun') return 'Cannot move, attack, dodge or use skills and items.';
   if (id === 'frightened') return 'Forces the affected hero to flee and prevents all actions.';
   if (!v) return status.desc;
+  if (BUFFS[id]) return buffLabel(id, v) + '. ' + status.desc;
   switch (id) {
     case 'bleed': case 'poison': case 'burn':
       return round(v) + ' damage per second. This effect cannot remove the last HP.';

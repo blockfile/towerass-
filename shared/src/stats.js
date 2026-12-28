@@ -1,3 +1,4 @@
+import { BUFFS } from './buffs.js';
 import { attackStat, modsOf, statsOf } from './build.js';
 import { ATTRS, PER_POINT, spendStats, statPoints, statFactor, PATH_STATS, canPromote, jobBonus, totalAttrs } from './jobs.js';
 import { SKILLS, skillAt, spellTiming } from './skills.js';
@@ -30,17 +31,39 @@ const tidy = (s) => ({
   speed: Math.round(s.speed * 10) / 10,
   ...(s.attrs && { knack: s.knack, attrs: s.attrs }),
 });
+const hpFactor = a => 1 + PER_POINT.hp * (a?.str ?? 0) + PER_POINT.vitHp * (a?.vit ?? 0);
+const manaFactor = a => 1 + .004 * (a?.int ?? 0);
 /** What the attributes do for everyone. `knack` is what they add to the skills (for power and for the enemies). */
 export function applyAttrs(s, a, knack) {
-  s.hp *= 1 + PER_POINT.hp * a.str + PER_POINT.vitHp * a.vit;
+  s.hp *= hpFactor(a);
   s.def += PER_POINT.vitDef * a.vit;
-  s.mana *= 1 + 0.004 * a.int;
+  s.mana *= manaFactor(a);
   s.speed += 0.3 * a.agi;
   s.crit += 0.15 * a.luk;
   s.critDmg += 0.2 * a.luk + Math.max(0, s.crit - CRIT_CAP);
   s.knack = knack;
   s.attrs = a;
 }
+/** Always start at the permanent build (including dungeon boons), never at a rounded buffed value. */
+export function combatStats(base, statuses) {
+  const added = Object.fromEntries(ATTRS.map(k => [k, 0]));
+  let active = false;
+  for (const [id, st] of statuses) {
+    if (!BUFFS[id]) continue;
+    active = true;
+    for (const k of BUFFS[id].attrs) added[k] += st.value;
+  }
+  if (!active) return base;
+  const attrs = Object.fromEntries(ATTRS.map(k => [k, (base.attrs?.[k] ?? 0) + added[k]]));
+  // HP and mana are multiplicative. Speed, defense and critical bonuses are additive.
+  const result = { ...base };
+  applyAttrs(result, added, base.knack);
+  result.attrs = attrs;
+  result.hp = base.hp * hpFactor(attrs) / hpFactor(base.attrs);
+  result.mana = base.mana * manaFactor(attrs) / manaFactor(base.attrs);
+  return { ...base, ...tidy(result) };
+}
+
 /** Two parts into the first stat, one into the second. */
 export function usualAttrs(classId, path, level, jobLevel, job) {
   const [a, b] = PATH_STATS[path];

@@ -1,4 +1,4 @@
-import { ARENA, compass, ground, labyrinth, openCells, withBoon } from '@ascension/shared';
+import { ARENA, compass, ground, labyrinth, openCells } from '@ascension/shared';
 import { buildLab, LOOKS } from '../three/labyrinth.js';
 import { finishClimb } from './climb.js';
 import { frameRoom } from '../three/roomMask.js';
@@ -88,8 +88,6 @@ export function wayEvent(game, e) {
   }
   if (e.k === 'boon') {
     w.finds.push(e.sign);
-    m.stats = withBoon(m.stats, e.sign, e.share);
-    for (const h of game.heroes()) h.maxHp = withBoon({ hp: h.maxHp, atk: 0 }, e.sign, e.share).hp;
     game.float(m.u, signText(e.sign, e.share), 'note');
   }
 }

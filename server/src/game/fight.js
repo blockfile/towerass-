@@ -32,6 +32,7 @@
  *   heal    { id, n, by? }        blocked { id, by }: aegis stopped a blow             potion { id, kind, left, ready }
  *   field   { id, by, s, l, x, z, r, born, until }           fieldEnd { id }: before its time
  *   song    { by, s, l, r, born, until }: starts, or its end changes                   songEnd { by, s }
+ *   stats   { id, stats }: effective combat stats after an attribute change or dungeon boon.
  *   st      { id, s, until, v, by? }: a hero or an enemy got a status or it changed. `until` is null while a song keeps it going and 0 when it
  *           was taken away early; one that simply runs out is not told. `v` is its strength, or HP per second. `by`: the hero who swore the
  *           oath, or who put the effect on the enemy. A foe's times are final: shorter on a boss, and shorter when it is used to it.
@@ -243,6 +244,7 @@ export class Fight {
     h.down = true;
     h.hp = 0;
     h.statuses.clear();
+    if (h.unbuffed) this.refreshStats(h);
     this.effects = this.effects.filter((e) => e.h !== h);
     for (const f of this.fields) if (f.h === h) this.emit('fieldEnd', { id: f.id });
     this.fields = this.fields.filter((f) => f.h !== h);

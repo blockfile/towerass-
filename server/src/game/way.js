@@ -175,9 +175,7 @@ export const way = {
       this.finds.push(sign);
       this.emit('boon', { sign, share: this.share });
       for (const h of this.heroes) if (!h.gone) {
-        const was = h.stats.hp;
-        h.stats = withBoon(h.stats, sign, this.share);
-        h.hp += h.stats.hp - was;
+        this.refreshStats(h, withBoon(h.unbuffed ?? h.stats, sign, this.share));
       }
     }
     this.goOn();

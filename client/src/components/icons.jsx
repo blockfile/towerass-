@@ -209,8 +209,27 @@ for (const [id, s] of Object.entries(SKILLS)) {
   if (emblem[id]) SKILL_COLOR[id] = ELEMENTS[s.element]?.color ?? SKILL_COLOR[emblem[id]];
 }
 
+// A matching crest on the skill, equipped key and timed status.
+const BUFF_ART = {
+  hawkFocus: ['#67eac5', 'M2 9L12 11L16 16L20 11L30 9L25 16L20 17L16 24L12 17L7 16ZM16 3L20 7L16 12L12 7Z', 'M5 11L13 13L16 18ZM27 11L19 13L16 18Z'],
+  trailWind: ['#5de5b5', 'M3 10H19Q24 10 21 6Q26 4 27 9Q27 14 20 14H7ZM5 16H27L23 20H9ZM10 22H20L15 26Z', 'M4 10H18L7 12ZM8 16H26L19 18Z'],
+  quiverRhythm: ['#ffce61', 'M7 26L12 6L17 12L13 12L10 27ZM15 26L21 4L25 11L22 10L18 27Z', 'M3 14H28L26 16H5ZM5 18H26L24 20H7Z'],
+  ironRoots: ['#9ac7ff', 'M16 3L27 8L25 20L16 29L7 20L5 8ZM14 10V17L10 21L16 19L22 21L18 17V10Z', 'M7 9L15 5L11 10L10 19Z'],
+  warCry: ['#ff9666', 'M3 16L19 6L24 21L7 20L6 25H3ZM10 20L16 20L20 26H12Z', 'M22 8L24 3L26 5ZM24 12L29 8V11ZM26 15L30 16L29 18Z'],
+  knifeDance: ['#ae95ff', 'M4 4L12 9L24 26L19 23L7 12ZM28 4L25 12L10 26L20 10Z', 'M6 21L13 15L14 17L8 24ZM18 17L20 15L26 21L24 23Z'],
+  blackClover: ['#89ed91', 'M16 14Q3 3 16 3Q28 3 16 14ZM18 16Q29 3 29 16Q29 29 18 16ZM16 18Q29 29 16 29Q3 29 16 18ZM14 16Q3 29 3 16Q3 3 14 16Z', 'M16 11L21 16L16 21L11 16Z'],
+  clearMind: ['#99acff', 'M2 16Q16 1 30 16Q16 31 2 16ZM6 16Q16 25 26 16Q16 7 6 16ZM16 6L21 16L16 26L11 16Z', 'M16 10L18 16L16 20L14 16Z'],
+  astralLink: ['#cd90ff', 'M16 2L20 12L30 16L20 20L16 30L12 20L2 16L12 12ZM16 10L10 16L16 22L22 16Z', 'M6 4L10 8L6 12L2 8ZM25 20L29 24L25 28L21 24Z'],
+  innerLight: ['#fff09b', 'M16 3L20 12L29 16L20 20L16 29L12 20L3 16L12 12Z', 'M5 5L12 9L9 12ZM27 5L23 12L20 9ZM5 27L9 20L12 23ZM27 27L20 23L23 20Z'],
+  sanctuaryBell: ['#ffd177', 'M3 23Q9 19 8 13Q8 6 16 6Q24 6 24 13Q23 19 29 23ZM12 25H20Q16 33 12 25Z', 'M14 3H18V7H14ZM15 8Q9 11 10 18L13 15Z'],
+  heartBeat: ['#ff87ad', 'M16 28Q0 16 5 8Q10 2 16 9Q22 2 27 8Q32 16 16 28Z', 'M3 16H11L14 10L18 19L21 14H29V16H22L18 24L14 15L12 18H3Z'],
+  tuningCall: ['#74dbff', 'M8 3H12V16Q16 20 20 16V3H24V17Q24 21 18 22V29H14V22Q8 21 8 17Z', 'M3 7H6V15H3ZM26 7H29V15H26ZM14 6L16 3L18 6L16 12Z'],
+};
+for (const [id, [tint]] of Object.entries(BUFF_ART)) SKILL_COLOR[id] = tint;
+
 /** Any hero skill. Unknown ids (enemy moves) fall back to a claw mark. */
 export function SkillIcon({ id, art, eager, hold, className, style, plain = false }) {
+  if (BUFF_ART[id]) return <PassiveIcon motif={BUFF_ART[id]} className={className} style={style} />;
   if (art && PASSIVE_ART[id]) return <PassiveIcon motif={PASSIVE_ART[id]} className={className} style={style} />;
   const source = emblem[id] ?? id;
   const skill = SKILLS[id];
@@ -257,8 +276,9 @@ const STATUS = {
   shield: ['#8fe6d4', [['M12 2l7.5 3.5L23 13l-2 8H3l-2-8 3.5-7.5z'], ['M12 2v19H3l-2-8 3.5-7.5z', 'l'], ['M12 6.5l4 2 2 4.5-1.2 5H7.2L6 13l2-4.5z', 'd'], ['M12 10.5l2.2 3-2.2 4.5L9.8 13.5z']]],
   veil: ['#a8a6d6', [['M12 1l6.5 5.5L21 14l-2.5 8.5h-13L3 14l2.5-7.5zM12 6.5l-4.5 4v5l4.5 3.5 4.5-3.5v-5z'], ['M12 1v5.5l-4.5 4v5L12 19v3.5H5.5L3 14l2.5-7.5z', 'l'], ['M8.7 11.8l2.8 1.4-.5 1.6-2-.8zM15.3 11.8l-2.8 1.4.5 1.6 2-.8z']]],
 };
-export const statusColor = (id) => STATUS[id]?.[0];
+export const statusColor = (id) => BUFF_ART[id]?.[0] ?? STATUS[id]?.[0];
 export const StatusIcon = ({ id, className, style, title }) => {
+  if (BUFF_ART[id]) return <SkillIcon id={id} className={className} style={style} />;
   const [color, shapes] = STATUS[id] ?? STATUS.might;
   return <Icon shapes={shapes} title={title} className={className} style={{ color, ...style }} />;
 };

@@ -73,3 +73,17 @@ test('Hammerfall uses a cone sweep even though it shares a dash palette', () => 
   castFx(s).cast({ sweep: (_p, _c, opts) => radii.push(opts.r) }, { a, s, i: 0, yaw: 0 });
   assert.equal(radii[0], s.r);
 });
+
+test('self and party buff previews never prompt for a selected teammate', () => {
+  const c = hero('archer', { hawkFocus: 5, trailWind: 3 });
+  const [own] = skillDemo(c, 'hawkFocus');
+  const [party] = skillDemo(c, 'trailWind');
+  assert.equal(own.target, 'self');
+  assert.equal(own.result, '+14 DEX / AGI');
+  assert.equal(party.target, 'ally');
+  assert.equal(party.cue, 'Buff the party');
+  assert.equal(party.result, '+8 AGI');
+  const rhythm = skillDemo(c, 'quiverRhythm');
+  assert.deepEqual(rhythm.slice(1).map(step => step.s.n), [1, 1, 2]);
+  assert.equal(skillAt('quickArrow', 1).n, 1);
+});

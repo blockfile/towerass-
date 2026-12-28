@@ -4,7 +4,7 @@
  * A player with `combos` also sees what effects make of a skill, theirs and their allies': they set up, wait a
  * moment for a combo, leave it to the greatest blow and keep the wrong element back. Everyone else plays as if there were no combos.
  */
-import { CLASSES, STATUSES, TAKES, UNSEEN, WEAK, healingPower, forward, spellTiming, inShape, isBehind, isStrong, meet, skillAt, skillOf } from '@ascension/shared';
+import { BUFFS, CLASSES, STATUSES, TAKES, UNSEEN, WEAK, healingPower, forward, spellTiming, inShape, isBehind, isStrong, meet, skillAt, skillOf } from '@ascension/shared';
 
 /** Damage per second of an ordinary hero as a multiple of attack. */
 const DPS = 2.5;
@@ -246,6 +246,7 @@ export class Tactics {
     let worth = 0;
     for (const a of skill.aid) {
       const list = a.raise ? [aim].filter((o) => o?.down && !o.gone)
+        : a.who === 'party' ? party.allies.filter(o => o.online)
         : a.who === 'self' ? [h]
           : a.who === 'ally' ? [aim === h || !aim?.characterId ? h : aim].filter((o) => !(a.others && o === h))
             : party.allies.filter((o) => !(a.others && o === h) && (a.r ? near(o, me.x, me.z) <= a.r : skill.kind === 'song' ? near(o, me.x, me.z) <= skill.r : aim && near(o, aim.x, aim.z) <= skill.r));
@@ -274,6 +275,11 @@ export class Tactics {
     const { fight, h, party } = this;
     const time = adds(fight, o, s.id, this.strength(s), lasts);
     const dps = (DPS * o.stats.atk) / h.stats.atk;
+    if (BUFFS[s.id]) {
+      // Approximate effective DPS gained per point for the balance simulator.
+      const weight = BUFFS[s.id].attrs.length === 2 ? .005 : .003;
+      return time * dps * (s.value * weight + (s.id === 'quiverRhythm' ? .1 : 0));
+    }
     switch (s.id) {
       case 'echo':
         return time * s.value * dps * 0.9;

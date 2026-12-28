@@ -55,3 +55,13 @@ test('Twin shot shows its ASPD interval and responds to live haste', () => {
   assert.deepEqual(card(99), { Mana: 12, 'ASPD interval': '0.14s' });
   assert.notEqual(card(50)['ASPD interval'], card(50, .2)['ASPD interval']);
 });
+
+test('buff tooltips identify the target and show flat attributes at the selected rank', () => {
+  const self = skillInfo('hawkFocus', 5);
+  const party = skillInfo('trailWind', 1);
+  assert.equal(Object.fromEntries(self.facts).Target, 'Self');
+  assert.equal(Object.fromEntries(party.facts).Target, 'Entire party');
+  assert.match(self.text, /\+14 DEX \/ AGI/);
+  assert.match(statusText('trailWind', 4), /\+4 AGI\./);
+  assert.doesNotMatch(statusText('hawkFocus', 14), /%/);
+});

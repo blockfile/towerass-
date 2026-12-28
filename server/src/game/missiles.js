@@ -8,9 +8,14 @@ export const missiles = {
     const from = job.origin ?? this.posAt(h, this.now);
     const until = born + skill.range / skill.speed;
     const list = [];
-    for (let i = 0; i < skill.n; i++) {
-      const side = skill.n > 1 ? i / (skill.n - 1) - 0.5 : 0;
-      const [fx, fz] = forward(yaw + side * skill.spread);
+    // Share the cast record so the second projectile never pays mana or triggers traits twice.
+    const rhythm = skill.id === 'quickArrow' && h.statuses.get('quiverRhythm');
+    if (rhythm) rhythm.shots = ((rhythm.shots ?? 0) + 1) % 3;
+    const extra = rhythm && rhythm.shots === 0;
+    const count = extra ? 2 : skill.n;
+    for (let i = 0; i < count; i++) {
+      const side = count > 1 ? i / (count - 1) - 0.5 : 0;
+      const [fx, fz] = forward(yaw + side * (extra ? .032 : skill.spread));
       const s = {
         id: this.nextId++, by: h.id, h, job, side: 'hero', x: from.x + fx * 0.5, z: from.z + fz * 0.5, vx: fx * skill.speed, vz: fz * skill.speed, r: skill.size, born, until, fx: skill.fx,
         share: side && skill.sides ? skill.sides : 1, through: skill.pierce ? new Set() : null,
