@@ -28,6 +28,7 @@ test('walking to a shop marker puts the hero in reach of exactly that interactio
 test('only spare gear can be offered for an immediate gold sale', () => {
   const spare = { id: 'spare', equipped: false };
   assert.deepEqual(goodsForGold([{ equipped: true }, { cards: ['gatekeeper'] }, spare, { tradeStatus: 'listed' }]), [spare]);
+  assert.ok(SHOPS.forge.choices.some(([label, search]) => /socket/i.test(label) && search === '?tab=sockets'));
   assert.equal(SHOPS.forge.buysGear, true);
   assert.equal(SHOPS.market.buysGear, true);
   assert.ok(!SHOPS.still.buysGear);

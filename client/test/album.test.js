@@ -1,10 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CARD_DEFS } from '@ascension/shared';
-import { collection, compatibleItems, filterCards, insertBlock } from '../src/lib/album.js';
+import { collection, compatibleItems, filterCards, insertBlock, looseCards, socketPriority } from '../src/lib/album.js';
 
 const sword = { templateId: 'f3.sword', slot: 'weapon', equipped: true, cards: ['gatekeeper', 'gatekeeper'] };
 const character = { items: [sword], cards: { cellarRat: 2 }, cardAlbum: ['gatekeeper', 'cellarRat', 'coldCandle'] };
+
+test('the smith offers loose matching cards and prioritizes weapons with room to expand', () => {
+  const staff = { slot: 'weapon', templateId: 'f1.staff', cards: [] };
+  const helmet = { slot: 'helmet', templateId: 'f100.helmet' };
+  const artifact = { slot: 'artifact', templateId: 'f98.artifact' };
+  const c = { cards: { gatekeeper: 2, lostLookout: 1, lastLantern: 0, missing: 1 } };
+  assert.deepEqual(looseCards(c, staff).map(x => [x.id, x.loose]), [['gatekeeper', 2]]);
+  assert.match(insertBlock({ ...CARD_DEFS.gatekeeper, loose: 2 }, { ...staff, cards: ['lastLantern'] }), /Add a socket/);
+  assert.deepEqual(looseCards(c, helmet).map(x => x.id), ['lostLookout']);
+  assert.deepEqual(looseCards(c, { ...staff, tradeStatus: 'listed' }), []);
+  assert.deepEqual(looseCards(c, artifact), []);
+  const full = { ...staff, extraSockets: 2 };
+  const pieces = [helmet, full, artifact, staff].sort((a, b) => socketPriority(a) - socketPriority(b));
+  assert.deepEqual(pieces, [staff, full, helmet, artifact]);
+});
 
 test('album counts loose copies, installed copies and discoveries independently', () => {
   const cards = collection(character);

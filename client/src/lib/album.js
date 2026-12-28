@@ -1,4 +1,4 @@
-import { CARD_COPY_LIMIT, CARD_DEFS, SLOTS, cardCapacity } from '@ascension/shared';
+import { CARD_COPY_LIMIT, CARD_DEFS, SLOTS, cardCapacity, socketCost } from '@ascension/shared';
 
 export const catalogue = Object.values(CARD_DEFS);
 export const socketSlots = [...new Set(catalogue.map(card => card.slot))];
@@ -38,11 +38,29 @@ export function compatibleItems(items, card) {
     .sort((a, b) => Number(!!b.equipped) - Number(!!a.equipped) || b.level - a.level);
 }
 
+/** The smith works from the selected piece, so only loose cards that fit belong in the picker. */
+export function looseCards(character, item) {
+  if (item.tradeStatus === 'listed' || !cardCapacity(item)) return [];
+  return Object.entries(character.cards ?? {})
+    .filter(([id, n]) => n > 0 && CARD_DEFS[id]?.slot === item.slot)
+    .map(([id, loose]) => ({ ...CARD_DEFS[id], loose }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Prefer a weapon the smith can expand, then one with all sockets open. */
+export function socketPriority(item) {
+  if (socketCost(item)) return 0;
+  if (item.slot === 'weapon') return 1;
+  return cardCapacity(item) ? 2 : 3;
+}
+
 export function insertBlock(card, item) {
   if (!item) return 'No compatible gear available.';
   const ids = item.cards ?? [];
   if (ids.filter(id => id === card.id).length >= CARD_COPY_LIMIT) return 'Two-copy limit reached. Choose a different card.';
-  if (ids.length >= cardCapacity(item)) return 'All sockets filled. Remove a card to make space.';
+  if (ids.length >= cardCapacity(item)) return socketCost(item)
+    ? 'All open sockets filled. Add a socket or remove a card.'
+    : 'All sockets filled. Remove a card to make space.';
   if (!card.loose) return 'No loose copies. Find this card in the Tower or on the market.';
   return '';
 }

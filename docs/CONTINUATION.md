@@ -9,7 +9,7 @@ Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost
 - Every 15 total DEX reduces preparation by 10%, capped at 75%. Gear and cards reduce the remaining time by up to 40%. With Swift included, a normal cast takes at least one sixth of its base time. A Stormcaller with 99 trained DEX and 14 job DEX, two 6% cast-time gear bonuses and two Last Lantern cards (8% each) takes 0.54 seconds for rank 10 Fire Bolt or Cloudburst and 0.90 for Cataclysm. Impact delay, shot travel, channel intervals and cooldown are separate. The last rank of charged Archer shots and advanced casts shortens recovery after release.
 - Cloudburst casts in 0.16 seconds at rank 1 and 3 seconds at rank 10 before bonuses. Interrupting the cast prevents both the rain and the lightning. Once released, rain lasts 3 seconds at ranks 1–9 or 2 seconds at rank 10, then the lightning strikes.
 - Loot & odds → Monster cards lists personal chances per kill. The floor results put card drops in Loot alongside gear. See the [fixed catalog](monster-card-effects.html) for all 301 monsters.
-- Forge → select a weapon → Add socket. The confirmation shows the cost. Each purchase opens one socket permanently, up to three. The highest number of identical cards on a single weapon is two. Hero → Cards manages insertion and removal.
+- Talk to Brannoc at the Forge and choose Card sockets, or switch from Enhance to Sockets. Select a weapon and choose Add socket to see the cost. Each purchase opens one socket permanently, up to three. Choose a card lists loose copies for the selected gear. Insertion is free and removal requires confirmation. A weapon holds at most two copies of the same card. You can also open a socket from Hero → Equipment or Hero → Cards.
 
 ## Playable systems
 
