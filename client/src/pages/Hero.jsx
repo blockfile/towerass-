@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import {
   CLASSES, SUPERIOR, ITEM_TEMPLATES, weaponClass, canPromote, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
-  cardCapacity, canEquip, cooldownReduction, totalCastReduction, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, salvageYield, sellBlock, sellValue,
+  cardCapacity, socketCost, canEquip, cooldownReduction, totalCastReduction, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, salvageYield, sellBlock, sellValue,
 } from '@ascension/shared';
 import { BagCount } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemTile, flawWords, fullName } from '../components/ItemCard.jsx';
+import { SocketUpgrade } from '../components/ForgeActions.jsx';
 import CardAlbum from '../components/CardAlbum.jsx';
 import JobTab from '../components/JobTab.jsx';
 import SkillsTab from '../components/SkillsTab.jsx';
@@ -208,7 +209,10 @@ function Detail({ item, c, worn, act, onDispose, onMarket, onCards }) {
         ) : (
           <p className="text-bone-dim">Requires the {weaponClass(ITEM_TEMPLATES[item.templateId].weapon).name} class.</p>
         )}
-        {cardCapacity(item) > 0 && <Button size="sm" onClick={() => onCards(item.id)}>Manage cards · {item.cards?.length ?? 0}/{cardCapacity(item)}</Button>}
+        {cardCapacity(item) > 0 && <div className={cx('grid gap-2', socketCost(item) && 'grid-cols-[1fr_auto]')}>
+          <Button size="sm" onClick={() => onCards(item.id)}>Manage cards · {item.cards?.length ?? 0}/{cardCapacity(item)}</Button>
+          {socketCost(item) && <SocketUpgrade key={item.id} item={item} c={c} busy={busy} variant="quiet" />}
+        </div>}
         {!!item.cards?.length && <p className="text-sm text-gold">Remove all cards before selling, salvaging or listing this item.</p>}
         {sellBlock(item) ? item.flaw !== 'broken' && <Button to="/forge" state={{ itemId: item.id }}>Enhance at the forge</Button> : item.flaw === 'broken' ? <Button size="sm" className="min-h-12" onClick={() => onMarket({ goods: { item } })}>Sell on the market</Button> : (
           <div className="grid grid-cols-2 gap-2.5">

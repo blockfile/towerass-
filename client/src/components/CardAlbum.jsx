@@ -1,17 +1,16 @@
 import { useMemo, useState } from 'react';
-import { CARD_COPY_LIMIT, CARD_DEFS, DIFFICULTIES, SLOTS, cardCapacity, cardChance, cardRemovalCost, cardText, canTrade, rarityOf } from '@ascension/shared';
-import { collection, compatibleItems, filterCards, insertBlock, socketSlots } from '../lib/album.js';
-import { cx, number } from '../lib/format.js';
+import { CARD_COPY_LIMIT, DIFFICULTIES, SLOTS, cardCapacity, cardChance, cardText, canTrade, rarityOf } from '@ascension/shared';
+import { collection, compatibleItems, filterCards, socketSlots } from '../lib/album.js';
+import { cx } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
-import { useChange } from '../lib/me.js';
-import CardArt, { CardInfo } from './CardArt.jsx';
+import CardSockets from './CardSockets.jsx';
+import CardArt from './CardArt.jsx';
 import { ItemTile, fullName } from './ItemCard.jsx';
 import PanelLink from './PanelLink.jsx';
 import { Glyph } from './icons.jsx';
-import { Button, Dialog, Select, toast } from './ui.jsx';
+import { Button, Dialog, Select } from './ui.jsx';
 
 const odds = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 4 });
-const costText = cost => number(cost.gold) + ' gold and ' + cost.core + ' Guardian core' + (cost.core === 1 ? '' : 's');
 
 function AlbumTile({ card, active, onClick }) {
   return (
@@ -44,60 +43,6 @@ function Source({ card, trade }) {
         </div>
       </div>
     </details>
-  );
-}
-
-function Sockets({ c, item, card, onInspect }) {
-  const [removal, setRemoval] = useState(null);
-  const insert = useChange('/cards/insert', { onDone: () => toast('Card inserted', 'good') });
-  const remove = useChange('/cards/remove', {
-    onDone: () => {
-      setRemoval(null);
-      toast('Card returned to your album', 'good');
-    },
-    onFail: () => setRemoval(null),
-  });
-  const ids = item.cards ?? [];
-  const capacity = cardCapacity(item);
-  const block = insertBlock(card, item);
-  const cost = cardRemovalCost(item);
-  const enough = c.gold >= cost.gold && (c.materials.core ?? 0) >= cost.core;
-  const busy = insert.isPending || remove.isPending;
-  const copies = ids.filter(id => id === card.id).length;
-  return (
-    <>
-      <div className="album-sockets" aria-label="Card sockets">
-        {Array.from({ length: capacity }, (_, index) => {
-          const id = ids[index];
-          return id ? (
-            <div key={index}>
-              <button type="button" onClick={() => onInspect(id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                <CardArt id={id} size={30} />
-                <span>{CARD_DEFS[id].name}</span>
-              </button>
-              <button type="button" className="album-remove" disabled={busy} aria-label={'Remove ' + CARD_DEFS[id].name + ' from socket ' + (index + 1)}
-                onClick={() => setRemoval({ itemId: item.id, index, cardId: id, from: ids.length })}>Remove</button>
-            </div>
-          ) : <div key={index} className="is-empty"><Glyph id="int" className="size-4" />Empty socket {index + 1}</div>;
-        })}
-      </div>
-      <div className="album-action">
-        <p>{block || 'Free to insert. Removal costs ' + costText(cost) + '.'}</p>
-        <Button variant="primary" size="sm" disabled={!!block || busy} busy={insert.isPending}
-          onClick={() => insert.mutate({ itemId: item.id, cardId: card.id, from: ids.length })}>
-          {copies === 1 && capacity > 1 ? 'Insert second copy' : 'Insert card'}
-        </Button>
-      </div>
-      <Dialog open={!!removal} onClose={() => setRemoval(null)} title="Remove this card?" className="w-[94vw]"
-        actions={<><Button size="sm" disabled={busy} onClick={() => setRemoval(null)}>Keep</Button>
-          <Button size="sm" variant="primary" busy={remove.isPending} disabled={!enough || busy} onClick={() => remove.mutate(removal)}>Confirm removal</Button></>}>
-        {removal && <CardInfo id={removal.cardId} />}
-        <p className="mt-4">One copy will leave <strong>{fullName(item)}</strong> and return to your album.</p>
-        <p className="mt-3 font-bold text-gold">Cost · {costText(cost)}</p>
-        <p className="text-bone-dim">You have {costText({ gold: c.gold, core: c.materials.core ?? 0 })}.</p>
-        {!enough && <p className="mt-2 text-[#ffb99b]">You need more {c.gold < cost.gold ? 'gold' : 'Guardian cores'} to remove this card.</p>}
-      </Dialog>
-    </>
   );
 }
 
@@ -134,7 +79,7 @@ function CardDetail({ c, card, target, onTarget, onInspect }) {
               </option>)}
             </Select>
           </div>
-          <Sockets key={item.id} item={item} c={c} card={card} onInspect={id => { onTarget(item.id); onInspect(id); }} />
+          <CardSockets key={item.id} item={item} c={c} card={card} onInspect={id => { onTarget(item.id); onInspect(id); }} />
         </> : <p className="text-bone-dim">Fits the {SLOTS[card.slot].name.toLowerCase()} slot. Find matching gear or withdraw it from the market to use this card.</p>}
       </section>
     </div>
