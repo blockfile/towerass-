@@ -109,7 +109,7 @@
 "36","The Quiet Avalanche","The Frozen Dominion","Shushing marmot","Monster","Helmet","Ailments","Weaken reduces your damage by 20% less than usual.","","shushingMarmot"
 "36","The Quiet Avalanche","The Frozen Dominion","Riderless sledge","Monster","Boots","Movement and dodge","Move 9% faster while above 90% HP.","","riderlessSledge"
 "37","Aurora Loom","The Frozen Dominion","The Unpicker","Boss","Ring","Ailments","After a cleanse removes an ailment from you, new ailments on you last 15% less time for 5 s.","","loomMother"
-"37","Aurora Loom","The Frozen Dominion","Fox fire","Monster","Weapon","Skills","Fireball deals +7% direct damage.","Fireball deals +14% direct damage.","foxFire"
+"37","Aurora Loom","The Frozen Dominion","Fox fire","Monster","Weapon","Skills","Fire Bolt deals +7% direct damage.","Fire Bolt deals +14% direct damage.","foxFire"
 "37","Aurora Loom","The Frozen Dominion","Stubborn knot","Monster","Armor","Healing and support","Shields on you last 0.5 s longer.","","stubbornKnot"
 "38","The Frozen Bell","The Frozen Dominion","The Bellringer","Boss","Helmet","Cooldowns","Skill cooldowns −4%.","","bellringer"
 "38","The Frozen Bell","The Frozen Dominion","Five more minutes","Monster","Ring","Mana","After 5 s without spending mana, restore 2% of max mana. Once every 12 s.","","fiveMoreMinutes"

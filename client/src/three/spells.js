@@ -299,7 +299,17 @@ export function castFx(skill) {
 }
 
 /** What an enemy sees of a skill that strikes it. */
-export function strikeWith(v, name, source, target) {
+export function strikeWith(v, name, source, target, bolts = false) {
+  if (bolts) {
+    const impact = target.at(.55);
+    const start = impact.clone();
+    start.x += rnd(-.85, .85);
+    start.z += rnd(-.85, .85);
+    start.y += 2.6;
+    v.beam(start, impact, '#ff6c26', { width: .22, life: .14, power: 1.4 });
+    v.beam(start, impact, '#fff4ba', { width: .07, life: .09 });
+    v.flare(impact, '#ff9841', .95, .16);
+  }
   const fx = fxOf(name);
   if (!fx.hit) return;
   const dir = new THREE.Vector3().subVectors(target.object.position, source.object.position).setY(0);

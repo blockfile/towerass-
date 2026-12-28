@@ -148,6 +148,7 @@ export class SkillRehearsal {
           hero.place(ctx.spot.x + 1.32, .15, -1.32);
           ctx.yaw = -Math.PI / 2;
         }
+        if (s.bolts && i) return;
         if (kind === 'shot') this.fire(s, ctx, release, travel);
         if (kind === 'aid' && target === 'ally') {
           v.beam(hero.at(), recipient.at(), fx.spark, { width: .08, life: s.thread ? 1.35 : .46, grow: .12 });
@@ -202,7 +203,7 @@ export class SkillRehearsal {
       if (s.power && !s.jar) {
         this.hp.enemy = Math.max(.1, this.hp.enemy - .32 / (s.kind === 'field' ? 3 : s.hits));
         recipient.play('hit');
-        strikeWith(v, s.fx, hero, recipient);
+        strikeWith(v, s.fx, hero, recipient, s.bolts);
         if (s.blast) fx.burst?.(v, recipient.at(.35), Math.min(s.blast, 1.75));
       }
       if (s.thread) v.beam(hero.at(), recipient.at(), GOLD, { width: .1, life: 1.5 });

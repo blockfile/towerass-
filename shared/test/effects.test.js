@@ -153,6 +153,13 @@ test('what was already learned is never weaker than before skills grew in reach'
   for (const [id, levels] of Object.entries(before)) for (const [level, was] of Object.entries(levels)) {
     const s = G.skillAt(id, Number(level));
     for (const [path, v] of Object.entries(was)) {
+      // Fire Bolt replaced a splash and a spread with a single-target volley.
+      if (id === 'fireball' && (path === 'blast' || path === 'n')) {
+        assert.equal(s.hits, Number(level));
+        assert.equal(s.n, 1);
+        assert.equal(s.blast, undefined);
+        continue;
+      }
       // Being unseen took the place of the old veil: shorter, but now it hides from everyone, also from a boss, and ends in an ambush.
       if (path.endsWith('.veil.time')) continue;
       // INT-based spell power replaces the former fraction of the recipient's max HP.

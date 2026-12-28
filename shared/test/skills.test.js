@@ -74,8 +74,9 @@ test('every skill can be read and used at every level, and never gets weaker', (
 test('the text shows what the next level changes', () => {
   const now = G.skillText('fireball', 1).filter((p) => typeof p === 'object');
   assert.deepEqual(now[0], { now: '200%', next: '214%' });
-  assert.deepEqual(now[1], { now: '2.5', next: '2.6' }, 'the explosion');
-  assert.equal(now[3].next, undefined, 'the burn lasts as long as before');
+  assert.deepEqual(now[1], { now: '14', next: '14.5' }, 'range');
+  assert.deepEqual(now[2], { now: '1', next: '2' }, 'number of bolts');
+  assert.equal(now[4].next, undefined, 'the burn lasts as long as before');
   assert.ok(G.skillText('fireball', G.SKILL_MAX).every((p) => typeof p === 'string' || !p.next));
 });
 

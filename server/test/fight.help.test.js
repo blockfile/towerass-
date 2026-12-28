@@ -285,7 +285,7 @@ describe('fields', () => {
     const [, away] = fight.heroes;
     away.x = 11;
     cast(fight, h, 'blizzard');
-    run(fight, 3);
+    run(fight, h.casting.hit - fight.now + 1);
     expect(fight.heroes.map((o) => o.statuses.get('guard')?.value)).toEqual([0.15, undefined]);
     h.x = -11;
     run(fight, 1.3);

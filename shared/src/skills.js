@@ -163,8 +163,9 @@ const list = [
   { id: 'arcaneBolt', name: 'Arcane bolt', text: 'A bolt for {power%} arcane damage, {range} m far. Hits restore up to {gain} mana per second.', element: 'arcane', kind: 'shot', n: 1, spread: 0, speed: 21, range: 13, size: 0.3, wind: 0.12, dur: 0.44, power: 0.96, poise: 1, gain: 4, clip: 'cast', fx: 'arcane',
     five: ['Hits restore up to 6 mana per second.', (s) => { s.gain = 6; }], ten: ['Goes through everything in its way.', (s) => { s.pierce = true; }] },
   // Ruin
-  { id: 'fireball', name: 'Fireball', text: 'Explodes for {power%} fire damage within {blast} m and burns for {to.0.power%} per second over {to.0.time} s.', element: 'fire', kind: 'shot', n: 1, spread: 0, speed: 16, range: 14, size: 0.42, blast: 2.5, castTime: true, wind: 0.4, dur: 0.55, power: 2, poise: 5, mana: 20, cd: 5.2, to: [{ id: 'burn', time: 4, power: 0.36 }], clip: 'cast', fx: 'fire',
-    five: ['A larger explosion still.', (s) => { s.blast *= 1.18; }], ten: ['Two smaller fireballs fly beside it.', (s) => { s.n = 3; s.spread = 0.5; s.sides = 0.2; }] },
+  // Keep the original key for trained ranks, borrowed skills, bindings and saves.
+  { id: 'fireball', name: 'Fire Bolt', text: 'Deals {power%} fire damage in total to the first enemy within {range} m. Hits {hits}× and burns for {to.0.power%} per second over {to.0.time} s.', element: 'fire', kind: 'shot', n: 1, spread: 0, speed: 16, range: 14, size: 0.42, bolts: true, per: { hits: 1 }, every: .1, castTime: true, wind: 0.4, dur: 0.55, power: 2, poise: 5, mana: 20, cd: 5.2, to: [{ id: 'burn', time: 4, power: 0.36 }], clip: 'cast', fx: 'fire',
+    five: ['The volley deals 20% more direct damage.', (s) => { s.power *= 1.2; }], ten: ['The volley deals another 35% direct damage.', (s) => { s.power *= 1.35; }] },
   { id: 'arcLightning', name: 'Arc lightning', text: 'A bolt through everything in a line {w} m wide for {power%} lightning damage. Shocks enemies for {to.1.time} s and stuns lesser ones for {to.0.time} s.', critIf: 'burn', element: 'lightning', kind: 'line', range: 12, w: 1.3, wind: 0.14, dur: 0.42, power: 2.3, poise: 5, mana: 18, cd: 6.5, to: [{ id: 'stun', time: 0.8, lesser: true }, { id: 'shocked', time: 5 }], clip: 'cast', fx: 'lightning',
     five: ['A wider path still.', (s) => { s.w *= 1.36; }], ten: ['Strikes twice.', (s) => { s.hits = 2; s.every = 0.18; s.power *= 1.35; }] },
   { id: 'kindling', name: 'Kindling', text: '{mods.atkPct%} more ATK and M.ATK, and burning does {mods.dot%} more damage. A fire hit on a burning foe restores {mods.burnReturn%} of your mana, once every 6 s.', kind: 'passive', mods: { atkPct: 0.02, dot: 0.05, burnReturn: .005 } },
@@ -253,10 +254,16 @@ const list = [
 /** Apply gear to the time left after DEX. Tempo is a live recovery rate. */
 export const cooldownReduction = stats => 1 - (1 - PER_POINT.cooldown * (stats?.attrs?.dex ?? 0)) * (1 - (stats?.cooldown ?? 0));
 export const cooldownSeconds = (skill, stats, tempo = 0) => skill.cd * (1 - cooldownReduction(stats)) / (1 + tempo);
-export const totalCastReduction = stats => 1 - (1 - castReduction(stats.attrs)) * (1 - (stats.castSpeed ?? 0));
-
-/** DEX shortens spell preparation only. The projectile or falling strike still travels at its usual speed. */
-export const castReduction = (attrs) => Math.min(0.2, 0.002 * (attrs?.dex ?? 0));
+// Preparation alone scales with DEX. Items and conditional card effects share
+// a second cap. Even with Swift the longest spells keep a visible windup.
+export const MAX_CAST_GEAR = .4;
+export const MAX_CAST_DEX = .75;
+export const castReduction = attrs => Math.min(MAX_CAST_DEX, Math.max(0, attrs?.dex ?? 0) / 150);
+export function totalCastReduction(stats, swift = 0) {
+  const gear = Math.min(MAX_CAST_GEAR, (stats.castSpeed ?? 0) + (stats.cardPace?.cast ?? 0) / 100);
+  const remaining = (1 - castReduction(stats.attrs)) * (1 - gear) / (1 + swift);
+  return 1 - Math.max(1 / 6, remaining);
+}
 
 // A channel commits its cost on the first pulse. DEX speeds up preparation, not the interval between pulses.
 export const channelDuration = (skill) => skill.channel ? (skill.hits - 1) * skill.every : 0;
@@ -278,9 +285,7 @@ export function spellTiming(skill, stats, swift = 0) {
     return { wind: skill.wind / Math.max(pace, rate * skill.dur), dur: 1 / rate };
   }
   if (!skill.castTime) return { wind: skill.wind / pace, dur: skill.dur / pace };
-  const extra = stats.cardPace?.cast ?? 0;
-  const cast = extra ? { ...stats, castSpeed: Math.min(.2, (stats.castSpeed ?? 0) + extra / 100) } : stats;
-  const wind = skill.wind * (1 - totalCastReduction(cast)) / (1 + swift);
+  const wind = skill.wind * (1 - totalCastReduction(stats, swift));
   return { wind, dur: wind + channelDuration(skill) + (skill.dur - skill.wind) / pace };
 }
 
@@ -291,12 +296,12 @@ export const SKILLS = Object.fromEntries([...list, ...SUPERIOR_ROWS, ...WAY_ROWS
 // Preparation at the last native rank, in seconds. Keep the first rank's
 // release, the recovery after release and the interval between pulses separate.
 const maxCast = {
-  fireball: .7, cinderfield: .85, starfall: 1.6, blizzard: 1.9, cataclysm: 2.4,
-  skyAnswers: 1.5, midwinter: 1.85, fork: .55, sunLance: 1.4, winterBreath: .6, fallingShelf: 1.2,
-  longDraw: 1.05, skyfallVolley: 1.1, briarMaze: .9, horizonShot: 1.55, wildHunt: .95,
+  fireball: 3, cinderfield: 2, starfall: 4, blizzard: 4.5, cataclysm: 5,
+  skyAnswers: 4, midwinter: 4.5, fork: .55, sunLance: 3, winterBreath: .6, fallingShelf: 3,
+  longDraw: 1.2, skyfallVolley: 1.8, briarMaze: .9, horizonShot: 3, wildHunt: 1.5,
   lanceBolt: .95, blackthorn: .7,
-  judgement: .8, daybreak: 1.25, callBack: .9, fountain: .7, hallowedRain: 1.1,
-  requiem: 1, lastVerse: 1.35, paleFire: .8, funeralBell: 1.1,
+  judgement: 1.5, daybreak: 3, callBack: .9, fountain: .7, hallowedRain: 2,
+  requiem: 3, lastVerse: 3.5, paleFire: .8, funeralBell: 1.8,
   commonFever: .95, wick: .75, skysplitter: .9,
 };
 for (const id of Object.keys(maxCast)) SKILLS[id].castTime = true;

@@ -117,7 +117,7 @@ const recipes = {
   shushingMarmot: ['helmet', 'Ailments', 'Weaken reduces your damage by @20% less than usual.'],
   riderlessSledge: ['boots', 'Movement and dodge', 'Move @9% faster while above 90% HP.'],
   loomMother: ['ring', 'Ailments', 'After a cleanse removes an ailment from you, new ailments on you last @15% less time for 5 s.'],
-  foxFire: ['weapon', 'Skills', 'Fireball deals +@7% direct damage.'],
+  foxFire: ['weapon', 'Skills', 'Fire Bolt deals +@7% direct damage.'],
   stubbornKnot: ['armor', 'Healing and support', 'Shields on you last @0.5 s longer.'],
   bellringer: ['helmet', 'Cooldowns', 'Skill cooldowns −@4%.'],
   fiveMoreMinutes: ['ring', 'Mana', 'After 5 s without spending mana, restore @2% of max mana. Once every 12 s.'],

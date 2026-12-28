@@ -120,7 +120,7 @@ export const CLASS_ANSWER = {
   archer: { skill: 'twinShot', text: 'Twin shot is free and both arrows strike critically.', change: s => { s.critIf = 'any'; } },
   warrior: { skill: 'shieldBash', text: 'Shield bash is free and fills twice as much of the Break bar.', change: (s) => { s.poise *= 2; } },
   assassin: { skill: 'venomBlade', text: 'Venom blade is free and leaves a bleeding wound too.', change: (s) => { s.to.push({ id: 'bleed', time: 4, power: 0.2 }); } },
-  mage: { skill: 'fireball', text: 'Fireball is free and flies at once.', change: (s) => { s.castTime = false; s.wind = 0.02; s.dur = 0.45; } },
+  mage: { skill: 'fireball', text: 'Fire Bolt is free and launches instantly.', change: (s) => { s.castTime = false; s.wind = 0.02; s.dur = 0.45; } },
   cleric: { skill: 'mend', text: 'Mend is free and gives a shield worth 4% of maximum HP too.', change: (s) => { s.aid[0].shield = { hpPct: 0.04, time: 4 }; } },
   bard: { skill: 'chord', text: 'The next Struck chord bursts within 2.5 m for more than twice the damage.', change: (s) => { s.power *= 2.2; s.blast = 2.5; s.poise = 4; } },
 };

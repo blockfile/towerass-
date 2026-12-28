@@ -101,7 +101,7 @@ export const missiles = {
     // Closest approach on this tick's stretch of the flight: fast shots must not skip over a small body.
     const along = (f) => Math.min(1, Math.max(0, ((f.x - px) * lx + (f.z - pz) * lz) / (lx * lx + lz * lz || 1)));
     const touched = this.foes.filter((f) => {
-      if (f.dead || s.through?.has(f.id)) return false;
+      if (f.dead || s.through?.has(f.id) || (s.job.skill.bolts && this.sleeping(f))) return false;
       const k = along(f);
       return Math.hypot(px + lx * k - f.x, pz + lz * k - f.z) <= s.r + f.radius + 0.1;
     });
@@ -114,6 +114,14 @@ export const missiles = {
     const { blast } = s.job.skill;
     const first = touched.reduce((a, b) => (along(b) < along(a) ? b : a));
     this.strike(s.h, blast ? this.foes.filter((o) => !o.dead && Math.hypot(o.x - x, o.z - z) <= blast + o.radius) : [first], s.job, s.share);
+    // The lead bolt picks one target. Later bolts follow it and share the
+    // same cast record for damage, marks, card triggers and combo state.
+    const { skill } = s.job;
+    if (skill.bolts && s.job.struck.has(first.id) && !first.dead && !this.result) {
+      for (let i = 1; i < skill.hits; i++) {
+        this.effects.push({ h: s.h, job: s.job, at: this.now + i * skill.every, boltTarget: first });
+      }
+    }
     return true;
   },
 

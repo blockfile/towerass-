@@ -4,7 +4,7 @@ import { lookOf } from '../three/actor.js';
 import { useLocation } from 'react-router';
 import {
   ANSWER, ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CHAIN_TIME, CLASSES, CLASS_ANSWER, CRIT_CAP, CRIT_DAMAGE, DODGE, dodgeRecharge, SPELL_SCALING, spellBonus,
-  FIRST_JOB, HEALING, healingPower, JOB_BASE, JOB_MAX, MAX_LEVEL, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, jobSkills, placeOfSkill, attackRate, canPromote, castReduction, cooldownReduction, totalCastReduction,
+  FIRST_JOB, HEALING, healingPower, JOB_BASE, JOB_MAX, MAX_LEVEL, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, jobSkills, placeOfSkill, attackRate, canPromote, MAX_CAST_DEX, MAX_CAST_GEAR, cooldownReduction, totalCastReduction,
   MAX_ATTACK_AGI, MAX_ATTACK_RATE, SURE_HIT_DEX, TOP_FLOOR, enemyEvasion, missChance,
   evasion, heroStats, jobBonus, jobMilestones, jobChangeCost, jobsOf, moveSpeed, perfectBonus, powerOf, resetCost, skillWords,
   promotionProgress, spendStats, startingAttrs, statCost, statPointsLeft, stepPrice,
@@ -70,7 +70,7 @@ function TrainingGuide({ perfect, dex }) {
           <p>Single-stat attacks gain {pct(PER_POINT.one)} damage per rank. Hybrid attacks gain {pct(PER_POINT.two)} per rank in either stat.</p>
           <p><strong>AGI</strong> speeds up movement and basic attacks. At {MAX_ATTACK_AGI} AGI, basic attacks reach {MAX_ATTACK_RATE.toFixed(2)} per second. Each rank adds 0.1 percentage points of passive evasion against ordinary enemies only, up to 10%.</p>
           <p><strong>VIT</strong> adds {pct(PER_POINT.vitHp)} max HP and {PER_POINT.vitDef} defense per rank. Defense reduces damage from enemy hits and their harmful effects.</p>
-          <p><strong>DEX</strong> cuts skill cooldowns by {pct(PER_POINT.cooldown)} and cast time by {pct(castReduction({ dex: 1 }))} per rank. Gear can cut each remaining time by up to 20%. Your chain window is {(CHAIN_TIME + dex * PER_POINT.chain).toFixed(3)} s.</p>
+          <p><strong>DEX</strong> cuts cooldowns by {pct(PER_POINT.cooldown)} per point and cast time by 10% per 15 points, up to {pct(MAX_CAST_DEX)}. Gear and cards can cut remaining cooldowns by 20% and cast times by {pct(MAX_CAST_GEAR)}. A cast always takes at least one sixth of its base time. Your chain window is {(CHAIN_TIME + dex * PER_POINT.chain).toFixed(3)} s.</p>
           <p>The minimum hit chance is against the floor {TOP_FLOOR} boss. At {SURE_HIT_DEX} DEX, enemies can’t evade your physical attacks. Spells always bypass evasion. You still need to aim and stay in range.</p>
           <p><strong>LUK</strong> extends the Perfect Dodge window by 0.3 ms per rank for manual dodges only, up to 30 ms.</p>
           <p className="flex flex-wrap gap-x-4">

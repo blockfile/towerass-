@@ -42,7 +42,8 @@ export function showCast(game, u, s, e) {
     if (t >= resumed) game.at(t, () => !game.closed && !e.cancelled && fn());
   };
   const times = (each) => {
-    for (let i = 0; i < s.hits; i++) at(e.hit + (s.delay ?? 0) + i * s.every, () => each(i));
+    // A single projectile starts the volley. Each confirmed hit draws a bolt at the target.
+    for (let i = 0; i < (s.bolts ? 1 : s.hits); i++) at(e.hit + (s.delay ?? 0) + i * s.every, () => each(i));
   };
 
   if (s.kind === 'zone') {
