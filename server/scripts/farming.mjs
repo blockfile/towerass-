@@ -1,21 +1,26 @@
 /**
  * Repeat-farming simulation, including waves, travel, stairs and wipes.
- * node server/scripts/farming.mjs 4 50,75,81-100 nightmare,abyssal,legendary 5,8 skilled
+ * node server/scripts/farming.mjs 4 50,75,81-100 nightmare,abyssal,legendary 5,8 skilled prepared
  */
-import { DIFFICULTY_IDS, PARTY_LIMIT, Rng, SIGNS, TICK, TOP_FLOOR, dropChances, repeatDrops, floorOf, levelFor } from '@ascension/shared';
+import { IMBUEMENTS, bossOf, propertyRate, DIFFICULTY_IDS, PARTY_LIMIT, Rng, SIGNS, TICK, TOP_FLOOR, dropChances, repeatDrops, floorOf, levelFor } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
 import { UPPER } from './balance.mjs';
 import { career } from './career.mjs';
 import { PLAYERS, Player } from './player.mjs';
 
-export function farm({ floorId, difficultyId, size, player = 'skilled', i, roster }) {
+// A prepared party visits the Forge before entry. Keep the earned build and
+// weapon, choosing only an imprint that is available to every player.
+export function farm({ floorId, difficultyId, size, player = 'skilled', i, roster, prepared = false }) {
   if (!floorOf(floorId) || !DIFFICULTY_IDS.includes(difficultyId) || !PLAYERS[player] || !Number.isInteger(size) || size < 1 || size > PARTY_LIMIT) throw Error('Invalid farming setup');
   const seed = 1000 + i * 131 + floorId;
   const rng = new Rng(seed ^ 0x5bd1e995);
+  const boss = bossOf(floorId);
+  const imprint = prepared && IMBUEMENTS.reduce((best, id) => propertyRate(boss, id) > propertyRate(boss, best) ? id : best, null);
   const heroes = UPPER[i % UPPER.length].slice(0, size).map((build, j) => {
     const hero = roster?.get(build) ?? career(build, (seed + j * 77) % 12)[TOP_FLOOR];
     if (hero.level < levelFor(floorId, difficultyId)) throw Error('Hero below required level');
-    return { ...hero, name: 'H' + j, characterId: 'h' + j, look: {}, potions: { health: 3, mana: 3 } };
+    const gear = imprint ? hero.gear?.map(item => item.slot === 'weapon' ? { ...item, imprint } : item) : hero.gear;
+    return { ...hero, gear, name: 'H' + j, characterId: 'h' + j, look: {}, potions: { health: 3, mana: 3 } };
   });
   const fight = new Fight({ floorId, difficultyId, heroes, seed, day: 20600 + i });
   const players = heroes.map(h => new Player(fight, h.characterId, { ...PLAYERS[player], combos: true }, rng));
@@ -63,7 +68,7 @@ export function summary(samples) {
 }
 
 if (process.argv[1]?.endsWith('farming.mjs')) {
-  const [runs = '4', floors = '81,100', difficulties = 'nightmare,abyssal,legendary', sizes = '5,8', player = 'skilled'] = process.argv.slice(2);
+  const [runs = '4', floors = '81,100', difficulties = 'nightmare,abyssal,legendary', sizes = '5,8', player = 'skilled', mode] = process.argv.slice(2);
   if (!Number.isInteger(+runs) || +runs < 1) throw Error('Expected a positive number of runs');
   const ids = floors.split(',').flatMap(part => {
     const range = /^(\d+)(?:-(\d+))?$/.exec(part.trim());
@@ -74,7 +79,7 @@ if (process.argv[1]?.endsWith('farming.mjs')) {
     return Array.from({ length: last - first + 1 }, (_, i) => first + i);
   });
   for (const floorId of new Set(ids)) for (const difficultyId of difficulties.split(',')) for (const size of sizes.split(',').map(Number)) {
-    const group = Array.from({ length: +runs }, (_, i) => farm({ floorId, difficultyId, size, player, i }));
+    const group = Array.from({ length: +runs }, (_, i) => farm({ floorId, difficultyId, size, player, i, prepared: mode === 'prepared' }));
     console.log(JSON.stringify(summary(group)));
   }
 }

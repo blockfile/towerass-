@@ -12,6 +12,7 @@ const tradeStatusOf = (i) => (i.source?.kind === 'starter' ? 'bound' : (i.tradeS
 export const itemView = (i) => ({
   id: String(i._id), templateId: i.templateId, slot: i.slot, rarity: i.rarity, level: i.level,
   stats: i.stats, splitAttack: i.splitAttack, subs: i.subs.map(({ stat, value }) => ({ stat, value })), power: i.power, enhance: i.enhance, flaw: i.flaw,
+  ...(i.imprint && { imprint: i.imprint }),
   cards: i.cards ?? [], extraSockets: i.extraSockets ?? 0, equipped: i.equipped, needs: i.needs, tradeStatus: tradeStatusOf(i), createdAt: i.ownedAt ?? i.createdAt,
 });
 

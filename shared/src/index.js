@@ -9,6 +9,7 @@ export * from './buffs.js';
 export * from './build.js';
 export * from './classes.js';
 export * from './foes.js';
+export * from './properties.js';
 export * from './floors.js';
 export * from './relics.js';
 export * from './loot/index.js';

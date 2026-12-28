@@ -876,9 +876,13 @@ export class Game {
     const { tone, color, tag } = blowStyle(e);
     // Say "Resisted" once during a flurry, but show each critical hit.
     const now = net.now();
-    const resisted = e.low && now >= (u.resistAt ?? 0);
-    if (resisted) u.resistAt = now + 0.8;
-    const el = this.float(u, String(e.n), tone, resisted ? 'Resisted' : null, color);
+    const notice = e.low ? 'Resisted' : e.rate > 100 ? 'WEAK ' + e.rate + '%' : e.rate < 100 ? 'RESIST ' + e.rate + '%' : null;
+    const show = notice && (notice !== u.lastMatchup || now >= (u.matchupAt ?? 0));
+    if (show) {
+      u.lastMatchup = notice;
+      u.matchupAt = now + .85;
+    }
+    const el = this.float(u, String(e.n), tone, show ? notice : null, color);
     if (el && tag) {
       el.classList.add(e.echo ? 'is-echo' : 'is-crit');
       const label = document.createElement('b');
@@ -1705,7 +1709,7 @@ export class Game {
       allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, distance: m.helps ? Math.ceil(Math.hypot(h.x - m.x, h.z - m.z)) : null, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
       boss: boss && {
         pressure: boss.view.pressure ? Math.round(100 * pressureBonus(boss.view.pressure, now - boss.view.wake)) : 0,
-        incoming, level: boss.view.level, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
+        incoming, enemyId: boss.view.enemyId, level: boss.view.level, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
     };
     // Only what changed is handed on, so the HUD is not drawn again for nothing.
     this.shown ??= {};

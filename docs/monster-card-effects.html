@@ -35,6 +35,7 @@ td{overflow-wrap:anywhere}td:nth-child(1){font:600 22px Georgia,serif;color:var(
 <li>Weapons start with one to three sockets. At the Forge, ask Brannoc for Card sockets, choose a weapon and use Add socket to open another one permanently. Existing cards and enhancement levels stay intact. Helmets, armor, gloves, boots and rings have one socket each. Necklaces and artifacts have none.</li>
 <li>The second socket costs 12 Ember shards and 250 Gold plus 10 per weapon level. The third costs 8 Echo resin, 2 Guardian cores and 750 Gold plus 25 per weapon level.</li>
 <li>Use up to two copies of a card on one weapon. A third socket takes a different card. Two Sergeant Vane cards add 16 percentage points to critical damage. A 200% multiplier becomes 216% before caps.</li>
+<li>Race and ward bonuses reach 3% on floors 1–40, 5% on 41–80, 8% on 81–90 and 10% on 91–100 per matching card. Each race or property caps at 20%. Choose 2× to see both bonuses on duplicate weapon cards.</li>
 <li>Copies share one trigger. Two Hour Eater cards reduce cooldowns by 6%. Two Parched One cards restore 8% of max mana on a Perfect Dodge, still once every 6 seconds.</li>
 <li>Duration and range stack only when they are the highlighted bonus. Secondary hits and heals from cards cannot trigger other cards. A single attack counts once even if it fires multiple projectiles.</li>
 <li>Skill bonuses require the named skill. Perfect Dodge rewards require manual timing. Existing stat limits apply after adding bonuses. A paid skill spends mana. Break is the brief vulnerable state after the enemy’s Break bar fills.</li>
@@ -132,7 +133,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Critical hits",
-  "effect": "Critical damage +@8 percentage points."
+  "effect": "Critical damage +@8 percentage points. +@3% damage vs. Undead."
  },
  {
   "floor": 3,
@@ -143,7 +144,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Gloves",
   "family": "Damage",
-  "effect": "Your first basic attack after switching targets deals +@12% damage. Once every 5 s."
+  "effect": "Your first basic attack after switching targets deals +@12% damage. Once every 5 s. Take 3% less direct damage from Neutral enemies."
  },
  {
   "floor": 3,
@@ -165,7 +166,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Damage",
-  "effect": "Physical hits ignore @4% of enemy defense."
+  "effect": "Physical hits ignore @4% of enemy defense. +@3% damage vs. Construct."
  },
  {
   "floor": 4,
@@ -176,7 +177,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Armor",
   "family": "Defense",
-  "effect": "After a parry, gain +@12% defense for 4 s."
+  "effect": "After a parry, gain +@12% defense for 4 s. Take 3% less direct damage from Earth enemies."
  },
  {
   "floor": 4,
@@ -253,7 +254,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Armor",
   "family": "Ailments",
-  "effect": "Poison on you lasts @20% less time."
+  "effect": "Poison on you lasts @20% less time. Take 3% less direct damage from Poison enemies."
  },
  {
   "floor": 6,
@@ -275,7 +276,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Critical hits",
-  "effect": "After a Perfect Dodge, gain +@6 percentage points of critical chance for 3 s."
+  "effect": "After a Perfect Dodge, gain +@6 percentage points of critical chance for 3 s. +@3% damage vs. Beast."
  },
  {
   "floor": 7,
@@ -341,7 +342,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Attack and cast speed",
-  "effect": "Cast times −@8%."
+  "effect": "Cast times −@8%. +@3% damage vs. Spirit."
  },
  {
   "floor": 9,
@@ -407,7 +408,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Break and parry",
-  "effect": "Melee hits fill the Break bar @10% faster."
+  "effect": "Melee hits fill the Break bar @10% faster. +@3% damage vs. Demon."
  },
  {
   "floor": 11,
@@ -495,7 +496,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Armor",
   "family": "Defense",
-  "effect": "Damage taken while stunned −@10%."
+  "effect": "Damage taken while stunned −@10%. Take 3% less direct damage from Undead enemies."
  },
  {
   "floor": 14,
@@ -759,7 +760,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Armor",
   "family": "Defense",
-  "effect": "Projectile damage taken −@4%."
+  "effect": "Projectile damage taken −@4%. Take 3% less direct damage from Wind enemies."
  },
  {
   "floor": 22,
@@ -869,7 +870,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Break and parry",
-  "effect": "A successful parry adds @5 Break to the attacker."
+  "effect": "A successful parry adds @5 Break to the attacker. +@3% damage vs. Aquatic."
  },
  {
   "floor": 25,
@@ -968,7 +969,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Armor",
   "family": "Healing and support",
-  "effect": "Shields you receive absorb @8% more damage."
+  "effect": "Shields you receive absorb @8% more damage. Take 3% less direct damage from Water enemies."
  },
  {
   "floor": 28,
@@ -1155,7 +1156,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Armor",
   "family": "Ailments",
-  "effect": "Slows on you last @18% less time."
+  "effect": "Slows on you last @18% less time. Take 3% less direct damage from Ice enemies."
  },
  {
   "floor": 34,
@@ -1331,7 +1332,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Critical hits",
-  "effect": "Ranged physical critical damage +@10 percentage points."
+  "effect": "Ranged physical critical damage +@10 percentage points. +@3% damage vs. Dragon."
  },
  {
   "floor": 39,
@@ -1397,7 +1398,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Damage",
-  "effect": "While above 90% HP, deal +@5% damage."
+  "effect": "While above 90% HP, deal +@5% damage. +@5% damage vs. Celestial."
  },
  {
   "floor": 41,
@@ -1507,7 +1508,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Armor",
   "family": "Defense",
-  "effect": "After 2 s without attacking, incoming damage falls by @3% until your next attack."
+  "effect": "After 2 s without attacking, incoming damage falls by @3% until your next attack. Take 5% less direct damage from Holy enemies."
  },
  {
   "floor": 44,
@@ -1595,7 +1596,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Mana",
-  "effect": "A paid skill hitting exactly one enemy refunds @5% of its mana cost."
+  "effect": "A paid skill hitting exactly one enemy refunds @5% of its mana cost. +@5% damage vs. Humanoid."
  },
  {
   "floor": 47,
@@ -1716,7 +1717,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Helmet",
   "family": "Defense",
-  "effect": "After a Perfect Dodge, take @5% less damage for 3 s."
+  "effect": "After a Perfect Dodge, take @5% less damage for 3 s. Take 5% less direct damage from Ghost enemies."
  },
  {
   "floor": 51,
@@ -1793,7 +1794,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Armor",
   "family": "Ailments",
-  "effect": "Bleeding and poison on you last @12% less time."
+  "effect": "Bleeding and poison on you last @12% less time. Take 5% less direct damage from Shadow enemies."
  },
  {
   "floor": 53,
@@ -1925,7 +1926,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Skills",
-  "effect": "Thorn snare and Briar maze deal +@9% damage per tick."
+  "effect": "Thorn snare and Briar maze deal +@9% damage per tick. +@5% damage vs. Plant."
  },
  {
   "floor": 57,
@@ -2046,7 +2047,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Armor",
   "family": "Defense",
-  "effect": "Take @5% less direct damage while burning."
+  "effect": "Take @5% less direct damage while burning. Take 5% less direct damage from Fire enemies."
  },
  {
   "floor": 61,
@@ -2717,7 +2718,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Armor",
   "family": "Healing and support",
-  "effect": "When an ally revives you, gain a shield for @12% of max HP for 6 s."
+  "effect": "When an ally revives you, gain a shield for @12% of max HP for 6 s. Take 8% less direct damage from Ice enemies."
  },
  {
   "floor": 81,
@@ -2728,7 +2729,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Armor",
   "family": "Defense",
-  "effect": "Direct hits against you below 25% HP deal @5% less damage."
+  "effect": "Direct hits against you below 25% HP deal @5% less damage. Take 8% less direct damage from Ghost enemies."
  },
  {
   "floor": 81,
@@ -2750,7 +2751,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Skills",
-  "effect": "Smoke veil ambushes deal +@8% direct damage."
+  "effect": "Smoke veil ambushes deal +@8% direct damage. +@8% damage vs. Spirit."
  },
  {
   "floor": 82,
@@ -2761,7 +2762,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Helmet",
   "family": "Mana",
-  "effect": "Attacks launched from hiding cost @7% less mana."
+  "effect": "Attacks launched from hiding cost @7% less mana. Take 8% less direct damage from Shadow enemies."
  },
  {
   "floor": 82,
@@ -2794,7 +2795,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Gloves",
   "family": "Ailments",
-  "effect": "Deal +@3% damage to weakened enemies."
+  "effect": "Deal +@3% damage to weakened enemies. +8% damage vs. Plant."
  },
  {
   "floor": 83,
@@ -2805,7 +2806,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Armor",
   "family": "Defense",
-  "effect": "While you have no shield, gain +@3% defense."
+  "effect": "While you have no shield, gain +@3% defense. Take 8% less direct damage from Earth enemies."
  },
  {
   "floor": 84,
@@ -2816,7 +2817,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Damage",
-  "effect": "Every fourth successful basic attack adds a strike for @18% of the damage dealt to its main target."
+  "effect": "Every fourth successful basic attack adds a strike for @18% of the damage dealt to its main target. +@8% damage vs. Beast."
  },
  {
   "floor": 84,
@@ -2849,7 +2850,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Attack and cast speed",
-  "effect": "While Focus is active, move and attack @6% faster."
+  "effect": "While Focus is active, move and attack @6% faster. +@8% damage vs. Humanoid."
  },
  {
   "floor": 85,
@@ -2871,7 +2872,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Boots",
   "family": "Movement and dodge",
-  "effect": "After losing HP to a direct hit, move @9% faster for 2 s. Once every 6 s."
+  "effect": "After losing HP to a direct hit, move @9% faster for 2 s. Once every 6 s. Take 8% less direct damage from Undead enemies."
  },
  {
   "floor": 86,
@@ -2882,7 +2883,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Damage",
-  "effect": "Attacks from behind deal +@7% damage."
+  "effect": "Attacks from behind deal +@7% damage. +@8% damage vs. Demon."
  },
  {
   "floor": 86,
@@ -2926,7 +2927,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Boots",
   "family": "Movement and dodge",
-  "effect": "Dodge recharge time −@5% while below half HP."
+  "effect": "Dodge recharge time −@5% while below half HP. Take 8% less direct damage from Water enemies."
  },
  {
   "floor": 87,
@@ -2948,7 +2949,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Ailments",
-  "effect": "Deal +@2% direct damage per damaging ailment on the target. Count up to three."
+  "effect": "Deal +@2% direct damage per damaging ailment on the target. Count up to three. +@8% damage vs. Construct."
  },
  {
   "floor": 88,
@@ -2992,7 +2993,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Gloves",
   "family": "Healing and support",
-  "effect": "Shields you give to others below half HP absorb @6% more damage."
+  "effect": "Shields you give to others below half HP absorb @6% more damage. +8% damage vs. Aquatic."
  },
  {
   "floor": 89,
@@ -3014,7 +3015,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Damage",
-  "effect": "Your first damaging skill during each Break deals +@16% damage."
+  "effect": "Your first damaging skill during each Break deals +@16% damage. +@8% damage vs. Celestial."
  },
  {
   "floor": 90,
@@ -3047,7 +3048,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Damage",
-  "effect": "The first hit of each fire spell deals +@10% damage."
+  "effect": "The first hit of each fire spell deals +@10% damage. +@10% damage vs. Dragon."
  },
  {
   "floor": 91,
@@ -3058,7 +3059,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Armor",
   "family": "Ailments",
-  "effect": "Burn damage taken while below half HP −@18%."
+  "effect": "Burn damage taken while below half HP −@18%. Take 10% less direct damage from Fire enemies."
  },
  {
   "floor": 91,
@@ -3080,7 +3081,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Break and parry",
-  "effect": "Your channeled spells build +@14% more Break."
+  "effect": "Your channeled spells build +@14% more Break. Cast times −@10%."
  },
  {
   "floor": 92,
@@ -3113,7 +3114,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Healing and support",
-  "effect": "Allies in your songs receive +@4% healing."
+  "effect": "Allies in your songs receive +@4% healing. +@10% damage vs. Undead."
  },
  {
   "floor": 93,
@@ -3124,7 +3125,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Gloves",
   "family": "Skills",
-  "effect": "Dissonance deals +@6% damage."
+  "effect": "Dissonance deals +@6% damage. Take 10% less direct damage from Wind enemies."
  },
  {
   "floor": 93,
@@ -3146,7 +3147,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Defense",
-  "effect": "Take @3% less damage from bosses."
+  "effect": "Take @5% less damage from bosses."
  },
  {
   "floor": 94,
@@ -3201,7 +3202,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Helmet",
   "family": "Attributes",
-  "effect": "All six attributes +@1."
+  "effect": "All six attributes +@1. Take 10% less direct damage from Holy enemies."
  },
  {
   "floor": 96,
@@ -3256,7 +3257,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Gloves",
   "family": "Skills",
-  "effect": "Venom cloud deals +@6% damage."
+  "effect": "Venom cloud deals +@6% damage. Take 10% less direct damage from Poison enemies."
  },
  {
   "floor": 97,
@@ -3278,7 +3279,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Healing and support",
-  "effect": "Casting a direct heal on another hero also heals you for @8% of the HP restored."
+  "effect": "Casting a direct heal on another hero also heals you for @8% of the HP restored. +@10% healing."
  },
  {
   "floor": 98,
@@ -3311,7 +3312,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Attack and cast speed",
-  "effect": "After standing still for 2 s, cast times fall by @9% until you move."
+  "effect": "After standing still for 2 s, cast times fall by @12% until you move."
  },
  {
   "floor": 99,
@@ -3344,7 +3345,7 @@ const cards = [
   "rank": "Boss",
   "slot": "Weapon",
   "family": "Damage",
-  "effect": "While Focus is active, deal +@7% damage."
+  "effect": "While Focus is active, deal +@7% damage. +@8% damage to bosses."
  },
  {
   "floor": 100,
@@ -3355,7 +3356,7 @@ const cards = [
   "rank": "Monster",
   "slot": "Ring",
   "family": "Healing and support",
-  "effect": "After a boss enters Break, your next direct heal within 4 s is @12% stronger."
+  "effect": "After a boss enters Break, your next direct heal within 4 s is @12% stronger. Take 10% less direct damage from Neutral enemies."
  },
  {
   "floor": 100,
@@ -3380,7 +3381,7 @@ const buttons = [...document.querySelectorAll('.tabs button')];
 let copies=1;
 const escapeText = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const norm = s => s.toLowerCase().replace(/[’']/g,'').replace(/[-–]/g,' ');
-const total = (card,copies)=>card.effect.replace(/@(\d+(?:\.\d+)?)/,(_,amount)=>String(Math.round(Number(amount)*(card.slot==='Weapon'?copies:1)*100)/100));
+const total = (card,copies)=>card.effect.replace(/@(\d+(?:\.\d+)?)/g,(_,amount)=>String(Math.round(Number(amount)*(card.slot==='Weapon'?copies:1)*100)/100));
 function render(){
   const query=norm(get('q').value.trim());
   const floor=/^(?:floor\s*|#)?(\d+)$/.exec(query);
@@ -3388,7 +3389,7 @@ function render(){
     && (floor?c.floor===Number(floor[1]):query.split(/\s+/).every(term=>norm([c.room,c.name,c.family,c.slot,c.rank,c.region,total(c,1),total(c,copies)].join(' ')).includes(term))));
   get('rows').innerHTML=shown.map(c=>{
     const weapon=c.slot==='Weapon',boss=c.rank==='Boss';
-    const effect=escapeText(c.effect).replace(/@(\d+(?:\.\d+)?)/,(_,val)=>'<b>'+total({...c,effect:'@'+val},copies)+'</b>');
+    const effect=escapeText(c.effect).replace(/@(\d+(?:\.\d+)?)/g,(_,val)=>'<b>'+total({...c,effect:'@'+val},copies)+'</b>');
     return '<tr class="'+(boss?'boss':'')+'"><td>'+String(c.floor).padStart(2,'0')+'</td><td><b>'+escapeText(c.name)+'</b><small>'+c.rank+' · '+escapeText(c.room)+'</small></td><td class="slot '+(weapon?'weapon':'')+'">'+c.slot+(weapon&&copies>1?' ×'+copies:'')+'<small>'+c.family+'</small></td><td class="effect">'+effect+'</td></tr>';
   }).join('');
   get('count').textContent=shown.length+' of '+cards.length+' cards · '+shown.filter(c=>c.rank==='Boss').length+' bosses';

@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ATTRS, ATTR_MAX, CARD_DEFS, SUPERIOR, CLASS_IDS, DIFFICULTY_IDS, FLAWS, POTION_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
+import { IMBUEMENTS, ATTRS, ATTR_MAX, CARD_DEFS, SUPERIOR, CLASS_IDS, DIFFICULTY_IDS, FLAWS, POTION_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
 import { apiLimit, authLimit, body, hasCharacter, idParam, objectId, signedIn } from '../middleware/index.js';
 import { GameError } from '../lib/errors.js';
 import { Account } from '../models/index.js';
 import { SESSION_COOKIE, addEmail, login, readSession, register, sessionCookie, signIn } from '../services/auth.js';
 import { createCharacter, deleteCharacter, meView, selectCharacter } from '../services/characters.js';
 import { getFight } from '../services/fights.js';
-import { addSocket, buyDraught, dispose, enhance, equip, insertCard, removeSocket, unequip } from '../services/inventory.js';
+import { addSocket, imbueWeapon, buyDraught, dispose, enhance, equip, insertCard, removeSocket, unequip } from '../services/inventory.js';
 import { learn, reset, setSlots, setCastRank, suggest, train, resetStats, changeJob, saveKeys } from '../services/skills.js';
 import { marketRoutes } from './market.js';
 import { forgetWallet, walletRoutes } from './wallet.js';
@@ -102,6 +102,8 @@ export function apiRoutes(live) {
   const change = (path, schema, run) => r.post(path, body(schema), changing(run));
   change('/cards/insert', socket, insertCard);
   change('/cards/remove', socket.extend({ index: z.number().int().min(0) }), removeSocket);
+  const imprint = z.enum(IMBUEMENTS).nullable();
+  change('/inventory/imbue', itemRef.extend({ element: imprint, previous: imprint }), imbueWeapon);
   change('/inventory/socket', itemRef.extend({ capacity: z.number().int().min(1).max(3) }), addSocket);
   change('/inventory/equip', itemRef, equip);
   change('/inventory/unequip', itemRef, unequip);

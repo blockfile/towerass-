@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CARD_DEFS, cardText, CLASSES, ENEMIES, ITEM_TEMPLATES, MAX_ENHANCE, SLOTS, STATS, STAT_IDS, floorOf, itemProfile, itemName, itemStats, modsOfItem, powerFits, powerWords, rarityOf, weaponClass } from '@ascension/shared';
+import { ELEMENTS, FAVORED_SIZE, SIZE_BONUS, CARD_DEFS, cardText, CLASSES, ENEMIES, ITEM_TEMPLATES, MAX_ENHANCE, SLOTS, STATS, STAT_IDS, floorOf, itemProfile, itemName, itemStats, modsOfItem, powerFits, powerWords, rarityOf, weaponClass } from '@ascension/shared';
 import { aClass, cx, listOf, signed, statValue } from '../lib/format.js';
 import { useMe } from '../lib/me.js';
 import { counts, socketLayout } from '../lib/album.js';
@@ -65,7 +65,8 @@ export function ItemTile({ item, onClick, selected, marked, equipped, listed, ea
   const layout = socketLayout(item);
   const title = label ?? `${fullName(item)}, ${rank.name} ${gearKind(item)}, level ${item.level}${flawWords(item)}${equipped ? ', equipped' : ''}${listed ? ', on the market' : ''}`;
   const status = ['Card sockets', layout.summary, layout.installed].filter(Boolean).join(' · ');
-  const text = title && layout.capacity ? title + ', ' + status : title;
+  const base = title && layout.capacity ? title + ', ' + status : title;
+  const text = item.imprint ? base + ', ' + ELEMENTS[item.imprint].name + ' enchantment' : base;
   const hint = layout.weapon || layout.installed ? (text || status) : !onClick && (text || fullName(item));
   return (
     <Tag
@@ -108,9 +109,13 @@ function statsOf(item, against) {
 function SocketInfo({ item, comparison = false }) {
   const [inspect, setInspect] = useState(null);
   const { capacity, summary } = socketLayout(item);
-  if (!capacity || (comparison && !item.cards?.length)) return null;
+  if (!capacity || (comparison && !item.cards?.length && !item.imprint)) return null;
   return (
     <div className="gear-cards">
+      {item.slot === 'weapon' && <p className="text-sm text-bone-dim">
+        <b style={{ color: ELEMENTS[item.imprint]?.color }}>{item.imprint ? ELEMENTS[item.imprint].name + ' enchantment' : 'Unenchanted'}</b>
+        {' · '}+{SIZE_BONUS}% vs. {FAVORED_SIZE[ITEM_TEMPLATES[item.templateId].weapon]} enemies
+      </p>}
       <strong>{comparison ? 'Cards on your current gear' : 'Card sockets'} · {summary}</strong>
       {Object.entries(counts(item.cards)).map(([id, n]) => (
         <button type="button" key={id} className="gear-card" aria-haspopup="dialog" onClick={() => setInspect(id)}>

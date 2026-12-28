@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
-import { CARD_DEFS, cardText, rarityOf, MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, socketCost, enhanceCost, enhanceOdds, itemName, itemStats, rarityRank } from '@ascension/shared';
+import { ELEMENTS, FAVORED_SIZE, IMBUEMENTS, ITEM_TEMPLATES, PROPERTIES, SIZE_BONUS, imbueCost, propertyName, CARD_DEFS, cardText, rarityOf, MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, socketCost, enhanceCost, enhanceOdds, itemName, itemStats, rarityRank } from '@ascension/shared';
 import CardSockets from '../components/CardSockets.jsx';
 import { socketLayout, socketPriority } from '../lib/album.js';
 import { ItemArt } from '../components/ItemArt.jsx';
 import CardArt, { SocketedCard } from '../components/CardArt.jsx';
-import { Glyph } from '../components/icons.jsx';
+import { ElementIcon, Glyph } from '../components/icons.jsx';
 import { ItemTile, flawWords, fullName, rarityColor } from '../components/ItemCard.jsx';
 import { ThingIcon } from '../components/Things.jsx';
 import { Need, shortOf, SocketUpgrade } from '../components/ForgeActions.jsx';
-import { Button, Dialog, Slab } from '../components/ui.jsx';
+import { Button, Dialog, Slab, toast } from '../components/ui.jsx';
 import { sfx, unlockSound } from '../fight/sound.js';
 import { cx, number, percent, statValue } from '../lib/format.js';
 import { useMedia, useTitle } from '../lib/hooks.js';
@@ -238,6 +238,43 @@ function Outcomes({ item, odds }) {
   );
 }
 
+function EnchantBench({ item, c, change }) {
+  const [selected, setSelected] = useState(item.imprint ?? null);
+  if (item.slot !== 'weapon') return <div className="forge-bench"><h2>Weapon enchantment</h2><p>Select a weapon from your equipment to change its element.</p></div>;
+  const previous = item.imprint ?? null;
+  const cost = imbueCost(item, selected);
+  const kind = ITEM_TEMPLATES[item.templateId].weapon;
+  const against = sign => Object.keys(PROPERTIES).filter(p => PROPERTIES[p][selected] * sign > 0).map(propertyName).join(', ') || 'None';
+  return (
+    <div className="forge-bench forge-enchant">
+      <header>
+        <h2 className="text-2xl">{kind === 'bow' ? 'Elemental arrows' : kind === 'daggers' ? 'Blade coating' : 'Weapon enchantment'}</h2>
+        <span>Current · <b>{ELEMENTS[previous]?.name ?? 'Unenchanted'}</b></span>
+      </header>
+      <p>Changes basic attacks and Blade or Blunt hits. Spells keep their own elements. +{SIZE_BONUS}% weapon damage against {FAVORED_SIZE[kind]} enemies.</p>
+      <div className="forge-elements" role="group" aria-label="Weapon element">
+        {IMBUEMENTS.map(id => (
+          <button key={id} type="button" aria-pressed={selected === id} style={{ '--hue': ELEMENTS[id].color }}
+            disabled={change.isPending} onClick={() => setSelected(id)}>
+            <ElementIcon id={id} />{ELEMENTS[id].name}
+          </button>
+        ))}
+      </div>
+      {selected && <div className="forge-affinity">
+        <div><b className="text-verdigris">Strong against</b> {against(1)}</div>
+        <div><b className="text-blood">Resisted by</b> {against(-1)}</div>
+      </div>}
+      <p>Replaces the current element until changed. Cards and upgrades stay in place. Removing an element is free.</p>
+      {previous && <button type="button" className="text-sm text-gold underline" onClick={() => setSelected(null)} disabled={change.isPending}>Clear enchantment</button>}
+      {selected !== previous && c.gold < cost && <span className="text-blood">Need {number(cost - c.gold)} more gold</span>}
+      <Button variant="primary" busy={change.isPending} disabled={selected === previous || c.gold < cost}
+        onClick={() => change.mutate({ itemId: item.id, previous, element: selected })}>
+        {selected === previous ? 'Choose a different element' : selected ? `Enchant with ${ELEMENTS[selected].name} · ${number(cost)} gold` : 'Remove enchantment · Free'}
+      </Button>
+    </div>
+  );
+}
+
 function SocketBench({ item, c, busy }) {
   const { capacity, weapon, slots } = socketLayout(item);
   const count = item.cards?.length ?? 0;
@@ -356,14 +393,22 @@ export default function Forge() {
   const c = me.character;
   const { state } = useLocation();
   const [params, setParams] = useSearchParams();
-  const sockets = params.get('tab') === 'sockets';
+  const mode = params.get('tab');
+  const sockets = mode === 'sockets';
+  const enchanting = mode === 'enchant';
+  const enchant = useChange('/inventory/imbue', {
+    onDone: (_, { element }) => {
+      sfx.forge('up');
+      toast(element ? ELEMENTS[element].name + ' enchantment applied' : 'Enchantment removed', 'good');
+    },
+  });
   /** What the last blow did: the answer of the server, and which blow it was. */
   const [beat, setBeat] = useState(null);
   const items = useMemo(() => c.items.filter(i => i.tradeStatus !== 'listed').sort((a, b) =>
     (sockets ? socketPriority(a) - socketPriority(b) : 0) ||
     b.equipped - a.equipped || rarityRank(b.rarity) - rarityRank(a.rarity) || b.level - a.level), [c.items, sockets]);
   // Keep working on the same piece even if opening its last socket moves it down the list.
-  const [picked, setPicked] = useState(() => state?.itemId ?? (sockets ? items[0]?.id : null));
+  const [picked, setPicked] = useState(() => state?.itemId ?? (enchanting ? items.find(i => i.slot === 'weapon')?.id : sockets ? items[0]?.id : null));
   const [preferredFilter, setFilter] = useState('All');
   const filter = items.some(i => matches(i, preferredFilter)) ? preferredFilter : 'All';
   const visible = filter === 'All' ? items : items.filter(i => matches(i, filter));
@@ -380,10 +425,13 @@ export default function Forge() {
     setBeat(null);
   };
 
+  const busy = change.isPending || enchant.isPending;
   const switchMode = next => {
-    if (sockets === next) return;
-    pick(item.id);
-    setParams(next ? { tab: 'sockets' } : {}, { replace: true, state });
+    if (mode === next || busy) return;
+    const weapon = next === 'enchant' && item.slot !== 'weapon' && items.find(i => i.slot === 'weapon');
+    if (weapon && !matches(weapon, filter)) setFilter('All');
+    pick(weapon ? weapon.id : item.id);
+    setParams(next ? { tab: next } : {}, { replace: true, state });
   };
 
   if (!item) {
@@ -404,41 +452,44 @@ export default function Forge() {
         </header>
         <div className="forge-filters" role="group" aria-label="Equipment filter">
           {['All', 'Equipped', 'Bag'].map(key => (
-            <button key={key} type="button" aria-pressed={filter === key} disabled={change.isPending || !items.some(i => matches(i, key))}
+            <button key={key} type="button" aria-pressed={filter === key} disabled={busy || !items.some(i => matches(i, key))}
               onClick={() => {
                 setFilter(key);
                 if (!matches(item, key)) pick(items.find(i => matches(i, key)).id);
               }}>{key}</button>
           ))}
         </div>
-        <Pieces items={visible} busy={change.isPending} sockets={sockets} picked={item.id} onPick={pick} />
+        <Pieces items={visible} busy={busy} sockets={sockets} picked={item.id} onPick={pick} />
         <Materials c={c} />
       </section>
       <section aria-label="Anvil" className="forge-stage">
         <div className="forge-identity" style={{ '--rarity': rarityColor(item.rarity) }}>
           <span className="forge-caption">{rarityOf(item.rarity).name}</span>
           <h2>{itemName(item)}</h2>
-          <p>{about(item)}</p>
+          <p>{about(item)}{item.imprint && <b style={{ color: ELEMENTS[item.imprint].color }}> · {ELEMENTS[item.imprint].name}</b>}</p>
         </div>
         <div className="forge-art">
           <Anvil item={item} beat={beat} />
         </div>
         {said && <p role="status" className={cx('forge-result', tone)}>{said}</p>}
-        <MountedCards key={item.id} item={item} c={c} manage={!sockets && !change.isPending ? () => switchMode(true) : undefined} />
+        <MountedCards key={item.id} item={item} c={c} manage={!sockets && !busy ? () => switchMode('sockets') : undefined} />
       </section>
-      <section className="forge-tools" aria-label={sockets ? 'Socket management' : 'Enhancement'}>
+      <section className="forge-tools" aria-label={enchanting ? 'Enchant weapon' : sockets ? 'Socket management' : 'Enhancement'}>
         <div className="forge-services" role="group" aria-label="Forge service">
-          <button type="button" aria-pressed={!sockets} disabled={change.isPending} onClick={() => switchMode(false)}>
+          <button type="button" aria-pressed={!sockets && !enchanting} disabled={busy} onClick={() => switchMode(null)}>
             <Glyph id="forge" className="size-6" />Enhance
           </button>
-          <button type="button" aria-pressed={sockets} disabled={change.isPending} onClick={() => switchMode(true)}>
+          <button type="button" aria-pressed={sockets} disabled={busy} onClick={() => switchMode('sockets')}>
             <svg viewBox="0 0 24 24" className="size-6" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
               <path d="M6 6 2 8l5 13 3-1M9 3h11v17H9z" /><path d="m14.5 7 3 4.5-3 4.5-3-4.5Z" fill="currentColor" />
             </svg>Sockets
           </button>
+          <button type="button" aria-pressed={enchanting} disabled={busy} onClick={() => switchMode('enchant')}>
+            <ElementIcon id={item.imprint ?? 'arcane'} />Enchant
+          </button>
         </div>
-        <div className="forge-scroll scroll-thin" key={item.id + sockets}>
-          {sockets ? <SocketBench item={item} c={c} busy={change.isPending} /> : <Bench item={item} c={c} change={change} />}
+        <div className="forge-scroll scroll-thin" key={item.id + mode}>
+          {enchanting ? <EnchantBench item={item} c={c} change={enchant} /> : sockets ? <SocketBench item={item} c={c} busy={change.isPending} /> : <Bench item={item} c={c} change={change} />}
         </div>
       </section>
     </div>

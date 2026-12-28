@@ -8,6 +8,8 @@ import { ensureCollections, startEmbedded } from '../src/db/connect.js';
 import { log } from '../src/lib/logger.js';
 import { Character, Item, RewardGrant } from '../src/models/index.js';
 import { createLive } from '../src/net/live.js';
+import { startFight, voidFight } from '../src/services/fights.js';
+import { Fight } from '../src/game/fight.js';
 import { FakeFight } from './support/fakeFight.js';
 
 let rs;
@@ -38,6 +40,46 @@ const give = async (id, over = {}) => {
   const [doc] = await Item.create([{ ...rollItem(new Rng(1), { templateId: 'en.armor', rarity: 'rare', level: 5, ...over }), characterId: id, source: { kind: 'drop' } }]);
   return String(doc._id);
 };
+
+describe('weapon enchantments', () => {
+  it('checks ownership, slot, funds, fight and market state and charges a replacement only once', async () => {
+    const { id, agent, me } = await player('archer');
+    const weapon = me.character.items.find(i => i.slot === 'weapon');
+    const armor = me.character.items.find(i => i.slot === 'armor');
+    const path = '/api/inventory/imbue';
+    const input = { itemId: weapon.id, previous: null, element: 'fire' };
+    const post = extra => agent.post(path).send({ ...input, ...extra });
+    await (await player()).agent.post(path).send(input).expect(404);
+    await post({ element: 'undead' }).expect(400);
+    await post({ itemId: armor.id }).expect(422);
+    await boost(id, { fightId: new mongoose.Types.ObjectId() });
+    await post({}).expect(409);
+    await boost(id, { fightId: null, gold: 0 });
+    await post({}).expect(422);
+    await boost(id, { gold: 60 });
+    const listed = await give(id, { templateId: 'en.bow' });
+    await Item.updateOne({ _id: listed }, { tradeStatus: 'listed' });
+    await post({ itemId: listed }).expect(422);
+    await Item.updateOne({ _id: weapon.id }, { enhance: 8, cards: ['gatekeeper'] });
+    const pair = await Promise.all([post({}), post({})]);
+    expect(pair.map(r => r.status).sort()).toEqual([200, 409]);
+    const c = (await agent.get('/api/me')).body.character;
+    expect(c.gold).toBe(38);
+    expect(c.items.find(i => i.id === weapon.id)).toMatchObject({ imprint: 'fire', enhance: 8, cards: ['gatekeeper'] });
+    const entry = await startFight({ characterIds: [id], leaderId: id, floorId: 1, difficultyId: 'normal' });
+    try {
+      const instance = new Fight(entry);
+      expect(instance.heroes[0].weapon).toMatchObject({ imprint: 'fire', enhance: 8, cards: ['gatekeeper'] });
+      await post({ previous: 'fire', element: 'earth' }).expect(409);
+    } finally {
+      await voidFight(entry.id, 'aborted');
+    }
+    await post({ previous: 'fire', element: 'earth' }).expect(200);
+    const clear = (await post({ previous: 'earth', element: null }).expect(200)).body.me.character;
+    expect(clear.gold).toBe(16);
+    expect(clear.items.find(i => i.id === weapon.id).imprint).toBeUndefined();
+  });
+});
 
 describe('accounts and heroes', () => {
   it('registers, signs out and signs in again', async () => {

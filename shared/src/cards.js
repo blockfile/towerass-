@@ -1,3 +1,4 @@
+import { propertyName } from './properties.js';
 import { ENEMIES } from './foes.js';
 import { floorOf, regionOf } from './floors.js';
 import { ITEM_TEMPLATES } from './items.js';
@@ -5,7 +6,7 @@ import { ITEM_TEMPLATES } from './items.js';
 export const CARD_COPY_LIMIT = 2;
 const bossRates = { normal: .001, hard: .002, nightmare: .003, abyssal: .005, legendary: .01 };
 
-// One definition per stable monster ID. @ marks the only amount that scales with copies.
+// One definition per stable monster ID. @ marks amounts that scale with copies. The first drives the primary effect.
 const recipes = {
   gatekeeper: ['weapon', 'Damage', 'Deal +@5% damage to bosses.'],
   cellarRat: ['weapon', 'Damage', 'Basic attacks deal +@5% damage to non-boss enemies.'],
@@ -287,7 +288,7 @@ const recipes = {
   legion: ['weapon', 'Healing and support', 'Allies in your songs receive +@4% healing.'],
   pitchPipe: ['gloves', 'Skills', 'Dissonance deals +@6% damage.'],
   chorusLine: ['helmet', 'Mana', 'Your songs cost @5% less mana.'],
-  secondGatekeeper: ['weapon', 'Defense', 'Take @3% less damage from bosses.'],
+  secondGatekeeper: ['weapon', 'Defense', 'Take @5% less damage from bosses.'],
   doorstop: ['boots', 'Movement and dodge', 'A successful parry makes dodge charges recover @6% faster for 4 s.'],
   peephole: ['gloves', 'Critical hits', 'Ranged physical hits gain +@2 percentage points of critical chance while shielded.'],
   victorious: ['weapon', 'Critical hits', 'After a perfect parry, your next damaging skill within 4 s gains +@20 percentage points of critical damage.'],
@@ -302,7 +303,7 @@ const recipes = {
   firstVoice: ['weapon', 'Healing and support', 'Casting a direct heal on another hero also heals you for @8% of the HP restored.'],
   echoSeed: ['ring', 'Healing and support', 'A direct heal on you grants +@4% healing received for 3 s.'],
   hollowReed: ['gloves', 'Skills', 'Struck chord deals +@7% damage.'],
-  penultimate: ['weapon', 'Attack and cast speed', 'After standing still for 2 s, cast times fall by @9% until you move.'],
+  penultimate: ['weapon', 'Attack and cast speed', 'After standing still for 2 s, cast times fall by @12% until you move.'],
   bentCane: ['boots', 'Defense', 'While moving, take @3% less projectile damage.'],
   spareStep: ['boots', 'Movement and dodge', 'After a perfect parry, recover @0.3 s of dodge recharge. Once every 10 s.'],
   theAscendant: ['weapon', 'Damage', 'While Focus is active, deal +@7% damage.'],
@@ -310,17 +311,74 @@ const recipes = {
   firstStone: ['armor', 'Break and parry', 'The first hit you land on a boss adds @6 Break. Once per room.'],
 };
 
+// Independent secondary effects for endgame weapons. Resolve the copy count
+// from the same folded values as the primary effect.
+const secondary = {
+  gravity: [10, 'Cast times −@%.'],
+  firstVoice: [10, '+@% healing.'],
+  theAscendant: [8, '+@% damage to bosses.'],
+};
+for (const [id, [bonus, text]] of Object.entries(secondary)) recipes[id][2] += ' ' + text.replace('@', '@' + bonus);
+
+export function secondaryBonus(values, id) {
+  if (!values?.[id] || !Object.hasOwn(secondary, id)) return 0;
+  return secondary[id][0] * (values[id] / CARD_DEFS[id].value);
+}
+
+// One unique card per monster. The hunt bonus is added to the existing card, including
+// copies already owned. Source floor sets strength and the original socket still applies.
+const hunt = {};
+for (const [race, ids] of Object.entries({
+  humanoid: ['rubricant', 'firstAscender'], beast: ['howlback', 'packOfOne'],
+  undead: ['sergeantVane', 'legion'], demon: ['sunder', 'fifthCorner'],
+  dragon: ['skyrend', 'sunSwallower'], plant: ['greenPrince', 'seedOfDoubt'],
+  aquatic: ['anvilhead', 'smallTide'], construct: ['colossus', 'sorrowEngine'],
+  spirit: ['lastLantern', 'hush'], celestial: ['noonday', 'finalVerdict'],
+})) for (const id of ids) hunt[id] = { race };
+for (const [property, ids] of Object.entries({
+  neutral: ['footlocker', 'lastSeal'], water: ['kelpFather', 'foldingCoast'],
+  earth: ['golem', 'emptyBark'], poison: ['weaver', 'inkSpill'],
+  undead: ['groundedCoffin', 'abandonedBoot'], wind: ['insideOutUmbrella', 'pitchPipe'],
+  ice: ['tipOfTheIceberg', 'grandmother'], holy: ['pew', 'polishingCloth'],
+  shadow: ['goodBoy', 'fingerToLips'], fire: ['coalHog', 'burntToast'],
+  ghost: ['dustSheet', 'threadbareBear'],
+})) for (const id of ids) hunt[id] = { property };
+
+export const huntStrength = floor => floor >= 91 ? 10 : floor >= 81 ? 8 : floor >= 41 ? 5 : 3;
+export const HUNT_CAP = 20;
+for (const [id, perk] of Object.entries(hunt)) {
+  const bonus = huntStrength(ENEMIES[id].floorId);
+  recipes[id][2] += perk.race
+    ? ` +@${bonus}% damage vs. ${propertyName(perk.race)}.`
+    : ` Take @${bonus}% less direct damage from ${propertyName(perk.property)} enemies.`;
+}
+
 export const CARD_DEFS = Object.freeze(Object.fromEntries(Object.entries(recipes).map(([id, [slot, family, pattern]]) => {
   const { floorId: floor, name, rank } = ENEMIES[id];
   const value = Number(pattern.match(/@(\d+(?:\.\d+)?)/)[1]);
-  return [id, { id, name, floor, room: floorOf(floor).name, region: regionOf(floor).name, rank: rank === 'boss' ? 'Boss' : 'Monster', slot, family, value, effect: pattern.replace('@', '') }];
+  return [id, { id, name, floor, room: floorOf(floor).name, region: regionOf(floor).name, rank: rank === 'boss' ? 'Boss' : 'Monster', hunt: hunt[id], slot, family, value, effect: pattern.replaceAll('@', '') }];
 })));
 
 export function cardText(id, copies = 1) {
   if (!Object.hasOwn(CARD_DEFS, id)) return '';
   const card = CARD_DEFS[id];
   const n = card.slot === 'weapon' && copies >= CARD_COPY_LIMIT ? CARD_COPY_LIMIT : 1;
-  return recipes[id][2].replace(/@[\d.]*\d/, String(card.value * n));
+  return recipes[id][2].replace(/@(\d+(?:\.\d+)?)/g, (_, amount) => String(Number(amount) * n));
+}
+
+/** Fold socket counts once on entry, including a weapon's second copy. */
+export function huntBonuses(values) {
+  const attacks = {}, wards = {};
+  for (const [id, value] of Object.entries(values)) {
+    const perk = hunt[id];
+    if (!perk) continue;
+    const { floor, value: perCopy } = CARD_DEFS[id];
+    const n = huntStrength(floor) * (value / perCopy);
+    const group = perk.race ? attacks : wards;
+    const key = perk.race ?? perk.property;
+    group[key] = Math.min(HUNT_CAP, (group[key] ?? 0) + n);
+  }
+  return { attacks, wards };
 }
 
 export function cardChance(id, difficultyId) {

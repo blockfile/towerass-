@@ -1,4 +1,4 @@
-import { attackStat, BUFFS, BREAK, CRIT_CAP, critDamage } from '@ascension/shared';
+import { secondaryBonus, attackStat, BUFFS, BREAK, CRIT_CAP, critDamage } from '@ascension/shared';
 import { dist } from './measure.js';
 import { ready } from './cardActions.js';
 
@@ -20,6 +20,8 @@ export function allDamage(room, h, f) {
   const c = h.cards;
   if (!c) return 1;
   let n = f.boss ? c.gatekeeper ?? 0 : 0;
+  n += h.hunt?.attacks[f.def?.race] ?? 0;
+  if (f.boss) n += secondaryBonus(c, 'theAscendant');
   if (c.theAscendant && h.statuses.has('focus')) n += c.theAscendant;
   if (c.noonday && h.hp > h.stats.hp * .9) n += c.noonday;
   if (c.oysterEye && h.shield > 0) n += c.oysterEye;
@@ -81,17 +83,17 @@ export function contact(room, h, job, foes) {
   if (c.mudlark && job.fifth && ready(p, 'mud', now, 4)) room.fillMana(h, c.mudlark / 100);
 }
 
-export function cardHit(room, h, f, skill, job = {}, sneak = 0) {
+export function cardHit(room, h, f, skill, job = {}, sneak = 0, element = skill.element) {
   const c = h.cards, p = h.cardState, now = room.now;
   const id = keyOf(skill), basic = id === h.basic, shot = skill.kind === 'shot';
   const magic = attackStat(skill) === 'matk', range = dist(h, f);
   const ranged = !magic && (shot || skill.arrow || id === 'skyfallVolley');
   const melee = !magic && !ranged && skill.kind !== 'field';
-  const element = skill.element, broken = f.brokenUntil > now;
+  const broken = f.brokenUntil > now;
   let damage = (c[bySkill[id]] ?? 0) + (c[byElement[element]] ?? 0);
   if (magic) {
     damage += c.tidewarden ?? 0;
-    if (element === 'fire') damage += c.ashwing ?? 0;
+    if (skill.element === 'fire') damage += c.ashwing ?? 0;
     if (f.statuses.has('burn')) damage += c.oilSlick ?? 0;
   } else if (ranged) {
     damage += c.lampHeron ?? 0;

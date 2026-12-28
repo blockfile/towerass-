@@ -12,8 +12,8 @@ export const SHOPS = {
   forge: {
     merchant: merchant('smith'),
     buysGear: true,
-    greeting: 'I can strengthen your gear, open weapon sockets or fit monster cards. What do you need?',
-    choices: [['Enhance gear', ''], ['Card sockets', '?tab=sockets']],
+    greeting: 'I can strengthen gear, enchant weapons, open sockets or fit monster cards. What do you need?',
+    choices: [['Enhance gear', ''], ['Card sockets', '?tab=sockets'], ['Enchant weapon', '?tab=enchant']],
   },
   still: {
     merchant: merchant('brewer'),

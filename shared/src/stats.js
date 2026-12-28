@@ -325,7 +325,10 @@ export function difficultyHealth(floorId, difficultyId) {
 export function bossSeconds(floorId) {
   // Reference DPS already grows sharply, so taper the extra HP toward the top.
   const late = Math.max(0, (floorId - ENDGAME_FLOOR) / (TOP_FLOOR - ENDGAME_FLOOR));
-  return (40 + 50 * climb(floorId, 0.6)) * (1 + endurance(floorId) * (1.8 - 0.39 * late));
+  // Leave the payoff of choosing a suitable weapon intact. Budget for prepared
+  // groups by depth, independently of which imprints the party actually owns.
+  const preparation = 1 + 0.45 * endurance(floorId);
+  return (40 + 50 * climb(floorId, 0.6)) * (1 + endurance(floorId) * (1.8 - 0.47 * late)) * preparation;
 }
 
 /** Early bosses have fewer rooms and little protection from eight simultaneous

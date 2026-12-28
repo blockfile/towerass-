@@ -66,7 +66,7 @@ export default function FloorLoot({ floorId, difficultyId, classId, compact = fa
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-sm text-bone-dim">Each hero rolls separately for every defeated monster when you clear the floor. Summoned enemies give no cards. Higher difficulties improve boss card odds.</p>
+            <p className="mt-3 text-sm text-bone-dim">Each hero rolls separately for every defeated monster when you clear the floor. Summoned enemies give no cards. Higher difficulties improve boss card odds. Race and resistance bonuses reach 8% on floors 81–90 and 10% on floors 91–100. Each bonus stacks up to 20%.</p>
           </section>
         ) : <>
         <div className="loot-summary">

@@ -9,6 +9,8 @@
 export const ELEMENTS = {
   blade: { name: 'Blade', color: '#e8ecf4' },
   blunt: { name: 'Blunt', color: '#e6b98a' },
+  water: { name: 'Water', color: '#5aceff' },
+  earth: { name: 'Earth', color: '#dcac79' },
   fire: { name: 'Fire', color: '#ff8a3a' },
   ice: { name: 'Ice', color: '#8fdcff' },
   lightning: { name: 'Lightning', color: '#ffe45c' },
