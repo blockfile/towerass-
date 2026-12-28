@@ -215,13 +215,13 @@ describe('the forge', () => {
       next.mockReturnValue(roll);
       return (await strike(agent, itemId, more).expect(200)).body.outcome.result;
     };
-    // A cracked +6 has 68% success, 16% downgrade and 16% break.
+    // A cracked +6 has 75% success, 12% downgrade and 13% break.
     const cracked = { enhance: 6, flaw: 'cracked' };
     try {
-      expect([await at(0.679, cracked), await at(0.681, cracked), await at(0.839, cracked), await at(0.841, cracked)]).toEqual(['up', 'back', 'back', 'break']);
-      expect([await at(0.679, { enhance: 6 }), await at(0.681, { enhance: 6 }), await at(0.9999, { enhance: 6 })]).toEqual(['up', 'back', 'back']);
+      expect([await at(0.749, cracked), await at(0.75, cracked), await at(0.869, cracked), await at(0.87, cracked)]).toEqual(['up', 'back', 'back', 'break']);
+      expect([await at(0.749, { enhance: 6 }), await at(0.75, { enhance: 6 }), await at(0.9999, { enhance: 6 })]).toEqual(['up', 'back', 'back']);
       const last = { enhance: 14, flaw: 'cracked' };
-      expect([await at(0.099, last), await at(0.101, last), await at(0.279, last), await at(0.281, last)]).toEqual(['up', 'back', 'back', 'break']);
+      expect([await at(0.199, last), await at(0.20, last), await at(0.399, last), await at(0.40, last)]).toEqual(['up', 'back', 'back', 'break']);
     } finally {
       next.mockRestore();
     }
