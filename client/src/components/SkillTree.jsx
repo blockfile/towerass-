@@ -1,4 +1,4 @@
-import { CLASSES, ELEMENTS, SUPERIOR, PATH_LEVELS, SKILL_SLOTS, SKILLS, canPromote, isActive, learnBlock, mainPath, placeOfSkill, skillAllocation } from '@ascension/shared';
+import { BUFFS, buffLabel, classBuffs, skillAt, CLASSES, ELEMENTS, SUPERIOR, PATH_LEVELS, SKILL_SLOTS, SKILLS, canPromote, isActive, learnBlock, mainPath, placeOfSkill, skillAllocation } from '@ascension/shared';
 import { SLOT_KEYS, cx } from '../lib/format.js';
 import { ElementIcon, Glyph, SKILL_COLOR, SkillIcon } from './icons.jsx';
 import { hasKey, useSpots } from './keys.js';
@@ -12,9 +12,11 @@ export function SkillGroups({ c, page, onPage }) {
   const { first, second, borrowed } = skillAllocation(c);
   const cls = CLASSES[c.classId];
   const job = SUPERIOR[c.job];
+  const spent = classBuffs(c.classId).reduce((n, id) => n + (c.skills[id] ?? 0), 0);
   const groups = [
-    ['paths', 'First job', cls.name, first + ' spent', cls.basic],
+    ['paths', 'First job', cls.name, first - spent + ' spent', cls.basic],
     ['job', 'Second job', job?.name, job ? second + ' spent' : canPromote(c) ? 'Promote' : 'Unlock', job?.craft],
+    ['buffs', 'Buffs', null, spent + ' spent'],
     ['borrowed', 'Borrowed', null, borrowed + ' spent'],
     ['loadout', 'Loadout', null, c.slots.filter(Boolean).length + ' / ' + SKILL_SLOTS],
   ];
@@ -92,6 +94,18 @@ const Mark = ({ id, look, raised, open }) => (
   </span>
 );
 
+function BuffSummary({ id, level }) {
+  const { party, desc } = BUFFS[id];
+  const { value, time } = skillAt(id, level || 1).aid[0].grant[0];
+  return (
+    <span className="buff-summary">
+      <span className={cx('buff-scope', party && 'party-scope')}><Glyph id={party ? 'party' : 'hero'} />{party ? 'Entire party' : 'Self only'}</span>
+      <strong>{buffLabel(id, value)} <small>· {time} s</small></strong>
+      <span>{desc}</span>
+    </span>
+  );
+}
+
 export function Node({ c, id, selected, raised, onPick, grab }) {
   const { level, block, look } = standing(c, id);
   const cap = level && hasKey(id) ? SLOT_KEYS[c.slots.indexOf(id)] ?? '' : null;
@@ -102,6 +116,7 @@ export function Node({ c, id, selected, raised, onPick, grab }) {
         <span className="skill-name block font-bold">{SKILLS[id].name}</span>
         <span className="block text-sm">{SKILLS[id].kind === 'passive' && <span className="font-bold text-verdigris">Passive · </span>}<Status c={c} id={id} level={level} block={block} /></span>
       </span>
+      {BUFFS[id] && <BuffSummary id={id} level={level} />}
     </HoverTip>
   );
 }

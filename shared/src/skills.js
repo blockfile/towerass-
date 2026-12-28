@@ -14,11 +14,12 @@
  *   critIf always a critical hit on an enemy with this status, or that is `broken`; or a list of them
  *   to     statuses given to every enemy it strikes. `lesser` ones do not work on bosses. An aid with an `r` of its own
  *            gives them to every enemy that near the hero, without a blow.
- *   aid    what it does for heroes, a list of { who: self|ally|allies, r, heal, shield, grant, mana, cleanse, raise }
+ *   aid    what it does for heroes, a list of { who: self|ally|allies|party, r, heal, shield, grant, mana, cleanse, raise }
  *            ally: the chosen hero. On-hit effects may instead choose by missing HP. r: how far help reaches.
  *            heal { power, self }: caster healing power x power, times `self` on yourself
  *            shield { power, hpPct, time, self }   grant: statuses   mana: share of maximum mana
  *            cleanse: removes harmful statuses     raise { hp, n }: revives n fallen allies with that share of HP
+ *            party reaches every active member including the caster at any distance.
  *            In a zone, field or song, `r` is left out: it reaches whoever stands inside.
  *   A status is { id, time, value, power }: `value` is its strength, `power` its damage or healing per second as a share of attack or healing power.
  *
@@ -32,12 +33,14 @@ import { PER_POINT } from './jobs.js';
 import { ARCHERY } from './archery.js';
 import { haste } from './combat.js';
 import { reactionsOf, reacts } from './effects.js';
+import { BUFFS, BUFF_ROWS } from './buffs.js';
 import { ADVANCED } from './advanced.js';
 import { SUPERIOR_ROWS } from './superior.js';
 import { WAY_ROWS, LOANS, LOAN_PRICE, lent } from './weave.js';
 import { UNSEEN } from './unseen.js';
 
 export const STATUSES = {
+  ...Object.fromEntries(Object.entries(BUFFS).map(([id, { name, desc }]) => [id, { name, desc, bad: false }])),
   burn: { name: 'Burn', bad: true, desc: 'Takes fire damage every second.' },
   poison: { name: 'Poison', bad: true, desc: 'Takes poison damage every second.' },
   bleed: { name: 'Bleed', bad: true, desc: 'Loses HP every second.' },
@@ -281,7 +284,7 @@ export function spellTiming(skill, stats, swift = 0) {
 
 const BASE = { mana: 0, cd: 0, gain: 0, poise: 0, hits: 1, every: 0, to: [], aid: [] };
 /** Every skill at level 1. In a fight, use skillAt(id, level). */
-export const SKILLS = Object.fromEntries([...list, ...SUPERIOR_ROWS, ...WAY_ROWS, ...Object.values(ADVANCED).flat()].map((s) => [s.id, { ...BASE, ...s, max: s.max ?? (s.advanced || s.kind === 'passive' ? PASSIVE_MAX : SKILL_MAX) }]));
+export const SKILLS = Object.fromEntries([...list, ...BUFF_ROWS, ...SUPERIOR_ROWS, ...WAY_ROWS, ...Object.values(ADVANCED).flat()].map((s) => [s.id, { ...BASE, ...s, max: s.max ?? (s.advanced || s.kind === 'passive' ? PASSIVE_MAX : SKILL_MAX) }]));
 
 for (const [id, change] of Object.entries(LOANS)) {
   const { five, ten, ...row } = SKILLS[id];
@@ -394,7 +397,7 @@ export function skillAt(id, level = 1) {
   if (n >= 3) three?.[1](s);
   if (n >= 5) five?.[1](s);
   if (n >= 10) ten?.[1](s);
-  if (s.kind === 'aid' && !reaches) {
+  if (s.kind === 'aid' && !reaches && !BUFFS[id]) {
     for (const a of s.aid) for (const x of [a.shield, ...(a.grant ?? [])]) if (x) x.time *= 1 + LAST_STEP * more;
   }
   for (const o of [s, ...s.aid]) for (const k of LENGTHS) if (o[k]) o[k] = Math.round(o[k] * 20) / 20;

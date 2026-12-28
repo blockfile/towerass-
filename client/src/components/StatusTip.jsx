@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { STATUSES } from '@ascension/shared';
+import { BUFFS, STATUSES } from '@ascension/shared';
 import { statusText } from '../lib/inspect.js';
 import { StatusIcon, statusColor } from './icons.jsx';
 
@@ -15,7 +15,8 @@ export default function StatusTip({ game, id, v, until, song, foe, source, durat
     return () => game.watchers.delete(tick);
   }, [game, until]);
   const status = STATUSES[id];
-  const kind = status?.bad ? 'Ailment' : 'Buff';
+  const buff = BUFFS[id];
+  const kind = status?.bad ? 'Ailment' : buff?.party ? 'Party buff' : buff ? 'Self buff' : 'Buff';
   return (
     <section style={{ '--accent': statusColor(id) }}>
       <header>
@@ -28,6 +29,7 @@ export default function StatusTip({ game, id, v, until, song, foe, source, durat
         {duration && <kbd>{duration}s</kbd>}
       </header>
       <p>{statusText(id, v, foe)}</p>
+      {buff && game?.me?.attrs && <p className="tip-extra">Current {buff.attrs.map(k => k.toUpperCase() + ' ' + game.me.attrs[k]).join(' · ')}</p>}
       {song && <p className="tip-extra">Maintained by a song</p>}
     </section>
   );

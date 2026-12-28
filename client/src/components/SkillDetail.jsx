@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import {
-  CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
+  BUFFS, CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
   STATS, attackStat, channelDuration, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
   skillText, targetedAid, spellTiming, cooldownSeconds, statFactor, statsOf, supportStat,
 } from '@ascension/shared';
@@ -175,6 +175,7 @@ function SkillStats({ s, stats, classId }) {
       {(!s.step || s.delay > 0 || s.castTime) && (
         <dl className="skill-costs">
           {!s.step && <div><dt>Mana</dt><dd>{s.mana || 'Free'}</dd></div>}
+          {BUFFS[s.id] && <div><dt>Target</dt><dd>{BUFFS[s.id].party ? 'Entire party' : 'Self'}</dd></div>}
           {s.castTime && <div><dt>Cast time</dt><dd>{Math.round(spellTiming(s, stats).wind * 1000) / 1000} s</dd></div>}
           {s.channel && <div><dt>Channel</dt><dd>{Number(channelDuration(s).toFixed(2))} s</dd></div>}
           {s.delay > 0 && <div><dt>Impact delay</dt><dd>{s.delay} s</dd></div>}

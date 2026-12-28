@@ -9,7 +9,7 @@
  * Whatever takes away an enemy's choices tires: see TAKES and TIRED in shared/src/effects.js. The enemy keeps count
  * per kind in `tired`: { [word]: { n, until } }, so nothing can hold it for ever.
  */
-import { CONTROL_RECOVERY, stopsHero, yawTo, EFFECT, PUTS_OUT, STATUSES, TAKES, TIRED, attackOf, healingPower, barred, mitigation } from '@ascension/shared';
+import { BUFFS, combatStats, CONTROL_RECOVERY, stopsHero, yawTo, EFFECT, PUTS_OUT, STATUSES, TAKES, TIRED, attackOf, healingPower, barred, mitigation } from '@ascension/shared';
 import { mod, r3 } from './measure.js';
 
 /** Damage and healing over time are given once per second. */
@@ -19,6 +19,19 @@ const strength = (st) => st.dps || st.value;
 const WORTH_TELLING = 0.3;
 
 export const statuses = {
+  refreshStats(h, boon) {
+    const base = boon ?? h.unbuffed ?? h.stats;
+    const stats = combatStats(base, h.statuses);
+    h.unbuffed = stats === base ? null : base;
+    // Preserve resource fractions. Refreshing or stripping a buff cannot refill a bar.
+    h.hp = boon ? h.hp + stats.hp - h.stats.hp : h.hp * (stats.hp / h.stats.hp);
+    h.mana *= stats.mana / h.stats.mana;
+    h.stats = stats;
+    h.attrs = stats.attrs;
+    h.book.clear();
+    this.emit('stats', { id: h.id, stats });
+  },
+
   value(u, id) {
     return u.statuses.get(id)?.value ?? 0;
   },
@@ -48,6 +61,7 @@ export const statuses = {
       if (u.dead) return;
     }
     u.statuses.set(id, st);
+    if (BUFFS[id] && !equal) this.refreshStats(u);
     if (id === 'veil' && !old) this.vanish(u);
     if (!(equal && song && old.song === song) && !(foe && equal && !song && until - st.told < WORTH_TELLING)) this.tellStatus(u, id, st);
     if (!foe) return;
@@ -141,7 +155,9 @@ export const statuses = {
 
   /** Take a status away before its time. Of a fallen enemy nobody needs to hear it. */
   strip(u, id) {
-    if (u.statuses.delete(id) && !u.dead) this.emit('st', { id: u.id, s: id, until: 0, v: 0 });
+    if (!u.statuses.delete(id)) return;
+    if (BUFFS[id]) this.refreshStats(u);
+    if (!u.dead) this.emit('st', { id: u.id, s: id, until: 0, v: 0 });
   },
   cleanse(h) {
     const before = h.statuses.size;
@@ -163,7 +179,10 @@ export const statuses = {
       const over = this.now >= st.until;
       if (st.dps && (over || this.now - st.paid >= PAY_EVERY - 1e-6)) this.pay(u, id, st, Math.min(this.now, st.until));
       if (u.dead) return;
-      if (over) u.statuses.delete(id);
+      if (over) {
+        u.statuses.delete(id);
+        if (BUFFS[id]) this.refreshStats(u);
+      }
     }
   },
   /** Damage or healing for the time since the last payment. */

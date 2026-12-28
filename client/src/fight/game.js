@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, exposure, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, buffLabel, BUFFS, exposure, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
@@ -669,6 +669,18 @@ export class Game {
       case 'heal':
         if (u) this.onHeal(e, u, mine);
         break;
+      case 'stats':
+        if (u) {
+          u.maxHp = u.view.maxHp = e.stats.hp;
+          u.view.maxMana = e.stats.mana;
+        }
+        if (mine) {
+          this.me.mana *= e.stats.mana / this.me.stats.mana;
+          this.me.stats = e.stats;
+          this.me.attrs = e.stats.attrs;
+          this.me.book?.clear();
+        }
+        break;
       case 'st':
         if (u) this.onStatus(e, u, mine);
         break;
@@ -914,6 +926,7 @@ export class Game {
     } else if (s === 'veil') this.unseen.vanish(u, mine);
     else if (until !== null && s !== 'focus') {
       this.vfx.dimly(mine ? 0.8 : 0.4, mine ? 1 : 0.5, () => this.vfx.ring(u.actor.at(0).setY(0.06), STATUS_GLOW[s] ?? '#dbe4ff', { from: 1.3, to: 0.5, life: 0.45, width: 0.08, power: 1.1 }));
+      if (mine && BUFFS[s]) this.float(u, buffLabel(s, v), 'note', null, statusColor(s));
       if (mine) sfx.boon();
     }
   }

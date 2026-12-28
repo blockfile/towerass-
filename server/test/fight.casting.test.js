@@ -76,8 +76,8 @@ describe('what a hero can cast', () => {
 
 describe('every skill', () => {
   for (const classId of CLASS_IDS) {
-    it(`of the ${CLASSES[classId].name} works at levels 1, 5 and 10`, () => {
-      for (const id of classSkills(classId).filter(isActive)) for (const level of [1, 5, 10]) {
+    it(`of the ${CLASSES[classId].name} works at the first, middle and maximum rank`, () => {
+      for (const id of classSkills(classId).filter(isActive)) for (const level of [1, Math.ceil(SKILLS[id].max / 2), SKILLS[id].max]) {
         const party = [[classId, { level: 60, skills: { [id]: level } }], 'warrior', 'mage'];
         const { fight, h } = duel({ party, foes: 3 });
         fight.heroes[1].hp *= 0.3;
@@ -117,7 +117,8 @@ describe('every skill', () => {
         check('aid', a, id);
         for (const part of ['heal', 'shield', 'raise']) if (a[part]) check(part, a[part], id);
         a.grant?.forEach((x) => check('status', x, id));
-        if (a.who !== 'self' && s.kind !== 'zone' && s.kind !== 'field' && s.kind !== 'song') expect(a.r, `${id} says how far its help reaches`).toBeGreaterThan(0);
+        if (a.who === 'party') expect(a.r).toBeUndefined();
+        else if (a.who !== 'self' && s.kind !== 'zone' && s.kind !== 'field' && s.kind !== 'song') expect(a.r, `${id} says how far its help reaches`).toBeGreaterThan(0);
       }
     }
   });

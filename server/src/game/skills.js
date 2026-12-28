@@ -472,6 +472,7 @@ export const skills = {
   receivers(a, job) {
     const { h, skill, tx, tz } = job;
     if (a.who === 'self') return [h];
+    if (a.who === 'party') return this.standing().filter(o => o.online);
     if (a.who === 'ally' && !a.onHit) {
       const o = job.ally;
       if (!o || o.gone || o.online === false || o.down !== !!a.raise || (a.others && o === h) || dist(o, h) > a.r) return [];

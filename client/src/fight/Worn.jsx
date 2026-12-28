@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react';
-import { STATUSES } from '@ascension/shared';
+import { BUFFS, buffLabel, STATUSES } from '@ascension/shared';
 import { StatusIcon, statusColor } from '../components/icons.jsx';
 import HoverTip from '../components/HoverTip.jsx';
 import StatusTip from '../components/StatusTip.jsx';
@@ -38,7 +38,7 @@ function Worn({ game, id, until, span, v, song, foe = false, atFeet = false }) {
   }, [game, until, span, soon]);
   const { name, bad } = about(id);
   return (
-    <HoverTip as="li" ref={box} data-inspect="" tabIndex={atFeet ? undefined : 0} aria-label={name}
+    <HoverTip as="li" ref={box} data-inspect="" tabIndex={atFeet ? undefined : 0} aria-label={BUFFS[id] ? name + ' ' + buffLabel(id, v) : name}
       tip={<StatusTip game={game} id={id} v={v} until={until} song={song} foe={foe} />}
       className={cx('worn', foe ? 'is-foe' : bad && 'is-bad')} style={foe ? { '--sign': statusColor(id) } : undefined}>
       <span className="worn-top">
@@ -46,7 +46,7 @@ function Worn({ game, id, until, span, v, song, foe = false, atFeet = false }) {
         {id === 'aegis' && v > 1 && <b className="worn-count">{v}</b>}
         <span ref={text} className="worn-left" />
       </span>
-      <span className="worn-name" aria-hidden="true">{name}</span>
+      <span className="worn-name" aria-hidden="true">{BUFFS[id] ? buffLabel(id, v) : name}</span>
       <i className="worn-rest"><b ref={rest} /></i>
     </HoverTip>
   );
