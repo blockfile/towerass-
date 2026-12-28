@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PARTY_LIMIT, DIFFICULTY_IDS, EMOTE_IDS, PLACES, POTION_IDS, TOP_FLOOR } from '@ascension/shared';
+import { PARTY_LIMIT, DIFFICULTY_IDS, EMOTE_IDS, PLACES, POTION_IDS, TOP_FLOOR, TOWN_SEATS } from '@ascension/shared';
 
 // z.number() refuses NaN and Infinity, which JSON can still smuggle in as 1e999.
 const place = z.number().min(-300).max(300);
@@ -40,6 +40,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   msg('town.leave', { via: placeId.optional() }),
   msg('town.go', { x: spot, z: spot, yaw: angle, sprint: z.boolean().optional() }),
   msg('town.jump'),
+  msg('town.seat', { seat: z.object({ id: z.number().int().min(0).max(TOWN_SEATS.length - 1), sitting: z.boolean() }).nullable() }),
   // Too long is answered in words, see chat.js. The size of a message is limited anyway.
   msg('town.say', { text: z.string() }),
   msg('town.emote', { id: z.enum(EMOTE_IDS) }),

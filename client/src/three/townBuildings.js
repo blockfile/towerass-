@@ -4,6 +4,7 @@
  * Each of the places has a shape and a colour of its own: a brick kiln with a fire, a yellow tent roof, a red hall with
  * dragons on its gables, a green dome, a crooked violet inn, a copper still.
  */
+import { PORCH_BENCHES } from '@ascension/shared';
 import * as THREE from 'three';
 import { Prop, TAU, banner, brazier, mix, shade } from './arenaKit.js';
 import { box, cone, cyl, dodeca, ico, lerp, octa, part, plate, rough, smoothstep, solidMaterial, taper, torus } from './kit.js';
@@ -404,7 +405,7 @@ export function hall(s) {
   board.add(taper(2.3, 2.7, 0.22, 0.16, 0.7), c.red, { p: [0, 0.92, 0.08] });
   papers(board, s, { at: [0, 0, 0.07], w: 1.9, h: 1.15, n: 9 });
   p.merge(board, { at: [5, 1.75, 4.3], ry: -0.14 });
-  p.merge(bench(s, { back: false, stone: c.stone }), { at: [-5, 0, 4.2], k: 0.95 });
+  p.merge(bench(s, { back: false, stone: c.stone }), PORCH_BENCHES.hall);
   for (const x of [-1.55, 1.55]) lantern(p, [x, 3.85, 5], 0.95, { power: 2, drop: 0.12 });
   return p;
 }
@@ -584,7 +585,7 @@ export function inn(s) {
   bracket(p, [1.75, 5.1, 3.9], 1.5);
   sign(p, 'bed', { at: [1.75, 5.05, 5.15], shape: 'arched', board: '#3a2a52', k: 0.74, drop: 0.3 });
   for (const x of [-1.3, 1.3]) lantern(p, [x, 3.25, 4], 1.1, { power: 2.1 });
-  p.merge(bench(s, { tint: '#80604c', back: false, stone: c.stone }), { at: [-3.1, 0.18, 4.15] });
+  p.merge(bench(s, { tint: '#80604c', back: false, stone: c.stone }), PORCH_BENCHES.inn);
   p.merge(barrel(s), { at: [4.5, 0.18, 3.95] }).merge(barrel(s, { h: 1 }), { at: [5.45, 0.18, 3.7] });
   p.add(cyl(0.12, 0.09, 0.2, 7), '#c08a5a', { p: [4.4, 1.4, 4] }).add(cyl(0.12, 0.09, 0.2, 7), '#c08a5a', { p: [4.7, 1.4, 3.85] });
   // Ivy up the left corner.

@@ -221,7 +221,7 @@ describe('the forge', () => {
       expect([await at(0.749, cracked), await at(0.75, cracked), await at(0.869, cracked), await at(0.87, cracked)]).toEqual(['up', 'back', 'back', 'break']);
       expect([await at(0.749, { enhance: 6 }), await at(0.75, { enhance: 6 }), await at(0.9999, { enhance: 6 })]).toEqual(['up', 'back', 'back']);
       const last = { enhance: 14, flaw: 'cracked' };
-      expect([await at(0.199, last), await at(0.20, last), await at(0.399, last), await at(0.40, last)]).toEqual(['up', 'back', 'back', 'break']);
+      expect([await at(0.179, last), await at(0.18, last), await at(0.379, last), await at(0.38, last)]).toEqual(['up', 'back', 'back', 'break']);
     } finally {
       next.mockRestore();
     }

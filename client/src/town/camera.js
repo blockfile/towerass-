@@ -126,7 +126,7 @@ export class TownCamera {
     return Math.max(0.25, far);
   }
 
-  /** hero = { x, y, z, yaw, speed, sent }; sent: on the way to a door or a person, or just there. */
+  /** hero = { x, y, z, yaw, speed, sent, seat }; sent: on the way to a door or a person, or just there. */
   update(dt, camera, size, hero) {
     this.clock += dt;
     if (this.camera !== camera) {
@@ -147,7 +147,9 @@ export class TownCamera {
 
     const narrow = size.width / size.height < 0.8 ? 1.18 : 1;
     this.dist = damp(this.dist, this.wanted * narrow, 9, dt);
-    A.set(focus.x, focus.y + 1.62 + this.dist * 0.085, focus.z);
+    // Keep the seated hero above the action prompt, even at the closest zoom.
+    this.seatDrop = damp(this.seatDrop ?? 0, hero.seat?.sitting ? 1.52 : hero.seat ? 0.68 : 0, 8, dt);
+    A.set(focus.x, focus.y + 1.62 + this.dist * 0.085 - this.seatDrop * clamp(1 + 2 * this.pitch, 0, 1), focus.z);
     let { pitch } = this;
     let room = this.room(A, pitch, this.dist);
     if (room < this.dist * 0.75 && pitch > -0.1) {

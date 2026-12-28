@@ -5,7 +5,7 @@
  * everything that never moves, and a small one follows the player for the few heroes whose meshes are in the HERO_SHADOW layer.
  */
 import * as THREE from 'three';
-import { FOUNTAIN, FURNITURE, HOUSES, LAMP_POSTS, PENNANTS, SWORDS, TOWN_BOUNDS, placeOf } from '@ascension/shared';
+import { FOUNTAIN, FOUNTAIN_RIM, FURNITURE, TOWN_SITES, HOUSES, LAMP_POSTS, PENNANTS, SWORDS, TOWN_BOUNDS, placeOf } from '@ascension/shared';
 import { Prop, TAU, arch, banner, color, greatsword, shade } from './arenaKit.js';
 import { box, cyl, damp, ico, octa, rough, taper, torus } from './kit.js';
 import { disposeScene, motes } from './sky.js';
@@ -20,16 +20,6 @@ const P = () => new Prop();
 /** Towards the sun: low in the west, so that shadows lie long across the square and the gate still catches light. */
 const SUN = new THREE.Vector3(-0.8, 0.5, 0.46).normalize();
 const EMBER = '#ffa850';
-
-/** Where each of the places stands. Their solids are in TOWN_SOLIDS, their doors in PLACES. */
-const SITES = {
-  forge: { at: [-27.5, 0, 84], ry: Math.PI / 2 },
-  market: { at: [27.5, 0, 84], ry: -Math.PI / 2 },
-  hall: { at: [-22.6, 0, 112.6], ry: Math.PI * 0.75 },
-  inn: { at: [22.6, 0, 112.6], ry: -Math.PI * 0.75 },
-  vault: { at: [29, 0, 57], ry: -Math.PI / 2 },
-  still: { at: [19.2, 0, 96.2], ry: -2.12 },
-};
 
 // ---- walls
 
@@ -100,13 +90,11 @@ function townWall(yard) {
 function fountain(yard) {
   const p = P();
   const stone = '#aa9e98';
-  const n = 16;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU;
+  for (const { yaw: a, post } of FOUNTAIN_RIM) {
     const [x, z] = [Math.sin(a), Math.cos(a)];
     p.add(box(1.42, 0.62, 0.5), shade(stone, yard.range(0.84, 1)), { p: [x * 3.4, 0.3, z * 3.4], r: [0, a, 0], ao: 0.3 });
     p.add(box(1.5, 0.16, 0.78), shade(stone, yard.range(1.1, 1.28)), { p: [x * 3.4, 0.68, z * 3.4], r: [0, a, 0], ao: 0.05 });
-    if (i % 4 === 2) p.add(taper(0.8, 1.1, 0.9, 0.5, 0.8), shade(stone, 1.05), { p: [x * 3.5, 0.42, z * 3.5], r: [0, a, 0] }).add(octa(0.26), '#d0a056', { p: [x * 3.5, 1.06, z * 3.5], s: [1, 1.3, 1], ao: 0 });
+    if (post) p.add(taper(0.8, 1.1, 0.9, 0.5, 0.8), shade(stone, 1.05), { p: [x * 3.5, 0.42, z * 3.5], r: [0, a, 0] }).add(octa(0.26), '#d0a056', { p: [x * 3.5, 1.06, z * 3.5], s: [1, 1.3, 1], ao: 0 });
   }
   p.add(cyl(3.2, 3.2, 0.1, 16), '#3a4a5c', { p: [0, 0.12, 0], ao: 0 });
   p.add(cyl(0.5, 0.9, 1.1, 8), shade(stone, 0.95), { p: [0, 0.7, 0] }).add(cyl(0.34, 0.48, 0.4, 8), stone, { p: [0, 1.4, 0] });
@@ -166,6 +154,7 @@ function furnish(yard) {
     crates: () => Built.crates(yard),
     barrels: () => Built.barrels(yard, { n: 4 }),
     planter: () => once('planter', () => Built.planter(yard)),
+    chair: () => once('chair', () => Built.chair()),
     bench: () => once('bench', () => Built.bench(yard)),
   };
   for (const f of FURNITURE) {
@@ -189,7 +178,7 @@ function furnish(yard) {
 
 function raiseBuildings(yard) {
   const smoke = [];
-  for (const [id, { at, ry }] of Object.entries(SITES)) {
+  for (const [id, { at, ry }] of Object.entries(TOWN_SITES)) {
     const m = yard.put(Built[id](yard), { at, ry });
     const out = (p) => new THREE.Vector3(...p).applyMatrix4(m).toArray();
     for (const h of Built.HEARTHS[id]) yard.lamp(out(h.at), { tint: h.color, power: h.power * 0.11, reach: h.reach, halo: id === 'still' ? 1.2 : 2.6, shine: 0.22 });

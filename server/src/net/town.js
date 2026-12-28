@@ -1,4 +1,4 @@
-import { JUMP_TIME, SPRINT, TOWN_BODY, TOWN_LIMIT, TOWN_SPAWN, TOWN_SPEED, highestCleared, placeAt, placeOf, townClear, townFree, townPlace, townStep } from '@ascension/shared';
+import { JUMP_TIME, SEAT_REACH, SPRINT, TOWN_BODY, TOWN_SEATS, TOWN_LIMIT, TOWN_SPAWN, TOWN_SPEED, highestCleared, placeAt, placeOf, townClear, townFree, townPlace, townStep } from '@ascension/shared';
 import { bucket } from '../lib/bucket.js';
 import { GameError } from '../lib/errors.js';
 import { log } from '../lib/logger.js';
@@ -97,7 +97,7 @@ export function createTown({ gateway, load, inFight, inParty, matesOf, world, in
   const row = (h) => [h.n, round(h.x), round(h.z), round(h.yaw)];
   const view = (h) => ({
     n: h.n, characterId: h.characterId, name: h.name, classId: h.classId, role: h.role, level: h.level, job: h.job, jobLevel: h.jobLevel, power: h.power, look: h.look, top: h.top, party: h.party,
-    x: round(h.x), z: round(h.z), yaw: round(h.yaw),
+    x: round(h.x), z: round(h.z), yaw: round(h.yaw), ...(h.seat && { seat: h.seat }),
   });
   /** The part of a hero that comes from the database. */
   const facts = ({ name, classId, role, level, job, jobLevel, power, look, progress }) => ({ name, classId, role, level, job, jobLevel, power, look, top: highestCleared(progress) });
@@ -111,7 +111,7 @@ export function createTown({ gateway, load, inFight, inParty, matesOf, world, in
 
   function limitsOf(id) {
     let l = limits.get(id);
-    if (!l) limits.set(id, (l = { enter: bucket(0.5, 8, now), say: bucket(0.5, 4, now), emote: bucket(0.7, 3, now) }));
+    if (!l) limits.set(id, (l = { enter: bucket(0.5, 8, now), say: bucket(0.5, 4, now), emote: bucket(0.7, 3, now), seat: bucket(3, 5, now) }));
     l.used = now();
     return l;
   }
@@ -183,7 +183,7 @@ export function createTown({ gateway, load, inFight, inParty, matesOf, world, in
     // The next round of news reaches everyone, including whoever just read a passing value.
     if (JSON.stringify(c) !== told) told = null;
     const [n, ...at] = row(h);
-    gateway.send(id, { t: 'town.state', n, x: at[0], z: at[1], yaw: at[2], heroes: [...square.heroes].filter((other) => other !== h).map(view), counts: c });
+    gateway.send(id, { t: 'town.state', n, x: at[0], z: at[1], yaw: at[2], ...(h.seat && { seat: h.seat }), heroes: [...square.heroes].filter((other) => other !== h).map(view), counts: c });
     timer ??= setInterval(tick, TICK_MS);
   }
 
@@ -222,6 +222,12 @@ export function createTown({ gateway, load, inFight, inParty, matesOf, world, in
     gateway.send(h.characterId, { t: 'town.put', x, z, yaw });
   }
 
+  function setSeat(h, seat) {
+    if (!seat && !h.seat) return;
+    h.seat = seat;
+    tell(h.square, { t: 'town.seat', n: h.n, seat }, h.characterId);
+  }
+
   function go(id, { x, z, yaw, sprint }) {
     const h = here(id);
     // Steps may still arrive from someone who has just gone in somewhere.
@@ -233,7 +239,10 @@ export function createTown({ gateway, load, inFight, inParty, matesOf, world, in
       return;
     }
     const before = row(h);
-    if (moves) Object.assign(h, { x, z });
+    if (moves) {
+      setSeat(h, null);
+      Object.assign(h, { x, z });
+    }
     Object.assign(h, { yaw: wrap(yaw), astray: false });
     if (row(h).some((v, i) => v !== before[i])) h.square.moved.add(h);
   }
@@ -300,6 +309,22 @@ export function createTown({ gateway, load, inFight, inParty, matesOf, world, in
     'town.enter': enter,
     'town.leave': (id, { via }) => remove(id, via),
     'town.go': go,
+    'town.seat'(id, { seat }) {
+      const h = here(id);
+      if (!h) return;
+      if (seat) {
+        const spot = TOWN_SEATS[seat.id];
+        // Leave room for rounding of the last reported step. The server keeps
+        // the walkable anchor and never accepts a height from a client.
+        const close = spot && Math.hypot(h.x - spot.x, h.z - spot.z) <= SEAT_REACH + 0.02;
+        const taken = [...h.square.heroes].some((other) => other !== h && other.seat?.id === seat.id);
+        if (!limitsOf(id).seat.take() || !close || taken || (h.seat && h.seat.id !== seat.id)) {
+          gateway.send(id, { t: 'town.seat', n: h.n, seat: h.seat ?? null, taken });
+          return;
+        }
+      }
+      setSeat(h, seat);
+    },
     'town.jump'(id) {
       const h = here(id);
       if (!h || now() < h.landAt) return;

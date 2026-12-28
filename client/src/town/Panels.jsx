@@ -60,10 +60,10 @@ export function Places({ low, sales, byKeys, onPick, onClose }) {
 const KEYS = [
   [['W', 'A', 'S', 'D'], 'Walk, or click where to go'],
   [['Tab'], 'Hold to sprint'],
-  [['Space'], 'Jump'],
+  [['Space'], 'Jump onto seats or the fountain rim'],
   [['Drag'], 'Look around'],
   [['Wheel'], 'Zoom in or out'],
-  [['E'], 'Enter or interact'],
+  [['E'], 'Enter, talk, sit or stand'],
   [['Enter'], 'Chat'],
   [['M'], 'Map'],
   [['1', '5'], 'Gestures'],
@@ -71,7 +71,7 @@ const KEYS = [
 const THUMBS = [
   [['Stick or tap'], 'Walk'],
   [['Sprint'], 'Hold to run faster'],
-  [['Jump'], 'Leap while exploring'],
+  [['Jump'], 'Leap onto seats or the fountain rim'],
   [['Drag'], 'Look around'],
   [['Pinch'], 'Zoom in or out'],
   [['Tap a hero'], 'See who they are'],

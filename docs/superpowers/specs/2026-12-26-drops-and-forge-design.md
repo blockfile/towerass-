@@ -38,9 +38,9 @@ Up to +4 a try always works. Percent for the others:
 | +10 | 55 | 45 | 22 | 23 |
 | +11 | 45 | 55 | 23 | 32 |
 | +12 | 40 | 60 | 23 | 37 |
-| +13 | 35 | 65 | 22 | 43 |
-| +14 | 30 | 70 | 20 | 50 |
-| +15 | 20 | 80 | 20 | 60 |
+| +13 | 34 | 66 | 22 | 44 |
+| +14 | 28 | 72 | 20 | 52 |
+| +15 | 18 | 82 | 20 | 62 |
 
 | Topic | Decision |
 |---|---|
@@ -52,9 +52,9 @@ Up to +4 a try always works. Percent for the others:
 | How it feels | Success strikes and sparks. A fall sinks the light, and one mark drops out of the ring. The first crack runs in white hot. A break is one white moment, then the halves part and the light stays out. Each has its own sound (`FORGE` in `client/src/fight/sound.js`). With reduced motion only the words and the picture change. |
 | Pieces from before | Count as whole, whatever level they have. The better chance after failures is gone; its old field `failStreak` stays unread in the database. |
 
-**How far one gets.** Starting with whole gear and retrying until it breaks, 85.1% of pieces reach +7, 41.6% reach +10, 11.2% reach +12 and about one in 297 reaches +15. These are cumulative probabilities including recovery after a downgrade. The forge’s All odds table shows the chance per attempt.
+**How far one gets.** Starting with whole gear and retrying until it breaks, 85.1% of pieces reach +7, 41.6% reach +10, 11.2% reach +12 and about one in 367 reaches +15. These are cumulative probabilities including recovery after a downgrade. The forge’s All odds table shows the chance per attempt.
 
-The [Classic iRO normal-ore table](https://irowiki.org/classic/Upgrading) puts a level-4 weapon or armor at about one +10 success per 2,604 pieces. The 15-rank forge makes the maximum about nine times as attainable. All equipment shares one curve and retains the first-failure protection.
+The [Classic iRO normal-ore table](https://irowiki.org/classic/Upgrading) puts a level-4 weapon or armor at about one +10 success per 2,604 pieces. The 15-rank forge makes the maximum about seven times as attainable. All equipment shares one curve and retains the first-failure protection.
 
 ## Contract
 

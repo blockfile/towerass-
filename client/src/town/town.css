@@ -41,6 +41,7 @@
 .town-east { right: var(--gutter); align-items: flex-end; }
 .town-hands { display: flex; flex-direction: column; align-items: flex-end; margin-top: auto; gap: var(--gap); width: 100%; min-height: 0; }
 .town-hands > :not(.town-panel) { flex: none; }
+.town-hands .travel-actions { position: static; }
 .town-south { position: absolute; bottom: var(--gutter); display: grid; justify-items: center; }
 .is-wide .town-west { width: min(23rem, 31vw); }
 .is-wide .town-east { width: min(22rem, 33vw); }

@@ -267,7 +267,10 @@ export default function TownHud({ town }) {
   );
   const here = s.people.length + 1;
   const door = s.place && DOORS[s.place] && { sign: SIGN[s.place], ...DOOR[s.place], ...(s.place === 'market' && sales > 0 && { sub: soldWords(sales) }) };
-  const ask = door || (s.folk && { title: `Talk to ${s.folk.name}`, sub: `${s.folk.role}, one of the townsfolk` });
+  const seat = s.seat && (s.seat === 'sitting' || s.seat === 'standing'
+    ? { title: s.seat === 'sitting' ? 'Stand up' : 'Sit down', sub: 'Move or jump to get down' }
+    : { title: `Sit on the ${s.seat}`, sub: touch ? 'Tap Jump to hop up' : 'Space to jump up' });
+  const ask = door || (s.folk && { title: `Talk to ${s.folk.name}`, sub: `${s.folk.role}, one of the townsfolk` }) || seat;
   const prompt = ask && s.phase === 'live' && !s.line && <Prompt {...ask} touch={touch} onUse={() => town.use()} />;
   const busy = compact && (hero || s.map || panel || s.invite);
   const lines = (lit || quiet) && !busy && !(compact && chatting);
@@ -309,7 +312,6 @@ export default function TownHud({ town }) {
       >
         {touch && !below && <div className="pad town-stick">{newcomer && !s.walked && <p className="town-note town-first">Walk to the shining gate</p>}<Stick game={town} left={28} rest="var(--rest)" /></div>}
 
-        {touch && town && !below && !busy && !chatting && !s.arriving && !s.line && <TravelActions input={town.input} jump={() => town.jump()} />}
         <div className="town-west">
           <World counts={s.counts} offline={s.offline} fighting={!!me?.fight} brief={busy} />
           {lines && <Next ref={next} lit={lit} quiet={quiet} progress={me.character.progress} onGo={(step) => town.goTo(step.place, step)} />}
@@ -333,6 +335,7 @@ export default function TownHud({ town }) {
           <div className={cx('town-hands', crowded && 'is-gone')}>
             {panel === 'gestures' && !hero && !s.map && <Gestures touch={touch} byKeys={byKeys} onPick={(id) => { town.emote(id); shut('gestures'); }} onClose={() => shut('gestures')} />}
             {compact && !busy && prompt}
+            {touch && town && !busy && !chatting && !s.arriving && !s.line && <TravelActions input={town.input} jump={() => town.jump()} />}
             <div className="flex gap-2">
               {compact && <button type="button" className="slab slab-btn town-thumb" aria-label="Chat" onClick={() => (chatting ? shut('chat') : chat())}><Glyph id="chat" className="size-7" /></button>}
               <button type="button" data-opens="gestures" className={cx('slab slab-btn', compact ? 'town-thumb' : 'town-tool')} aria-expanded={panel === 'gestures'} aria-label="Gestures" onClick={() => (panel === 'gestures' ? shut('gestures') : open('gestures'))}>

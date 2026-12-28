@@ -4,6 +4,20 @@ import * as G from '../src/index.js';
 
 const near = (a, b, d = 0.05) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= d;
 
+test('each seat has a reachable approach, clear of doors and still solid to walkers', () => {
+  assert.equal(G.TOWN_SEATS.filter((s) => s.kind === 'fountain rim').length, 12);
+  assert.equal(G.seatNear(G.TOWN_SPAWN.x, G.TOWN_SPAWN.z), null);
+  for (const seat of G.TOWN_SEATS) {
+    const start = G.townPlace(seat.x + Math.sin(seat.yaw), seat.z + Math.cos(seat.yaw));
+    assert.ok(G.townFree(...start));
+    assert.ok(!G.placeAt(...start));
+    assert.equal(G.seatNear(...start), seat);
+    assert.notEqual(G.seatNear(...start, (id) => id === seat.id), seat);
+    assert.ok(!G.townFree(seat.x, seat.z));
+    assert.ok(G.townPath(G.TOWN_SPAWN.x, G.TOWN_SPAWN.z, ...start).length);
+  }
+});
+
 test('every place, townsperson and arrival spot can be stood at or reached', () => {
   const start = [G.TOWN_SPAWN.x, G.TOWN_SPAWN.z];
   assert.ok(G.townFree(...start), 'spawn');
