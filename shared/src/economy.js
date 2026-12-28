@@ -92,10 +92,12 @@ export const FLAWS = ['cracked', 'broken'];
 /**
  * The tries that can fail, for +5 to +15, in percent: [works, falls back one level, breaks]. This is a cracked piece. A whole
  * one never breaks: its first failure sets it back and leaves it cracked.
+ * The full climb from a whole +4 to +15 is about 1 in 2,568 with retries.
+ * This targets Classic's +10 rarity over our longer ladder without deleting gear.
  */
 const ODDS = [
-  [90, 5, 5], [86, 7, 7], [80, 10, 10], [74, 13, 13], [68, 16, 16], [60, 20, 20],
-  [50, 23, 27], [44, 23, 33], [38, 22, 40], [32, 20, 48], [26, 18, 56],
+  [80, 10, 10], [74, 13, 13], [68, 16, 16], [60, 20, 20], [54, 23, 23], [48, 26, 26],
+  [40, 23, 37], [35, 23, 42], [30, 22, 48], [20, 20, 60], [10, 18, 72],
 ];
 
 /** What the next try can do, in percent: { up, back, break }. Null when there is none: at the maximum, and for a broken piece. */

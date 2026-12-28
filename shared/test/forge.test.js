@@ -38,11 +38,31 @@ test('what a roll does to a piece', () => {
   const at = (enhance, flaw, roll) => G.enhanceResult(piece(enhance, flaw), roll);
   assert.deepEqual(at(0, undefined, 99.9), { result: 'up', enhance: 1, flaw: undefined });
   assert.deepEqual(at(3, 'cracked', 99.9), { result: 'up', enhance: 4, flaw: 'cracked' });
-  assert.deepEqual(at(4, undefined, 89.9), { result: 'up', enhance: 5, flaw: undefined });
-  assert.deepEqual(at(4, undefined, 90), { result: 'back', enhance: 3, flaw: 'cracked' });
+  assert.deepEqual(at(4, undefined, 79.9), { result: 'up', enhance: 5, flaw: undefined });
+  assert.deepEqual(at(4, undefined, 80), { result: 'back', enhance: 3, flaw: 'cracked' });
   assert.deepEqual(at(5, undefined, 99.9), { result: 'back', enhance: 4, flaw: 'cracked' });
-  assert.deepEqual(at(5, 'cracked', 92.9), { result: 'back', enhance: 4, flaw: 'cracked' });
-  assert.deepEqual(at(5, 'cracked', 93), { result: 'break', enhance: 5, flaw: 'broken' });
+  assert.deepEqual(at(5, 'cracked', 86.9), { result: 'back', enhance: 4, flaw: 'cracked' });
+  assert.deepEqual(at(5, 'cracked', 87), { result: 'break', enhance: 5, flaw: 'broken' });
+});
+
+test('the +15 cap stays rare over the full path, including retries after downgrades', () => {
+  let whole = 1, cracked = 0, recover = 1;
+  const reach = {};
+  for (let n = G.SAFE_ENHANCE; n < G.MAX_ENHANCE; n++) {
+    const odds = G.enhanceOdds(piece(n, 'cracked'));
+    const up = odds.up / 100;
+    const previous = recover;
+    // After dropping a rank, a cracked piece can regain it and try again.
+    // Solve P = up + back * previous * P for this step.
+    recover = up / (1 - odds.back / 100 * previous);
+    cracked = (cracked + whole * (1 - up) * previous) * recover;
+    whole *= up;
+    reach[n + 1] = whole + cracked;
+  }
+  assert.ok(reach[7] > .76 && reach[7] < .77);
+  assert.ok(reach[10] > .24 && reach[10] < .25);
+  assert.ok(reach[12] > .048 && reach[12] < .05);
+  assert.ok(reach[15] > 1 / 2600 && reach[15] < 1 / 2500);
 });
 
 test('costs rise with every level; embers pay for the safe tries only', () => {

@@ -4,7 +4,7 @@ import { MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, enhan
 import { ItemArt } from '../components/ItemArt.jsx';
 import { ItemTile, flawWords, fullName, rarityColor } from '../components/ItemCard.jsx';
 import { ThingIcon } from '../components/Things.jsx';
-import { Button, Slab } from '../components/ui.jsx';
+import { Button, Dialog, Slab } from '../components/ui.jsx';
 import { sfx, unlockSound } from '../fight/sound.js';
 import { cx, number, percent, statValue } from '../lib/format.js';
 import { useMedia, useTitle } from '../lib/hooks.js';
@@ -102,15 +102,65 @@ function Need({ id, name, need, have }) {
 
 const COLOR = { up: 'var(--color-gold)', back: 'var(--color-dusk-300)', break: 'var(--color-blood)' };
 
+/** Whole and cracked gear have the same success chance. Keep every figure tied to the server rules. */
+function UpgradeOdds({ item }) {
+  const [open, setOpen] = useState(false);
+  const next = enhanceOdds(item) && item.enhance + 1;
+  return (
+    <>
+      <button type="button" className="text-sm font-bold text-gold underline underline-offset-4" aria-haspopup="dialog" onClick={() => setOpen(true)}>All odds</button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Upgrade odds" actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
+        <p className="mb-3 text-sm text-bone-dim">Upgrades through <strong className="text-verdigris">+{SAFE_ENHANCE} always succeed</strong>. You spend Gold and materials on every attempt, even if it fails.</p>
+        <table className="w-full text-center text-sm tabular-nums">
+          <thead className="text-bone-dim">
+            <tr>
+              <th rowSpan={2} scope="col" className="text-left">Target</th>
+              <th rowSpan={2} scope="col" className="text-gold">Success</th>
+              <th scope="col" className="border-l border-dusk-500">Whole</th>
+              <th scope="colgroup" colSpan={2} className="border-l border-dusk-500">Cracked</th>
+            </tr>
+            <tr>
+              <th scope="col" className="border-l border-dusk-500">−1 &amp; crack</th>
+              <th scope="col" className="border-l border-dusk-500">−1</th>
+              <th scope="col" className="text-[#ff9aa9]">Break</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: MAX_ENHANCE - SAFE_ENHANCE }, (_, i) => {
+              const enhance = SAFE_ENHANCE + i;
+              const whole = enhanceOdds({ enhance });
+              const cracked = enhanceOdds({ enhance, flaw: 'cracked' });
+              const current = next === enhance + 1;
+              return (
+                <tr key={enhance} aria-current={current || undefined} className={cx('border-t border-dusk-500/50', current && 'bg-gold/15 font-bold')}>
+                  <th scope="row" className="py-1 text-left">{current && <><span aria-hidden="true" className="text-gold">◆ </span><span className="sr-only">Next upgrade </span></>}+{enhance + 1}</th>
+                  <td className="font-bold text-gold">{percent(whole.up)}</td>
+                  <td className="border-l border-dusk-500">{percent(whole.back)}</td>
+                  <td className="border-l border-dusk-500">{percent(cracked.back)}</td>
+                  <td className="text-[#ff9aa9]">{percent(cracked.break)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className="mt-3 text-sm text-bone-dim">Cracks are permanent. Broken gear keeps its rank and stats. You can still wear or sell it, but the forge can’t upgrade it again.</p>
+      </Dialog>
+    </>
+  );
+}
+
 /** Everything the next try can do, with the chances the server rolls. The bar has one part for each. */
 function Outcomes({ item, odds }) {
-  const rows = [['up', `Becomes +${item.enhance + 1}`], ['back', `Falls back to +${item.enhance - 1}`], ['break', 'Breaks for good']].filter(([id]) => odds[id] > 0);
+  const rows = [['up', `Becomes +${item.enhance + 1}`], ['back', `Falls back to +${item.enhance - 1}`], ['break', `Breaks at +${item.enhance}`]].filter(([id]) => odds[id] > 0);
   const note = item.enhance < SAFE_ENHANCE ? `Up to +${SAFE_ENHANCE} this always works.`
     : item.flaw ? `If it breaks it stays at +${item.enhance}. You can still wear or sell it, but never enhance it again.`
       : 'The first failure sets it back one level and leaves a crack. A cracked item can break.';
   return (
     <section aria-labelledby="outcomes" className="max-lg:-order-1">
-      <h3 id="outcomes" className="mb-1 font-body text-base font-bold">What can happen</h3>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 id="outcomes" className="font-body text-base font-bold">What can happen</h3>
+        <UpgradeOdds item={item} />
+      </div>
       {/* As high as with every row, so that the button stays where it is from one try to the next. */}
       <ul className={cx('grid content-start', item.enhance >= SAFE_ENHANCE && 'min-h-25')}>
         {rows.map(([id, words]) => (
@@ -149,7 +199,10 @@ function Bench({ item, c, change }) {
     const broken = item.flaw === 'broken';
     return (
       <Slab className="p-7">
-        <h2 className="text-3xl">{broken ? 'Broken' : 'As fine as it gets'}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-3xl">{broken ? 'Broken' : 'Fully upgraded'}</h2>
+          <UpgradeOdds item={item} />
+        </div>
         <p className="mt-2 text-bone-dim">{broken ? `${itemName(item)} stays at +${item.enhance}. You can wear, sell or salvage it, but never enhance it again.` : `${fullName(item)} has every enhancement the forge can give.`}</p>
       </Slab>
     );
@@ -203,7 +256,7 @@ function Bench({ item, c, change }) {
 function saidOf({ result, first, enhance }) {
   if (result === 'up') return [enhance >= MAX_ENHANCE ? 'Success. It can be made no finer.' : `Success. Now +${enhance}.`, 'text-verdigris'];
   if (result === 'break') return [`It broke. It stays at +${enhance} and can never be enhanced again.`, 'text-[#ff9aa9]'];
-  return first ? [`It fell back to +${enhance}, and now it is cracked. From here on it can break.`, 'text-gold'] : [`It fell back to +${enhance}.`, 'text-bone-dim'];
+  return first ? [`It fell back to +${enhance} and cracked. Attempts past +${SAFE_ENHANCE} can now break it.`, 'text-gold'] : [`It fell back to +${enhance}.`, 'text-bone-dim'];
 }
 
 export default function Forge() {

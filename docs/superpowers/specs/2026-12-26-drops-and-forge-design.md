@@ -30,17 +30,17 @@ Up to +4 a try always works. Percent for the others:
 
 | Try for | Works | Whole piece: falls back one level | Cracked: falls back one level | Cracked: breaks |
 |---|---|---|---|---|
-| +5 | 90 | 10 | 5 | 5 |
-| +6 | 86 | 14 | 7 | 7 |
-| +7 | 80 | 20 | 10 | 10 |
-| +8 | 74 | 26 | 13 | 13 |
-| +9 | 68 | 32 | 16 | 16 |
-| +10 | 60 | 40 | 20 | 20 |
-| +11 | 50 | 50 | 23 | 27 |
-| +12 | 44 | 56 | 23 | 33 |
-| +13 | 38 | 62 | 22 | 40 |
-| +14 | 32 | 68 | 20 | 48 |
-| +15 | 26 | 74 | 18 | 56 |
+| +5 | 80 | 20 | 10 | 10 |
+| +6 | 74 | 26 | 13 | 13 |
+| +7 | 68 | 32 | 16 | 16 |
+| +8 | 60 | 40 | 20 | 20 |
+| +9 | 54 | 46 | 23 | 23 |
+| +10 | 48 | 52 | 26 | 26 |
+| +11 | 40 | 60 | 23 | 37 |
+| +12 | 35 | 65 | 23 | 42 |
+| +13 | 30 | 70 | 22 | 48 |
+| +14 | 20 | 80 | 20 | 60 |
+| +15 | 10 | 90 | 18 | 72 |
 
 | Topic | Decision |
 |---|---|
@@ -52,7 +52,9 @@ Up to +4 a try always works. Percent for the others:
 | How it feels | Success strikes and sparks. A fall sinks the light, and one mark drops out of the ring. The first crack runs in white hot. A break is one white moment, then the halves part and the light stays out. Each has its own sound (`FORGE` in `client/src/fight/sound.js`). With reduced motion only the words and the picture change. |
 | Pieces from before | Count as whole, whatever level they have. The better chance after failures is gone; its old field `failStreak` stays unread in the database. |
 
-**How far one gets.** Of pieces pushed on without stopping, 92% reach +7, 53% +10, 18% +12 and one in 118 +15. In simulated climbs a player who weighs cost and danger stops at about +10, cracks 19 pieces on the way to floor 100 and breaks about 5.
+**How far one gets.** Starting with whole gear and retrying until it breaks, 76.5% of pieces reach +7, 24.7% reach +10, 4.9% reach +12 and about one in 2,568 reaches +15. These are cumulative probabilities including recovery after a downgrade. The forge’s All odds table shows the chance per attempt.
+
+The [Classic iRO normal-ore table](https://irowiki.org/classic/Upgrading) puts a level-4 weapon or armor at about one +10 success per 2,604 pieces. The 15-rank forge targets a similar chance of reaching the maximum. All equipment shares one curve and retains the first-failure protection.
 
 ## Contract
 
