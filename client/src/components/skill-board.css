@@ -16,6 +16,56 @@
 .skill-layout .skill-inspector {
   background: radial-gradient(ellipse at 50% 12%, #20365b, transparent 55%), linear-gradient(#101b2d, #0b1322 70%);
 }
+.skill-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  border-radius: .4rem;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--skill-light) 24%, #203453), transparent 75%),
+    linear-gradient(180deg, #0c192ae0, #172b47 76%, #0b1426);
+}
+.skill-example { flex: 1; min-height: 0; position: relative; pointer-events: none; }
+.skill-example > span { position: absolute; inset: 40% 0 auto; text-align: center; color: #cedef8; font-size: .84rem; }
+.skill-stage > button {
+  display: flex;
+  gap: .35rem;
+  align-items: center;
+  position: absolute;
+  top: .34rem;
+  left: .34rem;
+  color: #ffdc98;
+  font-size: .76rem;
+  font-weight: 660;
+  background: #081427df;
+  border: 1px solid #dead5969;
+  border-radius: .32rem;
+  min-height: 2rem;
+  padding: .25rem .54rem;
+  cursor: pointer;
+}
+.skill-stage > .example-close { left: auto; right: .34rem; color: #e8effd; border-color: #a4bbe164; }
+.skill-stage > button:is(:hover,:focus-visible) { border-color: #ffd17a; background: #473729; }
+.skill-stage svg { flex: none; width: .9rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.skill-stage > i { height: 2px; background: linear-gradient(90deg, #579895, #84e7df, #ffc475); transform-origin: left; transform: scaleX(0); }
+.skill-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  color: #e0ebfd;
+  font-size: .79rem;
+  font-weight: 550;
+  background: #0a1425cf;
+  line-height: 1.26;
+  text-align: center;
+  min-height: 2rem;
+  padding: .3rem;
+}
+.skill-caption svg, .skill-caption b { color: #f5c274; }
+.skill-caption strong { color: #a8c9dc; }
+.skill-caption strong.is-active { color: #74edcd; }
 .skill-stage::before {
   content: '';
   position: absolute;
@@ -102,7 +152,7 @@
 }
 @media (width >= 64rem) and (height < 50rem) {
   .skill-layout .skill-inspector .skill-head { padding-block: .3rem; }
-  .skill-layout .skill-inspector .skill-stage { flex-basis: 5rem; }
+  .skill-layout .skill-inspector .skill-stage { flex-basis: 8.75rem; }
   .skill-layout .skill-detail { font-size: .855rem; }
   .skill-detail .text-sm { font-size: .76rem; }
 }

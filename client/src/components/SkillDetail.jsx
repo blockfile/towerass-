@@ -1,4 +1,4 @@
-import { Fragment, memo, useState } from 'react';
+import { Fragment, useState } from 'react';
 import {
   CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
   STATS, attackStat, channelDuration, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
@@ -6,22 +6,11 @@ import {
 } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { compare, gains } from '../lib/skillFacts.js';
-import HeroView from '../three/HeroView.jsx';
 import { ElementIcon, Glyph, SKILL_COLOR } from './icons.jsx';
 import SkillArea, { hasArea } from './SkillArea.jsx';
 import { useSpots } from './keys.js';
 import { SkillTile, standing } from './SkillTree.jsx';
 import { Button, Dialog } from './ui.jsx';
-
-/** The hero in what they wear, doing what the skill does. */
-export const Performance = memo(function Performance({ c, look, id, n, className }) {
-  const { name, clip } = SKILLS[id];
-  return (
-    <div role="img" aria-label={clip ? `${c.name} using ${name}` : c.name} className={cx('relative', className)} style={{ background: `radial-gradient(48% 43% at 50% 57%, color-mix(in oklab, ${SKILL_COLOR[id] ?? '#54407a'} 34%, #54407a) 0%, transparent 100%)` }}>
-      <HeroView classId={c.classId} look={look} clip={clip} clipKey={n} distance={6.2} aim={1.22} />
-    </div>
-  );
-});
 
 /** A number as it is, and in green what the next level makes of it, or has made of it. */
 const Grows = ({ now, next, word = 'next level' }) => (

@@ -257,7 +257,14 @@ export const fxOf = (name) => FX[name] ?? FX.slash;
 // Draw the footprint of the actual cast, including its rank-scaled reach.
 export function castFx(skill) {
   const base = fxOf(skill.fx);
-  if (!skill.advanced || skill.fx === 'spring') return base;
+  // Some job skills borrow an effect made for a different shape, e.g.
+  // Hammerfall's cone uses the shield dash palette but has no dash width.
+  const needsShape = (['zone', 'leap'].includes(skill.kind) && !base.land)
+    || (skill.kind === 'line' && ['holy', 'slash'].includes(skill.fx))
+    || (skill.kind === 'cone' && skill.fx === 'impact')
+    || (skill.kind === 'dash' && skill.fx === 'shadow')
+    || (skill.kind === 'aid' && !skill.r && ['smoke', 'frost'].includes(skill.fx));
+  if ((!skill.advanced && !needsShape) || skill.fx === 'spring') return base;
   const color = ELEMENTS[skill.element]?.color ?? base.color;
   const spark = base.spark ?? '#ffedba';
   return { color, spark, ground: color,
