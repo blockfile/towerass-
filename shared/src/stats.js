@@ -3,7 +3,7 @@ import { applyCardStats } from './cardSkills.js';
 import { BUFFS } from './buffs.js';
 import { attackStat, modsOf, spellBonus, statsOf } from './build.js';
 import { ATTRS, PER_POINT, spendStats, statPoints, statFactor, PATH_STATS, canPromote, jobBonus, totalAttrs } from './jobs.js';
-import { SKILLS, skillAt, spellTiming } from './skills.js';
+import { MAX_CAST_GEAR, SKILLS, skillAt, spellTiming } from './skills.js';
 import { SUPERIOR } from './superior.js';
 import { CLASSES, CLASS_IDS } from './classes.js';
 import { fightsOn } from './labyrinth.js';
@@ -116,7 +116,7 @@ export function heroStats(hero) {
   for (const item of items) for (const [k, v] of Object.entries(itemStats(item))) s[k] += v;
   const mods = modsOf(skills, items);
   s.cooldown = Math.min(.2, (mods.cooldown ?? 0) + s.cdr / 100);
-  s.castSpeed = Math.min(.2, mods.castSpeed ?? 0);
+  s.castSpeed = Math.min(MAX_CAST_GEAR, mods.castSpeed ?? 0);
   for (const k of ['hp', 'mana', 'def']) s[k] *= 1 + (mods[`${k}Pct`] ?? 0);
   for (const k of ['crit', 'critDmg', 'speed']) s[k] += mods[k] ?? 0;
   // Existing percentage bonuses are universal. Spell-specific training adds only to M.ATK.

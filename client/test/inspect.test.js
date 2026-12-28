@@ -27,7 +27,7 @@ test('skill cards reflect INT, DEX, cast time, channel duration and free casts',
   const stats = { speed: 100, attrs: { dex: 50, int: 64 } };
   const fire = skillInfo('fireball', 1, stats);
   assert.match(fire.text, /277% fire damage/);
-  assert.deepEqual(Object.fromEntries(fire.facts), { Mana: 20, Cooldown: '4.94s', Cast: '0.36s' });
+  assert.deepEqual(Object.fromEntries(fire.facts), { Mana: 20, Cooldown: '4.94s', Cast: '0.267s' });
   const water = skillInfo('fountain', 3, stats);
   assert.equal(Object.fromEntries(water.facts).Channel, '1.2s');
   const free = skillInfo('fireball', 1, stats, { free: { kind: 'answer' } });
@@ -77,8 +77,8 @@ test('selected rank agrees with preview, combat, DEX and live card bonuses inclu
   const preview = skillDemo(c, 'cataclysm')[0];
   assert.equal(preview.s.level, 3);
   assert.equal(preview.wind, spellTiming(skillAt('cataclysm', 3), stats).wind);
-  assert.equal(Object.fromEntries(skillInfo('cataclysm', 10, stats).facts).Cast, '1.69s');
-  assert.equal(Object.fromEntries(skillInfo('cataclysm', 3, stats).facts).Cast, '1.033s');
+  assert.equal(Object.fromEntries(skillInfo('cataclysm', 10, stats).facts).Cast, '1.467s');
+  assert.equal(Object.fromEntries(skillInfo('cataclysm', 3, stats).facts).Cast, '0.6s');
   assert.equal(skillInfo('lent_fireball', 1, stats).level, 1);
   assert.equal(skillInfo('lent_fireball', undefined, stats).level, 5);
 });

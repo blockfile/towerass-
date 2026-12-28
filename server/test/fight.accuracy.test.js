@@ -81,8 +81,8 @@ it('DEX speeds preparation for every timed cast, including a physical bow shot',
   expect(attackStat(SKILLS.longDraw)).toBe('atk');
   for (const s of Object.values(SKILLS).filter(s => s.castTime)) {
     const timing = dex => spellTiming(s, { speed: 100, attrs: { dex } });
-    expect(timing(50).wind, s.id).toBeCloseTo(timing(0).wind * 0.9);
-    expect(timing(100).wind, s.id).toBeCloseTo(timing(0).wind * 0.8);
+    expect(timing(50).wind, s.id).toBeCloseTo(timing(0).wind * 2 / 3);
+    expect(timing(100).wind, s.id).toBeCloseTo(timing(0).wind / 3);
   }
 });
 

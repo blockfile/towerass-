@@ -94,7 +94,7 @@ describe('every skill', () => {
 
   it('is built from parts the engine knows', () => {
     const known = {
-      skill: 'id name text kind element r arc w range n spread speed size blast castTime channel wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides repeatPower iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent emblem advanced opens requires bridge finish arrow attackPaced',
+      skill: 'id name text kind element r arc w range n spread speed size blast bolts castTime channel wind dur delay time every hits power poise mana cd gain to aid clip fx max level mods pierce sides repeatPower iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent emblem advanced opens requires bridge finish arrow attackPaced',
       aid: 'who r others onHit everyHit heal shield grant mana cleanse raise', heal: 'power self low regen', shield: 'power hpPct ownHpPct time self', raise: 'hp n mercy up', status: 'id time value power lesser',
     };
     const check = (what, o, id) => expect(Object.keys(o).filter((k) => !known[what].split(' ').includes(k)), `${id} ${what}`).toEqual([]);
@@ -156,14 +156,22 @@ describe('shapes', () => {
     }
   });
 
-  it('side shots do their own share of the damage', () => {
-    const { fight, h } = duel({ party: [['mage', { skills: { fireball: 10 } }]], dice: evenDice });
-    Object.assign(fight.foes[0], { radius: 2 });
+  it.each([1, 2, 5, 10])('Fire Bolt rank %i follows one foe and divides its total damage across the volley', rank => {
+    const { fight, h, foe } = duel({ party: [['mage', { skills: { fireball: rank } }]], foes: 2, dice: evenDice });
     cast(fight, h, 'fireball');
-    const { power, sides } = skillAt('fireball', 10);
-    const full = h.stats.atk * power;
-    const hits = of(run(fight, 0.8), 'dmg', { s: 'fireball' }).map((e) => e.n).sort((a, b) => b - a);
-    expect(hits).toEqual([Math.round(full), Math.round(full * sides), Math.round(full * sides)]);
+    const s = skillAt('fireball', rank);
+    const events = run(fight, h.casting.hit - fight.now + .1);
+    const burn = foe.statuses.get('burn')?.until;
+    expect(burn).toBeGreaterThan(fight.now);
+    expect(of(events, 'dmg', { s: s.id })).toHaveLength(1);
+    foe.x = 6;
+    events.push(...run(fight, 1));
+    const hits = of(events, 'dmg', { s: s.id });
+    expect(hits).toHaveLength(rank);
+    expect(hits.every(e => e.id === foe.id && e.n === Math.round(h.stats.matk * s.power / rank))).toBe(true);
+    expect(foe.statuses.get('burn').until).toBe(burn);
+    expect(fight.foes[1].hp).toBe(fight.foes[1].maxHp);
+    expect(of(events, 'shots')).toHaveLength(1);
   });
 
   it('several hits share the power, arrive `every` apart, and mana comes back once', () => {

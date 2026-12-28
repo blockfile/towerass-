@@ -21,7 +21,7 @@ describe('the ten superior jobs', () => {
       const { fight, h } = setup(j, { [key]: 5, [j.chain]: 10 }, [null, null, key]);
       expect(fight.view(h.characterId).me.keys).toEqual([h.basic, null, null, key]);
       cast(fight, h, key, fight.heroes[1]);
-      expect(of(run(fight, 1), 'cast')[0].s).toBe(key);
+      expect(of(run(fight, Math.max(1, h.busyUntil - fight.now)), 'cast')[0].s).toBe(key);
       const ready = h.ready[key];
       for (const part of steps) {
         h.mana = 0;
@@ -86,7 +86,7 @@ it('shows five coals before a fire skill burns its caster', () => {
   const { fight, h } = setup(SUPERIOR.stormcaller, { whiteHeat: 3, fireball: 5 });
   for (let i = 0; i < 5; i++) {
     cast(fight, h, 'fireball');
-    run(fight, 0.7);
+    run(fight, h.casting.hit - fight.now + .1);
   }
   expect(h.statuses.has('overheat')).toBe(true);
   expect(h.heat).toBe(5);

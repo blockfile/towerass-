@@ -1,3 +1,4 @@
+import { MAX_CAST_GEAR } from './skills.js';
 import { BUFFS } from './buffs.js';
 
 export function applyCardStats(s, attrs, c) {
@@ -5,7 +6,7 @@ export function applyCardStats(s, attrs, c) {
   s.def *= 1 + (c.sandcastle ?? 0) / 100;
   s.critDmg += c.sergeantVane ?? 0;
   s.cooldown = Math.min(.2, s.cooldown + ((c.bellringer ?? 0) + (c.devourHour ?? 0)) / 100);
-  s.castSpeed = Math.min(.2, s.castSpeed + (c.lastLantern ?? 0) / 100);
+  s.castSpeed = Math.min(MAX_CAST_GEAR, s.castSpeed + (c.lastLantern ?? 0) / 100);
   if (!attrs) return;
   for (const k of Object.keys(attrs)) attrs[k] += c.polishingCloth ?? 0;
   attrs.str += (c.hungryTongs ?? 0) + (c.cavePainting ?? 0);

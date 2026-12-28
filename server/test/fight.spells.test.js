@@ -10,16 +10,17 @@ function arena(id, dex = 0, extra = {}) {
 }
 
 it.each([
-  ['fireball', 0, 0.4, 5.2], ['fireball', 50, 0.36, 4.94], ['fireball', 100, 0.32, 4.68],
-  ['starfall', 100, 0.64, 11.7], ['blizzard', 100, 0.8, 27],
-  ['cataclysm', 0, 1.2, 32], ['cataclysm', 50, 1.08, 30.4], ['cataclysm', 100, 0.96, 28.8],
-  ['cataclysm', 110, 0.96, 28.48],
+  ['fireball', 0, 0.4, 5.2], ['fireball', 50, .267, 4.94], ['fireball', 100, .133, 4.68],
+  ['starfall', 100, .267, 11.7], ['blizzard', 100, .333, 27],
+  ['cataclysm', 0, 1.2, 32], ['cataclysm', 50, .8, 30.4], ['cataclysm', 100, .4, 28.8],
+  ['cataclysm', 110, .32, 28.48], ['cataclysm', 125, .3, 28],
 ])('%s with %i DEX separates release from cooldown', (id, dex, wind, cd) => {
   const { fight, h } = arena(id, dex);
   h.stats.speed = 130;
   cast(fight, h, id);
   const [event] = of(fight.events, 'cast');
-  expect(event.hit - event.at).toBeCloseTo(wind, 3);
+  expect(h.casting.hit - h.casting.at).toBeCloseTo(wind, 3);
+  expect(event.hit - event.at).toBeCloseTo(wind, 2);
   expect(event.ready - event.at).toBeCloseTo(cd, 3);
   expect(h.busyUntil).toBeGreaterThan(event.hit);
   expect(fight.view('h0').me.casting).toMatchObject({ s: id, hit: event.hit });
@@ -49,18 +50,18 @@ it('a failed dodge leaves the cast intact and a dodge after release cannot refun
   h.chargeAt = at + 10;
   run(fight, 0.3);
   press(fight, h, 'dodge');
-  expect(of(run(fight, 0.7), 'deny')).toHaveLength(1);
+  expect(of(run(fight, 0.15), 'deny')).toHaveLength(1);
   h.charges = 1;
   press(fight, h, 'dodge');
   expect(h.ready.cataclysm - at).toBeCloseTo(28.8);
   expect(h.mana).toBeLessThan(h.stats.mana);
-  run(fight, 0.4);
+  run(fight, 0.35);
   expect(foe.hp).toBe(foe.maxHp);
-  run(fight, 0.05);
+  run(fight, 0.1);
   expect(foe.hp).toBeLessThan(foe.maxHp);
 });
 
-it('a cancelled Fireball cannot open a Stormcaller chain or build heat', () => {
+it('a cancelled Fire Bolt cannot open a Stormcaller chain or build heat', () => {
   const { fight, h } = arena('fireball', 0, { job: 'stormcaller', jobLevel: 60, skills: { fireball: 5, threeFires: 1, whiteHeat: 2 } });
   cast(fight, h, 'fireball');
   run(fight, 0.1);
@@ -84,22 +85,23 @@ it('a Perfect Dodge answer stays free and instant', () => {
   expect(fight.view('h0').me.casting).toBeFalsy();
 });
 
-it('a borrowed Fireball uses the borrower’s DEX and stays interruptible', () => {
+it('a borrowed Fire Bolt uses the borrower’s DEX and stays interruptible', () => {
   const id = lent('fireball');
   const { fight, h } = duel({ party: [['warrior', { level: 65, skills: { [id]: 5 }, slots: [id], stats: { attrs: { ...startingAttrs(), dex: 50 } } }]] });
   cast(fight, h, id);
   const [event] = of(fight.events, 'cast');
-  expect(event.hit - event.at).toBeCloseTo(0.48, 3); // Native rank 5 with 50 DEX.
+  expect(event.hit - event.at).toBeCloseTo(1.037, 3); // Native rank 5 with 50 DEX.
   press(fight, h, 'dodge');
   expect(of(run(fight, 1), 'shots')).toEqual([]);
 });
 
-it.each([['judgement', 0.32], ['daybreak', 0.48], ['callBack', 0.48]])('cleric %s can be interrupted and uses DEX', (id, wind) => {
+it.each([['judgement', .133], ['daybreak', .2], ['callBack', .2]])('cleric %s can be interrupted and uses DEX', (id, wind) => {
   const { fight, h } = duel({ party: [['cleric', { level: 70, skills: { [id]: 1 }, slots: [id], stats: { attrs: { ...startingAttrs(), dex: 100 } } }], 'mage'] });
   if (id === 'callBack') fight.fall(fight.heroes[1]);
   cast(fight, h, id, id === 'callBack' ? fight.heroes[1] : undefined);
   const [event] = of(fight.events, 'cast');
-  expect(event.hit - event.at).toBeCloseTo(wind, 3);
+  expect(h.casting.hit - h.casting.at).toBeCloseTo(wind, 3);
+  expect(event.hit - event.at).toBeCloseTo(wind, 2);
   press(fight, h, 'dodge');
   expect(of(run(fight, 1), 'castCancel')).toHaveLength(1);
   expect(fight.heroes[1].down).toBe(id === 'callBack');

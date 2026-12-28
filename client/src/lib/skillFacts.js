@@ -11,6 +11,7 @@ function facts(id, level, lookup) {
   const out = {};
   const put = (name, value, words) => value && !(name in out) && (out[name] = words(value));
   put(s.kind === 'field' ? 'Damage per second' : s.n > 1 ? 'Damage each' : 'Damage', s.power, pct);
+  if (s.bolts) put('Bolts', s.hits, String);
   if (s.execute) put('Damage to the wounded', s.execute.power, pct);
   put('Extra for what is left', s.rupture, pct);
   for (const r of skillReach(id, level)) put(r.name, r.now, metres);

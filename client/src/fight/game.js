@@ -860,7 +860,7 @@ export class Game {
     }
     if (by && e.s && !e.c && now > (u.sparkAt ?? 0)) {
       u.sparkAt = now + (own ? 45 : 90);
-      this.vfx.dimly(own ? 0.5 : 0.3, own ? 0.8 : 0.35, () => strikeWith(this.vfx, SKILLS[e.s]?.fx, by.actor, u.actor));
+      this.vfx.dimly(own ? 0.5 : 0.3, own ? 0.8 : 0.35, () => strikeWith(this.vfx, SKILLS[e.s]?.fx, by.actor, u.actor, SKILLS[e.s]?.bolts));
     }
     // A boss is hit all the time: a strong flash would drown the one that has to be answered.
     u.actor.flash('#ffffff', (e.crit ? 1 : 0.6) * (u.view.boss ? 0.35 : 1));

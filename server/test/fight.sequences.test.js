@@ -21,7 +21,7 @@ it('a same-key chain can extend into six real casts across both jobs', () => {
   const slots = ['judgement', 'palmSeal', 'pilgrimFlurry', 'mountainFall'];
   const { fight, play, h } = practice('dawnhammer', slots, { judgement: 5, hammerAndDawn: 2 });
   const skills = [...Array(3).fill('judgement'), 'palmSeal', 'pilgrimFlurry', 'mountainFall'];
-  const events = skills.flatMap(id => play(id));
+  const events = skills.flatMap((id, index) => play(id, index === 0 ? 1.3 : 1));
   expect(of(events, 'cast').map(x => x.s)).toEqual(['judgement', 'hammerfall', 'dawnstroke', ...slots.slice(1)]);
   expect(of(events, 'sequence', { effect: 'finish' })).toMatchObject([{ s: 'mountainFall', count: 6 }]);
   expect(h.sequence).toBeNull();

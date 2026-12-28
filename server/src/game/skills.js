@@ -220,7 +220,11 @@ export const skills = {
   },
 
   /** One hit of a cast lands; `first` is when everything else it does happens too. */
-  land({ h, job, first }) {
+  land({ h, job, first, boltTarget }) {
+    if (boltTarget) {
+      if (!boltTarget.dead && this.foes.includes(boltTarget)) this.strike(h, [boltTarget], job);
+      return;
+    }
     const { skill } = job;
     if (first && (skill.kind === 'aid' || skill.kind === 'song')) linkCast(this, job);
     if (skill.kind === 'aid') for (const f of this.under(job)) this.afflict(h, f, skill.to, true, { run: job.run, skill });
@@ -368,7 +372,7 @@ export const skills = {
     }
     const poise = skill.poise * part * (1 + met.extraBreak + mod(h, 'poise') + 0.003 * (h.attrs?.str ?? 0) + this.value(h, 'sway')) * (combo?.poise ?? 1);
     this.addPoise(foe, h.cards ? buildBreak(this, h, foe, job, poise, fresh) : poise, h);
-    this.afflict(h, foe, leaves, fresh, { run: job.run, skill });
+    if (fresh || !skill.bolts) this.afflict(h, foe, leaves, fresh, { run: job.run, skill });
     return true;
   },
   /** What a skill leaves on an enemy. What tires the enemy takes hold once per cast, not with every hit. */
