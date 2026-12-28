@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { CLASSES, MARKET, MARKET_KINDS, MARKET_SORTS, MATERIAL_IDS, POTION_IDS, RARITY_IDS, SLOT_IDS } from '@ascension/shared';
+import { CARD_DEFS, CLASSES, MARKET, MARKET_KINDS, MARKET_SORTS, MATERIAL_IDS, POTION_IDS, RARITY_IDS, SLOT_IDS } from '@ascension/shared';
 import { body, marketLimit, marketSearchLimit, objectId, query } from '../middleware/index.js';
 import { browse, buy, cancel, list, markSeen, mine, reprice, worth } from '../services/market.js';
 
@@ -10,6 +10,7 @@ const yes = z.enum(['1', '0']).optional().transform((v) => v === '1');
 const search = z.object({
   kind: z.enum(MARKET_KINDS).optional(),
   slot: z.enum(SLOT_IDS).optional(),
+  rank: z.enum(['Boss', 'Monster']).optional(),
   weapon: z.enum(Object.values(CLASSES).map((c) => c.weapon)).optional(),
   rarity: z.enum(RARITY_IDS).optional(),
   min: level,
@@ -21,7 +22,7 @@ const search = z.object({
   after: z.string().regex(/^-?\d{1,15}(\.\d{1,20})?_[0-9a-f]{24}$/, 'That place in the list is unknown.').optional(),
 });
 
-const thing = z.enum([...MATERIAL_IDS, ...POTION_IDS], 'Choose what to sell.');
+const thing = z.enum([...MATERIAL_IDS, ...POTION_IDS, ...Object.keys(CARD_DEFS)], 'Choose what to sell.');
 const priceRule = `Ask for a whole number from 1 to ${MARKET.maxPrice.toLocaleString('en-US')}.`;
 const price = z.number(priceRule).int(priceRule).min(1, priceRule).max(MARKET.maxPrice, priceRule);
 const countRule = 'Choose how many to sell.';

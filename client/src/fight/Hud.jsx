@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ATTRS, BOUND, CLASSES, DODGE, PARRY, POTIONS, POTION_GAP, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { ATTRS, BOUND, CLASSES, dodgeRecharge, PARRY, POTIONS, POTION_GAP, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
 import HoverTip from '../components/HoverTip.jsx';
 import SkillTip, { BindingTip } from '../components/SkillTip.jsx';
@@ -133,7 +133,7 @@ function actions(game, me, touch) {
     const free = m.freeCasts[id]?.until > net.now() && m.freeCasts[id];
     const key = order[i];
     const level = me.levels[id] ?? 1;
-    const s = skillAt(id, level);
+    const s = game.skill(id);
     const left = (now) => [free && free.kind !== 'paid' ? 0 : (m.ready[id] ?? 0) - now, m.waits[id] || s.cd || s.dur];
     skills[key] = <Action key={id} game={game} skill={id} free={free} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={!free && me.mana < s.mana} foot={free && <span className="free-cast absolute -top-5 rounded bg-dusk-950 px-2 text-xs font-bold text-gold">{free.name}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
   });
@@ -149,7 +149,7 @@ function actions(game, me, touch) {
     <Action game={game} what="parry" name="Parry" hint={touch ? null : 'Right'} left={(now) => [m.lockUntil - now, PARRY.recover]} color={SKILL_COLOR.parry} face={picture('parry')} place={at(THUMB.parry)} />
   );
   const dodge = (
-    <Action game={game} what="dodge" name="Dodge" hint={touch ? null : 'Space'} left={(now) => [m.charges ? 0 : m.chargeAt - now, DODGE.recharge * (1 - 0.002 * (m.stats.attrs?.agi ?? 0))]} color={SKILL_COLOR.dodge} face={picture('dodge')} place={at(THUMB.dodge)} foot={touch && <Pips me={me} />} />
+    <Action game={game} what="dodge" name="Dodge" hint={touch ? null : 'Space'} left={(now) => [m.charges ? 0 : m.chargeAt - now, dodgeRecharge(m.stats)]} color={SKILL_COLOR.dodge} face={picture('dodge')} place={at(THUMB.dodge)} foot={touch && <Pips me={me} />} />
   );
   return { skills, potions, attack, parry, dodge };
 }
@@ -390,7 +390,7 @@ function Me({ me, hero }) {
           <strong className="truncate">{me.name}</strong><span>{CLASSES[me.classId].name}</span>
         </HoverTip>
         <div className="hud-vital"><b>HP</b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label="Your HP" className="grow" /></div>
-        <div className="hud-vital"><b>MP</b><Bar value={me.mana} max={me.maxMana} showValue tone="mana" label="Your mana" className="grow" /></div>
+        <div className="hud-vital"><b>MP</b><Bar value={Math.floor(me.mana)} max={me.maxMana} showValue tone="mana" label="Your mana" className="grow" /></div>
       </div>
       <CombatExperience />
       {me.shield > 0 && <span className="hero-shield">+{number(me.shield)} shield</span>}

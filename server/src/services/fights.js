@@ -9,6 +9,7 @@ import { GameError } from '../lib/errors.js';
 import { log } from '../lib/logger.js';
 import { withTransaction } from '../lib/tx.js';
 import { Character, Fight, Item, RewardGrant } from '../models/index.js';
+import { addCard } from './cards.js';
 import { buildOf, itemView } from './characters.js';
 import { bagCount, lockCharacter } from './inventory.js';
 
@@ -73,7 +74,7 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
       const base = { characterId: String(id), name: c.name, classId: c.classId, level: c.level };
       const build = buildOf(c);
       const { skills, slots, job, jobLevel } = build;
-      heroes.push({ ...base, job, jobLevel, stats: heroStats({ ...build, items }), look: { ...lookOf(items), job }, gear: items.map(({ templateId, rarity, power, level, enhance }) => ({ templateId, rarity, power, level, enhance })), potions, skills, slots });
+      heroes.push({ ...base, job, jobLevel, stats: heroStats({ ...build, items }), look: { ...lookOf(items), job }, gear: items.map(({ templateId, rarity, power, level, enhance, cards = [] }) => ({ templateId, rarity, power, level, enhance, cards })), potions, skills, slots });
       members.push({ ...base, potions, seed: seed() });
     }
     if (low.length) throw othersTooLow(low, floorId, difficultyId);
@@ -83,7 +84,7 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
 }
 
 const emptyResult = (fight, extra) => ({
-  won: false, floorId: fight.floorId, difficultyId: fight.difficultyId, exp: 0, gold: 0, materials: {}, items: [], ...extra,
+  won: false, floorId: fight.floorId, difficultyId: fight.difficultyId, exp: 0, gold: 0, materials: {}, items: [], cards: [], ...extra,
 });
 
 /**
@@ -147,8 +148,11 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
   const buildBefore = buildOf(c);
   const reward = earned(roll({
     hero: { classId: c.classId, level: c.level }, floorId, difficultyId, won,
-    finds: hero.finds, share: hero.share, progress: outcome.progress, performance: hero.performance, firstClear, seed: member.seed,
+    defeated: outcome.defeated, finds: hero.finds, share: hero.share, progress: outcome.progress, performance: hero.performance, firstClear, seed: member.seed,
   }), part);
+
+  const cards = won && part ? reward.cards ?? [] : [];
+  for (const id of cards) addCard(c, id);
 
   const jobPay = jobReward(reward.exp, floorId, won, hero.finds?.includes('crown') ? hero.share : 0);
   c.legacyPoints = buildBefore.legacyPoints;
@@ -175,7 +179,7 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
     : [];
   await RewardGrant.create([{
     fightId: fight._id, characterId: c._id, floorId, difficultyId, outcome: won ? 'won' : 'lost',
-    exp: reward.exp, jobExp: jobPay.jobExp, gold: reward.gold, materials: reward.materials, itemIds: items.map((i) => i._id), performance: hero.performance, firstClear,
+    exp: reward.exp, jobExp: jobPay.jobExp, gold: reward.gold, materials: reward.materials, cards, itemIds: items.map((i) => i._id), performance: hero.performance, firstClear,
   }], { session });
 
   return {
@@ -188,6 +192,7 @@ async function payHero({ fight, member, c, outcome, roll, session }) {
     gold: reward.gold,
     materials: reward.materials,
     items: items.map(itemView),
+    cards,
     firstClear,
     firstClearBonus: reward.firstClearBonus ?? null,
     /** False when the floor was cleared in a party before this hero had unlocked it. */
@@ -227,7 +232,7 @@ function outcomeFor(outcome, characterId) {
   const hero = outcome.heroes.find((h) => String(h.characterId) === String(characterId));
   if (!hero) return null;
   // Someone who walked out does not share the win.
-  return { won: outcome.won && !hero.forfeited, progress: outcome.progress, duration: outcome.duration, hero, team: outcome.heroes };
+  return { won: outcome.won && !hero.forfeited, defeated: outcome.defeated, progress: outcome.progress, duration: outcome.duration, hero, team: outcome.heroes };
 }
 
 /**

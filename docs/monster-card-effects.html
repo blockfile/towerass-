@@ -1,0 +1,3405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monster cards · The Ascension</title>
+<style>
+:root{color-scheme:dark;--gold:#ffcf83;--ink:#fcf2db;--muted:#b7c5d9;--line:#304258;--blue:#8ad2ff;--mint:#83e4cd;--body:#0b1320}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:radial-gradient(ellipse at 5% 0%,#1e324b 0,transparent 63%),var(--body);background-attachment:fixed}
+main{width:min(1376px,94%);margin:0 auto;padding:26px 0 50px}header{display:flex;align-items:center;gap:12px;border-bottom:1px solid #536076;padding:0 0 17px;font:700 23px Georgia,serif}svg{color:var(--gold);flex-shrink:0}
+.stamp{font:700 11px "Segoe UI",sans-serif;color:var(--gold);text-transform:uppercase;letter-spacing:1.8px;margin-left:auto}
+h1{font:500 clamp(34px,4.2vw,62px)/1.1 Georgia,serif;letter-spacing:-.025em;margin:23px 0 8px}
+.intro{display:flex;align-items:end;gap:24px;justify-content:space-between;flex-wrap:wrap}p{margin:0;color:var(--muted);max-width:77ch}strong{color:var(--ink)}
+details{margin:14px 0 18px;color:var(--muted);font-size:15px}summary{color:var(--gold);cursor:pointer;width:fit-content;font-weight:600}ul{padding-left:24px;margin:7px 0}li{margin:5px 0;max-width:100ch}
+.controls{display:grid;grid-template-columns:1.75fr 1fr .88fr 1.25fr 1.4fr auto;gap:10px;align-items:end}
+button,select,input{font:inherit;font-size:15px;min-height:43px;border:1px solid #475c77;background:#111e30;color:#f3f6fc;padding:8px 10px;border-radius:5px}
+button,select{cursor:pointer}button:hover,select:hover{border-color:var(--gold)}:focus-visible{outline:2px solid var(--gold);outline-offset:2px}input,select{width:100%;min-width:0}input::placeholder{color:#9db1c8}label{min-width:0}label>span,.legend,.caption,th{font-size:12px;text-transform:uppercase;letter-spacing:.09em;font-weight:700;color:var(--muted)}label>span,.legend{display:block;margin:0 0 5px 2px}.tabs{display:flex;gap:0}.tabs button{min-width:58px;font-weight:700;border-radius:0}.tabs button:first-child{border-radius:6px 0 0 6px}.tabs button:last-child{border-radius:0 6px 6px 0}.tabs [aria-pressed=true]{color:#221a13;background:var(--gold);border-color:var(--gold)}.ribbon{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;margin:16px 0 10px;font-size:14px;color:var(--muted)}
+#count{color:var(--mint);font-weight:700;font-variant-numeric:tabular-nums}table{width:100%;border-spacing:0;table-layout:fixed}
+th{text-align:left;background:#203149;position:sticky;top:0;z-index:1;border-top:1px solid #776040;color:var(--gold)}th,td{padding:12px 15px;border-bottom:1px solid var(--line)}tbody tr{background:#101c2b}tbody tr:nth-child(even){background:#132033}tbody tr:hover{background:#1c3049}
+td{overflow-wrap:anywhere}td:nth-child(1){font:600 22px Georgia,serif;color:var(--muted)}td:nth-child(2) b{font:600 19px Georgia,serif}small{display:block;color:var(--muted);font:13px/1.45 "Segoe UI",system-ui,sans-serif;margin-top:3px}
+.boss b,.boss td:first-child{color:var(--gold)}.boss td:first-child{box-shadow:inset 3px 0 #e8a95d}.slot{font-weight:600;color:var(--blue);font-size:15px}.weapon{color:var(--mint)}.effect{color:#edf2fa;line-height:1.4}.effect b{color:var(--mint);font-weight:700}.empty{padding:45px;text-align:center;border:1px solid var(--line);color:var(--muted)}
+@media(max-width:1050px){.controls{grid-template-columns:repeat(3,1fr)}.intro{gap:14px}td,th{padding:12px 9px}}
+@media(max-width:720px){main{padding-top:14px}header{font-size:18px;gap:6px}.stamp{font-size:10px;letter-spacing:1px}.controls{grid-template-columns:1fr 1fr}.controls label:first-child{grid-column:span 2}#reset{grid-column:span 2}.tabs button{min-height:42px}table,tbody{display:block}colgroup,thead{display:none}tbody tr{display:grid;grid-template-columns:42px 1fr auto;gap:4px 10px;padding:14px 10px;border-bottom:1px solid var(--line)}td{display:block;border:0;padding:0}td:nth-child(1){font-size:18px;text-align:center}.boss td:first-child{box-shadow:none}.slot{font-size:14px;text-align:right}.slot small{display:none}.effect{grid-column:1/-1;padding-top:6px}td:nth-child(2) b{font-size:18px}.ribbon{margin-top:12px}.intro p{font-size:15px}}
+@media print{body,main,header,td,th,.effect,.effect b,.boss b,.boss td:first-child,.slot,small,#count,p,strong{color:#111!important;background:#fff!important}main{width:100%;padding:0}.controls,details,.copybox,svg{display:none}body{font-size:11px}tr{break-inside:avoid}th{position:static}td,th{padding:6px;border-bottom:1px solid #ddd}td:nth-child(1),td:nth-child(2) b{font-size:13px}small,.slot{font-size:10px}}
+</style>
+</head>
+<body>
+<main>
+<header><svg aria-hidden="true" width="34" height="38" viewBox="0 0 34 38" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M17 2 32 11v13L17 36 2 24V11Z M17 2v34M2 24l9-6m21 6-9-6"/><path fill="currentColor" d="m17 6 4 11 4 6-8 10-8-10 4-6Z"/><path stroke="#1c283c" d="M17 15v17"/></svg>The Ascension<span class="stamp">Card album</span></header>
+<section class="intro"><div><h1>Monster cards</h1><p><strong>301 fixed effects</strong> across 100 floors. Each boss and regular monster drops its own card. The same card always gives the same effect. Difficulty changes boss drop rates only.</p></div>
+<div class="copybox"><span class="legend">Copies in one weapon</span><div class="tabs" role="group" aria-label="Copies in one weapon"><button aria-pressed="true">1×</button><button aria-pressed="false">2×</button></div></div></section>
+<details><summary>How sockets and duplicates work</summary>
+<ul>
+<li>Weapons can have up to three sockets. Helmets, armor, gloves, boots and rings have one each. Necklaces and artifacts have none.</li>
+<li>Use up to two copies of a card on one weapon. A third socket takes a different card. Two Sergeant Vane cards add 16 percentage points to critical damage. A 200% multiplier becomes 216% before caps.</li>
+<li>Copies share one trigger. Two Hour Eater cards reduce cooldowns by 6%. Two Parched One cards restore 8% of max mana on a Perfect Dodge, still once every 6 seconds.</li>
+<li>Duration and range stack only when they are the highlighted bonus. Secondary hits and heals from cards cannot trigger other cards. A single attack counts once even if it fires multiple projectiles.</li>
+<li>Skill bonuses require the named skill. Perfect Dodge rewards require manual timing. Existing stat limits apply after adding bonuses. A paid skill spends mana. Break is the brief vulnerable state after the enemy’s Break bar fills.</li>
+</ul></details>
+<div class="controls">
+<label><span>Find cards</span><input type="search" id="q" placeholder="Name, effect or floor #" autocomplete="off"></label>
+<label><span>Equipment</span><select id="slot"><option value="">All slots</option></select></label>
+<label><span>Source</span><select id="rank"><option value="">All enemies</option><option value="Boss">Bosses</option><option value="Monster">Monsters</option></select></label>
+<label><span>Effect</span><select id="family"><option value="">All effects</option></select></label>
+<label><span>Region</span><select id="region"><option value="">All regions</option></select></label>
+<button id="reset">Reset</button>
+</div>
+<div class="ribbon"><span id="count" role="status"></span><span id="note"></span></div>
+<table aria-label="Monster card effects">
+<colgroup><col style="width:8%"><col style="width:25%"><col style="width:17%"><col style="width:50%"></colgroup>
+<thead><tr><th>Floor</th><th>Card &amp; source</th><th>Equipment</th><th>Effect before caps</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<div class="empty" id="empty" hidden>No matching cards. Try another term or reset the filters.</div>
+</main>
+<script>
+const cards = [
+ {
+  "floor": 1,
+  "region": "The Forgotten Entrance",
+  "room": "The Threshold",
+  "id": "gatekeeper",
+  "name": "The Gatekeeper",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Deal +@5% damage to bosses."
+ },
+ {
+  "floor": 1,
+  "region": "The Forgotten Entrance",
+  "room": "The Threshold",
+  "id": "cellarRat",
+  "name": "Cellar rat",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Basic attacks deal +@5% damage to non-boss enemies."
+ },
+ {
+  "floor": 1,
+  "region": "The Forgotten Entrance",
+  "room": "The Threshold",
+  "id": "coldCandle",
+  "name": "Cold candle",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Passive mana regeneration +@6%."
+ },
+ {
+  "floor": 2,
+  "region": "The Forgotten Entrance",
+  "room": "The Drowned Cistern",
+  "id": "cisternHeart",
+  "name": "Heart of the Cistern",
+  "rank": "Boss",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Max HP +@5%."
+ },
+ {
+  "floor": 2,
+  "region": "The Forgotten Entrance",
+  "room": "The Drowned Cistern",
+  "id": "cisternToad",
+  "name": "Cistern toad",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "Move @6% faster while slowed."
+ },
+ {
+  "floor": 2,
+  "region": "The Forgotten Entrance",
+  "room": "The Drowned Cistern",
+  "id": "drainSnail",
+  "name": "Drain snail",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Mana",
+  "effect": "After taking a direct hit, recover @2% of max mana. Once every 12 s."
+ },
+ {
+  "floor": 3,
+  "region": "The Forgotten Entrance",
+  "room": "The Sunken Barracks",
+  "id": "sergeantVane",
+  "name": "Sergeant Vane",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Critical hits",
+  "effect": "Critical damage +@8 percentage points."
+ },
+ {
+  "floor": 3,
+  "region": "The Forgotten Entrance",
+  "room": "The Sunken Barracks",
+  "id": "footlocker",
+  "name": "Biting footlocker",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Damage",
+  "effect": "Your first basic attack after switching targets deals +@12% damage. Once every 5 s."
+ },
+ {
+  "floor": 3,
+  "region": "The Forgotten Entrance",
+  "room": "The Sunken Barracks",
+  "id": "barracksCrab",
+  "name": "Barracks crab",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Physical damage taken from non-boss enemies −@6%."
+ },
+ {
+  "floor": 4,
+  "region": "The Forgotten Entrance",
+  "room": "Colossus Court",
+  "id": "colossus",
+  "name": "Cairn Colossus",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Physical hits ignore @4% of enemy defense."
+ },
+ {
+  "floor": 4,
+  "region": "The Forgotten Entrance",
+  "room": "Colossus Court",
+  "id": "golem",
+  "name": "Rubble golem",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "After a parry, gain +@12% defense for 4 s."
+ },
+ {
+  "floor": 4,
+  "region": "The Forgotten Entrance",
+  "room": "Colossus Court",
+  "id": "graveCrow",
+  "name": "Court crow",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Critical hits",
+  "effect": "Critical chance +@3 percentage points against enemies below 25% HP."
+ },
+ {
+  "floor": 4,
+  "region": "The Forgotten Entrance",
+  "room": "Colossus Court",
+  "id": "bellcap",
+  "name": "Grave bellcap",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Ailments",
+  "effect": "Stuns on you last @15% less time."
+ },
+ {
+  "floor": 5,
+  "region": "The Forgotten Entrance",
+  "room": "Stair of Cold Lamps",
+  "id": "lampkeeper",
+  "name": "The Lampkeeper",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Ailments",
+  "effect": "Your burning effects deal +@12% damage."
+ },
+ {
+  "floor": 5,
+  "region": "The Forgotten Entrance",
+  "room": "Stair of Cold Lamps",
+  "id": "lampMoth",
+  "name": "Lamp moth",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Movement and dodge",
+  "effect": "Perfect Dodge window +@6 ms."
+ },
+ {
+  "floor": 5,
+  "region": "The Forgotten Entrance",
+  "room": "Stair of Cold Lamps",
+  "id": "oilCan",
+  "name": "Oil can",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Damage",
+  "effect": "Fire hits deal +@4% damage."
+ },
+ {
+  "floor": 6,
+  "region": "Forest of Echoes",
+  "room": "Weaver’s Hollow",
+  "id": "broodmother",
+  "name": "Mother of Threads",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Ailments",
+  "effect": "Your poison deals +@15% damage."
+ },
+ {
+  "floor": 6,
+  "region": "Forest of Echoes",
+  "room": "Weaver’s Hollow",
+  "id": "weaver",
+  "name": "Silk weaver",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Ailments",
+  "effect": "Poison on you lasts @20% less time."
+ },
+ {
+  "floor": 6,
+  "region": "Forest of Echoes",
+  "room": "Weaver’s Hollow",
+  "id": "thornling",
+  "name": "Thornling",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Ailments",
+  "effect": "Damage against bleeding targets +@3%."
+ },
+ {
+  "floor": 7,
+  "region": "Forest of Echoes",
+  "room": "The Whispering Mile",
+  "id": "howlback",
+  "name": "Howlback",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Critical hits",
+  "effect": "After a Perfect Dodge, gain +@6 percentage points of critical chance for 3 s."
+ },
+ {
+  "floor": 7,
+  "region": "Forest of Echoes",
+  "room": "The Whispering Mile",
+  "id": "rootboar",
+  "name": "Rootboar",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Defense",
+  "effect": "Damage taken from charges −@8%."
+ },
+ {
+  "floor": 7,
+  "region": "Forest of Echoes",
+  "room": "The Whispering Mile",
+  "id": "woodEar",
+  "name": "Wood ear",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Ailments",
+  "effect": "Fear on you lasts @15% less time."
+ },
+ {
+  "floor": 8,
+  "region": "Forest of Echoes",
+  "room": "Shrine of Antlers",
+  "id": "antlerPriest",
+  "name": "The Antler Priest",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Healing you give +@8%."
+ },
+ {
+  "floor": 8,
+  "region": "Forest of Echoes",
+  "room": "Shrine of Antlers",
+  "id": "altarHare",
+  "name": "Altar hare",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "Dodge recharge time −@3%."
+ },
+ {
+  "floor": 8,
+  "region": "Forest of Echoes",
+  "room": "Shrine of Antlers",
+  "id": "antlerOffering",
+  "name": "Antler offering",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "Healing you receive +@4%."
+ },
+ {
+  "floor": 9,
+  "region": "Forest of Echoes",
+  "room": "Where Lanterns Drown",
+  "id": "lastLantern",
+  "name": "The Last Lantern",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Attack and cast speed",
+  "effect": "Cast times −@6%."
+ },
+ {
+  "floor": 9,
+  "region": "Forest of Echoes",
+  "room": "Where Lanterns Drown",
+  "id": "emptyWaders",
+  "name": "Empty waders",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Attack and cast speed",
+  "effect": "Attack speed +@4%."
+ },
+ {
+  "floor": 9,
+  "region": "Forest of Echoes",
+  "room": "Where Lanterns Drown",
+  "id": "lampHeron",
+  "name": "Lamp heron",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Ranged physical damage +@5%."
+ },
+ {
+  "floor": 10,
+  "region": "Forest of Echoes",
+  "room": "Heart of the Eldergrove",
+  "id": "eldergrove",
+  "name": "Eldergrove",
+  "rank": "Boss",
+  "slot": "Armor",
+  "family": "Healing and support",
+  "effect": "When your HP drops below 30%, gain a shield for @6% of max HP for 5 s. Once every 30 s."
+ },
+ {
+  "floor": 10,
+  "region": "Forest of Echoes",
+  "room": "Heart of the Eldergrove",
+  "id": "borneHive",
+  "name": "Borne hive",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Ailments",
+  "effect": "Damage against poisoned enemies +@3%."
+ },
+ {
+  "floor": 10,
+  "region": "Forest of Echoes",
+  "room": "Heart of the Eldergrove",
+  "id": "ringOwl",
+  "name": "Ring owl",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Attributes",
+  "effect": "INT +@3."
+ },
+ {
+  "floor": 11,
+  "region": "The Crimson Wastes",
+  "room": "The Red Door",
+  "id": "sunder",
+  "name": "Sunder",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Break and parry",
+  "effect": "Melee hits fill the Break bar @10% faster."
+ },
+ {
+  "floor": 11,
+  "region": "The Crimson Wastes",
+  "room": "The Red Door",
+  "id": "welcomeMat",
+  "name": "Welcome mat",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Defense",
+  "effect": "After 2 s standing still, gain +@6% defense until you move."
+ },
+ {
+  "floor": 11,
+  "region": "The Crimson Wastes",
+  "room": "The Red Door",
+  "id": "illFittingKey",
+  "name": "Ill-fitting key",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Break and parry",
+  "effect": "Basic attacks fill the Break bar @6% faster."
+ },
+ {
+  "floor": 12,
+  "region": "The Crimson Wastes",
+  "room": "Pilgrim’s Mistake",
+  "id": "pilgrimKing",
+  "name": "The Barefoot Saint",
+  "rank": "Boss",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "After a Perfect Dodge, move @18% faster for 3 s."
+ },
+ {
+  "floor": 12,
+  "region": "The Crimson Wastes",
+  "room": "Pilgrim’s Mistake",
+  "id": "wrongSignpost",
+  "name": "Wrong signpost",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Movement and dodge",
+  "effect": "After using a movement skill, gain +@8% move speed for 2 s."
+ },
+ {
+  "floor": 12,
+  "region": "The Crimson Wastes",
+  "room": "Pilgrim’s Mistake",
+  "id": "lostSandal",
+  "name": "Lost sandal",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "Move speed +@3%."
+ },
+ {
+  "floor": 13,
+  "region": "The Crimson Wastes",
+  "room": "Kite Graves",
+  "id": "ashwing",
+  "name": "Ashwing",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Fire spells deal +@7% direct damage."
+ },
+ {
+  "floor": 13,
+  "region": "The Crimson Wastes",
+  "room": "Kite Graves",
+  "id": "graveKite",
+  "name": "Grave kite",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Damage",
+  "effect": "Physical hits from at least 8 m away deal +@4% damage."
+ },
+ {
+  "floor": 13,
+  "region": "The Crimson Wastes",
+  "room": "Kite Graves",
+  "id": "groundedCoffin",
+  "name": "Grounded coffin",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Damage taken while stunned −@10%."
+ },
+ {
+  "floor": 14,
+  "region": "The Crimson Wastes",
+  "room": "The Salt Tribunal",
+  "id": "tribune",
+  "name": "The Salt Tribune",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Break and parry",
+  "effect": "Deal +@10% damage to broken enemies."
+ },
+ {
+  "floor": 14,
+  "region": "The Crimson Wastes",
+  "room": "The Salt Tribunal",
+  "id": "peekingScales",
+  "name": "Peeking scales",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Critical hits",
+  "effect": "Critical chance +@2 percentage points above 80% HP."
+ },
+ {
+  "floor": 14,
+  "region": "The Crimson Wastes",
+  "room": "The Salt Tribunal",
+  "id": "pickledJury",
+  "name": "Pickled jury",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Ailments",
+  "effect": "Bleeding on you lasts @15% less time."
+ },
+ {
+  "floor": 15,
+  "region": "The Crimson Wastes",
+  "room": "Marrow Dunes",
+  "id": "marrowwyrm",
+  "name": "Marrow",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Deal +@7% damage to enemies below 30% HP."
+ },
+ {
+  "floor": 15,
+  "region": "The Crimson Wastes",
+  "room": "Marrow Dunes",
+  "id": "sandcastle",
+  "name": "Sandcastle",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Defense +@4%."
+ },
+ {
+  "floor": 15,
+  "region": "The Crimson Wastes",
+  "room": "Marrow Dunes",
+  "id": "wishbone",
+  "name": "Wishbone",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Attributes",
+  "effect": "LUK +@3."
+ },
+ {
+  "floor": 16,
+  "region": "The Crimson Wastes",
+  "room": "The Glass Furnace",
+  "id": "glasswright",
+  "name": "The Glasswright",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Critical hits",
+  "effect": "Physical critical hits ignore @6% of enemy defense."
+ },
+ {
+  "floor": 16,
+  "region": "The Crimson Wastes",
+  "room": "The Glass Furnace",
+  "id": "hungryTongs",
+  "name": "Hungry tongs",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Attributes",
+  "effect": "STR +@3."
+ },
+ {
+  "floor": 16,
+  "region": "The Crimson Wastes",
+  "room": "The Glass Furnace",
+  "id": "misblownSwan",
+  "name": "Misblown swan",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Mana cost of spells with a cast time −@4%."
+ },
+ {
+  "floor": 17,
+  "region": "The Crimson Wastes",
+  "room": "Thirst",
+  "id": "parchedOne",
+  "name": "The Parched One",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Mana",
+  "effect": "A Perfect Dodge restores @4% of max mana. Once every 6 s."
+ },
+ {
+  "floor": 17,
+  "region": "The Crimson Wastes",
+  "room": "Thirst",
+  "id": "runawayWaterskin",
+  "name": "Runaway waterskin",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Mana",
+  "effect": "Mana draughts restore an extra @5% of max mana."
+ },
+ {
+  "floor": 17,
+  "region": "The Crimson Wastes",
+  "room": "Thirst",
+  "id": "wellRope",
+  "name": "Well rope",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Healing and support",
+  "effect": "Revive allies by hand from @0.4 m farther away."
+ },
+ {
+  "floor": 18,
+  "region": "The Crimson Wastes",
+  "room": "Banner Field",
+  "id": "warlordKesh",
+  "name": "Warlord Kesh",
+  "rank": "Boss",
+  "slot": "Gloves",
+  "family": "Healing and support",
+  "effect": "Party stat buffs you cast last @10% longer."
+ },
+ {
+  "floor": 18,
+  "region": "The Crimson Wastes",
+  "room": "Banner Field",
+  "id": "beatenDrum",
+  "name": "Beaten drum",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Attack and cast speed",
+  "effect": "After casting a party buff, gain +@6% attack speed for 5 s."
+ },
+ {
+  "floor": 18,
+  "region": "The Crimson Wastes",
+  "room": "Banner Field",
+  "id": "tugOfWar",
+  "name": "Tug of war",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Break and parry",
+  "effect": "Shield bash fills the Break bar @12% faster."
+ },
+ {
+  "floor": 19,
+  "region": "The Crimson Wastes",
+  "room": "The Hollow Mesa",
+  "id": "mesaQueen",
+  "name": "The Mesa Queen",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Ailments",
+  "effect": "Your bleeding effects deal +@14% damage."
+ },
+ {
+  "floor": 19,
+  "region": "The Crimson Wastes",
+  "room": "The Hollow Mesa",
+  "id": "nineHundredth",
+  "name": "Nine hundredth daughter",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "When you revive an ally, they return with an extra @5% of max HP."
+ },
+ {
+  "floor": 19,
+  "region": "The Crimson Wastes",
+  "room": "The Hollow Mesa",
+  "id": "organCactus",
+  "name": "Organ cactus",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Take @4% less direct damage while poisoned."
+ },
+ {
+  "floor": 20,
+  "region": "The Crimson Wastes",
+  "room": "Throat of the Wastes",
+  "id": "embermaw",
+  "name": "Embermaw",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Deal +@6% damage to burning enemies."
+ },
+ {
+  "floor": 20,
+  "region": "The Crimson Wastes",
+  "room": "Throat of the Wastes",
+  "id": "hungryTent",
+  "name": "Hungry tent",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Defense",
+  "effect": "Damage from burning ticks −@10%."
+ },
+ {
+  "floor": 20,
+  "region": "The Crimson Wastes",
+  "room": "Throat of the Wastes",
+  "id": "turnedWindsock",
+  "name": "Turned windsock",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Skills",
+  "effect": "Windstep lasts @0.6 s longer."
+ },
+ {
+  "floor": 21,
+  "region": "Abyssal Kingdom",
+  "room": "The Tide Gate",
+  "id": "tidewarden",
+  "name": "The Tidewarden",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Magic damage +@5%."
+ },
+ {
+  "floor": 21,
+  "region": "Abyssal Kingdom",
+  "room": "The Tide Gate",
+  "id": "slippedBuoy",
+  "name": "Slipped buoy",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "After a dodge, move @7% faster for 2 s."
+ },
+ {
+  "floor": 21,
+  "region": "Abyssal Kingdom",
+  "room": "The Tide Gate",
+  "id": "insideOutUmbrella",
+  "name": "Inside-out umbrella",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Projectile damage taken −@4%."
+ },
+ {
+  "floor": 22,
+  "region": "Abyssal Kingdom",
+  "room": "Lantern Trench",
+  "id": "kindLight",
+  "name": "The Kind Light",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Direct heals on allies below 40% HP restore @12% more HP."
+ },
+ {
+  "floor": 22,
+  "region": "Abyssal Kingdom",
+  "room": "Lantern Trench",
+  "id": "smilingShoal",
+  "name": "Smiling shoal",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "Your healing over time restores @4% more HP per tick."
+ },
+ {
+  "floor": 22,
+  "region": "Abyssal Kingdom",
+  "room": "Lantern Trench",
+  "id": "beckoningHand",
+  "name": "Beckoning hand",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Healing and support",
+  "effect": "Direct heals cast from at least 6 m away are @5% stronger."
+ },
+ {
+  "floor": 23,
+  "region": "Abyssal Kingdom",
+  "room": "The Choir Below",
+  "id": "cantor",
+  "name": "Cantor of the Deep",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Song radius +@0.6 m."
+ },
+ {
+  "floor": 23,
+  "region": "Abyssal Kingdom",
+  "room": "The Choir Below",
+  "id": "drownedMetronome",
+  "name": "Drowned metronome",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Cooldowns",
+  "effect": "After a Perfect Dodge, the next skill used within 4 s has a @6% shorter cooldown."
+ },
+ {
+  "floor": 23,
+  "region": "Abyssal Kingdom",
+  "room": "The Choir Below",
+  "id": "squeezebox",
+  "name": "Squeezebox",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Healing and support",
+  "effect": "Songs you cast heal for @5% more."
+ },
+ {
+  "floor": 24,
+  "region": "Abyssal Kingdom",
+  "room": "Mudlark Market",
+  "id": "mudlark",
+  "name": "Old Mudlark",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Mana",
+  "effect": "Every fifth successful basic attack restores @1% of max mana. Once every 4 s."
+ },
+ {
+  "floor": 24,
+  "region": "Abyssal Kingdom",
+  "room": "Mudlark Market",
+  "id": "somebodysTeeth",
+  "name": "Somebody’s teeth",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Critical hits",
+  "effect": "Basic attack critical damage +@6 percentage points."
+ },
+ {
+  "floor": 24,
+  "region": "Abyssal Kingdom",
+  "room": "Mudlark Market",
+  "id": "lostLookout",
+  "name": "Lost lookout",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Attributes",
+  "effect": "DEX +@3."
+ },
+ {
+  "floor": 25,
+  "region": "Abyssal Kingdom",
+  "room": "The Pressure Halls",
+  "id": "anvilhead",
+  "name": "Anvilhead",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Break and parry",
+  "effect": "A successful parry adds @5 Break to the attacker."
+ },
+ {
+  "floor": 25,
+  "region": "Abyssal Kingdom",
+  "room": "The Pressure Halls",
+  "id": "needleInTheRed",
+  "name": "Needle in the red",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Critical hits",
+  "effect": "Critical damage +@6 percentage points while below half HP."
+ },
+ {
+  "floor": 25,
+  "region": "Abyssal Kingdom",
+  "room": "The Pressure Halls",
+  "id": "sorryFish",
+  "name": "Sorry fish",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Defense",
+  "effect": "After a missed parry, take @6% less damage for 2 s."
+ },
+ {
+  "floor": 26,
+  "region": "Abyssal Kingdom",
+  "room": "Pearl Vault",
+  "id": "oysterEye",
+  "name": "The Nacre Eye",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Deal +@6% damage while shielded."
+ },
+ {
+  "floor": 26,
+  "region": "Abyssal Kingdom",
+  "room": "Pearl Vault",
+  "id": "choker",
+  "name": "Choker",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Ailments",
+  "effect": "Weaken on you lasts @15% less time."
+ },
+ {
+  "floor": 26,
+  "region": "Abyssal Kingdom",
+  "room": "Pearl Vault",
+  "id": "safecracker",
+  "name": "Safecracker",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Break and parry",
+  "effect": "Physical hits against broken enemies ignore @4% of defense."
+ },
+ {
+  "floor": 27,
+  "region": "Abyssal Kingdom",
+  "room": "The Drowned Court",
+  "id": "ladyUndine",
+  "name": "Lady Undine",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Shields you grant absorb @9% more damage."
+ },
+ {
+  "floor": 27,
+  "region": "Abyssal Kingdom",
+  "room": "The Drowned Court",
+  "id": "loneCello",
+  "name": "Unaccompanied cello",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Healing and support",
+  "effect": "After starting a song, your next direct heal within 5 s is @6% stronger."
+ },
+ {
+  "floor": 27,
+  "region": "Abyssal Kingdom",
+  "room": "The Drowned Court",
+  "id": "wallflower",
+  "name": "Wallflower",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "After 3 s without moving, passive mana regeneration rises by @10% until you move."
+ },
+ {
+  "floor": 28,
+  "region": "Abyssal Kingdom",
+  "room": "Kelp Cathedral",
+  "id": "kelpFather",
+  "name": "Father Kelp",
+  "rank": "Boss",
+  "slot": "Armor",
+  "family": "Healing and support",
+  "effect": "Shields you receive absorb @8% more damage."
+ },
+ {
+  "floor": 28,
+  "region": "Abyssal Kingdom",
+  "room": "Kelp Cathedral",
+  "id": "rayOfLight",
+  "name": "Ray of light",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Light damage +@5%."
+ },
+ {
+  "floor": 28,
+  "region": "Abyssal Kingdom",
+  "room": "Kelp Cathedral",
+  "id": "bellHermit",
+  "name": "Bell hermit",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Defense",
+  "effect": "Damage from area attacks −@3%."
+ },
+ {
+  "floor": 29,
+  "region": "Abyssal Kingdom",
+  "room": "The Eel Stair",
+  "id": "longTeeth",
+  "name": "Longteeth",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Melee damage +@5%."
+ },
+ {
+  "floor": 29,
+  "region": "Abyssal Kingdom",
+  "room": "The Eel Stair",
+  "id": "missingStep",
+  "name": "Missing step",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "After a parry, your next dodge within 4 s travels @0.5 m farther."
+ },
+ {
+  "floor": 29,
+  "region": "Abyssal Kingdom",
+  "room": "The Eel Stair",
+  "id": "eelBanister",
+  "name": "Eel banister",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Damage",
+  "effect": "Lightning hits deal +@4% damage."
+ },
+ {
+  "floor": 30,
+  "region": "Abyssal Kingdom",
+  "room": "Throne of the Deep",
+  "id": "kingBelow",
+  "name": "The King Below",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Break and parry",
+  "effect": "During the first 2 s of a Break, deal +@14% damage."
+ },
+ {
+  "floor": 30,
+  "region": "Abyssal Kingdom",
+  "room": "Throne of the Deep",
+  "id": "puffedCourtier",
+  "name": "Puffed-up courtier",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Attributes",
+  "effect": "VIT +@3."
+ },
+ {
+  "floor": 30,
+  "region": "Abyssal Kingdom",
+  "room": "Throne of the Deep",
+  "id": "swornSwordfish",
+  "name": "Sworn swordfish",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Riposte deals +@7% damage."
+ },
+ {
+  "floor": 31,
+  "region": "The Frozen Dominion",
+  "room": "First Frost",
+  "id": "rimefang",
+  "name": "Rimefang",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Ice damage +@6%."
+ },
+ {
+  "floor": 31,
+  "region": "The Frozen Dominion",
+  "room": "First Frost",
+  "id": "lastWord",
+  "name": "Last word",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Ice lance deals +@8% direct damage."
+ },
+ {
+  "floor": 31,
+  "region": "The Frozen Dominion",
+  "room": "First Frost",
+  "id": "lightSleeper",
+  "name": "Light sleeper",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Ailments",
+  "effect": "For 8 s after a stun, new stuns on you last @20% less time."
+ },
+ {
+  "floor": 32,
+  "region": "The Frozen Dominion",
+  "room": "The White Census",
+  "id": "censor",
+  "name": "The White Censor",
+  "rank": "Boss",
+  "slot": "Helmet",
+  "family": "Ailments",
+  "effect": "Stun and fear on you last @12% less time."
+ },
+ {
+  "floor": 32,
+  "region": "The Frozen Dominion",
+  "room": "The White Census",
+  "id": "countedSheep",
+  "name": "Counted sheep",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Every fourth paid spell refunds @12% of its mana cost."
+ },
+ {
+  "floor": 32,
+  "region": "The Frozen Dominion",
+  "room": "The White Census",
+  "id": "tally",
+  "name": "Tally",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Break and parry",
+  "effect": "Every fifth successful basic attack builds @18% more Break."
+ },
+ {
+  "floor": 33,
+  "region": "The Frozen Dominion",
+  "room": "Icebound Fleet",
+  "id": "admiralHoar",
+  "name": "Admiral Hoar",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Your projectiles deal +@6% damage at distances of 7 m or more."
+ },
+ {
+  "floor": 33,
+  "region": "The Frozen Dominion",
+  "room": "Icebound Fleet",
+  "id": "looseCannon",
+  "name": "Loose cannon",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Split volley deals +@7% damage."
+ },
+ {
+  "floor": 33,
+  "region": "The Frozen Dominion",
+  "room": "Icebound Fleet",
+  "id": "tipOfTheIceberg",
+  "name": "Tip of the iceberg",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Ailments",
+  "effect": "Slows on you last @18% less time."
+ },
+ {
+  "floor": 34,
+  "region": "The Frozen Dominion",
+  "room": "The Mirror Lake",
+  "id": "lateSelf",
+  "name": "Your Late Self",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Attack and cast speed",
+  "effect": "After a Perfect Dodge, your next spell within 5 s casts @15% faster."
+ },
+ {
+  "floor": 34,
+  "region": "The Frozen Dominion",
+  "room": "The Mirror Lake",
+  "id": "pondSkater",
+  "name": "Pond skater",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "Dodge distance +@0.3 m."
+ },
+ {
+  "floor": 34,
+  "region": "The Frozen Dominion",
+  "room": "The Mirror Lake",
+  "id": "vainDaffodil",
+  "name": "Vain daffodil",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "Self-healing while below 40% HP +@5%."
+ },
+ {
+  "floor": 35,
+  "region": "The Frozen Dominion",
+  "room": "Mammoth Halls",
+  "id": "hallfather",
+  "name": "Hallfather",
+  "rank": "Boss",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Defense +@10% below half HP."
+ },
+ {
+  "floor": 35,
+  "region": "The Frozen Dominion",
+  "room": "Mammoth Halls",
+  "id": "cavePainting",
+  "name": "Cave painting",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Attributes",
+  "effect": "STR and VIT +@2 each."
+ },
+ {
+  "floor": 35,
+  "region": "The Frozen Dominion",
+  "room": "Mammoth Halls",
+  "id": "mammothFlea",
+  "name": "Mammoth flea",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Basic attacks against enemies above 80% HP deal +@7% damage."
+ },
+ {
+  "floor": 36,
+  "region": "The Frozen Dominion",
+  "room": "The Quiet Avalanche",
+  "id": "avalanche",
+  "name": "The Slow Avalanche",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Break and parry",
+  "effect": "Your area skills fill the Break bar @10% faster."
+ },
+ {
+  "floor": 36,
+  "region": "The Frozen Dominion",
+  "room": "The Quiet Avalanche",
+  "id": "shushingMarmot",
+  "name": "Shushing marmot",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Ailments",
+  "effect": "Weaken reduces your damage by @20% less than usual."
+ },
+ {
+  "floor": 36,
+  "region": "The Frozen Dominion",
+  "room": "The Quiet Avalanche",
+  "id": "riderlessSledge",
+  "name": "Riderless sledge",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "Move @9% faster while above 90% HP."
+ },
+ {
+  "floor": 37,
+  "region": "The Frozen Dominion",
+  "room": "Aurora Loom",
+  "id": "loomMother",
+  "name": "The Unpicker",
+  "rank": "Boss",
+  "slot": "Ring",
+  "family": "Ailments",
+  "effect": "After a cleanse removes an ailment from you, new ailments on you last @15% less time for 5 s."
+ },
+ {
+  "floor": 37,
+  "region": "The Frozen Dominion",
+  "room": "Aurora Loom",
+  "id": "foxFire",
+  "name": "Fox fire",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Fireball deals +@7% direct damage."
+ },
+ {
+  "floor": 37,
+  "region": "The Frozen Dominion",
+  "room": "Aurora Loom",
+  "id": "stubbornKnot",
+  "name": "Stubborn knot",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Healing and support",
+  "effect": "Shields on you last @0.5 s longer."
+ },
+ {
+  "floor": 38,
+  "region": "The Frozen Dominion",
+  "room": "The Frozen Bell",
+  "id": "bellringer",
+  "name": "The Bellringer",
+  "rank": "Boss",
+  "slot": "Helmet",
+  "family": "Cooldowns",
+  "effect": "Skill cooldowns −@4%."
+ },
+ {
+  "floor": 38,
+  "region": "The Frozen Dominion",
+  "room": "The Frozen Bell",
+  "id": "fiveMoreMinutes",
+  "name": "Five more minutes",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Mana",
+  "effect": "After 5 s without spending mana, restore @2% of max mana. Once every 12 s."
+ },
+ {
+  "floor": 38,
+  "region": "The Frozen Dominion",
+  "room": "The Frozen Bell",
+  "id": "eavesdropper",
+  "name": "Eavesdropper",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Movement and dodge",
+  "effect": "When an ally revives you, move @15% faster for 5 s."
+ },
+ {
+  "floor": 39,
+  "region": "The Frozen Dominion",
+  "room": "Shiverglass Peak",
+  "id": "skyrend",
+  "name": "Skyrend",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Critical hits",
+  "effect": "Ranged physical critical damage +@10 percentage points."
+ },
+ {
+  "floor": 39,
+  "region": "The Frozen Dominion",
+  "room": "Shiverglass Peak",
+  "id": "lastGondola",
+  "name": "Last gondola",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "After a movement skill, your next dodge within 5 s recharges @8% faster."
+ },
+ {
+  "floor": 39,
+  "region": "The Frozen Dominion",
+  "room": "Shiverglass Peak",
+  "id": "crowdedNest",
+  "name": "Crowded nest",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Healing and support",
+  "effect": "After shielding another hero, gain a shield for @2% of max HP for 4 s. Once every 10 s."
+ },
+ {
+  "floor": 40,
+  "region": "The Frozen Dominion",
+  "room": "The Winter Seat",
+  "id": "winterQueen",
+  "name": "The Winter Queen",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Deal +@7% damage to slowed or frozen targets."
+ },
+ {
+  "floor": 40,
+  "region": "The Frozen Dominion",
+  "room": "The Winter Seat",
+  "id": "oneOfAKind",
+  "name": "One of a kind",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Damage",
+  "effect": "Area skills hitting exactly one enemy deal +@3% damage."
+ },
+ {
+  "floor": 40,
+  "region": "The Frozen Dominion",
+  "room": "The Winter Seat",
+  "id": "lateSwallow",
+  "name": "Late swallow",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Movement and dodge",
+  "effect": "Hitting from at least 8 m away grants +@5% move speed for 2 s."
+ },
+ {
+  "floor": 41,
+  "region": "The Celestial Ruins",
+  "room": "The Broken Meridian",
+  "id": "noonday",
+  "name": "Noonday",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "While above 90% HP, deal +@5% damage."
+ },
+ {
+  "floor": 41,
+  "region": "The Celestial Ruins",
+  "room": "The Broken Meridian",
+  "id": "sundialShark",
+  "name": "Sundial shark",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Attack and cast speed",
+  "effect": "Basic attacks are @4% faster while Focus is active."
+ },
+ {
+  "floor": 41,
+  "region": "The Celestial Ruins",
+  "room": "The Broken Meridian",
+  "id": "secondLunch",
+  "name": "Second lunch",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "Health draughts restore an extra @5% of max HP."
+ },
+ {
+  "floor": 42,
+  "region": "The Celestial Ruins",
+  "room": "Garden of Small Moons",
+  "id": "gardener",
+  "name": "The Moon Gardener",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Healing over time you apply restores @9% more HP per tick."
+ },
+ {
+  "floor": 42,
+  "region": "The Celestial Ruins",
+  "room": "Garden of Small Moons",
+  "id": "moonMole",
+  "name": "Moon mole",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Attributes",
+  "effect": "AGI +@3."
+ },
+ {
+  "floor": 42,
+  "region": "The Celestial Ruins",
+  "room": "Garden of Small Moons",
+  "id": "gardenGnome",
+  "name": "Garden gnome",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Skills",
+  "effect": "Each Mana ward shield absorbs @7% more damage."
+ },
+ {
+  "floor": 43,
+  "region": "The Celestial Ruins",
+  "room": "Hall of Constellations",
+  "id": "orionHusk",
+  "name": "The Unstrung Hunter",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Twin shot deals +@7% damage per arrow."
+ },
+ {
+  "floor": 43,
+  "region": "The Celestial Ruins",
+  "room": "Hall of Constellations",
+  "id": "twoStarDog",
+  "name": "Two-star dog",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Attributes",
+  "effect": "DEX +@4."
+ },
+ {
+  "floor": 43,
+  "region": "The Celestial Ruins",
+  "room": "Hall of Constellations",
+  "id": "littleDipper",
+  "name": "Little dipper",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Mana",
+  "effect": "Twin shot costs @5% less mana."
+ },
+ {
+  "floor": 44,
+  "region": "The Celestial Ruins",
+  "room": "The Weightless Chapel",
+  "id": "abbessNil",
+  "name": "Abbess Nil",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Convert @10% of excess healing into a 5 s shield, up to 8% of the recipient’s max HP."
+ },
+ {
+  "floor": 44,
+  "region": "The Celestial Ruins",
+  "room": "The Weightless Chapel",
+  "id": "pew",
+  "name": "Pew",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "After 2 s without attacking, incoming damage falls by @3% until your next attack."
+ },
+ {
+  "floor": 44,
+  "region": "The Celestial Ruins",
+  "room": "The Weightless Chapel",
+  "id": "churchMouse",
+  "name": "Church mouse",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Non-damaging skills cost @4% less mana."
+ },
+ {
+  "floor": 45,
+  "region": "The Celestial Ruins",
+  "room": "Comet Yard",
+  "id": "coalheart",
+  "name": "Coalheart",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Attack and cast speed",
+  "effect": "After using a fire skill, gain +@5% attack speed for 5 s."
+ },
+ {
+  "floor": 45,
+  "region": "The Celestial Ruins",
+  "room": "Comet Yard",
+  "id": "yardCat",
+  "name": "Yard cat",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Critical hits",
+  "effect": "After dodging, your next basic attack within 3 s gains +@4 percentage points of critical chance."
+ },
+ {
+  "floor": 45,
+  "region": "The Celestial Ruins",
+  "room": "Comet Yard",
+  "id": "levelCrossing",
+  "name": "Level crossing",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Damage",
+  "effect": "Damage against enemies more than 5 m away +@3%."
+ },
+ {
+  "floor": 46,
+  "region": "The Celestial Ruins",
+  "room": "The Unfinished Star",
+  "id": "stoker",
+  "name": "The Star Stoker",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Starfall deals +@8% damage."
+ },
+ {
+  "floor": 46,
+  "region": "The Celestial Ruins",
+  "room": "The Unfinished Star",
+  "id": "headstrongBarrow",
+  "name": "Headstrong barrow",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Break and parry",
+  "effect": "Blunt hits fill the Break bar @7% faster."
+ },
+ {
+  "floor": 46,
+  "region": "The Celestial Ruins",
+  "room": "The Unfinished Star",
+  "id": "strikeAnywhere",
+  "name": "Strike anywhere",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Ailments",
+  "effect": "Burning you inflict lasts @0.4 s longer."
+ },
+ {
+  "floor": 47,
+  "region": "The Celestial Ruins",
+  "room": "Scriptorium of Light",
+  "id": "rubricant",
+  "name": "The Rubricant",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Mana",
+  "effect": "A paid skill hitting exactly one enemy refunds @5% of its mana cost."
+ },
+ {
+  "floor": 47,
+  "region": "The Celestial Ruins",
+  "room": "Scriptorium of Light",
+  "id": "proofreader",
+  "name": "Proofreader",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Attack and cast speed",
+  "effect": "Cast times −@3% while above half mana."
+ },
+ {
+  "floor": 47,
+  "region": "The Celestial Ruins",
+  "room": "Scriptorium of Light",
+  "id": "pettyRuler",
+  "name": "Petty ruler",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Healing and support",
+  "effect": "Targeted heals reach @0.5 m farther."
+ },
+ {
+  "floor": 48,
+  "region": "The Celestial Ruins",
+  "room": "The Falling Stair",
+  "id": "stairWyrm",
+  "name": "The Endless Coil",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Movement and dodge",
+  "effect": "After a Perfect Dodge, recover @0.2 s of dodge recharge. Once every 5 s."
+ },
+ {
+  "floor": 48,
+  "region": "The Celestial Ruins",
+  "room": "The Falling Stair",
+  "id": "restlessSpring",
+  "name": "Restless spring",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "After standing still for 2 s, move @10% faster for the next 2 s."
+ },
+ {
+  "floor": 48,
+  "region": "The Celestial Ruins",
+  "room": "The Falling Stair",
+  "id": "droppedPiano",
+  "name": "Dropped piano",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Break and parry",
+  "effect": "Area skills hitting at least three enemies add @3 Break per target."
+ },
+ {
+  "floor": 49,
+  "region": "The Celestial Ruins",
+  "room": "Choir of Wings",
+  "id": "ninefold",
+  "name": "Ninefold",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "After a perfect parry, songs you start within 5 s are @8% stronger."
+ },
+ {
+  "floor": 49,
+  "region": "The Celestial Ruins",
+  "room": "Choir of Wings",
+  "id": "earlyBird",
+  "name": "Early bird",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Cooldowns",
+  "effect": "Your first paid skill in each room has a @12% shorter cooldown."
+ },
+ {
+  "floor": 49,
+  "region": "The Celestial Ruins",
+  "room": "Choir of Wings",
+  "id": "bagpipeGoose",
+  "name": "Bagpipe goose",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Skills",
+  "effect": "Hymn of valor costs @8% less mana."
+ },
+ {
+  "floor": 50,
+  "region": "The Celestial Ruins",
+  "room": "The Vacant Heaven",
+  "id": "regentOfNothing",
+  "name": "The Regent of Nothing",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Skills with a base cost of at least 25 mana deal +@6% damage."
+ },
+ {
+  "floor": 50,
+  "region": "The Celestial Ruins",
+  "room": "The Vacant Heaven",
+  "id": "cloudNine",
+  "name": "Cloud nine",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Movement and dodge",
+  "effect": "Perfect Dodge grants +@6% move speed for the duration of Focus."
+ },
+ {
+  "floor": 50,
+  "region": "The Celestial Ruins",
+  "room": "The Vacant Heaven",
+  "id": "dustSheet",
+  "name": "Dust sheet",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Defense",
+  "effect": "After a Perfect Dodge, take @5% less damage for 3 s."
+ },
+ {
+  "floor": 51,
+  "region": "The Domain of Kings",
+  "room": "The Long Carpet",
+  "id": "chamberlain",
+  "name": "The Chamberlain",
+  "rank": "Boss",
+  "slot": "Boots",
+  "family": "Healing and support",
+  "effect": "Move @20% faster toward a downed ally within 10 m."
+ },
+ {
+  "floor": 51,
+  "region": "The Domain of Kings",
+  "room": "The Long Carpet",
+  "id": "carpetSnake",
+  "name": "Carpet snake",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Damage",
+  "effect": "Physical hits from behind deal +@4% damage."
+ },
+ {
+  "floor": 51,
+  "region": "The Domain of Kings",
+  "room": "The Long Carpet",
+  "id": "silverBell",
+  "name": "Silver bell",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Mana",
+  "effect": "A successful parry restores @2% of max mana. Once every 6 s."
+ },
+ {
+  "floor": 52,
+  "region": "The Domain of Kings",
+  "room": "Hall of Petitions",
+  "id": "stamper",
+  "name": "The Royal Stamp",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Cooldowns",
+  "effect": "Stat buffs have @8% shorter cooldowns."
+ },
+ {
+  "floor": 52,
+  "region": "The Domain of Kings",
+  "room": "Hall of Petitions",
+  "id": "inkQuill",
+  "name": "Ink quill",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Arcane bolt deals +@7% damage."
+ },
+ {
+  "floor": 52,
+  "region": "The Domain of Kings",
+  "room": "Hall of Petitions",
+  "id": "deadLetter",
+  "name": "Dead letter",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "When an enemy interrupts your cast, recover @2% of max mana. Once every 15 s."
+ },
+ {
+  "floor": 53,
+  "region": "The Domain of Kings",
+  "room": "The Dog Gallery",
+  "id": "goodBoy",
+  "name": "Cerement",
+  "rank": "Boss",
+  "slot": "Armor",
+  "family": "Ailments",
+  "effect": "Bleeding and poison on you last @12% less time."
+ },
+ {
+  "floor": 53,
+  "region": "The Domain of Kings",
+  "room": "The Dog Gallery",
+  "id": "chewedSlipper",
+  "name": "Chewed slipper",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Defense",
+  "effect": "Take @4% less damage for 1.5 s after a dodge."
+ },
+ {
+  "floor": 53,
+  "region": "The Domain of Kings",
+  "room": "The Dog Gallery",
+  "id": "prizeRibbon",
+  "name": "Prize ribbon",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "When you revive someone, recover @4% of your own max HP."
+ },
+ {
+  "floor": 54,
+  "region": "The Domain of Kings",
+  "room": "The Poisoned Table",
+  "id": "taster",
+  "name": "The King’s Taster",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Ailments",
+  "effect": "Your direct weapon hits deal +@7% damage to poisoned targets."
+ },
+ {
+  "floor": 54,
+  "region": "The Domain of Kings",
+  "room": "The Poisoned Table",
+  "id": "sourGrape",
+  "name": "Sour grape",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Ailments",
+  "effect": "Poison damage taken −@15%."
+ },
+ {
+  "floor": 54,
+  "region": "The Domain of Kings",
+  "room": "The Poisoned Table",
+  "id": "sugarTongs",
+  "name": "Sugar tongs",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Mana",
+  "effect": "Direct healing skills cost @4% less mana."
+ },
+ {
+  "floor": 55,
+  "region": "The Domain of Kings",
+  "room": "The Mint",
+  "id": "mintmaster",
+  "name": "The Mintmaster",
+  "rank": "Boss",
+  "slot": "Ring",
+  "family": "Mana",
+  "effect": "Every fifth skill that spends mana refunds @25% of that skill’s cost."
+ },
+ {
+  "floor": 55,
+  "region": "The Domain of Kings",
+  "room": "The Mint",
+  "id": "clippedPenny",
+  "name": "Clipped penny",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Attributes",
+  "effect": "LUK +@4."
+ },
+ {
+  "floor": 55,
+  "region": "The Domain of Kings",
+  "room": "The Mint",
+  "id": "countingFrame",
+  "name": "Counting frame",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Cooldowns",
+  "effect": "Every third paid skill has a @9% shorter cooldown."
+ },
+ {
+  "floor": 56,
+  "region": "The Domain of Kings",
+  "room": "The Armory of Vows",
+  "id": "oathkeeper",
+  "name": "The Oathkeeper",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Defense",
+  "effect": "A successful parry grants a shield for @3% of max HP for 4 s. Once every 8 s."
+ },
+ {
+  "floor": 56,
+  "region": "The Domain of Kings",
+  "room": "The Armory of Vows",
+  "id": "brokenHilt",
+  "name": "Broken hilt",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Blade damage +@4%."
+ },
+ {
+  "floor": 56,
+  "region": "The Domain of Kings",
+  "room": "The Armory of Vows",
+  "id": "chainGlove",
+  "name": "Chain glove",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Break and parry",
+  "effect": "Parries build @8% more Break."
+ },
+ {
+  "floor": 57,
+  "region": "The Domain of Kings",
+  "room": "Hedge of Heirs",
+  "id": "greenPrince",
+  "name": "The Green Prince",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Thorn snare and Briar maze deal +@9% damage per tick."
+ },
+ {
+  "floor": 57,
+  "region": "The Domain of Kings",
+  "room": "Hedge of Heirs",
+  "id": "gardenShears",
+  "name": "Garden shears",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Ailments",
+  "effect": "Poison you inflict lasts @0.4 s longer."
+ },
+ {
+  "floor": 57,
+  "region": "The Domain of Kings",
+  "room": "Hedge of Heirs",
+  "id": "runawayUrn",
+  "name": "Runaway urn",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "When your HP falls below 30%, gain +@15% move speed for 4 s. Once every 20 s."
+ },
+ {
+  "floor": 58,
+  "region": "The Domain of Kings",
+  "room": "The Whisper Council",
+  "id": "eighthChair",
+  "name": "The Eighth Chair",
+  "rank": "Boss",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "Your party stat buffs last @8% longer on other heroes."
+ },
+ {
+  "floor": 58,
+  "region": "The Domain of Kings",
+  "room": "The Whisper Council",
+  "id": "ballotBox",
+  "name": "Ballot box",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Mana costs −@3% while at least two allies are within 6 m."
+ },
+ {
+  "floor": 58,
+  "region": "The Domain of Kings",
+  "room": "The Whisper Council",
+  "id": "gossip",
+  "name": "Gossip",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Attack and cast speed",
+  "effect": "After receiving a buff from another player, cast @4% faster for 5 s."
+ },
+ {
+  "floor": 59,
+  "region": "The Domain of Kings",
+  "room": "The Executioner’s Garden",
+  "id": "headsman",
+  "name": "Headsman Rook",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Critical hits",
+  "effect": "Critical damage +@16 percentage points against enemies below 30% HP."
+ },
+ {
+  "floor": 59,
+  "region": "The Domain of Kings",
+  "room": "The Executioner’s Garden",
+  "id": "thornWhip",
+  "name": "Thorn whip",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Rend deals +@8% direct damage."
+ },
+ {
+  "floor": 59,
+  "region": "The Domain of Kings",
+  "room": "The Executioner’s Garden",
+  "id": "choppingBlock",
+  "name": "Chopping block",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Break and parry",
+  "effect": "Taking a melee hit grants +@6% Break buildup for 4 s."
+ },
+ {
+  "floor": 60,
+  "region": "The Domain of Kings",
+  "room": "Throne of Ash",
+  "id": "kingAsh",
+  "name": "King Oswin of Ash",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Ailments",
+  "effect": "A burning target takes +@7% damage from your melee hits."
+ },
+ {
+  "floor": 60,
+  "region": "The Domain of Kings",
+  "room": "Throne of Ash",
+  "id": "oathCandle",
+  "name": "Oath candle",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Skills",
+  "effect": "Iron resolve costs @8% less mana."
+ },
+ {
+  "floor": 60,
+  "region": "The Domain of Kings",
+  "room": "Throne of Ash",
+  "id": "coalHog",
+  "name": "Coal hog",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Take @5% less direct damage while burning."
+ },
+ {
+  "floor": 61,
+  "region": "The Domain of Kings",
+  "room": "The Queue of Ghosts",
+  "id": "usher",
+  "name": "The Last Usher",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Reviving a fallen ally by hand takes @0.2 s less."
+ },
+ {
+  "floor": 61,
+  "region": "The Domain of Kings",
+  "room": "The Queue of Ghosts",
+  "id": "velvetRope",
+  "name": "Velvet rope",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Healing and support",
+  "effect": "Take @8% less damage while reviving a teammate."
+ },
+ {
+  "floor": 61,
+  "region": "The Domain of Kings",
+  "room": "The Queue of Ghosts",
+  "id": "queueJumper",
+  "name": "Queue jumper",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "When an ally falls, recover @0.3 s of dodge recharge. Once every 15 s."
+ },
+ {
+  "floor": 62,
+  "region": "The Domain of Kings",
+  "room": "The Clockwork Nursery",
+  "id": "nanny",
+  "name": "Nurse Mainspring",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Direct heals grant the target a shield for @6% of the HP actually restored, lasting 4 s."
+ },
+ {
+  "floor": 62,
+  "region": "The Domain of Kings",
+  "room": "The Clockwork Nursery",
+  "id": "woodenDuck",
+  "name": "Wooden duck",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Ailments",
+  "effect": "Burn on you lasts @18% less time."
+ },
+ {
+  "floor": 62,
+  "region": "The Domain of Kings",
+  "room": "The Clockwork Nursery",
+  "id": "musicBox",
+  "name": "Music box",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Skills",
+  "effect": "Hearthsong heals for @6% more."
+ },
+ {
+  "floor": 63,
+  "region": "The Domain of Kings",
+  "room": "The Painted Battle",
+  "id": "brushmarshal",
+  "name": "Marshal Umber",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Deal +@6% damage while a party stat buff is active on you."
+ },
+ {
+  "floor": 63,
+  "region": "The Domain of Kings",
+  "room": "The Painted Battle",
+  "id": "paintPot",
+  "name": "Paint pot",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "Giving a stat buff to a party member restores @2% of your max HP. Once per cast, every 15 s."
+ },
+ {
+  "floor": 63,
+  "region": "The Domain of Kings",
+  "room": "The Painted Battle",
+  "id": "toyCannon",
+  "name": "Toy cannon",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Arrow rain deals +@7% damage."
+ },
+ {
+  "floor": 64,
+  "region": "The Domain of Kings",
+  "room": "The Dovecote",
+  "id": "feathered",
+  "name": "The Dovekeeper",
+  "rank": "Boss",
+  "slot": "Gloves",
+  "family": "Healing and support",
+  "effect": "Buffs cast on one teammate reach @1.5 m farther."
+ },
+ {
+  "floor": 64,
+  "region": "The Domain of Kings",
+  "room": "The Dovecote",
+  "id": "lostParcel",
+  "name": "Lost parcel",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Casting a targeted buff on another hero refunds @6% of its cost."
+ },
+ {
+  "floor": 64,
+  "region": "The Domain of Kings",
+  "room": "The Dovecote",
+  "id": "homingSeal",
+  "name": "Homing seal",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Damage",
+  "effect": "Projectiles deal +@3% damage within 4 m."
+ },
+ {
+  "floor": 65,
+  "region": "The Domain of Kings",
+  "room": "The Sleepless Ward",
+  "id": "insomniac",
+  "name": "The Night Physician",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Mend restores @10% more HP to other heroes below 50% HP."
+ },
+ {
+  "floor": 65,
+  "region": "The Domain of Kings",
+  "room": "The Sleepless Ward",
+  "id": "hotWaterBottle",
+  "name": "Hot water bottle",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "Healing over time received +@6%."
+ },
+ {
+  "floor": 65,
+  "region": "The Domain of Kings",
+  "room": "The Sleepless Ward",
+  "id": "bedBug",
+  "name": "Bed bug",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Ailments",
+  "effect": "Direct hits against bleeding enemies deal +@4% damage."
+ },
+ {
+  "floor": 66,
+  "region": "The Domain of Kings",
+  "room": "The Glass Queen’s Hall",
+  "id": "glassQueen",
+  "name": "The Glass Queen",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Spells with a base cast time of at least 0.5 s deal +@7% damage."
+ },
+ {
+  "floor": 66,
+  "region": "The Domain of Kings",
+  "room": "The Glass Queen’s Hall",
+  "id": "crystalSwan",
+  "name": "Crystal swan",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Critical hits",
+  "effect": "After absorbing a hit with a shield, gain +@3 percentage points of critical chance for 4 s."
+ },
+ {
+  "floor": 66,
+  "region": "The Domain of Kings",
+  "room": "The Glass Queen’s Hall",
+  "id": "chandelier",
+  "name": "Chandelier",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Arc lightning deals +@7% damage."
+ },
+ {
+  "floor": 67,
+  "region": "The Domain of Kings",
+  "room": "The Unpaid Army",
+  "id": "paymaster",
+  "name": "Paymaster Grole",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Mana",
+  "effect": "Every 100 mana spent in combat restores @4 mana. Excess spending carries over."
+ },
+ {
+  "floor": 67,
+  "region": "The Domain of Kings",
+  "room": "The Unpaid Army",
+  "id": "tinPikeman",
+  "name": "Tin pikeman",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Break and parry",
+  "effect": "Melee hits within 2 m build +@5% more Break."
+ },
+ {
+  "floor": 67,
+  "region": "The Domain of Kings",
+  "room": "The Unpaid Army",
+  "id": "emptyPurse",
+  "name": "Empty purse",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Below 20% mana, paid skills cost @5% less."
+ },
+ {
+  "floor": 68,
+  "region": "The Domain of Kings",
+  "room": "The Laughing Gate",
+  "id": "jester",
+  "name": "Tatters",
+  "rank": "Boss",
+  "slot": "Boots",
+  "family": "Critical hits",
+  "effect": "After a Perfect Dodge, gain +@12 percentage points of critical damage for 4 s."
+ },
+ {
+  "floor": 68,
+  "region": "The Domain of Kings",
+  "room": "The Laughing Gate",
+  "id": "bananaPeel",
+  "name": "Banana peel",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "Slows reduce your move speed by @15% less."
+ },
+ {
+  "floor": 68,
+  "region": "The Domain of Kings",
+  "room": "The Laughing Gate",
+  "id": "prankJack",
+  "name": "Prank jack",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Fan of knives deals +@6% damage per knife."
+ },
+ {
+  "floor": 69,
+  "region": "The Domain of Kings",
+  "room": "The Broken Dynasty",
+  "id": "eleventh",
+  "name": "The Eleventh",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Break and parry",
+  "effect": "Blunt attacks deal +@10% damage during Break."
+ },
+ {
+  "floor": 69,
+  "region": "The Domain of Kings",
+  "room": "The Broken Dynasty",
+  "id": "marbleNose",
+  "name": "Marble nose",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Defense",
+  "effect": "After taking a hit to HP, gain +@7% defense for 3 s."
+ },
+ {
+  "floor": 69,
+  "region": "The Domain of Kings",
+  "room": "The Broken Dynasty",
+  "id": "malletMite",
+  "name": "Mallet mite",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Skills",
+  "effect": "Earthshaker fills the Break bar @8% faster."
+ },
+ {
+  "floor": 70,
+  "region": "The Domain of Kings",
+  "room": "Throne of Rain",
+  "id": "kingRain",
+  "name": "Queen Maud of Rain",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Healing fields restore @10% more HP to allies inside."
+ },
+ {
+  "floor": 70,
+  "region": "The Domain of Kings",
+  "room": "Throne of Rain",
+  "id": "leakyPail",
+  "name": "Leaky pail",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Mana",
+  "effect": "Healing another hero below 30% HP restores @2% of your max mana. Once every 10 s."
+ },
+ {
+  "floor": 70,
+  "region": "The Domain of Kings",
+  "room": "Throne of Rain",
+  "id": "weatherVane",
+  "name": "Weather vane",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Attack and cast speed",
+  "effect": "After a lightning skill hits, cast @4% faster for 3 s."
+ },
+ {
+  "floor": 71,
+  "region": "The Domain of Kings",
+  "room": "The Trophy Hall",
+  "id": "huntsman",
+  "name": "The Royal Huntsman",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Critical hits",
+  "effect": "Ranged physical hits gain +@4 percentage points of critical chance beyond 7 m."
+ },
+ {
+  "floor": 71,
+  "region": "The Domain of Kings",
+  "room": "The Trophy Hall",
+  "id": "rabbitFoot",
+  "name": "Rabbit foot",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Attributes",
+  "effect": "LUK and AGI +@2 each."
+ },
+ {
+  "floor": 71,
+  "region": "The Domain of Kings",
+  "room": "The Trophy Hall",
+  "id": "hungryPlaque",
+  "name": "Hungry plaque",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Arrows deal +@5% damage to slowed enemies."
+ },
+ {
+  "floor": 72,
+  "region": "The Domain of Kings",
+  "room": "The Sealed Archive",
+  "id": "archivist",
+  "name": "The Archivist of Errors",
+  "rank": "Boss",
+  "slot": "Helmet",
+  "family": "Attack and cast speed",
+  "effect": "After a cast is interrupted by enemy damage, the next spell within 5 s casts @20% faster. Once every 12 s."
+ },
+ {
+  "floor": 72,
+  "region": "The Domain of Kings",
+  "room": "The Sealed Archive",
+  "id": "blottedPage",
+  "name": "Blotted page",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Channeled spells cost @5% less mana."
+ },
+ {
+  "floor": 72,
+  "region": "The Domain of Kings",
+  "room": "The Sealed Archive",
+  "id": "paperweight",
+  "name": "Paperweight",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Take @4% less direct damage while casting."
+ },
+ {
+  "floor": 73,
+  "region": "The Domain of Kings",
+  "room": "The Dragon’s Pension",
+  "id": "duchessCinder",
+  "name": "Duchess Cinder",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Damage from fire skills against enemies under half HP +@8%."
+ },
+ {
+  "floor": 73,
+  "region": "The Domain of Kings",
+  "room": "The Dragon’s Pension",
+  "id": "pensionBook",
+  "name": "Pension book",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Mana",
+  "effect": "Gain @3% of max mana when a room is cleared."
+ },
+ {
+  "floor": 73,
+  "region": "The Domain of Kings",
+  "room": "The Dragon’s Pension",
+  "id": "chimneyImp",
+  "name": "Chimney imp",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Skills",
+  "effect": "Cinderfield deals +@6% damage."
+ },
+ {
+  "floor": 74,
+  "region": "The Domain of Kings",
+  "room": "The Antechamber",
+  "id": "chamberKnight",
+  "name": "The Knight Who Waited",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Break and parry",
+  "effect": "After a perfect parry, your next damaging skill within 4 s builds @25% more Break."
+ },
+ {
+  "floor": 74,
+  "region": "The Domain of Kings",
+  "room": "The Antechamber",
+  "id": "waitingStool",
+  "name": "Waiting stool",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Healing and support",
+  "effect": "Heal @1% of max HP after standing still for 4 s in combat. Once every 12 s."
+ },
+ {
+  "floor": 74,
+  "region": "The Domain of Kings",
+  "room": "The Antechamber",
+  "id": "cobwebMoth",
+  "name": "Cobweb moth",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Ailments",
+  "effect": "Slows you apply last @0.3 s longer."
+ },
+ {
+  "floor": 75,
+  "region": "The Domain of Kings",
+  "room": "Throne of Thrones",
+  "id": "kingOfKings",
+  "name": "The King of Kings",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "While at least three allies are within 8 m, your heals and shields are @6% stronger."
+ },
+ {
+  "floor": 75,
+  "region": "The Domain of Kings",
+  "room": "Throne of Thrones",
+  "id": "tributeChest",
+  "name": "Tribute chest",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "When an ally within 5 m is below 30% HP, take @4% less damage."
+ },
+ {
+  "floor": 75,
+  "region": "The Domain of Kings",
+  "room": "Throne of Thrones",
+  "id": "royalStandard",
+  "name": "Royal standard",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "When you cast a party stat buff, allies gain a shield for @2% of their max HP for 4 s. Once every 20 s."
+ },
+ {
+  "floor": 76,
+  "region": "The Unknown Realm",
+  "room": "The Missing Floor",
+  "id": "omission",
+  "name": "The Omission",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Cooldowns",
+  "effect": "After 5 s without spending mana, your next paid skill has a @12% shorter cooldown."
+ },
+ {
+  "floor": 76,
+  "region": "The Unknown Realm",
+  "room": "The Missing Floor",
+  "id": "stairCrab",
+  "name": "Stair crab",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Defense",
+  "effect": "When you lose a shield to damage, gain +@8% defense for 4 s."
+ },
+ {
+  "floor": 76,
+  "region": "The Unknown Realm",
+  "room": "The Missing Floor",
+  "id": "lostDigit",
+  "name": "Lost digit",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Attributes",
+  "effect": "DEX and AGI +@2 each."
+ },
+ {
+  "floor": 77,
+  "region": "The Unknown Realm",
+  "room": "A Room, Remembered",
+  "id": "wrongDetail",
+  "name": "The Wrong Detail",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Shadow damage +@6%."
+ },
+ {
+  "floor": 77,
+  "region": "The Unknown Realm",
+  "room": "A Room, Remembered",
+  "id": "otherSock",
+  "name": "Other sock",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "Move @5% faster below half mana."
+ },
+ {
+  "floor": 77,
+  "region": "The Unknown Realm",
+  "room": "A Room, Remembered",
+  "id": "underBed",
+  "name": "Under bed",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Ailments",
+  "effect": "Fear on you lasts @22% less time while below half HP."
+ },
+ {
+  "floor": 78,
+  "region": "The Unknown Realm",
+  "room": "The Teeth of the Hour",
+  "id": "devourHour",
+  "name": "The Hour Eater",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Cooldowns",
+  "effect": "Skill cooldowns −@3%."
+ },
+ {
+  "floor": 78,
+  "region": "The Unknown Realm",
+  "room": "The Teeth of the Hour",
+  "id": "secondHand",
+  "name": "Second hand",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Attack and cast speed",
+  "effect": "After landing a basic attack, your next spell within 2 s casts @4% faster."
+ },
+ {
+  "floor": 78,
+  "region": "The Unknown Realm",
+  "room": "The Teeth of the Hour",
+  "id": "oldMinute",
+  "name": "Old minute",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Mana",
+  "effect": "Every 30 s in combat, recover @4% of max mana."
+ },
+ {
+  "floor": 79,
+  "region": "The Unknown Realm",
+  "room": "The Inverted Sea",
+  "id": "overtow",
+  "name": "The Overtow",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Defense",
+  "effect": "After taking a hit that removes at least 15% of max HP, gain a shield for @4% of max HP for 5 s. Once every 20 s."
+ },
+ {
+  "floor": 79,
+  "region": "The Unknown Realm",
+  "room": "The Inverted Sea",
+  "id": "upsideDownAnchor",
+  "name": "Upside down anchor",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Take @5% less damage while slowed."
+ },
+ {
+  "floor": 79,
+  "region": "The Unknown Realm",
+  "room": "The Inverted Sea",
+  "id": "airBubble",
+  "name": "Air bubble",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Healing and support",
+  "effect": "After leaving a healing field, keep +@6% received healing for 4 s."
+ },
+ {
+  "floor": 80,
+  "region": "The Unknown Realm",
+  "room": "The Theorem",
+  "id": "proof",
+  "name": "The Last Proof",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "The final hit of a multi-hit skill deals +@14% damage."
+ },
+ {
+  "floor": 80,
+  "region": "The Unknown Realm",
+  "room": "The Theorem",
+  "id": "unpairedBracket",
+  "name": "Unpaired bracket",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Skills",
+  "effect": "Spellweave costs @6% less mana."
+ },
+ {
+  "floor": 80,
+  "region": "The Unknown Realm",
+  "room": "The Theorem",
+  "id": "divisionSign",
+  "name": "Division sign",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Break and parry",
+  "effect": "Hits on enemies above 75% HP build @5% more Break."
+ },
+ {
+  "floor": 81,
+  "region": "The Unknown Realm",
+  "room": "Grandmother Dark",
+  "id": "grandmother",
+  "name": "Grandmother Dark",
+  "rank": "Boss",
+  "slot": "Armor",
+  "family": "Healing and support",
+  "effect": "When an ally revives you, gain a shield for @12% of max HP for 6 s."
+ },
+ {
+  "floor": 81,
+  "region": "The Unknown Realm",
+  "room": "Grandmother Dark",
+  "id": "threadbareBear",
+  "name": "Threadbare bear",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Direct hits against you below 25% HP deal @5% less damage."
+ },
+ {
+  "floor": 81,
+  "region": "The Unknown Realm",
+  "room": "Grandmother Dark",
+  "id": "knittingNest",
+  "name": "Knitting nest",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "Renewal restores @6% more HP over its duration."
+ },
+ {
+  "floor": 82,
+  "region": "The Unknown Realm",
+  "room": "The Red Silence",
+  "id": "hush",
+  "name": "Hush",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Smoke veil ambushes deal +@8% direct damage."
+ },
+ {
+  "floor": 82,
+  "region": "The Unknown Realm",
+  "room": "The Red Silence",
+  "id": "fingerToLips",
+  "name": "Finger to lips",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Attacks launched from hiding cost @7% less mana."
+ },
+ {
+  "floor": 82,
+  "region": "The Unknown Realm",
+  "room": "The Red Silence",
+  "id": "muffledDrum",
+  "name": "Muffled drum",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Songs you cast last @0.5 s longer."
+ },
+ {
+  "floor": 83,
+  "region": "The Unknown Realm",
+  "room": "The Unborn Forest",
+  "id": "maybeTree",
+  "name": "The Undecided",
+  "rank": "Boss",
+  "slot": "Ring",
+  "family": "Attributes",
+  "effect": "Gain +@5 STR while above half HP, or +5% defense at half HP or less."
+ },
+ {
+  "floor": 83,
+  "region": "The Unknown Realm",
+  "room": "The Unborn Forest",
+  "id": "seedOfDoubt",
+  "name": "Seed of doubt",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Ailments",
+  "effect": "Deal +@3% damage to weakened enemies."
+ },
+ {
+  "floor": 83,
+  "region": "The Unknown Realm",
+  "room": "The Unborn Forest",
+  "id": "emptyBark",
+  "name": "Empty bark",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "While you have no shield, gain +@3% defense."
+ },
+ {
+  "floor": 84,
+  "region": "The Unknown Realm",
+  "room": "The Hunter’s Echo",
+  "id": "packOfOne",
+  "name": "The Pack of One",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Every fourth successful basic attack adds a strike for @18% of the damage dealt to its main target."
+ },
+ {
+  "floor": 84,
+  "region": "The Unknown Realm",
+  "room": "The Hunter’s Echo",
+  "id": "repeatingArrow",
+  "name": "Repeating arrow",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Quick arrow deals +@6% damage."
+ },
+ {
+  "floor": 84,
+  "region": "The Unknown Realm",
+  "room": "The Hunter’s Echo",
+  "id": "howlHollow",
+  "name": "Howl hollow",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Skills",
+  "effect": "War cry lasts @1 s longer."
+ },
+ {
+  "floor": 85,
+  "region": "The Unknown Realm",
+  "room": "The Fallen Ascender",
+  "id": "firstAscender",
+  "name": "Ysolde, First Ascender",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Attack and cast speed",
+  "effect": "While Focus is active, move and attack @6% faster."
+ },
+ {
+  "floor": 85,
+  "region": "The Unknown Realm",
+  "room": "The Fallen Ascender",
+  "id": "trailMarker",
+  "name": "Trail marker",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Healing and support",
+  "effect": "Healing an ally at least 8 m away grants them +@8% move speed for 3 s."
+ },
+ {
+  "floor": 85,
+  "region": "The Unknown Realm",
+  "room": "The Fallen Ascender",
+  "id": "abandonedBoot",
+  "name": "Abandoned boot",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "After losing HP to a direct hit, move @9% faster for 2 s. Once every 6 s."
+ },
+ {
+  "floor": 86,
+  "region": "The Unknown Realm",
+  "room": "The Hungry Geometry",
+  "id": "fifthCorner",
+  "name": "The Fifth Corner",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Attacks from behind deal +@7% damage."
+ },
+ {
+  "floor": 86,
+  "region": "The Unknown Realm",
+  "room": "The Hungry Geometry",
+  "id": "crookedAngle",
+  "name": "Crooked angle",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Shadowstep deals +@8% damage."
+ },
+ {
+  "floor": 86,
+  "region": "The Unknown Realm",
+  "room": "The Hungry Geometry",
+  "id": "roundingError",
+  "name": "Rounding error",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Critical hits",
+  "effect": "When above 75% mana, gain +@2 percentage points of critical chance."
+ },
+ {
+  "floor": 87,
+  "region": "The Unknown Realm",
+  "room": "Where Maps End",
+  "id": "cartographer",
+  "name": "The Mapmaker",
+  "rank": "Boss",
+  "slot": "Gloves",
+  "family": "Skills",
+  "effect": "Damaging fields you place have +@0.4 m radius."
+ },
+ {
+  "floor": 87,
+  "region": "The Unknown Realm",
+  "room": "Where Maps End",
+  "id": "foldingCoast",
+  "name": "Folding coast",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "Dodge recharge time −@5% while below half HP."
+ },
+ {
+  "floor": 87,
+  "region": "The Unknown Realm",
+  "room": "Where Maps End",
+  "id": "northNeedle",
+  "name": "North needle",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Critical hits",
+  "effect": "After switching targets, gain +@2 percentage points of critical chance for 4 s."
+ },
+ {
+  "floor": 88,
+  "region": "The Unknown Realm",
+  "room": "The Weeping Machine",
+  "id": "sorrowEngine",
+  "name": "The Sorrow Engine",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Ailments",
+  "effect": "Deal +@2% direct damage per damaging ailment on the target. Count up to three."
+ },
+ {
+  "floor": 88,
+  "region": "The Unknown Realm",
+  "room": "The Weeping Machine",
+  "id": "rustedTap",
+  "name": "Rusted tap",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "While afflicted by poison, bleeding or burn, passive mana regeneration rises by @10%."
+ },
+ {
+  "floor": 88,
+  "region": "The Unknown Realm",
+  "room": "The Weeping Machine",
+  "id": "springHeel",
+  "name": "Spring heel",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "The first dodge in each room recharges @15% faster."
+ },
+ {
+  "floor": 89,
+  "region": "The Unknown Realm",
+  "room": "The Second Moon",
+  "id": "farSide",
+  "name": "The Far Side",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Moonless night deals +@9% damage."
+ },
+ {
+  "floor": 89,
+  "region": "The Unknown Realm",
+  "room": "The Second Moon",
+  "id": "smallTide",
+  "name": "Small tide",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Healing and support",
+  "effect": "Shields you give to others below half HP absorb @6% more damage."
+ },
+ {
+  "floor": 89,
+  "region": "The Unknown Realm",
+  "room": "The Second Moon",
+  "id": "crescentBite",
+  "name": "Crescent bite",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Critical hits",
+  "effect": "Melee critical damage +@7 percentage points."
+ },
+ {
+  "floor": 90,
+  "region": "The Unknown Realm",
+  "room": "The Court of Ends",
+  "id": "finalVerdict",
+  "name": "The Final Verdict",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "Your first damaging skill during each Break deals +@16% damage."
+ },
+ {
+  "floor": 90,
+  "region": "The Unknown Realm",
+  "room": "The Court of Ends",
+  "id": "looseEnd",
+  "name": "Loose end",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Mana",
+  "effect": "The hit that triggers a Break restores @2% of your max mana."
+ },
+ {
+  "floor": 90,
+  "region": "The Unknown Realm",
+  "room": "The Court of Ends",
+  "id": "lastCurtain",
+  "name": "Last curtain",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Defense",
+  "effect": "After Focus ends, take @4% less damage for 3 s."
+ },
+ {
+  "floor": 91,
+  "region": "The Unknown Realm",
+  "room": "The Swallowed Sun",
+  "id": "sunSwallower",
+  "name": "The Sun Swallower",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "The first hit of each fire spell deals +@10% damage."
+ },
+ {
+  "floor": 91,
+  "region": "The Unknown Realm",
+  "room": "The Swallowed Sun",
+  "id": "burntToast",
+  "name": "Burnt toast",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Ailments",
+  "effect": "Burn damage taken while below half HP −@18%."
+ },
+ {
+  "floor": 91,
+  "region": "The Unknown Realm",
+  "room": "The Swallowed Sun",
+  "id": "daylightThief",
+  "name": "Daylight thief",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Mana",
+  "effect": "A light skill that hits at least two enemies refunds @8% of its mana cost."
+ },
+ {
+  "floor": 92,
+  "region": "The Unknown Realm",
+  "room": "The Long Fall",
+  "id": "gravity",
+  "name": "The Pull",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Break and parry",
+  "effect": "Your channeled spells build +@14% more Break."
+ },
+ {
+  "floor": 92,
+  "region": "The Unknown Realm",
+  "room": "The Long Fall",
+  "id": "fallingStar",
+  "name": "Falling star",
+  "rank": "Monster",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Cataclysm deals +@7% damage."
+ },
+ {
+  "floor": 92,
+  "region": "The Unknown Realm",
+  "room": "The Long Fall",
+  "id": "ballAndChain",
+  "name": "Ball and chain",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Defense",
+  "effect": "Take @4% less damage from melee hits."
+ },
+ {
+  "floor": 93,
+  "region": "The Unknown Realm",
+  "room": "The Choir Unnumbered",
+  "id": "legion",
+  "name": "The Unnumbered",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Allies in your songs receive +@4% healing."
+ },
+ {
+  "floor": 93,
+  "region": "The Unknown Realm",
+  "room": "The Choir Unnumbered",
+  "id": "pitchPipe",
+  "name": "Pitch pipe",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Skills",
+  "effect": "Dissonance deals +@6% damage."
+ },
+ {
+  "floor": 93,
+  "region": "The Unknown Realm",
+  "room": "The Choir Unnumbered",
+  "id": "chorusLine",
+  "name": "Chorus line",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Your songs cost @5% less mana."
+ },
+ {
+  "floor": 94,
+  "region": "The Unknown Realm",
+  "room": "The Door Behind the Door",
+  "id": "secondGatekeeper",
+  "name": "The Other Gatekeeper",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Defense",
+  "effect": "Take @3% less damage from bosses."
+ },
+ {
+  "floor": 94,
+  "region": "The Unknown Realm",
+  "room": "The Door Behind the Door",
+  "id": "doorstop",
+  "name": "Doorstop",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "A successful parry makes dodge charges recover @6% faster for 4 s."
+ },
+ {
+  "floor": 94,
+  "region": "The Unknown Realm",
+  "room": "The Door Behind the Door",
+  "id": "peephole",
+  "name": "Peephole",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Critical hits",
+  "effect": "Ranged physical hits gain +@2 percentage points of critical chance while shielded."
+ },
+ {
+  "floor": 95,
+  "region": "The Unknown Realm",
+  "room": "The Mirror That Won",
+  "id": "victorious",
+  "name": "The One Who Won",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Critical hits",
+  "effect": "After a perfect parry, your next damaging skill within 4 s gains +@20 percentage points of critical damage."
+ },
+ {
+  "floor": 95,
+  "region": "The Unknown Realm",
+  "room": "The Mirror That Won",
+  "id": "shardSkater",
+  "name": "Shard skater",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "Move @5% faster while shielded."
+ },
+ {
+  "floor": 95,
+  "region": "The Unknown Realm",
+  "room": "The Mirror That Won",
+  "id": "polishingCloth",
+  "name": "Polishing cloth",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Attributes",
+  "effect": "All six attributes +@1."
+ },
+ {
+  "floor": 96,
+  "region": "The Unknown Realm",
+  "room": "The Last Lamp",
+  "id": "lastFlame",
+  "name": "The Dark Around the Lamp",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Ailments",
+  "effect": "Your first hit from hiding inflicts a bleed for @12% of that hit’s damage over 4 s."
+ },
+ {
+  "floor": 96,
+  "region": "The Unknown Realm",
+  "room": "The Last Lamp",
+  "id": "wickWorm",
+  "name": "Wick worm",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Fire spells cost @4% less mana."
+ },
+ {
+  "floor": 96,
+  "region": "The Unknown Realm",
+  "room": "The Last Lamp",
+  "id": "oilSlick",
+  "name": "Oil slick",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Damage",
+  "effect": "Spells deal +@3% damage against burning targets."
+ },
+ {
+  "floor": 97,
+  "region": "The Unknown Realm",
+  "room": "The Architect’s Desk",
+  "id": "draughtsman",
+  "name": "The Draughtsman",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Skills",
+  "effect": "Channeling spells deal +@6% damage after their first second."
+ },
+ {
+  "floor": 97,
+  "region": "The Unknown Realm",
+  "room": "The Architect’s Desk",
+  "id": "inkSpill",
+  "name": "Ink spill",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Skills",
+  "effect": "Venom cloud deals +@6% damage."
+ },
+ {
+  "floor": 97,
+  "region": "The Unknown Realm",
+  "room": "The Architect’s Desk",
+  "id": "foldedPlan",
+  "name": "Folded plan",
+  "rank": "Monster",
+  "slot": "Helmet",
+  "family": "Mana",
+  "effect": "Spells with a base cost of at least 30 mana cost @5% less."
+ },
+ {
+  "floor": 98,
+  "region": "The Unknown Realm",
+  "room": "The First Voice",
+  "id": "firstVoice",
+  "name": "The First Voice",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Healing and support",
+  "effect": "Casting a direct heal on another hero also heals you for @8% of the HP restored."
+ },
+ {
+  "floor": 98,
+  "region": "The Unknown Realm",
+  "room": "The First Voice",
+  "id": "echoSeed",
+  "name": "Echo seed",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "A direct heal on you grants +@4% healing received for 3 s."
+ },
+ {
+  "floor": 98,
+  "region": "The Unknown Realm",
+  "room": "The First Voice",
+  "id": "hollowReed",
+  "name": "Hollow reed",
+  "rank": "Monster",
+  "slot": "Gloves",
+  "family": "Skills",
+  "effect": "Struck chord deals +@7% damage."
+ },
+ {
+  "floor": 99,
+  "region": "The Unknown Realm",
+  "room": "The Step Before",
+  "id": "penultimate",
+  "name": "The One Who Stopped",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Attack and cast speed",
+  "effect": "After standing still for 2 s, cast times fall by @9% until you move."
+ },
+ {
+  "floor": 99,
+  "region": "The Unknown Realm",
+  "room": "The Step Before",
+  "id": "bentCane",
+  "name": "Bent cane",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Defense",
+  "effect": "While moving, take @3% less projectile damage."
+ },
+ {
+  "floor": 99,
+  "region": "The Unknown Realm",
+  "room": "The Step Before",
+  "id": "spareStep",
+  "name": "Spare step",
+  "rank": "Monster",
+  "slot": "Boots",
+  "family": "Movement and dodge",
+  "effect": "After a perfect parry, recover @0.3 s of dodge recharge. Once every 10 s."
+ },
+ {
+  "floor": 100,
+  "region": "The Unknown Realm",
+  "room": "The Summit",
+  "id": "theAscendant",
+  "name": "The Ascendant",
+  "rank": "Boss",
+  "slot": "Weapon",
+  "family": "Damage",
+  "effect": "While Focus is active, deal +@7% damage."
+ },
+ {
+  "floor": 100,
+  "region": "The Unknown Realm",
+  "room": "The Summit",
+  "id": "lastSeal",
+  "name": "Last seal",
+  "rank": "Monster",
+  "slot": "Ring",
+  "family": "Healing and support",
+  "effect": "After a boss enters Break, your next direct heal within 4 s is @12% stronger."
+ },
+ {
+  "floor": 100,
+  "region": "The Unknown Realm",
+  "room": "The Summit",
+  "id": "firstStone",
+  "name": "First stone",
+  "rank": "Monster",
+  "slot": "Armor",
+  "family": "Break and parry",
+  "effect": "The first hit you land on a boss adds @6 Break. Once per room."
+ }
+];
+const get = id => document.getElementById(id);
+const fields = ['slot','rank','family','region'];
+for(const key of ['slot','family','region']){
+  const labels = Array.from(new Set(cards.map(c=>c[key])));
+  if(key!=='region') labels.sort();
+  labels.forEach(value => get(key).add(new Option(value,value)));
+}
+const buttons = [...document.querySelectorAll('.tabs button')];
+let copies=1;
+const escapeText = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const norm = s => s.toLowerCase().replace(/[’']/g,'').replace(/[-–]/g,' ');
+const total = (card,copies)=>card.effect.replace(/@(\d+(?:\.\d+)?)/,(_,amount)=>String(Math.round(Number(amount)*(card.slot==='Weapon'?copies:1)*100)/100));
+function render(){
+  const query=norm(get('q').value.trim());
+  const floor=/^(?:floor\s*|#)?(\d+)$/.exec(query);
+  const shown=cards.filter(c=>fields.every(k=>!get(k).value||c[k]===get(k).value)
+    && (floor?c.floor===Number(floor[1]):query.split(/\s+/).every(term=>norm([c.room,c.name,c.family,c.slot,c.rank,c.region,total(c,1),total(c,copies)].join(' ')).includes(term))));
+  get('rows').innerHTML=shown.map(c=>{
+    const weapon=c.slot==='Weapon',boss=c.rank==='Boss';
+    const effect=escapeText(c.effect).replace(/@(\d+(?:\.\d+)?)/,(_,val)=>'<b>'+total({...c,effect:'@'+val},copies)+'</b>');
+    return '<tr class="'+(boss?'boss':'')+'"><td>'+String(c.floor).padStart(2,'0')+'</td><td><b>'+escapeText(c.name)+'</b><small>'+c.rank+' · '+escapeText(c.room)+'</small></td><td class="slot '+(weapon?'weapon':'')+'">'+c.slot+(weapon&&copies>1?' ×'+copies:'')+'<small>'+c.family+'</small></td><td class="effect">'+effect+'</td></tr>';
+  }).join('');
+  get('count').textContent=shown.length+' of '+cards.length+' cards · '+shown.filter(c=>c.rank==='Boss').length+' bosses';
+  get('note').textContent=copies===1?'Showing one copy. Highlighted bonuses stack up to twice on weapons.':'Weapon cards show '+copies+' copies. All other slots show one.';
+  get('empty').hidden=!!shown.length;
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i+1===copies?'true':'false'));
+}
+buttons.forEach((b,i)=>b.onclick=()=>{copies=i+1;render()});
+fields.forEach(k=>get(k).onchange=render);
+get('q').oninput=render;
+get('reset').onclick=()=>{[...fields,'q'].forEach(k=>get(k).value='');copies=1;render()};
+render();
+</script>
+</body>
+</html>

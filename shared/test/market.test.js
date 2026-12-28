@@ -12,9 +12,11 @@ test('the fee is 2.5%, rounded up, and never takes everything', () => {
   assert.equal(G.feeOf(G.MARKET.maxPrice), 2_500_000);
 });
 
-test('worn, bound and listed gear cannot be listed', () => {
+test('worn, bound, socketed and listed gear cannot be listed', () => {
   const ring = { equipped: false, tradeStatus: 'tradable' };
   assert.equal(G.sellBlock(ring), null);
+  assert.equal(G.sellBlock({ ...ring, cards: [] }), null);
+  assert.equal(G.sellBlock({ ...ring, cards: ['drainSnail'] }), 'socketed');
   assert.equal(G.sellBlock({ equipped: false }), null);
   assert.equal(G.sellBlock({ ...ring, equipped: true }), 'equipped');
   assert.equal(G.sellBlock({ ...ring, tradeStatus: 'listed' }), 'listed');
@@ -28,15 +30,16 @@ test('trading starts with the first floor', () => {
 });
 
 test('no two things for sale share an id', () => {
-  const ids = [...Object.keys(G.ITEM_TEMPLATES), ...G.MATERIAL_IDS, ...G.POTION_IDS];
+  const ids = [...Object.keys(G.ITEM_TEMPLATES), ...G.MATERIAL_IDS, ...G.POTION_IDS, ...Object.keys(G.CARD_DEFS)];
   assert.equal(new Set(ids).size, ids.length);
-  assert.deepEqual(['ember', 'mana'].map(G.kindOfThing), ['material', 'potion']);
+  assert.deepEqual(['ember', 'mana', 'gatekeeper'].map(G.kindOfThing), ['material', 'potion', 'card']);
 });
 
 test('goods have a name in words', () => {
   assert.equal(G.goodsName({ item: { templateId: 'fo.sword', enhance: 3 } }), 'Heartwood saber +3');
   assert.equal(G.goodsName({ item: { templateId: 'fo.sword', enhance: 0 } }), 'Heartwood saber');
   assert.equal(G.goodsName({ thing: { id: 'ember', count: 1200 } }), 'Ember shard × 1,200');
+  assert.equal(G.goodsName({ thing: { id: 'gatekeeper', count: 2 } }), 'The Gatekeeper card × 2');
   assert.equal(G.goodsName({ thing: { id: 'mana', count: 1 } }), 'Mana draught');
 });
 

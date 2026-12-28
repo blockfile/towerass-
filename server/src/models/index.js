@@ -57,6 +57,9 @@ export const Character = model('Character', new Schema({
   gold: count,
   materials: { ember: count, resin: count, core: count },
   potions: { health: count, mana: count },
+  /** Loose copies by monster ID. Discoveries survive socketing and trade. */
+  cards: { type: Mixed, default: {} },
+  cardAlbum: [String],
   /** Numeric keys hold clear ranks. An optional allFloorsUnlocked flag grants entry independently. */
   progress: { type: Mixed, default: {} },
   runs: count,
@@ -100,6 +103,8 @@ const itemSchema = new Schema({
   enhance: { type: Number, default: 0, min: 0, max: 15 },
   /** What failed tries at the forge left on it. Unset while it is whole. */
   flaw: { type: String, enum: FLAWS, default: undefined },
+  /** Occupied sockets, in insertion order. */
+  cards: [String],
   equipped: { type: Boolean, default: false },
   tradeStatus: { type: String, enum: ['tradable', 'bound', 'listed'], default: 'tradable' },
   /** `shop` is on items from before players had a market of their own. */
@@ -156,6 +161,7 @@ const grantSchema = new Schema({
   gold: count,
   materials: Mixed,
   itemIds: [ObjectId],
+  cards: [String],
   performance: Mixed,
   firstClear: Boolean,
 }, { timestamps: { createdAt: true, updatedAt: false } });
@@ -163,10 +169,10 @@ const grantSchema = new Schema({
 grantSchema.index({ fightId: 1, characterId: 1 }, { unique: true, partialFilterExpression: { fightId: { $exists: true } } });
 export const RewardGrant = model('RewardGrant', grantSchema);
 
-/** What is for sale: one piece of gear, or a stack of a material or a draught. */
+/** What is for sale: one piece of gear, or a stack of materials, draughts or loose cards. */
 const goods = {
   kind: { type: String, enum: MARKET_KINDS, required: true },
-  /** The template of the gear, or the id of the material or draught. No two of them are the same. */
+  /** The template of the gear, or the id of the material, draught or card. No two of them are the same. */
   ware: { type: String, required: true },
   itemId: { type: ObjectId },
   /** A copy of the gear as it was listed. It cannot change while it is. */

@@ -41,7 +41,7 @@ export default function Market() {
         ))}
       </div>
       <div key={c.id} role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'buy' ? <Buy onSell={() => open('sell')} /> : tab === 'sell' ? <Sell first={state?.itemId} onBuy={() => open('buy')} /> : <Stall onSell={() => open('sell')} />}
+        {tab === 'buy' ? <Buy onSell={() => open('sell')} /> : tab === 'sell' ? <Sell first={state?.itemId ?? state?.cardId} onBuy={() => open('buy')} /> : <Stall onSell={() => open('sell')} />}
       </div>
     </div>
   );

@@ -1,11 +1,12 @@
 import {
-  CLASSES, INVENTORY_LIMIT, ITEM_TEMPLATES, MARKET, MATERIALS, POTIONS, canEquip, canTrade, feeOf, goodsName, heroStats, highestCleared,
-  kindOfThing, levelToBuy, powerOf, rarityRank, sellBlock, sellValue, strengthOf, tooWeak, wearableLevel, wearableStrength,
+  CARD_DEFS, CLASSES, INVENTORY_LIMIT, ITEM_TEMPLATES, MARKET, MATERIALS, POTIONS, canEquip, canTrade, feeOf, goodsName, heroStats, highestCleared,
+  kindOfThing, levelToBuy, powerOf, rarityRank, sellBlock, sellValue, strengthOf, thingName, tooWeak, wearableLevel, wearableStrength,
 } from '@ascension/shared';
 import { GameError, illegal } from '../lib/errors.js';
 import { log } from '../lib/logger.js';
 import { withTransaction } from '../lib/tx.js';
 import { Character, Item, LISTING_ORDERS, Listing, Sale } from '../models/index.js';
+import { addCard, removeCard } from './cards.js';
 import { buildOf, itemView } from './characters.js';
 import { bagCount, lockCharacter, pay } from './inventory.js';
 
@@ -39,6 +40,7 @@ const fold = (text) => text.normalize('NFKC').toLowerCase().replaceAll('’', '\
 const WARES = [
   ...Object.values(ITEM_TEMPLATES).map((t) => ({ id: t.id, kind: 'gear', slot: t.slot, weapon: t.weapon, name: fold(t.name) })),
   ...Object.values(MATERIALS).map((m) => ({ id: m.id, kind: 'material', name: fold(m.name) })),
+  ...Object.values(CARD_DEFS).map(({ id, slot, rank }) => ({ id, kind: 'card', slot, rank, name: fold(thingName(id)) })),
   ...Object.values(POTIONS).map((p) => ({ id: p.id, kind: 'potion', name: fold(p.name) })),
 ];
 
@@ -47,17 +49,17 @@ const levelOrder = (level, rank) => level * 10 + rank;
 const rarityOrder = (level, rank) => (rank + 1) * 1000 + level;
 
 /** The search, as the database wants it. Names are looked up here, so what somebody types never gets there. */
-function filterOf({ kind, slot, weapon, rarity, min, max, q, fits, pay: affordable }, hero) {
+function filterOf({ kind, slot, rank, weapon, rarity, min, max, q, fits, pay: affordable }, hero) {
   const filter = { status: 'open', until: { $gt: new Date() } };
-  const gearOnly = slot || weapon || rarity || min || max || fits;
-  if (kind || gearOnly || q || affordable) {
+  const gearOnly = (slot && kind !== 'card') || weapon || rarity || min || max || fits;
+  if (kind || rank || gearOnly || q || affordable) {
     const part = q && fold(q);
     const mine = CLASSES[hero.classId].weapon;
     const wares = WARES.filter((w) => (!kind || w.kind === kind) && (!gearOnly || w.kind === 'gear') && (!slot || w.slot === slot) && (!weapon || w.weapon === weapon)
-      && (!part || w.name.includes(part)) && (!fits || canEquip(mine, { templateId: w.id })));
+      && (!rank || w.rank === rank) && (!part || w.name.includes(part)) && (!fits || canEquip(mine, { templateId: w.id })));
     // The kind is in every filter, because the index for searches starts with it.
     filter.kind = { $in: [...new Set(wares.map((w) => w.kind))] };
-    if (slot || weapon || q || fits) filter.ware = { $in: wares.map((w) => w.id) };
+    if (slot || rank || weapon || q || fits) filter.ware = { $in: wares.map((w) => w.id) };
   }
   if (rarity) filter.rarity = rarity;
   if (fits && wearableStrength(hero.level) < Infinity) filter.strength = { $lte: wearableStrength(hero.level) };
@@ -104,7 +106,7 @@ export async function browse(characterId, input) {
   const hero = await Character.findById(characterId).lean();
   if (input.sort === 'best') return best(hero, input);
   const filter = filterOf(input, hero);
-  const stacks = input.kind === 'material' || input.kind === 'potion';
+  const stacks = input.kind && input.kind !== 'gear';
   // Stacks have neither level nor rarity. Looking for them along those orders would lead past all the gear.
   const sort = filter.kind && !filter.kind.$in.includes('gear') && ['level', 'rarity'].includes(input.sort) ? 'new' : input.sort;
   const order = LISTING_ORDERS[stacks && LISTING_ORDERS[`${sort}Each`] ? `${sort}Each` : sort];
@@ -147,6 +149,7 @@ function mayTrade(character) {
 }
 
 const REFUSAL = {
+  socketed: 'Remove all cards from this item before listing it.',
   equipped: 'Take the item off before you sell it.',
   bound: 'This item belongs to your hero and cannot be sold to others.',
   listed: 'This item is on the market already.',
@@ -166,10 +169,19 @@ async function takeGear(character, itemId, session) {
 
 function takeStack(character, { thing: id, count }) {
   const kind = kindOfThing(id);
+  if (kind === 'card') {
+    removeCard(character, id, count);
+    return { kind, ware: id, thing: { id, count } };
+  }
   const has = purse(character, kind);
   if (has[id] < count) throw kind === 'potion' ? illegal('no_potions', 'You do not have that many draughts.') : illegal('no_materials', 'You do not have that many materials.');
   has[id] -= count;
   return { kind, ware: id, thing: { id, count, ...(kind === 'potion' && { floor: highestCleared(character.progress ?? {}) }) } };
+}
+
+function giveStack(character, { kind, thing: { id, count } }) {
+  if (kind === 'card') addCard(character, id, count);
+  else purse(character, kind)[id] += count;
 }
 
 /**
@@ -225,7 +237,7 @@ async function withdraw(c, listing, status, session) {
   await listing.save({ session });
   if (listing.kind === 'gear') await Item.updateOne({ _id: listing.itemId, characterId: c._id, tradeStatus: 'listed' }, { tradeStatus: 'tradable' }, { session });
   else {
-    purse(c, listing.kind)[listing.thing.id] += listing.thing.count;
+    giveStack(c, listing);
     await c.save({ session });
   }
 }
@@ -311,10 +323,10 @@ export async function handOver({ listing, seller, buyer, session }) {
   const { kind, ware, rarity, itemId, thing, currency, price } = listing;
   let item;
   if (kind === 'gear') {
-    item = await Item.findOneAndUpdate({ _id: itemId, characterId: seller._id, tradeStatus: 'listed' }, { characterId: buyer._id, tradeStatus: 'tradable', ownedAt: at, needs: levelToBuy(listing.item) }, { session, returnDocument: 'before' }).lean();
-    if (!item) throw new Error(`listing ${listing._id} has lost its item`);
+    item = await Item.findOneAndUpdate({ _id: itemId, characterId: seller._id, tradeStatus: 'listed', 'cards.0': { $exists: false } }, { characterId: buyer._id, tradeStatus: 'tradable', ownedAt: at, needs: levelToBuy(listing.item) }, { session, returnDocument: 'before' }).lean();
+    if (!item) throw new GameError(409, 'changed', 'That item has changed and can no longer be traded.');
     Object.assign(item, { tradeStatus: 'tradable', needs: levelToBuy(item) });
-  } else purse(buyer, kind)[thing.id] += thing.count;
+  } else giveStack(buyer, listing);
   await buyer.save({ session });
   Object.assign(listing, { status: 'sold', closedAt: at });
   await listing.save({ session });

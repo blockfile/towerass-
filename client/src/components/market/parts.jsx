@@ -1,6 +1,7 @@
-import { CURRENCIES, RARITIES, SLOTS } from '@ascension/shared';
+import { CARD_DEFS, CURRENCIES, RARITIES, SLOTS, cardText, thingName } from '@ascension/shared';
 import { cx, number } from '../../lib/format.js';
 import { THINGS, each } from '../../lib/market.js';
+import CardArt from '../CardArt.jsx';
 import { ItemTile, flawWords, fullName, rarityColor } from '../ItemCard.jsx';
 import { ThingIcon } from '../Things.jsx';
 import { Money } from '../ui.jsx';
@@ -16,25 +17,41 @@ export const priceWords = (amount, currency) => `${number(amount)} ${CURRENCIES[
 
 const rarityName = (id) => RARITIES.find((r) => r.id === id).name;
 
+export function StackArt({ id, size, className, eager }) {
+  return CARD_DEFS[id] ? <CardArt id={id} size={size} className={className} /> : <ThingIcon id={id} art eager={eager} className={className} />;
+}
+
 /** The picture of what is traded: { item } or { thing: { id, count } }. The name stands next to it. */
 export function GoodsTile({ goods: { item, thing }, className = 'size-16', eager }) {
   if (item) return <ItemTile item={item} eager={eager} className={cx('pointer-events-none', className)} label="" />;
   return (
     <span aria-hidden="true" className={cx('slab item-tile thing-tile', className)}>
-      <ThingIcon id={thing.id} art eager={eager} className="size-[82%]" />
+      <StackArt id={thing.id} size="82%" eager={eager} className="size-[82%]" />
       <span className="item-sign is-plus">{number(thing.count)}</span>
     </span>
   );
 }
 
-export const goodsColor = ({ item }) => (item ? rarityColor(item.rarity) : undefined);
-export const goodsTitle = ({ item, thing }) => (item ? fullName(item) : `${number(thing.count)}\u00a0×\u00a0${THINGS[thing.id].name}`);
+export function goodsColor({ item, thing }) {
+  if (item) return rarityColor(item.rarity);
+  const card = CARD_DEFS[thing.id];
+  if (card) return card.rank === 'Boss' ? 'var(--color-gold)' : 'var(--color-verdigris)';
+}
+export const returnedTo = ({ kind }) => kind === 'gear' ? 'Back in your bag' : kind === 'card' ? 'Back with your loose cards' : 'Back with your supplies';
+export const goodsTitle = ({ item, thing }) => (item ? fullName(item) : `${number(thing.count)}\u00a0×\u00a0${thingName(thing.id)}`);
 /** "Rare helmet, level 12, cracked", "12.5 for one" */
 export function goodsLine({ item, thing, price }) {
   if (item) return `${rarityName(item.rarity)} ${SLOTS[item.slot].name.toLowerCase()}, level ${item.level}${flawWords(item)}`;
+  const card = CARD_DEFS[thing.id];
+  if (card) return price ? `Floor ${card.floor}${thing.count > 1 ? ` · ${each(price, thing.count)} each` : ''}` : cardText(thing.id);
   return price ? (thing.count > 1 ? `${each(price, thing.count)} for one` : 'One piece') : THINGS[thing.id].desc;
 }
-export const kindOf = ({ item, kind }) => (item ? `${rarityName(item.rarity)} ${SLOTS[item.slot].name.toLowerCase()}` : kind === 'potion' ? 'Draught' : 'Material');
+export function kindOf({ item, thing, kind }) {
+  if (item) return `${rarityName(item.rarity)} ${SLOTS[item.slot].name.toLowerCase()}`;
+  const card = CARD_DEFS[thing.id];
+  if (card) return `${card.rank} · ${SLOTS[card.slot].name}`;
+  return kind === 'potion' ? 'Draught' : 'Material';
+}
 /** Who can use a draught that was put up by somebody at the foot of the Tower. */
 export const reachOf = (floor) => `For heroes who have cleared no floor above ${floor}`;
 

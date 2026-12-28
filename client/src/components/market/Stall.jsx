@@ -6,7 +6,7 @@ import { ago, timeLeft, useCancel, useStall } from '../../lib/market.js';
 import { setMe } from '../../lib/me.js';
 import { Button, Slab, toast } from '../ui.jsx';
 import { SellDialog } from './SellForm.jsx';
-import { Empty, GoodsTile, Price, goodsColor, goodsLine, goodsTitle } from './parts.jsx';
+import { Empty, GoodsTile, Price, goodsColor, goodsLine, goodsTitle, returnedTo } from './parts.jsx';
 
 const Name = ({ goods }) => (
   <div className="min-w-0 flex-1">
@@ -75,7 +75,7 @@ const Waiting = ({ n }) => <ul aria-hidden="true" className="grid gap-2.5">{Arra
 export default function Stall({ onSell }) {
   const { data, error, refetch } = useStall();
   const [reprice, setReprice] = useState(null);
-  const cancel = useCancel((l) => toast(l.item ? 'Back in your bag' : 'Back with your supplies', 'good'));
+  const cancel = useCancel((l) => toast(returnedTo(l), 'good'));
   /** What was new when it was shown stays marked for this visit. */
   const fresh = useRef(new Set());
   for (const s of data?.sales ?? []) if (!s.seen) fresh.current.add(s.id);

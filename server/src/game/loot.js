@@ -1,13 +1,13 @@
 import {
   SIGNS, JAR, BASE_EXP, BASE_GOLD, CLASSES, Rng,
-  difficultyOf, farmingFactor, floorOf, lootOf, relicOf, rollFind, makeItem, rollRarity,
+  cardChance, difficultyOf, farmingFactor, floorOf, lootOf, relicOf, rollFind, makeItem, rollRarity,
 } from '@ascension/shared';
 
 /**
  * Rewards for one hero (personal loot, section 3.3). A defeat pays half the EXP and Gold of the progress made and
  * nothing else.
  */
-export function rollRewards({ hero, floorId, difficultyId, won, progress, performance, firstClear, seed, finds: signs = [], share = 1 }) {
+export function rollRewards({ hero, floorId, difficultyId, won, progress, performance, firstClear, seed, defeated = [], finds: signs = [], share = 1 }) {
   const rng = new Rng(seed);
   const floor = floorOf(floorId);
   const difficulty = difficultyOf(difficultyId);
@@ -19,9 +19,14 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
     gold: Math.round(BASE_GOLD * mult * rng.range(0.92, 1.08)),
     materials: {},
     items: [],
+    cards: [],
     reducedBy: Math.round((1 - farm) * 100),
   };
   if (!won) return out;
+
+  // Independent personal dice keep existing gold, gear and crafting drops stable across settlement retries.
+  const cardRng = new Rng(seed ^ 0x5cd85243);
+  out.cards = defeated.filter((id) => cardRng.chance(cardChance(id, difficultyId)));
 
   const { classId } = hero;
   const level = floor.level + difficulty.itemLevel;

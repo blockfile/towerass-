@@ -1,11 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { CURRENCIES, MARKET, canTrade, draughtPrice, feeOf, highestCleared, kindOfThing, sellBlock, sellValue } from '@ascension/shared';
+import { CARD_DEFS, CURRENCIES, MARKET, canTrade, draughtPrice, feeOf, highestCleared, kindOfThing, sellBlock, sellValue, thingName } from '@ascension/shared';
 import { cx, number } from '../../lib/format.js';
-import { THINGS, ago, each, fitOf, marketChanged, middlePrice, useStall, useWorth } from '../../lib/market.js';
+import { ago, each, fitOf, marketChanged, middlePrice, useStall, useWorth } from '../../lib/market.js';
 import { useChange, useMe } from '../../lib/me.js';
 import { ItemPower, flawWords } from '../ItemCard.jsx';
 import { Button, Dialog, toast } from '../ui.jsx';
-import { GoodsTile, Price, Verdict, goodsColor, goodsLine, goodsTitle, priceWords, reachOf } from './parts.jsx';
+import { GoodsTile, Price, Verdict, goodsColor, goodsLine, goodsTitle, kindOf, priceWords, reachOf } from './parts.jsx';
 
 /**
  * The digits of what was typed. A point stays, so that 99.50 is seen as what it is and never becomes 9,950. With three digits
@@ -147,9 +147,10 @@ export function SellForm({ goods, listing, onDone, leave, focus = true }) {
   const up = stall.data?.listings.length;
   const full = !listing && up >= MARKET.listings;
   const block = !canTrade(c) ? `Clear floor ${MARKET.floor} first. Then you can trade with others.`
+    : goods.item && sellBlock(goods.item) === 'socketed' ? 'Remove all cards from this item before listing it.'
     : full ? `Your stall is full: ${MARKET.listings} things are up. Take one back first.` : null;
   const poor = !block && amount > 0 && smith > amount - fee;
-  const ready = !block && amount >= 1 && n >= 1 && amount !== listing?.price;
+  const ready = !block && amount >= 1 && n >= 1 && (!goods.thing || n <= has) && amount !== listing?.price;
   const send = (e) => {
     e.preventDefault();
     if (!ready || change.isPending) return;
@@ -198,8 +199,9 @@ export function GoodsHead({ goods }) {
       <div className="flex items-center gap-4">
         <GoodsTile goods={goods} eager className="size-24 max-sm:size-20" />
         <div className="min-w-0">
-          <h3 className="text-2xl leading-7" style={{ color: goodsColor(goods) }}>{thing ? THINGS[thing.id].name : goodsTitle(goods)}</h3>
-          <p className="mt-1 text-sm text-bone-dim">{goodsLine(goods)}</p>
+          <h3 className="text-2xl leading-7" style={{ color: goodsColor(goods) }}>{thing ? thingName(thing.id) : goodsTitle(goods)}</h3>
+          {thing && CARD_DEFS[thing.id] && <p className="mt-1 text-sm">{kindOf(goods)} · Floor {CARD_DEFS[thing.id].floor}</p>}
+          <p className="mt-1 text-sm text-bone-dim">{goodsLine({ item, thing })}</p>
           {fit && <p className="text-sm"><Verdict fit={fit} />{fit.block !== 'class' && fit.diff !== 0 && (fit.worn ? ' than what you wear' : ' for you')}{fit.block === 'level' && `, from level ${fit.need}`}</p>}
         </div>
       </div>

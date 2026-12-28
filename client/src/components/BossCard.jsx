@@ -1,27 +1,9 @@
-import { useEffect, useState } from 'react';
+import useFace from '../lib/useFace.js';
 import { ENEMIES, PARTY_LIMIT, PATTERNS, PRESSURE_PEAK, PRESSURE_START, STATUSES, bossOf, bossPressure, floorOf, recommendedParty } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import HoverTip from './HoverTip.jsx';
 import StatusTip from './StatusTip.jsx';
 import { Glyph, StatusIcon } from './icons.jsx';
-
-/** Picture of an enemy, drawn from its real model once the page has settled. */
-function useFace(id) {
-  const [face, setFace] = useState({ id: null, src: '' });
-  useEffect(() => {
-    let live = true;
-    const wait = setTimeout(async () => {
-      const { portrait } = await import('../three/portrait.js');
-      const src = await portrait(id).catch(() => '');
-      if (live) setFace({ id, src });
-    }, 120);
-    return () => {
-      live = false;
-      clearTimeout(wait);
-    };
-  }, [id]);
-  return face.id === id ? face.src : '';
-}
 
 function Face({ id, className, glyph }) {
   const face = useFace(id);

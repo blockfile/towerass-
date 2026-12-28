@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, buffLabel, BUFFS, exposure, pressureBonus, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, REVIVE, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, reviveReach, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
@@ -313,7 +313,7 @@ export class Game {
     m.rollUntil -= lost;
     m.rollAt = null;
     m.lastDodge = Math.min(m.lastDodge, now);
-    m.chargeAt = Math.min(m.chargeAt, now + (DODGE.recharge * (1 - 0.002 * (m.stats.attrs?.agi ?? 0))));
+    m.chargeAt = Math.min(m.chargeAt, now + dodgeRecharge(m.stats));
     m.lockUntil = Math.min(m.lockUntil, now + PARRY.recover);
     if (!m.u.casting) m.busyUntil = Math.min(m.busyUntil, now + 0.5);
   }
@@ -670,6 +670,12 @@ export class Game {
         break;
       case 'heal':
         if (u) this.onHeal(e, u, mine);
+        break;
+      case 'cardPace':
+        if (mine) this.me.stats = { ...this.me.stats, cardPace: e.pace };
+        break;
+      case 'cardCharge':
+        if (mine) Object.assign(this.me, { charges: e.charges, chargeAt: e.chargeAt });
         break;
       case 'stats':
         if (u) {
@@ -1115,7 +1121,7 @@ export class Game {
     if (d < 0.2) [dx, dz] = forward(m.yaw + Math.PI);
     else [dx, dz] = [dx / d, dz / d];
     net.send({ t: 'dodge', ...this.where(), dx, dz, still: d < 0.2, at });
-    if (m.charges === m.maxCharges) m.chargeAt = at + (DODGE.recharge * (1 - 0.002 * (m.stats.attrs?.agi ?? 0)));
+    if (m.charges === m.maxCharges) m.chargeAt = at + dodgeRecharge(m.stats);
     m.charges -= 1;
     m.lastDodge = at;
     const now = net.now();
@@ -1132,7 +1138,7 @@ export class Game {
       m.givesWay = Infinity;
     }
     if (b?.id === 'longGlide') m.glide = { dx, dz, until: now + DODGE.time + b.time };
-    m.dash = { x: dx, z: dz, speed: (b?.distance ?? DODGE.distance) / DODGE.time, until: now + DODGE.time };
+    m.dash = { x: dx, z: dz, speed: (b?.distance ?? DODGE.distance) / DODGE.time + (m.stats.cardPace?.distance ?? 0) / DODGE.time, until: now + DODGE.time };
     m.rollYaw = Math.atan2(dx, dz);
     m.rollUntil = now + DODGE.time;
     m.u.actor.play('roll');
@@ -1154,7 +1160,7 @@ export class Game {
 
   /** A skill of this hero as they have learned it. */
   skill(id) {
-    return skillOf(this.me, id, this.me.levels[id] ?? 1);
+    return cardSkill(skillOf(this.me, id, this.me.levels[id] ?? 1), this.me.stats.cards, this.me.stats.cardPace);
   }
 
   selectAlly(id) {
@@ -1351,7 +1357,7 @@ export class Game {
     m.down = m.u.down;
     if (m.charges < m.maxCharges && now >= m.chargeAt) {
       m.charges += 1;
-      m.chargeAt += (DODGE.recharge * (1 - 0.002 * (m.stats.attrs?.agi ?? 0)));
+      m.chargeAt += dodgeRecharge(m.stats);
     }
     if (m.down || this.over || heroControlled(m.u) || !net.online()) {
       m.buffered = null;
@@ -1416,7 +1422,7 @@ export class Game {
 
   tendAllies() {
     const m = this.me;
-    const fallen = [...this.units.values()].find((u) => u.kind === 'hero' && u.down && u.id !== m.id && Math.hypot(u.x - m.x, u.z - m.z) < (m.bound.help?.reach ?? REVIVE.range) - 0.2);
+    const fallen = [...this.units.values()].find((u) => u.kind === 'hero' && u.down && u.id !== m.id && Math.hypot(u.x - m.x, u.z - m.z) < reviveReach(m) - 0.2);
     const near = fallen?.name ?? null;
     if (useFight.getState().reviving !== near) useFight.setState({ reviving: near });
     const want = fallen && this.input.held.has('revive') ? fallen.view.characterId : null;

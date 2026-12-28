@@ -3,7 +3,7 @@ import HeroView from '../three/HeroView.jsx';
 import { lookOf } from '../three/actor.js';
 import { useLocation } from 'react-router';
 import {
-  ANSWER, ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CHAIN_TIME, CLASSES, CLASS_ANSWER, CRIT_CAP, CRIT_DAMAGE, DODGE, SPELL_SCALING, spellBonus,
+  ANSWER, ANSWER_GAP, ANSWER_LEVEL, ANSWER_TIME, ATTRS, ATTR_MAX, CHAIN_TIME, CLASSES, CLASS_ANSWER, CRIT_CAP, CRIT_DAMAGE, DODGE, dodgeRecharge, SPELL_SCALING, spellBonus,
   FIRST_JOB, HEALING, healingPower, JOB_BASE, JOB_MAX, MAX_LEVEL, PATH_STATS, PER_POINT, SKILLS, SUPERIOR, jobSkills, placeOfSkill, attackRate, canPromote, castReduction, cooldownReduction, totalCastReduction,
   MAX_ATTACK_AGI, MAX_ATTACK_RATE, SURE_HIT_DEX, TOP_FLOOR, enemyEvasion, missChance,
   evasion, heroStats, jobBonus, jobMilestones, jobChangeCost, jobsOf, moveSpeed, perfectBonus, powerOf, resetCost, skillWords,
@@ -25,7 +25,7 @@ function effectsOf(stats, perfect, classId) {
   const { attrs: a } = stats;
   return {
     str: [['Melee damage', '+' + pct(a.str * PER_POINT.one)], ['HP', '+' + pct(a.str * PER_POINT.hp)], ['Break damage', '+' + pct(a.str * PER_POINT.poise)]],
-    agi: [['Attack speed', attackRate(classId, stats).toFixed(3) + ' attacks/s'], ['Move speed', moveSpeed(stats).toFixed(2) + ' m/s'], ['Dodge recharge', (DODGE.recharge * (1 - a.agi * PER_POINT.dodge)).toFixed(3) + ' s'], ['Passive evasion', pct(evasion(a))]],
+    agi: [['Attack speed', attackRate(classId, stats).toFixed(3) + ' attacks/s'], ['Move speed', moveSpeed(stats).toFixed(2) + ' m/s'], ['Dodge recharge', dodgeRecharge(stats).toFixed(3) + ' s'], ['Passive evasion', pct(evasion(a))]],
     vit: [['Max HP', '+' + pct(a.vit * PER_POINT.vitHp)], ['Defense', '+' + a.vit * PER_POINT.vitDef]],
     int: [
       ['Magic damage', '+' + pct(a.int * PER_POINT.one)], ['Healing power', healingPower(a)], ['Mana', '+' + pct(a.int * PER_POINT.mana)],
@@ -129,7 +129,7 @@ function Training({ c }) {
   const spent = c.statPoints - left;
   const price = c.freeStats ? 0 : resetCost(c.level);
   const stats = heroStats({ ...c, attrs: draft, items: c.items.filter((i) => i.equipped) });
-  const perfect = perfectBonus(stats.attrs);
+  const perfect = perfectBonus(stats.attrs, stats.cards);
   const effects = effectsOf(stats, perfect, c.classId);
   const preview = [['Power', powerOf(stats), c.power], ['HP', stats.hp, c.stats.hp], ['DEF', stats.def, c.stats.def], ['Mana', stats.mana, c.stats.mana], ['Speed', stats.speed, c.stats.speed]];
   const suggest = (p) => {

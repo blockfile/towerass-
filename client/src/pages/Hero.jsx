@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import {
   CLASSES, SUPERIOR, ITEM_TEMPLATES, weaponClass, canPromote, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
-  canEquip, cooldownReduction, totalCastReduction, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, salvageYield, sellBlock, sellValue,
+  cardCapacity, canEquip, cooldownReduction, totalCastReduction, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, salvageYield, sellBlock, sellValue,
 } from '@ascension/shared';
 import { BagCount } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemTile, flawWords, fullName } from '../components/ItemCard.jsx';
+import CardAlbum from '../components/CardAlbum.jsx';
 import JobTab from '../components/JobTab.jsx';
 import SkillsTab from '../components/SkillsTab.jsx';
 import { SellDialog } from '../components/market/SellForm.jsx';
@@ -19,6 +20,7 @@ import { timeLeft, useCancel, useStall } from '../lib/market.js';
 import { useChange, useMe } from '../lib/me.js';
 import { floorForReaction } from '../lib/tower.js';
 import HeroView from '../three/HeroView.jsx';
+import { goodsForGold } from '../shop/shops.js';
 import chest from '../art/field-chest.svg';
 import { classColors } from '../lib/classColors.js';
 import { lookOf } from '../three/actor.js';
@@ -187,7 +189,7 @@ function OnMarket({ item, onReprice }) {
   );
 }
 
-function Detail({ item, c, worn, act, onDispose, onMarket }) {
+function Detail({ item, c, worn, act, onDispose, onMarket, onCards }) {
   const wearing = worn[item.slot];
   const fits = canEquip(CLASSES[c.classId].weapon, item);
   const need = levelToWear(item);
@@ -204,16 +206,17 @@ function Detail({ item, c, worn, act, onDispose, onMarket }) {
         ) : fits ? (
           <Button variant="primary" busy={busy} onClick={() => act.mutate({ itemId: item.id, on: true })}>{wearing ? 'Equip instead' : 'Equip'}</Button>
         ) : (
-          <p className="text-bone-dim">Requires the {weaponClass(ITEM_TEMPLATES[item.templateId].weapon).name} class. You can sell or salvage it.</p>
+          <p className="text-bone-dim">Requires the {weaponClass(ITEM_TEMPLATES[item.templateId].weapon).name} class.</p>
         )}
-        {/* Nothing can be done for a broken piece at the forge. */}
+        {cardCapacity(item) > 0 && <Button size="sm" onClick={() => onCards(item.id)}>Manage cards · {item.cards?.length ?? 0}/{cardCapacity(item)}</Button>}
+        {!!item.cards?.length && <p className="text-sm text-gold">Remove all cards before selling, salvaging or listing this item.</p>}
         {sellBlock(item) ? item.flaw !== 'broken' && <Button to="/forge" state={{ itemId: item.id }}>Enhance at the forge</Button> : item.flaw === 'broken' ? <Button size="sm" className="min-h-12" onClick={() => onMarket({ goods: { item } })}>Sell on the market</Button> : (
           <div className="grid grid-cols-2 gap-2.5">
             <Button size="sm" className="min-h-12" to="/forge" state={{ itemId: item.id }}>Enhance</Button>
             <Button size="sm" className="min-h-12 px-2" onClick={() => onMarket({ goods: { item } })}>Sell on the market</Button>
           </div>
         )}
-        {!item.equipped && (
+        {!item.equipped && !item.cards?.length && (
           <div className="grid grid-cols-2 gap-2.5">
             <Button size="sm" onClick={() => onDispose('sell', [item])}><Gain verb="Sell" things={{ gold: sellValue(item) }} /></Button>
             <Button size="sm" onClick={() => onDispose('salvage', [item])}><Gain verb="Salvage" things={salvageYield(item)} /></Button>
@@ -269,9 +272,9 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
   const [rarity, setRarity] = useState('');
   const [sort, setSort] = useState('newest');
   const [marked, setMarked] = useState(() => (makeRoom ? new Set() : null)); // null: browsing. A Set of ids: choosing what to sell or salvage.
-  const shown = useMemo(() => items.filter((i) => (!marked || i.tradeStatus !== 'listed') && (!slot || i.slot === slot) && (!rarity || i.rarity === rarity)).sort(SORT[sort][1]), [items, slot, rarity, sort, marked]);
+  const shown = useMemo(() => (marked ? goodsForGold(items) : items).filter((i) => (!slot || i.slot === slot) && (!rarity || i.rarity === rarity)).sort(SORT[sort][1]), [items, slot, rarity, sort, marked]);
   const [touched, setTouched] = useState(null);
-  const chosen = marked ? items.filter((i) => i.tradeStatus !== 'listed' && marked.has(i.id)) : [];
+  const chosen = marked ? goodsForGold(items).filter((i) => marked.has(i.id)) : [];
   const last = !beside && items.find((i) => i.id === touched);
   const toggle = (id) => setMarked((m) => {
     const next = new Set(m);
@@ -319,6 +322,7 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
         </Select>
         <Button size="sm" className="ml-auto" onClick={() => setMarked(marked ? null : new Set())}>{marked ? 'Done' : 'Sell or salvage'}</Button>
       </div>
+      {marked && items.some(i => i.cards?.length) && <p className="mb-3 text-sm text-gold">Gear with cards is protected. Remove its cards in the album to sell or salvage it.</p>}
       {shown.length ? (
         <ul className="grid grid-cols-4 gap-2.5 @sm:grid-cols-5 @lg:grid-cols-6 @2xl:grid-cols-7 @3xl:grid-cols-8 @4xl:grid-cols-10">
           {shown.map((i) => (
@@ -360,7 +364,7 @@ function Tabs({ value, onChange, tabs }) {
     <div role="tablist" aria-label="Hero" className="page-tabs" onKeyDown={step}>
       {tabs.map(([id, name, note]) => (
         <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={`tab-${id}`} aria-controls="tab-panel" aria-selected={id === value} tabIndex={id === value ? 0 : -1} onClick={() => onChange(id)}>
-          <span className="tab-label"><Glyph id={{ equipment: 'vit', job: 'crown', skills: 'power' }[id]} className="hero-tab-icon" />{name}</span>
+          <span className="tab-label"><Glyph id={{ equipment: 'vit', job: 'crown', skills: 'power', cards: 'map' }[id]} className="hero-tab-icon" />{name}</span>
           {note}
         </button>
       ))}
@@ -377,7 +381,7 @@ export default function Hero() {
   const { state } = useLocation();
   const makeRoom = !!state?.makeRoom;
   const [showBag, setShowBag] = useState(makeRoom);
-  const tab = ['skills', 'job'].includes(params.get('tab')) ? params.get('tab') : 'equipment';
+  const tab = ['skills', 'job', 'cards'].includes(params.get('tab')) ? params.get('tab') : 'equipment';
   const [picked, setPicked] = useState(null);
   const [ask, setAsk] = useState(null);
   /** { goods, listing? }: the item a price is being named for */
@@ -409,7 +413,8 @@ export default function Hero() {
     const items = ask.items.filter((i) => !kept.includes(i));
     setAsk(items.length ? { ...ask, items } : null);
   };
-  const detail = item && <Detail item={item} c={c} worn={worn} act={act} onDispose={onDispose} onMarket={setSelling} />;
+  const onCards = id => setParams({ tab: 'cards', item: id }, { replace: true, state });
+  const detail = item && <Detail item={item} c={c} worn={worn} act={act} onDispose={onDispose} onMarket={setSelling} onCards={onCards} />;
 
   const equipment = () => (
     <div className={cx('equipment-layout', showBag && 'is-bag')}>
@@ -449,9 +454,9 @@ export default function Hero() {
         onChange={(id) => setParams(id !== 'equipment' ? { tab: id } : {}, { replace: true, state })}
         tabs={[['equipment', 'Equipment'],
           ['job', 'Job & stats', !c.job && canPromote(c) ? <span className="text-sm font-bold text-verdigris">Promote</span> : c.statPoints > 0 && <span className="text-sm font-bold text-ember">+{c.statPoints}</span>],
-          ['skills', 'Skills', c.points > 0 && <span className="text-sm font-bold text-ember">+{c.points}</span>]]}
+          ['skills', 'Skills', c.points > 0 && <span className="text-sm font-bold text-ember">+{c.points}</span>], ['cards', 'Cards']]}
       />
-      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>{tab === 'skills' ? <SkillsTab key={c.id} c={c} look={look} /> : tab === 'job' ? <JobTab key={c.id} c={c} /> : equipment()}</div>
+      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>{tab === 'skills' ? <SkillsTab key={c.id} c={c} look={look} /> : tab === 'job' ? <JobTab key={c.id} c={c} /> : tab === 'cards' ? <CardAlbum key={c.id} c={c} itemId={params.get('item')} cardId={params.get('card')} /> : equipment()}</div>
     </div>
   );
 }

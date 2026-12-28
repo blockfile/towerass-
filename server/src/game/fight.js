@@ -1,3 +1,4 @@
+import { initCards, startRoom } from './cardActions.js';
 /**
  * One running fight. Pure: no sockets, database or clock; times are seconds of room time.
  *
@@ -88,6 +89,8 @@ export class Fight {
     this.rings = [];
     this.effects = [];
     this.result = null;
+    // One entry per defeated native enemy across every room, including repeated kinds.
+    this.defeated = [];
     this.killed = 0;
     this.waveSize = 0;
     this.fields = [];
@@ -111,6 +114,7 @@ export class Fight {
       tally: { damage: 0, healing: 0, taken: 0 }, skill: { reaction: 0, samples: 0, best: null, perfectDodges: 0, dodges: 0, parries: 0, hits: 0 },
     }));
     for (const h of this.heroes) {
+      initCards(h, heroes[h.id - 1].gear);
       if (h.bound.draught?.sips) for (const id of ['health', 'mana']) h.potions[id] *= h.bound.draught.sips;
     }
     this.fromStair = from === 'stair';
@@ -200,7 +204,7 @@ export class Fight {
       if (foe && u.brokenUntil > this.now) bits |= UNIT_FLAG.broken;
       if (foe && u.wounded) bits |= UNIT_FLAG.wounded;
       if (!foe && !u.online) bits |= UNIT_FLAG.offline;
-      const row = [u.id, r2(u.x), r2(u.z), r2(u.yaw), Math.ceil(u.hp), Math.round(u.shield ?? 0), foe ? Math.round((u.poise / u.poiseMax) * 100) : Math.floor(u.mana), bits];
+      const row = [u.id, r2(u.x), r2(u.z), r2(u.yaw), Math.ceil(u.hp), Math.round(u.shield ?? 0), foe ? Math.round((u.poise / u.poiseMax) * 100) : u.cards ? Math.floor(u.mana * 100) / 100 : Math.floor(u.mana), bits];
       if (u.revived) row.push(Math.round(u.revived * 100));
       return row;
     });
@@ -265,6 +269,7 @@ export class Fight {
     this.events.push({ k, ...data });
   }
   setStage(stage, lasts) {
+    startRoom(this, stage);
     this.stage = stage;
     this.stageUntil = lasts === undefined ? null : r3(this.now + lasts);
     this.emit('stage', { stage, until: this.stageUntil, walked: r3(this.walked) });
@@ -295,7 +300,7 @@ export class Fight {
       this.company(this.waveSize).forEach((id, i) => {
         const fan = heads > 2 ? 1.1 : 0.7;
         const a = lerp(-fan, fan, i / (this.waveSize - 1));
-        this.spawn(id, Math.sin(a) * 6.5, -Math.cos(a) * 6.5);
+        this.spawn(id, Math.sin(a) * 6.5, -Math.cos(a) * 6.5).cardEligible = true;
       });
     } else if (this.stage === 'breath') {
       this.setStage('boss');
@@ -305,6 +310,7 @@ export class Fight {
         else this.heal(h, h.stats.hp * 0.2);
       }
       this.boss = this.spawn(this.floor.boss, ...this.stageFor(8.5), BOSS_INTRO);
+      this.boss.cardEligible = true;
     }
   }
 
@@ -377,7 +383,7 @@ export class Fight {
     this.rings = [];
     this.fields = [];
     this.songs = [];
-    this.result = { won, progress, duration: r2(this.now), heroes: this.heroes.map((h) => this.heroResult(h)) };
+    this.result = { won, progress, defeated: this.defeated, duration: r2(this.now), heroes: this.heroes.map((h) => this.heroResult(h)) };
   }
 
   heroResult(h) {

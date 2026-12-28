@@ -70,7 +70,7 @@ export const bound = {
         return;
       }
     }
-    this.allow(h, (b?.distance ?? DODGE.distance) + 0.2, at);
+    this.allow(h, (b?.distance ?? DODGE.distance) + (h.stats.cardPace?.distance ?? 0) + 0.2, at);
     this.emit('dodge', { id: h.id, at: r3(at), dx, dz });
     if (!b) return;
     const yaw = Math.atan2(dx, dz);

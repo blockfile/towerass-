@@ -76,7 +76,7 @@ export function Dialog({ open, onClose, title, children, actions, className }) {
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className="sheet" aria-label={title} onClose={() => open && onClose?.()} onClick={(e) => e.target === ref.current && e.detail < 2 && ref.current.close()}>
+    <dialog ref={ref} className="sheet" aria-label={title} onClose={e => e.target === ref.current && open && onClose?.()} onClick={(e) => e.target === ref.current && e.detail < 2 && ref.current.close()}>
       {open && (
         <Slab className={cx('flex max-h-[90dvh] max-w-full flex-col sm:max-w-[34rem]', className)}>
           <div ref={body} tabIndex={-1} className="scroll-thin min-h-0 overflow-y-auto overscroll-contain p-4 outline-none min-[24rem]:p-6 sm:p-8">
