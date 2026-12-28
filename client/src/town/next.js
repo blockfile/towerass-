@@ -1,5 +1,5 @@
 /** What a hero in the plaza could do next. The rules are the shared ones and lib/tower.js; this only puts them in order and into words. */
-import { DIFFICULTY_IDS, INVENTORY_LIMIT, TOP_FLOOR, entryBlock, floorOf, gearChange, highestCleared, highestFor, levelFor, levelToWear } from '@ascension/shared';
+import { DIFFICULTY_IDS, INVENTORY_LIMIT, TOP_FLOOR, entryBlock, floorOf, gearChange, highestFor, levelFor, levelToWear, nextUncleared } from '@ascension/shared';
 import { number } from '../lib/format.js';
 import { placeName, wayInto } from '../lib/tower.js';
 
@@ -9,7 +9,7 @@ const DRAUGHTS = 'still';
 
 /** The way up: the next floor, on the last one the next difficulty. Without the level for it, the floor where that is to be had. */
 function climb(c) {
-  const next = Math.min(highestCleared(c.progress) + 1, TOP_FLOOR);
+  const next = nextUncleared(c.progress) ?? TOP_FLOOR;
   const difficultyId = DIFFICULTY_IDS[c.progress[next] ?? 0];
   if (!difficultyId) return null;
   if (!entryBlock(c, next, difficultyId)) {

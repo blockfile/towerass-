@@ -33,6 +33,23 @@ const fill = (p, n) => Item.insertMany(Array.from({ length: n }, () => ({ ...rin
 const bagSize = (p) => Item.countDocuments({ characterId: p.id, equipped: false });
 
 describe('settlement', () => {
+  it('keeps full access on the granted hero without marking skipped floors or party members as cleared', async () => {
+    const progress = { 1: 1, allFloorsUnlocked: true };
+    const a = await s.player({ level: 100, progress });
+    const b = await s.player({ level: 100 });
+    const party = { characterIds: [a.id, b.id], floorId: 100, difficultyId: 'legendary' };
+    await expect(startFight({ ...party, leaderId: b.id })).rejects.toMatchObject({ code: 'locked' });
+    expect((await a.me()).character.progress).toEqual(progress);
+    const { id } = await startFight({ ...party, leaderId: a.id });
+    const result = await settleFight(id, outcome(true, a, b), pay);
+    expect(result[a.id]).toMatchObject({ firstClear: true, progressed: true });
+    expect(result[b.id]).toMatchObject({ firstClear: false, progressed: false });
+    expect((await hero(a.id)).progress).toEqual({ ...progress, 100: 5 });
+    expect((await hero(b.id)).progress).toEqual({});
+    const solo = await a.solo(81, 'normal');
+    await voidFight(solo, 'aborted');
+  });
+
   it('admits the same party to the stair only after a recent defeat there, until victory', async () => {
     const [a, b] = await Promise.all([s.player(), s.player()]);
     const retry = (stair, ids = [b.id, a.id]) => startFight({ stair, characterIds: ids, leaderId: ids[0], floorId: 1, difficultyId: 'normal' });

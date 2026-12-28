@@ -100,8 +100,9 @@ function windows(t, from, to, progress) {
   return paths;
 }
 
-/** Everything that only changes with progress. `done` is the highest cleared floor. */
+/** The walls show access. Only real wins light the windows and summit star. */
 export const Tower = memo(function Tower({ t, progress, done }) {
+  const visible = progress.allFloorsUnlocked ? TOP_FLOOR : done;
   const { w, h, k, y, half, ground, crown } = t;
   const x = w / 2;
   const top = y(TOP_FLOOR);
@@ -115,13 +116,13 @@ export const Tower = memo(function Tower({ t, progress, done }) {
           <path
             key={i}
             style={{ '--trim': LOOK[region].trim }}
-            className={floor <= done ? 'fl-trim' : 'fl-trim fl-dark'}
+            className={floor <= visible ? 'fl-trim' : 'fl-trim fl-dark'}
             d={poly(points.map(([f, out]) => [t.middle(floor) + side * (half(floor) - 0.5 + out * k), y(f)]))}
           />
         );
       })}
       {BLOCKS.map(({ region, from, to, shift }) => {
-        const lit = Math.min(to, done);
+        const lit = Math.min(to, visible);
         const last = to === LOOK[region].blocks.at(-1)[1];
         const edge = half(to) + (last ? 4 : 2.2) * k;
         const deep = last ? 3 : 2;
