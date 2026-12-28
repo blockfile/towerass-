@@ -23,8 +23,9 @@ const pose = {
     const a = (0.5 + Math.sin(floor * 0.085) * 0.62) * smoothstep(floor, 1, 8) - garden * 0.72;
     // Eight or nine storeys on a wide screen; on a narrow one, whatever it takes to fit the tower's width.
     const fit = (r * 1.12) / (Math.tan((FOV * Math.PI) / 360) * aspect);
-    const d = tall ? Math.max(58, fit) : 38 + r * 1.2 + garden * 8;
-    return { eye: [Math.sin(a) * d, y + d * 0.12, Math.cos(a) * d], look: [0, y, 0], side: 0, lift: tall ? 0.23 : 0 };
+    // Frame both sides of the gate between the two map panels.
+    const d = tall ? Math.max(58, fit) : 50 + r * 1.44 + garden * 8;
+    return { eye: [Math.sin(a) * d, y + d * 0.12, Math.cos(a) * d], look: [0, y, 0], side: tall ? 0 : -0.032, lift: tall ? 0.23 : 0 };
   },
 };
 

@@ -311,19 +311,6 @@
 }
 .party-page .party-seats .is-mine { border-color:#f4c471; box-shadow:inset 0 0 1.5rem #fbba6420; }
 .party-page .party-code { text-shadow:0 0 1rem #f7c57840; }
-.slab.fd, .slab.fl { background:var(--gilt); --face:linear-gradient(155deg,#223452,#121c32 43%,#0d162a); }
-.fd .fd-header {
-  background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--region) 20%,transparent),transparent 76%);
-}
-.fd .fd-boss { background:linear-gradient(130deg,#1f314ad9,#121e3500); }
-.fd .fd-way[aria-checked=true], .fd .fd-way[aria-pressed=true] {
-  --edge:#ffd887;
-  --face:linear-gradient(#413249,#3e3036);
-}
-.fd .fd-choice { background:linear-gradient(115deg,#213653,#171f35); }
-.fl .fl-here { filter:drop-shadow(0 3px 8px #05091342); }
-.fd .fd-drops > div { height:.35rem; border-radius:2px; overflow:hidden; }
-.fd .fd-loot { background:linear-gradient(110deg,#1e354a,#131d34); }
 .loot-summary {
   display:flex;
   align-items:center;

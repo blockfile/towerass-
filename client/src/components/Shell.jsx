@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { CHARACTER_LIMIT, CLASSES, floorOf, levelsShort, shortAddress } from '@ascension/shared';
+import { CHARACTER_LIMIT, CLASSES, PARTY_LIMIT, floorOf, levelsShort, shortAddress } from '@ascension/shared';
 import { api } from '../lib/api.js';
 import { cx, number } from '../lib/format.js';
 import { setMe, useMe } from '../lib/me.js';
@@ -116,11 +116,25 @@ function HeroMenu({ me }) {
 }
 
 /** Where the party stands, on every screen but its own. */
-function PartyStrip({ party, heroId }) {
+export function PartyStrip({ party, heroId, tower = false }) {
   const mine = party.members.find((m) => m.characterId === heroId);
   const leading = party.leaderId === heroId;
   const waiting = party.members.filter((m) => m.characterId !== party.leaderId && !m.ready).length;
   const low = tooLowWords(party, heroId);
+  const ready = mine && !leading && !mine.ready && !levelsShort(mine.level, party.floorId, party.difficultyId);
+  if (tower) {
+    return (
+      <section aria-label="Your party" className="tower-party">
+        <Glyph id="party" className="tower-party-icon" />
+        <div>
+          <p><strong>Party {party.members.length}/{PARTY_LIMIT}</strong><span>Floor {party.floorId}</span></p>
+          <p className={low ? 'text-[#ff9aa9]' : 'text-bone-dim'}>{low ?? (party.members.length === 1 ? 'Waiting for heroes' : waiting ? `${waiting} not ready` : 'Everyone ready')}</p>
+        </div>
+        {ready && <Button size="sm" variant="primary" onClick={() => send('party.ready', { ready: true })}>Ready</Button>}
+        <Button size="sm" to="/party">Open party</Button>
+      </section>
+    );
+  }
   return (
     <section aria-label="Your party" className="relative z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-b border-verdigris/30 bg-dusk-900 px-4 py-2 max-sm:text-center">
       <ul className="hidden gap-1.5 sm:flex">
@@ -136,7 +150,7 @@ function PartyStrip({ party, heroId }) {
         <span className={low ? 'text-[#ff9aa9]' : 'text-bone-dim'}>{low ?? (party.members.length === 1 ? 'Nobody has joined yet.' : waiting ? `Waiting for ${waiting} to be ready.` : 'Everyone is ready.')}</span>
       </p>
       <div className="flex shrink-0 gap-2">
-        {mine && !leading && !mine.ready && !levelsShort(mine.level, party.floorId, party.difficultyId) && <Button size="sm" variant="primary" onClick={() => send('party.ready', { ready: true })}>Ready</Button>}
+        {ready && <Button size="sm" variant="primary" onClick={() => send('party.ready', { ready: true })}>Ready</Button>}
         <Button size="sm" to="/party">Open party</Button>
       </div>
     </section>
@@ -216,7 +230,7 @@ export default function Shell({ wallet = null }) {
           <Button to={`/fight/${me.fight.id}`} variant="primary" size="sm">Return to the fight</Button>
         </div>
       )}
-      {party && !me.fight && pathname !== '/party' && <PartyStrip party={party} heroId={c.id} />}
+      {party && !me.fight && pathname !== '/party' && pathname !== '/tower' && <PartyStrip party={party} heroId={c.id} />}
       <main id="main" tabIndex={-1} className="relative isolate flex flex-1 flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:pb-0">
         {room && <div key={room} className="room" aria-hidden="true"><img src={room} alt="" onLoad={(e) => e.currentTarget.classList.add('is-here')} /></div>}
         <Suspense fallback={<Loading />}>
