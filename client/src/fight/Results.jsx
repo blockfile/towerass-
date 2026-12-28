@@ -216,7 +216,14 @@ export default function Results({ fightId, result: r, allies }) {
               <Fact name="Base EXP">+{number(r.exp)}</Fact>
               {r.jobExp > 0 && <Fact name={r.master ? 'Job EXP · Master floor' : 'Job EXP'}>+{number(r.jobExp)}{r.crownJobExp > 0 && ' including ' + r.crownJobExp + ' from the crown'}</Fact>}
               {levels > 0 && <Fact name="Base level">{r.before.level} → {r.after.level}</Fact>}
-              {r.jobLevel > r.oldJobLevel && <Fact name="Job level">{r.oldJobLevel} → {r.jobLevel}</Fact>}
+              {r.jobLevel > r.oldJobLevel && (
+                <Fact name="Job level">
+                  {r.oldJobLevel} → {r.jobLevel}
+                  {Object.entries(r.jobStatGains ?? {}).map(([stat, gain]) => (
+                    <span key={stat} className="ml-2 inline-block text-sm text-verdigris">+{gain} {stat.toUpperCase()}</span>
+                  ))}
+                </Fact>
+              )}
               {r.finds?.length > 0 && <Fact name={r.won ? 'On the way' : 'Finds lost'}>{r.finds.join(' · ')}</Fact>}
             </dl>
             {me?.character && !me.fight ? <Experience character={me.character} /> : (

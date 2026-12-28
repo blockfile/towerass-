@@ -368,3 +368,20 @@
   .support-controls button { padding: 1px 4px; }
   .support-controls span { padding: 0; }
 }
+
+.hud-hero .hero-name {
+  pointer-events: auto;
+  cursor: help;
+  touch-action: none;
+  user-select: none;
+}
+.hud-hero .hero-name strong { text-decoration: underline dotted #9bafc4; text-underline-offset: .18em; }
+.hud-hero .hero-name:is(:hover,:focus-visible) { color: var(--light); }
+.uses-touch .hud-party { z-index: 1; }
+.combat-stats { width: 100%; margin-top: .55rem; text-align: right; }
+.combat-stats :is(th,td) { padding: .25rem .15rem; border-top: 1px solid #7895b843; }
+.combat-stats th:first-child { text-align: left; }
+.combat-stats thead { font-size: .78rem; color: #b1c5dd; }
+.combat-stats td:last-child { font-weight: 700; }
+.combat-stats .is-buffed { background: #7db5ee1a; }
+.combat-stats .is-buffed td:nth-child(4) { font-weight: 700; color: #a9cdff; }

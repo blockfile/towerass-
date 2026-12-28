@@ -50,7 +50,7 @@ function Card({ anchor, id, close, children }) {
 }
 
 /** Uses the original DOM element, including its ref and any drag or touch handlers. */
-export default function HoverTip({ as: Tag = 'span', tip, children, onPointerDown, ...props }) {
+export default function HoverTip({ as: Tag = 'span', tip, children, onPointerDown, showOnPress = false, ...props }) {
   const id = useId();
   const [anchor, setAnchor] = useState(null);
   const close = useCallback(() => setAnchor(null), []);
@@ -59,7 +59,12 @@ export default function HoverTip({ as: Tag = 'span', tip, children, onPointerDow
       <Tag {...props} aria-describedby={anchor && tip ? id : undefined}
         onPointerEnter={(e) => { if (tip && !e.buttons && e.pointerType !== 'touch') setAnchor(e.currentTarget); }}
         onPointerLeave={close}
-        onPointerDown={(e) => { close(); onPointerDown?.(e); }}
+        onPointerDown={(e) => {
+          // Touch emits pointerleave on release. Only non-action targets opt in.
+          if (showOnPress && tip) setAnchor(e.currentTarget);
+          else close();
+          onPointerDown?.(e);
+        }}
         onFocus={(e) => { if (tip && e.currentTarget.matches(':focus-visible')) setAnchor(e.currentTarget); }}
         onBlur={close}
       >{children}</Tag>

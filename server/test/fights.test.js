@@ -188,8 +188,8 @@ describe('settlement', () => {
       return (await settleFight(id, outcome(won, p), pay))[p.id];
     };
     const p = await s.player({ exp: 100, jobLevel: 1, jobExp: 25 });
-    expect(await play(p, 1)).toMatchObject({ after: { level: 2 }, newPoints: 1, opened: ['whirlwind'] });
-    expect(await play(p, 1)).toMatchObject({ after: { level: 2 }, newPoints: 0, opened: [] });
+    expect(await play(p, 1)).toMatchObject({ after: { level: 2 }, jobStatGains: { vit: 1 }, newPoints: 1, opened: ['whirlwind'] });
+    expect(await play(p, 1)).toMatchObject({ after: { level: 2 }, jobStatGains: {}, newPoints: 0, opened: [] });
     // The guardian of floor 5 teaches two points, once, and only a winner.
     const q = await s.player({ level: 9, progress: { 1: 1, 2: 1, 3: 1, 4: 1 }, skills: { strike: 7, shieldBash: 1, whirlwind: 2 } });
     expect(await play(q, 5, false)).toMatchObject({ newPoints: 0, opened: [] });

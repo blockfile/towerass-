@@ -29,11 +29,43 @@ test('first and second job milestones stay within their point budgets', () => {
     assert.equal(Math.max(...levels), 70);
     assert.equal(G.placeOfSkill(j.chain).opens, 45);
     assert.equal(G.placeOfSkill(j.master).opens, 55);
-    for (let n = 1; n <= 70; n++) {
-      const bonuses = G.jobBonus(j.classId, n, n > 40 ? j.id : null);
-      assert.equal(Object.values(bonuses).reduce((a, b) => a + b), Math.floor(n / 3));
+    const first = G.jobMilestones(j.classId);
+    const all = G.jobMilestones(j.classId, j.id);
+    assert.equal(first.length, 24);
+    assert.equal(all.length, 44);
+    assert.deepEqual(all.slice(0, first.length), first);
+    assert.deepEqual([first[0].level, first.at(-1).level, all[24].level, all.at(-1).level], [2, 40, 41, 70]);
+    for (const [i, { level, stat }] of all.entries()) {
+      assert.ok(G.ATTRS.includes(stat));
+      assert.ok(Number.isInteger(level));
+      if (i) assert.ok(level > all[i - 1].level && level <= all[i - 1].level + 2);
     }
+    const expected = Object.fromEntries(G.ATTRS.map(k => [k, 0]));
+    assert.deepEqual(G.jobBonus(j.classId, undefined, j.id), expected);
+    for (let n = 1; n <= 70; n++) {
+      const reward = all.find(m => m.level === n);
+      if (reward) expected[reward.stat]++;
+      assert.deepEqual(G.jobBonus(j.classId, n, j.id), expected);
+    }
+    assert.deepEqual(G.jobBonus(j.classId, 100, j.id), expected);
+    assert.deepEqual(G.jobBonus(j.classId, 70), G.jobBonus(j.classId, 40, j.id));
   }
+});
+
+test('banked EXP and job switches apply only the current path, leaving trained ranks intact', () => {
+  const attrs = { ...G.startingAttrs(), str: 99, agi: 99 };
+  const hero = { classId: 'assassin', level: 100, attrs, jobLevel: 40, jobExp: 1e6 };
+  assert.deepEqual(G.jobBonus('assassin', 40), { str: 6, agi: 8, vit: 0, int: 0, dex: 5, luk: 5 });
+  assert.deepEqual(G.totalAttrs({ ...hero, job: 'holdfast', jobLevel: 70 }), G.totalAttrs(hero));
+  const promoted = { ...hero, job: 'duskwalker', ...G.promotionProgress(hero, 'duskwalker') };
+  assert.equal(promoted.jobLevel, 70);
+  assert.deepEqual(G.heroStats(promoted).attrs, { str: 109, agi: 114, vit: 1, int: 1, dex: 9, luk: 12 });
+  const switched = { ...promoted, job: 'plaguewright' };
+  assert.deepEqual(G.heroStats(switched).attrs, { str: 107, agi: 110, vit: 1, int: 7, dex: 13, luk: 8 });
+  assert.deepEqual(G.totalAttrs({ ...switched, job: promoted.job }), G.totalAttrs(promoted));
+  assert.equal(G.statPointsLeft(switched), 0);
+  assert.equal(G.statPointsLeft({ ...switched, attrs: G.startingAttrs() }), 490);
+  assert.deepEqual(attrs, { ...G.startingAttrs(), str: 99, agi: 99 });
 });
 
 test('any two trained stats can reach 99 at base 100 with no bonuses required', () => {
@@ -61,8 +93,8 @@ test('Bulwark training and Holdfast progression reward vitality while Reaver ret
   assert.deepEqual(G.statsOf('stormwall'), ['vit', 'dex']);
   const tank = G.jobBonus('warrior', 70, 'holdfast');
   const damage = G.jobBonus('warrior', 70, 'reaver');
-  assert.equal(tank.vit, damage.vit + 5);
-  assert.equal(tank.str, damage.str - 5);
+  assert.deepEqual(tank, { str: 9, agi: 5, vit: 21, int: 0, dex: 9, luk: 0 });
+  assert.deepEqual(damage, { str: 16, agi: 10, vit: 11, int: 0, dex: 7, luk: 0 });
   assert.deepEqual(G.statsOf('strike'), ['str']);
 });
 
@@ -123,7 +155,7 @@ test('paid ranks have increasing costs and job bonuses are free', () => {
   assert.equal(G.statPoints(40), 121);
   assert.equal(G.statPoints(100), 490);
   assert.equal(G.statPointsLeft(hero), 466);
-  assert.equal(Object.values(G.jobBonus(hero.classId, hero.jobLevel, hero.job)).reduce((a, b) => a + b), 23);
+  assert.equal(Object.values(G.jobBonus(hero.classId, hero.jobLevel, hero.job)).reduce((a, b) => a + b), 44);
   assert.ok(G.heroStats(hero).hp > G.heroStats({ ...hero, attrs: G.startingAttrs() }).hp);
   const before = G.skillAt('shieldBash', 5).power;
   const cast = G.skillOf({ attrs: G.totalAttrs(hero) }, 'shieldBash', 5);
