@@ -38,11 +38,11 @@ test('what a roll does to a piece', () => {
   const at = (enhance, flaw, roll) => G.enhanceResult(piece(enhance, flaw), roll);
   assert.deepEqual(at(0, undefined, 99.9), { result: 'up', enhance: 1, flaw: undefined });
   assert.deepEqual(at(3, 'cracked', 99.9), { result: 'up', enhance: 4, flaw: 'cracked' });
-  assert.deepEqual(at(4, undefined, 79.9), { result: 'up', enhance: 5, flaw: undefined });
-  assert.deepEqual(at(4, undefined, 80), { result: 'back', enhance: 3, flaw: 'cracked' });
+  assert.deepEqual(at(4, undefined, 84.9), { result: 'up', enhance: 5, flaw: undefined });
+  assert.deepEqual(at(4, undefined, 85), { result: 'back', enhance: 3, flaw: 'cracked' });
   assert.deepEqual(at(5, undefined, 99.9), { result: 'back', enhance: 4, flaw: 'cracked' });
-  assert.deepEqual(at(5, 'cracked', 86.9), { result: 'back', enhance: 4, flaw: 'cracked' });
-  assert.deepEqual(at(5, 'cracked', 87), { result: 'break', enhance: 5, flaw: 'broken' });
+  assert.deepEqual(at(5, 'cracked', 89.9), { result: 'back', enhance: 4, flaw: 'cracked' });
+  assert.deepEqual(at(5, 'cracked', 90), { result: 'break', enhance: 5, flaw: 'broken' });
 });
 
 test('the +15 cap stays rare over the full path, including retries after downgrades', () => {
@@ -59,10 +59,10 @@ test('the +15 cap stays rare over the full path, including retries after downgra
     whole *= up;
     reach[n + 1] = whole + cracked;
   }
-  assert.ok(reach[7] > .76 && reach[7] < .77);
-  assert.ok(reach[10] > .24 && reach[10] < .25);
-  assert.ok(reach[12] > .048 && reach[12] < .05);
-  assert.ok(reach[15] > 1 / 2600 && reach[15] < 1 / 2500);
+  assert.ok(reach[7] > .85 && reach[7] < .86);
+  assert.ok(reach[10] > .41 && reach[10] < .42);
+  assert.ok(reach[12] > .11 && reach[12] < .12);
+  assert.ok(reach[15] > 1 / 310 && reach[15] < 1 / 290);
 });
 
 test('costs rise with every level; embers pay for the safe tries only', () => {
