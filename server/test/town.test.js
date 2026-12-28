@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FOUNTAIN, JUMP_TIME, SPRINT, PLACES, Rng, TOWN_BODY, TOWN_LIMIT, TOWN_SOLIDS, TOWN_SPAWN, TOWN_SPEED, placeOf, townFree, townPath, townStep } from '@ascension/shared';
+import { FOUNTAIN, JUMP_TIME, SPRINT, seatNear, PLACES, Rng, TOWN_BODY, TOWN_LIMIT, TOWN_SOLIDS, TOWN_SPAWN, TOWN_SPEED, placeOf, townFree, townPath, townStep } from '@ascension/shared';
 import { createTown, wayLength } from '../src/net/town.js';
 
 /** Messages to each hero, in order. A slow hero misses droppable ones. */
@@ -323,6 +323,35 @@ describe('walking', () => {
       go('a', Math.round(x * 100) / 100, Math.round(z * 100) / 100);
     }
     expect(gateway.read('a', 'town.put')).toEqual([]);
+  });
+
+  it('reserves a nearby seat once, synchronizes posture and frees it on movement or departure', async () => {
+    const a = await enter('a'), b = await enter('b');
+    const target = [FOUNTAIN.x, FOUNTAIN.z + FOUNTAIN.r + TOWN_BODY + .05];
+    const { id } = seatNear(...target);
+    const claim = (who, sitting) => town.handle(who, { t: 'town.seat', seat: { id, sitting } });
+    await claim('a', true);
+    expect(gateway.read('a', 'town.seat')[0].seat).toBeNull();
+    expect(gateway.read('b', 'town.seat')).toHaveLength(0);
+    walk('a', [a.x, a.z], target);
+    walk('b', [b.x, b.z], target);
+    await claim('a', false);
+    await claim('a', true);
+    expect(gateway.read('b', 'town.seat').map((m) => m.seat)).toEqual([{ id, sitting: false }, { id, sitting: true }]);
+    expect((await enter('a')).seat).toEqual({ id, sitting: true });
+    expect((await seen('a')).seat).toEqual({ id, sitting: true });
+    await claim('b', true);
+    expect(gateway.read('b', 'town.seat')[0]).toMatchObject({ n: b.n, seat: null, taken: true });
+    wait(.2);
+    go('a', target[0], target[1] + .5);
+    expect(gateway.read('b', 'town.seat')[0]).toMatchObject({ n: a.n, seat: null });
+    await claim('b', true);
+    expect((await seen('b')).seat).toEqual({ id, sitting: true });
+    leave('b');
+    await claim('a', true);
+    expect((await seen('a')).seat).toEqual({ id, sitting: true });
+    await town.handle('a', { t: 'town.seat', seat: null });
+    expect((await seen('a')).seat).toBeUndefined();
   });
 
   it('passes a jump to others once and verifies sprint steps against the town map', async () => {

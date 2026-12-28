@@ -88,4 +88,19 @@ const sit = { dur: 0.8, at: 0.8, hold: true, keys: {
   foreL: [[0.35, -0.4, 0, 0], [0.8, -0.5, 0, -0.25]],
 } };
 
-export const EMOTE_CLIPS = { wave, cheer, bow, dance, sit };
+/** Hips on the edge, hands on the thighs and boots hanging over the lip. */
+const perch = { dur: 0.55, at: 0.55, hold: true, keys: {
+  body: [[0.22, 0, -0.25, 0.05], [0.55, 0, -0.71, 0]],
+  chest: [[0.22, 0.38, 0, 0], [0.55, 0.1, 0, 0]],
+  head: [[0.22, -0.25, 0, 0], [0.55, -0.08, 0, 0]],
+  legR: [[0.22, -0.92, 0, -0.07], [0.55, -1.58, 0, -0.1]],
+  legL: [[0.22, -0.92, 0, 0.07], [0.55, -1.58, 0, 0.1]],
+  shinR: [[0.22, 1.35, 0, 0], [0.55, 1.49, 0, 0]],
+  shinL: [[0.22, 1.35, 0, 0], [0.55, 1.56, 0, 0]],
+  armR: [[0.22, -0.7, 0, -0.22], [0.55, -0.14, 0, -0.06]],
+  armL: [[0.22, -0.7, 0, 0.22], [0.55, -0.14, 0, 0.06]],
+  foreR: [[0.55, -0.95, 0, 0.38]],
+  foreL: [[0.55, -0.95, 0, -0.38]],
+} };
+
+export const EMOTE_CLIPS = { wave, cheer, bow, dance, sit, perch };

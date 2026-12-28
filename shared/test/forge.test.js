@@ -62,7 +62,7 @@ test('the +15 cap stays rare over the full path, including retries after downgra
   assert.ok(reach[7] > .85 && reach[7] < .86);
   assert.ok(reach[10] > .41 && reach[10] < .42);
   assert.ok(reach[12] > .11 && reach[12] < .12);
-  assert.ok(reach[15] > 1 / 310 && reach[15] < 1 / 290);
+  assert.ok(reach[15] > 1 / 380 && reach[15] < 1 / 350);
 });
 
 test('costs rise with every level; embers pay for the safe tries only', () => {

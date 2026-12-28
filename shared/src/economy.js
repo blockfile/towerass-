@@ -92,11 +92,11 @@ export const FLAWS = ['cracked', 'broken'];
 /**
  * The tries that can fail, for +5 to +15, in percent: [works, falls back one level, breaks]. This is a cracked piece. A whole
  * one never breaks: its first failure sets it back and leaves it cracked.
- * With retries until a break, about 42% of whole +4 pieces reach +10 and 1 in 297 reaches +15.
+ * With retries until a break, about 42% of whole +4 pieces reach +10 and 1 in 367 reaches +15.
  */
 const ODDS = [
   [85, 7, 8], [80, 10, 10], [75, 12, 13], [70, 15, 15], [65, 17, 18], [55, 22, 23],
-  [45, 23, 32], [40, 23, 37], [35, 22, 43], [30, 20, 50], [20, 20, 60],
+  [45, 23, 32], [40, 23, 37], [34, 22, 44], [28, 20, 52], [18, 20, 62],
 ];
 
 /** What the next try can do, in percent: { up, back, break }. Null when there is none: at the maximum, and for a broken piece. */

@@ -52,6 +52,16 @@ export const EMOTE_IDS = EMOTES.map((e) => e.id);
 /** Where heroes first appear: the south side of the fountain, looking at the Tower. */
 export const TOWN_SPAWN = { x: 0, z: 97, yaw: Math.PI };
 export const POND = { x: -33, z: 52, r: 8.5 };
+/** Where each of the places stands. Their solids are in TOWN_SOLIDS, their doors in PLACES. */
+export const TOWN_SITES = {
+  forge: { at: [-27.5, 0, 84], ry: Math.PI / 2 },
+  market: { at: [27.5, 0, 84], ry: -Math.PI / 2 },
+  hall: { at: [-22.6, 0, 112.6], ry: Math.PI * 0.75 },
+  inn: { at: [22.6, 0, 112.6], ry: -Math.PI * 0.75 },
+  vault: { at: [29, 0, 57], ry: -Math.PI / 2 },
+  still: { at: [19.2, 0, 96.2], ry: -2.12 },
+};
+
 export const FOUNTAIN = { x: 0, z: 84, r: 3.8 };
 export const SQUARE = { x: 0, z: 84, r: 17 };
 
@@ -123,6 +133,7 @@ export const FURNITURE = [
   { kind: 'planter', x: -7, z: 101.6, ry: 0, r: 0.95 },
   { kind: 'planter', x: 7, z: 101.6, ry: 0.4, r: 0.95 },
   ...[-1, 1].flatMap((s) => [-1, 1].map((e) => ({ kind: 'bench', x: s * 9, z: 84 + e * 9, ry: Math.atan2(-s, -e), w: 2.3, d: 0.9 }))),
+  ...[-1, 1].map((s) => ({ kind: 'chair', x: s * 6.7, z: 88.8, ry: Math.atan2(-s * 6.7, -4.8), w: 1, d: 0.9 })),
   // Hedges beside the avenue, and the posts of the park gate.
   { kind: 'hedge', x: -9.2, z: 43.9, ry: 0, w: 1.1, d: 9.2 }, { kind: 'hedge', x: -9.2, z: 60.1, ry: 0, w: 1.1, d: 11.4 },
   { kind: 'hedge', x: 9.2, z: 49.4, ry: 0, w: 1.1, d: 7 }, { kind: 'hedge', x: 9.2, z: 63.6, ry: 0, w: 1.1, d: 5.2 },
@@ -133,6 +144,54 @@ export const FURNITURE = [
   { kind: 'bench', x: -18.2, z: 56, ry: -1.8, w: 2.3, d: 0.9 },
   { kind: 'bench', x: -29.4, z: 37.6, ry: -0.2, w: 2.3, d: 0.9 },
 ];
+
+// The four carved posts interrupt the flat capstones.
+export const FOUNTAIN_RIM = Array.from({ length: 16 }, (_, i) => ({ yaw: i * Math.PI / 8, post: i % 4 === 2 }));
+export const PORCH_BENCHES = {
+  hall: { at: [-5, 0, 4.2], k: 0.95 },
+  inn: { at: [-3.1, 0.18, 4.15], k: 1 },
+};
+
+function furnitureSeats({ x, z, ry: yaw, kind }, base = 0, scale = 1) {
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  return (kind === 'chair' ? [0] : [-0.53, 0.53]).map((side) => ({
+    kind, yaw, y: base + 0.555 * scale,
+    x: x + (side * cos + 0.06 * sin) * scale,
+    z: z + (0.06 * cos - side * sin) * scale,
+  }));
+}
+
+// A seat is an offset from a legal walking position. Dismounting always returns
+// to that position, so a jump cannot cut through a wall or cross the water.
+export const TOWN_SEATS = [
+  ...FOUNTAIN_RIM.filter((s) => !s.post).map(({ yaw }) => ({
+    kind: 'fountain rim', yaw, y: 0.76,
+    x: FOUNTAIN.x + Math.sin(yaw) * 3.48, z: FOUNTAIN.z + Math.cos(yaw) * 3.48,
+  })),
+  ...FURNITURE.filter((f) => f.kind === 'bench' || f.kind === 'chair').flatMap((f) => furnitureSeats(f)),
+  ...Object.entries(PORCH_BENCHES).flatMap(([id, { at: [u, y, v], k }]) => {
+    const { at: [x, , z], ry } = TOWN_SITES[id];
+    return furnitureSeats({
+      kind: 'bench', ry,
+      x: x + u * Math.cos(ry) + v * Math.sin(ry),
+      z: z + v * Math.cos(ry) - u * Math.sin(ry),
+    }, y, k);
+  }),
+].map((spot, id) => ({ ...spot, id }));
+
+export const SEAT_REACH = 1.7;
+export function seatNear(x, z, occupied) {
+  let best = null;
+  let distance = SEAT_REACH ** 2;
+  for (const spot of TOWN_SEATS) {
+    const d = (x - spot.x) ** 2 + (z - spot.z) ** 2;
+    if (d <= distance && !occupied?.(spot.id)) {
+      best = spot;
+      distance = d;
+    }
+  }
+  return best;
+}
 
 /** Blades left for climbers who did not come back: [x, z, ry, height]. */
 export const SWORDS = [

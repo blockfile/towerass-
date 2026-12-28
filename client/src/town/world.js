@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { doorSound } from '../fight/sound.js';
 import {
-  CHAT_LIMIT, EMOTE_IDS, PLACES, TOWNSFOLK, JUMP_TIME, SPRINT, TOWN_SPAWN, TOWN_SPEED, placeAt, placeOf, townHeight, townPath, townStep, yawTo,
+  CHAT_LIMIT, EMOTE_IDS, PLACES, TOWNSFOLK, JUMP_TIME, SPRINT, TOWN_SPAWN, TOWN_SPEED, placeAt, placeOf, seatNear, townHeight, townPath, townStep, yawTo,
 } from '@ascension/shared';
 import { beginJump, jumpHeight } from '../three/travel.js';
 import { lookOf } from '../three/actor.js';
@@ -24,6 +24,7 @@ import { Crowd } from './crowd.js';
 import { DRESS } from './folkDress.js';
 import { TownInput } from './input.js';
 import { Labels } from './labels.js';
+import { placeOnSeat } from './seating.js';
 import { firstWall, middleOf } from './sight.js';
 import { addChat, isMuted, setMuted, useMuted, useTown } from './store.js';
 
@@ -149,6 +150,11 @@ export class Town {
       net.on('town.f', ({ u }) => this.receive(u)),
       net.on('town.hero', ({ hero }) => this.refresh(hero)),
       net.on('town.say', (m) => this.heard(m)),
+      net.on('town.seat', ({ n, seat, taken }) => {
+        const person = n === this.n ? this.me : this.people.get(n);
+        if (person) person.seat = seat;
+        if (taken) toast('Someone just took that seat.');
+      }),
       net.on('town.jump', ({ n }) => beginJump(this.people.get(n)?.body)),
       net.on('town.emote', ({ n, id }) => n !== this.n && this.gesture(this.people.get(n)?.body, id)),
       net.on('town.put', (m) => this.put(m)),
@@ -231,11 +237,13 @@ export class Town {
   }
 
   /** The server's answer: where I am and who else is here. */
-  load({ n, x, z, yaw, heroes, counts }) {
+  load({ n, x, z, yaw, seat, heroes, counts }) {
     clearTimeout(this.retry);
     clearTimeout(this.lingering);
     this.n = n;
     this.here = true;
+    this.me.seat = seat;
+    this.seatInput = null;
     if (!this.live) this.appear({ x, z, yaw });
     else this.put({ x, z, yaw });
     this.from = null;
@@ -309,7 +317,7 @@ export class Town {
       return;
     }
     const { x, z, yaw } = hero;
-    const p = { n: hero.n, view: hero, x, z, yaw, samples: [[clock(), x, z, yaw]] };
+    const p = { n: hero.n, view: hero, seat: hero.seat, x, z, yaw, samples: [[clock(), x, z, yaw]] };
     p.body = this.crowd.add({ classId: hero.classId, look: hero.look, x, y: townHeight(x, z), z, yaw });
     p.tag = this.labels.add('hero', p, this.tagOf(hero));
     this.people.set(hero.n, p);
@@ -325,6 +333,7 @@ export class Town {
     if (!p) return;
     const old = p.view;
     p.view = hero;
+    p.seat = hero.seat;
     if (JSON.stringify(old.look) !== JSON.stringify(hero.look)) this.crowd.dress(p.body, hero.look);
     if (old.level !== hero.level || old.party !== hero.party || old.name !== hero.name) this.labels.set(p.tag, this.tagOf(hero));
     this.listPeople = true;
@@ -392,12 +401,13 @@ export class Town {
       if (step > 4) this.shine(p.x, p.z);
       Object.assign(body, { x: p.x, z: p.z, y: townHeight(p.x, p.z), yaw: p.yaw });
       body.speed = step > 4 ? 0 : damp(body.speed, step / Math.max(dt, 0.001), 14, dt);
-      p.tag.at.set(p.x, body.y + this.headOf(body), p.z);
+      placeOnSeat(body, p.seat, dt);
+      p.tag.at.set(body.x, body.y + this.headOf(body), body.z);
     }
   }
   /** Tags hang over the head, and come down with a hero who sits. */
   headOf(body) {
-    const low = body.fig?.clip === 'sit' && !body.fig.rising ? 0.7 : 0;
+    const low = (body.fig?.clip === 'sit' || body.fig?.clip === 'perch') && !body.fig.rising ? 0.7 : 0;
     body.head = body.head === undefined ? 2.25 : body.head + ((body.fig?.height ?? 1.95) + 0.3 - low - body.head) * 0.12;
     return body.head + jumpHeight((body.jumpTime ?? 0) / JUMP_TIME);
   }
@@ -420,6 +430,8 @@ export class Town {
   }
   emote(id) {
     if (!this.live || this.leaving || !EMOTE_IDS.includes(id)) return;
+    if (id === 'sit' && (this.me.seat || this.availableSeat())) return this.sit();
+    if (this.me.seat?.sitting) this.setSeat({ ...this.me.seat, sitting: false });
     if (id !== 'wave') this.stand();
     this.gesture(this.me.body, id);
     if (this.here) net.send({ t: 'town.emote', id });
@@ -526,6 +538,7 @@ export class Town {
     this.halt();
     if (this.near) this.talk(this.near);
     else if (this.place) this.goIn(this.place.id);
+    else this.sit();
   }
   onUse(fn) {
     this.used = fn;
@@ -603,6 +616,13 @@ export class Town {
     }
     const [ix, iz] = this.view.arriving ? [0, 0] : this.input.move;
     const push = Math.hypot(ix, iz);
+    if (me.seat) {
+      // Holding forward through a landing must not immediately step back off.
+      if (push <= 0.12) this.seatInput = null;
+      const held = this.seatInput && ix * this.seatInput[0] + iz * this.seatInput[1] > 0.7 * push;
+      if (!this.way && (held || push <= 0.12)) return 0;
+      this.setSeat(null);
+    }
     if (this.later && clock() > this.later.at) this.again(this.later.way);
     if (push > 0.12) {
       this.stand();
@@ -656,15 +676,50 @@ export class Town {
     then?.();
   }
 
+  availableSeat() {
+    return seatNear(this.me.x, this.me.z, (id) => {
+      for (const p of this.people.values()) if (p.seat?.id === id) return true;
+      return false;
+    });
+  }
+  setSeat(seat) {
+    const { me } = this;
+    if (seat && !me.seat) {
+      this.stand();
+      this.report(true);
+      me.pace = 0;
+      const [x, z] = this.input.move;
+      const strength = Math.hypot(x, z);
+      this.seatInput = strength > 0.12 ? [x / strength, z / strength] : null;
+    }
+    me.seat = seat;
+    if (this.here) net.send({ t: 'town.seat', seat });
+  }
+  sit() {
+    const current = this.me.seat;
+    const spot = current ?? this.availableSeat();
+    if (spot) this.setSeat({ id: spot.id, sitting: !current?.sitting });
+  }
+  landOnSeat() {
+    const { me } = this;
+    const phase = me.body.jumpTime / JUMP_TIME;
+    if (me.seat || this.jumpedOff || !(phase >= 0.22 && phase <= 0.68)) return;
+    const spot = this.availableSeat();
+    if (!spot) return;
+    if (me.pace > 0.5 && (spot.x - me.x) * me.dx + (spot.z - me.z) * me.dz < 0.15) return;
+    this.setSeat({ id: spot.id, sitting: false });
+  }
   jump() {
     if (!this.live || this.leaving || this.view.arriving || this.view.mapOn || !beginJump(this.me.body)) return;
+    this.jumpedOff = !!this.me.seat;
+    if (this.jumpedOff) this.setSeat(null);
     if (this.here) net.send({ t: 'town.jump' });
   }
 
-  report() {
+  report(force = false) {
     if (!this.here || this.leaving || !net.online()) return;
     const now = clock();
-    if (now - this.sent.at < (this.prompted ? REPORT : UNPROMPTED)) return;
+    if (!force && now - this.sent.at < (this.prompted ? REPORT : UNPROMPTED)) return;
     const [x, z] = [round(this.me.x), round(this.me.z)];
     const yaw = round(Math.atan2(Math.sin(this.me.yaw), Math.cos(this.me.yaw)));
     if (x === this.sent.x && z === this.sent.z && yaw === this.sent.yaw) return;
@@ -681,6 +736,12 @@ export class Town {
       if (d < least) [near, least] = [f, d];
     }
     let place = placeAt(me.x, me.z);
+    if (me.seat) near = place = null;
+    const seat = me.seat ? (me.seat.sitting ? 'sitting' : 'standing') : this.availableSeat()?.kind ?? null;
+    if (seat !== this.seatPrompt) {
+      this.seatPrompt = seat;
+      useTown.setState({ seat });
+    }
     if (near && place) {
       if (least <= Math.hypot(place.door[0] - me.x, place.door[1] - me.z)) place = null;
       else near = null;
@@ -795,11 +856,14 @@ export class Town {
     const { me } = this;
 
     const speed = this.live ? this.steer(dt) : 0;
+    if (this.live && me.body.jumpTime != null) this.landOnSeat();
     const settle = Math.exp(-9 * dt);
     me.ox *= settle;
     me.oz *= settle;
-    const y = this.leaving?.id === 'gate' ? 1.6 : townHeight(me.x, me.z);
-    Object.assign(me.body, { x: me.x + me.ox, y, z: me.z + me.oz, yaw: me.yaw, speed });
+    const ground = this.leaving?.id === 'gate' ? 1.6 : townHeight(me.x, me.z);
+    Object.assign(me.body, { x: me.x + me.ox, y: ground, z: me.z + me.oz, yaw: me.yaw, speed });
+    placeOnSeat(me.body, me.seat, dt);
+    const { y } = me.body;
     this.focus.set(me.body.x, y, me.body.z);
     me.tag.at.set(me.body.x, y + this.headOf(me.body), me.body.z);
     this.report();
@@ -808,7 +872,7 @@ export class Town {
     if (this.live) this.look();
 
     const arriving = this.view.arriving;
-    this.view.update(dt, camera, size, { x: me.body.x, y, z: me.body.z, yaw: me.yaw, speed, sent: this.led });
+    this.view.update(dt, camera, size, { x: me.body.x, y, z: me.body.z, yaw: me.yaw, speed, sent: this.led, seat: me.seat });
     if (this.live && !this.leaving) me.body.hidden = this.view.inside && this.view.above < 0.2;
     if (arriving && !this.view.arriving) useTown.setState({ arriving: false });
     this.spread();

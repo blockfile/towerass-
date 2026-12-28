@@ -89,6 +89,19 @@ export function well(s, { tint = STONE, tiles = '#5c4660' } = {}) {
   return p;
 }
 
+export function chair() {
+  const p = P();
+  for (const x of [-0.36, 0.36]) {
+    for (const z of [-0.26, 0.26]) p.add(taper(0.12, 0.09, 0.47, 0.12, 0.09), IRON, { p: [x, 0.235, z] });
+    beam(p, [x, 0.42, -0.28], [x, 1.34, -0.42], 0.1, IRON);
+    p.add(octa(0.095), BRASS, { p: [x, 1.36, -0.42] });
+  }
+  p.add(box(0.95, 0.11, 0.72), '#905436', { p: [0, 0.5, 0] });
+  for (const y of [0.85, 1.1]) p.add(box(0.87, 0.21, 0.08), '#ac6742', { p: [0, y, -0.36], r: [-0.15, 0, 0] });
+  p.add(octa(0.12), BRASS, { p: [0, 1.1, -0.31], s: [1, 1.5, 0.4] });
+  return p;
+}
+
 /** Bench, 2.2 wide, seat at 0.55: long enough for two. */
 export function bench(s, { tint = '#7a5645', back = true, stone = STONE } = {}) {
   const p = P();

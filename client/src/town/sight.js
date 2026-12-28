@@ -1,5 +1,5 @@
 /** What stands in the way of a look: for the camera, for name tags and for clicks. Uses the shared walls, given a height. */
-import { FOUNTAIN, FURNITURE, LAMP_POSTS, PENNANTS, PLACES, POND, TOWN_SOLIDS } from '@ascension/shared';
+import { FOUNTAIN, FURNITURE, LAMP_POSTS, PENNANTS, PLACES, POND, PORCH_BENCHES, TOWN_SITES, TOWN_SOLIDS } from '@ascension/shared';
 
 const STANDS = FURNITURE.filter((f) => f.kind === 'stall' || f.kind === 'noticeBoard');
 
@@ -20,7 +20,16 @@ for (const p of PLACES) {
   const [x, z] = p.door;
   const houses = p.id === 'gate' ? WALLS.filter((w) => w.top === 400) : WALLS.filter((w) => w.s.r === undefined && w.top === 8);
   const near = houses.sort((a, b) => Math.hypot(a.s.x - x, a.s.z - z) - Math.hypot(b.s.x - x, b.s.z - z))[0];
-  if (near) near.place = p.id;
+  if (!near) continue;
+  near.place = p.id;
+  if (PORCH_BENCHES[p.id]) {
+    // The collision block includes the porch. Stop the camera at the facade
+    // behind its bench so the person sitting there stays outside the wall.
+    const { ry } = TOWN_SITES[p.id];
+    const { s } = near;
+    const porch = 1.7;
+    near.facade = { ...s, x: s.x - Math.sin(ry) * porch / 2, z: s.z - Math.cos(ry) * porch / 2, d: s.d - porch };
+  }
 }
 
 /** The middle of the building behind a door, for the map. */
@@ -64,7 +73,7 @@ export function firstWall(a, b, pad = 0) {
   const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z];
   let best = NONE;
   for (const w of WALLS) {
-    const t = enter(w.s, a.x, a.z, dx, dz, pad);
+    const t = enter(w.facade ?? w.s, a.x, a.z, dx, dz, pad);
     if (t >= best.t) continue;
     const y = a.y + dy * t;
     if (y > w.top + pad) continue;

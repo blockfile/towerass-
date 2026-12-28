@@ -354,7 +354,6 @@
 .travel-actions { position: absolute; display: flex; gap: 8px; right: max(12px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); pointer-events: auto; z-index: 12; }
 .travel-actions button { touch-action: none; user-select: none; font-size: 14px; min-height: 50px; min-width: 62px; --edge: #edc57f; --face: #172338; }
 .travel-actions button:active { --face: #20635d; }
-.town-hud .travel-actions { bottom: calc(5rem + env(safe-area-inset-bottom)); }
 @media (max-width: 700px) {
   .uses-touch .hud-directions { bottom: calc(146px + env(safe-area-inset-bottom)); padding: 6px; }
   .uses-touch .hud-directions > div:first-child { display: none; }
