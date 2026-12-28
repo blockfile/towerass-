@@ -321,6 +321,10 @@ export const skills = {
       if (skill.id === h.basic && mana) {
         mana = basicMana(mana, this.now - (h.lastManaHit ?? -Infinity));
         h.lastManaHit = this.now;
+      } else if (skill.gainEvery) {
+        // A paid pair can refund once on contact. Free answers don't earn or consume the refund.
+        if (!job.cost || this.now < (h.nextShotRefund ?? 0)) mana = 0;
+        else h.nextShotRefund = this.now + skill.gainEvery;
       }
       h.mana = Math.min(h.stats.mana, h.mana + mana);
       for (const a of skill.aid) if (a.onHit) this.aid(h, a, this.receivers(a, job), { skill });

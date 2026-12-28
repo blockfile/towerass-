@@ -54,6 +54,13 @@ test('Twin shot shows its ASPD interval and responds to live haste', () => {
   const card = (agi, swift = 0) => Object.fromEntries(skillInfo('twinShot', 1, { speed: 108, attrs: { agi } }, { swift }).facts);
   assert.deepEqual(card(99), { Mana: 12, 'ASPD interval': '0.14s' });
   assert.notEqual(card(50)['ASPD interval'], card(50, .2)['ASPD interval']);
+  const stats = { speed: 108, attrs: { agi: 99 }, cards: { littleDipper: 5 } };
+  const paid = Object.fromEntries(skillInfo('twinShot', 5, stats).facts);
+  assert.equal(paid.Mana, 11.4);
+  assert.equal(paid['Hit refund'], '5 MP / 2s');
+  const free = Object.fromEntries(skillInfo('twinShot', 5, stats, { free: { kind: 'answer' } }).facts);
+  assert.equal(free.Mana, 'Free');
+  assert.equal(free['Hit refund'], undefined);
 });
 
 test('buff tooltips identify the target and show flat attributes at the selected rank', () => {

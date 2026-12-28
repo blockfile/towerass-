@@ -195,7 +195,7 @@ function SkillStats({ s, stats, classId }) {
     <div className="mt-2 grid gap-2 text-sm text-bone-dim">
       {(!s.step || s.delay > 0 || s.castTime) && (
         <dl className="skill-costs">
-          {!s.step && <div><dt>Mana</dt><dd>{s.mana || 'Free'}</dd></div>}
+          {!s.step && <div><dt>{s.attackPaced ? 'Mana per pair' : 'Mana'}</dt><dd>{s.mana || 'Free'}</dd></div>}
           {s.castTime && <div><dt>Cast time</dt><dd>{seconds(s.castSeconds)}</dd></div>}
           {s.channel && <div><dt>Channel</dt><dd>{Number(channelDuration(s).toFixed(2))} s</dd></div>}
           {s.delay > 0 && <div><dt>Impact delay</dt><dd>{s.delay} s</dd></div>}

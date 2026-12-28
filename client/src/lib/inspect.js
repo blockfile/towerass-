@@ -16,6 +16,7 @@ export function skillInfo(id, rank, stats, { swift = 0, tempo = 0, free } = {}) 
   if (!passive && skill.kind !== 'chain') {
     const cd = cooldownSeconds(skill, stats, tempo);
     if (skill.mana || skill.cd) facts.push(['Mana', free ? 'Free' : skill.mana || 'Free']);
+    if (skill.gainEvery && !free) facts.push(['Hit refund', skill.gain + ' MP / ' + skill.gainEvery + 's']);
     if (cd) facts.push(['Cooldown', free && free.kind !== 'paid' ? 'None' : round(cd) + 's']);
     if (skill.attackPaced && stats?.speed) facts.push(['ASPD interval', Math.round(spellTiming(skill, stats, swift).dur * 1000) / 1000 + 's']);
     if (skill.castTime && free?.kind !== 'answer') {

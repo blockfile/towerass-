@@ -22,8 +22,8 @@ const trail = (id, name, text, power, mana, cd, extra) => ({
 export const ARCHERY = [
   bow('quickArrow', 'Quick arrow', 'Shoot {range} m for {power%} physical damage. Hits restore up to {gain} mana per second.', .88, 0, 0,
     { gain: 4, wind: .17, poise: 1.2, dur: .43, five: ['Recover up to 6 mana per second on hit.', s => { s.gain = 6; }] }),
-  bow('twinShot', 'Twin shot', 'Loose two arrows side by side over {range} m for {power%} physical damage each. Hold to repeat at your attack speed.', 1.06, 12, 0,
-    { attackPaced: 'quickArrow', n: 2, spread: .032, poise: 2, five: ['Restore 5 mana on hit.', s => { s.gain = 5; }] }),
+  bow('twinShot', 'Twin shot', 'Loose two arrows side by side over {range} m for {power%} physical damage each. Hold to repeat at your attack speed, spending mana for each pair.', 1.06, 12, 0,
+    { attackPaced: 'quickArrow', n: 2, spread: .032, poise: 2, five: ['A paid hit restores {gain} mana once every {gainEvery} s.', s => { s.gain = 5; s.gainEvery = 2; }] }),
   bow('broadhead', 'Broadhead', 'A barbed arrow flies {range} m, deals {power%} damage and causes bleeding for {to.0.power%} per second over {to.0.time} s.', 1.35, 14, 7,
     { to: [bleed(.27)], five: ['Bleeding lasts 6 s.', s => { s.to[0].time = 6; }] }),
   { id: 'eagleEye', name: 'Eagle eye', kind: 'passive', text: 'Gain {mods.crit}% critical chance.', mods: { crit: 1.3 } },
