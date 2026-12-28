@@ -1,6 +1,6 @@
 /**
  * node server/scripts/endgame.mjs 93 7
- * Compare the twelve paths in the same 90-second window, then run real dungeons.
+ * Compare all class paths in the same 90-second window, then run real dungeons.
  * Fixed Legendary items use their own floor's drop level, with maximum enhancement.
  * The build planner spends 70 points, without first-clear bonuses.
  */
@@ -16,6 +16,7 @@ import { PLAYERS, Player } from './player.mjs';
 const examples = {
   assassin: 'f95.armor un.artifact f98.boots f88.gloves f98.helmet f98.necklace f78.ring f97.daggers',
   mage: 'b.draughtsman f98.artifact f90.boots un2.gloves f100.helmet f100.necklace f62.ring f95.staff',
+  necromancer: 'b.draughtsman f98.artifact f90.boots un2.gloves f100.helmet f100.necklace f62.ring f95.grimoire',
   archer: 'f95.armor un.artifact f98.boots f88.gloves f98.helmet f98.necklace f87.ring f95.bow',
   warrior: 'f97.armor un.artifact f90.boots f88.gloves b.penultimate f96.necklace f94.ring f97.sword',
   cleric: 'b.draughtsman f98.artifact f90.boots f92.gloves f100.helmet f100.necklace f96.ring f95.mace',

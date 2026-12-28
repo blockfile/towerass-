@@ -8,12 +8,14 @@ import { EMOTE_CLIPS } from './emotes.js';
 import { METAL, RARITY_COLOR, TRIM, buildShield, buildWeapon, edgeLight } from './gear.js';
 import { brim, halfCape, plume } from './finery.js';
 import { reach } from './reach.js';
+import { levitateBook, necromancerChest, necromancerClips, necromancerHood, necromancerRobe, necromancerStance } from './necromancer.js';
 import { player } from './lute.js';
 import { dress, lamp, lights, lookFrom, shade, tones } from './monsters/common.js';
 
-const SKIN = { warrior: '#d99c78', assassin: '#c98d6b', mage: '#e0b494', cleric: '#a8704f', bard: '#d39a72', archer: '#c18555' };
+const SKIN = { necromancer: '#c3d9c2', warrior: '#d99c78', assassin: '#c98d6b', mage: '#e0b494', cleric: '#a8704f', bard: '#d39a72', archer: '#c18555' };
 
 const PALETTE = {
+  necromancer: { cloth: '#48406b', cloth2: '#191931', leather: '#423042', plate: { entrance: '#476169', forest: '#496258' } },
   warrior: { cloth: '#8d3a44', cloth2: '#5f2a38', leather: '#5a4034', plate: { entrance: '#8d97a9', forest: '#7e9880' } },
   assassin: { cloth: '#31556a', cloth2: '#213a4d', leather: '#4a3a40', plate: { entrance: '#5d6377', forest: '#5a7360' } },
   mage: { cloth: '#5a45a8', cloth2: '#3c2e7c', leather: '#584058', plate: { entrance: '#7a6fb8', forest: '#4f8f86' } },
@@ -84,6 +86,8 @@ const mounts = (j, { r = 0.19, top = 0.36, wide = 0.33, tall = 0.56, girth = 0.2
 
 /** One of the heroes. Bosses that wear a hero's shape pass a palette and adornments. */
 const REGALIA = {
+  lich: ['#204956', '#101c36'],
+  harbinger: ['#6b355f', '#2d1c47'],
   sharpshooter: ['#305491', '#142444', '#ffe197', 'falcon'],
   ranger: ['#5b8434', '#163829', '#c8ef75', 'leaves'],
   holdfast: ['#295372', '#152b48', '#badeff', 'tower'],
@@ -180,18 +184,20 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   const helmet = look.helmet ?? bare;
   const gloves = look.gloves ?? bare;
   const boots = look.boots ?? bare;
-  const weapon = classId === 'archer' && !look.weapon?.id ? { ...bare, ...look.weapon, id: 'en.bow' } : look.weapon ?? bare;
+  const necromancer = classId === 'necromancer';
+  const fallback = necromancer ? 'en.grimoire' : classId === 'archer' ? 'en.bow' : null;
+  const weapon = fallback && !look.weapon?.id ? { ...bare, ...look.weapon, id: fallback } : look.weapon ?? bare;
   const basePlate = palette ? shade(palette.accent, 0.62) : plateOf(classId, armor.region);
   const plateColor = colors ? new THREE.Color(basePlate).lerp(new THREE.Color(c.cloth), 0.6) : basePlate;
   const trim = palette ? palette.accent : TRIM[armor.rarity];
   const solid = solidMaterial();
   const metal = solidMaterial({ metalness: 0.45, roughness: 0.42 });
-  const robed = classId === 'mage' || classId === 'cleric';
+  const robed = necromancer || classId === 'mage' || classId === 'cleric';
   const bard = classId === 'bard';
   const rig = skeleton({ shoulder: classId === 'warrior' ? 0.33 : 0.285 });
   const j = rig.joints;
   const glows = [];
-  if (colors) regalia(j, colors, metal, glows);
+  if (colors && !necromancer) regalia(j, colors, metal, glows);
   const rank = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
 
   // --- legs
@@ -213,7 +219,8 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   }
 
   // --- hips and torso
-  if (robed) {
+  if (necromancer) necromancerRobe(j.hips, c, trim, solid);
+  else if (robed) {
     const skirt = [];
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
@@ -245,6 +252,7 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   }
 
   const chestParts = {
+    necromancer: () => necromancerChest(c, trim, plateColor),
     warrior: () => [
       part(taper(0.54, 0.36, 0.42, 0.3, 0.25), plateColor, { p: [0, 0.28, 0] }),
       part(taper(0.4, 0.2, 0.26, 0.06, 0.04), plateColor, { p: [0, 0.33, 0.15] }),
@@ -309,7 +317,8 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
     const grand = 1 + rank[armor.rarity] * 0.07;
     attach(upper, [
       part(taper(0.13, 0.11, 0.28, 0.14, 0.12), sleeve, { p: [0, -0.13, 0] }),
-      ...(classId === 'mage' ? [part(cone(0.13, 0.16, 6), c.cloth2, { p: [side * 0.02, 0.02, 0] })]
+      ...(necromancer ? [part(taper(.15,.14,.137,.21,.18), plateColor, {p:[side*.041,-.025,0]})]
+        : classId === 'mage' ? [part(cone(0.13, 0.16, 6), c.cloth2, { p: [side * 0.02, 0.02, 0] })]
         : bard ? [
             part(dodeca(0.125), c.cloth, { p: [side * 0.02, -0.03, 0], s: [1, 1.05, 1] }),
             ...[-0.9, 0, 0.9].map((a) => part(taper(0.03, 0.035, 0.2, 0.03, 0.03), c.cloth2, { p: [side * (0.02 + Math.cos(a) * 0.105), -0.03, Math.sin(a) * 0.105], r: [0, -side * a, 0], ao: 0 })),
@@ -332,7 +341,7 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   }
 
   // --- head
-  const headParts = [
+  const headParts = necromancer ? [] : [
     part(cyl(0.065, 0.075, 0.1, 6), skin, { p: [0, 0, 0] }),
     part(taper(0.27, 0.23, 0.26, 0.27, 0.24), skin, { p: [0, 0.17, 0], ao: 0.14 }),
     part(taper(0.045, 0.055, 0.05, 0.03, 0.05), skin, { p: [0, 0.13, 0.15] }),
@@ -341,7 +350,8 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   const helm = TRIM[helmet.rarity];
   const helmPlate = palette ? plateColor : plateOf(classId, helmet.region);
   const crest = rank[helmet.rarity];
-  if (classId === 'warrior') {
+  if (necromancer) headParts.push(...necromancerHood(j, c, look.job, helm, crest, solid, glows));
+  else if (classId === 'warrior') {
     if (helmet.missing) headParts.push(part(taper(0.27, 0.31, 0.12, 0.27, 0.31), '#6b3a26', { p: [0, 0.32, -0.01] }), part(taper(0.3, 0.28, 0.2, 0.1, 0.09), '#6b3a26', { p: [0, 0.21, -0.12] }), part(taper(0.2, 0.13, 0.09, 0.06, 0.05), '#6b3a26', { p: [0, 0.055, 0.12] }));
     else headParts.push(
       part(taper(0.24, 0.34, 0.16, 0.25, 0.35), helmPlate, { p: [0, 0.33, 0] }),
@@ -414,7 +424,7 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   attach(j.head, headParts, solid);
   const halo = classId === 'cleric' ? lightbit(j.head, torus(0.24, 0.012, 20), lamp('#ffe2a0', 1.7), [0, 0.36, -0.2]) : null;
   if (halo) glows.push(halo);
-  if (crest >= 3 && !helmet.missing) glows.push(lightbit(j.head, octa(0.038), glowMaterial(RARITY_COLOR[helmet.rarity], 2.4), bard ? [-0.235, 0.4, 0.06] : [0, classId === 'mage' ? 0.38 : 0.31, classId === 'mage' ? 0.24 : 0.2]));
+  if (!necromancer && crest >= 3 && !helmet.missing) glows.push(lightbit(j.head, octa(0.038), glowMaterial(RARITY_COLOR[helmet.rarity], 2.4), bard ? [-0.235, 0.4, 0.06] : [0, classId === 'mage' ? 0.38 : 0.31, classId === 'mage' ? 0.24 : 0.2]));
   let feathers = [];
   if (bard) {
     const at = helmet.missing ? [0.13, 0.37, 0.1] : [-0.165, 0.475, 0.03];
@@ -429,15 +439,16 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   if (classId === 'assassin') {
     capeSegs = cape(j.chest, c.cloth, c.cloth, solid, { width: 0.12, length: 0.8, y: 0.47 });
   }
+  if (necromancer) capeSegs = cape(j.chest, c.cloth2, c.cloth, solid, { width: .48, length: 1.14 });
   if (bard) capeSegs = halfCape(j.chest, c.cloth, c.cloth2, solid);
   if (classId === 'mage' || classId === 'cleric') capeSegs = cape(j.chest, classId === 'mage' ? c.cloth2 : c.cloth2, c.cloth, solid, { width: 0.38, length: 1.02 });
 
   // --- weapons
-  const type = { warrior: 'sword', assassin: 'dagger', mage: 'staff', cleric: 'mace', bard: 'lute', archer: 'bow' }[classId];
+  const type = { necromancer: 'grimoire', warrior: 'sword', assassin: 'dagger', mage: 'staff', cleric: 'mace', bard: 'lute', archer: 'bow' }[classId];
   // The lute hangs on its strap; the hands come to it.
   if (bard) j.lute = joint(j.chest, -0.1, 0.07, 0.28);
-  const main = buildWeapon(bard ? j.lute : j.handR, type, weapon, bard ? solid : metal, type === 'bow' && !stowed);
-  if (!bard) {
+  const main = buildWeapon(bard ? j.lute : j.handR, type, weapon, bard || necromancer ? solid : metal, type === 'bow' && !stowed);
+  if (!bard && !necromancer) {
     main.position.set(0, -0.05, 0.02);
     main.rotation.x = Math.PI / 2;
   }
@@ -461,6 +472,7 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   if (palette) glows.push(...[-1, 1].map((e) => lightbit(j.head, octa(0.03), glowMaterial(palette.glow, 3), [e * 0.06, 0.185, 0.15])));
   const tick = adorn?.length ? dress(adorn, mounts(j, { wide: classId === 'warrior' ? 0.4 : 0.31 }), lookFrom(palette, { metal: '#b57a34', cloth: c.cloth, dark: c.cloth2, glow: '#ffd36a' }), solid) : null;
   const built = { ...rig, weapon: main, flourish: (rank[weapon.rarity] ?? 0) / 4, tick, materials: [solid, metal], glows, capeSegs, feathers, orb: main.userData.orb, height: classId === 'mage' && !helmet.missing ? 2.25 : 1.95, stance: STANCES[classId], clips: CLIPS[classId] ?? {} };
+  if (necromancer) return { ...built, height: look.job === 'lich' ? 2.18 : look.job === 'harbinger' ? 2.1 : 1.96, levitate: stowed ? null : levitateBook(j, main, look.job) };
   return bard ? withLute(built, main.userData.strings) : { ...built, surge: surgeOf(classId, j, { weapons, halo, orb: main.userData.orb, tint: palette?.glow }) };
 }
 
@@ -642,6 +654,7 @@ export function buildPriest({ palette, adorn } = {}) {
 // Rotations [x, y, z] per joint. `body` in clips is a position offset instead.
 
 const STANCES = {
+  necromancer: necromancerStance,
   archer: { chest: [0, .26, 0], head: [0, -.23, 0], armR: [-.45, 0, -.38], foreR: [-.82, 0, 0], handR: [1.25, .55, .25], armL: [-.28, 0, .24], foreL: [-1, 0, -.35], legL: [-.11, .28, .08], legR: [.08, -.14, -.14] },
   warrior: { chest: [0.06, -0.28, 0], head: [0, 0.24, 0], armR: [-0.55, 0, -0.2], foreR: [-0.75, 0, 0], armL: [-0.6, 0.15, 0.2], foreL: [-1.05, 0, 0], legR: [0.24, 0, -0.08], shinR: [0.2, 0, 0], legL: [-0.32, 0, 0.08], shinL: [0.3, 0, 0], handR: [-0.45, 0, 0] },
   assassin: { hips: [0.1, 0, 0], chest: [0.26, 0.2, 0], head: [-0.24, -0.16, 0], armR: [-0.35, 0, -0.42], foreR: [-1.25, 0, 0], armL: [-0.75, 0, 0.35], foreL: [-1.1, 0, 0], legR: [0.38, 0, -0.12], shinR: [0.5, 0, 0], legL: [-0.62, 0, 0.1], shinL: [0.62, 0, 0], handR: [0.2, 0, 0.3], handL: [0.1, 0, -0.3] },
@@ -822,6 +835,7 @@ const rally = { ...shout, keys: { ...shout.keys,
   handR: [[0.18, -0.2, 0, 0], [0.34, 1.5, 0, 0], [0.68, 1.45, 0, 0]],
 } };
 const CLIPS = {
+  necromancer: necromancerClips,
   archer: {
     draw: { dur: .46, at: .18, keys: {
       chest: [[.13, 0, .83, 0], [.24, 0, .91, 0], [.35, 0, .58, 0]],
@@ -984,6 +998,7 @@ export function poseHumanoid(rig, { time, stride = time * 11, clip, clipTime, ti
     if (clip === 'draw') shoot(j, rig.weapon, clipTime - c.at, c.at);
     else rig.weapon.userData.draw(0, false);
   }
+  rig.levitate?.(time, c, clipTime, clip === 'death');
   rig.surge?.(c?.big ? (clipTime < c.at ? ease(clipTime / c.at) : Math.exp((c.at - clipTime) * 4)) : 0);
   rig.play?.({ time, song: Math.max(song, c?.song ?? 0), struck: c?.strum ? clipTime - c.at : null, loud: c?.strum, free: (name) => !!c?.keys[name], at: (name, rest) => (c?.keys[name] ? sample(c.keys[name], clipTime, c.dur, rest, c.hold) : rest) });
   layFeathers(rig.feathers, (i, n) => Math.sin(time * 2.3 - i * 0.9 - n) * 0.06 - moving * 0.12);

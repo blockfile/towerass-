@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ENEMIES } from '@ascension/shared';
 import { Actor } from './actor.js';
+import { loadForged } from './forge/load.js';
 import { loadFoe } from './foes/index.js';
 
 const SIZE = 128;
@@ -25,7 +26,7 @@ export function getStudio() {
 }
 
 /** Where the face is, as a share of height, and how much of the body to show. */
-const FRAME = { warrior: [0.86, 0.62], assassin: [0.86, 0.6], mage: [0.8, 0.78], cleric: [0.87, 0.62], bard: [0.86, 0.72], archer: [0.86, 0.7], hollow: [0.87, 0.62] };
+const FRAME = { warrior: [0.86, 0.62], assassin: [0.86, 0.6], mage: [0.8, 0.78], necromancer: [0.82, 0.87], cleric: [0.87, 0.62], bard: [0.86, 0.72], archer: [0.86, 0.7], hollow: [0.87, 0.62] };
 
 /** Resolves to the address of the picture, or to '' where there is no WebGL. */
 export async function portrait(kind, look) {
@@ -34,6 +35,8 @@ export async function portrait(kind, look) {
   let url = '';
   if (ENEMIES[kind]) await loadFoe(kind);
   try {
+    // Portraits render once. Wait for the levitating grimoire before capturing the pose.
+    if (kind === 'necromancer') await loadForged(look?.weapon?.id || 'en.grimoire', look?.weapon?.rarity ?? 'common');
     const { renderer, scene, camera } = getStudio();
     const actor = new Actor(kind, { look }).place(0, 0, 0.45);
     actor.shadow.visible = false;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CARD_DEFS, ELEMENTS, ENEMIES, FAVORED_SIZE, IMBUEMENTS, PROPERTIES, bossOf,
+  CARD_DEFS, ELEMENTS, ENEMIES, FAVORED_SIZE, IMBUEMENTS, PROPERTIES, WEAPON_KINDS, bossOf,
   cardValues, heroStats, huntBonuses, huntStrength, makeItem, monsterRank, propertyRate, weaponElement,
 } from '../src/index.js';
 import { BESTIARY } from '../src/bestiary.js';
@@ -22,7 +22,7 @@ test('each encounter has a race, size and tier, and all weaknesses are playable'
     }
   }
   assert.equal(new Set(Object.values(ENEMIES).map(e => e.race)).size, 10);
-  assert.equal(Object.keys(FAVORED_SIZE).length, 6);
+  assert.deepEqual(Object.keys(FAVORED_SIZE).sort(), WEAPON_KINDS.toSorted());
 });
 
 test('race and property are independent and Light only replaces a weaker option', () => {

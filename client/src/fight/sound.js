@@ -179,6 +179,17 @@ const arcane = () => {
   noise(2900, { to: 860, dur: 0.14, vol: 0.13 });
 };
 const SKILL_SOUND = {
+  soulBolt: () => { tone(490, { to: 128, dur: .19, vol: .085, type: 'triangle' }); noise(2400, { to: 800, dur: .14, vol: .12 }); },
+  raiseDead: () => {
+    noise(380, { to: 2900, dur: .61, vol: .23, q: 1.5 });
+    tone(66, { to: 131, dur: .65, vol: .16 });
+    tone(593, { to: 285, delay: .09, dur: .47, vol: .08, type: 'triangle' });
+  },
+  boneSpear: () => { heavySwish(); crackle(5, 3200, .023, .22); },
+  hexSeal: () => { tone(812, { to: 220, dur: .32, vol: .11 }); noise(1990, { to: 470, dur: .25, vol: .14 }); },
+  grip: () => { crackle(8, 840, .03, .3); noise(390, { to: 145, dur: .35, vol: .3 }); },
+  siphon: () => noise(490, { to: 2300, dur: .38, vol: .21, q: 1.5 }),
+  phantomHost: () => { noise(660, { to: 200, dur: .58, vol: .3 }); tone(308, { to: 91, dur: .48, vol: .13 }); },
   spring: () => {
     noise(1100, { to: 4200, dur: .32, vol: .11, q: .65 });
     tone(630, { to: 1280, type: 'sine', dur: .14, vol: .13 });
@@ -355,6 +366,7 @@ export const sfx = {
     if (i) {
       if (!own) return;
       const repeat = fx === 'spring' ? SKILL_SOUND.spring
+        : element === 'shadow' ? () => tone(350, { to: 155, dur: .24, vol: .06, type: 'triangle' })
         : element === 'ice' ? SKILL_SOUND.frost
         : element === 'lightning' ? () => zap(0.21)
         : fx === 'requiem' ? () => pluck(220, { vol: 0.065, dur: 0.25 }) : dagger;

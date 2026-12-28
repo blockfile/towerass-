@@ -43,7 +43,7 @@ export function statsOf(id, s = SKILLS[id]) {
   if (s.stats) return s.stats;
   const classId = sourceClass(id);
   // A mage's ice blade and hammer are spells. Poison darts and clouds use the assassin's ranged training.
-  if (classId === 'mage') return ['int'];
+  if (classId === 'mage' || classId === 'necromancer') return ['int'];
   if (classId === 'archer') return ['dex'];
   if (s.element === 'poison') return ['dex'];
   if (s.element === 'blade' || s.element === 'blunt') return [s.kind === 'shot' ? 'dex' : 'str'];
@@ -56,7 +56,7 @@ export function attackStat(skill) {
   const element = skill.element ?? SKILLS[id]?.element;
   if (['fire', 'ice', 'light', 'lightning', 'arcane', 'sound'].includes(element)) return 'matk';
   if (!SKILLS[id]) return 'atk';
-  if (sourceClass(id) === 'mage') return 'matk';
+  if (['mage', 'necromancer'].includes(sourceClass(id))) return 'matk';
   if (element === 'shadow' && statsOf(id).includes('int')) return 'matk';
   return 'atk';
 }
@@ -76,8 +76,8 @@ export function attackOf(stats, skill, critical = false) {
   return magic * (factor + spellBonus(magic));
 }
 
-/** A mage's gear supplies M.ATK for wards. */
-export const supportStat = (classId) => classId === 'mage' ? 'matk' : 'atk';
+/** Casters use their magic attack for wards. */
+export const supportStat = (classId) => ['mage', 'necromancer'].includes(classId) ? 'matk' : 'atk';
 export const supportPower = (h) => h.stats[supportStat(h.classId)] ?? h.stats.atk;
 
 /** Shield scaling follows the source job or the explicit hybrid stats. */
@@ -97,6 +97,7 @@ export function skillOf(h, id, level, change, key = '') {
       if (part.power) part.power *= f;
       for (const x of part.to) if (x.power) x.power *= f;
     }
+    if (id === 'raiseDead') s.aid[0].grant[0].value *= f;
     if (s.execute) s.execute.power *= f;
     // Preview the passive here. A parry applies the same factor to the combined passive and gear bonus.
     if (s.mods?.riposte) s.mods.riposte *= f;
@@ -261,6 +262,7 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
   // and job abilities first so the two trees can work together.
   // Include the actions the build's passives depend on, especially sustained songs.
   const signature = {
+    lich: ['raiseDead'], harbinger: ['raiseDead'],
     warsinger: ['hearthsong', 'hymnOfValor'], gravesinger: ['dirgeOfDoubt'],
     duskwalker: ['smokeVeil'], sharpshooter: ['longDraw'], ranger: ['windstep'],
     winterwright: ['manaWard'], wellkeeper: ['callBack'],

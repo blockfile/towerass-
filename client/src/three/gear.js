@@ -67,7 +67,7 @@ function buildForged(g, type, gear, solid, glow, draw) {
     if (made.rows) {
       g.userData.edge = outline(made.rows, 0.016);
       if (type === 'sword' ? bright : rank >= 1) lightbit(g, seam(made.spine, made.thick + 0.012), glow);
-    } else if (rank >= 1 && made.collars.length) lights(g, made.collars.map(([y, r]) => part(torus(r + 0.008, 0.01, 8), '#fff', { p: [0, y, 0], r: [Math.PI / 2, 0, 0] })), glow);
+    } else if (type !== 'grimoire' && rank >= 1 && made.collars.length) lights(g, made.collars.map(([y, r]) => part(torus(r + 0.008, 0.01, 8), '#fff', { p: [0, y, 0], r: [Math.PI / 2, 0, 0] })), glow);
     g.userData.shine?.();
   };
   const here = forgedNow(gear.id, gear.rarity);
@@ -88,6 +88,7 @@ export function edgeLight(weapon, material) {
 /** Weapon with its grip at the origin, pointing along +Y. `gear.side`: 'L' for the dagger in the left hand. */
 export function buildWeapon(parent, type, gear, solid, draw = false) {
   const g = joint(parent);
+  if (type === 'grimoire') gear = { rarity: 'common', region: 'entrance', ...gear, id: gear?.id || 'en.grimoire' };
   const metal = METAL[gear.region];
   const trim = TRIM[gear.rarity];
   const rank = RANK[gear.rarity];

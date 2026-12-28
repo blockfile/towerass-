@@ -66,10 +66,10 @@ test('every boss leaves one relic, on its own floor, with a power somebody can u
   }
 });
 
-test('all 650 floor drops and 100 boss relics are named', () => {
+test('all 700 floor drops and 100 boss relics are named', () => {
   assert.deepEqual(open, []);
-  assert.equal(rows.length, 650);
-  assert.equal(pieces.length, 750);
+  assert.equal(rows.length, 700);
+  assert.equal(pieces.length, 800);
 });
 
 test('each floor gives its own pieces and filters weapons by class', () => {
@@ -171,7 +171,7 @@ test('the level a find needs rises with it, and wearableLevel is its other side'
 test('weapons roll the same attack stats and powers regardless of who picks them up', () => {
   for (const weapon of G.WEAPON_KINDS) {
     const owner = G.weaponClass(weapon).id;
-    const types = { sword: ['atk'], daggers: ['atk'], staff: ['matk'], mace: ['atk', 'matk'], lute: ['atk', 'matk'], bow: ['atk'] }[weapon];
+    const types = { sword: ['atk'], daggers: ['atk'], staff: ['matk'], mace: ['atk', 'matk'], lute: ['atk', 'matk'], bow: ['atk'], grimoire: ['matk'] }[weapon];
     for (let seed = 0; seed < 100; seed++) {
       const roll = classId => G.rollItem(new G.Rng(seed), { classId, templateId: 'en.' + weapon, level: 70, rarity: 'legendary' });
       const item = roll(owner);
@@ -184,6 +184,26 @@ test('weapons roll the same attack stats and powers regardless of who picks them
       if (types.length === 1) assert.notEqual(item.power, 'atkPct');
     }
   }
+});
+
+test('grimoires use spell attack and grant the Necromancer a fixed build on every weapon floor', () => {
+  const starter = G.makeItem({ templateId: 'en.grimoire', level: 1, rarity: 'common' });
+  const stats = items => G.heroStats({ classId: 'necromancer', level: 1, items });
+  assert.ok(stats([starter]).matk > stats([]).matk);
+  assert.equal(stats([starter]).atk, stats([]).atk);
+  assert.equal(G.weaponClass('grimoire').id, 'necromancer');
+  for (const floor of G.FLOORS) {
+    const books = G.lootOf(floor.id).filter(t => t.weapon === 'grimoire');
+    assert.equal(books.length, floor.id % 2, floor.id);
+    for (const t of books) {
+      const book = G.makeItem({ templateId: t.id, level: t.floor, rarity: 'legendary' });
+      assert.equal(G.itemProfile(t, book.rarity).affinity, 'necromancer');
+      assert.ok(book.stats.matk > 0 && G.itemStats(book).cdr > 0, t.id);
+      assert.equal(book.power, t.bound ? undefined : { atk: 'matkPct', crit: 'castSpeed', speed: 'vsStatus' }[t.lean], t.id);
+      for (const hero of Object.values(G.CLASSES)) assert.equal(G.canEquip(hero.weapon, book), hero.id === 'necromancer', t.id);
+    }
+  }
+  for (const id of ['matkPct', 'dot', 'vsSlow', 'buffTime']) assert.ok(G.powerFits({ [id]: 1 }).includes('necromancer'));
 });
 
 test('every template has a fixed recipe across drops and unlocks extra traits in order', () => {
@@ -200,7 +220,7 @@ test('every template has a fixed recipe across drops and unlocks extra traits in
       unlocked = order;
       const { affinity } = G.itemProfile(t, rarity.id);
       if (['warrior', 'archer', 'assassin'].includes(affinity)) assert.equal(G.itemStats(item).matk, undefined, t.id);
-      if (affinity === 'mage') {
+      if (affinity === 'mage' || affinity === 'necromancer') {
         for (const key of ['crit', 'critDmg', 'atk']) assert.equal(G.itemStats(item)[key], undefined, t.id);
       }
       if (t.slot === 'ring' && !t.boss && !t.bound) assert.ok(item.power && affinity, t.id);

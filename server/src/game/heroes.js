@@ -58,6 +58,7 @@ export const heroes = {
       return;
     }
     this.tickStatuses(h);
+    if (h.statuses.has('wraith') && !h.down) this.tendWraith(h);
     const regen = h.cards ? tickCards(this, h, dt) : 0;
     const slow = this.value(h, 'slow');
     const speed = moveSpeed(h.stats, this.value(h, 'swift'), slow);

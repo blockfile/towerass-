@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CHARACTER_LIMIT, Rng, SAFE_ENHANCE, enhanceCost, enhanceOdds, itemStats, rollItem, sellValue } from '@ascension/shared';
+import { CHARACTER_LIMIT, Rng, SUPERIOR, SAFE_ENHANCE, enhanceCost, enhanceOdds, itemStats, rollItem, sellValue } from '@ascension/shared';
 import { createApp } from '../src/app.js';
 import { ensureCollections, startEmbedded } from '../src/db/connect.js';
 import { log } from '../src/lib/logger.js';
@@ -123,12 +123,48 @@ describe('accounts and heroes', () => {
     expect(me.character).toMatchObject({ level: 1, gold: 60, potions: { health: 2, mana: 1 } });
     await agent.post('/api/characters').send({ name: me.character.name.toUpperCase(), classId: 'mage' }).expect(409);
     await agent.post('/api/characters').send({ name: '<b>x</b>', classId: 'mage' }).expect(400);
-    await agent.post('/api/characters').send({ name: 'Fine', classId: 'necromancer' }).expect(400);
+    await agent.post('/api/characters').send({ name: 'Fine', classId: 'unknown' }).expect(400);
     const results = await Promise.all(Array.from({ length: CHARACTER_LIMIT + 1 }, () => agent.post('/api/characters').send({ name: `B${unique()}`, classId: 'cleric' })));
     expect(results.filter((r) => r.status === 201)).toHaveLength(CHARACTER_LIMIT - 1);
     await agent.post(`/api/characters/${me.character.id}/select`).expect(200);
     const other = await player();
     await other.agent.post(`/api/characters/${me.character.id}/select`).expect(404);
+  });
+
+  it('adds a Necromancer to an existing six-hero account with a bound magic grimoire and working hotbar', async () => {
+    expect(CHARACTER_LIMIT).toBeGreaterThanOrEqual(7);
+    const { agent, id } = await player('warrior');
+    const create = async classId => (await agent.post('/api/characters').send({ name: 'A' + unique(), classId }).expect(201)).body.me;
+    for (const old of ['assassin', 'mage', 'cleric', 'bard', 'archer']) await create(old);
+    const { character, characters } = await create('necromancer');
+    expect(characters).toHaveLength(7);
+    expect(characters).toContainEqual(expect.objectContaining({ id, classId: 'warrior' }));
+    expect(character).toMatchObject({
+      classId: 'necromancer', level: 1, jobLevel: 1, job: null,
+      skills: { soulBolt: 1, raiseDead: 1 }, slots: ['raiseDead'], points: 0, role: 'Damage',
+    });
+    const book = character.items.find(i => i.slot === 'weapon');
+    expect(book).toMatchObject({ templateId: 'en.grimoire', level: 1, equipped: true, tradeStatus: 'bound' });
+    expect(book.stats.matk).toBeGreaterThan(0);
+    expect(book.stats.atk).toBeUndefined();
+    expect(character.stats.matk).toBeGreaterThan(character.stats.atk);
+    expect(character.items.find(i => i.slot === 'armor')).toMatchObject({ templateId: 'en.armor', equipped: true });
+    const staff = await give(character.id, { templateId: 'en.staff', level: 1 });
+    expect((await agent.post('/api/inventory/equip').send({ itemId: staff }).expect(422)).body.error.code).toBe('wrong_class');
+    await agent.post('/api/characters/' + id + '/select').expect(200);
+    const restored = (await agent.post('/api/characters/' + character.id + '/select').expect(200)).body.me.character;
+    expect(restored.id).toBe(character.id);
+    expect(restored.items.find(i => i.equipped && i.slot === 'weapon')).toEqual(book);
+    expect(restored.skills).toEqual(character.skills);
+    expect(restored.slots).toEqual(character.slots);
+    const entry = await startFight({ characterIds: [character.id], leaderId: character.id, floorId: 1, difficultyId: 'normal' });
+    try {
+      const hero = new Fight(entry).heroes[0];
+      expect(hero).toMatchObject({ classId: 'necromancer', basic: 'soulBolt', slots: ['raiseDead'], weapon: { templateId: 'en.grimoire' } });
+      expect(hero.stats.matk).toEqual(character.stats.matk);
+    } finally {
+      await voidFight(entry.id, 'aborted');
+    }
   });
 
   it('requires ownership, the exact name and a finished fight to delete a hero', async () => {
@@ -587,6 +623,23 @@ describe('skills', () => {
 });
 
 describe('job progression and training', () => {
+  it.each([
+    ['revenants', 'lich', 'Damage'],
+    ['hexes', 'harbinger', 'Weakener'],
+  ])('promotes a Necromancer along %s to %s while preserving their summon', async (path, job, role) => {
+    const { agent, id } = await player('necromancer');
+    const promote = choice => agent.post('/api/jobs/change').send({ job: choice, from: null, price: 0 });
+    expect((await promote(job).expect(422)).body.error.code).toBe('level');
+    await boost(id, { level: 40, jobLevel: 40, jobExp: 0 });
+    expect((await promote('stormcaller').expect(422)).body.error.code).toBe('job');
+    const first = (await agent.post('/api/skills/suggest').send({ path }).expect(200)).body.me.character;
+    const hero = (await promote(job).expect(200)).body.me.character;
+    expect(hero).toMatchObject({ classId: 'necromancer', job, jobLevel: 41, role, slots: first.slots });
+    expect(hero.skills).toEqual({ ...first.skills, [SUPERIOR[job].craft]: 1 });
+    expect(hero.skills.raiseDead).toBeGreaterThan(0);
+    expect(hero.points).toBe(first.points + 1);
+  });
+
   it('requires both level 40 gates and applies saved first-job EXP once', async () => {
     const { agent, id } = await player('archer');
     const promote = () => agent.post('/api/jobs/change').send({ job: 'sharpshooter', from: null, price: 0 });

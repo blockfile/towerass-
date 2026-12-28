@@ -19,13 +19,14 @@ const look = { weapon: fine('forest'), armor: fine('entrance'), helmet: fine('en
 /** One transparent canvas spans the entire grid, including both rows on phones. */
 function Figures({ columns, shown, clip }) {
   const { width, height } = useThree(s => s.viewport);
-  const w = width / columns;
   const h = height / Math.ceil(CLASS_IDS.length / columns);
-  const scale = Math.min(w / 1.65, h / 3.28);
+  const scale = Math.min(width / columns / 1.8, h / 3.28);
   return CLASS_IDS.map((id, i) => {
     const selected = id === shown.id;
+    const row = Math.floor(i / columns);
+    const w = width / Math.min(columns, CLASS_IDS.length - row * columns);
     const x = (i % columns + .5) * w - width / 2;
-    const y = height / 2 - (Math.floor(i / columns) + .765) * h;
+    const y = height / 2 - (row + .765) * h;
     return (
       <group key={id} position={[x, y, 0]} scale={scale * (selected ? 1 : .94)}>
         <ActorNode kind={id} look={look} clip={selected ? clip : undefined} clipKey={shown.n} />
@@ -36,7 +37,7 @@ function Figures({ columns, shown, clip }) {
 
 function Banner({ id, selected, onPick, renderModels }) {
   return (
-    <button type="button" className="hero-banner" aria-pressed={selected} onClick={onPick} style={{ '--aura': colors[id] }}>
+    <button type="button" className="hero-banner" data-class={id} aria-pressed={selected} onClick={onPick} style={{ '--aura': colors[id] }}>
       <span className="hero-banner-art" aria-hidden="true">
         <svg viewBox="0 0 160 160" fill="none" stroke="currentColor">
           <circle cx="80" cy="80" r="73" strokeWidth=".75" />

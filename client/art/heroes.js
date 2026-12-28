@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Actor } from '../src/three/actor.js';
 import { loadForged } from '../src/three/forge/load.js';
 
-const HOLDS = { sword: 'warrior', daggers: 'assassin', staff: 'mage', mace: 'cleric', lute: 'bard' };
+const HOLDS = { sword: 'warrior', daggers: 'assassin', staff: 'mage', mace: 'cleric', lute: 'bard', grimoire: 'necromancer' };
 const [WIDTH, HEIGHT] = [600, 800];
 
 export async function heroes(templates, draw, fail) {
@@ -23,7 +23,7 @@ export async function heroes(templates, draw, fail) {
       await loadForged(t.id, 'epic');
       const kind = HOLDS[t.weapon];
       const worn = { rarity: 'rare', enhance: 0, region: t.region };
-      const actor = new Actor(kind, { look: { weapon: { ...worn, rarity: 'epic', id: t.id }, armor: worn, helmet: worn, gloves: worn, boots: worn } }).place(0, 0, { sword: -0.7, daggers: -0.25, staff: -0.2, mace: -0.7, lute: 0.15 }[t.weapon]);
+      const actor = new Actor(kind, { look: { weapon: { ...worn, rarity: 'epic', id: t.id }, armor: worn, helmet: worn, gloves: worn, boots: worn } }).place(0, 0, { sword: -0.7, daggers: -0.25, staff: -0.2, mace: -0.7, lute: 0.15, grimoire: -0.2 }[t.weapon]);
       const scene = new THREE.Scene().add(new THREE.HemisphereLight('#cbbcff', '#5a3346', 1.7), key, rim, actor.object);
       for (let f = 0; f < 30; f++) actor.update(1 / 30, f / 30);
       renderer.render(scene, camera);

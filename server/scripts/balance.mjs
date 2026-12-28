@@ -12,7 +12,7 @@
  *   paths        every path of every class alone
  *   path:<class> both paths of one class alone
  *   <line-up>    a party such as warrior:bulwark,cleric:mercy,bard:hymns; several with a + between them
- *   upper        compare four rotations with a tank and healer at recommended and full size
+ *   upper        compare rotations with a tank and healer at recommended and full size
  *   roles        parties of five with and without a tank, a healer and a buffer
  */
 import os from 'node:os';
@@ -28,6 +28,8 @@ export const UPPER = [
   ['warrior:bulwark', 'cleric:mercy', 'archer:marksman', 'bard:hymns', 'mage:rime', 'assassin:venom', 'archer:trapper', 'mage:ruin'],
   ['warrior:bulwark', 'cleric:mercy', 'assassin:venom', 'mage:rime', 'archer:trapper', 'bard:dirges', 'assassin:shadow', 'warrior:warpath'],
   ['warrior:bulwark', 'cleric:mercy', 'mage:ruin', 'bard:hymns', 'assassin:shadow', 'archer:marksman', 'mage:rime', 'archer:trapper'],
+  ['warrior:bulwark', 'cleric:mercy', 'necromancer:revenants', 'assassin:shadow', 'bard:hymns', 'archer:marksman', 'mage:rime', 'warrior:warpath'],
+  ['warrior:bulwark', 'cleric:mercy', 'mage:ruin', 'necromancer:hexes', 'archer:marksman', 'bard:hymns', 'assassin:shadow', 'warrior:warpath'],
 ];
 
 const ROLES = [
@@ -88,7 +90,7 @@ export function playFight({ keys, onCast, floorId, difficultyId = 'normal', clas
   return { fight, result: fight.result, bossTime, power: heroes.reduce((sum, h) => sum + powerOf(h.stats), 0) / heroes.length, ticks: tick, combos: met };
 }
 
-/** A changing party for the general table: five classes in turn, now one path, now the other. */
+/** A changing party for the general table: each class in turn, now one path, now the other. */
 const mixed = (n, i) => Array.from({ length: n }, (_, k) => ALL_BUILDS[((i + k) % CLASS_IDS.length) * 2 + ((i + k) >> 1) % 2]);
 
 if (!isMainThread) {

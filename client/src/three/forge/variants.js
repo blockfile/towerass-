@@ -4,6 +4,7 @@ import { at, bit } from './bits.js';
 import { BLADE, GRIP, GUARD, KNIFE, POMMEL, sword } from './blades.js';
 import { finish } from './finish.js';
 import { look, pair } from './frame.js';
+import { grimoire } from './grimoires.js';
 import { BODY, NECK, PEGBOX, lute } from './lutes.js';
 import { HANDLE, MACE, mace } from './maces.js';
 import { cyl, isPicture, octa, slab, torusOf } from './shapes.js';
@@ -98,5 +99,5 @@ function instrument({ rank, n, pick, metal, base, trim, light, enamel }) {
   ];
 }
 
-const recipes = { bow, sword: blade, staff: rod, daggers: knives, mace: hammer, lute: instrument };
+const recipes = { bow, grimoire, sword: blade, staff: rod, daggers: knives, mace: hammer, lute: instrument };
 export const weaponVariant = (piece, rarity) => recipes[piece.weapon](finish(piece, rarity));

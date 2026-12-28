@@ -52,9 +52,10 @@ test('all added equipment and relics have a painter on their floor', async () =>
 
 test('each forged weapon builds in hand, including both daggers and the parts used by skills', async () => {
   const forge = await recipes(new URL('../src/three/forge/floors/', import.meta.url));
-  const bows = (await import('../src/three/forge/bows.js')).default;
-  for (const [id, recipe] of Object.entries(bows)) forge.set(id, recipe);
-  const expected = pieces.filter((t) => t.weapon && (t.weapon === 'bow' || !/^[a-z]{2}\./.test(t.id)));
+  const { default: bows } = await import('../src/three/forge/bows.js');
+  const { default: books } = await import('../src/three/forge/grimoires.js');
+  for (const [id, recipe] of Object.entries({ ...bows, ...books })) forge.set(id, recipe);
+  const expected = pieces.filter((t) => t.weapon && (['bow', 'grimoire'].includes(t.weapon) || !/^[a-z]{2}\./.test(t.id)));
   assert.deepEqual([...forge.keys()].sort(), expected.map((t) => t.id).sort());
   for (const t of expected) checkWeapon(t, forge.get(t.id));
 });
@@ -84,6 +85,13 @@ function checkWeapon({ id: template, weapon }, recipe, rarity) {
       assert.ok(made.orb?.geometry && made.orb.at.every(Number.isFinite), id);
       made.body.computeBoundingBox();
       assert.ok(made.body.boundingBox.max.y <= 1.3, id);
+    }
+    if (weapon === 'grimoire') {
+      made.body.computeBoundingBox();
+      const { min, max } = made.body.boundingBox;
+      assert.ok(min.x >= -.27 && max.x <= .27 && min.y >= -.32 && max.y <= .32, id);
+      assert.ok(max.z - min.z < .3 && max.z - min.z > .1, id);
+      if (['rare', 'epic', 'legendary'].includes(rarity)) assert.ok(made.light, id);
     }
     if (weapon === 'lute') assert.ok(made.strings, id);
   }

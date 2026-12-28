@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import {
   ARENA, BOUND, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, reviveReach, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
+import { wraith } from './wraith.js';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
 import { leaveWay, loadWay, walk, wayEvent } from './way.js';
@@ -366,6 +367,7 @@ export class Game {
     actor.object.position.set(u.x, 0, u.z);
     actor.object.rotation.y = u.yaw;
     this.root.add(actor.object);
+    if (hero && v.classId === 'necromancer') u.wraith = wraith(this.root, u);
     if (!v.boss) u.bar = this.makeBar(u);
     this.units.set(v.id, u);
     return u;
@@ -384,6 +386,7 @@ export class Game {
   drop(u) {
     this.auras.forget(u);
     this.unseen.forget(u);
+    u.wraith?.dispose();
     u.actor.dispose();
     u.bar?.el.remove();
   }
@@ -849,6 +852,7 @@ export class Game {
       if (own) this.gather(u, e.dot, e.n);
       return;
     }
+    if (e.s === 'raiseDead') by?.wraith?.strike(this.vfx, u);
     if (own) sfx.hit(e, SKILLS[e.s]?.poise > 7);
     // A rain of needles or a storm hits many times in one moment: one spark for all of it.
     const now = performance.now();
@@ -1345,6 +1349,7 @@ export class Game {
       const tempo = this.auras.ailments.tempo(u);
       u.lag = (u.lag ?? 0) + dt * (1 - tempo);
       u.actor.update(dt * slow * tempo, time - u.lag, now);
+      u.wraith?.update(dt, time);
       if (tempo < 1) u.actor.dim(dt * slow * (1 - tempo));
       this.auras.ailments.shiver(u, time);
     }
