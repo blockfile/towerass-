@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { BUFFS, classBuffs, CLASSES, FIRST_JOB, JOB_MAX, SKILLS, SUPERIOR, classSkills, jobSkills, learnBlock, loanOptions, placeOfSkill, pointsSpent, resetCost, skillAllocation, skillPoints, spendPoints } from '@ascension/shared';
+import { CLASSES, FIRST_JOB, JOB_MAX, SKILLS, SUPERIOR, classSkills, jobSkills, learnBlock, loanOptions, placeOfSkill, pointsSpent, resetCost, skillAllocation, skillPoints, spendPoints } from '@ascension/shared';
 import { SLOT_KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { useChange } from '../lib/me.js';
@@ -14,7 +14,7 @@ import SkillTree, { SkillGroups, SkillTile } from './SkillTree.jsx';
 import { Button, Dialog, Money } from './ui.jsx';
 
 /** What to show first: something new to learn, or else the first skill of the class. */
-const first = (c) => (c.points ? classSkills(c.classId).find((id) => !BUFFS[id] && !c.skills[id] && !learnBlock(c, id)) : null) ?? CLASSES[c.classId].starter;
+const first = (c) => (c.points ? classSkills(c.classId).find((id) => !c.skills[id] && !learnBlock(c, id)) : null) ?? CLASSES[c.classId].starter;
 
 function Suggest({ c, path, busy, onClose, onConfirm }) {
   const s = useSpots();
@@ -89,7 +89,7 @@ export default function SkillsTab({ c: hero, look }) {
   const turn = useRef(null); // the key that gets the focus next, or 'ask' for the one the row suggests
 
   const play = (id) => {
-    const group = BUFFS[id] ? 'buffs' : SKILLS[id].lent ? 'borrowed' : placeOfSkill(id)?.job ? 'job' : 'paths';
+    const group = SKILLS[id].lent ? 'borrowed' : placeOfSkill(id)?.job ? 'job' : 'paths';
     selection.current[group] = id;
     setPage(group);
     setShown((s) => ({ id, n: s.n + 1 }));
@@ -101,7 +101,7 @@ export default function SkillsTab({ c: hero, look }) {
     setRaised(null);
     say(null);
     if (group === 'loadout') return setPage(group);
-    const initial = () => group === 'buffs' ? classBuffs(hero.classId)[0] : group === 'paths' ? first(hero) : group === 'job' ? SUPERIOR[hero.job].craft : loanOptions(hero.classId)[0];
+    const initial = () => group === 'paths' ? first(hero) : group === 'job' ? SUPERIOR[hero.job].craft : loanOptions(hero.classId)[0];
     play(selection.current[group] ?? initial());
   };
   const learnedAt = useRef(-Infinity);
@@ -253,7 +253,7 @@ export default function SkillsTab({ c: hero, look }) {
   const head = <SkillHead c={c} id={id} raised={raised?.id === id ? raised.n : 0} />;
   const { passive, paths } = CLASSES[c.classId];
   const suggestible = c.points > 0 && [...classSkills(c.classId), ...jobSkills(c.job)]
-    .some((key) => (!(SKILLS[key].way || BUFFS[key]) || c.skills[key]) && !learnBlock(c, key));
+    .some((key) => (!SKILLS[key].way || c.skills[key]) && !learnBlock(c, key));
 
   return (
     <div onMouseDownCapture={early} onClickCapture={early} className="skill-layout">
@@ -282,7 +282,7 @@ export default function SkillsTab({ c: hero, look }) {
               head={(p) => suggestible && <Button size="sm" aria-label={`Choose for me · ${p.name}`} onClick={() => setPath(p)}>Choose for me</Button>}
             />
           )}
-          {(page === 'job' || page === 'borrowed' || page === 'buffs') && (
+          {(page === 'job' || page === 'borrowed') && (
             <JobSkills page={page} c={c} selected={id} raised={raised} onPick={pick} grab={drag.grab}
               onSource={(key) => { setAsk(null); say(null); play(key); }}
               onSuggest={suggestible && (() => setPath(paths.find((p) => p.id === SUPERIOR[c.job].path)))} />

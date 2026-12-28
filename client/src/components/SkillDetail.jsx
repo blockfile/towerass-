@@ -1,12 +1,12 @@
 import { Fragment, useState } from 'react';
 import {
-  BUFFS, CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
+  BUFFS, skillBuff, CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
   STATS, attackStat, channelDuration, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
   skillText, targetedAid, spellTiming, cooldownSeconds, statFactor, statsOf, supportStat,
 } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import { compare, gains } from '../lib/skillFacts.js';
-import { ElementIcon, Glyph, SKILL_COLOR } from './icons.jsx';
+import { ElementIcon, Glyph, SKILL_COLOR, StatusIcon } from './icons.jsx';
 import SkillArea, { hasArea } from './SkillArea.jsx';
 import { useSpots } from './keys.js';
 import { SkillTile, standing } from './SkillTree.jsx';
@@ -34,6 +34,7 @@ function Track({ level, max, id }) {
 export function SkillHead({ c, id, raised }) {
   const level = c.skills[id] ?? 0;
   const { name, max, element } = SKILLS[id];
+  const buff = skillBuff(skillAt(id, level || 1));
   return (
     <div className="skill-head">
       <SkillTile key={`${id} ${raised}`} id={id} eager className={raised ? 'is-raised' : 'is-new'} />
@@ -42,6 +43,7 @@ export function SkillHead({ c, id, raised }) {
         <div className="mt-1 flex flex-wrap items-center gap-x-3">
           {SKILLS[id].kind === 'passive' && <span className="font-bold text-verdigris">Passive</span>}
           {element && <p className="flex items-center gap-1.5 font-bold"><ElementIcon id={element} className="size-5" />{ELEMENTS[element].name}</p>}
+          {buff && <span className="flex items-center gap-1 font-bold text-verdigris"><StatusIcon id={buff.id} className="size-5" />{BUFFS[buff.id].party ? 'Party buff' : 'Self buff'}</span>}
           <p className="text-bone-dim" role="status">{level ? `Level ${level} of ${max}` : 'Not learned'}</p>
         </div>
         <Track level={level} max={max} id={id} />
@@ -175,7 +177,6 @@ function SkillStats({ s, stats, classId }) {
       {(!s.step || s.delay > 0 || s.castTime) && (
         <dl className="skill-costs">
           {!s.step && <div><dt>Mana</dt><dd>{s.mana || 'Free'}</dd></div>}
-          {BUFFS[s.id] && <div><dt>Target</dt><dd>{BUFFS[s.id].party ? 'Entire party' : 'Self'}</dd></div>}
           {s.castTime && <div><dt>Cast time</dt><dd>{Math.round(spellTiming(s, stats).wind * 1000) / 1000} s</dd></div>}
           {s.channel && <div><dt>Channel</dt><dd>{Number(channelDuration(s).toFixed(2))} s</dd></div>}
           {s.delay > 0 && <div><dt>Impact delay</dt><dd>{s.delay} s</dd></div>}

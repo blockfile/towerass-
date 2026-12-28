@@ -74,16 +74,17 @@ test('Hammerfall uses a cone sweep even though it shares a dash palette', () => 
   assert.equal(radii[0], s.r);
 });
 
-test('self and party buff previews never prompt for a selected teammate', () => {
-  const c = hero('archer', { hawkFocus: 5, trailWind: 3 });
-  const [own] = skillDemo(c, 'hawkFocus');
-  const [party] = skillDemo(c, 'trailWind');
-  assert.equal(own.target, 'self');
-  assert.equal(own.result, '+14 DEX / AGI');
-  assert.equal(party.target, 'ally');
-  assert.equal(party.cue, 'Buff the party');
-  assert.equal(party.result, '+8 AGI');
-  const rhythm = skillDemo(c, 'quiverRhythm');
-  assert.deepEqual(rhythm.slice(1).map(step => step.s.n), [1, 1, 2]);
+test('integrated bonuses preserve the original cast and target in examples', () => {
+  const c = hero('archer', { longDraw: 10, windstep: 10, steadyGrip: 5 });
+  const [own] = skillDemo(c, 'longDraw');
+  const [party] = skillDemo(c, 'windstep');
+  assert.equal(own.target, 'enemy');
+  assert.equal(own.result, 'Self +14 DEX / AGI');
+  assert.equal(party.target, 'self');
+  assert.equal(party.party, true);
+  assert.equal(party.result, 'Party +12 AGI');
+  const rhythm = skillDemo(c, 'steadyGrip');
+  assert.deepEqual(rhythm.map(step => step.s.n), [1, 1, 2]);
+  assert.equal(rhythm[2].buff.value, 14);
   assert.equal(skillAt('quickArrow', 1).n, 1);
 });

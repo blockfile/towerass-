@@ -1,4 +1,4 @@
-import { BUFFS, buffLabel, CLASSES, LOAN_PRICE, SKILLS, STATUSES, skillAt, spellTiming, targetedAid } from '@ascension/shared';
+import { BUFFS, buffLabel, skillBuff, CLASSES, LOAN_PRICE, SKILLS, STATUSES, skillAt, spellTiming, targetedAid } from '@ascension/shared';
 
 // Show the circumstance that activates a trait. These examples are illustrative,
 // never applied to the player's build or sent to the fight simulation.
@@ -57,7 +57,7 @@ const bonuses = {
 };
 
 function recipient(s) {
-  if (BUFFS[s.id]?.party || targetedAid(s) || s.hand || (s.aid.some(a => a.who === 'allies') && !s.power)) return 'ally';
+  if (targetedAid(s) || s.hand || (s.aid.some(a => a.who === 'allies') && !s.power)) return 'ally';
   if (s.kind === 'aid' && !s.to.length && !s.again) return 'self';
   return 'enemy';
 }
@@ -80,7 +80,6 @@ const special = {
 };
 
 function outcome(s, target) {
-  if (BUFFS[s.id]) return buffLabel(s.id, s.aid[0].grant[0].value);
   if (!s.part && special[s.lent || s.id]) return special[s.lent || s.id];
   if (target !== 'enemy') {
     const aid = s.aid.filter(a => target === 'self' || a.who !== 'self');
@@ -100,12 +99,23 @@ export function skillDemo(c, id) {
   const cast = s => {
     const target = recipient(s);
     let cue = cues[s.kind];
-    if (s.kind === 'aid' && target === 'ally') cue = BUFFS[s.id]?.party ? 'Buff the party' : 'Select an ally';
+    if (s.kind === 'aid' && target === 'ally') cue = 'Select an ally';
     if (s.kind === 'shot' && s.castTime) cue = s.arrow ? 'Charge a shot' : 'Cast at a foe';
     if (s.channel) cue = 'Channel over a spot';
     if (s.trail) cue = 'Cast and move';
-    return { s, target, cue, result: outcome(s, target), wind: spellTiming(s, c.stats).wind };
+    const buff = skillBuff(s);
+    const party = buff && BUFFS[buff.id].party;
+    const result = buff ? (party ? 'Party ' : 'Self ') + buffLabel(buff.id, buff.value) : outcome(s, target);
+    return { s, target, cue, result, buff, party, wind: spellTiming(s, c.stats).wind };
   };
+  if (id === 'steadyGrip') {
+    const arrow = at('quickArrow');
+    return [
+      { ...cast(arrow), cue: 'First shot', trait: id },
+      { ...cast(arrow), cue: 'Second shot', trait: id },
+      { ...cast({ ...arrow, n: 2, spread: .032 }), cue: 'Third shot', trait: id, buff: skillBuff(selected), result: 'Two arrows + LUK' },
+    ];
+  }
   if (selected.kind === 'passive') {
     const keys = Object.keys(selected.mods);
     const trait = keys.find(k => triggers[k]);
@@ -121,15 +131,6 @@ export function skillDemo(c, id) {
     return steps.map((s, i) => ({ ...cast(s), cue: i ? 'Press again' : 'First press', result: s.name }));
   }
   const first = cast(selected);
-  if (id === 'quiverRhythm') {
-    const arrow = at('quickArrow');
-    return [
-      first,
-      { ...cast(arrow), cue: 'First shot' },
-      { ...cast(arrow), cue: 'Second shot' },
-      { ...cast({ ...arrow, n: 2, spread: .032 }), cue: 'Third shot', result: 'Two arrows' },
-    ];
-  }
   if (selected.again) return [first, { ...cast(selected.again), cue: 'Press again' }];
   return [first];
 }

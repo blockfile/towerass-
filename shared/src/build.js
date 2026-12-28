@@ -6,7 +6,6 @@
 import { CLASSES, MAX_LEVEL, PATH_LEVELS } from './classes.js';
 import { modsOfItem } from './items.js';
 import { SKILLS, skillAt } from './skills.js';
-import { BUFFS, classBuffs } from './buffs.js';
 import { ADVANCED } from './advanced.js';
 import { SUPERIOR } from './superior.js';
 import { WAYS, WAY_LEVEL, LOANS, LOAN_LEVELS, LOAN_PRICE, lent } from './weave.js';
@@ -22,7 +21,6 @@ const place = Object.create(null);
 const chainRoot = Object.create(null);
 for (const c of Object.values(CLASSES)) {
   place[c.basic] = { classId: c.id, path: null, step: -1, opens: 1, needs: null };
-  for (const id of classBuffs(c.id)) place[id] = { classId: c.id, path: 'buffs', step: -1, opens: BUFFS[id].opens, needs: null };
   for (const p of c.paths) p.skills.forEach((id, i) => {
     const before = p.skills.slice(0, i).reverse().find((x) => SKILLS[x].kind !== 'passive');
     place[id] = { classId: c.id, path: p.id, step: i, opens: PATH_LEVELS[i], needs: before ? { id: before, level: NEEDS[i] } : null };
@@ -95,7 +93,7 @@ export function skillOf(h, id, level, change, key = '') {
 }
 /** Where a skill sits: { classId, path, step, opens: hero level, needs: { id, level } | null }. */
 export const placeOfSkill = (id) => place[id];
-export const classSkills = (classId) => [CLASSES[classId].basic, ...CLASSES[classId].paths.flatMap((p) => p.skills), ...classBuffs(classId)];
+export const classSkills = (classId) => [CLASSES[classId].basic, ...CLASSES[classId].paths.flatMap((p) => p.skills)];
 export const isActive = (id) => !['passive', 'chain'].includes(SKILLS[id].kind) && !SKILLS[id].step;
 export const jobSkills = (job) => {
   if (!job) return [];
@@ -215,8 +213,8 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
   const next = { ...skills };
   if (job) next[SUPERIOR[job].craft] ??= 1;
   const hero = { classId, level, progress, skills: next, jobLevel, job, legacyPoints };
-  // Improve chosen buffs and ways, but leave those choices to the player.
-  const all = [...classSkills(classId).filter(id => !BUFFS[id] || next[id]), ...jobSkills(job).filter((id) => !SKILLS[id].way || next[id])];
+  // Improve a chosen way, but never choose one for the player.
+  const all = [...classSkills(classId), ...jobSkills(job).filter((id) => !SKILLS[id].way || next[id])];
   const promotion = SUPERIOR[job];
   const chainRoot = promotion && SKILLS[promotion.chain].of;
   const wish = (id) => {

@@ -1,4 +1,4 @@
-import { BUFFS, STATUSES, skillAt, skillMilestones, skillReach } from '@ascension/shared';
+import { BUFFS, skillBuff, STATUSES, skillAt, skillMilestones, skillReach } from '@ascension/shared';
 
 const fine = (n) => Math.round(n * (n < 10 ? 10 : 1)) / (n < 10 ? 10 : 1);
 const pct = (n) => `${fine(n * 100)}%`;
@@ -24,10 +24,6 @@ function facts(id, level, lookup) {
     if (raise) put('HP after revival', raise.hp, pct);
     if (shield) put('Shield', shield.power || shield.hpPct || shield.ownHpPct, pct);
     for (const g of grant) {
-      if (BUFFS[g.id]) {
-        for (const k of BUFFS[g.id].attrs) put(k.toUpperCase(), g.value, n => '+' + n);
-        continue;
-      }
       // A song lasts as long as it is sung; anything else has an end to add up to, as in the text of the skill.
       if (s.kind === 'song') put(`${STATUSES[g.id].name} per second`, g.power, pct);
       else put(`${STATUSES[g.id].name} in all`, g.power && g.power * g.time, pct);
@@ -36,6 +32,8 @@ function facts(id, level, lookup) {
     if (s.kind !== 'song') for (const { time } of [shield, ...grant].filter(Boolean)) put('Lasts', time, secs);
   }
   if (s.kind === 'field') put('Lasts', s.time, secs);
+  const buff = skillBuff(s);
+  if (buff) for (const k of BUFFS[buff.id].attrs) put(k.toUpperCase(), buff.value, n => '+' + n);
   if (s.cd >= 1) put('Ready again after', s.cd, secs);
   return out;
 }

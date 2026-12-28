@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { BUFFS } from '@ascension/shared';
 import { Actor } from './actor.js';
 import { castFx, FALL, strikeWith } from './spells.js';
 import { Vfx } from './vfx.js';
@@ -38,7 +37,7 @@ export class SkillRehearsal {
     this.end = 0;
     this.songUntil = 0;
     const foe = steps.some(step => step.target === 'enemy');
-    const friend = steps.some(step => step.target === 'ally' || groupHeal(step));
+    const friend = steps.some(step => step.party || step.target === 'ally' || groupHeal(step));
     const close = steps.some(step => step.reaction || compact(step.s));
     const width = close ? 1.1 : 1.72;
     // Illustrate the direction of HP changes, without predicting real combat values.
@@ -151,9 +150,6 @@ export class SkillRehearsal {
         }
         if (kind === 'shot') this.fire(s, ctx, release, travel);
         if (kind === 'aid' && target === 'ally') {
-          if (BUFFS[s.id]?.party) {
-            for (const actor of [hero, recipient]) v.ring(ground(actor), MINT, { to: 1.5, life: .75 });
-          }
           v.beam(hero.at(), recipient.at(), fx.spark, { width: .08, life: s.thread ? 1.35 : .46, grow: .12 });
           ctx.a = recipient;
           ctx.at = ctx.spot;
@@ -192,6 +188,12 @@ export class SkillRehearsal {
   impact(step, recipient, fx, i) {
     const { s, target, trait } = step;
     const { v, hero } = this;
+    if (!i && step.buff) {
+      for (const actor of step.party ? [hero, this.ally] : [hero]) {
+        v.ring(ground(actor), MINT, { to: 1.45, life: .75 });
+        actor.flash(MINT, .55);
+      }
+    }
     if (groupHeal(step) || (target === 'ally' && s.aid.some(heals))) {
       v.mend(this.ally);
       this.hp.ally = Math.min(1, this.hp.ally + (s.hits > 1 || s.kind === 'song' || s.kind === 'field' ? .18 : .55));

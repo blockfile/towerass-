@@ -51,7 +51,7 @@ test('every skill can be read and used at every level, and never gets weaker', (
       }
       for (const x of s.to) assert.ok(G.STATUSES[x.id].bad, `${base.id} harms enemies with ${x.id}`);
       for (const a of s.aid) {
-        assert.ok(['self', 'ally', 'allies', 'party'].includes(a.who), base.id);
+        assert.ok(['self', 'ally', 'allies'].includes(a.who), base.id);
         for (const x of a.grant ?? []) assert.ok(!G.STATUSES[x.id].bad, `${base.id} helps with ${x.id}`);
       }
       if (prev) {
@@ -65,7 +65,7 @@ test('every skill can be read and used at every level, and never gets weaker', (
     else if (base.kind === 'chain') assert.equal(base.steps.length, 2);
     else if (base.lent) assert.equal(base.max, G.LOAN_PRICE);
     else {
-      assert.deepEqual(G.skillMilestones(base.id).map(([rank]) => rank), base.max === 5 ? [3, 5] : [5, 10], base.id);
+      assert.deepEqual(G.skillMilestones(base.id).map(([rank]) => rank), base.advanced ? [3, 5] : [5, 10], base.id);
       assert.ok(base.clip && base.fx && base.dur > 0 && base.wind >= 0, base.id);
     }
   }
@@ -194,12 +194,6 @@ test('all ranks of direct support keep one target and songs and fields keep thei
     const target = G.targetedAid(s);
     if (s.kind === 'aid') {
       assert.ok(!s.aid.some(a => a.who === 'allies'), id);
-      assert.equal(s.aid.some(a => a.who === 'party'), !!G.BUFFS[id]?.party, id);
-      if (G.BUFFS[id]) {
-        assert.equal(target, null, id);
-        assert.equal(s.aid[0].who, G.BUFFS[id].party ? 'party' : 'self');
-        assert.equal(s.aid[0].grant[0].id, id);
-      }
       for (const a of s.aid) {
         if (a.who === 'ally') assert.equal(target.r, a.r, id);
         if (a.raise) assert.equal(a.raise.n, 1, id);
