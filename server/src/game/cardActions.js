@@ -1,4 +1,4 @@
-import { BUFFS, cardValues } from '@ascension/shared';
+import { BUFFS, cardValues, huntBonuses } from '@ascension/shared';
 import { dist, r3 } from './measure.js';
 
 export function ready(p, key, now, gap) {
@@ -160,6 +160,7 @@ export function initCards(h, gear) {
   h.cardState = { x: h.x, z: h.z, paid: 0, spells: 0, spending: 0, combat: 0, still: 0, idle: 0, peace: 0, basics: 0 };
   if (!Object.keys(c).length) return;
   h.cards = c;
+  h.hunt = huntBonuses(c);
   h.stats = { ...h.stats, cards: c };
 }
 

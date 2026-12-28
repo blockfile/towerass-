@@ -61,6 +61,7 @@ export const STATUSES = {
   oath: { name: 'Oath', bad: false, desc: 'A warrior takes part of the damage.' },
   regen: { name: 'Regeneration', bad: false, desc: 'Recovers HP every second.' },
   focus: { name: 'Focus', bad: false, desc: 'Deals 30% more damage after a perfect dodge or parry.' },
+  consecrated: { name: 'Blessed weapon', bad: false, desc: 'Weapon hits use Light when it deals more damage.' },
   might: { name: 'Might', bad: false, desc: 'Deals more damage.' },
   keen: { name: 'Keen', bad: false, desc: 'Lands critical hits more often.' },
   heat: { name: 'White heat', bad: false, desc: 'Each coal increases damage.' },
@@ -209,7 +210,7 @@ const list = [
   // Dawn
   { id: 'radiance', name: 'Radiance', text: 'Light bursts from you: {power%} damage within {r} m, and enemies are blinded for {to.0.time} s. Heals allies within {aid.0.r} m for {aid.0.heal.power%} of your healing power, half as much on yourself.', critIf: 'mark', element: 'light', kind: 'nova', r: 5, wind: 0.2, dur: 0.55, power: 1.8, poise: 5, mana: 24, cd: 8, to: [{ id: 'blinded', time: 2 }], aid: [{ who: 'allies', r: 6, heal: { power: 0.07, self: 0.5 } }], clip: 'castBig', fx: 'radiance',
     five: ['Reaches further still.', (s) => { s.r *= 1.06; s.aid[0].r *= 1.1; }], ten: ['Enemies deal 6% less damage for 4 s.', (s) => { s.to.push({ id: 'weaken', time: 4, value: 0.06 }); }] },
-  { id: 'blessing', name: 'Blessing', text: 'One hero within {aid.0.r} m deals {aid.0.grant.0.value%} more damage for {aid.0.grant.0.time} s. Enemies within {r} m cannot bear it and are frightened for {to.0.time} s.', kind: 'aid', r: 4.5, wind: 0.12, dur: 0.4, mana: 22, cd: 16, to: [{ id: 'frightened', time: 2 }], aid: [{ who: 'ally', r: 16, grant: [{ id: 'might', time: 12, value: 0.1, up: 0.004 }] }], clip: 'castBig', fx: 'bless',
+  { id: 'blessing', name: 'Blessing', text: 'One hero within {aid.0.r} m deals {aid.0.grant.0.value%} more damage for {aid.0.grant.0.time} s. Their weapon uses Light when stronger. Enemies within {r} m cannot bear it and are frightened for {to.0.time} s.', kind: 'aid', r: 4.5, wind: 0.12, dur: 0.4, mana: 22, cd: 16, to: [{ id: 'frightened', time: 2 }], aid: [{ who: 'ally', r: 16, grant: [{ id: 'might', time: 12, value: 0.1, up: 0.004 }, { id: 'consecrated', time: 12 }] }], clip: 'castBig', fx: 'bless',
     five: ['They also move and act 8% faster.', (s) => { s.aid[0].grant.push({ id: 'swift', time: 12, value: 0.08 }); }], ten: ['Lasts 18 s.', (s) => { for (const g of s.aid[0].grant) g.time = 18; }] },
   { id: 'devotion', name: 'Devotion', text: '{mods.hpPct%} more HP, defense, ATK and M.ATK.', kind: 'passive', mods: { hpPct: 0.02, defPct: 0.02, atkPct: 0.02 } },
   { id: 'aegis', name: 'Aegis', text: 'The next blow against the ally you point at does no damage. Waits for {aid.0.grant.0.time} s.', kind: 'aid', wind: 0.1, dur: 0.35, mana: 20, cd: 28, per: { cd: -0.2 }, aid: [{ who: 'ally', r: 16, grant: [{ id: 'aegis', time: 4, value: 1 }] }], clip: 'guard', fx: 'aegis',
@@ -224,7 +225,7 @@ const list = [
   { id: 'chord', name: 'Struck chord', text: 'A ringing note for {power%} sound damage, {range} m far. Hits restore up to {gain} mana per second.', element: 'sound', kind: 'shot', n: 1, spread: 0, speed: 18, range: 9.5, size: 0.36, wind: 0.12, dur: 0.42, power: 1, poise: 1.4, gain: 4, clip: 'strum', fx: 'note',
     five: ['Hits restore up to 6 mana per second.', (s) => { s.gain = 6; }], ten: ['Two notes instead of one, each a little softer.', (s) => { s.n = 2; s.spread = 0.16; s.power *= 0.6; }] },
   // Hymns
-  { id: 'hymnOfValor', name: 'Hymn of valor', text: 'A song that follows you for {time} s. Allies within {r} m deal {aid.0.grant.0.value%} more damage.', kind: 'song', r: 9, time: 20, wind: 0.1, dur: 0.3, mana: 16, cd: 2, aid: [{ who: 'allies', grant: [{ id: 'might', time: 1.4, value: 0.11, up: 0.004 }] }], clip: 'strum', fx: 'songValor',
+  { id: 'hymnOfValor', name: 'Hymn of valor', text: 'A song that follows you for {time} s. Allies within {r} m deal {aid.0.grant.0.value%} more damage. Their hits bypass half of elemental resistance.', kind: 'song', r: 9, time: 20, wind: 0.1, dur: 0.3, mana: 16, cd: 2, aid: [{ who: 'allies', grant: [{ id: 'might', time: 1.4, value: 0.11, up: 0.004 }] }], clip: 'strum', fx: 'songValor',
     five: ['It also raises critical chance by 6%.', (s) => { s.aid[0].grant.push({ id: 'keen', time: 1.4, value: 0.06 }); }], ten: ['Heard twice as far away.', (s) => { s.r *= 2; }] },
   { id: 'quickstep', name: 'Quickstep', text: 'A song that follows you for {time} s. Allies within {r} m move and act {aid.0.grant.0.value%} faster.', kind: 'song', r: 9, time: 20, wind: 0.1, dur: 0.3, mana: 16, cd: 2, aid: [{ who: 'allies', grant: [{ id: 'swift', time: 1.4, value: 0.12, up: 0.002 }] }], clip: 'strum', fx: 'songSwift',
     five: ['Their skills are ready again 8% sooner.', (s) => { s.aid[0].grant.push({ id: 'tempo', time: 1.4, value: 0.08 }); }], ten: ['Heard twice as far away.', (s) => { s.r *= 2; }] },

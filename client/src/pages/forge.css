@@ -370,3 +370,23 @@
   .socket-bench .album-sockets[data-full] { --mounted-size: 3.65rem; }
   .socket-bench .album-sockets[data-full] > div { padding: .4rem; }
 }
+
+.forge-services { container-type: inline-size; }
+.forge-services button { min-width: 0; font-size: clamp(.93rem, 4.9cqi, 1.35rem); gap: .32rem; }
+.forge-services button svg { width: 1.1em; height: 1.1em; flex-shrink: 0; }
+@container (max-width: 20rem) {
+  .forge-services button svg { display: none; }
+}
+.forge-elements { display: grid; gap: .35rem; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.forge-elements button {
+  min-height: 2.9rem; display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: .3rem; font-size: .875rem; font-weight: 650; line-height: 1.2;
+  border-radius: .3rem; background: #0b1525aa; border: 1px solid #455774;
+}
+.forge-elements button:hover, .forge-elements button[aria-pressed=true] {
+  border-color: var(--hue); color: var(--hue);
+  background: linear-gradient(125deg,color-mix(in srgb,var(--hue) 18%,#101827),#101827);
+}
+.forge-affinity { background: #0b1422a6; padding: .65rem; font-size: .9rem; }
+.forge-affinity b { display: inline-block; min-width: 6.75rem; }
+.forge-enchant .slab-action { width: 100%; }

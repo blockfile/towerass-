@@ -1,4 +1,4 @@
-import { cardSkill } from '@ascension/shared';
+import { cardSkill, weaponContact, weaponElement, propertyRate, FAVORED_SIZE, SIZE_BONUS, ITEM_TEMPLATES } from '@ascension/shared';
 import { buffCards, spent, interruptedCards, refreshPace } from './cardActions.js';
 import { contact, allDamage, cardHit, extraHit, buildBreak } from './cardDamage.js';
 import { shieldGiven } from './cardSupport.js';
@@ -10,6 +10,22 @@ import { dist, mod, r2, r3 } from './measure.js';
 
 /** Below this share of HP a `low` heal is stronger. */
 const LOW = 0.35;
+const PERIODIC = { burn: 'fire', poison: 'poison', cursed: 'shadow' };
+
+// The native skill still determines stats, aim, accuracy and status reactions.
+// Re-evaluate the weapon element per target, including each foe in a piercing shot.
+function elementOf(h, foe, skill) {
+  return weaponContact(skill, h.basic)
+    ? weaponElement(foe.def, skill.element, h.weapon?.imprint, h.statuses.has('consecrated'))
+    : skill.element;
+}
+
+function damageRate(room, h, foe, element) {
+  const rate = propertyRate(foe.def, element);
+  if (rate >= 100) return rate;
+  const valor = room.songs.some(song => song.skill.id === 'hymnOfValor' && song.until > room.now && dist(song.h, h) <= song.r);
+  return valor ? (rate + 100) / 2 : rate;
+}
 const SONG_EVERY = 0.5;
 /** How long a song keeps sounding after its bard started another. */
 const ENCORE = 5;
@@ -416,7 +432,7 @@ export const skills = {
     const { skill, splashed } = job;
     if (!combo.stays) this.strip(foe, combo.on);
     if (h.master && isStrong(combo)) this.makeReady(h, [h.master], SOONER.combo);
-    if (combo.rest && !foe.dead) this.wound(foe, h, st.dps * (st.until - st.paid) * this.force(h, foe), { s: skill.id, c: combo.id });
+    if (combo.rest && !foe.dead) this.wound(foe, h, st.dps * (st.until - st.paid) * this.force(h, foe), { s: skill.id, c: combo.id, e: PERIODIC[combo.on] });
     if (combo.to && !foe.dead) this.grant(foe, combo.to, h, { skill });
     const power = skill.power * (skill.kind === 'field' ? FIELD_BLOW : 1);
     for (const f of others) {
@@ -428,7 +444,7 @@ export const skills = {
       } else {
         // One cast bursts over the same enemy once, however many it sets off.
         splashed.add(f.id);
-        this.wound(f, h, attackOf(h.stats, skill) * power * combo.burst.share * this.force(h, f), { s: skill.id, c: combo.id });
+        this.wound(f, h, attackOf(h.stats, skill) * power * combo.burst.share * this.force(h, f), { s: skill.id, c: combo.id, e: elementOf(h, f, skill) });
       }
     }
   },
@@ -443,10 +459,11 @@ export const skills = {
   },
   /** A single blow of `power` x attack, with everything that only blows profit from. */
   hit(h, foe, power, skill, { x, combo, wrong, critical, sneak = 0, job } = NOTHING) {
-    const { id, s = id, critIf, element: e } = skill;
+    const { id, s = id, critIf } = skill;
+    const e = elementOf(h, foe, skill);
     const broken = foe.brokenUntil > this.now;
     const sure = critical || (critIf && !wrong && (critIf === 'any' || (broken && [critIf].flat().includes('broken'))));
-    const bonus = h.cards && cardHit(this, h, foe, skill, job, sneak);
+    const bonus = h.cards && cardHit(this, h, foe, skill, job, sneak, e);
     const crit = sneak > 0 || sure || this.rng.chance((bonus?.chance ?? h.stats.crit) / 100 + this.value(h, 'keen'));
     const stats = crit && bonus ? { ...h.stats, critDmg: bonus.crit } : h.stats;
     let n = attackOf(stats, skill, crit) * power * (x + sneak) * this.force(h, foe) * this.rng.range(0.95, 1.05);
@@ -456,6 +473,7 @@ export const skills = {
     if (broken) n *= 1 + BREAK.bonus + mod(h, 'vsBroken');
     if (foe.statuses.size) n *= 1 + mod(h, 'vsStatus') + (h.classId === 'assassin' ? 0.2 : 0);
     if (CHILLED.some((id) => foe.statuses.has(id))) n *= 1 + mod(h, 'vsSlow');
+    if (h.weapon && weaponContact(skill, h.basic) && FAVORED_SIZE[ITEM_TEMPLATES[h.weapon.templateId].weapon] === foe.def.size) n *= 1 + SIZE_BONUS / 100;
     if (bonus) n *= bonus.multiplier;
     const ignore = bonus ? bonus.ignore + (crit ? bonus.critIgnore : 0) : 0;
     const dealt = this.wound(foe, h, n, { ignore, crit, s, e, up: combo && isStrong(combo), low: wrong, a: sneak });
@@ -464,12 +482,14 @@ export const skills = {
     if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s, e, echo: true });
   },
   wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a, ignore = 0, final = false }) {
+    // Echoes start from raw damage. A final card proc is already based on damage dealt.
+    const rate = final ? 100 : damageRate(this, h, foe, e ?? PERIODIC[dot]);
     const taken = 1 - mitigation(foe.armor * (1 - ignore), h.level);
-    const n = Math.max(1, Math.round(final ? amount : amount * exposure(this.now - this.walked) * taken * allDamage(this, h, foe)));
+    const n = Math.max(1, Math.round(final ? amount : amount * exposure(this.now - this.walked) * taken * allDamage(this, h, foe) * (rate / 100)));
     h.tally.damage += Math.min(n, foe.hp);
     foe.hp -= n;
     if (!final) this.threadHeal(foe, h, n);
-    this.emit('dmg', { id: foe.id, by: h.id, n, ...(crit && { crit: 1 }), ...(echo && { echo: 1 }), ...(dot && { dot }), ...(s && { s }), ...(e && { e }), ...(up && { up: 1 }), ...(low && { low: 1 }), ...(c && { c }), ...(a && { a: 1 }) });
+    this.emit('dmg', { id: foe.id, by: h.id, n, ...(crit && { crit: 1 }), ...(echo && { echo: 1 }), ...(dot && { dot }), ...(s && { s }), ...(e && { e }), ...(rate !== 100 && { rate }), ...(up && { up: 1 }), ...(low && { low: 1 }), ...(c && { c }), ...(a && { a: 1 }) });
     if (foe.hp <= 0) this.kill(foe);
     else if (foe.boss && !foe.wounded && foe.hp < foe.maxHp / 2) {
       foe.wounded = true;
@@ -486,7 +506,7 @@ export const skills = {
     for (const [id, st] of foe.statuses) {
       if (!st.dps) continue;
       const left = st.until - st.paid;
-      rest += st.dps * left;
+      rest += st.dps * left * (st.cardTick ? 1 : damageRate(this, h, foe, PERIODIC[id]) / 100);
       if (id === 'poison' && skill.keep) this.tellStatus(foe, id, Object.assign(st, { until: this.now + left * skill.keep, paid: this.now }));
       else this.strip(foe, id);
     }

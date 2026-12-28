@@ -1,5 +1,5 @@
 import {
-  CARD_COPY_LIMIT, CARD_DEFS, CLASSES, INVENTORY_LIMIT, canEquip, cardCapacity, socketCost, cardRemovalCost, draughtPrice, enhanceCost, enhanceResult, levelToWear, salvageYield, sellValue,
+  imbueCost, CARD_COPY_LIMIT, CARD_DEFS, CLASSES, INVENTORY_LIMIT, canEquip, cardCapacity, socketCost, cardRemovalCost, draughtPrice, enhanceCost, enhanceResult, levelToWear, salvageYield, sellValue,
 } from '@ascension/shared';
 import { GameError, illegal } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
@@ -98,8 +98,8 @@ export const enhance = (characterId, { itemId, from, flaw }) => withTransaction(
   return { result, first, ...after };
 });
 
-/** All socket changes lock the hero and check the live item before moving copies or charging a fee. */
-function sockets(change) {
+/** Socket and elemental changes lock the hero and check the live item before moving copies or charging a fee. */
+function modifyGear(change) {
   return (characterId, input) => withTransaction(async (session) => {
     const c = await lockCharacter(characterId, session);
     notFighting(c);
@@ -116,7 +116,16 @@ function sockets(change) {
 
 const socketsChanged = () => new GameError(409, 'changed', 'Those sockets have changed. Check the item and try again.');
 
-export const addSocket = sockets((c, item, { capacity }) => {
+export const imbueWeapon = modifyGear((c, item, { element, previous }) => {
+  if (item.slot !== 'weapon') throw illegal('not_weapon', 'Choose a weapon to enchant.');
+  if ((item.imprint ?? null) !== previous || element === previous) {
+    throw new GameError(409, 'changed', 'Check the current weapon element and try again.');
+  }
+  pay(c, { gold: imbueCost(item, element) });
+  item.imprint = element ?? undefined;
+});
+
+export const addSocket = modifyGear((c, item, { capacity }) => {
   if (cardCapacity(item) !== capacity) throw socketsChanged();
   const cost = socketCost(item);
   if (!cost) throw illegal('no_socket', 'Only weapons with fewer than three sockets can gain a socket.');
@@ -124,7 +133,7 @@ export const addSocket = sockets((c, item, { capacity }) => {
   item.extraSockets = (item.extraSockets ?? 0) + 1;
 });
 
-export const insertCard = sockets((c, item, { cardId }) => {
+export const insertCard = modifyGear((c, item, { cardId }) => {
   if (CARD_DEFS[cardId]?.slot !== item.slot) throw illegal('card_slot', 'That card needs a different gear slot.');
   if (item.cards.length >= cardCapacity(item)) throw illegal('card_full', 'That item has no open socket.');
   if (item.cards.filter((id) => id === cardId).length >= CARD_COPY_LIMIT) {
@@ -134,7 +143,7 @@ export const insertCard = sockets((c, item, { cardId }) => {
   item.cards.push(cardId);
 });
 
-export const removeSocket = sockets((c, item, { index, cardId }) => {
+export const removeSocket = modifyGear((c, item, { index, cardId }) => {
   if (item.cards[index] !== cardId) throw socketsChanged();
   const { gold, core } = cardRemovalCost(item);
   pay(c, { gold, materials: { core } });

@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   ATTRS, CARD_COPY_LIMIT, CARD_DEFS, DIFFICULTY_IDS, ENEMIES, ITEM_TEMPLATES, MAX_ATTACK_RATE,
   RARITY_IDS, TOP_FLOOR, attackRate, cardCapacity, cardChance, cardRemovalCost, cardSkill,
-  cardText, cardValues, floorOf, heroStats, makeItem, regionOf, skillAt, spellTiming, startingAttrs,
+  cardText, cardValues, floorOf, heroStats, huntStrength, secondaryBonus, makeItem, regionOf, skillAt, spellTiming, startingAttrs,
 } from '../src/index.js';
 
 const cards = Object.values(CARD_DEFS);
@@ -93,11 +93,18 @@ test('every tooltip and loadout agree on one copy and the maximum of two identic
     assert.equal(cardText(id, 1), effect, id);
     assert.deepEqual(cardValues([original]), { [id]: value }, id);
     const two = cardText(id, 2);
-    // Replace just the bonus, even when the effect also names a threshold, cooldown or duration.
+    // Both bonuses stack. Preserve durations, thresholds and trigger cooldowns.
     const amounts = [...effect.matchAll(/\d+(?:\.\d+)?/g)].filter(([n]) => Number(n) === value);
     assert.ok(amounts.length, id);
     if (slot === 'weapon') {
-      assert.ok(amounts.some(({ 0: n, index: i }) => two === effect.slice(0, i) + 2 * value + effect.slice(i + n.length)), id);
+      const bonus = CARD_DEFS[id].hunt ? huntStrength(CARD_DEFS[id].floor) : secondaryBonus({ [id]: value }, id);
+      const digits = /\d+(?:\.\d+)?/g;
+      const before = effect.match(digits).map(Number);
+      const after = two.match(digits).map(Number);
+      assert.equal(effect.replace(digits, '#'), two.replace(digits, '#'), id);
+      const scaled = before.filter((n, i) => after[i] !== n);
+      assert.deepEqual(scaled, bonus ? [value, bonus] : [value], id);
+      before.forEach((n, i) => assert.ok(after[i] === n || after[i] === n * 2, id));
     } else assert.equal(two, effect, id);
     for (const count of [2, 3, 8]) {
       assert.equal(cardText(id, count), two, id);
@@ -108,6 +115,8 @@ test('every tooltip and loadout agree on one copy and the maximum of two identic
       if (slot !== other) assert.deepEqual(cardValues([gear(other, id)]), {}, id + ' on ' + other);
     }
   }
+  assert.equal(cardText('theAscendant', 2), 'While Focus is active, deal +14% damage. +16% damage to bosses.');
+  assert.equal(cardText('gravity', 2), 'Your channeled spells build +28% more Break. Cast times −20%.');
   assert.equal(cardText('coalheart', 2), 'After using a fire skill, gain +10% attack speed for 5 s.');
   assert.equal(cardText('stairWyrm', 2), 'After a Perfect Dodge, recover 0.4 s of dodge recharge. Once every 5 s.');
 });

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { CLASS_IDS, CURRENCY_IDS, DIFFICULTY_IDS, FLAWS, MARKET_KINDS, RARITY_IDS, SLOT_IDS, WALLET_KINDS } from '@ascension/shared';
+import { IMBUEMENTS, CLASS_IDS, CURRENCY_IDS, DIFFICULTY_IDS, FLAWS, MARKET_KINDS, RARITY_IDS, SLOT_IDS, WALLET_KINDS } from '@ascension/shared';
 
 const { Schema, model } = mongoose;
 const { ObjectId, Mixed } = Schema.Types;
@@ -104,6 +104,7 @@ const itemSchema = new Schema({
   enhance: { type: Number, default: 0, min: 0, max: 15 },
   /** What failed tries at the forge left on it. Unset while it is whole. */
   flaw: { type: String, enum: FLAWS, default: undefined },
+  imprint: { type: String, enum: IMBUEMENTS },
   extraSockets: { type: Number, min: 0, max: 2, default: 0 },
   /** Occupied sockets, in insertion order. */
   cards: [String],

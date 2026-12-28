@@ -29,6 +29,7 @@ test('only spare gear can be offered for an immediate gold sale', () => {
   const spare = { id: 'spare', equipped: false };
   assert.deepEqual(goodsForGold([{ equipped: true }, { cards: ['gatekeeper'] }, spare, { tradeStatus: 'listed' }]), [spare]);
   assert.ok(SHOPS.forge.choices.some(([label, search]) => /socket/i.test(label) && search === '?tab=sockets'));
+  assert.ok(SHOPS.forge.choices.some(([label, search]) => /enchant/i.test(label) && search === '?tab=enchant'));
   assert.equal(SHOPS.forge.buysGear, true);
   assert.equal(SHOPS.market.buysGear, true);
   assert.ok(!SHOPS.still.buysGear);

@@ -30,7 +30,7 @@ export function SocketedCard({ id, item, onClose }) {
       <div className="mounted-detail">
         <CardArt id={id} size={128} />
         <div>
-          <small>{card.rank} · Floor {card.floor}</small>
+          <small>{card.rank} · Floor {card.floor}{card.floor >= 81 && ' · Endgame'}</small>
           <h3>{card.name}</h3>
           <p>{card.room}</p>
         </div>
@@ -50,7 +50,7 @@ export function CardInfo({ id, copies = 1, className }) {
       <CardArt id={id} size={56} />
       <div className="min-w-0">
         <strong className="text-gold">{card.name}{copies > 1 && ' ×' + copies}</strong>
-        <small className="block text-bone-dim">{card.rank} · {SLOTS[card.slot].name} · Floor {card.floor}</small>
+        <small className="block text-bone-dim">{card.rank} · {SLOTS[card.slot].name} · Floor {card.floor}{card.floor >= 81 && <strong className="text-gold"> · Endgame</strong>}</small>
         <p className="mt-1 text-sm">{cardText(id, copies)}</p>
       </div>
     </div>

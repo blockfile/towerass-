@@ -29,3 +29,10 @@ test('a burst of six hits stays separate beside the same boss on phones and desk
     }
   }
 });
+
+test('property weakness and resistance keep independent critical and echo labels', () => {
+  assert.equal(blowStyle({ rate: 140, e: 'fire' }).tone, 'strong');
+  assert.equal(blowStyle({ rate: 65, e: 'poison' }).tone, 'low');
+  assert.equal(blowStyle({ rate: 140, crit: 1 }).tag, 'CRIT');
+  assert.equal(blowStyle({ rate: 65, echo: 1 }).tag, 'Echo');
+});

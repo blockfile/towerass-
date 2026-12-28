@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOCUS, GRACE, manaRegen, PATTERNS, SKILLS, TICK, UNIT_FLAG, mitigation, moveSpeed, skillAt } from '@ascension/shared';
+import { propertyRate, FOCUS, GRACE, manaRegen, PATTERNS, SKILLS, TICK, UNIT_FLAG, mitigation, moveSpeed, skillAt } from '@ascension/shared';
 import { BLOW, cast, duel, evenDice, of, press, run, sum, throwBlow, until } from './support/arena.js';
 
 const forever = Infinity;
@@ -159,7 +159,9 @@ describe('mark', () => {
     cast(fight, h, 'arcLightning');
     const bolt = of(run(fight, 1), 'dmg', { s: 'arcLightning' })[0];
     expect(bolt.crit).toBe(1); // The enemy is still burning. The critical hit also gets the mark exactly once.
-    expect(bolt.n).toBe(Math.round(h.stats.atk * skillAt('arcLightning', 1).power * 1.5 * h.stats.critDmg / 100));
+    const rate = propertyRate(foe.def, 'lightning');
+    expect(bolt.rate ?? 100).toBe(rate);
+    expect(bolt.n).toBe(Math.round(h.stats.atk * skillAt('arcLightning', 1).power * 1.5 * h.stats.critDmg / 100 * (rate / 100)));
     expect(foe.statuses.has('mark')).toBe(false);
   });
   it('a skill that marks does not use its own mark', () => {

@@ -1,4 +1,4 @@
-import { reviveReach } from '@ascension/shared';
+import { reviveReach, secondaryBonus } from '@ascension/shared';
 import { ready, partyNear } from './cardActions.js';
 import { dist } from './measure.js';
 
@@ -33,7 +33,7 @@ export function healingFactor(room, to, from, { skill, song, direct, periodic } 
   bonus += songBonus;
   if (direct && to.cards?.echoSeed) to.cardState.echoHeal = now + 3;
   if (!c) return 1 + bonus / 100;
-  bonus += (c.antlerPriest ?? 0) + crowdBonus(room, from);
+  bonus += (c.antlerPriest ?? 0) + secondaryBonus(c, 'firstVoice') + crowdBonus(room, from);
   if (to === from && ratio < .4) bonus += c.vainDaffodil ?? 0;
   if (skill?.kind === 'field') bonus += c.kingRain ?? 0;
   if (song) {
@@ -89,6 +89,7 @@ export function incoming(room, h, foe, type) {
   const c = h.cards, p = h.cardState, now = room.now;
   if (!c) return 1;
   let n = foe.boss ? c.secondGatekeeper ?? 0 : ['melee','charge','projectile'].includes(type) ? c.barracksCrab ?? 0 : 0;
+  n += h.hunt?.wards[foe.def?.property] ?? 0;
   if (type === 'charge') n += c.rootboar ?? 0;
   if (type === 'area') n += c.bellHermit ?? 0;
   if (type === 'melee' || type === 'charge') n += c.ballAndChain ?? 0;

@@ -1,8 +1,9 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ATTRS, BOUND, CLASSES, dodgeRecharge, PARRY, POTIONS, POTION_GAP, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { ENEMIES, ATTRS, BOUND, CLASSES, dodgeRecharge, PARRY, POTIONS, POTION_GAP, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
 import HoverTip from '../components/HoverTip.jsx';
 import SkillTip, { BindingTip } from '../components/SkillTip.jsx';
+import { PropertyTip } from '../components/MonsterProfile.jsx';
 import StatusTip from '../components/StatusTip.jsx';
 import Experience from '../components/Experience.jsx';
 import { castOffer } from './castClock.js';
@@ -227,7 +228,7 @@ function Boss({ game, boss, compact }) {
               <Sign id={boss.incoming} className="size-5" />
               Incoming · {boss.incoming === 'frightened' ? 'Fear' : STATUSES[boss.incoming].name}
             </HoverTip>
-          ) : <>Lv. {boss.level} · {boss.name}</>}
+          ) : <HoverTip data-inspect="" tabIndex={0} showOnPress className="pointer-events-auto" tip={<PropertyTip foe={ENEMIES[boss.enemyId]} />}>Lv. {boss.level} · {boss.name}</HoverTip>}
         </h2>
         <strong>{Math.ceil(boss.hp / boss.maxHp * 100)}%</strong>
       </div>

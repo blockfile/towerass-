@@ -84,7 +84,7 @@ it('directs a buff and a revival to the selected hero only', () => {
   run(fight, .6);
   expect(a.statuses.size).toBe(0);
   expect(h.statuses.size).toBe(0);
-  expect(b.statuses.size).toBeGreaterThan(0);
+  expect(b.statuses.has('consecrated')).toBe(true);
   a.down = b.down = true;
   h.mana = h.stats.mana;
   help(fight, h, 'callBack', b.id);

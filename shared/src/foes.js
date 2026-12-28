@@ -8,6 +8,7 @@
  *     patterns  attacks from patterns.js. One that stands there twice is chosen twice as often
  * Every enemy lives on one floor. Its body is in client/src/three/foes/f<floor>.js, under the same id.
  */
+import { BESTIARY } from './bestiary.js';
 import { BOSS_AILMENTS } from './ailments.js';
 import { PATTERNS } from './patterns.js';
 import { FLOOR_ROWS } from './tower.js';
@@ -24,7 +25,13 @@ import j from './foes/f090-100.js';
 
 const BY_FLOOR = { ...a, ...b, ...c, ...d, ...e, ...f, ...g, ...h, ...i, ...j };
 
-const LESSER = Object.entries(BY_FLOOR).flatMap(([floorId, { lesser }]) => lesser.map((e) => ({ ...e, rank: 'minion', floorId: Number(floorId) })));
+function profile(id, radius) {
+  const [race, property, propertyLevel] = BESTIARY[id];
+  const size = radius < 0.6 ? 'small' : radius >= 1 ? 'large' : 'medium';
+  return { race, property, propertyLevel, size };
+}
+
+const LESSER = Object.entries(BY_FLOOR).flatMap(([floorId, { lesser }]) => lesser.map((e) => ({ ...e, ...profile(e.id, e.radius), rank: 'minion', floorId: Number(floorId) })));
 
 /** A complete tower has at least two lesser enemies per floor. */
 export const OPEN_FLOORS = Object.keys(BY_FLOOR).map(Number).filter((id) => BY_FLOOR[id].lesser.length < 2);
@@ -40,7 +47,7 @@ export const BOSSES = FLOOR_ROWS.map(([, , id, name, title, patterns, later], i)
     id, name, title,
     /** What to watch for, in the player's words. */
     desc: `Watch for ${watch[0]} and ${watch[1]}.`,
-    rank: 'boss',
+    rank: 'boss', ...profile(id, radius),
     ailments: BOSS_AILMENTS[id],
     floorId: i + 1,
     speed, radius,

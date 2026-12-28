@@ -1,8 +1,25 @@
-# Farming the Tower in under ten minutes
+# Farming the Tower
+
+## Elemental weapons on floors 81–100
+
+Run `node server/scripts/farming.mjs 1 81-100 normal,legendary 5,8 skilled prepared` from the repository root. The prepared setting selects a Forge element for each boss. These simulations use one skilled lineup with gear earned through progression and one seed per floor. The full run includes waves, estimated travel and stairs. Times below cover wins only.
+
+| Difficulty | Heroes | Wins | Boss time | Full run | Mean full run |
+|---|---:|---:|---:|---:|---:|
+| Normal | 5 | 20/20 | 5:05–6:54 | 5:58–7:53 | 6:44 |
+| Normal | 8 | 20/20 | 4:48–6:31 | 5:29–7:27 | 6:25 |
+| Legendary | 5 | 20/20 | 6:38–7:55 | 7:35–9:07 | 8:22 |
+| Legendary | 8 | 17/20 | 6:21–8:33 | 7:17–9:20 | 8:24 |
+
+The eight-player Legendary party wiped on floors 88, 91 and 92. No successful run exceeded ten minutes. There is no time limit. Team composition, gear and play can change these results.
+
+A separate check used a different lineup with fully enhanced Legendary gear and late-game cards on floors 81, 88, 91, 92, 93, 99 and 100. All 28 runs cleared. The fastest Normal boss fell in 3:40 on floor 92. These runs show what optimized parties can achieve. The two lineups differ, so the time difference cannot be attributed to cards alone.
+
+## Previous benchmark before elemental weapons
 
 **626 repeat attempts** across all 100 floors produced 595 wins, 31 defeats and no timeouts. The longest clear was 9:57, rounded up. The test measures full runs including waves and estimated travel. There is no forced defeat at 10:00. A party that waits between rooms or survives with very little damage output can take longer.
 
-## Legendary difficulty
+### Legendary difficulty
 
 | Floor | Five heroes before | Five now | Wins | Eight heroes before | Eight now | Wins |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -15,13 +32,13 @@ The previous times come from the same skilled profiles and seeds at `8d44cb1`. T
 
 For repeat farming, Floor 95 Legendary averaged 7.54 pieces per hour per hero in a party of five and 7.51 in a party of eight. Its drops are item level 111. Floor 100 Legendary offers level 116 drops but has more failed attempts. Floor 91 was particularly dangerous for eight heroes with no wins in four Legendary attempts. These are small samples, so individual bosses can be harder or easier with different builds.
 
-## What changed
+### What changed
 
 - Legendary on Floors 81–100 adds 28% enemy HP and 87.5% attack over Normal. The previous bonuses were 350% and 122.5%. The HP bonus tapers as the base encounters grow longer. The final boss also gets a smaller extra health increase for each hero beyond five.
 - Starting at 7:30 outside corridors, enemies take progressively more damage. The bonus reaches 75% at 8:00 and grows faster in the last minute up to a cap of 18 times the original hit. Hits and damaging effects still have to land. Time alone never awards a win.
 - Loot probabilities, rewards, hero builds and the party level rules stay the same.
 
-## Repeat farming by difficulty
+### Repeat farming by difficulty
 
 Times use minutes and seconds. Full run and Boss are means over wins. Boss starts when the boss wakes up. A dash means no wins. Gear/h and Legendary/h are expected personal items per hour, counting all time lost to defeats. Legendary items are included in Gear/h and may be regular gear or relics.
 
@@ -88,7 +105,7 @@ Times use minutes and seconds. Full run and Boss are means over wins. Boss start
 | 100 | Legendary | 5 | 10/12 | 8:21 | 8:08 | 5.48 | 0.195 |
 | 100 | Legendary | 8 | 9/12 | 9:21 | 9:08 | 4.52 | 0.161 |
 
-## Remaining Legendary floors from 81 to 100
+### Remaining Legendary floors from 81 to 100
 
 | Floor | Difficulty | Party | Wins | Full run | Boss | Gear/h | Legendary/h |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -125,7 +142,7 @@ Times use minutes and seconds. Full run and Boss are means over wins. Boss start
 | 99 | Legendary | 5 | 4/4 | 8:23 | 7:03 | 7.76 | 0.268 |
 | 99 | Legendary | 8 | 3/4 | 8:58 | 7:43 | 5.39 | 0.186 |
 
-## Legendary sweep of Floors 1–80
+### Legendary sweep of Floors 1–80
 
 Each cell gives wins/attempts and mean clear time. The recommended party grows by one hero every 20 floors. This sweep uses level 100 farming builds throughout. It does not measure the speed of a first climb.
 
@@ -212,7 +229,7 @@ Each cell gives wins/attempts and mean clear time. The recommended party grows b
 | 79 | 1/1 · 5:56 | 1/1 · 6:02 | 1/1 · 8:22 |
 | 80 | 1/1 · 7:19 | 4/4 · 6:54 | 4/4 · 7:32 |
 
-## Method and reproduction
+### Method and reproduction
 
 - The 30 Hz server simulation uses skilled players with generated level 100 gear from Normal progression. Four lineups rotate in order. Each party takes the first members of its lineup, starting with a tank and adding a healer at size two. Every hero starts with three health and three mana draughts. Builds can use combos.
 - Each gate allows 4.5 seconds of estimated movement alongside real combat and stair transitions. Players prioritize the crown, sword and heart in order. The simulation starts a fresh run after a loss. It excludes the lobby, restocking and boss-only retries. The safety stop at 60 minutes was never reached.

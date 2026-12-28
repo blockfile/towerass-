@@ -2,6 +2,14 @@
 
 Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost:5180 and the API listens on port 4100. Saving a file under `server/src` or `shared/src` during development restarts the server and ends active fights.
 
+## Enemy weaknesses and upper-floor cards
+
+- Select the element below the boss in the Tower or Party to inspect all enemies on that floor. Hover or tap the boss name during combat to check weaknesses. Race determines which offensive cards work, while elemental property determines weaknesses, resistances and defensive cards. Size grants a 5% bonus for a matching weapon.
+- Brannoc → Enchant weapon applies an element to basic attacks and Blade or Blunt skills for 20 Gold plus twice the weapon level. Changing the enchantment costs the same amount. Clearing it is free. Cards, sockets and upgrades stay on the weapon. Spells keep their own elements.
+- Each of the ten races and eleven properties has a matching card before floor 81 and a stronger counterpart on floors 81–100. The matching bonus per card is 3% on floors 1–40, 5% on 41–80, 8% on 81–90 and 10% on 91–100. Total matching bonuses cap at 20% per race or property. Owned copies gain their effects automatically.
+- The Pull on floor 92 shortens casts, The Other Gatekeeper on 94 reduces incoming boss damage, The First Voice on 98 boosts healing, The One Who Stopped on 99 rewards stationary casting, and The Ascendant on 100 adds boss damage. The [card catalog](monster-card-effects.html) shows one or two copies. The [CSV](monster-card-effects.csv) includes both columns.
+- See the [farming simulations](farming-benchmark.md) for upper-floor test conditions and results.
+
 ## Spell ranks and sockets
 
 - In Hero → Skills, a learned spell with a cast time offers a rank selector from rank 2 onward. Max follows the highest learned rank. Choosing a lower rank uses its own damage, area, buffs, milestones and preparation time. The server snapshots these choices at the start of a run. Saved key sets include selected ranks.

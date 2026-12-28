@@ -18,8 +18,9 @@ import { initCards, startRoom } from './cardActions.js';
  *   castCancel { id, s, at, busy, mana }      evade { id, passive: true } for an automatic evade
  *   evade   { id, perfect, ms }   parried { id, by, perfect, ms, blow? | shot? }   early { id }     broken { id, until }
  *   miss    { id, by, s }: the enemy evaded this physical cast
- *   dmg     { id, by, n, crit?, echo?, soaked?, dot?, s?, oath?, e?, up?, low?, c?, a? }
+ *   dmg     { id, by, n, crit?, echo?, soaked?, dot?, s?, oath?, e?, rate?, up?, low?, c?, a? }
  *           `dot`: the status that did it, also `cursed`   `oath`: taken for an ally   `e`: the element of a skill's blow
+ *           `rate`: percent of damage after the elemental matchup, omitted at 100%
  *           `up`: 1, a combo made this blow stronger   `low`: 1, the enemy's effect made it weaker ("Resisted")
  *           `c`: this damage is what a combo did on top (a burst on others, the rest of a poison), not a blow of its own
  *           `a`: 1, the ambush of a hero nobody saw
@@ -47,7 +48,7 @@ import { initCards, startRoom } from './cardActions.js';
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  boundOn, SUPERIOR, SKILLS, answersOf, jobBonus, cleanKeys, ARENA, SIGNS, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
+  ITEM_TEMPLATES, boundOn, SUPERIOR, SKILLS, answersOf, jobBonus, cleanKeys, ARENA, SIGNS, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
 } from '@ascension/shared';
 import { bindings, bound } from './bound.js';
 import { way } from './way.js';
@@ -100,6 +101,7 @@ export class Fight {
     this.heroes = heroes.map((h, i) => ({
       id: i + 1, characterId: String(h.characterId), name: h.name, classId: h.classId, level: h.level, stats: h.stats, look: h.look ?? {},
       potions: { health: 0, mana: 0, ...h.potions }, used: { health: 0, mana: 0 },
+      weapon: h.gear?.find(i => ITEM_TEMPLATES[i.templateId]?.slot === 'weapon'),
       bound: bindings(boundOn(h.gear ?? [])),
       basic: CLASSES[h.classId].basic, skills: h.skills, slots: cleanSlots(h.classId, h.skills, h.slots), mods: modsOf(h.skills, h.gear), beatUntil: 0,
       keys: cleanKeys(h.classId, h.skills, h.slots), attrs: h.stats.attrs, job: h.job ?? null, jobLevel: h.jobLevel,

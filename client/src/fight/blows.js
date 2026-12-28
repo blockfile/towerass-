@@ -1,9 +1,9 @@
 import { COMBOS, ELEMENTS } from '@ascension/shared';
 
 /** A critical roll is independent of how the element met the enemy. */
-export function blowStyle({ e, c, up, a, low, crit, echo }) {
+export function blowStyle({ e, c, up, a, low, crit, echo, rate = 100 }) {
   return {
-    tone: low ? 'low' : up || a ? 'strong' : 'damage',
+    tone: low || rate < 100 ? 'low' : up || a || rate > 100 ? 'strong' : 'damage',
     color: low ? '' : ELEMENTS[e ?? COMBOS[c]?.with]?.color,
     tag: echo ? 'Echo' : crit ? 'CRIT' : null,
   };

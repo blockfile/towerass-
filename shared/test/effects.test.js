@@ -13,13 +13,14 @@ const kit = (classId) => {
 };
 const between = (from, to) => combos.filter((c) => G.isStrong(c) && kit(from).effects.has(c.on) && kit(to).elements.has(c.with)).map((c) => c.id);
 
-test('every skill that does damage has an element, and every element belongs to several skills', () => {
+test('every damaging skill has an element and every element is available through a skill or the Forge', () => {
   const count = {};
   for (const s of active) {
     assert.equal(!!s.element, !!s.power, s.id);
     if (s.element) count[s.element] = (count[s.element] ?? 0) + 1;
   }
-  assert.deepEqual(Object.keys(count).sort(), Object.keys(G.ELEMENTS).sort());
+  assert.deepEqual(Object.keys(G.ELEMENTS).filter(id => !count[id]).sort(), ['earth', 'water']);
+  assert.deepEqual([...new Set([...Object.keys(count), ...G.IMBUEMENTS])].sort(), Object.keys(G.ELEMENTS).sort());
 });
 
 test('every effect in the table has its two or three right elements at most and one wrong one', () => {

@@ -1,3 +1,4 @@
+import MonsterProfile from './MonsterProfile.jsx';
 import useFace from '../lib/useFace.js';
 import { ENEMIES, PARTY_LIMIT, PATTERNS, PRESSURE_PEAK, PRESSURE_START, STATUSES, bossOf, bossPressure, floorOf, recommendedParty } from '@ascension/shared';
 import { cx } from '../lib/format.js';
@@ -23,7 +24,7 @@ export default function BossCard({ floorId, className, label }) {
       <div className="min-w-0">
         {label}
         <h2 className="boss-name text-[1.75rem]">{boss.name}</h2>
-        <p className="boss-title mt-0.5 leading-snug text-bone-dim">{boss.title}</p>
+        <MonsterProfile key={boss.id} boss={boss} />
         <p className="boss-words mt-1.5 leading-snug">{boss.desc}</p>
         <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm font-bold leading-tight text-[#ffbfaf]" aria-label="Boss ailments">
           {Object.entries(boss.ailments).map(([move, { id, time, value }]) => (
