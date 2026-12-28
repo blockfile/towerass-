@@ -21,7 +21,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   msg('fight.leave', { fightId: id }),
   msg('in', { x: place, z: place, yaw: angle, at, sprint: z.boolean().optional() }),
   msg('jump', { at }),
-  msg('cast', { allyId: z.number().int().min(1).max(PARTY_LIMIT).optional(), skill: z.string().min(1).max(40), x: place, z: place, yaw: angle, tx: place.optional(), tz: place.optional(), at }),
+  msg('cast', { held: z.boolean().optional(), allyId: z.number().int().min(1).max(PARTY_LIMIT).optional(), skill: z.string().min(1).max(40), x: place, z: place, yaw: angle, tx: place.optional(), tz: place.optional(), at }),
   msg('glide.end'),
   msg('dodge', { still: z.boolean().optional(), x: place, z: place, dx: unit, dz: unit, at }),
   msg('parry', { x: place, z: place, yaw: angle, at }),

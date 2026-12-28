@@ -49,3 +49,9 @@ test('draught cards describe the immediate recovery of one use', () => {
   assert.match(draughtText('mana', { first: 0.2 }), /60%/);
   assert.match(draughtText('mana', { sips: 3 }), /20%/);
 });
+
+test('Twin shot shows its ASPD interval and responds to live haste', () => {
+  const card = (agi, swift = 0) => Object.fromEntries(skillInfo('twinShot', 1, { speed: 108, attrs: { agi } }, { swift }).facts);
+  assert.deepEqual(card(99), { Mana: 12, 'ASPD interval': '0.14s' });
+  assert.notEqual(card(50)['ASPD interval'], card(50, .2)['ASPD interval']);
+});

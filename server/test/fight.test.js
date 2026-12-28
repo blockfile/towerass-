@@ -282,10 +282,14 @@ describe('whole fights', () => {
     for (const build of ALL_BUILDS) {
       const unused = new Set();
       for (let seed = 1; seed <= 3; seed++) {
-        const { fight } = playFight({ floorId: 60, classes: [build, 'warrior:bulwark', 'mage:ruin'], player: 'average', seed });
-        const [h] = fight.heroes;
-        if (seed === 1) for (const id of h.slots) unused.add(id);
-        for (const id of Object.keys(h.ready)) unused.delete(id);
+        // The cooldown table omits skills paced by attack speed. Count actual casts.
+        const used = new Set();
+        const { fight } = playFight({
+          floorId: 60, classes: [build, 'warrior:bulwark', 'mage:ruin'], player: 'average', seed,
+          onCast(e, arena) { if (e.id === arena.heroes[0].id) used.add(e.key); },
+        });
+        if (seed === 1) for (const id of fight.heroes[0].slots) unused.add(id);
+        for (const id of used) unused.delete(id);
       }
       // Nobody has to fall in a fight that goes well.
       unused.delete('callBack');

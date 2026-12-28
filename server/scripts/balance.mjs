@@ -58,7 +58,7 @@ function comboSlots(build, floorId, player) {
     }
     return sum;
   };
-  const spare = Object.keys(skills).filter((id) => skills[id] && SKILLS[id].cd && !slots.includes(id));
+  const spare = Object.keys(skills).filter((id) => skills[id] && (SKILLS[id].cd || SKILLS[id].attackPaced) && !slots.includes(id));
   // Short fights do not show what help is worth, so it keeps its key.
   const attacks = slots.filter((id) => !SKILLS[id].aid.length && SKILLS[id].kind !== 'song');
   const all = [slots, ...attacks.flatMap((out) => spare.map((id) => slots.map((k) => (k === out ? id : k))))].map((keys) => ({ keys, worth: worth(keys) }));
@@ -69,7 +69,7 @@ function comboSlots(build, floorId, player) {
 }
 
 /** `classes` lists heroes as class or class:path. */
-export function playFight({ keys, floorId, difficultyId = 'normal', classes, player, combos = false, seed, limit = 1500 }) {
+export function playFight({ keys, onCast, floorId, difficultyId = 'normal', classes, player, combos = false, seed, limit = 1500 }) {
   const rng = new Rng(seed ^ 0x5bd1e995);
   const heroes = classes.map((c, i) => ({ characterId: `h${i}`, name: `H${i}`, look: {}, ...climber(c, floorId, seed + i * 77) }));
   if (combos && heroes.length === 1) heroes[0].slots = keys ?? comboSlots(classes[0], floorId, player);
@@ -78,7 +78,10 @@ export function playFight({ keys, floorId, difficultyId = 'normal', classes, pla
   let tick = 0;
   const met = {};
   while (!fight.result && tick * TICK < limit) {
-    for (const e of fight.step(++tick * TICK)) if (e.k === 'combo') met[e.c] = (met[e.c] ?? 0) + 1;
+    for (const e of fight.step(++tick * TICK)) {
+      if (e.k === 'combo') met[e.c] = (met[e.c] ?? 0) + 1;
+      if (e.k === 'cast') onCast?.(e, fight);
+    }
     for (const p of players) p.act(TICK);
   }
   const bossTime = fight.result?.won ? Math.max(0, fight.now - fight.boss.inertUntil) : null;

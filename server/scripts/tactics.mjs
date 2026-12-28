@@ -146,7 +146,7 @@ export class Tactics {
       let power = skill.execute && foe.hp < foe.maxHp * skill.execute.below ? skill.execute.power : (skill.power ?? 0);
       // Enemies walk out of a field sooner or later.
       if (skill.kind === 'field') power *= skill.time * (foe.boss ? 0.7 : 0.5);
-      let n = power * times * (1 + sneak) * (1 + chance * (h.stats.critDmg / 100 - 1)) * (broken ? 1.5 : 1) * (skill.cd ? 1 + fight.value(foe, 'mark') : 1);
+      let n = power * times * (1 + sneak) * (1 + chance * (h.stats.critDmg / 100 - 1)) * (broken ? 1.5 : 1) * (skill.cd || skill.attackPaced ? 1 + fight.value(foe, 'mark') : 1);
       if (skill.rupture) n += this.dueDamage(foe) * (skill.rupture + 0.25);
       // The long cooldowns wait for a stance that is about to break.
       if (skill.cd >= 20 && foe.boss && !broken && foe.poise > foe.poiseMax * 0.7) n *= 0.25;
