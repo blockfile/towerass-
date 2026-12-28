@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import { MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, cardCapacity, enhanceCost, enhanceOdds, highestCleared, itemName, itemStats, rarityRank } from '@ascension/shared';
+import { MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, MAX_WEAPON_SOCKETS, socketCost, cardCapacity, enhanceCost, enhanceOdds, highestCleared, itemName, itemStats, rarityRank } from '@ascension/shared';
 import { ItemArt } from '../components/ItemArt.jsx';
 import { ItemTile, flawWords, fullName, rarityColor } from '../components/ItemCard.jsx';
 import { ThingIcon } from '../components/Things.jsx';
-import { Button, Dialog, Slab } from '../components/ui.jsx';
+import { Button, Dialog, Slab, toast } from '../components/ui.jsx';
 import { sfx, unlockSound } from '../fight/sound.js';
 import { cx, number, percent, statValue } from '../lib/format.js';
 import { useMedia, useTitle } from '../lib/hooks.js';
@@ -185,6 +185,50 @@ function shortOf(c, { gold, materials }) {
   return `Not enough ${short.join(' or ')}. ${soon ? 'Echo resin is found from floor 6 up.' : 'Clear floors, sell or salvage gear, or look in at the market.'}`;
 }
 
+function Sockets({ item, c, busy }) {
+  const [open, setOpen] = useState(false);
+  const capacity = cardCapacity(item);
+  const cost = socketCost(item);
+  const short = cost && shortOf(c, cost);
+  const add = useChange('/inventory/socket', {
+    onDone: () => {
+      setOpen(false);
+      sfx.forge('up');
+      toast('Socket opened on ' + fullName(item), 'good');
+    },
+  });
+  if (!capacity) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5 lg:justify-center">
+      <Button size="sm" to={'/hero?tab=cards&item=' + item.id}>Cards · {item.cards?.length ?? 0}/{capacity}</Button>
+      {cost ? (
+        <Button size="sm" variant="primary" disabled={busy} onClick={() => setOpen(true)} aria-haspopup="dialog">+ Add socket</Button>
+      ) : item.slot === 'weapon' && <span className="self-center text-sm text-verdigris">All {capacity} sockets open</span>}
+      {cost && <Dialog open={open} onClose={() => setOpen(false)} title="Add a weapon socket" className="w-[92vw] sm:max-w-md!"
+        actions={<>
+          <Button size="sm" disabled={add.isPending} onClick={() => setOpen(false)}>Cancel</Button>
+          <Button size="sm" variant="primary" busy={add.isPending} disabled={!!short || busy}
+            onClick={() => { unlockSound(); add.mutate({ itemId: item.id, capacity }); }}>Open socket {capacity + 1}</Button>
+        </>}>
+        <div className="flex items-center gap-3">
+          <ItemTile item={item} className="size-16 shrink-0" label="" />
+          <div><strong className="text-lg text-bone">{fullName(item)}</strong>
+            <p className="font-bold text-verdigris">{capacity} → {capacity + 1} of {MAX_WEAPON_SOCKETS} sockets</p>
+          </div>
+        </div>
+        <p className="my-3 text-sm text-bone-dim">Permanently opens one socket. Guaranteed success. Your enhancement level and inserted cards stay intact.</p>
+        <ul className="grid gap-2 border-y border-dusk-600 py-3">
+          <Need id="gold" name="Gold" need={cost.gold} have={c.gold} />
+          {Object.entries(cost.materials).map(([id, n]) =>
+            <Need key={id} id={id} name={MATERIALS[id].name} need={n} have={c.materials[id] ?? 0} />)}
+        </ul>
+        {short && <p className="mt-3 text-sm text-blood">{short}</p>}
+        <p className="mt-3 text-sm text-bone-dim">Use Hero → Cards to insert a card for free. A weapon holds at most two copies of the same card.</p>
+      </Dialog>}
+    </div>
+  );
+}
+
 function Bench({ item, c, change }) {
   /** The chance to break that was agreed to. The yes holds for this piece until another is picked, unless the danger grows. */
   const [agreed, setAgreed] = useState(0);
@@ -300,7 +344,7 @@ export default function Forge() {
         <h2 className="text-3xl max-lg:self-end lg:text-center lg:text-4xl" style={{ color: rarityColor(item.rarity) }}>{fullName(item)}</h2>
         <div className="mt-1 text-bone-dim lg:text-center">
           <p>{about(item)}</p>
-          {cardCapacity(item) > 0 && <Button size="sm" className="mt-2" to={'/hero?tab=cards&item=' + item.id}>Card sockets · {item.cards?.length ?? 0}/{cardCapacity(item)}</Button>}
+          <Sockets key={item.id} item={item} c={c} busy={change.isPending} />
         </div>
         <div className="w-full max-lg:col-start-1! max-lg:row-span-3 max-lg:row-start-1"><Anvil item={item} beat={beat} /></div>
         <p role="status" className={cx('max-w-sm leading-snug max-lg:mt-2 max-lg:min-h-18 lg:min-h-14 lg:text-center lg:text-lg', tone)}>{said}</p>

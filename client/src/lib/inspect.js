@@ -1,13 +1,14 @@
-import { BUFFS, buffLabel, skillBuff, ELEMENTS, LOAN_PRICE, healingPower, usesHealingPower, targetedAid, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
+import { BUFFS, buffLabel, cardSkill, skillBuff, ELEMENTS, LOAN_PRICE, healingPower, usesHealingPower, targetedAid, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
 
 const round = (n) => Math.round(n * 100) / 100;
 const percent = (v) => round(v * 100) + '%';
 
 /** Use the same scaled values as the selected skill, including live haste and cooldown buffs. */
 export function skillInfo(id, rank, stats, { swift = 0, tempo = 0, free } = {}) {
-  const level = SKILLS[id].lent ? LOAN_PRICE : rank || 1;
+  const level = rank || (SKILLS[id].lent ? LOAN_PRICE : 1);
   const hero = { attrs: stats?.attrs };
-  const skill = skillOf(hero, id, level);
+  const base = skillOf(hero, id, level);
+  const skill = cardSkill(base, stats?.cards, stats?.cardPace);
   const text = skillText(id, level, () => skill).map((p) => typeof p === 'string' ? p : p.now).join('');
   const passive = skill.kind === 'passive';
   const kind = passive ? 'Passive' : ELEMENTS[skill.element]?.name ?? 'Skill';

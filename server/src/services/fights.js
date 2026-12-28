@@ -73,8 +73,11 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
       const items = await equipped(id, session);
       const base = { characterId: String(id), name: c.name, classId: c.classId, level: c.level };
       const build = buildOf(c);
-      const { skills, slots, job, jobLevel } = build;
-      heroes.push({ ...base, job, jobLevel, stats: heroStats({ ...build, items }), look: { ...lookOf(items), job }, gear: items.map(({ templateId, rarity, power, level, enhance, cards = [] }) => ({ templateId, rarity, power, level, enhance, cards })), potions, skills, slots });
+      const { slots, job, jobLevel } = build;
+      // Snapshot what is equipped. Learned ranks still determine points,
+      // promotion, prerequisites and passives, including during this fight.
+      const skills = { ...build.skills, ...build.castRanks };
+      heroes.push({ ...base, job, jobLevel, stats: heroStats({ ...build, items }), look: { ...lookOf(items), job }, gear: items.map(({ templateId, rarity, power, level, enhance, cards = [], extraSockets = 0 }) => ({ templateId, rarity, power, level, enhance, cards, extraSockets })), potions, skills, slots });
       members.push({ ...base, potions, seed: seed() });
     }
     if (low.length) throw othersTooLow(low, floorId, difficultyId);

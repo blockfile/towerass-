@@ -156,3 +156,25 @@
   .skill-layout .skill-detail { font-size: .855rem; }
   .skill-detail .text-sm { font-size: .76rem; }
 }
+
+/* A spell's trained rank stays on the tree. The selected rank travels with its key. */
+.cast-rank {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .25rem .6rem;
+  padding: .38rem .52rem; background: linear-gradient(100deg, #13323b, #142237);
+  border: 1px solid #4d968d88; border-radius: .4rem; font-weight: 650; line-height: 1.3;
+}
+.cast-rank small { display: block; color: #8cded1; font-weight: 500; font-size: .735rem; }
+.cast-rank select {
+  padding: .32rem .36rem; min-height: 2.15rem; max-width: 100%; cursor: pointer;
+  border: 1px solid #527391; border-radius: .27rem; background: #0c192a;
+  color: #ffe1a4; font: 650 .875rem/1.2 var(--font-body, sans-serif); font-variant-numeric: tabular-nums;
+}
+.cast-rank select:focus-visible { outline: 2px solid #ffcf82; outline-offset: 1px; }
+.cast-rank select:disabled { cursor: wait; opacity: .78; }
+.cast-note strong { color: #8cded1; font-weight: 640; }
+.key-cast-rank {
+  position: absolute; left: .07rem; top: .05rem; z-index: 2; pointer-events: none;
+  border: 1px solid #61bcaf; border-radius: .22rem; padding: 0 .18rem;
+  background: #0a222a; color: #c6fff0; font: 750 .68rem/1.3 var(--font-body, sans-serif);
+}
+@media (pointer: coarse) { .cast-rank select { min-height: 2.75rem; } }

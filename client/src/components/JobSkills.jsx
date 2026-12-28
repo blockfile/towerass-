@@ -23,9 +23,9 @@ export function KeySets({ c, load }) {
             <div key={i} className="flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1">
                 <strong className="break-words">{set?.name ?? 'Set ' + (i + 1)}</strong>
-                <p className="text-sm text-bone-dim">{set?.slots.map((k) => SKILLS[k]?.name ?? '—').join(' · ') || 'Empty'}</p>
+                <p className="text-sm text-bone-dim">{set?.slots.map((k) => k ? SKILLS[k].name + (set.castRanks?.[k] ? ' R' + set.castRanks[k] : '') : '—').join(' · ') || 'Empty'}</p>
               </div>
-              {set && <Button size="sm" onClick={() => load(set.slots)}>Use</Button>}
+              {set && <Button size="sm" onClick={() => load(set)}>Use</Button>}
               <Button size="sm" onClick={() => { setName(set?.name ?? 'Set ' + (i + 1)); setIndex(i); }}>Save here</Button>
             </div>
           );

@@ -288,6 +288,19 @@ const BASE = { mana: 0, cd: 0, gain: 0, poise: 0, hits: 1, every: 0, to: [], aid
 /** Every skill at level 1. In a fight, use skillAt(id, level). */
 export const SKILLS = Object.fromEntries([...list, ...SUPERIOR_ROWS, ...WAY_ROWS, ...Object.values(ADVANCED).flat()].map((s) => [s.id, { ...BASE, ...s, max: s.max ?? (s.advanced || s.kind === 'passive' ? PASSIVE_MAX : SKILL_MAX) }]));
 
+// Preparation at the last native rank, in seconds. Keep the first rank's
+// release, the recovery after release and the interval between pulses separate.
+const maxCast = {
+  fireball: .7, cinderfield: .85, starfall: 1.6, blizzard: 1.9, cataclysm: 2.4,
+  skyAnswers: 1.5, midwinter: 1.85, fork: .55, sunLance: 1.4, winterBreath: .6, fallingShelf: 1.2,
+  longDraw: 1.05, skyfallVolley: 1.1, briarMaze: .9, horizonShot: 1.55, wildHunt: .95,
+  lanceBolt: .95, blackthorn: .7,
+  judgement: .8, daybreak: 1.25, callBack: .9, fountain: .7, hallowedRain: 1.1,
+  requiem: 1, lastVerse: 1.35, paleFire: .8, funeralBell: 1.1,
+  commonFever: .95, wick: .75, skysplitter: .9,
+};
+for (const id of Object.keys(maxCast)) SKILLS[id].castTime = true;
+
 for (const [id, change] of Object.entries(LOANS)) {
   const { five, ten, ...row } = SKILLS[id];
   const mine = structuredClone(row);
@@ -356,6 +369,13 @@ export function skillAt(id, level = 1) {
   const n = Math.min(Math.max(1, level), s.max);
   const more = n - 1;
   s.level = n;
+  if (s.castTime) {
+    // A borrowed rank uses the native curve even when borrowing caps it at five.
+    const source = s.lent ?? id;
+    const extra = (maxCast[source] - s.wind) * more / (SKILLS[source].max - 1);
+    s.wind += extra;
+    s.dur += extra;
+  }
   if (mods) s.mods = Object.fromEntries(Object.entries(mods).map(([k, v]) => [k, tidy(v * n)]));
   for (const [k, v] of Object.entries(per)) s[k] = tidy(s[k] + v * more);
   const grow = 1 + GROWTH * more;

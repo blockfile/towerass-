@@ -1,5 +1,5 @@
 import {
-  CARD_COPY_LIMIT, CARD_DEFS, CLASSES, INVENTORY_LIMIT, canEquip, cardCapacity, cardRemovalCost, draughtPrice, enhanceCost, enhanceResult, levelToWear, salvageYield, sellValue,
+  CARD_COPY_LIMIT, CARD_DEFS, CLASSES, INVENTORY_LIMIT, canEquip, cardCapacity, socketCost, cardRemovalCost, draughtPrice, enhanceCost, enhanceResult, levelToWear, salvageYield, sellValue,
 } from '@ascension/shared';
 import { GameError, illegal } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
@@ -20,7 +20,7 @@ export async function bagCount(characterId, session) {
 
 export function pay(character, { gold = 0, materials = {} }) {
   if (character.gold < gold) throw illegal('no_gold', 'Not enough Gold.');
-  for (const [id, n] of Object.entries(materials)) if (character.materials[id] < n) throw illegal('no_materials', 'Not enough materials.');
+  for (const [id, n] of Object.entries(materials)) if ((character.materials[id] ?? 0) < n) throw illegal('no_materials', 'Not enough materials.');
   character.gold -= gold;
   for (const [id, n] of Object.entries(materials)) character.materials[id] -= n;
 }
@@ -96,7 +96,7 @@ export const enhance = (characterId, { itemId, from, flaw }) => withTransaction(
   return { result, first, ...after };
 });
 
-/** Both directions lock the hero and check the live item before moving copies or charging a fee. */
+/** All socket changes lock the hero and check the live item before moving copies or charging a fee. */
 function sockets(change) {
   return (characterId, input) => withTransaction(async (session) => {
     const c = await lockCharacter(characterId, session);
@@ -113,6 +113,14 @@ function sockets(change) {
 }
 
 const socketsChanged = () => new GameError(409, 'changed', 'Those sockets have changed. Check the item and try again.');
+
+export const addSocket = sockets((c, item, { capacity }) => {
+  if (cardCapacity(item) !== capacity) throw socketsChanged();
+  const cost = socketCost(item);
+  if (!cost) throw illegal('no_socket', 'Only weapons with fewer than three sockets can gain a socket.');
+  pay(c, cost);
+  item.extraSockets = (item.extraSockets ?? 0) + 1;
+});
 
 export const insertCard = sockets((c, item, { cardId }) => {
   if (CARD_DEFS[cardId]?.slot !== item.slot) throw illegal('card_slot', 'That card needs a different gear slot.');

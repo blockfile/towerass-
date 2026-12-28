@@ -6,7 +6,7 @@ import crest from '../art/gate-crest.svg';
 import './results.css';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemPower, ItemStats, ItemTile, fullName, gearKind, rarityColor } from '../components/ItemCard.jsx';
-import { CardInfo } from '../components/CardArt.jsx';
+import CardArt, { CardInfo } from '../components/CardArt.jsx';
 import PanelLink from '../components/PanelLink.jsx';
 import { counts } from '../lib/album.js';
 import Experience from '../components/Experience.jsx';
@@ -97,16 +97,32 @@ function Offer({ now, onSell, className }) {
   );
 }
 
-/** Use the most valuable wearable drop as the starting comparison. All drops stay selectable. */
-function Loot({ items, selected, onSelect, worn, offer, onPick }) {
+/** Show rare card drops first. Equipment comparisons stay a click away. */
+function Loot({ items, cards, card, selected, onSelect, worn, offer, onPick }) {
   return (
     <section className="report-card report-loot" aria-label="Loot">
-      <h2>Loot <span>{items.length}</span></h2>
+      <h2>Loot <span>{items.length + cards.length}</span></h2>
       <div className="report-drops" role="group" aria-label="Compare drops">
+        {Object.entries(counts(cards)).map(([id, n]) => (
+          <button key={id} type="button" aria-label={CARD_DEFS[id].name + ' card ×' + n} aria-pressed={id === card}
+            className="relative rounded border border-dusk-500 bg-dusk-950 p-1 aria-pressed:border-gold" onClick={() => onSelect(id)}>
+            <CardArt id={id} size={50} />
+            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-dusk-800 px-1 text-xs font-bold whitespace-nowrap text-verdigris">Card{n > 1 && ' ×' + n}</span>
+          </button>
+        ))}
         {items.map(i => (
-          <ItemTile key={i.id} item={i} eager selected={i.id === selected.id} onClick={() => onSelect(i.id)} />
+          <ItemTile key={i.id} item={i} eager selected={!card && i.id === selected?.id} onClick={() => onSelect(i.id)} />
         ))}
       </div>
+      {card ? (
+        <div className="report-comparison report-monsters" aria-live="polite">
+          <strong>Monster card</strong>
+          <PanelLink to={'/hero?tab=cards&card=' + card}>
+            <CardInfo id={card} />
+            <span>Open in album ›</span>
+          </PanelLink>
+        </div>
+      ) : <>
       <div className="report-comparison" key={selected.id}>
         <div aria-live="polite"><Called item={selected} /></div>
         <ItemPower item={selected} className="report-power" />
@@ -116,6 +132,7 @@ function Loot({ items, selected, onSelect, worn, offer, onPick }) {
         <Button size="sm" onClick={() => onPick(selected)} aria-haspopup="dialog">Details</Button>
         {offer(selected)}
       </div>
+      </>}
     </section>
   );
 }
@@ -187,9 +204,11 @@ export default function Results({ fightId, result: r, allies }) {
   const wearable = me?.character ? r.items.filter(i => canEquip(CLASSES[me.character.classId].weapon, i)) : [];
   const selected = r.items.find(i => i.id === selectedId) ?? (wearable.length ? wearable : r.items)
     .reduce((best, i) => !best || rarityRank(i.rarity) > rarityRank(best.rarity) ? i : best, null);
-  const pages = selected ? ['Loot', 'Rewards', 'Combat'] : ['Rewards', 'Combat'];
   const drops = (r.cards ?? []).filter(id => Object.hasOwn(CARD_DEFS, id));
-  const page = pages.includes(tab) ? tab : drops.length ? 'Rewards' : pages[0];
+  const card = drops.includes(selectedId) ? selectedId : !selectedId || !selected ? drops[0] : null;
+  const hasLoot = !!(selected || card);
+  const pages = hasLoot ? ['Loot', 'Rewards', 'Combat'] : ['Rewards', 'Combat'];
+  const page = pages.includes(tab) ? tab : pages[0];
   return (
     <div className="fight-over report">
       <div className="report-layout">
@@ -207,25 +226,14 @@ export default function Results({ fightId, result: r, allies }) {
           {pages.map(label => <button type="button" key={label} aria-pressed={label === page} onClick={() => setTab(label)}>{label}</button>)}
         </div>
 
-        <div className={cx('report-body', !selected && 'is-pair')} data-page={page}>
-          {selected && <Loot items={r.items} selected={selected} onSelect={setSelectedId} worn={worn} offer={offer} onPick={setItem} />}
+        <div className={cx('report-body', !hasLoot && 'is-pair')} data-page={page}>
+          {hasLoot && <Loot cards={drops} card={card} items={r.items} selected={selected} onSelect={setSelectedId} worn={worn} offer={offer} onPick={setItem} />}
 
           <section className="report-card report-rewards" aria-label="Rewards">
             <div className="report-reward-heading">
               <h2>Rewards</h2>
               {me?.character && <FloorLoot classId={me.character.classId} floorId={floor.id} difficultyId={r.difficultyId} compact />}
             </div>
-            {drops.length > 0 && (
-              <div className="report-monsters">
-                <strong>Card {drops.length === 1 ? 'found' : 'drops · ' + drops.length}</strong>
-                {Object.entries(counts(drops)).map(([id, count]) => (
-                  <PanelLink key={id} to={'/hero?tab=cards&card=' + id}>
-                    <CardInfo id={id} />
-                    <span>{count > 1 && '×' + count + ' · '}Open in album ›</span>
-                  </PanelLink>
-                ))}
-              </div>
-            )}
             <Things things={things} className="report-things" />
             <dl>
               <Fact name="Base EXP">+{number(r.exp)}</Fact>

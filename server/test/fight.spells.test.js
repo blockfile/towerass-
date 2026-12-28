@@ -69,7 +69,7 @@ it('a cancelled Fireball cannot open a Stormcaller chain or build heat', () => {
   expect(h.heat).toBe(0);
   expect(fight.view('h0').me.freeCasts).toEqual({});
   press(fight, h, 'cast', fight.now, { skill: 'fireball' });
-  run(fight, 0.5);
+  run(fight, h.casting.hit - fight.now + .1);
   expect(h.heat).toBe(1);
   expect(fight.view('h0').me.freeCasts.fireball.kind).toBe('chain');
 });
@@ -89,7 +89,7 @@ it('a borrowed Fireball uses the borrower’s DEX and stays interruptible', () =
   const { fight, h } = duel({ party: [['warrior', { level: 65, skills: { [id]: 5 }, slots: [id], stats: { attrs: { ...startingAttrs(), dex: 50 } } }]] });
   cast(fight, h, id);
   const [event] = of(fight.events, 'cast');
-  expect(event.hit - event.at).toBeCloseTo(0.36, 3);
+  expect(event.hit - event.at).toBeCloseTo(0.48, 3); // Native rank 5 with 50 DEX.
   press(fight, h, 'dodge');
   expect(of(run(fight, 1), 'shots')).toEqual([]);
 });

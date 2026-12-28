@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { BOUND, CLASSES, FINE_FLOOR, LEAST, SLOTS, STATS, difficultyOf, dropChances, floorOf, itemProfile, modsOfItem, lootOf, powerWords, rarityOf, rarityRank, relicOf, weaponClass } from '@ascension/shared';
+import { BOUND, cardCapacity, cardChance, CLASSES, FINE_FLOOR, LEAST, SLOTS, STATS, difficultyOf, dropChances, floorOf, itemProfile, modsOfItem, lootOf, powerWords, rarityOf, rarityRank, relicOf, weaponClass } from '@ascension/shared';
 import { DropTable, FarmingOdds, findWords } from './DropChances.jsx';
+import { CardInfo } from './CardArt.jsx';
 import { ItemIcon } from './icons.jsx';
 import { Button, Dialog } from './ui.jsx';
 
@@ -11,7 +12,8 @@ function lootLabel(piece, rarity) {
   const profile = job ? job.name + ' weapon' : affinity ? CLASSES[affinity].name + ' ' + SLOTS[piece.slot].name.toLowerCase() + ' · Any job' : SLOTS[piece.slot].name;
   const stats = [...Object.keys(weights), ...subs].map(id => STATS[id].name);
   if (power) stats.push(powerWords(modsOfItem({ templateId: piece.id, rarity, power })));
-  return [profile, ...stats].join(' · ');
+  const sockets = cardCapacity({ templateId: piece.id });
+  return [profile, ...(sockets ? [sockets + (sockets === 1 ? ' socket' : ' sockets')] : []), ...stats].join(' · ');
 }
 function Picture({ piece, preview, className }) {
   const rarity = piece.boss && rarityRank(preview) < rarityRank(LEAST.relic) ? LEAST.relic : preview;
@@ -21,10 +23,13 @@ function Picture({ piece, preview, className }) {
 /** What a hero of this class can find on a floor, the relic of its boss first. Opens to names, powers and all chances. */
 export default function FloorLoot({ floorId, difficultyId, classId, compact = false }) {
   const [open, setOpen] = useState(false);
+  const [cards, setCards] = useState(false);
   const [selected, setSelected] = useState('common');
   const choices = dropChances(floorId, difficultyId);
   const preview = choices.some(r => r.id === selected) ? selected : choices[0].id;
-  const relic = relicOf(floorOf(floorId).boss);
+  const floor = floorOf(floorId);
+  const monsters = [floor.boss, ...floor.minions];
+  const relic = relicOf(floor.boss);
   const pieces = [relic, ...lootOf(floorId)];
   const ownWeapon = pieces.find(p => p.weapon === CLASSES[classId].weapon);
   const highlights = [relic, ownWeapon, ...pieces.filter(p => !p.boss && !p.weapon)].filter(Boolean).slice(0, 4);
@@ -39,12 +44,31 @@ export default function FloorLoot({ floorId, difficultyId, classId, compact = fa
         </span>
         <span className="fd-loot-text min-w-0 flex-1">
           <span className="block font-bold text-gold underline-offset-4 group-hover:underline">{relic.name}</span>
-          <span className="text-bone-dim">+{pieces.length - 1} other drops</span>
+          <span className="text-bone-dim">+{pieces.length - 1} gear · {monsters.length} cards</span>
         </span>
         <span className="fd-loot-short">Loot &amp; odds</span>
         <svg viewBox="0 0 12 18" className="w-2 text-gold" aria-hidden="true"><path d="m2 1 8 8-8 8" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
       </button>}
       <Dialog open={open} onClose={() => setOpen(false)} title={`Found on floor ${floorId}`} className="w-[92vw] sm:max-w-3xl!" actions={<Button onClick={() => setOpen(false)}>Close</Button>}>
+        <div role="group" aria-label="Loot type" className="mb-3 grid grid-cols-2 gap-1.5 text-sm font-bold">
+          {['Gear & odds · ' + pieces.length, 'Monster cards · ' + monsters.length].map((name, i) =>
+            <button key={i} type="button" onClick={() => setCards(!!i)} aria-pressed={cards === !!i}
+              className="min-h-10 rounded border border-dusk-600 text-bone-dim hover:bg-white/5 aria-pressed:border-gold aria-pressed:bg-gold/10 aria-pressed:text-gold">{name}</button>)}
+        </div>
+        {cards ? (
+          <section aria-label="Monster cards">
+            <p className="mb-2 flex justify-between text-sm text-bone-dim"><strong className="text-gold">{difficultyOf(difficultyId).name}</strong>Chance per kill</p>
+            <ul className="grid gap-2">
+              {monsters.map(id => (
+                <li key={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded border border-dusk-600 bg-dusk-950/50 p-2 text-sm sm:p-3 sm:text-base">
+                  <CardInfo id={id} />
+                  <strong className="text-verdigris">{(cardChance(id, difficultyId) * 100).toLocaleString('en-US', { maximumFractionDigits: 3 })}%</strong>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-sm text-bone-dim">Each hero rolls separately for every defeated monster when you clear the floor. Summoned enemies give no cards. Higher difficulties improve boss card odds.</p>
+          </section>
+        ) : <>
         <div className="loot-summary">
           <Picture piece={relic} preview={preview} className="size-16" />
           <div><strong>{relic.name}</strong><p>{findWords(difficultyId)}</p></div>
@@ -78,6 +102,7 @@ export default function FloorLoot({ floorId, difficultyId, classId, compact = fa
         <p className="text-sm text-bone-dim">Rarity chances for each type of drop.</p>
         <DropTable floorId={floorId} difficultyId={difficultyId} />
         {floorId < FINE_FLOOR && <p className="mt-2 text-sm text-bone-dim">Mythical and Legendary pieces begin at floor {FINE_FLOOR}.</p>}
+        </>}
       </Dialog>
     </>
   );

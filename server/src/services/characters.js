@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, gainJobExp, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
+import { CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, cleanCastRanks, gainJobExp, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { Account, Character, Fight, Item, Sale, WalletLink } from '../models/index.js';
@@ -12,7 +12,7 @@ const tradeStatusOf = (i) => (i.source?.kind === 'starter' ? 'bound' : (i.tradeS
 export const itemView = (i) => ({
   id: String(i._id), templateId: i.templateId, slot: i.slot, rarity: i.rarity, level: i.level,
   stats: i.stats, splitAttack: i.splitAttack, subs: i.subs.map(({ stat, value }) => ({ stat, value })), power: i.power, enhance: i.enhance, flaw: i.flaw,
-  cards: i.cards ?? [], equipped: i.equipped, needs: i.needs, tradeStatus: tradeStatusOf(i), createdAt: i.ownedAt ?? i.createdAt,
+  cards: i.cards ?? [], extraSockets: i.extraSockets ?? 0, equipped: i.equipped, needs: i.needs, tradeStatus: tradeStatusOf(i), createdAt: i.ownedAt ?? i.createdAt,
 });
 
 function skillView(s = {}) {
@@ -53,9 +53,13 @@ export function buildOf(c) {
     attrs: { ...startingAttrs(), ...c.attrs },
     // Keep earned points while the new job budget catches up. Record this before advancing base level.
     legacyPoints: c.legacyPoints ?? (c.jobLevel == null ? skillPoints({ level, progress }) : 0),
-    skills: learned, slots: cleanKeys(classId, learned, slots ?? newSlots(classId)),
+    skills: learned, castRanks: cleanCastRanks(learned, c.castRanks), slots: cleanKeys(classId, learned, slots ?? newSlots(classId)),
     freeStats: !!c.freeStats, freeSkills: !!c.freeSkills,
-    keySets: (c.keySets ?? []).map((set) => set && { ...set, slots: cleanKeys(classId, learned, set.slots) }),
+    keySets: (c.keySets ?? []).map((set) => {
+      if (!set) return set;
+      const keys = cleanKeys(classId, learned, set.slots);
+      return { ...set, slots: keys, ...(set.castRanks && { castRanks: cleanCastRanks(learned, set.castRanks, keys) }) };
+    }),
   };
 }
 

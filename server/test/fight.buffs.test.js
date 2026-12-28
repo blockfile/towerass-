@@ -16,7 +16,7 @@ const hero = (id, rank = 10) => {
 const use = (fight, h, id) => {
   const skill = BUFFS[id]?.skill ?? id;
   cast(fight, h, skill, targetedAid(skillAt(skill, h.skills[skill])) ? fight.heroes[1] ?? h : undefined);
-  return run(fight, 1);
+  return run(fight, Math.max(1, (h.casting?.hit ?? 0) - fight.now + .1));
 };
 
 describe('temporary class attributes', () => {

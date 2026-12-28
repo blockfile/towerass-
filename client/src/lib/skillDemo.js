@@ -1,4 +1,4 @@
-import { BUFFS, buffLabel, skillBuff, CLASSES, LOAN_PRICE, SKILLS, STATUSES, skillAt, spellTiming, targetedAid } from '@ascension/shared';
+import { BUFFS, buffLabel, cardSkill, skillBuff, CLASSES, LOAN_PRICE, SKILLS, STATUSES, skillAt, spellTiming, targetedAid } from '@ascension/shared';
 
 // Show the circumstance that activates a trait. These examples are illustrative,
 // never applied to the player's build or sent to the fight simulation.
@@ -94,7 +94,7 @@ function outcome(s, target) {
 }
 
 export function skillDemo(c, id) {
-  const at = key => skillAt(key, SKILLS[key].lent ? LOAN_PRICE : c.skills[key] || 1);
+  const at = key => cardSkill(skillAt(key, c.castRanks?.[key] ?? (c.skills[key] || (SKILLS[key].lent ? LOAN_PRICE : 1))), c.stats.cards);
   const selected = at(id);
   const cast = s => {
     const target = recipient(s);

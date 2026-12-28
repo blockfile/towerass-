@@ -10,7 +10,7 @@ export function BindingTip({ binding }) {
 /** Render only while inspected. Menu previews and live keys share rank and stat calculations. */
 export default function SkillTip({ id, c, game, hint, free, binding, note }) {
   const m = game?.me;
-  const rank = free?.level ?? m?.levels[id] ?? c?.skills[id];
+  const rank = free?.level ?? m?.levels[id] ?? c?.castRanks?.[id] ?? c?.skills[id];
   const key = free?.id ?? id;
   const { name, kind, level, text, facts } = skillInfo(key, rank, m?.stats ?? c?.stats, {
     swift: m?.u.value('swift'), tempo: m?.u.value('tempo'), free,
@@ -30,6 +30,7 @@ export default function SkillTip({ id, c, game, hint, free, binding, note }) {
         <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
       ))}</dl>}
       <BindingTip binding={binding} />
+      {c?.castRanks?.[id] && <p className="tip-extra">Casting rank {rank} · Learned {c.skills[id]}</p>}
       {note && <p className="tip-extra">{note}</p>}
     </section>
   );

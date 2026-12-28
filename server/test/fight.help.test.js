@@ -178,7 +178,8 @@ describe('healing', () => {
     fight.foes.splice(0);
     fight.spawn(fight.floor.minions[0], 11, 11);
     cast(fight, h, 'requiem');
-    const heals = of(run(fight, 2.6), 'heal', { id: 2 });
+    const { hits, every } = h.casting.job.skill;
+    const heals = of(run(fight, h.casting.hit - fight.now + (hits - 1) * every + .1), 'heal', { id: 2 });
     expect(heals.map((e) => e.n)).toEqual([24, 24, 24, 24, 24]);
   });
 });
@@ -244,7 +245,7 @@ describe('other help', () => {
       });
       fight.heroes[3].gone = level === 1;
       cast(fight, h, 'callBack', { x: 4.5, z: 2 });
-      const events = run(fight, 0.9);
+      const events = run(fight, h.casting.hit - fight.now + .1);
       const up = of(events, 'up').map((e) => e.id);
       expect(up.sort()).toEqual(back);
       const o = fight.heroes[2];
