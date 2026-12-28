@@ -136,7 +136,7 @@
 .album-source summary span::after { content: ' ▾'; }
 .album-source[open] summary span::after { content: ' ▴'; }
 .album-gear { display: grid; grid-template-columns: minmax(0,1fr); gap: .65rem; border-top: 1px solid #b09a6a66; padding-top: .8rem; }
-.album-gear h3 { font: 670 1.15rem/1.2 var(--font-display); }
+.album-gear h3 { flex-wrap: wrap; font: 670 1.15rem/1.2 var(--font-display); }
 .album-gear h3 span { white-space: nowrap; font: 660 .88rem/1.2 var(--font-body); color: var(--color-verdigris); }
 .album-choose label { flex: 1; }
 .album-choose select { text-overflow: ellipsis; }
@@ -188,6 +188,45 @@
   .album-library h2 { font-size: 1.18rem; }
 }
 
+/* Keep the enhancement number and the worn/market badges clear of the card frames. */
+.weapon-sockets {
+  position: absolute;
+  top: max(3%, var(--line));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: clamp(1px, 2cqi, 4px);
+  padding: clamp(1px, 2cqi, 4px);
+  background: linear-gradient(#081222, #10182bf2);
+  border-radius: 4px;
+  box-shadow: 0 1px 3px #01040fb3;
+  pointer-events: none;
+}
+.weapon-sockets svg { display: block; width: min(19cqi, 1.125rem); }
+.socket-filled { --socket-face: #54edce; color: #c6fff2; }
+.socket-empty { --socket-face: #182f4e; color: #c6e4ff; }
+.socket-locked { --socket-face: #34241c; color: #ffcb71; }
+.item-tile:not(.is-wide) > .item-art:has(+ .weapon-sockets) { scale: .9; translate: 0 6%; }
+.item-tile:has(.is-worn, .is-listed) .weapon-sockets { left: 59%; }
+.item-tile.is-marked .weapon-sockets { left: 41%; }
+.item-tile.is-marked:has(.is-worn, .is-listed) .weapon-sockets { left: 50%; top: 27%; }
+.item-tile.is-wide .weapon-sockets,
+.anvil .weapon-sockets {
+  pointer-events: auto;
+  top: max(5%, 5px);
+  border: 1px solid #879dc280;
+}
+.item-tile.is-wide .weapon-sockets svg { width: clamp(12px, 12cqi, 22px); }
+.anvil .weapon-sockets { top: 2.5%; }
+.anvil .weapon-sockets svg { width: min(10cqi, 2rem); }
+.anvil-piece:has(+ .weapon-sockets) { scale: .93; translate: 0 4%; }
+@container (width < 10rem) {
+  .item-tile.is-wide .weapon-sockets { top: 3%; padding: 1cqi; }
+  .item-tile.is-wide > :has(+ .weapon-sockets) { scale: .82; translate: 0 8%; }
+}
+@container (min-width: 10rem) {
+  .item-tile.is-wide .weapon-sockets { left: 6%; translate: 0; }
+}
 .gear-pips {
   position: absolute;
   display: flex;

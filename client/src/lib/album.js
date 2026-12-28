@@ -1,7 +1,21 @@
-import { CARD_COPY_LIMIT, CARD_DEFS, SLOTS, cardCapacity, socketCost } from '@ascension/shared';
+import { CARD_COPY_LIMIT, CARD_DEFS, ITEM_TEMPLATES, MAX_WEAPON_SOCKETS, SLOTS, cardCapacity, socketCost } from '@ascension/shared';
 
 export const catalogue = Object.values(CARD_DEFS);
 export const socketSlots = [...new Set(catalogue.map(card => card.slot))];
+
+/** Show every position on a weapon, including those the smith can still unlock. */
+export function socketLayout(item) {
+  const capacity = cardCapacity(item);
+  const weapon = ITEM_TEMPLATES[item?.templateId]?.slot === 'weapon';
+  const total = weapon ? MAX_WEAPON_SOCKETS : capacity;
+  const slots = Array.from({ length: total }, (_, n) =>
+    n >= capacity ? 'locked' : item.cards?.[n] ? 'filled' : 'empty');
+  const filled = slots.filter(state => state === 'filled').length;
+  const locked = total - capacity;
+  const summary = [filled && filled + ' filled', capacity > filled && (capacity - filled) + ' empty', locked && locked + ' locked']
+    .filter(Boolean).join(' · ');
+  return { weapon, capacity, slots, summary };
+}
 
 export function counts(ids = []) {
   const totals = {};

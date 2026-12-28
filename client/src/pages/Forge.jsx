@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, MAX_WEAPON_SOCKETS, socketCost, cardCapacity, enhanceCost, enhanceOdds, itemName, itemStats, rarityRank } from '@ascension/shared';
 import CardSockets from '../components/CardSockets.jsx';
-import { socketPriority } from '../lib/album.js';
+import { socketLayout, socketPriority } from '../lib/album.js';
 import { ItemArt } from '../components/ItemArt.jsx';
-import { ItemTile, flawWords, fullName, rarityColor } from '../components/ItemCard.jsx';
+import { ItemTile, WeaponSockets, flawWords, fullName, rarityColor } from '../components/ItemCard.jsx';
 import { ThingIcon } from '../components/Things.jsx';
 import { Need, shortOf, SocketUpgrade } from '../components/ForgeActions.jsx';
 import { Button, Dialog, Slab } from '../components/ui.jsx';
@@ -43,8 +43,7 @@ function Pieces({ items, picked, onPick, sockets }) {
               <span className="block leading-tight font-bold" style={{ color: rarityColor(i.rarity) }}>{fullName(i)}</span>
               <span className="block text-sm text-bone-dim">{about(i)}</span>
               {sockets && <span className={cx('block text-sm', socketCost(i) ? 'text-gold' : 'text-verdigris')}>
-                {cardCapacity(i) ? (i.cards?.length ?? 0) + '/' + cardCapacity(i) + ' filled' : 'No sockets'}
-                {socketCost(i) && ' · Can add a socket'}
+                {socketLayout(i).summary || 'No sockets'}
               </span>}
             </span>
           </button>
@@ -75,6 +74,7 @@ function Anvil({ item, beat }) {
       </svg>
       <div className={cx('slab item-tile size-[68%] [--cut:27.3%] [--lean:0.04] [--line:2px]', `is-${item.rarity}`)} style={{ '--rarity': rarityColor(item.rarity) }}>
         <div key={`item-${item.id}-${beat?.n ?? 0}`} className="anvil-piece size-[82%]"><ItemArt item={item} eager className="size-full" /></div>
+        <WeaponSockets item={item} />
       </div>
       {beat?.result === 'up' && (
         <div key={`ring-${beat.n}`} className="pointer-events-none absolute inset-0 grid place-items-center motion-reduce:hidden">
@@ -182,7 +182,7 @@ function SocketBench({ item, c, busy }) {
       </header>
       {!capacity ? <p className="text-bone-dim">This item has no card sockets. Choose a weapon to open more sockets, or select a helmet, armor, gloves, boots or a ring to fit a card.</p> : <>
         {socketCost(item) ? <div className="flex flex-wrap items-center justify-between gap-2 border-y border-dusk-600 py-2">
-          <strong className="text-sm text-gold">{capacity} of {MAX_WEAPON_SOCKETS} open</strong>
+          <strong className="text-sm text-gold">{capacity} unlocked · {MAX_WEAPON_SOCKETS - capacity} locked</strong>
           <SocketUpgrade item={item} c={c} busy={busy} />
         </div> : <p className="text-sm text-bone-dim">{weapon ? 'All three weapon sockets are open.' : 'This slot holds one card. Only weapons can gain more sockets.'}</p>}
         <CardSockets c={c} item={item} />

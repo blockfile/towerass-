@@ -1,10 +1,30 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CARD_DEFS } from '@ascension/shared';
-import { collection, compatibleItems, filterCards, insertBlock, looseCards, socketPriority } from '../src/lib/album.js';
+import { collection, compatibleItems, filterCards, insertBlock, looseCards, socketLayout, socketPriority } from '../src/lib/album.js';
 
 const sword = { templateId: 'f3.sword', slot: 'weapon', equipped: true, cards: ['gatekeeper', 'gatekeeper'] };
 const character = { items: [sword], cards: { cellarRat: 2 }, cardAlbum: ['gatekeeper', 'cellarRat', 'coldCandle'] };
+
+test('weapon pictures show locked, empty and filled sockets as cards and upgrades change', () => {
+  const staff = { templateId: 'f1.staff', enhance: 5, cards: ['lastLantern'] };
+  assert.deepEqual(socketLayout(staff).slots, ['filled', 'locked', 'locked']);
+  const upgraded = socketLayout({ ...staff, extraSockets: 1 });
+  assert.deepEqual(upgraded.slots, ['filled', 'empty', 'locked']);
+  assert.equal(upgraded.summary, '1 filled · 1 empty · 1 locked');
+  assert.deepEqual(socketLayout({ ...staff, extraSockets: 2, cards: [] }).slots, ['empty', 'empty', 'empty']);
+  assert.deepEqual(socketLayout({ templateId: 'f13.staff' }).slots, ['empty', 'empty', 'locked']);
+  assert.deepEqual(socketLayout(sword).slots, ['filled', 'filled', 'empty']);
+  const full = socketLayout({ ...sword, cards: [...sword.cards, 'lastLantern'] });
+  assert.equal(full.summary, '3 filled');
+});
+
+test('gear with a fixed socket or no sockets never shows locked weapon slots', () => {
+  const helmet = socketLayout({ templateId: 'f100.helmet' });
+  assert.equal(helmet.weapon, false);
+  assert.deepEqual(helmet.slots, ['empty']);
+  assert.deepEqual(socketLayout({ templateId: 'f98.artifact' }).slots, []);
+});
 
 test('the smith offers loose matching cards and prioritizes weapons with room to expand', () => {
   const staff = { slot: 'weapon', templateId: 'f1.staff', cards: [] };

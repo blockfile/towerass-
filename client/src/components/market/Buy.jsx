@@ -7,7 +7,7 @@ import { useMedia } from '../../lib/hooks.js';
 import { FILTERS, each, fitOf, marketChanged, timeLeft, useBuy, useCancel, useListings } from '../../lib/market.js';
 import { useChange, useMe } from '../../lib/me.js';
 import CardArt from '../CardArt.jsx';
-import { ItemDetail } from '../ItemCard.jsx';
+import { ItemDetail, WeaponSockets } from '../ItemCard.jsx';
 import { ThingIcon } from '../Things.jsx';
 import { ItemArt } from '../ItemArt.jsx';
 import { Glyph, ItemIcon } from '../icons.jsx';
@@ -189,7 +189,11 @@ function Ware({ l, c, selected, onPick }) {
     <li>
       <button type="button" aria-pressed={selected} className={cx('slab slab-btn ware', done && 'is-done')} onClick={(e) => e.detail < 2 && onPick(l, e.detail === 0 && e.currentTarget)}>
         {l.item ? (
-          <span style={{ '--rarity': goodsColor(l) }} className={cx('slab item-tile is-wide ware-picture', `is-${l.item.rarity}`)}><ItemArt item={l.item} hold className="item-art" />{l.item.flaw && <span className={cx('item-sign is-word', l.item.flaw === 'cracked' && 'is-warning')}>{capital(l.item.flaw)}<span className="sr-only">, </span></span>}</span>
+          <span style={{ '--rarity': goodsColor(l) }} className={cx('slab item-tile is-wide ware-picture', `is-${l.item.rarity}`)}>
+            <ItemArt item={l.item} hold className="item-art" />
+            <WeaponSockets item={l.item} />
+            {l.item.flaw && <span className={cx('item-sign is-word', l.item.flaw === 'cracked' && 'is-warning')}>{capital(l.item.flaw)}<span className="sr-only">, </span></span>}
+          </span>
         ) : (
           <span className="slab item-tile is-wide thing-tile ware-picture"><StackArt id={l.thing.id} size="auto" className="item-art" /></span>
         )}

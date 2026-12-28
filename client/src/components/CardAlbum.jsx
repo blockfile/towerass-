@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CARD_COPY_LIMIT, DIFFICULTIES, SLOTS, cardCapacity, cardChance, cardText, canTrade, rarityOf } from '@ascension/shared';
-import { collection, compatibleItems, filterCards, socketSlots } from '../lib/album.js';
+import { CARD_COPY_LIMIT, DIFFICULTIES, SLOTS, cardChance, cardText, canTrade, rarityOf } from '@ascension/shared';
+import { collection, compatibleItems, filterCards, socketLayout, socketSlots } from '../lib/album.js';
 import { cx } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import CardSockets from './CardSockets.jsx';
@@ -69,13 +69,13 @@ function CardDetail({ c, card, target, onTarget, onInspect }) {
       </div>
       <Source card={card} trade={canTrade(c)} />
       <section className="album-gear" aria-label="Compatible equipment">
-        <h3>Compatible gear {item && <span>{item.cards?.length ?? 0} / {cardCapacity(item)} filled</span>}</h3>
+        <h3>Compatible gear {item && <span>{socketLayout(item).summary}</span>}</h3>
         {item ? <>
           <div className="album-choose">
             <ItemTile item={item} className="size-12" label="" />
             <Select className="min-w-0 grow" label="Compatible gear" hideLabel value={item.id} onChange={e => onTarget(e.target.value)}>
               {items.map((i, index) => <option key={i.id} value={i.id}>
-                {i.equipped ? 'Worn' : 'Bag ' + (index + 1)} · {fullName(i)} · Lv {i.level} · {rarityOf(i.rarity).name} · {i.cards?.length ?? 0}/{cardCapacity(i)}
+                {i.equipped ? 'Worn' : 'Bag ' + (index + 1)} · {fullName(i)} · Lv {i.level} · {rarityOf(i.rarity).name} · {socketLayout(i).summary}
               </option>)}
             </Select>
           </div>
