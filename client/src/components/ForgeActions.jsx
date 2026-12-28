@@ -29,7 +29,7 @@ export function shortOf(c, { gold, materials }) {
   return `Not enough ${short.join(' or ')}. ${soon ? 'Echo resin is found from floor 6 up.' : 'Clear floors, sell or salvage gear, or look in at the market.'}`;
 }
 
-export function SocketUpgrade({ item, c, busy, variant = 'primary' }) {
+export function SocketUpgrade({ item, c, busy, variant = 'primary', onNotice, children }) {
   const [open, setOpen] = useState(false);
   const capacity = cardCapacity(item);
   const cost = socketCost(item);
@@ -38,13 +38,16 @@ export function SocketUpgrade({ item, c, busy, variant = 'primary' }) {
     onDone: () => {
       setOpen(false);
       sfx.forge('up');
-      toast('Socket opened on ' + fullName(item), 'good');
+      if (onNotice) onNotice('Socket ' + (capacity + 1) + ' unlocked');
+      else toast('Socket opened on ' + fullName(item), 'good');
     },
   });
   if (!cost) return null;
   return (
     <>
-      <Button size="sm" variant={variant} disabled={busy} onClick={() => setOpen(true)} aria-haspopup="dialog">+ Add socket</Button>
+      {children ? <button type="button" className="locked" aria-label="+ Add socket" aria-haspopup="dialog" disabled={busy}
+        onClick={() => setOpen(true)}>{children}</button> :
+        <Button size="sm" variant={variant} disabled={busy} onClick={() => setOpen(true)} aria-haspopup="dialog">+ Add socket</Button>}
       <Dialog open={open} onClose={() => setOpen(false)} title="Add a weapon socket" className="w-[92vw] sm:max-w-md!"
         actions={<>
           <Button size="sm" disabled={add.isPending} onClick={() => setOpen(false)}>Cancel</Button>

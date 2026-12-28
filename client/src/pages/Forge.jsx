@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
-import { MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, MAX_WEAPON_SOCKETS, socketCost, cardCapacity, enhanceCost, enhanceOdds, itemName, itemStats, rarityRank } from '@ascension/shared';
+import { CARD_DEFS, cardText, rarityOf, MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, socketCost, enhanceCost, enhanceOdds, itemName, itemStats, rarityRank } from '@ascension/shared';
 import CardSockets from '../components/CardSockets.jsx';
 import { socketLayout, socketPriority } from '../lib/album.js';
 import { ItemArt } from '../components/ItemArt.jsx';
-import { ItemTile, WeaponSockets, flawWords, fullName, rarityColor } from '../components/ItemCard.jsx';
+import CardArt, { SocketedCard } from '../components/CardArt.jsx';
+import { Glyph } from '../components/icons.jsx';
+import { ItemTile, flawWords, fullName, rarityColor } from '../components/ItemCard.jsx';
 import { ThingIcon } from '../components/Things.jsx';
 import { Need, shortOf, SocketUpgrade } from '../components/ForgeActions.jsx';
 import { Button, Dialog, Slab } from '../components/ui.jsx';
@@ -18,38 +20,98 @@ const TIER = ['var(--color-ember)', 'var(--color-verdigris)', 'var(--color-gold)
 const tierOf = (n) => TIER[Math.min(2, Math.floor((n - 1) / 5))];
 const about = (i) => `${SLOTS[i.slot].name}, level ${i.level}${i.equipped ? ', equipped' : ''}${flawWords(i)}`;
 
-/** Everything that can be worked on, what the hero wears first: rows beside the anvil, or a strip of pictures above it. */
-function Pieces({ items, picked, onPick, sockets }) {
+const matches = (item, filter) => filter === 'All' || (filter === 'Equipped' ? item.equipped : !item.equipped);
+
+/** Keep the selected piece in view when a service changes the list order. */
+function Pieces({ items, picked, onPick, sockets, busy }) {
   const rows = useMedia('(min-width: 1024px)');
   const chosen = useRef(null);
   useEffect(() => {
-    chosen.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [picked, rows]);
-  const ref = (i) => (i.id === picked ? chosen : undefined);
-  if (!rows) {
-    return (
-      <ul aria-label="Items" className="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 pb-3">
-        {items.map((i) => <li key={i.id} ref={ref(i)}><ItemTile item={i} equipped={i.equipped} selected={i.id === picked} onClick={() => onPick(i.id)} className="size-16" /></li>)}
-      </ul>
-    );
-  }
+    const tile = chosen.current;
+    if (!tile) return;
+    const list = tile.parentElement;
+    if (rows) {
+      const top = tile.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      if (top < 0) list.scrollTop += top;
+      else if (top + tile.offsetHeight > list.clientHeight) list.scrollTop += top + tile.offsetHeight - list.clientHeight;
+    } else {
+      list.scrollLeft += tile.getBoundingClientRect().left - list.getBoundingClientRect().left + (tile.offsetWidth - list.clientWidth) / 2;
+    }
+  }, [picked, rows, items]);
   return (
-    <ul className="scroll-thin grid min-h-0 content-start gap-1.5 overflow-y-auto pr-2">
-      {items.map((i) => (
-        <li key={i.id} ref={ref(i)}>
-          <button type="button" aria-pressed={i.id === picked} onClick={() => onPick(i.id)} className="slab slab-btn flex min-h-18 w-full items-center gap-3 px-2 py-1.5 text-left">
-            <ItemTile item={{ ...i, enhance: 0 }} className="pointer-events-none size-15" label="" />
-            <span className="min-w-0">
-              <span className="block leading-tight font-bold" style={{ color: rarityColor(i.rarity) }}>{fullName(i)}</span>
-              <span className="block text-sm text-bone-dim">{about(i)}</span>
-              {sockets && <span className={cx('block text-sm', socketCost(i) ? 'text-gold' : 'text-verdigris')}>
-                {socketLayout(i).summary || 'No sockets'}
-              </span>}
-            </span>
-          </button>
+    <ul aria-label="Items" className="forge-list scroll-thin" inert={busy}>
+      {items.map(i => (
+        <li key={i.id} ref={i.id === picked ? chosen : undefined}>
+          {rows ? (
+            <button type="button" aria-pressed={i.id === picked} onClick={() => onPick(i.id)} className="forge-piece">
+              <ItemTile item={i} className="pointer-events-none size-15" label="" />
+              <span>
+                <strong style={{ color: rarityColor(i.rarity) }}>{itemName(i)}</strong>
+                <span>{SLOTS[i.slot].name} · Lv. {i.level}{flawWords(i)}{i.equipped && <b>Equipped</b>}</span>
+                {sockets && <small>{socketLayout(i).summary || 'No sockets'}</small>}
+              </span>
+            </button>
+          ) : <ItemTile item={i} equipped={i.equipped} selected={i.id === picked} onClick={() => onPick(i.id)} className="size-15" />}
         </li>
       ))}
     </ul>
+  );
+}
+
+function Materials({ c }) {
+  return (
+    <section aria-label="Your materials" className="forge-stock">
+      <strong>Materials</strong>
+      <ul>
+        {MATERIAL_IDS.map(k => (
+          <li key={k} title={MATERIALS[k].name + ' · ' + MATERIALS[k].desc}>
+            <ThingIcon id={k} art className="size-8" />
+            <span className="sr-only">{MATERIALS[k].name}</span>
+            {number(c.materials[k] ?? 0)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The sockets stay beside the selected piece in both services. */
+function MountedCards({ item, manage, c }) {
+  const [inspect, setInspect] = useState(null);
+  const { slots, capacity, summary } = socketLayout(item);
+  if (!slots.length) return null;
+  return (
+    <section className="forge-mounted" aria-label={'Card sockets · ' + summary}>
+      <div className="forge-caption">Card sockets</div>
+      <div className="forge-tray">
+        {slots.map((state, index) => {
+          const id = item.cards?.[index];
+          if (id) return (
+            <button key={index} type="button" onClick={() => setInspect(id)} aria-haspopup="dialog"
+              title={CARD_DEFS[id].name + ' · ' + cardText(id)} aria-label={'Inspect ' + CARD_DEFS[id].name + ' in socket ' + (index + 1)}>
+              <CardArt id={id} size="100%" />
+              <span>{CARD_DEFS[id].name}</span>
+            </button>
+          );
+          if (manage && index === capacity) return (
+            <SocketUpgrade key={index} item={item} c={c}>
+              <i><Glyph id="lock" /></i><span>+ Add socket</span>
+            </SocketUpgrade>
+          );
+          const Tag = manage ? 'button' : 'div';
+          const locked = state === 'locked';
+          return (
+            <Tag key={index} className={locked ? 'locked' : 'empty'} {...(manage && {
+              type: 'button', onClick: manage, 'aria-label': 'Manage card sockets, socket ' + (index + 1) + ' ' + state,
+            })}>
+              <i>{locked ? <Glyph id="lock" /> : '+'}</i>
+              <span>{locked ? 'Locked' : 'Empty'}</span>
+            </Tag>
+          );
+        })}
+      </div>
+      {inspect && item.cards?.includes(inspect) && <SocketedCard id={inspect} item={item} onClose={() => setInspect(null)} />}
+    </section>
   );
 }
 
@@ -64,18 +126,27 @@ function Anvil({ item, beat }) {
   const color = broken ? 'var(--color-dusk-500)' : rarityColor(item.rarity);
   const mark = (n) => (n > item.enhance ? 'var(--color-dusk-800)' : broken ? 'var(--color-dusk-500)' : tierOf(n));
   const place = (n) => `rotate(${((n - 1) * 360) / MAX_ENHANCE} 100 100)`;
-  const MARK = 'M100 5l7 8-7 12-7-12z';
+  const MARK = 'M100 6l5.1 7-5.1 8-5.1-8z';
   return (
-    <div className={cx('anvil @container relative mx-auto grid aspect-square w-full max-w-46 place-items-center lg:max-w-[clamp(16rem,100dvh-22rem,30rem)]', broken && 'is-cold', beat && `is-${beat.result}`, beat?.first && 'is-first')}>
-      <div key={`glow-${beat?.n ?? 0}`} className="anvil-glow" style={{ '--glow': rarityColor(item.rarity) }} />
-      <svg viewBox="0 0 200 200" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
-        {Array.from({ length: MAX_ENHANCE }, (_, i) => <path key={i} d={MARK} transform={place(i + 1)} fill={mark(i + 1)} stroke={i < item.enhance ? 'none' : 'var(--color-dusk-700)'} />)}
+    <div className={cx('anvil @container', broken && 'is-cold', beat && `is-${beat.result}`, beat?.first && 'is-first')} style={{ '--rarity': color }}>
+      <div key={`glow-${beat?.n ?? 0}`} className="anvil-glow" style={{ '--glow': color }} />
+      <svg viewBox="0 0 200 200" className="anvil-dial" aria-hidden="true" strokeWidth=".55" fill="none">
+        <circle cx="100" cy="100" r="97" stroke="#c28848" strokeOpacity=".65" />
+        <circle cx="100" cy="100" r="93" stroke="#dbb67b" strokeOpacity=".6" strokeDasharray=".5 2.1" />
+        <circle cx="100" cy="100" r="87" stroke="#967551" />
+        <circle cx="100" cy="100" r="79" stroke="#fbcc86" strokeDasharray="1 4" />
+        <circle cx="100" cy="100" r="75" stroke="#ac815e" />
+        <path d="M100 25 175 100 100 175 25 100Z M47 47H153V153H47Z" stroke="#ffce8d" opacity=".26" />
+        {Array.from({ length: MAX_ENHANCE }, (_, i) => (
+          <g key={i} transform={place(i + 1)}>
+            <path d="M92 13l8-11 8 11-8 12Z" fill="#171827" stroke="#b08857" />
+            <path d={MARK} fill={mark(i + 1)} stroke={i < item.enhance ? '#ffebb2' : '#857258'} />
+            {i < item.enhance && <path d="M100 6l5 7h-5l-5 0Z" fill="#fff1bc" opacity=".8" />}
+          </g>
+        ))}
         {beat?.result === 'back' && <g key={beat.n} className="anvil-lost"><path d={MARK} transform={place(item.enhance + 1)} fill={tierOf(item.enhance + 1)} /></g>}
       </svg>
-      <div className={cx('slab item-tile size-[68%] [--cut:27.3%] [--lean:0.04] [--line:2px]', `is-${item.rarity}`)} style={{ '--rarity': rarityColor(item.rarity) }}>
-        <div key={`item-${item.id}-${beat?.n ?? 0}`} className="anvil-piece size-[82%]"><ItemArt item={item} eager className="size-full" /></div>
-        <WeaponSockets item={item} />
-      </div>
+      <div key={`item-${item.id}-${beat?.n ?? 0}`} className="anvil-piece"><ItemArt item={item} eager className="size-full" /></div>
       {beat?.result === 'up' && (
         <div key={`ring-${beat.n}`} className="pointer-events-none absolute inset-0 grid place-items-center motion-reduce:hidden">
           <svg viewBox="0 0 100 100" className="absolute size-1/2 animate-[forge-ring_0.6s_var(--ease-stone)_forwards] overflow-visible">
@@ -85,7 +156,7 @@ function Anvil({ item, beat }) {
         </div>
       )}
       {beat?.result === 'break' && <div key={`chips-${beat.n}`} className="anvil-chips motion-reduce:hidden" style={{ '--rarity': rarityColor(item.rarity) }}>{CHIPS.map((s, i) => <i key={i} style={s} />)}</div>}
-      <p className="slab absolute bottom-[8%] px-3 pt-0.5 pb-1 font-display text-2xl leading-none [--cut:8px] lg:bottom-[12.5%] lg:px-4 lg:pt-1 lg:pb-1.5 lg:text-3xl [--face:var(--color-dusk-950)]" style={{ '--edge': color }}>
+      <p className="forge-level" aria-label={'Enhancement +' + item.enhance}>
         {beat?.result === 'back' && <span key={`old-${beat.n}`} aria-hidden="true" className="anvil-old">+{item.enhance + 1}</span>}
         <span key={`level-${beat?.n ?? 0}`} className="anvil-level inline-block">+{item.enhance}</span>
       </p>
@@ -144,51 +215,61 @@ function UpgradeOdds({ item }) {
 
 /** Everything the next try can do, with the chances the server rolls. The bar has one part for each. */
 function Outcomes({ item, odds }) {
-  const rows = [['up', `Becomes +${item.enhance + 1}`], ['back', `Falls back to +${item.enhance - 1}`], ['break', `Breaks at +${item.enhance}`]].filter(([id]) => odds[id] > 0);
-  const note = item.enhance < SAFE_ENHANCE ? `Up to +${SAFE_ENHANCE} this always works.`
-    : item.flaw ? `If it breaks it stays at +${item.enhance}. You can still wear or sell it, but never enhance it again.`
-      : 'The first failure sets it back one level and leaves a crack. A cracked item can break.';
+  const safe = item.enhance < SAFE_ENHANCE;
+  const rows = [['up', safe ? `Guaranteed through +${SAFE_ENHANCE}` : 'Success'], ['back', item.flaw ? 'Lose one level' : 'Lose one level and crack'], ['break', 'Break']].filter(([id]) => odds[id] > 0);
   return (
-    <section aria-labelledby="outcomes" className="max-lg:-order-1">
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <h3 id="outcomes" className="font-body text-base font-bold">What can happen</h3>
+    <section className="forge-odds" aria-labelledby="outcomes">
+      <div className="forge-subhead">
+        <h3 id="outcomes">Upgrade chance</h3>
         <UpgradeOdds item={item} />
       </div>
-      {/* As high as with every row, so that the button stays where it is from one try to the next. */}
-      <ul className={cx('grid content-start', item.enhance >= SAFE_ENHANCE && 'min-h-25')}>
+      <ul>
         {rows.map(([id, words]) => (
-          <li key={id} className="flex items-baseline gap-2.5">
-            <span aria-hidden="true" className="size-2.5 shrink-0 -translate-y-px rotate-45" style={{ background: COLOR[id] }} />
-            <span className={cx(id === 'up' && 'font-bold')}>{words}<span className="sr-only">: </span></span>
-            <span className={cx('ml-auto font-display leading-none', id === 'up' ? 'text-4xl' : 'text-2xl leading-8')}>{percent(odds[id])}</span>
+          <li key={id} style={{ '--tone': COLOR[id] }}>
+            <span>{words}</span><strong>{percent(odds[id])}</strong>
           </li>
         ))}
       </ul>
-      <div className="odds mt-2" aria-hidden="true">{rows.map(([id]) => <i key={id} style={{ flexGrow: odds[id], background: COLOR[id] }} />)}</div>
-      <p className={cx('mt-2 text-sm text-bone-dim', item.enhance >= SAFE_ENHANCE && 'min-h-[4.2em] xl:min-h-[2.8em]')}>{note}</p>
+      <div className="odds" aria-hidden="true">{rows.map(([id]) => <i key={id} style={{ flexGrow: odds[id], background: COLOR[id] }} />)}</div>
+      {!safe && <p>{item.flaw
+        ? `Broken gear stays at +${item.enhance}. You can still wear it, but cannot enhance it again.`
+        : 'A crack is permanent. Further failures can break the item.'}</p>}
     </section>
   );
 }
 
 function SocketBench({ item, c, busy }) {
-  const capacity = cardCapacity(item);
+  const { capacity, weapon, slots } = socketLayout(item);
   const count = item.cards?.length ?? 0;
-  const weapon = item.slot === 'weapon';
+  const cost = socketCost(item);
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = setTimeout(() => setNotice(''), 3200);
+    return () => clearTimeout(timeout);
+  }, [notice]);
   return (
-    <Slab className="grid min-w-0 gap-3 p-4 lg:p-5 xl:p-6">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <h2 className="text-3xl">Card sockets</h2>
-        {capacity > 0 && <strong className="text-verdigris">{count}/{capacity} filled</strong>}
+    <div className="forge-bench socket-bench">
+      <header className="forge-subhead">
+        <h2>Card sockets</h2>
+        {capacity > 0 && <b>{count}/{capacity} filled</b>}
       </header>
-      {!capacity ? <p className="text-bone-dim">This item has no card sockets. Choose a weapon to open more sockets, or select a helmet, armor, gloves, boots or a ring to fit a card.</p> : <>
-        {socketCost(item) ? <div className="flex flex-wrap items-center justify-between gap-2 border-y border-dusk-600 py-2">
-          <strong className="text-sm text-gold">{capacity} unlocked · {MAX_WEAPON_SOCKETS - capacity} locked</strong>
-          <SocketUpgrade item={item} c={c} busy={busy} />
-        </div> : <p className="text-sm text-bone-dim">{weapon ? 'All three weapon sockets are open.' : 'This slot holds one card. Only weapons can gain more sockets.'}</p>}
-        <CardSockets c={c} item={item} />
-        {weapon && <p className="text-sm text-bone-dim">You can fit two copies of the same card per weapon.</p>}
+      {!capacity ? <p>This item has no card sockets. Choose a weapon, helmet, armor, gloves, boots or ring.</p> : <>
+        {cost ? <div className="forge-unlock">
+          <span><Glyph id="lock" className="size-4" />{slots.length - capacity} locked</span>
+          <SocketUpgrade item={item} c={c} busy={busy} onNotice={setNotice} />
+        </div> : <p>{weapon ? 'All three weapon sockets are unlocked.' : 'This equipment holds one card.'}</p>}
+        <CardSockets c={c} item={item} onNotice={setNotice} />
+        {cost && count === capacity && <div className="forge-cost">
+          <h3>Cost to unlock socket {capacity + 1}</h3>
+          <ul>
+            <Need id="gold" name="Gold" need={cost.gold} have={c.gold} />
+            {Object.entries(cost.materials).map(([k, n]) => <Need key={k} id={k} name={MATERIALS[k].name} need={n} have={c.materials[k] ?? 0} />)}
+          </ul>
+        </div>}
+        <small role="status" className={notice ? 'forge-notice' : undefined}>{notice || (weapon && 'Up to two copies of the same card per weapon.')}</small>
       </>}
-    </Slab>
+    </div>
   );
 }
 
@@ -205,7 +286,7 @@ function Bench({ item, c, change }) {
   if (!odds) {
     const broken = item.flaw === 'broken';
     return (
-      <Slab className="p-7">
+      <Slab className="m-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-3xl">{broken ? 'Broken' : 'Fully upgraded'}</h2>
           <UpgradeOdds item={item} />
@@ -224,9 +305,12 @@ function Bench({ item, c, change }) {
     change.mutate({ itemId: item.id, from: item.enhance, flaw: item.flaw ?? null });
   };
   return (
-    <Slab className="grid gap-3 p-4 lg:gap-5 lg:p-6 xl:p-7 lg:low:gap-3 lg:low:p-5">
-      <h2 className="text-3xl max-lg:sr-only">Enhance to +{item.enhance + 1}</h2>
-      <dl className="grid grid-cols-[1fr_auto_auto] gap-x-5 gap-y-1 lg:low:gap-y-0 lg:low:leading-5.5">
+    <div className="forge-bench enhance-bench">
+      <header className="forge-subhead">
+        <h2>Enhancement</h2>
+        <b>+{item.enhance} → +{item.enhance + 1}</b>
+      </header>
+      <dl className="forge-stats">
         {Object.keys(then).map((s) => (
           <div key={s} className="contents">
             <dt className="text-bone-dim">{STATS[s].name}</dt>
@@ -236,14 +320,14 @@ function Bench({ item, c, change }) {
         ))}
       </dl>
       <Outcomes item={item} odds={odds} />
-      <div>
-        <h3 className="mb-2 font-body text-base font-bold lg:low:mb-0.5">{odds.up < 100 ? 'Cost, whatever happens' : 'Cost'}</h3>
-        <ul className="grid gap-1.5">
+      <div className="forge-cost">
+        <h3>Cost per attempt</h3>
+        <ul>
           <Need id="gold" name="Gold" need={cost.gold} have={c.gold} />
           {Object.entries(cost.materials).map(([k, n]) => <Need key={k} id={k} name={MATERIALS[k].name} need={n} have={c.materials[k] ?? 0} />)}
         </ul>
       </div>
-      <div className="relative grid gap-3">
+      <div className="forge-strike">
         {asks ? (
           <div className="grid grid-cols-2 gap-2.5">
             <button ref={leave} type="button" className="slab slab-btn min-h-14 px-2 leading-tight" onClick={(e) => e.detail < 2 && setAsked(false)}>Leave it at +{item.enhance}</button>
@@ -251,11 +335,11 @@ function Bench({ item, c, change }) {
             <Button variant="danger" className="min-h-14 px-2" disabled={!!short} onClick={(e) => { if (e.detail > 1) return; setAgreed(odds.break); strike(); }}>Risk it, {percent(odds.break)} to break</Button>
           </div>
         ) : (
-          <Button variant="primary" size="lg" busy={change.isPending} disabled={!!short} onClick={() => (odds.break > agreed ? setAsked(true) : strike())}>Enhance</Button>
+          <Button variant="primary" size="lg" busy={change.isPending} disabled={!!short} onClick={() => (odds.break > agreed ? setAsked(true) : strike())}><Glyph id="forge" className="size-6" />Enhance to +{item.enhance + 1}</Button>
         )}
         {short && <p className="text-sm text-bone-dim">{short}</p>}
       </div>
-    </Slab>
+    </div>
   );
 }
 
@@ -280,9 +364,13 @@ export default function Forge() {
     b.equipped - a.equipped || rarityRank(b.rarity) - rarityRank(a.rarity) || b.level - a.level), [c.items, sockets]);
   // Keep working on the same piece even if opening its last socket moves it down the list.
   const [picked, setPicked] = useState(() => state?.itemId ?? (sockets ? items[0]?.id : null));
-  const item = items.find((i) => i.id === picked) ?? items[0];
+  const [preferredFilter, setFilter] = useState('All');
+  const filter = items.some(i => matches(i, preferredFilter)) ? preferredFilter : 'All';
+  const visible = filter === 'All' ? items : items.filter(i => matches(i, filter));
+  const item = visible.find(i => i.id === picked) ?? visible[0];
   const change = useChange('/inventory/enhance', {
-    onDone: (out) => {
+    onDone: (out, input) => {
+      if (input.itemId !== item?.id) return;
       sfx.forge(out.first ? 'crack' : out.result);
       setBeat((b) => ({ n: (b?.n ?? 0) + 1, ...out }));
     },
@@ -292,10 +380,9 @@ export default function Forge() {
     setBeat(null);
   };
 
-  const switchMode = (next, target = picked) => {
+  const switchMode = next => {
     if (sockets === next) return;
-    if (target) pick(target);
-    else if (next && items.length) pick(items.reduce((best, i) => socketPriority(i) < socketPriority(best) ? i : best).id);
+    pick(item.id);
     setParams(next ? { tab: 'sockets' } : {}, { replace: true, state });
   };
 
@@ -309,42 +396,50 @@ export default function Forge() {
   }
   const [said, tone] = beat ? saidOf(beat) : [];
   return (
-    <div className="mx-auto grid w-full max-w-[1500px] gap-5 px-4 py-5 max-lg:gap-3 max-lg:py-3 max-lg:grid-cols-[minmax(0,1fr)] lg:py-6 lg:h-full lg:grid-cols-[16rem_1fr_19rem] lg:gap-5 lg:px-6 xl:grid-cols-[20rem_1fr_23rem] xl:gap-8">
-      <section aria-labelledby="forge-title" className="flex min-h-0 flex-col lg:col-start-1 lg:row-start-1">
-        <h1 id="forge-title" className="room-heading mb-4 text-4xl max-lg:sr-only lg:text-5xl">Equipment</h1>
-        <div className="mb-3 grid grid-cols-2 gap-2" role="group" aria-label="Forge service">
-          {['Enhance', 'Sockets'].map((name, i) => <Button key={name} size="sm" aria-pressed={sockets === !!i}
-            variant={sockets === !!i ? 'primary' : 'quiet'} disabled={change.isPending} onClick={() => switchMode(!!i)}>{name}</Button>)}
-        </div>
-        <Pieces items={items} sockets={sockets} picked={item.id} onPick={pick} />
-      </section>
-      {/* On a phone the words stand beside the anvil. */}
-      <section aria-label="Anvil" className={cx(sockets ? 'max-lg:text-center' : 'max-lg:grid max-lg:grid-cols-[minmax(0,11.5rem)_minmax(0,1fr)] max-lg:content-center max-lg:gap-x-4 max-lg:*:col-start-2', 'lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col lg:items-center lg:justify-center')}>
-        <h2 className={cx('max-lg:self-end lg:text-center lg:text-4xl', sockets ? 'text-2xl' : 'text-3xl')} style={{ color: rarityColor(item.rarity) }}>{fullName(item)}</h2>
-        <div className="mt-1 text-bone-dim lg:text-center">
-          <p>{about(item)}</p>
-          {!sockets && cardCapacity(item) > 0 && <div className="mt-2 flex flex-wrap gap-1.5 lg:justify-center">
-            <Button size="sm" onClick={() => switchMode(true, item.id)}>Cards · {item.cards?.length ?? 0}/{cardCapacity(item)}</Button>
-            <SocketUpgrade key={item.id} item={item} c={c} busy={change.isPending} />
-          </div>}
-        </div>
-        <div className={cx('w-full max-lg:col-start-1! max-lg:row-span-3 max-lg:row-start-1', sockets && 'max-lg:hidden')}><Anvil item={item} beat={beat} /></div>
-        {!sockets && <p role="status" className={cx('max-w-sm leading-snug max-lg:mt-2 max-lg:min-h-18 lg:min-h-14 lg:text-center lg:text-lg', tone)}>{said}</p>}
-      </section>
-      <section aria-label={sockets ? 'Socket management' : 'Enhancement'} className="min-w-0 lg:col-start-3 lg:row-start-1 lg:[align-self:safe_center]">
-        {sockets ? <SocketBench key={item.id} item={item} c={c} busy={change.isPending} /> : <Bench key={item.id} item={item} c={c} change={change} />}
-      </section>
-      <section aria-label="Your materials" className="flex items-center justify-center gap-5 lg:col-start-2 lg:row-start-1 lg:self-end">
-        <p className="text-sm text-dusk-300">You have</p>
-        <ul className="flex gap-5">
-          {MATERIAL_IDS.map((k) => (
-            <li key={k} className="flex items-center gap-1.5" title={MATERIALS[k].desc}>
-              <ThingIcon id={k} art className="size-9" />
-              <span className="sr-only">{MATERIALS[k].name}</span>
-              <span className="font-bold">{number(c.materials[k] ?? 0)}</span>
-            </li>
+    <div className="forge-workshop">
+      <section aria-labelledby="forge-title" className="forge-rack">
+        <header className="forge-subhead">
+          <h1 id="forge-title">Equipment</h1>
+          <span>{visible.length} {visible.length === 1 ? 'item' : 'items'}</span>
+        </header>
+        <div className="forge-filters" role="group" aria-label="Equipment filter">
+          {['All', 'Equipped', 'Bag'].map(key => (
+            <button key={key} type="button" aria-pressed={filter === key} disabled={change.isPending || !items.some(i => matches(i, key))}
+              onClick={() => {
+                setFilter(key);
+                if (!matches(item, key)) pick(items.find(i => matches(i, key)).id);
+              }}>{key}</button>
           ))}
-        </ul>
+        </div>
+        <Pieces items={visible} busy={change.isPending} sockets={sockets} picked={item.id} onPick={pick} />
+        <Materials c={c} />
+      </section>
+      <section aria-label="Anvil" className="forge-stage">
+        <div className="forge-identity" style={{ '--rarity': rarityColor(item.rarity) }}>
+          <span className="forge-caption">{rarityOf(item.rarity).name}</span>
+          <h2>{itemName(item)}</h2>
+          <p>{about(item)}</p>
+        </div>
+        <div className="forge-art">
+          <Anvil item={item} beat={beat} />
+        </div>
+        {said && <p role="status" className={cx('forge-result', tone)}>{said}</p>}
+        <MountedCards key={item.id} item={item} c={c} manage={!sockets && !change.isPending ? () => switchMode(true) : undefined} />
+      </section>
+      <section className="forge-tools" aria-label={sockets ? 'Socket management' : 'Enhancement'}>
+        <div className="forge-services" role="group" aria-label="Forge service">
+          <button type="button" aria-pressed={!sockets} disabled={change.isPending} onClick={() => switchMode(false)}>
+            <Glyph id="forge" className="size-6" />Enhance
+          </button>
+          <button type="button" aria-pressed={sockets} disabled={change.isPending} onClick={() => switchMode(true)}>
+            <svg viewBox="0 0 24 24" className="size-6" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
+              <path d="M6 6 2 8l5 13 3-1M9 3h11v17H9z" /><path d="m14.5 7 3 4.5-3 4.5-3-4.5Z" fill="currentColor" />
+            </svg>Sockets
+          </button>
+        </div>
+        <div className="forge-scroll scroll-thin" key={item.id + sockets}>
+          {sockets ? <SocketBench item={item} c={c} busy={change.isPending} /> : <Bench item={item} c={c} change={change} />}
+        </div>
       </section>
     </div>
   );
