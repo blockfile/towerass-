@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { attackStat, skillAt, skillOf } from '@ascension/shared';
-import { cast, duel, evenDice, of, run } from './support/arena.js';
+import { Fight } from '../src/game/fight.js';
+import { cast, duel, evenDice, hero, of, run } from './support/arena.js';
 
 function arena(skills = {}, foes = 1) {
   return duel({ party: [['necromancer', { skills }]], foes, dice: evenDice });
@@ -8,6 +9,118 @@ function arena(skills = {}, foes = 1) {
 const attacks = events => of(events, 'dmg', { s: 'raiseDead' });
 
 describe('Necromancer', () => {
+  const roster = (fight, index = 0) => fight.view('h0').units[index].st.find(s => s.s === 'wraith');
+
+  it('replaces an opening shade with actual party kills and keeps their identities on reconnect', () => {
+    const { fight, h } = duel({ floorId: 1, party: [['necromancer', { jobLevel: 30 }], 'warrior'], foes: 3 });
+    const [a, b, live] = fight.foes;
+    cast(fight, h, 'raiseDead');
+    run(fight, .7);
+    expect(roster(fight).raised).toEqual([{ id: 0, enemyId: a.enemyId }]);
+    fight.wound(b, fight.heroes[1], 1e10, { final: true });
+    fight.kill(b);
+    const [change] = of(run(fight, .1), 'st', { s: 'wraith' });
+    expect(change.raised).toMatchObject([{ id: b.id, enemyId: b.enemyId, x: b.x, z: b.z }]);
+    fight.kill(a);
+    fight.setOnline('h0', false);
+    run(fight, .1);
+    fight.setOnline('h0', true);
+    expect(roster(fight).raised.map(m => m.enemyId)).toEqual([b.enemyId, a.enemyId]);
+    expect(new Set(attacks(run(fight, 2.6)).map(e => e.summon))).toEqual(new Set([a.id, b.id]));
+    expect(fight.foes).toEqual([live]);
+    expect(fight.heroes).toHaveLength(2);
+    expect(fight.defeated).toEqual([b.enemyId, a.enemyId]);
+  });
+
+  it.each([[1, null, 1], [15, null, 2], [30, null, 3], [41, 'lich', 4], [70, 'lich', 5], [70, 'harbinger', 3]])(
+    'raises only the latest bodies at job %i (%s), capped at %i', (jobLevel, job, cap) => {
+      const { fight, h } = duel({ party: [['necromancer', { jobLevel, job }]], foes: 7 });
+      const killed = fight.foes.slice(0, 6);
+      killed.forEach(f => fight.kill(f));
+      const expected = killed.slice(-cap).map(f => f.id);
+      for (let castNumber = 0; castNumber < 2; castNumber++) {
+        cast(fight, h, 'raiseDead');
+        const hits = attacks(run(fight, 3.1));
+        expect(roster(fight).raised.map(m => m.id)).toEqual(expected);
+        expect(new Set(hits.map(e => e.summon))).toEqual(new Set(expected));
+        expect(hits.every(e => e.by === h.id && e.id === fight.foes[0].id)).toBe(true);
+      }
+    });
+
+  it('gives a full Lich formation 40% more sustained summon damage, shared among the five', () => {
+    function cycle(job) {
+      const { fight, h } = duel({ party: [['necromancer', { job, jobLevel: 70, stats: { matk: 1000 } }]], foes: 6 });
+      if (job) fight.foes.slice(0, 5).forEach(f => fight.kill(f));
+      cast(fight, h, 'raiseDead');
+      return attacks(run(fight, 2.94)).reduce((n, hit) => n + hit.n, 0);
+    }
+    expect(cycle('lich') / cycle(null)).toBeCloseTo(1.4, 1);
+  });
+
+  it('pauses across real labyrinth gates and the stairs, and can recall the same kills on the boss', () => {
+    const fight = new Fight({ floorId: 1, difficultyId: 'normal', heroes: [hero(0, 'necromancer', { jobLevel: 30 })], seed: 78, day: 20431 });
+    const h = fight.heroes[0];
+    run(fight, 1.7);
+    const lost = [];
+    for (let i = 0; i < fight.lab.need; i++) {
+      fight.enter({ room: 0, list: [] });
+      if (i === 0) cast(fight, h, 'raiseDead');
+      run(fight, .65);
+      for (const f of fight.foes) {
+        lost.push(f.enemyId);
+        fight.kill(f);
+      }
+      expect(fight.stage).toBe('way');
+      run(fight, 16);
+      expect(roster(fight).until).toBeNull();
+      expect(roster(fight).raised.map(m => m.enemyId)).toEqual(lost.slice(-3));
+    }
+    fight.enter({ room: 0, list: [] });
+    expect(attacks(run(fight, 4))).toHaveLength(0);
+    const boss = fight.boss;
+    Object.assign(boss, { hp: 1e8, maxHp: 1e8, restUntil: Infinity, speed: 0 });
+    expect(attacks(run(fight, 1)).length).toBeGreaterThan(0);
+    run(fight, 12);
+    expect(roster(fight)).toBeUndefined();
+    cast(fight, h, 'raiseDead');
+    run(fight, .7);
+    expect(roster(fight).raised.map(m => m.enemyId)).toEqual(lost.slice(-3));
+    fight.kill(boss);
+    expect(fight.fallen.some(m => m.id === boss.id)).toBe(false);
+    expect(fight.result.defeated).toEqual([...lost, boss.enemyId]);
+  });
+
+  it('uses a local shade on direct stair entry until the party kills a boss reinforcement', () => {
+    const fight = new Fight({ floorId: 100, difficultyId: 'legendary', from: 'stair', heroes: [hero(0, 'necromancer')], seed: 78 });
+    run(fight, 2);
+    cast(fight, fight.heroes[0], 'raiseDead');
+    run(fight, 2.4);
+    const [shade] = roster(fight).raised;
+    expect(shade.id).toBe(0);
+    expect(fight.floor.minions).toContain(shade.enemyId);
+    const add = fight.spawn(fight.floor.minions[1], 0, 0);
+    fight.kill(add);
+    expect(roster(fight).raised).toMatchObject([{ id: add.id, enemyId: add.enemyId }]);
+    expect(fight.defeated).toEqual([]);
+  });
+
+  it('keeps the formations of all eight Liches independent without generating more loot rolls', () => {
+    const party = Array.from({ length: 8 }, () => ['necromancer', { job: 'lich', jobLevel: 70 }]);
+    const { fight } = duel({ party, floorId: 100, foes: 7 });
+    for (const h of fight.heroes) cast(fight, h, 'raiseDead');
+    run(fight, 1);
+    const fallen = fight.foes.slice(0, 5);
+    for (const f of fallen) fight.kill(f);
+    fight.setOnline('h0', false);
+    const hits = attacks(run(fight, 3));
+    expect(hits.some(hit => hit.by === fight.heroes[0].id)).toBe(false);
+    for (const h of fight.heroes.slice(1)) {
+      expect(new Set(hits.filter(e => e.by === h.id).map(e => e.summon))).toEqual(new Set(fallen.map(f => f.id)));
+    }
+    expect(fight.heroes).toHaveLength(8);
+    expect(fight.defeated).toEqual(fallen.map(f => f.enemyId));
+  });
+
   it('summons without a corpse, follows on reconnect and expires without adding a party member', () => {
     const { fight, foe, h } = arena();
     cast(fight, h, 'raiseDead');
@@ -61,7 +174,7 @@ describe('Necromancer', () => {
     expect(h.tally.damage).toBe(first.n + second.n);
   });
 
-  it('uses INT and M.ATK even for poison, and Soul keeper improves only the wraith', () => {
+  it('uses INT and M.ATK even for poison, and Soul keeper improves summon damage', () => {
     const summon = (skills, atk, matk) => {
       const { fight, h } = arena(skills);
       Object.assign(h.stats, { atk, matk });

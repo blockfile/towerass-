@@ -3,7 +3,7 @@ import { BUFFS, buffLabel, cardSkill, skillBuff, CLASSES, LOAN_PRICE, SKILLS, ST
 // Show the circumstance that activates a trait. These examples are illustrative,
 // never applied to the player's build or sent to the fight simulation.
 const triggers = {
-  wraithPower: ['Summon a wraith', 'Stronger spirit attacks', 'raiseDead'],
+  wraithPower: ['Raise a monster', 'Stronger summon attacks', 'raiseDead'],
   viperShot: ['Quick arrow', 'Poison', 'quickArrow'],
   hailLine: ['Third arrow', 'Shorter cooldowns', 'quickArrow'],
   stillBreath: ['Charged shot', 'Mana restored', 'longDraw'],
@@ -73,7 +73,7 @@ const effects = {
   nova: 'Area hit', zone: 'Area hit', leap: 'Landing hit', field: 'Repeated hits',
 };
 const special = {
-  raiseDead: 'Wraith attacks', soulSiphon: 'Drain and heal',
+  raiseDead: 'Raised monster attacks', soulSiphon: 'Drain and heal',
   jars: 'Jar placed', glassCurtain: 'Ice wall', threadOfLight: 'Linked', blackIce: 'Ice trail',
   openHand: 'Damage boost', bedrock: 'Brace', bloodPrice: 'Empowered skills', dare: 'Challenge',
   longNote: 'Slow', hangingStar: 'Star ready', stayingAxe: 'Axe planted', manaWard: 'Mana and shield',

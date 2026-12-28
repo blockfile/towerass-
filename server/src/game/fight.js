@@ -18,7 +18,7 @@ import { initCards, startRoom } from './cardActions.js';
  *   castCancel { id, s, at, busy, mana }      evade { id, passive: true } for an automatic evade
  *   evade   { id, perfect, ms }   parried { id, by, perfect, ms, blow? | shot? }   early { id }     broken { id, until }
  *   miss    { id, by, s }: the enemy evaded this physical cast
- *   dmg     { id, by, n, crit?, echo?, soaked?, dot?, s?, oath?, e?, rate?, up?, low?, c?, a? }
+ *   dmg     { id, by, n, crit?, echo?, summon?, soaked?, dot?, s?, oath?, e?, rate?, up?, low?, c?, a? }
  *           `dot`: the status that did it, also `cursed`   `oath`: taken for an ally   `e`: the element of a skill's blow
  *           `rate`: percent of damage after the elemental matchup, omitted at 100%
  *           `up`: 1, a combo made this blow stronger   `low`: 1, the enemy's effect made it weaker ("Resisted")
@@ -35,8 +35,9 @@ import { initCards, startRoom } from './cardActions.js';
  *   field   { id, by, s, l, x, z, r, born, until }           fieldEnd { id }: before its time
  *   song    { by, s, l, r, born, until }: starts, or its end changes                   songEnd { by, s }
  *   stats   { id, stats }: effective combat stats after an attribute change or dungeon boon.
- *   st      { id, s, until, v, by? }: a hero or an enemy got a status or it changed. `until` is null while a song keeps it going and 0 when it
- *           was taken away early; one that simply runs out is not told. `v` is its strength, or HP per second. `by`: the hero who swore the
+ *   st      { id, s, until, v, by?, raised? }: a status changed. `raised` lists the summoned monsters by unit and enemy ID.
+ *           A null end means a song or a paused summon. An end of 0 means early removal. Ordinary expiry is silent.
+ *           `v` is the strength or HP per second. `by`: the hero who swore the
  *           oath, or who put the effect on the enemy. A foe's times are final: shorter on a boss, and shorter when it is used to it.
  *           An enemy that dies and a hero who leaves lose all of them without a word; of a hero who falls each is told.
  *   ward    { id, until }: a hero got a shield or it lasts longer; how much is left of it is in the snapshot
@@ -53,6 +54,7 @@ import {
 import { bindings, bound } from './bound.js';
 import { way } from './way.js';
 import { enemies } from './enemies.js';
+import { necromancy } from './necromancy.js';
 import { heroes } from './heroes.js';
 import { formationX, lerp, r2, r3 } from './measure.js';
 import { missiles } from './missiles.js';
@@ -92,6 +94,7 @@ export class Fight {
     this.result = null;
     // One entry per defeated native enemy across every room, including repeated kinds.
     this.defeated = [];
+    this.fallen = [];
     this.killed = 0;
     this.waveSize = 0;
     this.fields = [];
@@ -273,6 +276,7 @@ export class Fight {
   setStage(stage, lasts) {
     startRoom(this, stage);
     this.stage = stage;
+    this.moveSummons(stage, stage === 'boss' ? BOSS_INTRO : 0);
     this.stageUntil = lasts === undefined ? null : r3(this.now + lasts);
     this.emit('stage', { stage, until: this.stageUntil, walked: r3(this.walked) });
   }
@@ -433,4 +437,4 @@ export class Fight {
   }
 }
 
-Object.assign(Fight.prototype, bound, way, ways, heroes, skills, statuses, unseen, enemies, missiles);
+Object.assign(Fight.prototype, bound, way, ways, heroes, skills, statuses, unseen, enemies, missiles, necromancy);

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { BUFFS, STATUSES } from '@ascension/shared';
+import { BUFFS, ENEMIES, STATUSES } from '@ascension/shared';
 import { statusText } from '../lib/inspect.js';
 import { StatusIcon, statusColor } from './icons.jsx';
 
-export default function StatusTip({ game, id, v, until, song, foe, source, duration }) {
+export default function StatusTip({ game, id, v, until, song, raised, foe, source, duration }) {
   const clock = useRef(null);
   useEffect(() => {
     if (until == null || !game) return;
@@ -28,7 +28,10 @@ export default function StatusTip({ game, id, v, until, song, foe, source, durat
         {until != null && <kbd ref={clock} />}
         {duration && <kbd>{duration}s</kbd>}
       </header>
-      <p>{statusText(id, v, foe)}</p>
+      <p>{statusText(id, v, foe, raised?.length)}</p>
+      {raised && <p className="tip-extra">{raised.map(m => ENEMIES[m.enemyId].name).join(' · ')}</p>}
+      {raised?.[0]?.id === 0 && <p>A local shade follows you until the first monster falls.</p>}
+      {raised && until === null && <p>Summon time pauses between rooms.</p>}
       {buff && game?.me?.attrs && <p className="tip-extra">Current {buff.attrs.map(k => k.toUpperCase() + ' ' + game.me.attrs[k]).join(' · ')}</p>}
       {song && <p className="tip-extra">Maintained by a song</p>}
     </section>

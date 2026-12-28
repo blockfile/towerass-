@@ -20,11 +20,16 @@ const AT_FEET = 6;
 
 const Sign = memo(StatusIcon);
 
-function Worn({ game, id, until, span, v, song, foe = false, atFeet = false }) {
+function Worn({ game, id, until, span, v, song, raised, foe = false, atFeet = false }) {
   const soon = foe ? SOON_ON_FOE : Math.min(SOON, span / 3);
   const box = useRef(), text = useRef(), rest = useRef();
   useEffect(() => {
-    if (until === null) return undefined;
+    if (until === null) {
+      box.current?.classList.remove('is-ending');
+      text.current.textContent = '';
+      rest.current.style.transform = '';
+      return undefined;
+    }
     const tick = (now) => {
       if (!box.current) return;
       const left = Math.max(0, until - now);
@@ -39,10 +44,11 @@ function Worn({ game, id, until, span, v, song, foe = false, atFeet = false }) {
   const { name, bad } = about(id);
   return (
     <HoverTip as="li" ref={box} data-inspect="" tabIndex={atFeet ? undefined : 0} aria-label={BUFFS[id] ? name + ' ' + buffLabel(id, v) : name}
-      tip={<StatusTip game={game} id={id} v={v} until={until} song={song} foe={foe} />}
+      tip={<StatusTip game={game} id={id} v={v} until={until} song={song} raised={raised} foe={foe} />}
       className={cx('worn', foe ? 'is-foe' : bad && 'is-bad')} style={foe ? { '--sign': statusColor(id) } : undefined}>
       <span className="worn-top">
         <Sign id={id} />
+        {raised && <b className="worn-count">{raised.length}</b>}
         {id === 'aegis' && v > 1 && <b className="worn-count">{v}</b>}
         <span ref={text} className="worn-left" />
       </span>

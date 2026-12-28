@@ -62,6 +62,10 @@ export const statuses = {
       else if (old.dps) this.pay(u, id, old, this.now);
       if (u.dead) return;
     }
+    if (id === 'wraith') {
+      st.raised = this.raiseFormation(u);
+      if (old) Object.assign(st, { next: old.next, turn: old.turn });
+    }
     u.statuses.set(id, st);
     if (BUFFS[id] && !equal) this.refreshStats(u);
     if (id === 'veil' && !old) this.vanish(u);
@@ -217,9 +221,10 @@ export const statuses = {
   },
 
   statusList(u) {
-    return [...u.statuses].map(([id, st]) => ({ ...this.statusView(id, st), ...(!st.song && { span: r3(st.until - st.since) }) }));
+    return [...u.statuses].map(([id, st]) => ({ ...this.statusView(id, st), ...(!st.song && st.paused == null && { span: r3(st.until - st.since) }) }));
   },
   statusView(id, st) {
+    if (id === 'wraith') return { s: id, until: st.paused == null ? r3(st.until) : null, v: r3(st.value), raised: st.raised };
     return { s: id, until: st.song ? null : r3(st.until), v: r3(strength(st)), ...((id === 'oath' || (st.h && STATUSES[id].bad)) && { by: st.h.id }) };
   },
   tellStatus(u, id, st) {

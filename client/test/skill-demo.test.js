@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Group, Vector3 } from 'three';
-import { wraith } from '../src/fight/wraith.js';
+import { raisedMonsters } from '../src/fight/raised.js';
 import { LOAN_PRICE, SKILLS, placeOfSkill, skillAt, spellTiming } from '@ascension/shared';
 import { skillDemo } from '../src/lib/skillDemo.js';
 import { castFx, fxOf } from '../src/three/spells.js';
@@ -68,33 +68,61 @@ test('only the selected skill’s own follow-ups are included', () => {
   assert.deepEqual(skillDemo(hero('mage'), 'hangingStar').map(a => a.s.kind), ['aid', 'zone']);
 });
 
-test('the Necromancer preview and combat show a single spirit that follows its owner', () => {
+test('Raise dead uses the actual slain models, including duplicate enemies, and removes them on expiry', () => {
   const c = hero('necromancer');
-  assert.equal(skillDemo(c, 'raiseDead')[0].result, 'Wraith attacks');
+  assert.equal(skillDemo(c, 'raiseDead')[0].result, 'Raised monster attacks');
   assert.equal(skillDemo(c, 'soulKeeper')[0].s.id, 'raiseDead');
   assert.equal(skillDemo(c, 'wakeBell')[0].target, 'ally');
+  const actors = [];
+  class Model {
+    constructor(kind) {
+      this.kind = kind;
+      this.object = new Group();
+      this.height = 1;
+      this.radius = .5;
+      actors.push(this);
+    }
+    flash() {}
+    update() {}
+    place(x, z) { this.object.position.set(x, 0, z); }
+    at() { return this.object.position.clone(); }
+    play(clip) { this.clip = clip; }
+    dispose() { this.object.removeFromParent(); }
+  }
   const root = new Group();
-  const owner = { id: 1, actor: { object: new Group() }, has: () => false };
-  const ghost = wraith(root, owner);
-  const [mesh] = root.children;
-  ghost.update(.25, 0);
-  assert.equal(mesh.visible, false);
-  owner.has = id => id === 'wraith';
-  ghost.update(.25, .25);
-  assert.equal(mesh.visible, true);
-  const start = mesh.position.clone();
-  owner.actor.object.position.x += 3;
-  ghost.update(.25, .5);
-  assert.ok(mesh.position.x - start.x > 2);
-  const beams = [];
-  ghost.strike({ beam: (p, q) => beams.push([p, q]) }, { actor: { at: () => new Vector3(0, 1, 5) } });
-  assert.deepEqual(beams[0][0], mesh.position);
-  assert.equal(root.children.length, 1);
-  owner.down = true;
-  ghost.update(.25, .75);
-  assert.equal(mesh.visible, false);
-  ghost.dispose();
+  const owner = { actor: { object: new Group() }, st: new Map(), has: id => owner.st.has(id) };
+  const summons = raisedMonsters(root, owner, Model);
+  summons.update(.25, 0, 0);
   assert.equal(root.children.length, 0);
+  owner.st.set('wraith', { raised: [{ id: 17, enemyId: 'cellarRat', x: -3, z: 2, at: 1 }] });
+  summons.update(.1, 1, 1);
+  assert.equal(actors[0].object.position.x, -3);
+  const others = [{ id: 18, enemyId: 'coldCandle' }, { id: 19, enemyId: 'cellarRat' }];
+  owner.st.set('wraith', { raised: [...owner.st.get('wraith').raised, ...others] });
+  summons.update(.5, 1.5, 1.5);
+  assert.deepEqual(actors.map(a => a.kind), ['cellarRat', 'coldCandle', 'cellarRat']);
+  const start = actors[0].at();
+  owner.actor.object.position.x += 3;
+  summons.update(.5, 2, 2);
+  assert.ok(actors[0].at().x - start.x > 2);
+  const beams = [];
+  summons.strike({ beam: from => beams.push(from) }, { actor: { object: new Group(), at: () => new Vector3(0, 1, 5) } }, 18, 2);
+  assert.equal(actors[1].clip, 'cast');
+  assert.deepEqual(beams, [actors[1].at()]);
+  owner.st.set('wraith', { raised: others });
+  summons.update(.1, 2.1, 2.1);
+  assert.equal(root.children.length, 2);
+  assert.equal(actors.length, 3);
+  owner.down = true;
+  summons.update(.1, 2.2, 2.2);
+  assert.equal(root.children.length, 0);
+  owner.down = false;
+  summons.update(.1, 2.3, 2.3);
+  assert.equal(root.children.length, 2);
+  owner.st.clear();
+  summons.update(.1, 2.4, 2.4);
+  assert.equal(root.children.length, 0);
+  summons.dispose();
 });
 
 test('Hammerfall uses a cone sweep even though it shares a dash palette', () => {

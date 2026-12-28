@@ -104,7 +104,7 @@ export const CLASSES = {
     id: 'necromancer',
     name: 'Necromancer',
     role: 'Summoner or weakener',
-    summary: 'Raise a wraith to fight at your side. Bind enemies with curses or call the dead to finish them.',
+    summary: 'Raise fallen monsters to fight at your side. Bind enemies with curses or call the dead to finish them.',
     weapon: 'grimoire',
     base: { hp: 103, mana: 94, atk: 17, def: 8, crit: 7, critDmg: 150, speed: 100 },
     growth: { hp: 13.4, mana: 4.6, atk: 3, def: 1.5 },

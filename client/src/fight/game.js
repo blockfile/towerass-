@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import {
   ARENA, BOUND, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, reviveReach, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
-import { wraith } from './wraith.js';
+import { raisedMonsters } from './raised.js';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
 import { leaveWay, loadWay, walk, wayEvent } from './way.js';
@@ -360,14 +360,14 @@ export class Game {
     actor.object.visible = true;
     const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, ward: v.ward ?? 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: actor.throws, down: false, name: hero ? v.name : ENEMIES[v.enemyId].name, override: null };
     // Statuses come with their times. One that runs out is not told.
-    for (const s of v.st ?? []) u.st.set(s.s, { until: s.until, span: s.until - net.now(), v: s.v ?? 0, by: s.by });
+    for (const s of v.st ?? []) u.st.set(s.s, { until: s.until, span: s.until - net.now(), v: s.v ?? 0, by: s.by, raised: s.raised });
     u.wardSpan = u.ward - net.now();
     u.has = (id) => { const s = u.st.get(id); return !!s && (s.until === null || s.until > net.now()); };
     u.value = (id) => (u.has(id) ? (u.st.get(id)?.v ?? 0) : 0);
     actor.object.position.set(u.x, 0, u.z);
     actor.object.rotation.y = u.yaw;
     this.root.add(actor.object);
-    if (hero && v.classId === 'necromancer') u.wraith = wraith(this.root, u);
+    if (hero && v.classId === 'necromancer') u.summons = raisedMonsters(this.root, u, Actor);
     if (!v.boss) u.bar = this.makeBar(u);
     this.units.set(v.id, u);
     return u;
@@ -386,7 +386,7 @@ export class Game {
   drop(u) {
     this.auras.forget(u);
     this.unseen.forget(u);
-    u.wraith?.dispose();
+    u.summons?.dispose();
     u.actor.dispose();
     u.bar?.el.remove();
   }
@@ -852,7 +852,7 @@ export class Game {
       if (own) this.gather(u, e.dot, e.n);
       return;
     }
-    if (e.s === 'raiseDead') by?.wraith?.strike(this.vfx, u);
+    if (e.s === 'raiseDead') by?.summons?.strike(this.vfx, u, e.summon, net.now());
     if (own) sfx.hit(e, SKILLS[e.s]?.poise > 7);
     // A rain of needles or a storm hits many times in one moment: one spark for all of it.
     const now = performance.now();
@@ -925,10 +925,10 @@ export class Game {
     if (mine || by === this.me.u) this.gather(u, 'heal', e.n);
   }
 
-  onStatus({ s, until, v = 0, by }, u, mine) {
+  onStatus({ s, until, v = 0, by, raised }, u, mine) {
     if (until === 0) return void u.st.delete(s);
     const fresh = !u.has(s);
-    u.st.set(s, { until, span: until - net.now(), v, by });
+    u.st.set(s, { until, span: until - net.now(), v, by, raised });
     if (!fresh) return;
     if (STATUSES[s].bad) {
       u.actor.flash(STATUS_GLOW[s] ?? statusColor(s) ?? '#d89ad0', 0.8);
@@ -1349,7 +1349,7 @@ export class Game {
       const tempo = this.auras.ailments.tempo(u);
       u.lag = (u.lag ?? 0) + dt * (1 - tempo);
       u.actor.update(dt * slow * tempo, time - u.lag, now);
-      u.wraith?.update(dt, time);
+      u.summons?.update(dt, time, now);
       if (tempo < 1) u.actor.dim(dt * slow * (1 - tempo));
       this.auras.ailments.shiver(u, time);
     }
@@ -1673,7 +1673,8 @@ export class Game {
   lasting(u, now) {
     const songs = [...this.auras.songs.values()].filter((o) => now < o.until).sort((a, b) => b.until - a.until);
     const list = STATUS_ORDER.filter((id) => u.has(id)).map((id) => {
-      const { until, span, v } = u.st.get(id);
+      const { until, span, v, raised } = u.st.get(id);
+      if (raised) return { id, until, span, v, raised };
       if (until !== null) return { id, until, span, v };
       const o = songs.find((x) => [skillAt(x.s, x.l)].some(({ aid, to }) => [...aid.flatMap((a) => a.grant ?? []), ...to].some((s) => s.id === id)));
       return { id, until: o?.until ?? null, span: o ? o.until - o.born : 0, v, song: true };
