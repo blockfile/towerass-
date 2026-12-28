@@ -103,7 +103,7 @@ describe('choosing spell ranks and expanding weapons', () => {
     expect(c.gold).toBe(10000 - 1000 - 35 * item.level);
     expect(c.materials).toMatchObject({ core: 2, ember: 28, resin: 12 });
     const setup = await fight(p);
-    expect(setup.heroes[0].stats.cards).toMatchObject({ lastLantern: 12, gatekeeper: 5 });
+    expect(setup.heroes[0].stats.cards).toMatchObject({ lastLantern: 16, gatekeeper: 5 });
     expect((await add(p, item.id, 3)).status).toBe(409);
     await voidFight(setup.id, 'aborted');
   });

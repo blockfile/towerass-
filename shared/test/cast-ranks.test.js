@@ -44,11 +44,14 @@ test('trained Stormcaller gear and two Last Lantern cards bring strong casts int
   const items = ['f99.staff', 'f100.helmet'].map(templateId => makeItem({ templateId, level: 100, rarity: 'legendary' }));
   const mage = { classId: 'mage', job: 'stormcaller', jobLevel: 70, level: 100, attrs: { ...startingAttrs(), dex: 99 }, items };
   const plain = heroStats(mage);
-  items[0].cards = ['lastLantern', 'lastLantern'];
+  assert.equal(plain.castSpeed, .12);
+  items[0].cards = ['lastLantern'];
+  assert.equal(heroStats(mage).castSpeed, .20);
+  items[0].cards.push('lastLantern');
   const caster = heroStats(mage);
   assert.equal(caster.attrs.dex, 113);
-  assert.equal(caster.castSpeed, .24);
-  const timings = { fireball: [3, .57], starfall: [4, .76], blizzard: [4.5, .855], cataclysm: [5, .95] };
+  assert.equal(caster.castSpeed, .28);
+  const timings = { fireball: [3, .54], cloudburst: [3, .54], starfall: [4, .72], blizzard: [4.5, .81], cataclysm: [5, .90] };
   for (const [id, [base, quick]] of Object.entries(timings)) {
     const s = skillAt(id, 10);
     assert.equal(s.wind, base);
@@ -59,7 +62,7 @@ test('trained Stormcaller gear and two Last Lantern cards bring strong casts int
   }
   assert.equal(skillAt('skysplitter', 10).wind, .9);
   const quick = spellTiming(skillAt('cataclysm', 10), { ...caster, cardPace: { cast: 3 } });
-  assert.ok(quick.wind < .95);
+  assert.ok(quick.wind < .90);
 });
 
 test('invalid and stale selections never override the learned rank, including during job changes', () => {
