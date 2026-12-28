@@ -27,14 +27,19 @@ export default function FloorLoot({ floorId, difficultyId, classId, compact = fa
   const relic = relicOf(floorOf(floorId).boss);
   const pieces = [relic, ...lootOf(floorId)];
   const ownWeapon = pieces.find(p => p.weapon === CLASSES[classId].weapon);
+  const highlights = [relic, ownWeapon, ...pieces.filter(p => !p.boss && !p.weapon)].filter(Boolean).slice(0, 4);
   return (
     <>
       {compact ? <button type="button" className="loot-link" aria-haspopup="dialog" onClick={() => setOpen(true)}>Loot odds</button> :
       <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="fd-loot group">
-        <span className="fd-loot-icons flex shrink-0" aria-hidden="true">{pieces.slice(0, 4).map((p) => <Picture key={p.id} piece={p} className="size-8" />)}</span>
+        <span className="fd-loot-icons flex shrink-0" aria-hidden="true">
+          {highlights.map(p => (
+            <span key={p.id} title={p.name}><Picture piece={p} preview={p === ownWeapon ? 'rare' : preview} className="size-full" /></span>
+          ))}
+        </span>
         <span className="fd-loot-text min-w-0 flex-1">
           <span className="block font-bold text-gold underline-offset-4 group-hover:underline">{relic.name}</span>
-          <span className="text-bone-dim"> +{pieces.length - 1} more · View drop rates</span>
+          <span className="text-bone-dim">+{pieces.length - 1} other drops</span>
         </span>
         <span className="fd-loot-short">Loot &amp; odds</span>
         <svg viewBox="0 0 12 18" className="w-2 text-gold" aria-hidden="true"><path d="m2 1 8 8-8 8" fill="none" stroke="currentColor" strokeWidth="2" /></svg>

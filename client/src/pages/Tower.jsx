@@ -4,6 +4,8 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, difficultyHealth, dungeonScale, entryBlock, floorOf, foeStats, hardestFor, highestCleared, isUnlocked, levelFor, levelsShort, recommendedParty, recommendedPower, regionOf, winPays } from '@ascension/shared';
 import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
+import { PartyStrip } from '../components/Shell.jsx';
+import { TierGem, FloorDial } from './TowerControls.jsx';
 import { DropChances } from '../components/DropChances.jsx';
 import FloorLoot from '../components/FloorLoot.jsx';
 import FloorPicker from '../components/FloorPicker.jsx';
@@ -80,9 +82,9 @@ function Difficulties({ c: { level, progress }, floorId, value, onPick, ref }) {
           const needed = levelFor(floorId, d.id);
           const short = levelsShort(level, floorId, d.id) > 0;
           return (
-            <label key={d.id} className={cx('slab slab-btn fd-way', done && 'is-cleared', !open && 'is-locked')} title={`${d.name}: ${terms(floorId, d)}${until ? `. Opens when ${until}` : ''}`}>
+            <label key={d.id} data-tier={d.id} className={cx('slab slab-btn fd-way', done && 'is-cleared', !open && 'is-locked')} title={`${d.name}: ${terms(floorId, d)}${until ? `. Opens when ${until}` : ''}`}>
               <input type="radio" name="difficulty" value={d.id} checked={d.id === value} onChange={() => onPick(d.id)} aria-label={[d.name, done ? 'cleared' : until && `locked until ${until}`, `Level ${needed}${short ? `, you are level ${level}` : ''}`, terms(floorId, d)].filter(Boolean).join(', ')} className="sr-only" />
-              <span className="fd-glass" aria-hidden="true">{done ? <Glyph id="check" /> : open && !short ? <i /> : <Glyph id="lock" />}</span>
+              <TierGem tier={i} cleared={done} locked={!done && (!open || short)} />
               <span className="fd-way-name">{d.name}</span>
               <span className={cx('fd-way-level', short && 'is-short')}>Lv. {needed}</span>
             </label>
@@ -123,6 +125,30 @@ function useTurning(choice, arrival) {
   };
 }
 
+function bossFor(floorId, difficultyId, members) {
+  return foeStats(floorOf(floorId).boss, floorId, difficultyId, members.length, dungeonScale(floorId, members));
+}
+
+function EncounterPreview({ floorId, difficultyId, hero, party }) {
+  const groups = [['Solo', [hero]]];
+  if (party?.members.length > 1) groups.push([`Party of ${party.members.length}`, party.members]);
+  return (
+    <>
+      <table className="fd-comparison">
+        <caption>Floor {floorId} · {difficultyOf(difficultyId).name}</caption>
+        <thead><tr><th scope="col">Group</th><th scope="col">Enemy level</th><th scope="col">Boss HP</th></tr></thead>
+        <tbody>{groups.map(([name, members]) => {
+          const boss = bossFor(floorId, difficultyId, members);
+          return <tr key={name}><th scope="row">{name}</th><td>{boss.level}</td><td>{number(boss.hp)}</td></tr>;
+        })}</tbody>
+      </table>
+      <p className="mb-4 text-sm text-bone-dim">Enemies scale up to your level or the party average. Each hero keeps their own stats. Loot comes from floor {floorId}.</p>
+      <Company floorId={floorId} className="mb-5" />
+      <PartySize floorId={floorId} />
+    </>
+  );
+}
+
 function FloorDetail({ me, floorId, wide }) {
   const c = me.character;
   const go = useNavigate();
@@ -133,6 +159,7 @@ function FloorDetail({ me, floorId, wide }) {
   const leading = party?.leaderId === c.id;
   const taken = party?.floorId === floorId && !leading; // their party goes to this floor
   const [picked, setPicked] = useState(null);
+  const [company, setCompany] = useState(false);
   // The hardest one they can enter is the one still worth clearing.
   const difficultyId = picked ?? hardestFor(c, floorId) ?? (taken ? party.difficultyId : 'normal');
   const partySize = recommendedParty(floorId);
@@ -143,15 +170,13 @@ function FloorDetail({ me, floorId, wide }) {
   // Whoever is taken along needs nothing but the level.
   const along = block && taken && party.difficultyId === difficultyId;
   const way = !along ? wayInto(c, floorId, difficultyId) : short ? wayTo(c, needed) : null;
-  const group = along ? party.members : [c];
-  const scale = dungeonScale(floorId, group);
-  const boss = foeStats(floor.boss, floorId, difficultyId, group.length, scale);
+  const boss = bossFor(floorId, difficultyId, along ? party.members : [c]);
   const wanted = recommendedPower(floorId, difficultyId);
   // Without the level, the power does not matter yet. And a floor that is not open yet has another reason first.
   const closed = short > 0 && (along || block === 'level');
   const [words, tone] = closed ? [`${short} ${short === 1 ? 'level' : 'levels'} short.`, 'text-[#ff9aa9]'] : short ? ['', '']
-    : scale.level > floor.level ? [`Enemies Lv. ${scale.level}`, 'text-gold'] : verdict(c.power, wanted);
-  const measures = short ? [['Your level', c.level], ['Required', needed]] : [['Your power', c.power], scale.level > floor.level ? ['Boss HP', boss.hp] : ['Suggested', wanted]];
+    : boss.level > floor.level ? [`Enemies Lv. ${boss.level}`, 'text-gold'] : verdict(c.power, wanted);
+  const measures = short ? [['Your level', c.level], ['Required', needed]] : [['Your power', c.power], boss.level > floor.level ? ['Boss HP', boss.hp] : ['Suggested', wanted]];
   const pay = winPays(c, floorId, difficultyId);
   const harder = DIFFICULTIES[DIFFICULTIES.findIndex((d) => d.id === difficultyId) + 1];
 
@@ -174,15 +199,15 @@ function FloorDetail({ me, floorId, wide }) {
       <div className="fd-label-row">
         <h2 className="fd-kicker">Rewards</h2>
         <div className="fd-payout">
-          <span><span className="sr-only">About </span><span aria-hidden="true">≈</span>{number(pay.exp)} EXP</span>
+          <span className="fd-xp"><Glyph id="power" className="size-5" /><span className="sr-only">About </span><span aria-hidden="true">≈</span>{number(pay.exp)} EXP</span>
           <Money amount={pay.gold} />
         </div>
       </div>
       <p className="fd-bonus">
-        {pay.first && <><strong>First win</strong> · 2× rewards + {floorId < FINE_FLOOR ? 'Rare item' : 'Rare or better'}{harder && `. Unlocks ${harder.name}`}. </>}
-        {pay.less > 0 ? `Your high level reduces rewards by ${Math.round(pay.less * 100)}%.` : !pay.first && 'A cleaner fight pays more.'}
+        {pay.first && <><strong>First clear</strong> · 2× EXP &amp; gold + {floorId < FINE_FLOOR ? 'Rare gear' : 'Rare or better'}{harder && `. Opens ${harder.name}`}. </>}
+        {pay.less > 0 ? `Level penalty −${Math.round(pay.less * 100)}% EXP & gold.` : !pay.first && 'A cleaner fight pays more.'}
       </p>
-      <DropChances floorId={floorId} difficultyId={difficultyId} />
+      {wide && <DropChances floorId={floorId} difficultyId={difficultyId} />}
       <FloorLoot floorId={floorId} difficultyId={difficultyId} classId={c.classId} />
     </div>
   );
@@ -192,10 +217,8 @@ function FloorDetail({ me, floorId, wide }) {
       <div className="fd-scroll scroll-thin">
         <header className="fd-header">
           <TowerCrest />
-          <p className="fd-kicker fd-place-line">
-            <span>Floor {floorId} <span className="fd-total">/ {TOP_FLOOR}</span></span>
-            <span className="fd-region">{regionOf(floorId).name}</span>
-          </p>
+          <div className="floor-standard"><span>Floor</span><strong>{String(floorId).padStart(2, '0')}</strong><i /></div>
+          <p className="fd-kicker fd-place-line"><span className="fd-region">{regionOf(floorId).name}</span></p>
           <h1 ref={title} id="floor-name" tabIndex={-1}>{floor.name}</h1>
           <p className="fd-lore">{floor.lore}</p>
           {floorId === FINE_FLOOR && !c.progress[floorId] && <p className="fd-fine">Mythical and Legendary pieces begin here.</p>}
@@ -203,18 +226,18 @@ function FloorDetail({ me, floorId, wide }) {
 
         <div className="fd-encounter">
           <BossCard className="fd-boss" floorId={floorId} label={<span className="fd-kicker"><Glyph id="crown" className="size-4" />{along ? 'Party' : 'Solo'} boss · Lv. {boss.level}</span>} />
-          <details className="fd-company">
-            <summary>
+          <div className="fd-company">
+            <button type="button" onClick={() => setCompany(true)} aria-haspopup="dialog">
               <span>Enemies &amp; party</span>
               <span className="fd-recommend">
                 <Glyph id="party" className="size-4" />
                 {partySize === 1 ? 'Solo friendly' : `${partySize} heroes advised`}
               </span>
-            </summary>
-            <p className="my-2 text-sm text-bone-dim">Enemies match your level or the party average. Heroes keep their stats. Rewards come from floor {floorId}.</p>
-            <Company floorId={floorId} />
-            <PartySize floorId={floorId} />
-          </details>
+            </button>
+            <Dialog open={company} onClose={() => setCompany(false)} title="Enemies & party" actions={<Button onClick={() => setCompany(false)}>Close</Button>}>
+              <EncounterPreview floorId={floorId} difficultyId={difficultyId} hero={c} party={party} />
+            </Dialog>
+          </div>
         </div>
 
         <Difficulties ref={ways} c={c} floorId={floorId} value={difficultyId} onPick={setPicked} />
@@ -225,7 +248,7 @@ function FloorDetail({ me, floorId, wide }) {
           <dl className="contents">
             {measures.map(([k, v]) => (
               <div key={k}>
-                <dt>{k}</dt>
+                <dt><Glyph id={k === 'Your power' ? 'power' : k === 'Boss HP' ? 'vit' : 'crown'} />{k}</dt>
                 <dd>{number(v)}</dd>
               </div>
             ))}
@@ -257,14 +280,14 @@ function FloorDetail({ me, floorId, wide }) {
             </div>
           ) : (
             <div className="grid gap-2">
-              <UnspentPoints c={c} className="lg:text-sm" />
+              <UnspentPoints c={c} compact className="text-sm" />
               <BagRoom c={c} className="lg:text-sm" />
               <div className="grid grid-cols-2 items-center gap-3">
-                <Button variant="primary" size="lg" className="fd-go px-2 whitespace-nowrap max-sm:text-base" busy={enter.isPending} disabled={isFull(c)} onClick={() => guide.before(() => enter.mutate({ floorId, difficultyId }), 'Enter alone')}><Glyph id="tower" className="size-5" />Enter alone</Button>
+                <Button variant="primary" size="lg" className="fd-go px-2 whitespace-nowrap max-sm:text-base" busy={enter.isPending} disabled={isFull(c)} onClick={() => guide.before(() => enter.mutate({ floorId, difficultyId }), 'Enter alone')}><Glyph id="str" className="size-5" />Enter alone</Button>
                 {party && !leading ? (
                   <p className="text-sm text-balance text-bone-dim">Your party leader chooses where the party goes.</p>
                 ) : (
-                  <Button size="lg" className="fd-go px-2 whitespace-nowrap max-sm:text-base" onClick={toParty}><Glyph id="party" className="size-5" />{leading ? 'Take the party' : 'Form a party'}</Button>
+                  <Button size="lg" className="fd-go fd-party px-2 whitespace-nowrap max-sm:text-base" onClick={toParty}><Glyph id="party" className="size-5" />{leading ? 'Take the party' : 'Form a party'}</Button>
                 )}
               </div>
               <div className="fd-supplies">
@@ -295,6 +318,7 @@ export default function Tower() {
   const { data: me } = useMe();
   useKeysAhead(me.character);
   const { progress } = me.character;
+  const { party } = useParty();
   const [params, setParams] = useSearchParams();
   const [choosing, setChoosing] = useState(false);
   const wide = useMedia('(min-width: 1024px)');
@@ -304,19 +328,20 @@ export default function Tower() {
   const pick = (id) => setParams({ floor: id }, { replace: true, preventScrollReset: true });
 
   return (
-    // On wide screens it takes exactly the room the header and the party strip leave.
-    <div className="relative isolate flex-1 lg:absolute lg:inset-0 lg:overflow-hidden">
-      <div className="absolute inset-x-0 top-0 -z-10 h-[clamp(12rem,30dvh,20rem)] lg:inset-0 lg:h-auto" aria-hidden="true">
+    <div className="tower-map relative isolate flex-1 lg:absolute lg:inset-0 lg:overflow-hidden">
+      <div className="tower-landscape absolute inset-x-0 top-0 -z-10 h-[clamp(12rem,30dvh,20rem)] lg:inset-0 lg:h-auto" aria-hidden="true">
         <TowerView mode="map" floor={floorId} unlocked={next} onSelect={pick} />
       </div>
       {/* The empty middle lets clicks and drags through to the tower. */}
-      <div className="pointer-events-none grid px-3 pb-8 sm:px-4 *:pointer-events-auto lg:h-full lg:grid-cols-[22.5rem_1fr_clamp(27rem,31vw,30rem)] lg:grid-rows-[minmax(0,1fr)] lg:px-6 lg:py-6 lg:[@media(max-height:48rem)]:py-4">
+      <div className="tower-layout">
+        {party && !me.fight && <PartyStrip party={party} heroId={me.character.id} tower />}
         {wide ? (
-          <Slab className="flex min-h-0 flex-col p-3">
+          <Slab className="tower-directory flex min-h-0 flex-col p-3">
+            <div className="tower-directory-title"><Glyph id="tower" /><h2>Floor selection</h2><i /></div>
             <FloorPicker progress={progress} level={me.character.level} value={floorId} onPick={pick} className="flex-1" />
           </Slab>
         ) : (
-          <div className="pointer-events-none! flex h-[clamp(6rem,15dvh,10rem)] items-end pb-3 *:pointer-events-auto">
+          <div className="tower-mobile pointer-events-none! flex items-end pb-3 *:pointer-events-auto">
             <div className="mx-auto grid w-full max-w-md grid-cols-[3rem_1fr_3rem] gap-2">
               <Button className="px-0 font-display text-3xl" aria-label="One floor down" disabled={floorId === 1} onClick={() => pick(floorId - 1)}><span aria-hidden="true">−</span></Button>
               <Button onClick={() => setChoosing(true)} aria-label={`Floor ${floorId}, choose another`} className="px-2 font-bold"><Glyph id="tower" className="size-5 text-gold" />Floor {floorId} · Choose</Button>
@@ -324,6 +349,7 @@ export default function Tower() {
             </div>
           </div>
         )}
+        {wide && <FloorDial floorId={floorId} onPick={pick} />}
         <div className="fd-place pointer-events-none! *:pointer-events-auto lg:col-start-3">
           <FloorDetail key={`${me.character.id} ${floorId}`} me={me} floorId={floorId} wide={wide} />
         </div>
