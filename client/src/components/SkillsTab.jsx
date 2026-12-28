@@ -7,7 +7,8 @@ import { useChange } from '../lib/me.js';
 import { giveWay, hasKey, loose, moved, placed, useSpots } from './keys.js';
 import JobSkills, { KeySets } from './JobSkills.jsx';
 import { Answer } from './JobTab.jsx';
-import SkillDetail, { Performance, SkillHead } from './SkillDetail.jsx';
+import SkillPreview from './SkillPreview.jsx';
+import SkillDetail, { SkillHead } from './SkillDetail.jsx';
 import SkillSlots, { Cap, useSkillDrag } from './SkillSlots.jsx';
 import SkillTree, { SkillGroups, SkillTile } from './SkillTree.jsx';
 import { Button, Dialog, Money } from './ui.jsx';
@@ -259,7 +260,7 @@ export default function SkillsTab({ c: hero, look }) {
       <h1 className="sr-only">{c.name}’s skills</h1>
       {wide && (
         <aside aria-label="Selected skill" className="hero-panel skill-inspector">
-          <Performance c={c} look={look} id={id} n={shown.n} className="skill-stage" />
+          <SkillPreview c={c} look={look} id={id} n={shown.n} />
           {head}
           <div key={id} className="scroll-thin min-h-0 overflow-y-auto pt-3">{detail}</div>
         </aside>
@@ -307,10 +308,9 @@ export default function SkillsTab({ c: hero, look }) {
       </div>
       {!wide && (
         <Dialog open={open} onClose={() => setOpen(false)} className="w-[92vw] max-w-md">
-          <Performance c={c} look={look} id={id} n={shown.n} className="skill-stage" />
+          <SkillPreview c={c} look={look} id={id} n={shown.n} onClose={() => setOpen(false)} />
           {head}
           <div className="pt-4">{detail}</div>
-          <Button size="sm" className="mt-2.5 w-full" onClick={() => setOpen(false)}>Close</Button>
         </Dialog>
       )}
       <Suggest c={c} path={path} busy={suggest.isPending} onClose={() => setPath(null)} onConfirm={spend} />
