@@ -96,15 +96,16 @@ describe('damage a hero does', () => {
     is(strike({ classId: 'assassin', theirs: { slow: 0.2 } }), 1.2);
     is(strike({ classId: 'assassin', skills: { opening: 5 }, theirs: { slow: 0.2 } }), 1.2 + 0.2);
     is(strike({ classId: 'assassin', skills: { opening: 5 } }), 1);
-    is(strike({ classId: 'mage', skills: { coldSnap: 5 }, theirs: { slow: 0.2 } }), 1.2);
-    is(strike({ classId: 'mage', skills: { coldSnap: 5 }, theirs: { stun: 0 } }), 1.2);
-    is(strike({ classId: 'mage', skills: { coldSnap: 5 }, theirs: { weaken: 0.1 } }), 1);
+    // At 10,000 M.ATK the spell bonus is capped. Cold snap multiplies the whole hit.
+    is(strike({ classId: 'mage', skills: { coldSnap: 5 }, theirs: { slow: 0.2 } }), 4.2 * 1.2);
+    is(strike({ classId: 'mage', skills: { coldSnap: 5 }, theirs: { stun: 0 } }), 4.2 * 1.2);
+    is(strike({ classId: 'mage', skills: { coldSnap: 5 }, theirs: { weaken: 0.1 } }), 4.2);
   });
   it('keen adds to the critical chance, and `critIf` makes it certain', () => {
     is(strike({ own: { keen: 1 } }), 1.5);
     is(strike({ own: { keen: 0.5 } }), 1);
-    is(strike({ classId: 'mage', skills: { icelance: 1 }, skill: 'icelance', theirs: { slow: 0.1 } }), 1.55);
-    is(strike({ classId: 'mage', skills: { icelance: 1 }, skill: 'icelance', broken: true }), 1.5);
+    is(strike({ classId: 'mage', skills: { icelance: 1 }, skill: 'icelance', theirs: { slow: 0.1 } }), 1.55 + 3.2);
+    is(strike({ classId: 'mage', skills: { icelance: 1 }, skill: 'icelance', broken: true }), 4.2 * 1.5);
     is(strike({ classId: 'assassin', skills: { deathmark: 1 }, skill: 'deathmark', broken: true }), 1.7 * 1.5);
     is(strike({ classId: 'assassin', skills: { deathmark: 1 }, skill: 'deathmark', theirs: { poison: 0 } }), 1.7 * 1.2);
   });

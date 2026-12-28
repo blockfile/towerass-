@@ -36,7 +36,7 @@ function exercise(base, rank) {
   const skills = chain ? { [key]: 5, [id]: rank } : { [key]: rank };
   // Supply a blunt follow-up to break placed traps. Its own hit is excluded below.
   if (skill.jar) skills.lent_earthshaker = 1;
-  const stats = { atk: 1000, matk: 1000, mana: 2000, crit: 0, critDmg: 150, attrs: startingAttrs() };
+  const stats = { atk: 800, matk: 800, mana: 2000, crit: 0, critDmg: 150, attrs: startingAttrs() };
   const { fight, h, foe } = duel({
     party: [[caster, { level: 100, jobLevel: 70, job, skills, slots: Object.keys(skills), stats }], ['warrior', { level: 100 }]],
     dice: evenDice,

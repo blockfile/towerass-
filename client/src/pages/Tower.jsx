@@ -142,7 +142,7 @@ function EncounterPreview({ floorId, difficultyId, hero, party }) {
           return <tr key={name}><th scope="row">{name}</th><td>{boss.level}</td><td>{number(boss.hp)}</td></tr>;
         })}</tbody>
       </table>
-      <p className="mb-4 text-sm text-bone-dim">Enemies scale up to your level or the party average. Each hero keeps their own stats. Loot comes from floor {floorId}.</p>
+      <p className="mb-4 text-sm text-bone-dim">Enemies scale up to your level or the party average. Upper bosses gain HP against teams with exceptional attack power. Each hero keeps their own stats. Loot comes from floor {floorId}.</p>
       <Company floorId={floorId} className="mb-5" />
       <PartySize floorId={floorId} />
     </>
@@ -176,8 +176,9 @@ function FloorDetail({ me, floorId, wide }) {
   // Without the level, the power does not matter yet. And a floor that is not open yet has another reason first.
   const closed = short > 0 && (along || block === 'level');
   const [words, tone] = closed ? [`${short} ${short === 1 ? 'level' : 'levels'} short.`, 'text-[#ff9aa9]'] : short ? ['', '']
+    : boss.pressure ? [along ? 'Short party' : 'Solo · High risk', 'text-[#ff9aa9]']
     : boss.level > floor.level ? [`Enemies Lv. ${boss.level}`, 'text-gold'] : verdict(c.power, wanted);
-  const measures = short ? [['Your level', c.level], ['Required', needed]] : [['Your power', c.power], boss.level > floor.level ? ['Boss HP', boss.hp] : ['Suggested', wanted]];
+  const measures = short ? [['Your level', c.level], ['Required', needed]] : [['Your power', c.power], boss.pressure || boss.level > floor.level ? ['Boss HP', boss.hp] : ['Suggested', wanted]];
   const pay = winPays(c, floorId, difficultyId);
   const harder = DIFFICULTIES[DIFFICULTIES.findIndex((d) => d.id === difficultyId) + 1];
 
@@ -226,7 +227,7 @@ function FloorDetail({ me, floorId, wide }) {
         </header>
 
         <div className="fd-encounter">
-          <BossCard className="fd-boss" floorId={floorId} label={<span className="fd-kicker"><Glyph id="crown" className="size-4" />{along ? 'Party' : 'Solo'} boss · Lv. {boss.level}</span>} />
+          <BossCard className="fd-boss" floorId={floorId} label={<span className="fd-kicker"><Glyph id="crown" className="size-4" />{partySize > 1 ? 'Party' : 'Solo'} boss · Lv. {boss.level}</span>} />
           <div className="fd-company">
             <button type="button" onClick={() => setCompany(true)} aria-haspopup="dialog">
               <span>Enemies &amp; party</span>
@@ -255,7 +256,7 @@ function FloorDetail({ me, floorId, wide }) {
             ))}
           </dl>
           {words && <p className={cx('fd-verdict', tone)}>
-            <Glyph id={closed ? 'lock' : 'power'} className="size-5 shrink-0" />{words}
+            <Glyph id={closed ? 'lock' : boss.pressure ? 'party' : 'power'} className="size-5 shrink-0" />{words}
           </p>}
         </div>
         <div onClickCapture={echo}>
@@ -284,11 +285,11 @@ function FloorDetail({ me, floorId, wide }) {
               <UnspentPoints c={c} compact className="text-sm" />
               <BagRoom c={c} className="lg:text-sm" />
               <div className="grid grid-cols-2 items-center gap-3">
-                <Button variant="primary" size="lg" className="fd-go px-2 whitespace-nowrap max-sm:text-base" busy={enter.isPending} disabled={isFull(c)} onClick={() => guide.before(() => enter.mutate({ floorId, difficultyId }), 'Enter alone')}><Glyph id="str" className="size-5" />Enter alone</Button>
+                <Button variant={boss.pressure ? 'quiet' : 'primary'} size="lg" className="fd-go px-2 whitespace-nowrap max-sm:text-base" busy={enter.isPending} disabled={isFull(c)} onClick={() => guide.before(() => enter.mutate({ floorId, difficultyId }), 'Enter alone')}><Glyph id="str" className="size-5" />Enter alone</Button>
                 {party && !leading ? (
                   <p className="text-sm text-balance text-bone-dim">Your party leader chooses where the party goes.</p>
                 ) : (
-                  <Button size="lg" className="fd-go fd-party px-2 whitespace-nowrap max-sm:text-base" onClick={toParty}><Glyph id="party" className="size-5" />{leading ? 'Take the party' : 'Form a party'}</Button>
+                  <Button variant={boss.pressure ? 'primary' : 'quiet'} size="lg" className={cx('fd-go px-2 whitespace-nowrap max-sm:text-base', !boss.pressure && 'fd-party')} onClick={toParty}><Glyph id="party" className="size-5" />{leading ? 'Take the party' : 'Form a party'}</Button>
                 )}
               </div>
               <div className="fd-supplies">

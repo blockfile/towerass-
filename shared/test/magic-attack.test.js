@@ -68,3 +68,38 @@ test('the attack boon boosts both stats and still accepts partial snapshots', ()
   assert.deepEqual(G.withBoon({ hp: 100, atk: 100, matk: 200 }, 'sword', .5), { hp: 100, atk: 106, matk: 212 });
   assert.deepEqual(G.withBoon({ hp: 100, atk: 100 }, 'sword', 1), { hp: 100, atk: 112 });
 });
+
+test('diminishing returns start at 350%, cap at 500% and apply once across buffs', () => {
+  const build = (critDmg, crit = 0) => G.heroStats({
+    classId: 'warrior', level: 1, jobLevel: 1, attrs: G.startingAttrs(),
+    items: [{ templateId: 'en.sword', stats: { critDmg, crit } }],
+  });
+  assert.equal(build(195).critDmg, 345.2);
+  assert.equal(build(199.8).critDmg, 350);
+  const geared = build(600, 75);
+  assert.equal(geared.crit, 75);
+  // 150 base, 600 from gear, 0.2 from LUK and 5.15 overflow.
+  assert.equal(geared.critDmg, 451.3);
+  const buffed = (base, key) => G.combatStats(base, new Map([[key, { value: 12 }]]));
+  assert.equal(buffed(geared, 'warCry').critDmg, geared.critDmg);
+  assert.equal(buffed(geared, 'blackClover').critDmg, 452.4);
+  assert.equal(build(1000).critDmg, 500);
+  assert.equal(buffed(build(1000), 'blackClover').critDmg, 500);
+  assert.equal(G.combatStats(geared, new Map()), geared);
+});
+
+test('spell damage and critical bonuses add together and only affect the correct attacks', () => {
+  const stats = { atk: 400, matk: 1200, critDmg: 300 };
+  const spell = G.skillAt('fireball');
+  const physical = G.skillAt('moonless');
+  assert.equal(G.attackOf({ ...stats, matk: 800 }, spell), 800);
+  assert.equal(G.attackOf(stats, spell), 2400);
+  assert.equal(G.attackOf(stats, spell, true), 4800);
+  assert.equal(G.spellBonus(9999), 3.2);
+  assert.equal(G.attackOf(stats, physical, true), 1200);
+  assert.equal(G.attackOf(stats, physical), 400);
+  const caster = { ...stats, speed: 100, crit: 50, magicShare: 1 };
+  assert.equal(G.offenseOf(caster), 3600);
+  assert.equal(G.offenseOf({ ...caster, magicShare: 0 }), 800);
+  assert.equal(G.offenseOf({ ...caster, magicShare: .5 }), 2200);
+});

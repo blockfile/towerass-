@@ -236,8 +236,9 @@ function Boss({ game, boss, compact }) {
         </div>
         <span>{boss.broken ? 100 : boss.brk}%</span>
       </div>
-      {(boss.broken || boss.searches || boss.statuses.length > 0) && (
+      {(boss.pressure > 0 || boss.broken || boss.searches || boss.statuses.length > 0) && (
         <div className="boss-effects flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          {boss.pressure > 0 && <strong className="boss-pressure">Boss hits +{boss.pressure}%</strong>}
           {boss.broken && <strong className={cx('text-gold [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Broken' : 'Broken: 50% more damage'}</strong>}
           {boss.searches && <strong className={cx('text-[#c9b8ff] [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Searching' : 'Searching for you'}</strong>}
           <OnBoss game={game} statuses={boss.statuses.slice(0, compact ? 5 - (boss.broken || boss.searches) : 8)} className={compact && 'is-small'} />

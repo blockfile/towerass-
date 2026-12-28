@@ -152,3 +152,23 @@ it('uses the same HP in the party preview and on the server, even with seven low
   expect(fight.part(novice)).toBeGreaterThanOrEqual(0.2);
   expect(fight.part(idle)).toBe(0);
 });
+
+it('uses the boss wake time for pressure and never increases it after a teammate falls', () => {
+  const damage = (size, seconds) => {
+    const heroes = Array.from({ length: size }, (_, i) => hero(i, 'mage', { level: 100, stats: { hp: 100000, def: 0 } }));
+    const fight = new Fight({ floorId: 93, difficultyId: 'normal', heroes, seed: 4 });
+    fight.rng = evenDice;
+    fight.now = 190;
+    const boss = fight.spawn(fight.floor.boss, 0, 0, 5);
+    boss.atk = 100;
+    const h = fight.heroes[0];
+    if (size > 1) fight.fall(fight.heroes[1]);
+    fight.now = boss.inertUntil + seconds;
+    if (size === 1) expect(fight.foeView(boss)).toMatchObject({ pressure: 8, wake: boss.inertUntil });
+    fight.hurt(h, 1, boss, fight.now);
+    return h.stats.hp - h.hp;
+  };
+  expect(damage(1, 60)).toBe(100);
+  expect(damage(1, 360)).toBe(900);
+  expect(damage(5, 360)).toBe(100);
+});

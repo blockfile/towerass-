@@ -1,7 +1,7 @@
 /** What heroes do and suffer apart from their skills: moving, answering blows, potions, wounds, falling. Methods of Fight. */
 import {
   ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, manaRegen, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE,
-  SPRINT, evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, statFactor, statsOf,
+  SPRINT, evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, pressureBonus, statFactor, statsOf,
 } from '@ascension/shared';
 import { onPerfect } from './techniques.js';
 import { PAD, dist, lerp, mod, r2, r3 } from './measure.js';
@@ -288,6 +288,7 @@ export const heroes = {
     const aegis = h.statuses.get('aegis');
     if (aegis) return void this.block(h, aegis, foe);
     let n = foe.atk * blow * (1 - mitigation(h.stats.def, foe.level)) * (1 - this.value(h, 'guard')) * (1 - this.value(foe, 'weaken')) * this.rng.range(0.96, 1.04);
+    if (foe.pressure) n *= 1 + pressureBonus(foe.pressure, at - foe.inertUntil);
     if (h.classId === 'warrior' && h.hp < h.stats.hp / 2) n *= 0.8;
     n = Math.max(1, Math.round(this.keepOath(h, n * this.takeStand(h) * this.softened(foe), foe)));
     h.reviving = null;

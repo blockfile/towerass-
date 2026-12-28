@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ENEMIES, PARTY_LIMIT, PATTERNS, STATUSES, bossOf, floorOf, recommendedParty } from '@ascension/shared';
+import { ENEMIES, PARTY_LIMIT, PATTERNS, PRESSURE_PEAK, PRESSURE_START, STATUSES, bossOf, bossPressure, floorOf, recommendedParty } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import HoverTip from './HoverTip.jsx';
 import StatusTip from './StatusTip.jsx';
@@ -77,6 +77,10 @@ export function Company({ floorId, className }) {
 /** Recommended party, drawn as places the width of the picture above, with what it means for a smaller one. */
 export function PartySize({ floorId, className }) {
   const size = recommendedParty(floorId);
+  const pressure = bossPressure(floorId, 1);
+  const advice = size === 1 ? `Up to ${PARTY_LIMIT} can enter. Enemies scale with your party.`
+    : pressure ? `Bring ${size}–${PARTY_LIMIT}. With fewer heroes, boss hits grow stronger from minute ${PRESSURE_START / 60} to ${PRESSURE_PEAK / 60}. A solo hero takes up to ${Math.round(pressure * 100)}% more damage per hit.`
+    : `Bring up to ${PARTY_LIMIT}. Larger parties face stronger enemies. Smaller parties still face a boss built for ${size}.`;
   return (
     <div className={cx('flex items-start gap-4', className)}>
       <span className="flex w-[var(--boss-face,6rem)] shrink-0" aria-hidden="true">
@@ -84,7 +88,7 @@ export function PartySize({ floorId, className }) {
       </span>
       <p className="text-sm text-bone-dim">
         <strong className="text-base leading-none text-bone">{size === 1 ? 'Built for one hero.' : `Built for ${size} heroes.`}</strong>{' '}
-        <span className={size === 1 ? 'party-more' : undefined}>{size === 1 ? `Up to ${PARTY_LIMIT} can enter. Enemies scale with your party.` : `Bring up to ${PARTY_LIMIT}. Larger parties face stronger enemies. Smaller parties still face a boss built for ${size}.`}</span>
+        <span className={size === 1 ? 'party-more' : undefined}>{advice}</span>
       </p>
     </div>
   );
