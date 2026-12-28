@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import { MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, enhanceCost, enhanceOdds, highestCleared, itemName, itemStats, rarityRank } from '@ascension/shared';
+import { MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, cardCapacity, enhanceCost, enhanceOdds, highestCleared, itemName, itemStats, rarityRank } from '@ascension/shared';
 import { ItemArt } from '../components/ItemArt.jsx';
 import { ItemTile, flawWords, fullName, rarityColor } from '../components/ItemCard.jsx';
 import { ThingIcon } from '../components/Things.jsx';
@@ -298,7 +298,10 @@ export default function Forge() {
       {/* On a phone the words stand beside the anvil. */}
       <section aria-label="Anvil" className="max-lg:grid max-lg:grid-cols-[minmax(0,11.5rem)_minmax(0,1fr)] max-lg:content-center max-lg:gap-x-4 max-lg:*:col-start-2 lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col lg:items-center lg:justify-center">
         <h2 className="text-3xl max-lg:self-end lg:text-center lg:text-4xl" style={{ color: rarityColor(item.rarity) }}>{fullName(item)}</h2>
-        <p className="mt-1 text-bone-dim">{about(item)}</p>
+        <div className="mt-1 text-bone-dim lg:text-center">
+          <p>{about(item)}</p>
+          {cardCapacity(item) > 0 && <Button size="sm" className="mt-2" to={'/hero?tab=cards&item=' + item.id}>Card sockets · {item.cards?.length ?? 0}/{cardCapacity(item)}</Button>}
+        </div>
         <div className="w-full max-lg:col-start-1! max-lg:row-span-3 max-lg:row-start-1"><Anvil item={item} beat={beat} /></div>
         <p role="status" className={cx('max-w-sm leading-snug max-lg:mt-2 max-lg:min-h-18 lg:min-h-14 lg:text-center lg:text-lg', tone)}>{said}</p>
       </section>

@@ -1,3 +1,4 @@
+import { parryBreak } from './cardDamage.js';
 /** Shots of both sides, and the rings that spread from an enemy's slam. Methods of Fight. */
 import { skillAt, GRACE, PARRY, forward } from '@ascension/shared';
 import { PAD, r2, r3 } from './measure.js';
@@ -77,14 +78,14 @@ export const missiles = {
         this.reveal(h);
         this.reward(h, 'parry', false);
         this.freeAfterParry(h, t);
-        this.addPoise(s.foe, 4);
+        this.addPoise(s.foe, parryBreak(h, 4), h);
         this.boundParry(h, s.foe, false, true);
         this.emit('parried', { id: h.id, by: s.by, shot: s.id, perfect: false, ms: null });
         return true;
       }
       if (this.safeAt(h, t)) this.nearMiss(h, t);
       else if (t >= h.mercyUntil) {
-        this.hurt(h, s.dmg, s.foe, t, s.inflict);
+        this.hurt(h, s.dmg, s.foe, t, s.inflict, 'projectile');
         return true;
       }
     }
@@ -129,7 +130,7 @@ export const missiles = {
         if (this.safeAt(h, t)) this.nearMiss(h, t);
         else {
           r.done.add(h.id);
-          this.hurt(h, r.dmg, r.foe, t, r.inflict);
+          this.hurt(h, r.dmg, r.foe, t, r.inflict, 'area');
           if (this.result) return;
         }
       }

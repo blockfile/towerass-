@@ -12,7 +12,7 @@ const tradeStatusOf = (i) => (i.source?.kind === 'starter' ? 'bound' : (i.tradeS
 export const itemView = (i) => ({
   id: String(i._id), templateId: i.templateId, slot: i.slot, rarity: i.rarity, level: i.level,
   stats: i.stats, splitAttack: i.splitAttack, subs: i.subs.map(({ stat, value }) => ({ stat, value })), power: i.power, enhance: i.enhance, flaw: i.flaw,
-  equipped: i.equipped, needs: i.needs, tradeStatus: tradeStatusOf(i), createdAt: i.ownedAt ?? i.createdAt,
+  cards: i.cards ?? [], equipped: i.equipped, needs: i.needs, tradeStatus: tradeStatusOf(i), createdAt: i.ownedAt ?? i.createdAt,
 });
 
 function skillView(s = {}) {
@@ -72,6 +72,7 @@ export async function characterView(character) {
     level: character.level, exp: character.exp, expToNext: Number.isFinite(next) ? next : null,
     gold: character.gold,
     materials: { ember: character.materials.ember, resin: character.materials.resin, core: character.materials.core },
+    cards: character.cards ?? {}, cardAlbum: character.cardAlbum ?? [],
     potions: { health: character.potions.health, mana: character.potions.mana },
     progress: character.progress, runs: character.runs, wins: character.wins, skill: skillView(character.skill),
     ...build, points: pointsLeft(build), role: roleOf(build.classId, build.skills, build.job),

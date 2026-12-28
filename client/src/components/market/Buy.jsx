@@ -1,17 +1,18 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocation, useOutletContext, useSearchParams } from 'react-router';
 import PanelLink from '../PanelLink.jsx';
-import { CLASSES, INVENTORY_LIMIT, MARKET, RARITIES, SLOT_IDS, canEquip, canTrade, tooWeak } from '@ascension/shared';
+import { CARD_DEFS, CLASSES, INVENTORY_LIMIT, MARKET, RARITIES, SLOT_IDS, SLOTS, canEquip, canTrade, tooWeak } from '@ascension/shared';
 import { aClass, capital, cx, number } from '../../lib/format.js';
 import { useMedia } from '../../lib/hooks.js';
-import { FILTERS, THINGS, each, fitOf, marketChanged, timeLeft, useBuy, useCancel, useListings } from '../../lib/market.js';
+import { FILTERS, each, fitOf, marketChanged, timeLeft, useBuy, useCancel, useListings } from '../../lib/market.js';
 import { useChange, useMe } from '../../lib/me.js';
+import CardArt from '../CardArt.jsx';
 import { ItemDetail } from '../ItemCard.jsx';
 import { ThingIcon } from '../Things.jsx';
 import { ItemArt } from '../ItemArt.jsx';
 import { Glyph, ItemIcon } from '../icons.jsx';
 import { Button, Dialog, Select, Slab, toast } from '../ui.jsx';
-import { Empty, GoodsTile, Price, Verdict, goodsColor, goodsLine, goodsTitle, kindOf, priceWords, reachOf } from './parts.jsx';
+import { Empty, GoodsTile, Price, StackArt, Verdict, goodsColor, goodsLine, goodsTitle, kindOf, priceWords, reachOf, returnedTo } from './parts.jsx';
 
 const SORTS = [['', 'Newest first'], ['best', 'Best for me'], ['cheap', 'Cheapest first'], ['dear', 'Dearest first'], ['level', 'Highest level'], ['rarity', 'Rarest first']];
 const WEAPONS = Object.values(CLASSES).map((c) => [c.weapon, { sword: 'Swords', daggers: 'Daggers', staff: 'Staves', mace: 'Maces', lute: 'Lutes', bow: 'Bows' }[c.weapon]]);
@@ -30,6 +31,7 @@ const ENDED = {
 /** What can be picked at the shelf: [filters it sets, name, picture]. */
 const kindsFor = (classId) => [
   [{}, 'Everything', <Glyph key="i" id="market" className="size-10 p-1 text-ember" />],
+  [{ kind: 'card' }, 'Cards', <CardArt key="i" id="gatekeeper" size={36} />],
   ...SLOT_IDS.map((s) => [{ kind: 'gear', slot: s }, PLURAL[s], <ItemIcon key="i" item={{ templateId: `en.${s === 'weapon' ? CLASSES[classId].weapon : s}` }} art className="size-10" />]),
   [{ kind: 'material' }, 'Materials', <ThingIcon key="i" id="ember" art className="size-10" />],
   [{ kind: 'potion' }, 'Draughts', <ThingIcon key="i" id="health" art className="size-10" />],
@@ -61,11 +63,11 @@ function Kinds({ filters, set, classId }) {
   return (
     <ul aria-label="Kinds of things" className="scroll-thin flex gap-1.5 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 max-lg:pb-2 lg:flex-col">
       {list.map(([want, name, picture]) => {
-        const on = (filters.kind ?? '') === (want.kind ?? '') && (filters.slot ?? '') === (want.slot ?? '');
+        const on = (filters.kind ?? '') === (want.kind ?? '') && (want.kind === 'card' || (filters.slot ?? '') === (want.slot ?? ''));
         const gear = !want.kind || want.kind === 'gear';
         return (
           <li key={name} className="shrink-0">
-            <button type="button" aria-pressed={on} className="slab slab-btn kind" onClick={() => set({ kind: want.kind, slot: want.slot, weapon: '', ...(!gear && { rarity: '', min: '', max: '', fits: '', ...(GEAR_ONLY.includes(filters.sort) && { sort: '' }) }) })}>
+            <button type="button" aria-pressed={on} className="slab slab-btn kind" onClick={() => set({ kind: want.kind, slot: want.slot, rank: '', weapon: '', ...(!gear && { rarity: '', min: '', max: '', fits: '', ...(GEAR_ONLY.includes(filters.sort) && { sort: '' }) }) })}>
               {picture}{name}
             </button>
           </li>
@@ -122,14 +124,27 @@ function Switch({ on, onChange, children }) {
   );
 }
 
-/** Everything but the shelf and the search. Materials and draughts have neither level nor rarity. */
+/** Everything but the shelf and the search. Stacks have neither level nor rarity. */
 function Finer({ filters, set, tall }) {
-  const stacks = filters.kind === 'material' || filters.kind === 'potion';
+  const stacks = filters.kind && filters.kind !== 'gear';
   return (
     <>
       <Select label="Order" hideLabel={!tall} value={filters.sort ?? ''} onChange={(e) => set({ sort: e.target.value })}>
         {SORTS.filter(([id]) => !stacks || !GEAR_ONLY.includes(id)).map(([id, name]) => <option key={name} value={id}>{name}</option>)}
       </Select>
+      {filters.kind === 'card' && (
+        <>
+          <Select label="Card slot" hideLabel={!tall} value={filters.slot ?? ''} onChange={(e) => set({ slot: e.target.value })}>
+            <option value="">Every slot</option>
+            {SLOT_IDS.map((id) => <option key={id} value={id}>{SLOTS[id].name}</option>)}
+          </Select>
+          <Select label="Card rank" hideLabel={!tall} value={filters.rank ?? ''} onChange={(e) => set({ rank: e.target.value })}>
+            <option value="">Every rank</option>
+            <option value="Monster">Monster</option>
+            <option value="Boss">Boss</option>
+          </Select>
+        </>
+      )}
       {!stacks && (
         <>
           <Select label="Rarity" hideLabel={!tall} value={filters.rarity ?? ''} onChange={(e) => set({ rarity: e.target.value })}>
@@ -157,7 +172,7 @@ function Finer({ filters, set, tall }) {
 
 /** Only what this hero has a use for. The best for a hero is always something they can wear. */
 function Mine({ filters, set }) {
-  const gear = filters.kind !== 'material' && filters.kind !== 'potion';
+  const gear = !filters.kind || filters.kind === 'gear';
   return (
     <>
       {gear && filters.sort !== 'best' && <Switch on={!!filters.fits} onChange={(on) => set({ fits: on ? '1' : '' })}>What I can wear</Switch>}
@@ -176,13 +191,13 @@ function Ware({ l, c, selected, onPick }) {
         {l.item ? (
           <span style={{ '--rarity': goodsColor(l) }} className={cx('slab item-tile is-wide ware-picture', `is-${l.item.rarity}`)}><ItemArt item={l.item} hold className="item-art" />{l.item.flaw && <span className={cx('item-sign is-word', l.item.flaw === 'cracked' && 'is-warning')}>{capital(l.item.flaw)}<span className="sr-only">, </span></span>}</span>
         ) : (
-          <span className="slab item-tile is-wide thing-tile ware-picture"><ThingIcon id={l.thing.id} art className="item-art" /></span>
+          <span className="slab item-tile is-wide thing-tile ware-picture"><StackArt id={l.thing.id} size="auto" className="item-art" /></span>
         )}
         <span className="flex min-w-0 flex-1 flex-col px-3 pt-1.5 pb-2.5 leading-snug">
           <span className="ware-name" style={{ color: goodsColor(l) }}>{goodsTitle(l)}</span>
           <span className="truncate text-sm">{kindOf(l)}<span className="sr-only">, </span></span>
           <span className="truncate text-sm text-bone-dim">{l.item ? <>Level {l.item.level}{fit.block === 'level' && <span className="text-gold">, needs {fit.need}</span>}</> : goodsLine(l)}<span className="sr-only">, </span></span>
-          <span className="min-h-[1.3rem] truncate text-sm">{l.mine ? <span className="text-ember">Your own</span> : fit ? <Verdict fit={fit} /> : tooWeak(l.thing, c) && <span className="text-gold">Too weak for you</span>}<span className="sr-only">, </span></span>
+          <span className="min-h-[1.3rem] truncate text-sm">{l.mine ? <span className="text-ember">Your own</span> : l.kind === 'card' ? CARD_DEFS[l.thing.id].family : fit ? <Verdict fit={fit} /> : tooWeak(l.thing, c) && <span className="text-gold">Too weak for you</span>}<span className="sr-only">, </span></span>
           <span className="mt-auto text-lg leading-7">{done ? <strong className="text-base">{done}</strong> : <Price currency={l.currency} amount={l.price} short={!l.mine && c.gold < l.price} />}</span>
           <span className={cx('flex justify-between gap-2 text-sm', selected ? 'text-bone-dim' : 'text-dusk-300')}>
             <span className="truncate"><span className="sr-only">, from </span>{l.seller.name}</span>
@@ -232,6 +247,8 @@ const Changed = ({ l }) => l.was && !l.gone && !l.bought && (
   <p role="status" className="mb-3 text-gold">The seller has just changed the price from <Price currency={l.currency} amount={l.was} /> to <Price currency={l.currency} amount={l.price} />.</p>
 );
 
+const owned = (c, { kind, thing }) => (kind === 'card' ? c.cards : kind === 'potion' ? c.potions : c.materials)?.[thing.id] ?? 0;
+
 /** After it was bought: put it on at once, or go on looking. */
 function Bought({ l, c, onLeave }) {
   const equip = useChange('/inventory/equip', { onDone: () => { toast('Equipped', 'good'); onLeave?.(); } });
@@ -239,7 +256,7 @@ function Bought({ l, c, onLeave }) {
   const wears = item && !item.equipped && !fitOf(item, c).block;
   return (
     <div role="status">
-      <p className="text-lg font-bold text-verdigris">{item?.equipped ? 'Yours, and you are wearing it.' : l.item ? 'Yours. It is in your bag.' : `Yours. You have ${number(c[l.kind === 'potion' ? 'potions' : 'materials'][l.thing.id])} now.`}</p>
+      <p className="text-lg font-bold text-verdigris">{item?.equipped ? 'Yours, and you are wearing it.' : l.item ? 'Yours. It is in your bag.' : `Yours. You have ${number(owned(c, l))} now.`}</p>
       {wears && <Button variant="primary" className="mt-4 w-full" busy={equip.isPending} onClick={() => equip.mutate({ itemId: item.id })}>Wear it now</Button>}
     </div>
   );
@@ -251,7 +268,7 @@ function Bought({ l, c, onLeave }) {
  */
 function Detail({ l, c, busy, onBuy, asks, onLeave, leave }) {
   const cancel = useCancel(() => {
-    toast(l.item ? 'Back in your bag' : 'Back with your supplies', 'good');
+    toast(returnedTo(l), 'good');
     onLeave?.();
   });
   const worn = l.item && canEquip(CLASSES[c.classId].weapon, l.item) ? c.items.find((i) => i.equipped && i.slot === l.item.slot && i.id !== l.item.id) : null;
@@ -279,15 +296,16 @@ function Detail({ l, c, busy, onBuy, asks, onLeave, leave }) {
     </div>
   );
   if (l.item) return <ItemDetail item={l.item} against={worn}>{deal}</ItemDetail>;
-  const thing = THINGS[l.thing.id];
+  const card = CARD_DEFS[l.thing.id];
   return (
     <article>
-      <div className="slab item-tile is-wide thing-tile mb-4 h-40 w-full"><ThingIcon id={l.thing.id} art eager className="size-36" /></div>
-      <h3 className="text-3xl">{goodsTitle(l)}</h3>
-      <p className="mt-1 text-bone-dim">{thing.desc}</p>
+      <div className="slab item-tile is-wide thing-tile mb-4 h-40 w-full"><StackArt id={l.thing.id} size="9rem" eager className="size-36" /></div>
+      <h3 className="text-3xl" style={{ color: goodsColor(l) }}>{goodsTitle(l)}</h3>
+      {card && <p className="mt-1">{kindOf(l)} · Floor {card.floor}</p>}
+      <p className="mt-1 text-bone-dim">{goodsLine({ thing: l.thing })}</p>
       {l.thing.count > 1 && <p className="mt-1">{each(l.price, l.thing.count)} for one. They are sold together.</p>}
       {l.thing.floor !== undefined && <p className="mt-1">{reachOf(l.thing.floor)}.</p>}
-      {!l.bought && <p className="mt-1 text-sm text-dusk-300">You have {number(c[l.kind === 'potion' ? 'potions' : 'materials'][l.thing.id] ?? 0)}</p>}
+      {!l.bought && <p className="mt-1 text-sm text-dusk-300">You have {number(owned(c, l))}{card && (owned(c, l) === 1 ? ' loose copy' : ' loose copies')}</p>}
       {deal}
     </article>
   );
@@ -311,6 +329,7 @@ function Confirm({ l, c, busy, onClose, onBuy }) {
             {l.bought ? <Bought l={l} c={c} onLeave={onClose} /> : l.gone ? <p role="status">{ENDED[l.gone][2]}</p> : (
               <>
                 <Changed l={l} />
+                {l.kind === 'card' && <p className="mb-2 text-bone-dim">{kindOf(l)} · {goodsLine({ thing: l.thing })}</p>}
                 <p>It costs <Price currency={l.currency} amount={l.price} short={!!block && c.gold < l.price} />{c.gold >= l.price && <> and leaves you with <Price currency={l.currency} amount={c.gold - l.price} /></>}</p>
                 <div className="mt-2">{block ? <p className="text-gold">{block}</p> : <Warning l={l} c={c} />}</div>
               </>
@@ -356,7 +375,8 @@ export default function Buy({ onSell }) {
   const listings = [...new Map(data?.pages.flatMap((p) => p.listings).map((x) => [x.id, x])).values()];
   const total = data?.pages[0].total ?? 0;
   const narrowed = FILTERS.filter((f) => f !== 'sort' && filters[f]);
-  const inside = narrowed.filter((f) => !['kind', 'slot', 'q'].includes(f)).length + (filters.sort ? 1 : 0);
+  const outside = filters.kind === 'card' ? ['kind', 'q'] : ['kind', 'slot', 'q'];
+  const inside = narrowed.filter((f) => !outside.includes(f)).length + (filters.sort ? 1 : 0);
   // One that has left the whole list since was sold or taken back. It must not make way for another under the hand of a buyer.
   const l = picked ? listings.find((x) => x.id === picked.id) ?? (data && !isPlaceholderData && !query.hasNextPage ? { ...picked, gone: !picked.bought && 'unknown' } : picked) : roomy ? listings[0] : undefined;
   const leave = () => {

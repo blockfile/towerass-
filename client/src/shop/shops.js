@@ -22,7 +22,7 @@ export const SHOPS = {
   },
 };
 
-export const goodsForGold = (items) => items.filter((item) => !item.equipped && item.tradeStatus !== 'listed');
+export const goodsForGold = (items) => items.filter((item) => !item.equipped && !item.cards?.length && item.tradeStatus !== 'listed');
 
 export function nearby({ x, z }) {
   if (Math.abs(x) <= 1.75 && z <= 0.95) return 'talk';

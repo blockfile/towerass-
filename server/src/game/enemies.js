@@ -1,3 +1,4 @@
+import { onBreak } from './cardDamage.js';
 /** What enemies do: choosing a target and an attack, warning, striking, breaking and dying. Methods of Fight. */
 import { BREAK, EFFECT, ENDGAME_FLOOR, GRACE, PATTERNS, forward, inShape, yawTo } from '@ascension/shared';
 import { PAD, dist, lerp, r2, r3, tidyShape } from './measure.js';
@@ -24,7 +25,7 @@ const casts = (id) => PATTERNS[id].steps.some((s) => s.shots || s.summon || s.sk
 const travels = (id) => PATTERNS[id].steps.some((s) => s.move);
 
 export const enemies = {
-  addPoise(foe, n) {
+  addPoise(foe, n, by) {
     if (foe.dead || foe.brokenUntil > this.now || !n) return;
     foe.poise += n * (foe.statuses.has('shocked') ? EFFECT.shocked : 1);
     foe.poisedAt = this.now;
@@ -33,6 +34,7 @@ export const enemies = {
     const share = foe.boss ? 1 : this.patience(foe, 'broken') / 2;
     if (!share) return;
     foe.brokenUntil = this.now + BREAK.time * share;
+    onBreak(this, foe, by);
     if (!foe.boss) this.tire(foe, 'broken', foe.brokenUntil);
     this.interrupt(foe);
     this.emit('broken', { id: foe.id, until: r3(foe.brokenUntil) });
@@ -74,6 +76,12 @@ export const enemies = {
   },
 
   kill(foe) {
+    if (foe.dead || this.result) return;
+    // Only the original room spawns get a roll. Summons never do, even if killed in a wave.
+    if (foe.cardEligible) {
+      this.defeated.push(foe.enemyId);
+      foe.cardEligible = false;
+    }
     foe.dead = true;
     foe.hp = 0;
     this.interrupt(foe);
@@ -381,7 +389,7 @@ export const enemies = {
       for (const h of this.standing()) {
         if (b.answered.has(h.id) || this.safeAt(h, b.hit)) continue;
         const p = this.posAt(h, b.hit);
-        if (inShape(b.shape, p.x, p.z, PAD)) this.hurt(h, b.step.dmg, b.foe, b.hit, b.step.inflict);
+        if (inShape(b.shape, p.x, p.z, PAD)) this.hurt(h, b.step.dmg, b.foe, b.hit, b.step.inflict, b.step.move || b.foe.last === 'charge' ? 'charge' : b.shape.k === 'cone' ? 'melee' : 'area');
         if (this.result) return;
       }
     }

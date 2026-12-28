@@ -149,7 +149,7 @@ export const way = {
       const a = far - 1.1 + (size > 1 ? (2.2 * i) / (size - 1) : 1.1);
       const [x, z] = g.place(g.x + Math.sin(a) * g.reach * 0.62, g.z + Math.cos(a) * g.reach * 0.62, 2);
       const crowned = sign === 'crown' && i === (size >> 1);
-      this.spawn(kinds[(i + n) % kinds.length], x, z, 0.9, crowned);
+      this.spawn(kinds[(i + n) % kinds.length], x, z, 0.9, crowned).cardEligible = true;
     }
   },
   roomWon() {

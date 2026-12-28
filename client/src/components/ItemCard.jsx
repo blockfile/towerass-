@@ -1,6 +1,8 @@
-import { CLASSES, ENEMIES, ITEM_TEMPLATES, MAX_ENHANCE, SLOTS, STATS, STAT_IDS, floorOf, itemProfile, itemName, itemStats, modsOfItem, powerFits, powerWords, rarityOf, weaponClass } from '@ascension/shared';
+import { CARD_DEFS, cardCapacity, cardText, CLASSES, ENEMIES, ITEM_TEMPLATES, MAX_ENHANCE, SLOTS, STATS, STAT_IDS, floorOf, itemProfile, itemName, itemStats, modsOfItem, powerFits, powerWords, rarityOf, weaponClass } from '@ascension/shared';
 import { aClass, cx, listOf, signed, statValue } from '../lib/format.js';
 import { useMe } from '../lib/me.js';
+import { counts } from '../lib/album.js';
+import CardArt from './CardArt.jsx';
 import { ItemArt } from './ItemArt.jsx';
 
 export const gearKind = (item) => {
@@ -30,7 +32,9 @@ export const fullName = (item) => `${itemName(item)}${item.enhance ? ` +${item.e
 export function ItemTile({ item, onClick, selected, marked, equipped, listed, eager, className = 'size-16', label }) {
   const rank = rarityOf(item.rarity);
   const Tag = onClick ? 'button' : 'div';
-  const text = label ?? `${fullName(item)}, ${rank.name} ${gearKind(item)}, level ${item.level}${flawWords(item)}${equipped ? ', equipped' : ''}${listed ? ', on the market' : ''}`;
+  const capacity = cardCapacity(item);
+  const title = label ?? `${fullName(item)}, ${rank.name} ${gearKind(item)}, level ${item.level}${flawWords(item)}${equipped ? ', equipped' : ''}${listed ? ', on the market' : ''}`;
+  const text = title && capacity ? title + ', ' + (item.cards?.length ?? 0) + ' of ' + capacity + ' card sockets filled' : title;
   return (
     <Tag
       {...(onClick ? { type: 'button', onClick, 'aria-label': text, 'aria-pressed': !!(selected || marked) } : text ? { role: 'img', 'aria-label': text } : { 'aria-hidden': true })}
@@ -39,6 +43,7 @@ export function ItemTile({ item, onClick, selected, marked, equipped, listed, ea
       className={cx('slab item-tile', `is-${item.rarity}`, selected && 'is-selected', marked && 'is-marked', className)}
     >
       <ItemArt item={item} eager={eager} hold className="item-art size-[92%]" />
+      {capacity > 0 && <span className="gear-pips" aria-hidden="true">{Array.from({ length: capacity }, (_, n) => <i className={item.cards?.[n] && 'is-full'} key={n} />)}</span>}
       {equipped && <span className="item-sign is-worn" title="Equipped" />}
       {listed && <span className="item-sign is-listed" title="On the market" />}
       {marked && <span className="item-sign is-tick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 2.5l2.5 2.4L6.4 14.3.5 8.8l2.3-2.5L6.3 9.5z" fill="currentColor" /></svg></span>}
@@ -63,6 +68,22 @@ function statsOf(item, against) {
   return { now, old, main, ids: [...main, ...STAT_IDS.filter((s) => s in now && !main.includes(s)), ...(old ? STAT_IDS.filter((s) => s in old && !(s in now)) : [])] };
 }
 
+function SocketInfo({ item, comparison = false }) {
+  const capacity = cardCapacity(item);
+  if (!capacity || (comparison && !item.cards?.length)) return null;
+  return (
+    <div className="gear-cards">
+      <strong>{comparison ? 'Cards on your current gear' : 'Card sockets'} · {item.cards?.length ?? 0}/{capacity}</strong>
+      {Object.entries(counts(item.cards)).map(([id, n]) => (
+        <div key={id}>
+          <CardArt id={id} size={36} />
+          <p><b>{CARD_DEFS[id].name}{n > 1 && ' ×' + n}</b> {cardText(id, n)}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Stats of an item, with the change against the piece in `against` and its picture when there is one. */
 export function ItemStats({ item, against }) {
   const { now, old, main, ids } = statsOf(item, against);
@@ -81,6 +102,8 @@ export function ItemStats({ item, against }) {
           );
         })}
       </dl>
+      <SocketInfo item={item} />
+      {old && <SocketInfo item={against} comparison />}
       {old && (
         <div className="mt-3 flex items-center gap-3 low:mt-2">
           <ItemTile item={{ ...against, enhance: 0 }} eager className="size-12 low:size-8" label="" />

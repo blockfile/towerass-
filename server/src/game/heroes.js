@@ -1,7 +1,10 @@
+import { tickCards, answerCards, recoverDodge, ready } from './cardActions.js';
+import { parryBreak } from './cardDamage.js';
+import { healingFactor, healCards, incoming, cardDefense, damaged } from './cardSupport.js';
 /** What heroes do and suffer apart from their skills: moving, answering blows, potions, wounds, falling. Methods of Fight. */
 import {
   ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, manaRegen, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE,
-  SPRINT, evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, pressureBonus, statFactor, statsOf,
+  SPRINT, dodgeRecharge, reviveReach, evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, pressureBonus, statFactor, statsOf,
 } from '@ascension/shared';
 import { onPerfect } from './techniques.js';
 import { PAD, dist, lerp, mod, r2, r3 } from './measure.js';
@@ -49,13 +52,15 @@ export const heroes = {
     h.safe = h.safe.filter(([, b]) => b > this.now - 1);
     if (h.shield && this.now >= h.shieldUntil) h.shield = 0;
     if (h.down) {
-      const helper = this.standing().find((o) => o.reviving === h.characterId && dist(o, h) <= (o.bound.help?.reach ?? REVIVE.range));
-      h.revived = Math.max(0, h.revived + (helper ? dt / (helper.bound.help?.time ?? REVIVE.time) : -dt / REVIVE.time));
-      if (h.revived >= 1) this.raise(h);
+      const helper = this.standing().find((o) => o.reviving === h.characterId && dist(o, h) <= reviveReach(o));
+      h.revived = Math.max(0, h.revived + (helper ? dt / ((helper.bound.help?.time ?? REVIVE.time) - (helper.cards?.usher ?? 0)) : -dt / REVIVE.time));
+      if (h.revived >= 1) this.raise(h, {}, helper);
       return;
     }
     this.tickStatuses(h);
-    const speed = moveSpeed(h.stats, this.value(h, 'swift'), this.value(h, 'slow'));
+    const regen = h.cards ? tickCards(this, h, dt) : 0;
+    const slow = this.value(h, 'slow');
+    const speed = moveSpeed(h.stats, this.value(h, 'swift'), slow);
     if (speed < h.speed) Object.assign(h, { fast: this.now < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed, fastUntil: this.now + PATIENCE });
     h.speed = speed;
     if (heroControlled(h.statuses)) {
@@ -69,11 +74,11 @@ export const heroes = {
       h.trail.push({ at: this.now, x: h.x, z: h.z });
     }
     if (h.charges < h.maxCharges && this.now >= h.chargeAt) this.recharge(h);
-    this.fillMana(h, manaRegen(h.classId) * (1 + this.value(h, 'flow') + mod(h, 'regenMana')) * dt);
+    this.fillMana(h, manaRegen(h.classId) * (1 + this.value(h, 'flow') + mod(h, 'regenMana') + regen) * dt);
   },
   recharge(h) {
     h.charges += 1;
-    h.chargeAt += DODGE.recharge * (1 - 0.002 * (h.attrs?.agi ?? 0));
+    h.chargeAt += dodgeRecharge(h.stats);
   },
   /** `share` of maximum mana. */
   fillMana(h, share) {
@@ -133,6 +138,7 @@ export const heroes = {
     return { ms, perfect };
   },
   reward(h, kind, perfect) {
+    answerCards(this, h, kind, perfect);
     if (kind === 'dodge') {
       h.skill.dodges += 1;
       if (perfect) h.skill.perfectDodges += 1;
@@ -166,10 +172,10 @@ export const heroes = {
     if (h.charges < h.maxCharges && at >= h.chargeAt) this.recharge(h);
     if (h.charges < 1 || at < h.lastDodge + DODGE.gap - 0.06) return void this.emit('deny', { id: h.id, what: 'dodge', charges: h.charges, chargeAt: r3(h.chargeAt) });
     const cancelled = this.cancelCast(h, at);
-    if (h.charges === h.maxCharges) h.chargeAt = at + DODGE.recharge * (1 - 0.002 * (h.attrs?.agi ?? 0));
+    if (h.charges === h.maxCharges) h.chargeAt = at + dodgeRecharge(h.stats);
     h.charges -= 1;
     h.lastDodge = at;
-    h.dodgeBonus = perfectBonus(h.attrs);
+    h.dodgeBonus = perfectBonus(h.attrs, h.cards);
     h.dodgePaid = false;
     h.reviving = null;
     let first = null;
@@ -179,6 +185,7 @@ export const heroes = {
       if (!first || b.flash < first.flash) first = b;
     }
     this.boundDodge(h, m, first, at);
+    if (h.cards) Object.assign(h.cardState, { firstDodge: false, longStep: 0, dashDodge: 0, dodgeCrit: this.now + 3 });
     if (cancelled) this.tellCancel(h, cancelled);
     if (first) {
       h.dodgePaid = true;
@@ -191,6 +198,7 @@ export const heroes = {
     const at = this.timeOf(m.at);
     if (h.down || at < h.parryLock - 0.05) return;
     h.reviving = null;
+    if (h.cards) h.cardState.parryTry = this.now;
     h.parryLock = at + PARRY.recover;
     h.busyUntil = Math.max(h.busyUntil, h.parryLock);
     // A slow basic can still yield to a skill once the parry has recovered.
@@ -213,7 +221,7 @@ export const heroes = {
       this.reveal(h);
       this.freeAfterParry(h, at);
       this.emit('parried', { id: h.id, by: first.foe.id, blow: first.id, perfect, ms });
-      this.addPoise(first.foe, (perfect ? PARRY.perfectPoise : PARRY.poise) * (first.step.poise ?? 1) * (perfect && h.bound.parry?.id === 'coldHandshake' ? h.bound.parry.poise : 1));
+      this.addPoise(first.foe, parryBreak(h, (perfect ? PARRY.perfectPoise : PARRY.poise) * (first.step.poise ?? 1) * (perfect && h.bound.parry?.id === 'coldHandshake' ? h.bound.parry.poise : 1)), h);
       this.boundParry(h, first.foe, perfect);
       const riposte = mod(h, 'riposte');
       if (riposte) this.hit(h, first.foe, riposte * statFactor(h.attrs ?? {}, statsOf('riposte')), { s: 'riposte' });
@@ -243,20 +251,22 @@ export const heroes = {
     if (h.potions[kind] % sips === 0) h.used[kind] += 1;
     h.potions[kind] -= 1;
     h.potionAt = this.now + (b?.gap ?? POTION_GAP);
-    if (p.manaPct) this.fillMana(h, p.manaPct / sips);
+    if (p.manaPct) this.fillMana(h, (p.manaPct + (h.cards?.runawayWaterskin ?? 0) / 100) / sips);
     this.emit('potion', { id: h.id, kind, left: h.potions[kind], ready: r3(h.potionAt) });
-    if (p.hpPct) this.heal(h, h.stats.hp * (b?.first ?? p.hpPct) / sips);
+    if (p.hpPct) this.heal(h, h.stats.hp * ((b?.first ?? p.hpPct) + (h.cards?.secondLunch ?? 0) / 100) / sips);
     this.boundDrink(h, kind);
   },
 
   /** Restore HP. `by` is the hero whose skill heals, if one does: their healing passives count. */
-  heal(h, amount, by = null, shared = false) {
+  heal(h, amount, by = null, shared = false, source) {
     if (h.down || h.gone) return;
+    if (!shared) amount *= healingFactor(this, h, by, source);
     const full = by && !shared ? amount * (1 + mod(by, 'healing')) : amount;
     const n = Math.min(h.stats.hp - h.hp, full);
-    const over = by ? (full - n) * mod(by, 'overheal') : 0;
+    if (!shared && by?.cards) healCards(this, h, by, n, full - n, source?.direct);
+    const over = by && !shared ? (full - n) * mod(by, 'overheal') : 0;
     const most = h.stats.hp * OVERHEAL.most;
-    if (over && h.shield < most) this.shield(h, Math.min(most, h.shield + over), OVERHEAL.time);
+    if (over && h.shield < most) this.shield(h, over, OVERHEAL.time, most);
     if (n <= 0) return;
     h.hp += n;
     if (by) by.tally.healing += n;
@@ -264,7 +274,14 @@ export const heroes = {
     if (n >= 0.5) this.emit('heal', { id: h.id, n: Math.round(n), ...(by && { by: by.id }) });
   },
   /** A hero has one shield: the larger one counts, and it lasts as long as the longer one. */
-  shield(h, amount, time) {
+  shield(h, amount, time, overflowCap) {
+    amount *= 1 + (h.cards?.kelpFather ?? 0) / 100;
+    // Overflow adds to a shield. Scale only the new portion and respect its cap.
+    if (overflowCap != null) {
+      if (h.shield >= overflowCap) return;
+      amount = Math.min(overflowCap, h.shield + amount);
+    }
+    time += h.cards?.stubbornKnot ?? 0;
     const had = h.shield > 0;
     h.shieldUntil = Math.max(had ? h.shieldUntil : 0, this.now + time);
     h.shield = Math.max(h.shield, amount);
@@ -273,13 +290,19 @@ export const heroes = {
     h.shieldTold = h.shieldUntil;
     this.emit('ward', { id: h.id, until: r3(h.shieldUntil) });
   },
-  raise(h, { hp = REVIVE.hp, mercy = 1.5 } = {}) {
+  raise(h, { hp = REVIVE.hp, mercy = 1.5 } = {}, helper) {
+    if (helper && helper !== h) {
+      hp = Math.min(1, hp + (helper.cards?.nineHundredth ?? 0) / 100);
+      if (helper.cards?.prizeRibbon) this.heal(helper, helper.stats.hp * helper.cards.prizeRibbon / 100, null, true);
+      if (h.cards?.grandmother) this.shield(h, h.stats.hp * h.cards.grandmother / 100, 6);
+      if (h.cards) h.cardState.raised = this.now;
+    }
     Object.assign(h, { down: false, hp: h.stats.hp * hp, revived: 0, mercyUntil: this.now + mercy, movedAt: this.now });
     this.emit('up', { id: h.id });
   },
 
   /** An enemy's blow, shot or ring reaches a hero. `inflict` is the status it leaves if it does any harm. */
-  hurt(h, blow, foe, at, inflict = null) {
+  hurt(h, blow, foe, at, inflict = null, type = 'melee') {
     if (h.down || h.gone || at < h.mercyUntil) return;
     const chance = foe.boss ? 0 : evasion(h.attrs);
     if (chance > 0 && this.rng.chance(chance)) return void this.emit('evade', { id: h.id, passive: true });
@@ -287,7 +310,7 @@ export const heroes = {
     this.reveal(h);
     const aegis = h.statuses.get('aegis');
     if (aegis) return void this.block(h, aegis, foe);
-    let n = foe.atk * blow * (1 - mitigation(h.stats.def, foe.level)) * (1 - this.value(h, 'guard')) * (1 - this.value(foe, 'weaken')) * this.rng.range(0.96, 1.04);
+    let n = foe.atk * blow * incoming(this, h, foe, type) * (1 - mitigation(cardDefense(this, h), foe.level)) * (1 - this.value(h, 'guard')) * (1 - this.value(foe, 'weaken')) * this.rng.range(0.96, 1.04);
     if (foe.pressure) n *= 1 + pressureBonus(foe.pressure, at - foe.inertUntil);
     if (h.classId === 'warrior' && h.hp < h.stats.hp / 2) n *= 0.8;
     n = Math.max(1, Math.round(this.keepOath(h, n * this.takeStand(h) * this.softened(foe), foe)));
@@ -295,7 +318,7 @@ export const heroes = {
     h.skill.hits += 1;
     const exposed = n > h.shield;
     const breaksCast = h.casting && exposed;
-    this.lose(h, n, foe.id, { deadly: true });
+    this.lose(h, n, foe.id, { deadly: true, type });
     // Only an enemy hit through the shield can break concentration. Damage over time and shared losses bypass hurt().
     if (breaksCast && (h.hp >= 1 || h.graceLeft)) {
       const cancelled = this.cancelCast(h, at);
@@ -328,13 +351,14 @@ export const heroes = {
     return n * (1 - oath.value);
   },
   /** Lose HP, the shield first. Only a deadly loss takes the last one. */
-  lose(h, amount, by, { deadly = false, ...extra } = {}) {
+  lose(h, amount, by, { deadly = false, type, ...extra } = {}) {
     const n = deadly ? amount : Math.min(amount, h.shield + h.hp - 1);
     if (n <= 0) return;
     const soaked = Math.min(h.shield, n);
     h.shield -= soaked;
     h.hp -= n - soaked;
     h.tally.taken += n;
+    damaged(this, h, n, soaked, type);
     this.emit('dmg', { id: h.id, by, n: Math.max(1, Math.round(n)), ...(soaked >= 0.5 && { soaked: Math.round(soaked) }), ...extra });
   },
   fall(h) {
@@ -344,6 +368,9 @@ export const heroes = {
     for (const id of h.statuses.keys()) this.strip(h, id);
     this.effects = this.effects.filter((e) => e.h !== h);
     for (const song of this.songs.filter((s) => s.h === h)) this.endSong(song);
+    for (const ally of this.standing()) {
+      if (ally.cards?.queueJumper && ready(ally.cardState, 'queue', this.now, 15)) recoverDodge(this, ally, ally.cards.queueJumper);
+    }
     this.emit('down', { id: h.id });
     this.checkLost();
   },

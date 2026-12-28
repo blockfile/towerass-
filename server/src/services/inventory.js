@@ -1,9 +1,10 @@
 import {
-  CLASSES, INVENTORY_LIMIT, canEquip, draughtPrice, enhanceCost, enhanceResult, levelToWear, salvageYield, sellValue,
+  CARD_COPY_LIMIT, CARD_DEFS, CLASSES, INVENTORY_LIMIT, canEquip, cardCapacity, cardRemovalCost, draughtPrice, enhanceCost, enhanceResult, levelToWear, salvageYield, sellValue,
 } from '@ascension/shared';
 import { GameError, illegal } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { Character, Item } from '../models/index.js';
+import { addCard, removeCard } from './cards.js';
 import { secureRng } from './characters.js';
 
 const missingItem = () => new GameError(404, 'no_item', 'You no longer have that item.');
@@ -58,6 +59,7 @@ export const dispose = (characterId, { itemIds, mode }) => withTransaction(async
   if (items.length !== ids.length) throw missingItem();
   if (items.some((i) => i.equipped)) throw illegal('in_use', 'Take off equipped items first.');
   if (items.some((i) => i.tradeStatus === 'listed')) throw illegal('listed', 'Take the item off the market first.');
+  if (items.some((i) => i.cards.length)) throw illegal('socketed', 'Remove all cards before selling or salvaging gear.');
   const gained = { gold: 0, materials: {} };
   for (const item of items) {
     if (mode === 'sell') gained.gold += sellValue(item);
@@ -92,6 +94,42 @@ export const enhance = (characterId, { itemId, from, flaw }) => withTransaction(
   await c.save({ session });
   await item.save({ session });
   return { result, first, ...after };
+});
+
+/** Both directions lock the hero and check the live item before moving copies or charging a fee. */
+function sockets(change) {
+  return (characterId, input) => withTransaction(async (session) => {
+    const c = await lockCharacter(characterId, session);
+    notFighting(c);
+    const item = await Item.findOne({ _id: input.itemId, characterId }).session(session);
+    if (!item) throw missingItem();
+    if (item.tradeStatus === 'listed') throw illegal('listed', 'Take the item off the market first.');
+    // An occupied count also catches a repeated click when adjacent copies are identical.
+    if (input.from !== undefined && item.cards.length !== input.from) throw socketsChanged();
+    change(c, item, input);
+    await c.save({ session });
+    await item.save({ session });
+  });
+}
+
+const socketsChanged = () => new GameError(409, 'changed', 'Those sockets have changed. Check the item and try again.');
+
+export const insertCard = sockets((c, item, { cardId }) => {
+  if (CARD_DEFS[cardId]?.slot !== item.slot) throw illegal('card_slot', 'That card needs a different gear slot.');
+  if (item.cards.length >= cardCapacity(item)) throw illegal('card_full', 'That item has no open socket.');
+  if (item.cards.filter((id) => id === cardId).length >= CARD_COPY_LIMIT) {
+    throw illegal('card_limit', 'Only ' + CARD_COPY_LIMIT + ' copies of one card fit on the same item.');
+  }
+  removeCard(c, cardId);
+  item.cards.push(cardId);
+});
+
+export const removeSocket = sockets((c, item, { index, cardId }) => {
+  if (item.cards[index] !== cardId) throw socketsChanged();
+  const { gold, core } = cardRemovalCost(item);
+  pay(c, { gold, materials: { core } });
+  item.cards.splice(index, 1);
+  addCard(c, cardId);
 });
 
 /** What the Still sells. */

@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ATTRS, ATTR_MAX, SUPERIOR, CLASS_IDS, DIFFICULTY_IDS, FLAWS, POTION_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
+import { ATTRS, ATTR_MAX, CARD_DEFS, SUPERIOR, CLASS_IDS, DIFFICULTY_IDS, FLAWS, POTION_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
 import { apiLimit, authLimit, body, hasCharacter, idParam, objectId, signedIn } from '../middleware/index.js';
 import { GameError } from '../lib/errors.js';
 import { Account } from '../models/index.js';
 import { SESSION_COOKIE, addEmail, login, readSession, register, sessionCookie, signIn } from '../services/auth.js';
 import { createCharacter, meView, selectCharacter } from '../services/characters.js';
 import { getFight } from '../services/fights.js';
-import { buyDraught, dispose, enhance, equip, unequip } from '../services/inventory.js';
+import { buyDraught, dispose, enhance, equip, insertCard, removeSocket, unequip } from '../services/inventory.js';
 import { learn, reset, setSlots, suggest, train, resetStats, changeJob, saveKeys } from '../services/skills.js';
 import { marketRoutes } from './market.js';
 import { forgetWallet, walletRoutes } from './wallet.js';
@@ -29,6 +29,10 @@ const newCharacter = z.object({
   classId: z.enum(CLASS_IDS, 'Choose a class.'),
 });
 const itemRef = z.object({ itemId: objectId });
+const socket = itemRef.extend({
+  cardId: z.enum(Object.keys(CARD_DEFS), 'Unknown monster card.'),
+  from: z.number().int().min(0).optional(),
+});
 const skillId = z.enum(Object.keys(SKILLS), 'Unknown skill.');
 
 /** `live` is the real-time side: see net/live.js. */
@@ -89,6 +93,8 @@ export function apiRoutes(live) {
     res.json(await me(req, { outcome: outcome ?? null }));
   };
   const change = (path, schema, run) => r.post(path, body(schema), changing(run));
+  change('/cards/insert', socket, insertCard);
+  change('/cards/remove', socket.extend({ index: z.number().int().min(0) }), removeSocket);
   change('/inventory/equip', itemRef, equip);
   change('/inventory/unequip', itemRef, unequip);
   change('/inventory/dispose', z.object({ itemIds: z.array(objectId).min(1, 'Choose at least one item.').max(100), mode: z.enum(['sell', 'salvage']) }), dispose);

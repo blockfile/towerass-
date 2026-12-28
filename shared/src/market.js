@@ -1,4 +1,5 @@
 /** The rules of the Market: players sell what they found to each other. The game itself lists nothing. */
+import { CARD_DEFS } from './cards.js';
 import { highestCleared } from './floors.js';
 import { MAX_LEVEL } from './classes.js';
 import { ENHANCE_STEP, MATERIALS, POTIONS, STATS, itemName, levelNeeded, rarityOf, wearableLevel } from './items.js';
@@ -6,7 +7,7 @@ import { usualEnhance, usualRarity } from './stats.js';
 
 /** `fee` is the seller's share that leaves the game, `days` how long a listing stays, `floor` the one a hero must have cleared to trade. */
 export const MARKET = { fee: 0.025, listings: 20, days: 7, maxPrice: 100_000_000, floor: 1 };
-export const MARKET_KINDS = ['gear', 'material', 'potion'];
+export const MARKET_KINDS = ['gear', 'material', 'potion', 'card'];
 /** `best` puts first what would make the asking hero strongest. */
 export const MARKET_SORTS = ['new', 'cheap', 'dear', 'level', 'rarity', 'best'];
 /** What a listing can ask for. Prices are whole numbers of the smallest unit; `leastFee` is in the same unit. */
@@ -20,9 +21,10 @@ export function feeOf(price, currency = 'gold') {
   return Math.min(price, Math.max(leastFee, Math.ceil((price * Math.round(fee * 1000)) / 1000)));
 }
 
-/** Why this gear cannot be listed, or null when it can: equipped | bound | listed. */
-export function sellBlock({ equipped, tradeStatus }) {
+/** Why this gear cannot be listed, or null when it can: equipped | bound | listed | socketed. */
+export function sellBlock({ equipped, tradeStatus, cards }) {
   if (tradeStatus === 'bound' || tradeStatus === 'listed') return tradeStatus;
+  if (cards?.length) return 'socketed';
   return equipped ? 'equipped' : null;
 }
 
@@ -53,10 +55,12 @@ export const levelToWear = (item) => item.needs ?? levelNeeded(item);
 export const tooWeak = (thing, hero) => thing?.floor !== undefined && highestCleared(hero.progress ?? {}) > thing.floor;
 
 const THINGS = { ...MATERIALS, ...POTIONS };
-export const kindOfThing = (id) => (Object.hasOwn(MATERIALS, id) ? 'material' : 'potion');
+export const kindOfThing = (id) => Object.hasOwn(CARD_DEFS, id) ? 'card' : Object.hasOwn(MATERIALS, id) ? 'material' : 'potion';
+export const thingName = (id) => THINGS[id]?.name ?? `${CARD_DEFS[id].name} card`;
 
 /** What a listing or a sale is about, in words: "Heartwood saber +3", "Ember shard × 40". */
 export function goodsName({ item, thing }) {
   if (item) return `${itemName(item)}${item.enhance ? ` +${item.enhance}` : ''}`;
-  return thing.count === 1 ? THINGS[thing.id].name : `${THINGS[thing.id].name} × ${thing.count.toLocaleString('en-US')}`;
+  const name = thingName(thing.id);
+  return thing.count === 1 ? name : `${name} × ${thing.count.toLocaleString('en-US')}`;
 }

@@ -43,6 +43,7 @@ export default function Trade({ merchant, onBack }) {
   return (
     <Dialog key="wares" open onClose={onBack} title={'Sell to ' + merchant.name}
       actions={<Button onClick={onBack}>Back to {merchant.name}</Button>} className="w-[92vw]">
+      {character.items.some(i => !i.equipped && i.cards?.length) && <p className="mb-3 text-gold">Gear with cards is protected. Remove them in Hero → Cards before selling.</p>}
       {items.length ? (
         <ul className="grid gap-2">
           {items.map((piece) => (

@@ -1,3 +1,5 @@
+import { cardDefense, durationFactor, tickFactor } from './cardSupport.js';
+import { attackStat } from '@ascension/shared';
 /**
  * Statuses of heroes and enemies. Methods of Fight.
  *
@@ -21,7 +23,7 @@ const WORTH_TELLING = 0.3;
 export const statuses = {
   refreshStats(h, boon) {
     const base = boon ?? h.unbuffed ?? h.stats;
-    const stats = combatStats(base, h.statuses);
+    const stats = combatStats(base, h.statuses, h.cardState?.strong ? h.cards.maybeTree : 0);
     h.unbuffed = stats === base ? null : base;
     // Preserve resource fractions. Refreshing or stripping a buff cannot refill a bar.
     h.hp = boon ? h.hp + stats.hp - h.stats.hp : h.hp * (stats.hp / h.stats.hp);
@@ -37,7 +39,7 @@ export const statuses = {
   },
 
   /** The stronger one of a kind stays, an equal one lasts longer. A song may always change what it gave itself. */
-  give(u, id, { until, value = 0, dps = 0, h = null, by = null, song = null, run, attack }) {
+  give(u, id, { until, value = 0, dps = 0, h = null, by = null, song = null, run, attack, origin, cardTick }) {
     const foe = !u.characterId;
     const old = u.statuses.get(id);
     if (foe && barred(id, u.statuses)) return;
@@ -50,7 +52,7 @@ export const statuses = {
       if (!veil) return;
       ({ until, value } = veil);
     } else if (id === 'taunt') this.reveal(u);
-    const st = { until, value, dps, attack, h, by, song, run, paid: this.now, told: old?.told ?? 0, since: this.now };
+    const st = { until, value, dps, attack, h, by, song, run, origin, cardTick, paid: this.now, told: old?.told ?? 0, since: this.now };
     const more = old ? strength(st) - strength(old) : 1;
     const equal = Math.abs(more) < 1e-6;
     if (old) {
@@ -126,20 +128,34 @@ export const statuses = {
     if (!u.characterId && s.id === 'poison') time += mod(h, 'greenFlood');
     const other = u.characterId && u !== h;
     const attack = u.characterId ? healingPower(h.attrs) : skill ? attackOf(h.stats, skill) : h.stats.atk;
+    const c = h.cards;
+    let bonus = 0;
+    if (u.characterId) {
+      if (BUFFS[s.id]?.party) time *= 1 + ((c?.warlordKesh ?? 0) + (other ? c?.eighthChair ?? 0 : 0)) / 100;
+      if (s.id === 'warCry') time += c?.howlHollow ?? 0;
+      if (skill?.id === 'windstep') time += c?.turnedWindsock ?? 0;
+      if (other && u.cards?.gossip && !STATUSES[s.id]?.bad) u.cardState.buffed = this.now;
+    } else if (c) {
+      if (s.id === 'poison') { time += c.gardenShears ?? 0; bonus += c.broodmother ?? 0; }
+      if (s.id === 'burn') { time += c.strikeAnywhere ?? 0; bonus += c.lampkeeper ?? 0; }
+      if (s.id === 'bleed') bonus += c.mesaQueen ?? 0;
+      if (s.id === 'slow') time += c.cobwebMoth ?? 0;
+      if (skill && attackStat(skill) === 'matk') bonus += c.tidewarden ?? 0;
+    }
     this.give(u, s.id, {
-      run, attack,
+      run, attack, origin: skill?.id,
       until: this.now + time * (other ? 1 + mod(h, 'buffTime') : 1),
       value: (s.value ?? 0) * beat,
-      dps: (s.power ?? 0) * beat * attack * (u.characterId ? 1 : 1 + mod(h, 'dot')),
+      dps: (s.power ?? 0) * beat * attack * (u.characterId ? 1 : 1 + mod(h, 'dot') + bonus / 100),
       h, song,
     });
   },
 
   /** A status an enemy's blow leaves on the hero it hurt. */
   inflict(h, s, foe) {
-    const until = this.now + s.time;
+    if (stopsHero(s.id) && this.now < h.controlReadyAt) return;
+    const until = this.now + s.time * durationFactor(this, h, s.id);
     if (stopsHero(s.id)) {
-      if (this.now < h.controlReadyAt) return;
       h.controlReadyAt = until + CONTROL_RECOVERY;
       h.controlledThrough = this.now;
       // Leave time to take a step after losing control, even in a volley.
@@ -150,7 +166,9 @@ export const statuses = {
       if (cancelled) this.tellCancel(h, cancelled, true);
       if (s.id === 'frightened') h.yaw = yawTo(foe.x, foe.z, h.x, h.z);
     }
-    this.give(h, s.id, { until, value: s.value, dps: (s.power ?? 0) * foe.atk * (1 - mitigation(h.stats.def, foe.level)), by: foe.id });
+    const value = s.id === 'slow' ? s.value * (1 - (h.cards?.bananaPeel ?? 0) / 100)
+      : s.id === 'weaken' ? s.value * (1 - (h.cards?.shushingMarmot ?? 0) / 100) : s.value;
+    this.give(h, s.id, { until, value, dps: (s.power ?? 0) * foe.atk * (1 - mitigation(cardDefense(this, h), foe.level)), by: foe.id });
   },
 
   /** Take a status away before its time. Of a fallen enemy nobody needs to hear it. */
@@ -162,6 +180,7 @@ export const statuses = {
   cleanse(h) {
     const before = h.statuses.size;
     for (const id of h.statuses.keys()) if (STATUSES[id].bad) this.strip(h, id);
+    if (h.cards && before > h.statuses.size) h.cardState.cleansed = this.now;
     return before - h.statuses.size;
   },
 
@@ -181,6 +200,7 @@ export const statuses = {
       if (u.dead) return;
       if (over) {
         u.statuses.delete(id);
+        if (id === 'focus' && u.cards) u.cardState.focusEnd = this.now;
         if (BUFFS[id]) this.refreshStats(u);
       }
     }
@@ -191,9 +211,9 @@ export const statuses = {
     if (seconds < 1e-3) return;
     st.paid = until;
     const amount = st.dps * seconds;
-    if (!u.characterId) this.wound(u, st.h, amount * this.force(st.h, u), { dot: id });
-    else if (STATUSES[id].bad) this.lose(u, amount, st.by, { dot: id });
-    else this.heal(u, amount, st.h);
+    if (!u.characterId) this.wound(u, st.h, st.cardTick ? amount : amount * this.force(st.h, u), { dot: id, final: st.cardTick });
+    else if (STATUSES[id].bad) this.lose(u, amount * tickFactor(u, id), st.by, { dot: id });
+    else this.heal(u, amount, st.h, false, { periodic: true, song: st.song, skill: { id: st.origin } });
   },
 
   statusList(u) {

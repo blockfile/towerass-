@@ -1,11 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { CLASSES, FINE_FLOOR, SKILLS, TOP_FLOOR, canEquip, canTrade, difficultyOf, entryBlock, expToNext, floorOf, levelFor, rarityOf, rarityRank, sellBlock, skillWords } from '@ascension/shared';
+import { CARD_DEFS, CLASSES, FINE_FLOOR, SKILLS, TOP_FLOOR, canEquip, canTrade, difficultyOf, entryBlock, expToNext, floorOf, levelFor, rarityOf, rarityRank, sellBlock, skillWords } from '@ascension/shared';
 import crest from '../art/gate-crest.svg';
 import './results.css';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemPower, ItemStats, ItemTile, fullName, gearKind, rarityColor } from '../components/ItemCard.jsx';
+import { CardInfo } from '../components/CardArt.jsx';
+import PanelLink from '../components/PanelLink.jsx';
+import { counts } from '../lib/album.js';
 import Experience from '../components/Experience.jsx';
 import { SkillTile } from '../components/SkillTree.jsx';
 import FloorLoot from '../components/FloorLoot.jsx';
@@ -185,7 +188,8 @@ export default function Results({ fightId, result: r, allies }) {
   const selected = r.items.find(i => i.id === selectedId) ?? (wearable.length ? wearable : r.items)
     .reduce((best, i) => !best || rarityRank(i.rarity) > rarityRank(best.rarity) ? i : best, null);
   const pages = selected ? ['Loot', 'Rewards', 'Combat'] : ['Rewards', 'Combat'];
-  const page = pages.includes(tab) ? tab : pages[0];
+  const drops = (r.cards ?? []).filter(id => Object.hasOwn(CARD_DEFS, id));
+  const page = pages.includes(tab) ? tab : drops.length ? 'Rewards' : pages[0];
   return (
     <div className="fight-over report">
       <div className="report-layout">
@@ -211,6 +215,17 @@ export default function Results({ fightId, result: r, allies }) {
               <h2>Rewards</h2>
               {me?.character && <FloorLoot classId={me.character.classId} floorId={floor.id} difficultyId={r.difficultyId} compact />}
             </div>
+            {drops.length > 0 && (
+              <div className="report-monsters">
+                <strong>Card {drops.length === 1 ? 'found' : 'drops · ' + drops.length}</strong>
+                {Object.entries(counts(drops)).map(([id, count]) => (
+                  <PanelLink key={id} to={'/hero?tab=cards&card=' + id}>
+                    <CardInfo id={id} />
+                    <span>{count > 1 && '×' + count + ' · '}Open in album ›</span>
+                  </PanelLink>
+                ))}
+              </div>
+            )}
             <Things things={things} className="report-things" />
             <dl>
               <Fact name="Base EXP">+{number(r.exp)}</Fact>

@@ -33,7 +33,9 @@ export const DODGE = { time: 0.32, distance: 4.2, iframes: 0.3, near: 0.16, char
 /** Chance to evade an ordinary hit without spending a charge or earning a dodge reward. */
 export const evasion = (attrs) => Math.min(0.1, 0.001 * Math.max(0, attrs?.agi ?? 0));
 /** Extra seconds for a manual Perfect Dodge, both after a flash and before a shot or ring. */
-export const perfectBonus = (attrs) => Math.min(0.03, 0.0003 * Math.max(0, attrs?.luk ?? 0));
+export const perfectBonus = (attrs, cards) => Math.min(0.03, 0.0003 * Math.max(0, attrs?.luk ?? 0) + (cards?.lampMoth ?? 0) / 1000);
+export const dodgeRecharge = stats => DODGE.recharge * (1 - .002 * (stats.attrs?.agi ?? 0))
+  * (1 - (stats.cardPace?.recharge ?? stats.cards?.altarHare ?? 0) / 100);
 /** Dodge charges per class: the Assassin has one more. */
 export const dodgeCharges = (classId) => DODGE.charges + (classId === 'assassin' ? 1 : 0);
 /** `window` is for shots. `recover` is how long a parry that met nothing leaves the hero unable to act, `free` one that met a blow. */
@@ -41,6 +43,7 @@ export const PARRY = { window: 0.22, recover: 0.45, free: 0.12, gap: 0.3, poise:
 export const FOCUS = { time: 3, bonus: 0.3 };
 export const BREAK = { time: 4, bonus: 0.5, max: 100 };
 export const REVIVE = { time: 2, range: 2.2, hp: 0.4 };
+export const reviveReach = hero => (hero.bound.help?.reach ?? REVIVE.range) + (hero.stats.cards?.wellRope ?? 0);
 export const POTION_GAP = 6;
 /** Fraction of maximum mana recovered per second before gear, passives and Flow. */
 export const manaRegen = (classId) => classId === 'mage' ? 0.008 : 0.006;
@@ -62,7 +65,7 @@ export const partyAttackBonus = (count) => Math.max(0, Math.min(count, PARTY_LIM
 export const haste = (stats, swift = 0) => Math.min(1.9, Math.min(1.6, 0.6 + 0.4 * (stats.speed / 100)) * (1 + swift));
 /** A basic blow gives way to a skill this long after it began: its last hit has landed and was seen. What is left of it is added to the skill. */
 export const givesWay = (basic, wind) => wind + (basic.hits - 1) * basic.every + 0.05;
-export const moveSpeed = (stats, swift = 0, slow = 0) => 5.3 * haste(stats, swift) * (1 - slow);
+export const moveSpeed = (stats, swift = 0, slow = 0) => 5.3 * haste(stats, swift) * (1 - slow) * (1 + (stats.cardPace?.move ?? stats.cards?.lostSandal ?? 0) / 100);
 
 export const forward = (yaw) => [Math.sin(yaw), Math.cos(yaw)];
 export const yawTo = (ax, az, bx, bz) => Math.atan2(bx - ax, bz - az);

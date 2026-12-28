@@ -42,6 +42,74 @@ const everything = () => Promise.all([
   Character.find().select('-updatedAt').sort({ _id: 1 }).lean(), Item.find().select('-updatedAt').sort({ _id: 1 }).lean(), Listing.find().sort({ _id: 1 }).lean(), Sale.find().sort({ _id: 1 }).lean(),
 ]);
 
+describe('monster card listings', () => {
+  it('transfers only the listed loose copies, records a discovery once and charges once per purchase', async () => {
+    const [a, b] = await Promise.all([trader({ cards: { gatekeeper: 4 }, cardAlbum: ['gatekeeper'] }), trader({ progress: { 1: 1, 2: 1 } })]);
+    const l = await list(a, { thing: 'gatekeeper', count: 3, price: 50 });
+    expect(l.kind).toBe('card');
+    expect(l.thing).toEqual({ id: 'gatekeeper', count: 3 });
+    expect(await hero(a.id)).toMatchObject({ cards: { gatekeeper: 1 }, cardAlbum: ['gatekeeper'] });
+    const buy = (listing) => post(b, '/market/buy', { listingId: listing.id, price: listing.price });
+    for (let i = 0; i < 2; i++) {
+      const { me } = await buy(l);
+      expect(me.character).toMatchObject({ gold: 950, cards: { gatekeeper: 3 }, cardAlbum: ['gatekeeper'] });
+    }
+    expect((await mine(a)).sales).toMatchObject([{ kind: 'card', thing: l.thing, price: 50, got: 48, buyer: b.name }]);
+    expect((await b.call('GET', '/market/worth?thing=gatekeeper')).body.recent).toMatchObject([{ count: 3, price: 50 }]);
+    await buy(await list(a, { thing: 'gatekeeper', count: 1, price: 10 }));
+    expect(await hero(b.id)).toMatchObject({ gold: 940, cards: { gatekeeper: 4 }, cardAlbum: ['gatekeeper'] });
+    expect((await a.me()).character).toMatchObject({ gold: 1057, cardAlbum: ['gatekeeper'] });
+    expect((await a.me()).character.cards).toEqual({});
+  });
+
+  it('filters by name, rank and socket, orders by unit cost and restores cancelled or expired stacks exactly once', async () => {
+    const cards = { gatekeeper: 4, cellarRat: 1, coldCandle: 1 };
+    const a = await trader({ cards, cardAlbum: Object.keys(cards) });
+    const many = await list(a, { thing: 'gatekeeper', count: 3, price: 30 });
+    const one = await list(a, { thing: 'gatekeeper', count: 1, price: 20 });
+    await list(a, { thing: 'cellarRat', count: 1, price: 25 });
+    await list(a, { thing: 'coldCandle', count: 1, price: 10 });
+    await offer(a, 1, { templateId: 'en.sword' });
+    const find = async (filters) => (await browse(a, { kind: 'card', ...filters })).listings;
+    expect(await find({ slot: 'weapon', rank: 'Boss', sort: 'cheap' })).toEqual([many, one]);
+    expect(await find({ slot: 'weapon', rank: 'Monster' })).toMatchObject([{ thing: { id: 'cellarRat' } }]);
+    expect(await find({ q: 'CANDLE card' })).toMatchObject([{ thing: { id: 'coldCandle' } }]);
+    expect((await browse(a, { slot: 'weapon' })).listings).toMatchObject([{ kind: 'gear' }]);
+    expect(await find({ fits: 1 })).toEqual([]);
+    await post(a, '/market/cancel', { listingId: many.id });
+    expect(await code(a, '/market/cancel', { listingId: many.id }, 404)).toBe('gone');
+    expect((await hero(a.id)).cards).toEqual({ gatekeeper: 3 });
+    await expire(one);
+    await returnExpired();
+    await returnExpired();
+    expect(await hero(a.id)).toMatchObject({ cards: { gatekeeper: 4 }, cardAlbum: Object.keys(cards) });
+    expect((await mine(a)).returned).toMatchObject([{ kind: 'card', thing: one.thing }]);
+  });
+
+  it('rolls back the payment if a listed piece unexpectedly has cards at handover', async () => {
+    const [a, b] = await Promise.all([trader(), trader()]);
+    const l = await offer(a);
+    await Item.updateOne({ _id: l.item.id }, { cards: ['drainSnail'] });
+    expect(await code(b, '/market/buy', { listingId: l.id, price: l.price }, 409)).toBe('changed');
+    expect((await hero(a.id)).gold).toBe(1000);
+    expect((await hero(b.id)).gold).toBe(1000);
+    expect((await mine(a)).sales).toEqual([]);
+    await post(a, '/market/cancel', { listingId: l.id });
+    expect((await a.me()).character.items.find((i) => i.id === l.item.id)).toMatchObject({ cards: ['drainSnail'], tradeStatus: 'tradable' });
+  });
+
+  it('cannot sell a socketed card separately or with its gear', async () => {
+    const a = await trader({ cards: { drainSnail: 1 }, cardAlbum: ['drainSnail'] });
+    const itemId = await give(a, {}, { cards: ['drainSnail'] });
+    expect(await code(a, '/market/list', { itemId, price: 10 }, 422)).toBe('socketed');
+    expect(await code(a, '/market/list', { thing: 'drainSnail', count: 2, price: 10 }, 422)).toBe('no_card');
+    expect(await code(a, '/market/list', { thing: 'unknownCard', count: 1, price: 10 }, 400)).toBe('invalid');
+    expect((await mine(a)).listings).toEqual([]);
+    expect((await hero(a.id)).cards).toEqual({ drainSnail: 1 });
+    expect(await Item.findById(itemId).lean()).toMatchObject({ cards: ['drainSnail'], tradeStatus: 'tradable' });
+  });
+});
+
 describe('selling and buying', () => {
   it('lets a Warrior sell a looted staff to a Mage while enforcing equipment restrictions', async () => {
     const [warrior, mage] = await Promise.all([trader(), trader({ classId: 'mage' })]);

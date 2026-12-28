@@ -1,3 +1,5 @@
+import { cardValues } from './cards.js';
+import { applyCardStats } from './cardSkills.js';
 import { BUFFS } from './buffs.js';
 import { attackStat, modsOf, spellBonus, statsOf } from './build.js';
 import { ATTRS, PER_POINT, spendStats, statPoints, statFactor, PATH_STATS, canPromote, jobBonus, totalAttrs } from './jobs.js';
@@ -13,7 +15,7 @@ import { ENHANCE_STEP, SLOTS, STATS, STAT_IDS, canEquip, itemStats } from './ite
 export const CRIT_CAP = 75;
 export const CRIT_DAMAGE = { soft: 350, hard: 500, perPercent: 4 };
 
-function critDamage(raw) {
+export function critDamage(raw) {
   const { soft, hard, perPercent } = CRIT_DAMAGE;
   return Math.min(hard, Math.min(raw, soft) + Math.max(0, raw - soft) / perPercent);
 }
@@ -53,9 +55,10 @@ export function applyAttrs(s, a, knack) {
   s.attrs = a;
 }
 /** Always start at the permanent build (including dungeon boons), never at a rounded buffed value. */
-export function combatStats(base, statuses) {
+export function combatStats(base, statuses, extraStrength = 0) {
   const added = Object.fromEntries(ATTRS.map(k => [k, 0]));
-  let active = false;
+  added.str = extraStrength;
+  let active = !!extraStrength;
   for (const [id, st] of statuses) {
     if (!BUFFS[id]) continue;
     active = true;
@@ -106,7 +109,9 @@ function attackKnack(classId, attrs, skills) {
 /** Final hero stats: class base + level growth + equipped items, then what passive skills and the powers of gear add. */
 export function heroStats(hero) {
   const { classId, level, items = [], skills = {} } = hero;
-  const attrs = hero.attrs && totalAttrs(hero);
+  const cards = cardValues(items);
+  const hasCards = Object.keys(cards).length > 0;
+  const attrs = (hero.attrs || hasCards) && totalAttrs(hero);
   const s = classStats(classId, level);
   for (const item of items) for (const [k, v] of Object.entries(itemStats(item))) s[k] += v;
   const mods = modsOf(skills, items);
@@ -120,8 +125,9 @@ export function heroStats(hero) {
   const basic = CLASSES[classId].basic;
   const attacks = [basic, ...Object.keys(skills).filter(id => skills[id] && id !== basic && SKILLS[id]?.power)];
   s.magicShare = attacks.filter(id => attackStat(SKILLS[id]) === 'matk').length / attacks.length;
+  if (hasCards) applyCardStats(s, attrs, cards);
   if (attrs) applyAttrs(s, attrs, attackKnack(classId, attrs, attacks));
-  return tidy(s);
+  return hasCards ? { ...tidy(s), cards } : tidy(s);
 }
 
 /** Share of damage removed by defense. Falls as the attacker's level rises. */

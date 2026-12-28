@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import {
-  BUFFS, skillBuff, CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
+  BUFFS, skillBuff, cardSkill, CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
   STATS, attackStat, spellBonus, channelDuration, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
   skillText, targetedAid, spellTiming, cooldownSeconds, statFactor, statsOf, supportStat,
 } from '@ascension/shared';
@@ -205,7 +205,8 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
   const [expanded, setExpanded] = useState(false);
   const preview = { attrs: c.stats.attrs };
   const lookup = (key, rank) => {
-    const skill = skillOf(preview, key, rank);
+    const base = skillOf(preview, key, rank);
+    const skill = isActive(key) ? cardSkill(base, c.stats.cards) : base;
     return { ...skill, cd: Math.round(cooldownSeconds(skill, c.stats) * 100) / 100 };
   };
   const rank = SKILLS[id].lent ? LOAN_PRICE : Math.max(1, level);

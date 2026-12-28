@@ -1,3 +1,7 @@
+import { cardSkill } from '@ascension/shared';
+import { buffCards, spent, interruptedCards, refreshPace } from './cardActions.js';
+import { contact, allDamage, cardHit, extraHit, buildBreak } from './cardDamage.js';
+import { shieldGiven } from './cardSupport.js';
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
 import { BUFFS, skillBuff, BREAK, exposure, SKILLS, TAKES, supportPower, healingPower, basicMana, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, resolveAid, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { extraBreak, extraDamage, onContact, onSongStart } from './techniques.js';
@@ -65,7 +69,9 @@ export const skills = {
     const no = (why) => this.emit('deny', { id: h.id, what: m.skill, why, ready: r3(h.ready[m.skill] ?? 0), busy: r3(h.busyUntil) });
     if (h.glideUntil > at && !h.bound.space.strikes) return void no('busy');
     if (!this.usable(h, m.skill)) return void this.emit('deny', { id: h.id, what: m.skill, why: 'locked', ready: 0 });
-    const { skill, free, step, answer, run, again } = this.meant(h, m.skill, at, m.held);
+    const { skill: original, free, step, answer, run, again } = this.meant(h, m.skill, at, m.held);
+    if (h.cards) refreshPace(this, h);
+    const skill = cardSkill(original, h.cards, h.stats.cardPace);
     const available = skill.id === h.basic ? h.busyUntil : Math.min(h.busyUntil, h.givesWay);
     if (h.casting || at < available - 0.08) return void no('busy');
     if (skill.mirror && !(h.mirror && at <= h.mirror.at + skill.mirror.time)) return void no('nothing');
@@ -98,7 +104,8 @@ export const skills = {
     if (landsTooSoon(skill, hit, this.foes.filter((f) => !f.dead).map((f) => (f.boss ? f.inertUntil : 0)))) return void no('asleep');
     this.prepare(h, job);
 
-    if (!free && !paid) h.mana -= skill.mana;
+    job.cost = free || paid ? 0 : skill.mana;
+    h.mana -= job.cost;
     if (paid) { paid.n -= 1; job.extra += paid.value; }
     if (!skill.castTime) this.beginWay(h, skill, job, at);
     if (answer) h.answerUntil = 0;
@@ -151,12 +158,13 @@ export const skills = {
     if (cast.paid) {
       cast.paid.n += 1;
       h.freeKey = null; // The local key was consumed even when another paid charge kept the same offer open.
-    } else h.mana = Math.min(h.stats.mana, h.mana + skill.mana);
+    } else h.mana = Math.min(h.stats.mana, h.mana + (cast.job.cost ?? skill.mana));
     h.ready[skill.id] = 0;
     return cast.event;
   },
 
   tellCancel(h, event, interrupted = false) {
+    if (interrupted) interruptedCards(this, h);
     this.emit('castCancel', { id: h.id, s: event.s, at: event.at, busy: r3(h.busyUntil), mana: Math.floor(h.mana), ready: h.ready[event.s] ?? 0, interrupted });
   },
 
@@ -178,14 +186,16 @@ export const skills = {
   applySkillBuff(h, skill) {
     const buff = skillBuff(skill);
     if (!buff) return;
+    buffCards(this, h, buff);
     if (!BUFFS[buff.id].party) return this.grant(h, buff, h);
     for (const ally of this.standing()) if (ally.online) this.grant(ally, buff, h);
   },
 
   launch(h, skill, job, hit, at) {
+    if (h.cards) spent(this, h, job);
     if (skill.ends) this.effects.push({
       h, at: hit + skill.ends.after, first: true,
-      job: { ...job, skill: skill.ends, axe: skill.ends.from && this.axeOf(job), judged: new Map(), struck: new Map(), splashed: new Set() },
+      job: { ...job, cost: 0, skill: skill.ends, axe: skill.ends.from && this.axeOf(job), judged: new Map(), struck: new Map(), splashed: new Set() },
     });
     job.direct = skill.id !== h.basic && !job.again && !skill.part;
     if (skill.iframes) h.safe.push([at, at + skill.iframes]);
@@ -219,13 +229,13 @@ export const skills = {
     if (this.result) return;
     if (!job.saved && skill.kind !== 'field' && skill.kind !== 'song') {
       // Revival must precede any healing or buffs on that same target, including Anthem.
-      if (first) for (const a of skill.aid) if (a.raise) this.aid(h, a, this.receivers(a, job));
-      for (const a of skill.aid) if (!a.raise && (a.everyHit || (first && !a.onHit))) this.aid(h, a, this.receivers(a, job));
+      if (first) for (const a of skill.aid) if (a.raise) this.aid(h, a, this.receivers(a, job), { skill });
+      for (const a of skill.aid) if (!a.raise && (a.everyHit || (first && !a.onHit))) this.aid(h, a, this.receivers(a, job), { skill });
     }
     if (!first) return;
     this.applySkillBuff(h, skill);
     if (skill.kind === 'song') this.sing(h, skill);
-    if (skill.kind === 'field') this.layField(h, skill, job.tx, job.tz, { direct: job.direct, cover: job.cover, craft: job.craft, run: job.run, extra: job.extra });
+    if (skill.kind === 'field') this.layField(h, skill, job.tx, job.tz, { direct: job.direct, cover: job.cover, craft: job.craft, run: job.run, extra: job.extra, cost: job.cost, launchedAt: job.launchedAt });
     if (skill.leaves) this.layField(h, { ...skillOf(h, skill.leaves, skill.level), time: skill.leavesTime }, job.tx, job.tz, job);
     if (skill.lingers) this.layField(h, lingering(skill), job.tx, job.tz);
     if (skill.keepSong) this.finishSong(h, skill.keepSong);
@@ -296,6 +306,7 @@ export const skills = {
     for (const f of foes) if (!f.dead && !this.sleeping(f)) this.judge(h, f, job);
     const before = job.struck.size;
     if (job.direct && !before && job.judged.size) linkCast(this, job);
+    if (h.cards) contact(this, h, job, foes);
     const hit = foes.filter((f) => this.strikeFoe(h, f, job, share));
     this.reached(h, hit, job);
     if (!hit.length) return;
@@ -308,7 +319,7 @@ export const skills = {
         h.lastManaHit = this.now;
       }
       h.mana = Math.min(h.stats.mana, h.mana + mana);
-      for (const a of skill.aid) if (a.onHit) this.aid(h, a, this.receivers(a, job));
+      for (const a of skill.aid) if (a.onHit) this.aid(h, a, this.receivers(a, job), { skill });
     }
     if (skill.mendOnHit) this.heal(h, h.stats.hp * skill.mendOnHit, h);
     if (job.poison) this.spreadPoison(job);
@@ -342,7 +353,7 @@ export const skills = {
     // Each target takes one full hit per spread. Extra projectiles still crit and apply their effects.
     const overlap = fresh ? 1 : skill.repeatPower ?? 1;
     this.hit(h, foe, power * part * overlap * (1 + (x >= 1 ? 0 : mark)), skill, {
-      ...met, x: x >= 1 ? Math.min(POT, x + mark + (job.sequenceBonus ?? 0)) : x, sneak: fresh || skill.kind !== 'field' ? met.sneak : 0,
+      ...met, job, x: x >= 1 ? Math.min(POT, x + mark + (job.sequenceBonus ?? 0)) : x, sneak: fresh || skill.kind !== 'field' ? met.sneak : 0,
     });
     if (fresh) {
       if (mark) this.strip(foe, 'mark');
@@ -355,7 +366,8 @@ export const skills = {
       if (skill.resetOnKill) this.makeReady(h, [skill.id]);
       return true;
     }
-    this.addPoise(foe, skill.poise * part * (1 + met.extraBreak + mod(h, 'poise') + 0.003 * (h.attrs?.str ?? 0) + this.value(h, 'sway')) * (combo?.poise ?? 1));
+    const poise = skill.poise * part * (1 + met.extraBreak + mod(h, 'poise') + 0.003 * (h.attrs?.str ?? 0) + this.value(h, 'sway')) * (combo?.poise ?? 1);
+    this.addPoise(foe, h.cards ? buildBreak(this, h, foe, job, poise, fresh) : poise, h);
     this.afflict(h, foe, leaves, fresh, { run: job.run, skill });
     return true;
   },
@@ -422,28 +434,33 @@ export const skills = {
     return (1 + this.value(h, 'might') + this.value(h, 'focus') + this.value(h, 'verve') + h.heat * mod(h, 'heat')) * (1 - this.value(h, 'weaken')) * (1 + this.value(foe, 'sunder'));
   },
   /** A single blow of `power` x attack, with everything that only blows profit from. */
-  hit(h, foe, power, skill, { x, combo, wrong, critical, sneak = 0 } = NOTHING) {
+  hit(h, foe, power, skill, { x, combo, wrong, critical, sneak = 0, job } = NOTHING) {
     const { id, s = id, critIf, element: e } = skill;
     const broken = foe.brokenUntil > this.now;
     const sure = critical || (critIf && !wrong && (critIf === 'any' || (broken && [critIf].flat().includes('broken'))));
-    const crit = sneak > 0 || sure || this.rng.chance(h.stats.crit / 100 + this.value(h, 'keen'));
-    let n = attackOf(h.stats, skill, crit) * power * (x + sneak) * this.force(h, foe) * this.rng.range(0.95, 1.05);
+    const bonus = h.cards && cardHit(this, h, foe, skill, job, sneak);
+    const crit = sneak > 0 || sure || this.rng.chance((bonus?.chance ?? h.stats.crit) / 100 + this.value(h, 'keen'));
+    const stats = crit && bonus ? { ...h.stats, critDmg: bonus.crit } : h.stats;
+    let n = attackOf(stats, skill, crit) * power * (x + sneak) * this.force(h, foe) * this.rng.range(0.95, 1.05);
     if (skill.kind === 'shot' && attackStat(skill) === 'atk') n *= 1 + mod(h, 'ranged');
     if (h.classId === 'archer' && skill.arrow && Math.hypot(h.x - foe.x, h.z - foe.z) >= 6) n *= 1.12;
     n *= 1 + extraDamage(h, foe, skill, sneak);
     if (broken) n *= 1 + BREAK.bonus + mod(h, 'vsBroken');
     if (foe.statuses.size) n *= 1 + mod(h, 'vsStatus') + (h.classId === 'assassin' ? 0.2 : 0);
     if (CHILLED.some((id) => foe.statuses.has(id))) n *= 1 + mod(h, 'vsSlow');
-    this.wound(foe, h, n, { crit, s, e, up: combo && isStrong(combo), low: wrong, a: sneak });
+    if (bonus) n *= bonus.multiplier;
+    const ignore = bonus ? bonus.ignore + (crit ? bonus.critIgnore : 0) : 0;
+    const dealt = this.wound(foe, h, n, { ignore, crit, s, e, up: combo && isStrong(combo), low: wrong, a: sneak });
+    if (bonus) extraHit(this, h, foe, job, sneak, dealt);
     const echo = this.value(h, 'echo');
     if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s, e, echo: true });
   },
-  wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a }) {
-    const taken = 1 - mitigation(foe.armor, h.level);
-    const n = Math.max(1, Math.round(amount * exposure(this.now - this.walked) * taken));
+  wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a, ignore = 0, final = false }) {
+    const taken = 1 - mitigation(foe.armor * (1 - ignore), h.level);
+    const n = Math.max(1, Math.round(final ? amount : amount * exposure(this.now - this.walked) * taken * allDamage(this, h, foe)));
     h.tally.damage += Math.min(n, foe.hp);
     foe.hp -= n;
-    this.threadHeal(foe, h, n);
+    if (!final) this.threadHeal(foe, h, n);
     this.emit('dmg', { id: foe.id, by: h.id, n, ...(crit && { crit: 1 }), ...(echo && { echo: 1 }), ...(dot && { dot }), ...(s && { s }), ...(e && { e }), ...(up && { up: 1 }), ...(low && { low: 1 }), ...(c && { c }), ...(a && { a: 1 }) });
     if (foe.hp <= 0) this.kill(foe);
     else if (foe.boss && !foe.wounded && foe.hp < foe.maxHp / 2) {
@@ -452,6 +469,7 @@ export const skills = {
       foe.restUntil = Math.max(foe.restUntil, this.now + 0.9);
       this.emit('phase', { id: foe.id });
     }
+    return n;
   },
 
   /** All damage over time still to come happens now. `keep` leaves that share of the poison. */
@@ -496,10 +514,10 @@ export const skills = {
     return [worst && hpShare(worst) < 1 ? worst : h];
   },
   /** Give one part of a skill's help. `beat` strengthens and `time` replaces the statuses of a song. */
-  aid(h, a, to, { beat = 1, time, song = null } = {}) {
+  aid(h, a, to, { beat = 1, time, song = null, skill } = {}) {
     for (const o of to) {
       const shield = ({ power = 0, hpPct = 0, ownHpPct = 0, self = 1 }) => (power * supportPower(h) + hpPct * o.stats.hp + ownHpPct * h.stats.hp) * (o === h ? self : 1);
-      if (a.raise) this.raise(o, a.raise);
+      if (a.raise) this.raise(o, a.raise, h);
       if (a.cleanse) {
         const removed = this.cleanse(o);
         if (removed && a.who === 'ally' && h.mods.cleanWard) this.shield(o, o.stats.hp * h.mods.cleanWard, 4);
@@ -509,11 +527,11 @@ export const skills = {
         const amount = a.heal.power * healingPower(h.attrs) * (o === h ? a.heal.self ?? 1 : 1);
         const low = hpShare(o) < LOW;
         const rescue = low && a.who === 'ally' && !a.onHit ? mod(h, 'clearPool') : 0;
-        this.heal(o, amount * bonus * (low ? (a.heal.low ?? 1) : 1) * (1 + rescue), h);
+        this.heal(o, amount * bonus * (low ? (a.heal.low ?? 1) : 1) * (1 + rescue), h, false, { skill, song, direct: !song && skill?.kind !== 'field' && !a.onHit });
       }
       if (a.mana) this.fillMana(o, a.mana);
-      if (a.shield) this.shield(o, shield(a.shield), a.shield.time * (o === h ? 1 : 1 + mod(h, 'buffTime')));
-      for (const s of a.grant ?? []) this.grant(o, s, h, { beat, time: time ?? s.time, song });
+      if (a.shield) this.shield(o, shield(a.shield) * shieldGiven(this, h, o, skill), a.shield.time * (o === h ? 1 : 1 + mod(h, 'buffTime')) + (skill?.id === 'windstep' ? h.cards?.turnedWindsock ?? 0 : 0));
+      for (const s of a.grant ?? []) this.grant(o, s, h, { beat, time: time ?? s.time, song, skill });
     }
   },
 
@@ -523,7 +541,7 @@ export const skills = {
   layField(h, skill, x, z, from) {
     const field = {
       id: this.nextId++, h, skill, x, z, born: this.now, until: this.now + skill.time, next: this.now,
-      job: { h, skill, direct: from?.direct && !from.skill, tx: x, tz: z, run: from?.run, extra: from?.extra, area: { x, z, r: skill.r }, judged: from?.judged ?? new Map(), struck: from?.struck ?? new Map(), missed: from?.missed, splashed: from?.splashed ?? new Set(), cover: from?.cover, craft: from?.craft },
+      job: { h, skill, fieldEnd: this.now + skill.time, cost: from?.skill ? 0 : from?.cost, launchedAt: from?.launchedAt, direct: from?.direct && !from.skill, tx: x, tz: z, run: from?.run, extra: from?.extra, area: { x, z, r: skill.r }, judged: from?.judged ?? new Map(), struck: from?.struck ?? new Map(), missed: from?.missed, splashed: from?.splashed ?? new Set(), cover: from?.cover, craft: from?.craft },
     };
     this.fields.push(field);
     this.events.push(this.fieldView(field));
@@ -539,7 +557,7 @@ export const skills = {
       for (const a of f.skill.aid) {
         const targets = this.receivers(a, f.job);
         if (targets.length) linkCast(this, f.job);
-        this.aid(f.h, a, targets);
+        this.aid(f.h, a, targets, { skill: f.skill });
       }
       if (this.result) return;
     }
@@ -565,8 +583,8 @@ export const skills = {
         this.events.push(this.songView(s));
       }
     }
-    if (!song) this.songs.push(song = { h, skill, r: skill.r + mod(h, 'songRange'), born: this.now, next: this.now });
-    Object.assign(song, { fading: false, until: this.now + skill.time });
+    if (!song) this.songs.push(song = { h, skill, r: skill.r + mod(h, 'songRange') + (h.cards?.cantor ?? 0), born: this.now, next: this.now });
+    Object.assign(song, { fading: false, until: this.now + skill.time, strength: h.cardState?.perfectParry + 5 > this.now ? (h.cards?.ninefold ?? 0) / 100 : 0 });
     this.events.push(this.songView(song));
   },
   tendSongs() {
@@ -582,7 +600,7 @@ export const skills = {
   soundSong(song, time) {
     const { h, skill, r } = song;
     const area = { x: h.x, z: h.z, r };
-    const how = { song, skill, time, beat: this.now < h.beatUntil ? 1 + mod(h, 'beat') : 1 };
+    const how = { song, skill, time, beat: (this.now < h.beatUntil ? 1 + mod(h, 'beat') : 1) + (song.strength ?? 0) };
     for (const a of skill.aid) this.aid(h, a, this.receivers(a, { h, skill, area }), how);
     const hear = skill.to.length ? this.foesIn({ k: 'circle', ...area }) : [];
     for (const f of hear) this.afflict(h, f, skill.to, true, how);

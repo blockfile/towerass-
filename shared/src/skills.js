@@ -273,11 +273,14 @@ export function spellTiming(skill, stats, swift = 0) {
     // Low AGI lengthens recovery. Keep the first impact responsive even at zero AGI.
     const training = Math.min(1, Math.max(0, (stats.attrs?.agi ?? 0) / MAX_ATTACK_AGI));
     const base = 0.55 * pace / cycle;
-    const rate = Math.min(MAX_ATTACK_RATE, base + (MAX_ATTACK_RATE - base) * training ** 1.4 * (1 + swift));
+    const attackSpeed = (stats.cards?.emptyWaders ?? 0) + (stats.cardPace?.attack ?? 0);
+    const rate = Math.min(MAX_ATTACK_RATE, (base + (MAX_ATTACK_RATE - base) * training ** 1.4 * (1 + swift)) * (1 + attackSpeed / 100));
     return { wind: skill.wind / Math.max(pace, rate * skill.dur), dur: 1 / rate };
   }
   if (!skill.castTime) return { wind: skill.wind / pace, dur: skill.dur / pace };
-  const wind = skill.wind * (1 - totalCastReduction(stats)) / (1 + swift);
+  const extra = stats.cardPace?.cast ?? 0;
+  const cast = extra ? { ...stats, castSpeed: Math.min(.2, (stats.castSpeed ?? 0) + extra / 100) } : stats;
+  const wind = skill.wind * (1 - totalCastReduction(cast)) / (1 + swift);
   return { wind, dur: wind + channelDuration(skill) + (skill.dur - skill.wind) / pace };
 }
 
