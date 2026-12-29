@@ -4,7 +4,7 @@ import {
   CLASSES, SUPERIOR, ITEM_TEMPLATES, weaponClass, canPromote, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
   cardCapacity, socketCost, canEquip, cooldownReduction, totalCastReduction, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, salvageYield, sellBlock, sellValue,
 } from '@ascension/shared';
-import BattleItems from '../components/BattleItems.jsx';
+import BattleLoadouts from '../components/BattleLoadouts.jsx';
 import { BagCount } from '../components/BagRoom.jsx';
 import { ItemDetail, ItemTile, flawWords, fullName } from '../components/ItemCard.jsx';
 import { SocketUpgrade } from '../components/ForgeActions.jsx';
@@ -128,7 +128,7 @@ function Sheet({ c, look, worn, picked, onPick }) {
         </div>
         {slots(RIGHT)}
       </div>
-      <BattleItems c={c} />
+      <BattleLoadouts c={c} />
       <div className="flex items-center justify-between gap-3 border-b border-brass/50 pb-3">
         <div className="min-w-0">
           <h1 className={cx('pb-1 leading-none wrap-anywhere', c.name.length > 11 ? 'text-[1.625rem] lg:text-3xl' : 'text-4xl lg:text-[2.65rem]')}>{c.name}</h1>

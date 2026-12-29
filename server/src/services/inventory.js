@@ -69,16 +69,30 @@ export const setQuiver = (characterId, { element }) => withTransaction(async ses
   await c.save({ session });
 });
 
-export const setItemKey = (characterId, { index, key, name }) => withTransaction(async session => {
+function checkWear(c, item) {
+  if (item.tradeStatus === 'listed') throw illegal('listed', 'Take the item off the market first.');
+  if (!canEquip(CLASSES[c.classId].weapon, item)) throw illegal('wrong_class', `A ${CLASSES[c.classId].name} cannot use this weapon.`);
+  const level = levelToWear(item);
+  if (c.level < level) throw illegal('level', `Your hero must reach level ${level} to wear this.`);
+}
+
+export const setItemKey = (characterId, { index, key, name, itemIds }) => withTransaction(async session => {
   const c = await lockCharacter(characterId, session);
   notFighting(c);
   if (IMBUEMENTS.includes(key)) {
     archerOnly(c);
     if (!arrowStock(c.arrows)[key]) throw illegal('no_arrows', 'Buy this arrow bundle at the Forge first.');
   } else if (key) {
-    const worn = await Item.find({ characterId, equipped: true }).session(session).select('_id').lean();
-    if (!worn.length) throw illegal('empty_set', 'Equip something before saving a set.');
-    key = { name: name || 'Set ' + (index + 1), ids: worn.map(i => String(i._id)).sort() };
+    // Older clients save the worn gear. Explicit selections may also use pieces in the bag.
+    const filter = itemIds ? { _id: { $in: itemIds } } : { equipped: true };
+    const pieces = await Item.find({ characterId, ...filter }).session(session).lean();
+    if (itemIds && pieces.length !== itemIds.length) throw missingItem();
+    if (!pieces.length) throw illegal('empty_set', 'Choose at least one item for this loadout.');
+    if (new Set(pieces.map(i => i.slot)).size !== pieces.length) {
+      throw illegal('duplicate_slot', 'Choose only one item for each equipment slot.');
+    }
+    for (const piece of pieces) checkWear(c, piece);
+    key = { name: name || 'Set ' + (index + 1), ids: pieces.map(i => String(i._id)).sort() };
   }
   const keys = ITEM_KEYS.map((_, i) => c.itemKeys[i] ?? null);
   const old = key && keys.indexOf(key);
@@ -92,10 +106,7 @@ export const equip = (characterId, { itemId }) => withTransaction(async (session
   const c = await lockCharacter(characterId, session);
   const item = await Item.findOne({ _id: itemId, characterId }).session(session);
   if (!item) throw missingItem();
-  if (item.tradeStatus === 'listed') throw illegal('listed', 'Take the item off the market first.');
-  if (!canEquip(CLASSES[c.classId].weapon, item)) throw illegal('wrong_class', `A ${CLASSES[c.classId].name} cannot use this weapon.`);
-  const level = levelToWear(item);
-  if (c.level < level) throw illegal('level', `Your hero must reach level ${level} to wear this.`);
+  checkWear(c, item);
   notFighting(c);
   await Item.updateMany({ characterId, slot: item.slot, equipped: true }, { equipped: false }, { session });
   item.equipped = true;

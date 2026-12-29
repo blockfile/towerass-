@@ -1,4 +1,5 @@
 import { cx } from '../lib/format.js';
+import './nameplate.css';
 
 /** The ends mirror one another, keeping the gem centred on the health line. */
 export function Finial({ right, className = 'boss-finial' }) {

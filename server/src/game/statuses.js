@@ -16,6 +16,8 @@ import { mod, r3 } from './measure.js';
 
 /** Damage and healing over time are given once per second. */
 const PAY_EVERY = 1;
+// Divide first so a full bar stays exactly full when HP is rounded up for the HUD.
+const rescale = (amount, from, to) => from === to ? amount : (amount / from) * to;
 const strength = (st) => st.dps || st.value;
 /** What lasts less than this many seconds longer is not announced again. */
 const WORTH_TELLING = 0.3;
@@ -26,8 +28,8 @@ export const statuses = {
     const stats = combatStats(base, h.statuses, h.cardState?.strong ? h.cards.maybeTree : 0);
     h.unbuffed = stats === base ? null : base;
     // Preserve resource fractions. Refreshing or stripping a buff cannot refill a bar.
-    h.hp = boon ? h.hp + stats.hp - h.stats.hp : h.hp * (stats.hp / h.stats.hp);
-    h.mana *= stats.mana / h.stats.mana;
+    h.hp = boon ? h.hp + stats.hp - h.stats.hp : rescale(h.hp, h.stats.hp, stats.hp);
+    h.mana = rescale(h.mana, h.stats.mana, stats.mana);
     h.stats = stats;
     h.attrs = stats.attrs;
     h.book.clear();

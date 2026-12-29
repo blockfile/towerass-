@@ -79,6 +79,51 @@ describe('battle items', () => {
     expect((await agent.get('/api/me')).body.character).toMatchObject({ arrows: { fire: 483 }, quiver: 'fire' });
   });
 
+  it('builds a custom set from the bag without changing worn gear and swaps it in the dungeon', async () => {
+    const { agent, id, me } = await player();
+    const weapon = me.character.items.find(i => i.slot === 'weapon').id;
+    const armor = await give(id, { level: 1 });
+    const ring = await give(id, { templateId: 'en.ring', level: 1 });
+    const itemIds = [weapon, armor, ring];
+    const body = { index: 1, key: 'outfit', itemIds, name: 'Rescue' };
+    const saved = (await agent.post(path).send(body).expect(200)).body.me.character;
+    expect(saved.itemKeys[1]).toEqual({ ids: [...itemIds].sort(), name: 'Rescue' });
+    expect(saved.items.filter(i => i.equipped)).toEqual(me.character.items.filter(i => i.equipped));
+    expect(saved.stats).toEqual(me.character.stats);
+    const entry = await enter(id);
+    await agent.post(path).send(body).expect(409);
+    const fight = new Fight(entry);
+    expect(fight.heroes[0].look.ring).toBeUndefined();
+    fight.input(id, { t: 'item', index: 1 });
+    expect(fight.heroes[0].look.ring).toBeTruthy();
+    expect(fight.view(id).me.bar.active).toBe(1);
+    await voidFight(entry.id, 'aborted');
+    const after = (await agent.post(path).send({ index: 1, key: null }).expect(200)).body.me.character;
+    expect(after.itemKeys[1]).toBeNull();
+    expect(after.stats).toEqual(me.character.stats);
+  });
+
+  it('rejects invalid, unavailable or conflicting gear without replacing the shortcut', async () => {
+    const { agent, id, me } = await player('archer');
+    const armor = me.character.items.find(i => i.slot === 'armor').id;
+    const other = await give((await player()).id, { level: 1 });
+    const staff = await give(id, { templateId: 'en.staff', level: 1 });
+    const high = await give(id, { level: 50 });
+    const listed = await give(id, { level: 1 });
+    const spare = await give(id, { level: 1 });
+    await Item.updateOne({ _id: listed }, { tradeStatus: 'listed' });
+    const post = (itemIds, key = 'outfit') => agent.post(path).send({ index: 3, key, itemIds });
+    await post([spare]).expect(200);
+    await post([]).expect(400);
+    await post([armor, armor]).expect(400);
+    await post([armor], 'fire').expect(400);
+    await post([armor], null).expect(400);
+    await post([other]).expect(404);
+    await post([armor, spare]).expect(422);
+    for (const piece of [staff, high, listed]) await post([piece]).expect(422);
+    expect((await agent.get('/api/me')).body.character.itemKeys[3].ids).toEqual([spare]);
+  });
+
   it('snapshots weapons, armor, accessories and cards and rejects missing or listed pieces', async () => {
     const { id, agent, me } = await player();
     const armor = me.character.items.find(i => i.slot === 'armor').id;

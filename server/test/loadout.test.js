@@ -64,6 +64,17 @@ describe('combat items', () => {
     expect(h.arrowsUsed.light).toBe(15);
   });
 
+  it('keeps both bars exactly full on swaps even when the ratio rounds up', () => {
+    const { fight, h } = duel();
+    h.stats = { ...h.stats, hp: 397, mana: 397 };
+    h.hp = h.mana = 397;
+    const stats = { ...h.stats, hp: 505, mana: 505 };
+    h.itemKeys = [{ name: 'Guard', stats, gear: [{ templateId: 'en.sword' }], look: {} }];
+    fight.input(h.characterId, { t: 'item', index: 0 });
+    expect(h.hp).toBe(505);
+    expect(h.mana).toBe(505);
+  });
+
   it('keeps buff and boon benefits, cooldowns, partial bottles and resource fractions on gear swaps', () => {
     const { fight, h } = duel();
     const base = h.entry.stats;

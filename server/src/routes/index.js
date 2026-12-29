@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ITEM_KEYS, IMBUEMENTS, ATTRS, ATTR_MAX, CARD_DEFS, SUPERIOR, CLASS_IDS, DIFFICULTY_IDS, FLAWS, POTION_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
+import { ITEM_KEYS, SLOT_IDS, IMBUEMENTS, ATTRS, ATTR_MAX, CARD_DEFS, SUPERIOR, CLASS_IDS, DIFFICULTY_IDS, FLAWS, POTION_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
 import { apiLimit, authLimit, body, hasCharacter, idParam, objectId, signedIn } from '../middleware/index.js';
 import { GameError } from '../lib/errors.js';
 import { Account } from '../models/index.js';
@@ -105,7 +105,12 @@ export function apiRoutes(live) {
   const imprint = z.enum(IMBUEMENTS).nullable();
   change('/forge/arrows', z.object({ element: z.enum(IMBUEMENTS), bundles: z.number().int().min(1).max(20) }), buyArrows);
   change('/inventory/quiver', z.object({ element: imprint }), setQuiver);
-  change('/inventory/item-key', z.object({ index: z.number().int().min(0).max(ITEM_KEYS.length - 1), key: z.enum([...IMBUEMENTS, 'outfit']).nullable(), name: z.string().trim().min(1).max(18).optional() }), setItemKey);
+  change('/inventory/item-key', z.object({
+    index: z.number().int().min(0).max(ITEM_KEYS.length - 1),
+    key: z.enum([...IMBUEMENTS, 'outfit']).nullable(),
+    name: z.string().trim().min(1).max(18).optional(),
+    itemIds: z.array(objectId).min(1).max(SLOT_IDS.length).refine(ids => new Set(ids).size === ids.length, 'Choose each piece once.').optional(),
+  }).refine(v => !v.itemIds || v.key === 'outfit', 'Only gear sets can contain equipment.'), setItemKey);
   change('/inventory/imbue', itemRef.extend({ element: imprint, previous: imprint }), imbueWeapon);
   change('/inventory/socket', itemRef.extend({ capacity: z.number().int().min(1).max(3) }), addSocket);
   change('/inventory/equip', itemRef, equip);

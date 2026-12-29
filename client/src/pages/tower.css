@@ -127,35 +127,6 @@
 .tower-rim .sw { bottom: 0; left: 0; transform: scaleY(-1); }
 .tower-rim .se { bottom: 0; right: 0; transform: rotate(180deg); }
 
-/* The same winged gems that cap the health bar in combat. */
-.tower-nameplate {
-  display: flex;
-  align-items: center;
-  gap: .36em;
-  text-align: center;
-  text-wrap: balance;
-  font: 700 1.75rem/1.08 var(--font-display);
-  color: #fff0cd;
-  letter-spacing: .01em;
-  text-shadow: 0 2px 3px #080616, 0 0 18px #f2a44439;
-  background: radial-gradient(ellipse at center,#532c4047,transparent 72%);
-}
-.tower-nameplate > span {
-  flex: 1 0 1.42em;
-  position: relative;
-  height: 2px;
-  background: linear-gradient(90deg,transparent,#ffdc91 75%);
-}
-.tower-nameplate > span:last-child { background: linear-gradient(90deg,#ffdc91 25%,transparent); }
-.tower-nameplate .title-wing {
-  width: 1.42em;
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  filter: drop-shadow(0 2px 2px #060918);
-}
-.tower-nameplate .title-wing.is-right { left: 0; right: auto; transform: translateY(-50%) scaleX(-1); }
 .tower-directory-title {
   padding: .6rem .5rem .85rem;
   font-size: clamp(1.44rem,1.52vw,1.8rem);

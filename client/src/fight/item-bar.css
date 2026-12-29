@@ -21,7 +21,16 @@
 .battle-strip button[aria-pressed=true] { border-color: #ffdf93; background: radial-gradient(#56412e,#202335); box-shadow: inset 0 0 0 1px #ffce79; }
 .battle-strip button:hover:enabled { border-color: #70e2d4; color: #89ffe5; }
 .battle-key:disabled:not(:has(strong)) { opacity: .55; }
-.battle-key kbd { left: -4px; bottom: -10px; font-size: 11px; line-height: 15px; min-width: 16px; }
+.battle-key kbd, .battle-set kbd {
+  font: 800 11px/15px var(--font-body); text-align: center; background: #0c1528; min-width: 16px;
+  border: 1px solid #907a58; border-radius: 4px; color: #ffe5b0;
+}
+.battle-key kbd { position: absolute; left: -4px; bottom: -10px; }
+.battle-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; font: 700 19px var(--font-display); }
+.battle-heading small { font: 600 12px var(--font-body); }
+.battle-set > :is(img,svg) { width: 34px; height: 34px; object-fit: contain; }
+.battle-menu .battle-set:disabled { opacity: .7; }
+.battle-set[aria-pressed=true] small { color: #7aecd2; }
 .battle-key[aria-pressed=true] kbd { color:#101729; background:#ffd789; }
 .battle-key small { position: absolute; bottom: -4px; right: -2px; padding-inline: 1px; background: #0b1024ea; color: white; font-size: 11px; border-radius: 3px; }
 .battle-key strong { display: grid; place-items: center; position: absolute; inset: 0; color: #fff; background: #070f24cd; }
