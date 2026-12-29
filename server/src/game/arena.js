@@ -1,4 +1,4 @@
-import { BODY, ENEMIES, GUARDS, GUARD_RADIUS, GUARD_TIME, PARRY, PVP, RESPAWN_TIME, SKILLS, evasion, mitigation, propertyRate } from '@ascension/shared';
+import { BODY, BOULDER, ENEMIES, GUARDS, GUARD_RADIUS, GUARD_TIME, PARRY, PVP, RESPAWN_TIME, SKILLS, SPAN, evasion, mitigation, propertyRate } from '@ascension/shared';
 import { Fight } from './fight.js';
 import { allDamage } from './cardDamage.js';
 import { cardDefense, incoming } from './cardSupport.js';
@@ -31,6 +31,7 @@ class ArenaSide extends Fight {
     this.match = match;
     this.now = match.now;
     this.setStage('wave');
+    if (match.guards.length) this.ground = SPAN;
   }
 
   // Several engines share the same client scene, so effects need a common ID space.
@@ -179,10 +180,10 @@ export class ArenaMatch {
     this.mode = mode;
     this.seed = seed;
     this.now = 0;
-    this.nextId = 20;
+    this.nextId = GUARDS.at(-1).id + 1;
     this.players = new Map();
     this.sides = new Map();
-    this.guards = mode === 'golem' ? GUARDS.map(guardian) : [];
+    this.guards = PVP[mode].teamSize ? GUARDS.map(guardian) : [];
     this.events = [];
     this.feed = [];
     this.active = mode === 'free';
@@ -243,14 +244,15 @@ export class ArenaMatch {
   place(h) {
     const others = [...this.players.values()].filter(o => o !== h && !o.down);
     const g = this.guards.find(o => o.team === h.team);
-    const places = Array.from({ length: 12 }, (_, i) => {
-      const a = i / 12 * Math.PI * 2;
-      const x = g ? g.x + Math.cos(a) * 2.4 : Math.cos(a) * 8;
-      const z = Math.sin(a) * (g ? 2.8 : 8);
+    const spots = g ? 16 : 12;
+    const places = Array.from({ length: spots }, (_, i) => {
+      const a = i / spots * Math.PI * 2;
+      const x = g ? g.x + Math.cos(a) * 6 : Math.cos(a) * 8;
+      const z = Math.sin(a) * (g ? 6 : 8);
       return { x, z, yaw: Math.atan2(-x, -z), distance: Math.min(30, ...others.map(o => Math.hypot(o.x - x, o.z - z))) };
     });
     const { x, z, yaw } = g && this.count(h.team) === 1 && h.score.deaths === 0
-      ? places[g.x < 0 ? 0 : 6] : places.sort((a, b) => b.distance - a.distance)[0];
+      ? places[g.x < 0 ? 0 : spots / 2] : places.sort((a, b) => b.distance - a.distance)[0];
     Object.assign(h, { x, z, yaw, trail: [], movedAt: this.now, extra: 0, slack: .5,
       safe: [], parryUntil: 0, mercyUntil: this.now + 2 });
   }
@@ -282,10 +284,22 @@ export class ArenaMatch {
     h.side.input(id, m);
   }
 
-  // The ring doubles as a range test and a telegraph. The golem never
-  // follows a retreating attacker back to their own base.
+  // Boulder targets lock at launch. Moving away, parrying or dodging saves
+  // the target, but another attacker can still be caught in the impact.
   defend(g) {
-    const intruders = [...this.players.values()].filter(h => h.team !== g.team && !h.down && dist(h, g) <= GUARD_RADIUS);
+    const foes = [...this.players.values()].filter(h => h.team !== g.team && !h.down);
+    if (g.boulder && this.now >= g.boulder.hit) {
+      const { x, z } = g.boulder;
+      for (const h of foes) {
+        if (dist(h, g.boulder) <= BOULDER.radius && !h.side.defended({ player: h, dead: false }, g)) {
+          h.side.damage(h, Math.round(h.stats.hp * .15), g, 'area', { school: 'earth' });
+        }
+      }
+      g.boulder = null;
+      g.throwAt = this.now + BOULDER.cooldown;
+      this.events.push({ k: 'boulderHit', id: g.id, x, z });
+    }
+    const intruders = foes.filter(h => !h.down && dist(h, g) <= GUARD_RADIUS);
     if (g.slam && this.now >= g.slam) {
       for (const h of intruders) {
         if (!h.side.defended({ player: h, dead: false }, g)) h.side.damage(h, Math.round(h.stats.hp * .18), g, 'area', { school: 'earth' });
@@ -296,6 +310,13 @@ export class ArenaMatch {
     } else if (!g.slam && intruders.length && this.now >= (g.next ?? 0)) {
       g.slam = this.now + 1.35;
       g.yaw = Math.atan2(intruders[0].x - g.x, intruders[0].z - g.z);
+    } else if (!g.slam && !g.boulder && this.now >= (g.throwAt ?? 0)) {
+      const prey = foes.filter(h => !h.down && dist(h, g) <= BOULDER.range && dist(h, g) > GUARD_RADIUS)
+        .sort((a, b) => dist(a, g) - dist(b, g))[0];
+      if (!prey) return;
+      g.yaw = Math.atan2(prey.x - g.x, prey.z - g.z);
+      g.boulder = { x: prey.x, z: prey.z, hit: this.now + BOULDER.flight };
+      this.events.push({ k: 'throwRock', id: g.id });
     }
   }
   step(now) {
@@ -330,7 +351,7 @@ export class ArenaMatch {
   board() {
     return { mode: this.mode, active: this.active, until: this.until, forfeitAt: this.forfeitAt,
       result: this.result, feed: this.feed,
-      guards: this.guards.map(g => ({ id: g.id, team: g.team, hp: Math.ceil(g.hp), maxHp: g.maxHp, slam: g.slam })),
+      guards: this.guards.map(g => ({ id: g.id, team: g.team, hp: Math.ceil(g.hp), maxHp: g.maxHp, slam: g.slam, boulder: g.boulder })),
       players: [...this.players.values()].map(h => ({ id: h.id, name: h.name, team: h.team, online: h.online,
         ...h.score, respawn: h.respawn, protection: h.mercyUntil })) };
   }

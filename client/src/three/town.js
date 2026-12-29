@@ -69,7 +69,7 @@ function townWall(yard) {
   const q = (r - 0.2) * Math.SQRT1_2;
   for (const [sx, cz, sz] of [[-1, z1 - r, 1], [1, z1 - r, 1], [-1, z0 + r, -1], [1, z0 + r, -1]]) yard.put(turret(8.6, 3, sz > 0 ? '#5f5674' : '#4f5f70'), { at: [sx * (x - r + q), 0, cz + sz * q] });
 
-  // The road south leaves through a gatehouse, shut for the night.
+  // The road south leads to the Arena, marked with Dawn and Dusk banners.
   const south = P().merge(arch(yard, { w: 5.4, h: 4.2, depth: 2.6, pier: 1.5, tint: shade(stone, 1.1), trim: shade(stone, 1.35), style: 'round', course: 0.7 }));
   south.add(box(9.4, 3.6, 2.2), shade(stone, 0.98), { p: [0, 9.3, -0.1], ao: 0.2 }).add(box(9.8, 0.4, 2.7), shade(stone, 1.3), { p: [0, 11.2, 0] });
   for (let i = -2; i <= 2; i++) south.add(box(1.1, 0.9, 0.7), stone, { p: [i * 2.1, 11.8, 0.8] });
@@ -77,7 +77,7 @@ function townWall(yard) {
   door(south, yard, { at: [0, 0, -0.5], w: 5.4, h: 6.3, tint: '#6b4438', stone: null, leaves: 2 });
   for (const s of [-1, 1]) {
     south.merge(turret(10.4, 2.3, '#6a3f54'), { at: [s * 6, 0, -0.2] });
-    south.merge(banner(yard, { w: 1.5, h: 4.4, tint: '#7a2c48', emblem: '#d8b088' }), { at: [s * 6, 8.6, 2.36] });
+    south.merge(banner(yard, { w: 1.8, h: 4.8, tint: s > 0 ? '#126489' : '#a63b24', emblem: '#ffd694' }), { at: [s * 6, 8.6, 2.36] });
     lantern(south, [s * 3.2, 5, 1.7], 1.5);
   }
   yard.put(south, { at: [0, 0, z1 + 0.2], ry: Math.PI });

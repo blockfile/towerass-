@@ -96,7 +96,7 @@ function Climbing({ climbing }) {
 }
 
 // The map and these quick routes use the same walk to a door.
-const STOPS = ['forge', 'market', 'still', 'gate', 'hall', 'inn', 'vault'].filter((id) => DOORS[id]);
+const STOPS = ['forge', 'market', 'still', 'gate', 'arena', 'hall', 'inn', 'vault'].filter((id) => DOORS[id]);
 
 function Destinations({ town, sales }) {
   return (

@@ -273,6 +273,7 @@
 .town-routes [data-stop=market] { --sign:#7dedbf; }
 .town-routes [data-stop=still] { --sign:#cfafff; }
 .town-routes [data-stop=hall] { --sign:#88ccff; }
+.town-routes [data-stop=arena] { --sign:#ff9072; }
 .town-routes [data-stop=inn] { --sign:#ffad9a; }
 .town-routes [data-stop=vault] { --sign:#ebc0ff; }
 .town .town-routes button svg { color:var(--sign,#ffe3ab); filter:drop-shadow(0 0 6px color-mix(in srgb,currentColor 35%,transparent)); }

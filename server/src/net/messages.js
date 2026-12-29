@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ITEM_KEYS, IMBUEMENTS, PVP_MODES, PARTY_LIMIT, DIFFICULTY_IDS, EMOTE_IDS, PLACES, POTION_IDS, TOP_FLOOR, TOWN_SEATS } from '@ascension/shared';
+import { ITEM_KEYS, IMBUEMENTS, PVP_MODES, PVP_LIMIT, DIFFICULTY_IDS, EMOTE_IDS, PLACES, POTION_IDS, TOP_FLOOR, TOWN_SEATS } from '@ascension/shared';
 
 // z.number() refuses NaN and Infinity, which JSON can still smuggle in as 1e999.
 const place = z.number().min(-300).max(300);
@@ -26,7 +26,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   msg('regroup'),
   msg('jump', { at }),
   msg('puzzle', { version: z.number().int().min(1), action: z.enum(['tap', 'reset', 'skip', 'bonus']), tile: z.number().int().min(0).max(24).optional() }),
-  msg('cast', { held: z.boolean().optional(), allyId: z.number().int().min(1).max(PARTY_LIMIT).optional(), skill: z.string().min(1).max(40), x: place, z: place, yaw: angle, tx: place.optional(), tz: place.optional(), at }),
+  msg('cast', { held: z.boolean().optional(), allyId: z.number().int().min(1).max(PVP_LIMIT).optional(), skill: z.string().min(1).max(40), x: place, z: place, yaw: angle, tx: place.optional(), tz: place.optional(), at }),
   msg('glide.end'),
   msg('dodge', { still: z.boolean().optional(), x: place, z: place, dx: unit, dz: unit, at }),
   msg('parry', { x: place, z: place, yaw: angle, at }),

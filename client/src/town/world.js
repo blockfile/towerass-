@@ -44,7 +44,7 @@ const LINGER = 5;
 const GATE = { z: 25.9, half: 3.6 };
 const TALK = 2.9;
 /** Names stand over the painted signs of the buildings. */
-const SIGN = { gate: [0, 9.6, 23.5], forge: [-21.2, 7, 84], market: [21.9, 6.9, 84], still: [17.2, 6.6, 95], hall: [-18.8, 6.4, 108.8], vault: [23.7, 6.2, 57], inn: [17.7, 5.7, 110.2] };
+const SIGN = { gate: [0, 9.6, 23.5], forge: [-21.2, 7, 84], market: [21.9, 6.9, 84], still: [17.2, 6.6, 95], hall: [-18.8, 6.4, 108.8], vault: [23.7, 6.2, 57], inn: [17.7, 5.7, 110.2], arena: [0, 8, 123] };
 const VISITED = 'ascension.arrived';
 
 const V = new THREE.Vector3();
@@ -130,7 +130,7 @@ export class Town {
       const tag = this.labels.add('place', { place: p.id }, { name: p.name, sub: p.does });
       const { x, z } = middleOf(p.id);
       // On the map a name lies on its roof, clear of the heroes in the street.
-      const roof = p.id === 'gate' ? new THREE.Vector3(0, 7, 27) : new THREE.Vector3(x, 7, z);
+      const roof = p.id === 'gate' ? new THREE.Vector3(0, 7, 27) : new THREE.Vector3(x, 7, p.id === 'arena' ? 121 : z);
       return { id: p.id, tag, high: new THREE.Vector3(...SIGN[p.id]), roof };
     });
 

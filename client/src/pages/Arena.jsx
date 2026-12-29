@@ -37,6 +37,24 @@ function Rivals({ team }) {
   );
 }
 
+function QueueButtons({ rooms, online, busy }) {
+  return (
+    <div className="arena-sizes">
+      {PVP_MODES.filter(mode => PVP[mode].teamSize).map(mode => {
+        const room = rooms.find(r => r.mode === mode);
+        const { teamSize, capacity } = PVP[mode];
+        const other = rooms.some(r => r.mode !== mode && (r.joined || r.queued));
+        return (
+          <Button key={mode} variant="primary" to={'/arena/' + mode} disabled={!online || !room || busy || other}>
+            <span>{room?.joined || room?.queued ? 'Return to' : 'Queue'} {teamSize}v{teamSize}</span>
+            <b>{online && room ? room.count + '/' + capacity : '…'}</b>
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Arena() {
   useTitle('PvP Arena');
   const { data: me } = useMe();
@@ -59,27 +77,27 @@ export default function Arena() {
         <p>Fight with your own gear, stats and equipped skills.</p>
       </header>
       <div className="arena-choices">
-        {PVP_MODES.map(mode => {
+        {['golem', 'free'].map(mode => {
           const team = mode === 'golem';
           const room = rooms.find(r => r.mode === mode);
           const { name, capacity } = PVP[mode];
           const full = !room?.joined && room?.count >= capacity;
-          const disabled = !online || !room || full || room.ending || !!me.fight;
+          const disabled = !online || !room || full || !!me.fight || rooms.some(r => r.mode !== mode && (r.joined || r.queued));
           return (
             <article key={mode} data-mode={mode}>
               <Rivals team={team} />
               <div className="arena-copy">
                 <div className="arena-tags">
-                  <span>{team ? '1v1 – 4v4' : 'Solo PvP'}</span>
-                  <b>{online && room ? room.count + ' / ' + capacity + ' inside' : 'Connecting…'}</b>
+                  <span>{team ? 'Team PvP' : 'Solo PvP'}</span>
+                  <b>{team ? 'The Shattered Span' : online && room ? room.count + ' / ' + capacity + ' inside' : 'Connecting…'}</b>
                 </div>
-                <h2>{name}</h2>
-                <p>{team ? 'Protect your golem. Step into the enemy’s ' + GUARD_RADIUS + ' m ring to damage theirs. Dodge the slam when the ring flashes.'
+                <h2>{team ? 'Golem Guard' : name}</h2>
+                <p>{team ? 'Scout three routes, defend your golem and dodge incoming boulders. Enter the enemy’s ' + GUARD_RADIUS + ' m ring to strike.'
                   : 'Fight anyone in the ring. Respawn after each defeat and climb the scoreboard. Join or leave at any time.'}</p>
-                <small>{team ? 'Destroy theirs first or lead on golem HP after ' + GUARD_TIME / 60 + ' minutes.' : 'No time limit. Your score lasts until you leave.'}</small>
-                <Button variant="primary" to={'/arena/' + mode} disabled={disabled}>
+                <small>{team ? 'Full teams only. Destroy their golem or lead on HP after ' + GUARD_TIME / 60 + ' min.' : 'No time limit. Your score lasts until you leave.'}</small>
+                {team ? <QueueButtons rooms={rooms} online={online} busy={!!me.fight} /> : <Button variant="primary" to={'/arena/' + mode} disabled={disabled}>
                   {me.fight ? 'Finish your dungeon first' : full ? 'Room full' : room?.ending ? 'Next round soon' : (room?.joined ? 'Return to ' : 'Enter ') + name}
-                </Button>
+                </Button>}
               </div>
             </article>
           );

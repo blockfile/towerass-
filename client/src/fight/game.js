@@ -5,6 +5,8 @@
  *   - plays warnings, blows and shots on the shared clock, so what flashes on screen is what the server judges.
  */
 import * as THREE from 'three';
+import { BOULDER, PVP, SPAN } from '@ascension/shared';
+import { frameRoom } from '../three/roomMask.js';
 import {
   ARENA, BOUND, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, hpRegenRate, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, reviveReach, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
@@ -65,6 +67,7 @@ const HALL = { x: 0, z: -5.3 };
 export class Game {
   constructor({ fightId, layer, calm = false, arenaMode }) {
     this.arenaMode = arenaMode;
+    this.onSpan = !!PVP[arenaMode]?.teamSize;
     this.fightId = fightId;
     this.layer = layer;
     this.calm = calm;
@@ -113,6 +116,15 @@ export class Game {
     this.footing.visible = false;
     this.root.add(this.footing);
     this.off = [
+      net.on('arena.queue', m => {
+        if (!this.onSpan || m.mode !== arenaMode) return;
+        if (this.me) {
+          this.clear();
+          this.me = null;
+          this.input?.clear();
+        }
+        useFight.setState({ phase: 'loading', queue: m, problem: null, arena: null });
+      }),
       net.on(arenaMode ? 'arena.state' : 'fight.state', (m) => this.load(m)),
       net.on(arenaMode ? 'arena.frame' : 'f', (m) => this.receive(m)),
       net.on('clock', ({ lost }) => this.turnBack(lost)),
@@ -258,6 +270,11 @@ export class Game {
     this.walked = fight.walked ?? 0;
     const floor = floorOf(fight.floorId);
     loadWay(this, floor, fight.way);
+    if (this.onSpan) {
+      this.ground = SPAN;
+      frameRoom(SPAN);
+      this.framed = false;
+    }
     if (this.arenaMode) this.over = !!fight.arena?.result;
     this.team = fight.arena && fight.units.find(v => v.id === fight.me.id)?.team;
     this.largeParty = !this.arenaMode && fight.units.filter((v) => v.kind === 'hero').length > 5;
@@ -299,7 +316,7 @@ export class Game {
     u.bar.el.remove();
     u.bar = null;
     this.footing.visible = true;
-    if (this.arenaMode === 'golem') this.footing.material.color.set(this.team === 'dawn' ? '#61e7ff' : '#ff9072');
+    if (this.onSpan) this.footing.material.color.set(this.team === 'dawn' ? '#61e7ff' : '#ff9072');
     this.haunt(u.actor);
     this.unseen.expect(u);
     this.refreshHud(true);
@@ -443,7 +460,7 @@ export class Game {
     el.className = `fight-bar ${u.kind === 'hero' ? 'is-hero' : 'is-foe'}`;
     if (this.arenaMode) {
       el.classList.add(u.hostile ? 'is-hostile' : 'is-friendly');
-      if (this.arenaMode === 'golem') el.dataset.team = u.view.team;
+      if (this.onSpan) el.dataset.team = u.view.team;
     }
     if (u.kind === 'hero' || u.view.guardian) {
       const name = document.createElement('span');
@@ -526,7 +543,10 @@ export class Game {
           const who = this.units.get(id);
           if (!who) continue;
           this.puff(who.x, who.z, '#b797ff', 12, 0.45);
-          if (id === this.me.id) Object.assign(this.me, { x, z, dash: null, rollUntil: 0 });
+          if (id === this.me.id) {
+            Object.assign(this.me, { x, z, dash: null, rollUntil: 0 });
+            if (this.onSpan) this.framed = false;
+          }
           this.puff(x, z, '#d2bdff', 18, 0.7);
         }
         break;
@@ -552,11 +572,19 @@ export class Game {
       case 'stage':
         this.onStage(e);
         break;
+      case 'throwRock':
+        u?.actor.play('heavy');
+        break;
+      case 'boulderHit':
+        this.vfx.ring(new THREE.Vector3(e.x, .08, e.z), '#ff9e54', { to: BOULDER.radius, life: .4, width: .28 });
+        this.puff(e.x, e.z, '#ffad63', 28, 1.4);
+        if (Math.hypot(e.x - this.me.x, e.z - this.me.z) < 14) sfx.bossStrike('earth');
+        break;
       case 'slam':
         if (u) {
           u.actor.play('heavy');
           this.vfx.ring(u.actor.at(0).setY(.08), '#ffb867', { to: 5, life: .42, width: .26 });
-          sfx.bossStrike('earth');
+          if (Math.hypot(u.x - this.me.x, u.z - this.me.z) < 18) sfx.bossStrike('earth');
         }
         break;
       case 'spawn': {
@@ -1433,7 +1461,10 @@ export class Game {
   // ================================================================ aiming
 
   foes() {
-    return [...this.units.values()].filter(u => !u.gone && (this.arenaMode ? u.hostile && !u.down : u.kind === 'foe'));
+    return [...this.units.values()].filter(u => !u.gone && (this.arenaMode ? u.hostile && !u.down && this.inSight(u) : u.kind === 'foe'));
+  }
+  inSight(u) {
+    return !this.onSpan || !this.me || Math.hypot(u.x - this.me.x, u.z - this.me.z) < 21;
   }
   nearest(x, z) {
     let best = null;
@@ -1639,6 +1670,7 @@ export class Game {
       }
       o.position.x = u.x;
       o.position.z = u.z;
+      if (this.onSpan) o.visible = this.inSight(u);
       o.rotation.y = u.yaw;
       // New arrivals climb out of the floor.
       if (u.risenAt !== undefined) {
@@ -1705,7 +1737,7 @@ export class Game {
       const boss = this.boss && !this.boss.gone ? this.boss : null;
       const safe = [...this.marks.values()].find((m) => m.s?.k === 'safe');
       // Whoever has just arrived is shown first.
-      const news = (boss ? [boss] : foes).filter((f) => net.now() < (f.wakeAt ?? 0) + 0.8);
+      const news = this.onSpan ? [] : (boss ? [boss] : foes).filter((f) => net.now() < (f.wakeAt ?? 0) + 0.8);
       const middle = (k) => news.reduce((a, f) => a + f[k], 0) / news.length;
       const to = safe ? null : (boss ?? (news.length ? { x: middle('x'), z: middle('z') } : this.stage === 'intro' && !this.path ? HALL : null));
       // The first picture of a fight is in its place at once. After that all goes softly, also when a boss leaps across the arena.
@@ -1715,9 +1747,9 @@ export class Game {
         lean.share = boss ? 0.52 : 0.42;
       }
       lean.k = at(lean.k, to ? 1 : 0, 2.2);
-      const tx = lerp(this.path ? me.x : me.x * 0.85, lerp(me.x, lean.x, 0.36), lean.k);
+      const tx = lerp(this.path || this.onSpan ? me.x : me.x * 0.85, lerp(me.x, lean.x, 0.36), lean.k);
       // Aim below the middle: the controls cover the bottom of the screen, most of all on a phone held upright, but not on its side.
-      const tz = Math.max(me.z - 3.8, lerp(this.path ? me.z - 1.8 : me.z * 0.85, lerp(me.z, lean.z, lean.share), lean.k) + (!touch ? 1.1 : sideways ? 0 : 3.2));
+      const tz = Math.max(me.z - 3.8, lerp(this.path ? me.z - 1.8 : this.onSpan ? me.z : me.z * 0.85, lerp(me.z, lean.z, lean.share), lean.k) + (!touch ? 1.1 : sideways ? 0 : 3.2));
       // Newcomers, from the feet to the head, and the places where a blow does not reach must be seen, whatever it takes.
       // Keep the boss's weapon and face below the cast banner after the
       // opening, too. Otherwise a distant windup can be entirely hidden.
@@ -1738,7 +1770,7 @@ export class Game {
       // Close by when the whole fight is close by: 1 as soon as one enemy is 10 units away. A narrow screen has no room for that.
       const reach = Math.max(0, ...foes.map((f) => Math.hypot(f.x - me.x, f.z - me.z))) || 10;
       const near = sideways && !show.length ? lerp(0.85, 1, Math.min(1, Math.max(0, (reach - 4) / 6))) : far / back;
-      this.near = at(this.near, near, show.length ? 3 : 0.7);
+      this.near = at(this.near, this.onSpan ? 1.23 : near, show.length ? 3 : 0.7);
       this.focus.x = at(this.focus.x, tx + shift.x, 5);
       this.focus.z = at(this.focus.z, tz + shift.z, 5);
       this.framed ||= dt > 0;
@@ -1798,7 +1830,7 @@ export class Game {
     return { x: ((v.x + 1) / 2) * this.size.width, y: ((1 - v.y) / 2) * this.size.height };
   }
   float(u, text, tone, small = null, color = '') {
-    if (!u || !this.camera || this.layer.childElementCount > 70) return;
+    if (!u || !this.camera || !this.inSight(u) || this.layer.childElementCount > 70) return;
     const number = ['damage', 'strong', 'low'].includes(tone);
     // The name of a combo stands at the feet of the enemy: clear of its number and of the signs above it.
     const under = ['combo', 'turn', 'shrug'].includes(tone);
@@ -1835,6 +1867,10 @@ export class Game {
   moveBars() {
     for (const u of this.units.values()) {
       if (!u.bar || u.gone) continue;
+      if (this.onSpan) {
+        u.bar.el.hidden = !this.inSight(u);
+        if (u.bar.el.hidden) continue;
+      }
       const lift = jumpHeight((u.actor.jumpTime ?? 0) / JUMP_TIME);
       const p = this.project(u.actor.at(1).setY(u.actor.object.position.y + u.actor.height + 0.25 + lift));
       u.bar.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;

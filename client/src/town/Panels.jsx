@@ -6,9 +6,9 @@ import { DOORS } from './doors.js';
 import { Key, Panel } from './parts.jsx';
 
 /** The picture on each door, and on the map. */
-export const SIGN = { gate: 'tower', forge: 'forge', market: 'market', still: 'still', hall: 'party', vault: 'vault', inn: 'rest' };
+export const SIGN = { gate: 'tower', forge: 'forge', market: 'market', still: 'still', hall: 'party', vault: 'vault', inn: 'rest', arena: 'arena' };
 
-export const STOP_LABEL = { gate: 'Tower', forge: 'Forge', market: 'Market', still: 'Still', hall: 'Hall', vault: 'Vault', inn: 'Inn' };
+export const STOP_LABEL = { gate: 'Tower', forge: 'Forge', market: 'Market', still: 'Still', hall: 'Hall', vault: 'Vault', inn: 'Inn', arena: 'Arena' };
 
 export function Gestures({ touch, byKeys, onPick, onClose }) {
   return (

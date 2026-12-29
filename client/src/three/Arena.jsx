@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { buildArena } from './arena.js';
+import { buildSpan } from './shatteredSpan.js';
 
 /**
  * Everything on a floor except the fighters: ground, scenery, light, sky, fog and moving air.
@@ -8,7 +9,7 @@ import { buildArena } from './arena.js';
  *   <Arena floorId={1..100} />
  */
 export default function Arena({ floorId, game }) {
-  const arena = useMemo(() => buildArena(floorId), [floorId]);
+  const arena = useMemo(() => game?.onSpan ? buildSpan() : buildArena(floorId), [floorId, game?.onSpan]);
   useEffect(() => () => arena.dispose(), [arena]);
   // Drifting air and water slow right down for people who ask for less motion.
   const pace = useMemo(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1), []);
@@ -18,7 +19,7 @@ export default function Arena({ floorId, game }) {
   }, [arena]);
   useFrame(({ clock, camera }) => {
     if (sun) {
-      const p = game?.path && game.me;
+      const p = (game?.path || game?.onSpan) && game.me;
       sun.light.target.position.set(p?.x ?? 0, 0, p?.z ?? 0);
       sun.light.target.updateMatrixWorld();
       sun.light.position.copy(sun.offset).add(sun.light.target.position);

@@ -70,12 +70,44 @@ describe('arena sockets', () => {
     expect((await c.next('error')).code).toBe('in_fight');
     const a = await (await s.player()).connect();
     a.send('arena.join', { mode: 'golem' });
-    const start = await a.next('arena.state');
-    expect(start.fight.arena).toMatchObject({ mode: 'golem', active: false });
+    expect(await a.next('arena.queue')).toMatchObject({ mode: 'golem', count: 1 });
     a.send('arena.join', { mode: 'free' });
     expect((await a.next('error')).code).toBe('in_arena');
     a.send('arena.leave', { mode: 'golem' });
   });
+
+  it('fills separate 4v4 and 8v8 queues, frees cancelled seats, and starts each match at full strength', async () => {
+    const clients = await Promise.all(Array.from({ length: 24 }, async () => (await s.player()).connect()));
+    const [a, b] = clients;
+    a.send('arena.join', { mode: 'golem8' });
+    await a.next('arena.queue');
+    b.send('arena.join', { mode: 'golem8' });
+    await a.next('arena.queue', m => m.count === 2);
+    b.send('arena.leave', { mode: 'golem8' });
+    await a.next('arena.queue', m => m.count === 1);
+    const drop = await (await s.player()).connect();
+    drop.send('arena.join', { mode: 'golem8' });
+    await a.next('arena.queue', m => m.count === 2);
+    drop.ws.close();
+    await a.next('arena.queue', m => m.count === 1);
+    b.send('arena.join', { mode: 'golem' });
+    await b.next('arena.queue', m => m.count === 1);
+    for (const [mode, ids] of [['golem', clients.slice(1, 9)], ['golem8', [a, ...clients.slice(9)]]]) {
+      for (const c of ids.slice(1, -1)) c.send('arena.join', { mode });
+      await ids[0].next('arena.queue', m => m.count === ids.length - 1);
+      ids.at(-1).send('arena.join', { mode });
+      const states = await Promise.all(ids.map(c => c.next('arena.state')));
+      const { arena, units } = states[0].fight;
+      expect(arena.mode).toBe(mode);
+      expect(arena.active).toBe(true);
+      expect(new Set(states.map(m => m.fight.me.id)).size).toBe(ids.length);
+      expect(new Set(units.map(u => u.id)).size).toBe(ids.length + 2);
+      for (const g of arena.guards) expect(arena.players.filter(h => h.team === g.team)).toHaveLength(ids.length / 2);
+      ids[0].send('arena.list');
+      expect((await ids[0].next('arena.list')).rooms.find(r => r.mode === mode)).toMatchObject({ count: 0, joined: true });
+    }
+    for (const [i, c] of clients.entries()) c.send('arena.leave', { mode: i >= 1 && i <= 8 ? 'golem' : 'golem8' });
+  }, 30000);
 });
 
 describe('connecting', () => {

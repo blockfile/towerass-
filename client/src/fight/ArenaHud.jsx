@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { GUARDS, GUARD_RADIUS, PVP } from '@ascension/shared';
+import { BOULDER, GUARDS, GUARD_RADIUS, PVP, SPAN } from '@ascension/shared';
 import { Button } from '../components/ui.jsx';
 import { net } from '../net/socket.js';
 import { useFight } from './store.js';
@@ -36,8 +36,74 @@ function Ward({ guard, game }) {
     </group>
   );
 }
+function Boulder({ guard, game }) {
+  const root = useRef(), stone = useRef(), wave = useRef();
+  useFrame(() => {
+    const b = useFight.getState().arena?.guards.find(g => g.id === guard.id)?.boulder;
+    const now = net.now();
+    root.current.visible = !!b && now < b.hit;
+    if (!root.current.visible) return;
+    const t = Math.max(0, 1 - (b.hit - now) / BOULDER.flight);
+    root.current.position.set(b.x, 0, b.z);
+    stone.current.position.set((guard.x - b.x) * (1 - t), (1 - t) * (2.6 + 16 * t), -b.z * (1 - t));
+    stone.current.rotation.set(5 * t, 7 * t, 0);
+    wave.current.scale.setScalar(t);
+    wave.current.material.color.set(game.team === guard.team ? guard.color : '#ffe598');
+  });
+  const friendly = useFight(s => s.arena?.players.find(p => p.id === game.me?.id)?.team === guard.team);
+  return <group ref={root} visible={false}>
+    <mesh ref={stone}>
+      <dodecahedronGeometry args={[.73]} />
+      <meshStandardMaterial color="#714348" emissive="#802b11" flatShading />
+      <mesh><dodecahedronGeometry args={[.75]} /><meshBasicMaterial color="#ffbf61" wireframe /></mesh>
+    </mesh>
+    <group rotation={[-Math.PI / 2, 0, 0]} position={[0,.09,0]}>
+      <mesh><circleGeometry args={[BOULDER.radius, 64]} /><meshBasicMaterial color={friendly ? guard.color : '#ff2718'} transparent opacity={friendly ? .09 : .45} depthWrite={false} /></mesh>
+      <mesh><ringGeometry args={[BOULDER.radius - .09, BOULDER.radius, 64]} /><meshBasicMaterial color={friendly ? guard.color : '#ff5a42'} /></mesh>
+      <mesh ref={wave}><ringGeometry args={[BOULDER.radius - .16, BOULDER.radius, 64]} /><meshBasicMaterial toneMapped={false} /></mesh>
+    </group>
+  </group>;
+}
 export function GuardRings({ game }) {
-  return GUARDS.map(g => <Ward key={g.id} guard={g} game={game} />);
+  return GUARDS.map(g => <group key={g.id}><Ward guard={g} game={game} /><Boulder guard={g} game={game} /></group>);
+}
+
+function SpanMap({ game }) {
+  return <svg className="span-map" role="img" aria-label="The Shattered Span. Dawn west, Dusk east. Your hero is gold." viewBox="-82 -42 164 84">
+    <g strokeLinecap="round">
+      {['#ae9063', '#374661'].map((color, i) => <g key={color} stroke={color}>
+        {SPAN.cells.map((c, j) => <line key={j} x1={c.ax} y1={c.az} x2={c.bx} y2={c.bz} strokeWidth={2 * c.r + (i ? 0 : 1.6)} />)}
+      </g>)}
+      <path d="M-56 0H56M-56 0L-34 -29H34L56 0 34 29H-34ZM-19 -29V29M19 -29V29" stroke="#aebcd3" strokeWidth=".65" strokeDasharray="2 3" fill="none" />
+    </g>
+    {GUARDS.map(g => <g key={g.id} transform={'translate(' + g.x + ' 0)'} fill={g.color}>
+      <circle r="11" fill="#131d32" stroke={g.color} />
+      <path d="M-5 6v-7l-1-1v-4h3v2h2v-2h2v2h2v-2h3v4l-1 1v7H2V2h-4v4Z" />
+    </g>)}
+    {game?.heroes().filter(u => !u.down && u.id !== game.me.id).map(u =>
+      <circle key={u.id} cx={u.x} cy={u.z} r="2.25" stroke="#081731" strokeWidth=".8" fill="#b2fff0" />)}
+    {game && <circle cx={game.me.x} cy={game.me.z} r="3.2" fill="#ffd15c" stroke="#fffeef" strokeWidth="1.2" />}
+  </svg>;
+}
+
+export function MatchQueue({ mode, leave }) {
+  const q = useFight(s => s.queue);
+  const offline = useFight(s => s.offline);
+  const { name, capacity } = PVP[mode];
+  const count = q?.mode === mode ? q.count : 0;
+  return <div className="span-wait">
+    <section>
+      <small>The Shattered Span</small>
+      <h2>{name}</h2>
+      <SpanMap />
+      <strong role="status">{offline ? 'Reconnecting…' : count ? count + ' / ' + capacity + ' players queued' : 'Preparing the battlefield…'}</strong>
+      <div className="span-seats" aria-hidden="true">
+        {Array.from({length:capacity}, (_, i) => <i key={i} className={i < count ? 'filled' : ''} />)}
+      </div>
+      <p>Both teams start together when the queue fills. Take the center bridge or flank along the outer paths.</p>
+      <Button onClick={leave}>Cancel queue</Button>
+    </section>
+  </div>;
 }
 
 function GolemHealth({ guard, definition, own }) {
@@ -81,22 +147,28 @@ export function ArenaHud({ game, leave }) {
   if (!me) return null;
   const now = net.now();
   const left = end => Math.max(0, Math.ceil(end - now));
-  const team = arena.mode === 'golem';
+  const team = !!PVP[arena.mode].teamSize;
   const target = GUARDS.find(g => g.team !== me.team);
-  const inside = team && Math.hypot(game.me.x - target.x, game.me.z) <= GUARD_RADIUS;
-  const warning = inside && arena.guards.some(g => g.id === target.id && g.slam > now);
+  const distance = Math.hypot(game.me.x - target.x, game.me.z);
+  const inside = team && distance <= GUARD_RADIUS;
+  const enemy = arena.guards.find(g => g.id === target.id);
+  const rock = enemy?.boulder;
+  const incoming = rock?.hit > now && Math.hypot(game.me.x - rock.x, game.me.z - rock.z) <= BOULDER.radius;
+  const warning = incoming || (inside && enemy.slam > now);
   const feed = arena.feed.find(k => k.at > now - 4);
   const leader = [...arena.players].sort(score)[0];
   const tip = me.respawn ? 'Respawn in ' + left(me.respawn) + 's'
     : arena.forfeitAt ? 'Waiting for opponents · ' + left(arena.forfeitAt) + 's'
     : arena.players.length === 1 ? 'Waiting for another player'
+    : incoming ? 'Boulder • Move!'
     : warning ? 'Golem slam • Dodge!'
     : me.protection > now ? 'Protected · ' + left(me.protection) + 's'
-    : team ? inside ? 'Strike the ' + target.name + ' golem' : 'Enter the ' + target.name + ' ring to attack ' + (target.x > 0 ? '→' : '←')
+    : team ? inside ? 'Strike the ' + target.name + ' golem' : target.name + ' golem · ' + Math.ceil(distance) + ' m ' + (target.x > game.me.x ? '→' : '←')
     : feed ? feed.by + ' defeated ' + feed.name : null;
 
   return (
     <div className={'pvp-hud' + (arena.result ? ' is-final' : '')}>
+      {team && !arena.result && <div className="span-radar"><SpanMap game={game} /></div>}
       {!arena.result && <div className="pvp-head">
         <button type="button" className="pvp-summary" onClick={() => setOpen(!open)} aria-label="Arena scoreboard" aria-expanded={open}>
           {team ? <>

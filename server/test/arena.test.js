@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GUARD_TIME, RESPAWN_TIME, SUPERIOR, TICK, classSkills, isActive, jobSkills } from '@ascension/shared';
+import { BOULDER, GUARDS, GUARD_TIME, RESPAWN_TIME, SPAN, SUPERIOR, TICK, classSkills, isActive, jobSkills } from '@ascension/shared';
 import { ArenaMatch } from '../src/game/arena.js';
 import { hero } from './support/arena.js';
 
@@ -17,7 +17,7 @@ describe('public PvP rooms', () => {
     const room = new ArenaMatch('golem', 1);
     const a = room.add(hero(1));
     const [home, enemy] = room.guards;
-    a.x = 6;
+    a.x = enemy.x - 2;
     expect(a.side.wound(enemy, a, 100, {})).toBe(0);
     const b = room.add(hero(2));
     const friend = room.add(hero(3));
@@ -26,7 +26,7 @@ describe('public PvP rooms', () => {
     expect(room.active).toBe(true);
     a.x = 0;
     expect(a.side.wound(enemy, a, 100, {})).toBe(0);
-    a.x = 6;
+    a.x = enemy.x - 2;
     tick(room, 2.1);
     attack(room, a, enemy);
     tick(room, 1);
@@ -45,7 +45,7 @@ describe('public PvP rooms', () => {
     const a = r.add(hero(1));
     const b = r.add(hero(2));
     tick(r, 3);
-    a.x = 6;
+    a.x = r.guards[1].x - 2;
     tick(r, .1);
     expect(r.guards[1].slam).toBeGreaterThan(r.now);
     a.safe.push([r.now, r.now + 2]);
@@ -54,6 +54,38 @@ describe('public PvP rooms', () => {
     tick(r, 5);
     expect(a.hp).toBeLessThan(a.stats.hp);
     expect(b.hp).toBe(b.stats.hp);
+  });
+
+  it('lets both teams travel over the long causeway or either flank without crossing gaps', () => {
+    const [a, b] = GUARDS;
+    expect(b.x - a.x).toBeGreaterThan(100);
+    expect(SPAN.step(a.x, 0, b.x - a.x, 0)[0]).toBeCloseTo(b.x);
+    for (const z of [-29, 29]) {
+      let [x, y] = SPAN.step(-56, 0, 22, z);
+      [x, y] = SPAN.step(x, y, 68, 0);
+      [x, y] = SPAN.step(x, y, 22, -z);
+      expect(x).toBeCloseTo(56);
+      expect(y).toBeCloseTo(0);
+      expect(Math.abs(SPAN.step(0, 0, 0, z)[1])).toBeLessThan(13);
+    }
+  });
+
+  it('locks boulder impacts to the ground and spares allies and heroes who move clear', () => {
+    const r = new ArenaMatch('golem8', 8);
+    const h = r.add(hero(1)), defender = r.add(hero(2)), friend = r.add(hero(3));
+    expect(h.side.ground).toBe(SPAN);
+    tick(r, 3);
+    const g = r.guards[1];
+    h.x = defender.x = friend.x = g.x - 12;
+    h.z = defender.z = friend.z = 0;
+    tick(r, .1);
+    expect(r.board().guards[1].boulder).toMatchObject({ x: h.x, z: 0 });
+    h.x -= 5;
+    tick(r, BOULDER.flight);
+    expect(h.hp).toBe(h.stats.hp);
+    expect(defender.hp).toBe(defender.stats.hp);
+    expect(friend.hp).toBeLessThan(friend.stats.hp);
+    expect(g.boulder).toBeNull();
   });
 
   it('resolves the time limit, draws, and an empty team after grace', () => {
@@ -141,6 +173,23 @@ describe('public PvP rooms', () => {
     expect(v.units).toHaveLength(10);
   });
 
+  it('supports the last ally in an 8v8 match without colliding with a guardian or effect ID', () => {
+    const room = new ArenaMatch('golem8', 8);
+    const party = Array.from({length:16}, (_,i) => room.add(hero(i, i === 1 ? 'cleric' : 'warrior')));
+    const caster = party[1], last = party.at(-1);
+    expect(last.id).toBe(16);
+    expect(room.add(hero(100))).toBeNull();
+    expect(room.guards.map(g => room.count(g.team))).toEqual([8,8]);
+    expect(new Set(room.rows().map(row => row[0]).concat(room.nextId)).size).toBe(19);
+    for (const h of party) expect(Math.abs(h.x)).toBeGreaterThan(50);
+    last.x = caster.x + 1;
+    last.z = caster.z;
+    last.hp = 5;
+    attack(room, caster, last, 'mend', last.id);
+    tick(room, 1);
+    expect(last.hp).toBeGreaterThan(5);
+  });
+
   it('runs each active class and job skill against live hero and golem targets', () => {
     const seen = new Set();
     for (const job of Object.values(SUPERIOR)) {
@@ -152,9 +201,9 @@ describe('public PvP rooms', () => {
           skills: { [skill]: 5 }, slots: [skill], stats: { mana: 3000 } }));
         const rival = r.add(hero(2, 'warrior', { level: 100 }));
         const ally = r.add(hero(3, 'mage', { level: 100 }));
-        h.x = 6;
-        rival.x = 7.4;
-        ally.x = 7;
+        h.x = GUARDS[1].x - 2;
+        rival.x = h.x + 1.4;
+        ally.x = h.x + 1;
         ally.hp /= 2;
         tick(r, 2.1);
         if (skill === 'giveBack') {

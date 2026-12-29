@@ -307,7 +307,7 @@ function Allies({ game, allies, compact, selected }) {
     if (e.detail) e.currentTarget.blur();
     game.selectAlly(id);
   };
-  const large = allies.some((a) => a.marker);
+  const large = allies.length > 4 || allies.some((a) => a.marker);
   const slim = compact || large;
   const signs = (a, n, size) => a.statuses.slice(0, n).map((s) => (
     <HoverTip key={s} data-inspect="" aria-label={STATUSES[s].name}
@@ -568,7 +568,7 @@ export default function Hud({ game, leave }) {
   const idle = me.down || s.offline || me.statuses.some((x) => stopsHero(x.id));
   const items = s.bar && !s.puzzle && !game.over && <ItemBar game={game} bar={s.bar} compact={pocket} idle={idle} boss={ENEMIES[s.boss?.enemyId]} />;
   return (
-    <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', s.boss && 'has-boss')} data-size={size}>
+    <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', s.boss && 'has-boss', game.onSpan && 'on-span')} data-size={size}>
       <div className={cx('edge is-focus', me.focus && 'is-on')} />
       <div className={cx('edge is-unseen', me.statuses.some((x) => x.id === 'veil') && 'is-on')} />
       <AtFeet game={game} me={me} />
@@ -578,7 +578,7 @@ export default function Hud({ game, leave }) {
       <div className="hud-party">
         <Me me={me} hero={game.me} />
         <Statuses game={game} me={me} className="is-small max-w-full" />
-        {s.allies.length > 0 && <Allies game={game} selected={s.allyId} allies={s.allies} compact={touch} />}
+        {s.allies.length > 0 && <Allies game={game} selected={s.allyId} allies={s.allies} compact={touch || game.onSpan} />}
         <Songs songs={s.songs} compact={touch} className="grid gap-1.5" />
       </div>
       <Signs />

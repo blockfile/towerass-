@@ -12,7 +12,7 @@ import { Game } from '../fight/game.js';
 import Hud, { KeysRehearsal } from '../fight/Hud.jsx';
 import { Input } from '../fight/input.js';
 import { keyOrder, keySkills, loadKeys } from '../fight/keys.js';
-import { ArenaHud, GuardRings } from '../fight/ArenaHud.jsx';
+import { ArenaHud, GuardRings, MatchQueue } from '../fight/ArenaHud.jsx';
 import Results from '../fight/Results.jsx';
 import { unlockSound } from '../fight/sound.js';
 import { resetFight, useFight } from '../fight/store.js';
@@ -104,7 +104,7 @@ function Round({ id, mode }) {
         {game && shown > 0 && (
           <Stage camera={{ position: [0, 15.5, 8.6], fov: 40, near: 1, far: 260 }} bloom={0.5}>
             <Arena floorId={shown} game={game} />
-            {mode === 'golem' && <GuardRings game={game} />}
+            {arena?.teamSize && <GuardRings game={game} />}
             <Loop game={game} />
           </Stage>
         )}
@@ -112,7 +112,8 @@ function Round({ id, mode }) {
       <div ref={layer} className="fight-layer" aria-hidden="true" />
       {game && phase === 'live' && <Hud game={game} leave={leave} />}
       {arena && game && phase === 'live' && <ArenaHud game={game} leave={leave} />}
-      {phase === 'loading' && !problem && (
+      {phase === 'loading' && !problem && arena?.teamSize && <MatchQueue mode={mode} leave={leave} />}
+      {phase === 'loading' && !problem && !arena?.teamSize && (
         <div className="absolute inset-0 grid place-content-center gap-2 bg-dusk-950 px-6 text-center" role="status">
           <p className="font-display text-4xl sm:text-5xl">{arena?.name ?? (floor ? floorOf(floor).name : 'Entering the Tower')}</p>
           {!arena && floor > 0 && <p className="text-lg text-bone-dim">Floor {floor}</p>}

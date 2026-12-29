@@ -33,6 +33,40 @@
 .fight-bar.is-hostile:not([data-team]) b, .fight-bar[data-team=dusk] b { background: linear-gradient(#ff9673,#e83949); }
 .fight-bar[data-team=dawn] b { background: #59d8ee; }
 .fight-bar[data-team].is-hostile span::before { content: '⚔ '; }
+.span-wait {
+  position:absolute; inset:0; overflow:auto; display:grid; justify-items:center; align-items:safe center; padding:15px;
+  background:radial-gradient(ellipse at 10% 45%,#13386387,transparent 65%),radial-gradient(ellipse at 90% 50%,#59243370,transparent 60%),#060d1cf2;
+}
+.span-wait section {
+  width:min(490px,95%); text-align:center; color:#fff3d8; padding:clamp(16px,4vh,32px);
+  border:1px solid #c69e60; border-radius:18px; background:linear-gradient(144deg,#243953,#111e33 60%,#201f35);
+  box-shadow:inset 0 0 0 4px #0a1428, inset 0 0 0 5px #c9a97468,0 18px 60px #02071990;
+}
+.span-wait small { font:800 12px var(--font-body); text-transform:uppercase; color:#ecc480; letter-spacing:.18em; }
+.span-wait h2 { font-size:clamp(23px,4.6vh,40px); margin:3px 0 10px; }
+.span-wait .span-map { max-height:24dvh; margin:0 auto 3vh; }
+.span-wait strong { color:#8cf1de; font-size:clamp(16px,2.4vh,20px); }
+.span-wait p { font-size:clamp(14px,1.9vh,17px); color:#d3dcec; margin:2.5vh 0; }
+.span-seats { display:flex; margin:12px auto; gap:5px; max-width:310px; }
+.span-seats i { flex:1; border-radius:2px; background:#3a4762; height:7px; }
+.span-seats i.filled { background:#77e4d2; box-shadow:0 0 7px #59dfc380; }
+.span-radar {
+  position:absolute; right:max(14px,env(safe-area-inset-right)); top:calc(71px + env(safe-area-inset-top)); width:clamp(134px,14vw,215px);
+  background:linear-gradient(145deg,#202b42ed,#101528dc); border:1px solid #c3a06e; border-radius:11px;
+  box-shadow:0 3px 12px #060b2080,inset 0 0 0 3px #091227;
+}
+.span-radar svg { width:100%; }
+.on-span .hud-tools .hud-floor { display:none; }
+@media (max-height:520px) {
+  .span-radar { width:106px; top:calc(60px + env(safe-area-inset-top)); }
+  .span-wait section { padding:13px 20px; }
+  .span-wait p { font-size:13px; line-height:1.2; }
+  .span-wait .span-map { max-height:18dvh; margin-bottom:2vh; }
+}
+@media (max-width:700px) and (min-height:521px), (max-width:550px) {
+  .on-span .hud-party .hud-hero { margin-bottom:100px; }
+  .span-radar { width:106px; top:calc(211px + env(safe-area-inset-top)); }
+}
 @media (max-width: 900px) {
   .pvp-summary { gap: 4px; padding: 7px 9px; }
   .pvp-rank { gap:8px; }

@@ -90,7 +90,7 @@ export function createLive({ Fight, roll, rooms: roomSettings, town: townSetting
   const arenas = createArenas({
     gateway, load: arenaHero,
     busy: id => starting.has(id) || rooms.has(id),
-    onEnter: id => town.remove(id, 'gate'),
+    onEnter: id => town.remove(id, 'arena'),
   });
 
   async function launch(entry) {

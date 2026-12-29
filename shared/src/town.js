@@ -27,6 +27,7 @@ export const PLACES = [
   { id: 'hall', name: 'Climbers’ Hall', does: 'Find a party', door: [-17, 107], reach: 3, out: [-15.4, 105], yaw: Math.PI * 0.75 },
   { id: 'vault', name: 'The Vault', does: 'Connect a wallet', door: [22, 57], reach: 3, out: [20, 58], yaw: -Math.PI / 2 },
   { id: 'inn', name: 'The Long Rest', does: 'See to your hero', door: [17, 107], reach: 3, out: [15.4, 105], yaw: -Math.PI * 0.75 },
+  { id: 'arena', name: 'PvP Arena', does: 'Golem Guard and Free-for-all', door: [0, 122], reach: 3, out: [0, 117], yaw: Math.PI },
 ];
 export const placeOf = (id) => PLACES.find((p) => p.id === id);
 
@@ -212,6 +213,7 @@ export const TOWN_SOLIDS = [
   disc(FOUNTAIN.x, FOUNTAIN.z, FOUNTAIN.r),
   disc(POND.x, POND.z, POND.r),
   // The buildings you can use. Their doors are in PLACES.
+  block(0, 126.2, 16, 3.4),
   block(-27.5, 84, 11, 12),
   block(27.5, 84, 11, 13),
   block(-22.6, 112.6, 13, 10, -Math.PI / 4),

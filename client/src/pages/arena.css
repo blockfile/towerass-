@@ -43,6 +43,14 @@
 .arena-copy h2 { font-size: clamp(27px,3.2vw,42px); margin: .18em 0; line-height: 1.15; }
 .arena-copy p { line-height: 1.42; color:#dae1f0; flex:1; }
 .arena-copy small { font-size: 14px; line-height: 1.3; color:#ffd695; margin: 12px 0 18px; }
+.arena-sizes { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+.arena-sizes .slab { padding-inline:6px; }
+.arena-sizes b { font-size:.84em; padding:3px 6px; background:#63300a24; border-radius:5px; }
+@media (max-width: 880px) {
+  .arena-sizes { gap:6px; }
+  .arena-sizes .slab { font-size:14px; }
+  .arena-sizes .slab > span { gap:4px; }
+}
 @media (max-width: 690px) {
   .arena-choices { grid-template-columns: 1fr; gap: 10px; }
   .arena-hall header span { display: none; }
