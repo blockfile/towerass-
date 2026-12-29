@@ -14,7 +14,7 @@ const NEAR = 30;
  * What is said in town. Closed, the last lines lie over the scene and fade; open, they become the history above the field.
  * It is one list in both states, so a screen reader hears each line once.
  */
-export default function Chat({ town, open, onOpen, onClose, onPick, compact, hidden }) {
+export default function Chat({ town, open, onOpen, onClose, onPick, compact, hidden, gestures }) {
   const lines = useTown((s) => s.chat);
   const offline = useTown((s) => s.offline);
   const muted = useMuted();
@@ -119,11 +119,14 @@ export default function Chat({ town, open, onOpen, onClose, onPick, compact, hid
         <>
           {error && <p className="town-note text-[#ff9aa9]" role="alert">{error}</p>}
           {!compact && (
-            <button type="button" className="slab slab-btn town-tool town-speak" onClick={onOpen}>
-              <Glyph id="chat" className="size-5" />
-              <span>{text ? 'Finish your message' : 'Town chat'}</span>
-              <Key>Enter</Key>
-            </button>
+            <div className="town-social">
+              <button type="button" className="slab slab-btn town-tool town-speak" onClick={onOpen}>
+                <Glyph id="chat" className="size-5" />
+                <span>{text ? 'Finish your message' : 'Town chat'}</span>
+                <Key>Enter</Key>
+              </button>
+              {gestures}
+            </div>
           )}
         </>
       )}

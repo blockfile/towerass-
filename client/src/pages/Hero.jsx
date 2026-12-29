@@ -386,7 +386,7 @@ export default function Hero() {
   const [params, setParams] = useSearchParams();
   const { state } = useLocation();
   const makeRoom = !!state?.makeRoom;
-  const [showBag, setShowBag] = useState(makeRoom);
+  const [showBag, setShowBag] = useState(makeRoom || !!state?.showBag);
   const tab = ['skills', 'job', 'cards'].includes(params.get('tab')) ? params.get('tab') : 'equipment';
   const [picked, setPicked] = useState(null);
   const [ask, setAsk] = useState(null);

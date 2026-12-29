@@ -90,74 +90,6 @@
 }
 
 @layer components {
-  /* Keep the header and dock at four rem so the scene between them owns the remaining height. */
-  .game-header, .game-dock {
-    background: linear-gradient(95deg, #17253c, #0c1424 40%, #101928 85%, #1d293b);
-    box-shadow: 0 4px 16px #0b061940;
-  }
-  .game-header { box-shadow: inset 0 -1px #99805e66, 0 6px 18px #03081050; }
-  .game-header > div:first-child { position: relative; }
-  .game-header .hero-switch { padding-inline: .6rem; }
-  .game-account > .slab { color: var(--color-bone-dim); --face: #152132; font-size: .9375rem; }
-  .game-gold { font-weight: 650; }
-  @media (min-width: 80rem) {
-    .game-header nav { border-left: 1px solid #c8af7c46; }
-    .game-header nav .game-link { min-width: clamp(5rem, 6vw, 7rem); }
-    .game-gold { padding-inline: .85rem; border-inline: 1px solid #c8af7c46; }
-  }
-  .game-dock { box-shadow: inset 0 1px #b28a5b66, 0 -5px 18px #10092055; }
-  .game-link {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.125rem;
-    height: 4rem;
-    color: #c8d5e7;
-    font-weight: 700;
-    font-size: var(--text-sm);
-    text-decoration: none;
-    outline-offset: -4px;
-    transition: color 0.15s, background-color 0.15s;
-  }
-  @media (min-width: 48rem) {
-    .game-link {
-      flex-direction: row;
-      gap: 0.5rem;
-      font-size: 1rem;
-      font-weight: 600;
-      padding-inline: clamp(0.625rem, 1.45vw, 1.75rem);
-    }
-  }
-  @media (48rem <= width < 90rem) {
-    .game-header .game-link { padding-inline: .65rem; gap: .3rem; }
-  }
-  .game-link:hover { color: var(--color-bone); background-color: #fff4de0b; }
-  .game-link[aria-current] {
-    color: var(--color-gold);
-    background: linear-gradient(to top, #f0c16c26, #f0c16c04);
-  }
-  .game-link[aria-current]::before {
-    content: '';
-    position: absolute;
-    inset: auto 8% 0;
-    height: 3px;
-    background: var(--color-gold);
-    clip-path: polygon(0 0, 100% 0, 95% 100%, 5% 100%);
-  }
-  .game-link[aria-current]::after {
-    content: ''; position: absolute; bottom: -1px; width: 8px; height: 8px;
-    background: var(--color-gold); transform: rotate(45deg); box-shadow: 0 0 12px #ffe58ba3;
-  }
-  .game-header .hero-switch { --edge: var(--color-brass); --face: #1f2a3e; }
-  .hero-switch[aria-expanded='true'] { --edge: var(--color-gold); }
-  .game-header .bar {
-    background: #cfab702d;
-    clip-path: none;
-  }
-  .game-header .bar > i { box-shadow: none; }
-
   /*
    * Cut stone. The element paints the edge colour, ::before paints the face just inside it with the same cut, so the
    * border follows the diagonal corners. clip-path hides outlines, so focus thickens and brightens the edge instead.
@@ -568,7 +500,7 @@
 
 /* Here the browser replaces every background, and edges are made of nothing else. So the stone gets real borders. */
 @media (forced-colors: active) {
-  .game-link[aria-current] { text-decoration: underline; }
+  .field-action[aria-current] { text-decoration: underline; }
   .slab {
     clip-path: none;
     border: 1px solid ButtonText;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useOutletContext } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { EMOTES, PLACES, TOWN_NAME, placeOf, regionOf } from '@ascension/shared';
 import { Glyph } from '../components/icons.jsx';
@@ -27,10 +28,18 @@ const heroes = (n) => `${n} ${n === 1 ? 'hero' : 'heroes'}`;
 /** { [floorId]: heroes } as [[floorId, heroes], ...], the highest floor first. */
 const fights = (climbing) => Object.entries(climbing).map(([f, n]) => [Number(f), n]).sort((a, b) => b[0] - a[0]);
 
+function Wing() {
+  return <svg className="town-wing" viewBox="0 0 90 24" aria-hidden="true">
+    <path fill="url(#ll-gold)" d="M0 11.8 68 10l7 2-7 2ZM21 5l39 2-6 1Zm7 14 30-2-7-1ZM72 12l8-7 8 7-8 7Z" />
+    <path fill="#236771" stroke="#0c1732" d="m76 12 4-4 4 4-4 4Z" />
+  </svg>;
+}
+
 function World({ counts, here, offline, fighting, brief }) {
   const inside = fights(counts.climbing).reduce((sum, [, n]) => sum + n, 0);
   return (
     <div className="town-title">
+      <Wing />
       <span className="town-crest" aria-hidden="true"><TownCrest /></span>
       <div>
         <h1>{TOWN_NAME}</h1>
@@ -41,6 +50,7 @@ function World({ counts, here, offline, fighting, brief }) {
           </p>
         )}
       </div>
+      <Wing />
     </div>
   );
 }
@@ -170,6 +180,7 @@ function Speech({ folk, line, touch, onNext, onClose, onVisit }) {
 
 /** Everything over the town. It keeps to the edges: the middle belongs to the Tower and the heroes. */
 export default function TownHud({ town }) {
+  const { profile, actions, tools, status } = useOutletContext();
   const s = useTown(useShallow(({ chat, problem, ...rest }) => rest));
   const { data: me } = useMe();
   const touch = useMedia('(hover: none) and (pointer: coarse)');
@@ -234,7 +245,7 @@ export default function TownHud({ town }) {
   useEffect(() => {
     const key = (e) => {
       // While the camera comes down, any key only ends that.
-      if (s.arriving || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+      if (s.arriving || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open], #hero-menu')) return;
       if (e.key === 'Escape' && top) {
         e.preventDefault();
         shut(top);
@@ -275,12 +286,12 @@ export default function TownHud({ town }) {
   const ask = door || (s.folk && { title: `Talk to ${s.folk.name}`, sub: `${s.folk.role}, one of the townsfolk` }) || seat;
   const prompt = ask && s.phase === 'live' && !s.line && <Prompt {...ask} touch={touch} onUse={() => town.use()} />;
   const busy = compact && (hero || s.map || panel || s.invite);
-  const lines = (lit || quiet) && !busy && !(compact && chatting);
+  const lines = !!(lit || quiet) && !busy && !(compact && (chatting || (status && (flat || party))));
   const compass = !top && !s.invite && !flat;
   useEffect(() => {
     // Read the corner panels only on reflow. Projected signs move every frame.
     const hud = root.current;
-    const panels = [...hud.querySelectorAll('.town-title, .town-next, .town-tools, .town-compass')];
+    const panels = [...hud.querySelectorAll('.town-title, .town-next, .town-tools, .town-compass, .field-profile, .field-tools, .field-return, .field-party')];
     const measure = () => {
       if (!hud.isConnected) return;
       const scene = hud.parentElement.getBoundingClientRect();
@@ -293,13 +304,18 @@ export default function TownHud({ town }) {
     observer.observe(hud);
     panels.forEach(panel => observer.observe(panel));
     return () => observer.disconnect();
-  }, [town, lit?.place, !!lines, compact, flat, compass]);
+  }, [town, lit?.place, lines, compact, flat, compass, status, busy]);
   const low = compact && upright;
   const map = s.map && !hero && <Places low={low} sales={sales} byKeys={byKeys} onPick={(id) => { shut('map'); town.goTo(id); }} onClose={() => shut('map')} />;
   /** On a small screen these lie where the thumbs' controls are, which make way. */
   const below = compact && (s.line || (low && map) || chatting);
   /** And in a low one there is no room for them under a panel. */
   const crowded = below || (compact && flat && (hero || s.map || s.invite || panel === 'people' || panel === 'controls'));
+  const gestures = (
+    <button type="button" data-opens="gestures" className={cx('slab slab-btn', compact ? 'town-thumb' : 'town-tool')} aria-expanded={panel === 'gestures'} aria-label="Gestures" title="Gestures" onClick={() => (panel === 'gestures' ? shut('gestures') : open('gestures'))}>
+      <Glyph id="wave" className={compact ? 'size-7' : 'size-5'} />
+    </button>
+  );
 
   return (
     <>
@@ -310,20 +326,23 @@ export default function TownHud({ town }) {
         onClickCapture={(e) => {
           byKeys.current = e.detail === 0;
           // After a click the keyboard belongs to the hero again, or Enter would press the same button once more.
-          if (e.detail) e.target.closest('button')?.blur();
+          if (e.detail && !e.target.closest('dialog, #hero-menu')) e.target.closest('button')?.blur();
         }}
       >
         {touch && !below && <div className="pad town-stick">{newcomer && !s.walked && <p className="town-note town-first">Walk to the shining gate</p>}<Stick game={town} left={28} rest="var(--rest)" /></div>}
 
         <TownArt />
+        <World counts={s.counts} here={here} offline={s.offline} fighting={!!me?.fight} brief={busy} />
         <div className="town-west">
-          <World counts={s.counts} here={here} offline={s.offline} fighting={!!me?.fight} brief={busy} />
+          {profile}
+          {!busy && !chatting && status}
           {lines && <Next lit={lit} quiet={quiet} progress={me.character.progress} onGo={(step) => town.goTo(step.place, step)} />}
           {!compact && <Climbing climbing={s.counts.climbing} />}
-          <Chat town={town} open={chatting} onOpen={chat} onClose={() => shut('chat')} onPick={(id) => { if (compact) setChatting(false); town.select(id); }} compact={compact} hidden={busy} />
+          <Chat town={town} open={chatting} onOpen={chat} onClose={() => shut('chat')} onPick={(id) => { if (compact) setChatting(false); town.select(id); }} compact={compact} hidden={busy} gestures={gestures} />
         </div>
 
         <div className="town-east">
+          {tools}
           {compass && <Compass town={town} open={() => open('map')} />}
           <div className="town-tools" role="group" aria-label="Town tools">
             {tool('people', panel === 'people', `Who is here: ${heroes(here)}`, <><Glyph id="party" className="size-5" /><span>{compact ? here : `${here} here`}</span></>)}
@@ -341,16 +360,15 @@ export default function TownHud({ town }) {
             {panel === 'gestures' && !hero && !s.map && <Gestures touch={touch} byKeys={byKeys} onPick={(id) => { town.emote(id); shut('gestures'); }} onClose={() => shut('gestures')} />}
             {compact && !busy && prompt}
             {touch && town && !busy && !chatting && !s.arriving && !s.line && <TravelActions input={town.input} jump={() => town.jump()} />}
-            <div className="flex gap-2">
-              {compact && <button type="button" className="slab slab-btn town-thumb" aria-label="Chat" onClick={() => (chatting ? shut('chat') : chat())}><Glyph id="chat" className="size-7" /></button>}
-              <button type="button" data-opens="gestures" className={cx('slab slab-btn', compact ? 'town-thumb' : 'town-tool')} aria-expanded={panel === 'gestures'} aria-label="Gestures" onClick={() => (panel === 'gestures' ? shut('gestures') : open('gestures'))}>
-                <Glyph id="wave" className={compact ? 'size-7' : 'size-5'} />{!compact && <span>Gestures</span>}
-              </button>
-            </div>
+            {compact && <div className="flex gap-2">
+              <button type="button" className="slab slab-btn town-thumb" aria-label="Chat" onClick={() => (chatting ? shut('chat') : chat())}><Glyph id="chat" className="size-7" /></button>
+              {gestures}
+            </div>}
           </div>
         </div>
 
-        {!compact && !top && !prompt && !s.invite && <Destinations town={town} sales={sales} />}
+        {(!top || intro) && !s.invite && actions}
+        {!compact && (!top || intro) && !prompt && !s.invite && <Destinations town={town} sales={sales} />}
         <div className="town-south">
           {!compact && prompt}
           {s.line && s.folk && <Speech folk={s.folk} line={s.line} touch={touch} onNext={() => town.use()} onVisit={(id) => { shut('speech'); town.goTo(id, { state: { withMerchant: true } }); }} onClose={() => shut('speech')} />}
