@@ -1708,6 +1708,7 @@ export class Game {
     const next = {
       strokes: m.strokes, allyId: m.allyId,
       exposure: this.stage === 'wave' || this.stage === 'boss' ? Math.round((exposure(now - this.walked) - 1) * 100) : 0,
+      remaining: this.stage === 'wave' ? this.foes().length : 0,
       stage: this.stage, route: this.path && this.stage === 'way' ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.finds, Math.floor(now)] : null,
       freeCasts: m.freeCasts,
       me: {

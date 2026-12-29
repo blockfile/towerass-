@@ -85,11 +85,17 @@
   flex: none;
   aspect-ratio: 1;
   color: var(--brass);
-  clip-path: polygon(50% 0, 94% 17%, 94% 55%, 85% 76%, 50% 100%, 15% 76%, 6% 55%, 6% 17%);
-  background: linear-gradient(120deg, #ffdea2, #a47c4b 70%, #eec588);
+  border: 1px solid #ffd994;
+  border-radius: 50%;
+  background: radial-gradient(circle, #1c4754 10%, #122139 65%, #a47547 66%, #231a20 72%);
+  box-shadow: inset 0 0 0 3px #090d1a;
 }
-.town-crest::before { content: ''; position: absolute; inset: 2px; clip-path: inherit; z-index: -1; background: var(--stone); }
-.town-crest svg { width: 58%; height: auto; margin-bottom: 8%; }
+.town-crest::before, .town-crest::after {
+  content: ''; position: absolute; width: 18%; height: 18%; top: -9%;
+  rotate: 45deg; border: 1px solid #ffd78a; background: linear-gradient(135deg,#affff2,#18998c 58%,#154e57);
+}
+.town-crest::after { top: auto; bottom: -9%; }
+.town-crest svg { width: 55%; height: auto; color: #ffdc97; }
 
 /* ---- what to do next ---- */
 .town-next { display: grid; gap: 0.375rem; justify-items: start; max-width: min(100%, 22rem); }
@@ -118,7 +124,9 @@
 }
 .town-step.is-lit {
   --edge: #e3bc78;
-  --face: radial-gradient(ellipse at 0% 0%, #80513166, transparent 65%), var(--stone);
+  --face: radial-gradient(ellipse at 0 0, #9a553a75, transparent 74%), linear-gradient(140deg, #1e2e49f7, #0b1122f5);
+  --cut: 11px;
+  filter: drop-shadow(0 4px 6px #100c1f66);
   width: min(100%, 18.5rem);
   padding-block: .65rem;
   font-size: clamp(1.0625rem, 1.3vw, 1.25rem);
@@ -191,10 +199,10 @@
 .town-tools {
   display: flex;
   flex: none;
-  background: linear-gradient(115deg, #1e2d43f2, #101624f7);
-  border: 1px solid var(--rim);
-  border-radius: 7px;
-  box-shadow: 0 4px 12px #070d1c66, inset 0 0 0 2px #0b101e77;
+  background: linear-gradient(145deg, #293c59f7, #0d1728f7 65%, #151f33f7);
+  border: 1px solid #bd935c;
+  border-radius: 4px 14px 4px 14px;
+  box-shadow: 0 4px 14px #070d1c88, inset 0 0 0 3px #0b101e99, inset 0 0 0 4px #f3ca792e;
   padding: 2px;
 }
 .town-tools .town-tool { --edge: transparent; --face: transparent; --cut: 4px; }
@@ -207,26 +215,25 @@
   left: 50%;
   translate: -50% 0;
   align-items: center;
-  padding: 3px;
-  border: 1px solid var(--rim);
-  border-radius: 8px;
-  background: linear-gradient(105deg, #1b273cf7, #0f1523f5 50%, #1b273cf7);
-  box-shadow: inset 0 0 0 2px #0a111e99, 0 3px 10px #03081266;
+  padding: 6px 12px;
+  border: 1px solid #dcb170;
+  border-radius: 16px 4px;
+  background: linear-gradient(120deg,#1b2d45f7,#0a1223fa 48%,#19263df7);
+  box-shadow: inset 0 0 0 3px #050a17cc, inset 0 0 0 4px #d1af6a48, 0 6px 16px #03081299;
 }
-.town-routes::before {
-  position: absolute;
-  content: '';
-  inset: -1px 12% auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #ffe8ae 50%, transparent);
+.town-routes::before, .town-routes::after {
+  position: absolute; content: ''; left: -5px; width: 10px; height: 10px;
+  background: linear-gradient(135deg, #affff2,#18998c 58%,#154e57);
+  border: 1px solid #ffdb93; rotate: 45deg; box-shadow: 0 0 0 3px #121c2f,0 0 0 4px #b48950;
 }
+.town-routes::after { left: auto; right: -5px; }
 .town-routes button {
   position: relative;
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: .125rem;
-  font: 650 .875rem/1 var(--font-body);
+  gap: .25rem;
+  font: 680 .875rem/1 var(--font-body);
   width: clamp(4.25rem, 5.7vw, 5.75rem);
   height: clamp(3.25rem, 6.5vh, 4rem);
   border-radius: .375rem;
@@ -238,11 +245,31 @@
   width: 1px;
   background: linear-gradient(transparent, #cfac7390, transparent);
 }
-.town-routes svg { width: 1.625rem; aspect-ratio: 1; color: var(--brass); }
-.town-routes .is-gate { background: radial-gradient(ellipse at bottom, #e6b26652, #cc984013); color: var(--brass); }
-.town-routes .is-gate svg { color: #ffe3ab; }
-.town-routes button:hover, .town-routes button:focus-visible { background: #394963; }
+.town-routes button {
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--sign, #f8cb71) 12%, transparent), transparent 70%);
+}
+.town-routes svg { width: 1.75rem; aspect-ratio: 1; color: var(--brass); }
+.town-routes .is-gate {
+  color: #ffe3a4;
+  background: linear-gradient(180deg, #a36828a1, #55311445);
+  box-shadow: inset 0 0 0 1px #ebb66277;
+  border-radius: 12px 12px 4px 4px;
+}
+.town-routes .is-gate::after {
+  position: absolute; content: ''; top: -11px; width: 12px; height: 12px; rotate: 45deg;
+  background: linear-gradient(135deg, #fff2ad, #e89c35 65%, #96411f);
+  border: 1px solid #ffeab2; box-shadow: 0 0 12px #ffbd57c4;
+}
+.town-routes button:hover, .town-routes button:focus-visible {
+  color: #fff4d0;
+  background: linear-gradient(color-mix(in srgb, var(--sign,#f4c883) 20%,#142239),#192236);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sign,#f4c883) 65%, transparent);
+}
 .town-routes button:active { background: #0a121f; }
+@media (prefers-reduced-motion: no-preference) {
+  .town-routes svg { transition: transform .15s ease-out; }
+  .town-routes button:is(:hover,:focus-visible) svg { transform: translateY(-2px) scale(1.1); }
+}
 .town-sale {
   position: absolute;
   top: 0;

@@ -1,39 +1,62 @@
 import { net } from '../net/socket.js';
+import { mapFrame } from './mapFrame.js';
 import { signText } from './way.js';
 
 const color = { purse: '#ffce68', heart: '#ff96ac', sword: '#9bd8ff', crown: '#deb1ff' };
 
-export default function Route({ game, touch }) {
+function DungeonMap({ game, pair, leg }) {
+  const { x, z, id, yaw } = game.me;
+  const { goals, map, lab, jars, auto } = game.path;
+  const { cx, cz, span, scale } = mapFrame(x, z, goals);
+  return (
+    <svg viewBox={[cx - span / 2, cz - span / 2, span, span].join(' ')} className="dungeon-map" aria-label="Passages, treasure and party">
+      {map.map((c, k) => <line key={k} x1={c.ax} y1={c.az} x2={c.bx} y2={c.bz} stroke="#526487" strokeWidth={2 * c.r} strokeLinecap="round" />)}
+      {map.map((c, k) => <line key={k} x1={c.ax} y1={c.az} x2={c.bx} y2={c.bz} stroke="#a4c2dc" strokeWidth={.65 * scale} strokeDasharray={1.2 * scale} />)}
+      {goals.map((c, k) => (
+        <g key={k} transform={`translate(${(c.ax + c.bx) / 2} ${(c.az + c.bz) / 2}) scale(${scale})`} fill={color[pair?.[k]] ?? '#f7d681'}>
+          <circle r="6" opacity={k === auto ? .5 : .16} />
+          <path d="M0-4 4 0 0 4-4 0Z" stroke="#101626" strokeWidth=".7" />
+          <path d="M0-2 2 0 0 2-2 0Z" fill="#181a2f" />
+        </g>
+      ))}
+      {lab.jars.map((j, k) => j.leg <= leg && !jars.includes(k) && <circle key={k} cx={j.x} cy={j.z} r={1.25 * scale} fill="#7ff0e0" />)}
+      {game.heroes().map(h => h.id !== id && <circle key={h.id} cx={h.x} cy={h.z} r={1.8 * scale} stroke="#171328" strokeWidth=".6" fill="#85c4ff" />)}
+      <g transform={`translate(${x} ${z}) scale(${scale}) rotate(${180 - yaw * 180 / Math.PI})`}>
+        <circle r="4" fill="#123240" stroke="#7af2e1" strokeWidth=".5" />
+        <path d="M0-3.8 2.6 2.6 0 1.5-2.6 2.6Z" fill="#f2fffe" />
+      </g>
+    </svg>
+  );
+}
+
+export default function Route({ game, touch, remaining }) {
   const w = game.path;
   if (!w || game.over) return null;
   const { lab, picks, goals, auto, gate, signs } = w;
   if (gate?.climb != null) return <div role="status" className="stair-caption">Ascending to the boss</div>;
   const i = picks.length;
-  const m = game.me;
   const pair = signs[i];
   const walking = game.stage === 'way';
   const title = i === lab.need ? 'The stair' : 'Room ' + (i + 1) + ' of ' + lab.need;
-  const cell = (c, key, stroke) => <line key={key} x1={c.ax} y1={c.az} x2={c.bx} y2={c.bz} stroke={stroke} strokeWidth={2 * c.r} strokeLinecap="round" />;
   return (
     <>
       <div className="hud-route">
-        <strong className="text-gold">{title}</strong>
-        {walking && <svg viewBox={[m.x - 27, m.z - 34, 54, 54].join(' ')} className="mt-1 w-full" aria-label="Passages, treasure and party">
-          {w.map.map((c, k) => cell(c, k, '#70657a'))}
-          {goals.map((c, k) => cell(c, 'g' + k, color[pair?.[k]] ?? '#f7d681'))}
-          {lab.jars.map((j, k) => j.leg <= i && !w.jars.includes(k) && <circle key={k} cx={j.x} cy={j.z} r="1.3" fill="#7ff0e0" />)}
-          {game.heroes().map((h) => <circle key={h.id} cx={h.x} cy={h.z} r="1.7" stroke="#171328" strokeWidth=".6" fill={m.id === h.id ? 'white' : '#85c4ff'} />)}
-        </svg>}
+        <strong className="route-title">{title}</strong>
+        <div className="route-steps" aria-hidden="true">
+          {Array.from({ length: lab.need + 1 }, (_, n) => <i key={n} className={n === i ? 'is-here' : n < i ? 'is-past' : ''} />)}
+        </div>
+        {walking && <DungeonMap game={game} pair={pair} leg={i} />}
+        {game.stage === 'wave' && remaining > 0 && <div className="route-enemies">{remaining} {remaining === 1 ? 'enemy' : 'enemies'} left</div>}
         {gate?.by && <div>Gather in {Math.max(0, Math.ceil(gate.by - net.now()))}s</div>}
         {w.finds.length > 0 && <div className="capitalize text-xs text-bone-dim">{w.finds.join(' · ')}</div>}
       </div>
       {walking && <div className="hud-directions pointer-events-auto absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 mx-auto w-fit max-w-[96vw] text-center">
-        <div className="mb-1 text-sm font-bold [text-shadow:0_2px_4px_black]">{gate?.at ? 'Gate closing' : auto != null ? 'Following the path · move to steer' : touch ? 'Move freely or select a route' : 'Space to jump · Hold Tab to sprint'}</div>
+        <div className="mb-1 text-sm font-bold [text-shadow:0_2px_4px_black]">{gate?.at ? 'Gate closing' : auto != null ? 'Following the path · move to steer' : touch ? 'Move freely or select a route' : <><kbd>Space</kbd> Jump <kbd>Tab</kbd> Hold to sprint</>}</div>
         <div className="flex justify-center gap-2">
           {goals.map((g, k) => {
             const sign = pair?.[k];
-            return <button key={k} type="button" aria-pressed={auto === k} onClick={() => { w.auto = auto === k ? null : k; }} className="slab slab-btn min-h-12 px-4 py-2 aria-pressed:ring-2 aria-pressed:ring-gold">
-              <strong className="capitalize" style={{ color: color[sign] ?? '#f6d485' }}>{sign ? (k ? 'Right · ' : 'Left · ') + sign : i === lab.need ? 'Walk to the boss' : 'Walk to room ' + (i + 1)}</strong>
+            return <button key={k} type="button" style={{ '--route-color': color[sign] ?? '#f6d485' }} aria-pressed={auto === k} onClick={() => { w.auto = auto === k ? null : k; }} className="slab slab-btn min-h-12 px-4 py-2 aria-pressed:ring-2 aria-pressed:ring-gold">
+              <strong className="capitalize">{sign ? (k ? 'Right · ' : 'Left · ') + sign : i === lab.need ? 'Walk to the boss' : 'Walk to room ' + (i + 1)}</strong>
               {sign && <span className="block text-xs">{signText(sign, w.share)}</span>}
             </button>;
           })}

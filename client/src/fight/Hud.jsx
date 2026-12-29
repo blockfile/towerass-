@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ENEMIES, ATTRS, BOUND, CLASSES, dodgeRecharge, PARRY, POTIONS, POTION_GAP, POTIONS_PER_RUN, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { ENEMIES, ATTRS, BOUND, CLASSES, SUPERIOR, dodgeRecharge, PARRY, POTIONS, POTION_GAP, POTIONS_PER_RUN, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
 import HoverTip from '../components/HoverTip.jsx';
 import SkillTip, { BindingTip } from '../components/SkillTip.jsx';
@@ -20,6 +20,7 @@ import { net } from '../net/socket.js';
 import { ARC } from './keys.js';
 import { setSound, soundOn, unlockSound } from './sound.js';
 import { useFight } from './store.js';
+import useFace from '../lib/useFace.js';
 import './hud.css';
 import { AtFeet, OnBoss, Statuses } from './Worn.jsx';
 
@@ -212,27 +213,34 @@ function Pips({ me }) {
   );
 }
 
+/** The ends mirror one another, keeping the gem centred on the health line. */
+function Finial({ right }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 66 48" className={cx('boss-finial', right && 'is-right')}>
+      <path d="M65 15H36L12 4l9 16-16-3 19 17h8l8 11 9-11h16" fill="#110f1b" stroke="#d5a05e" strokeWidth="1.6" />
+      <path d="M35 18 17 9l10 13 7 1-20-2 13 9h10l3-9z" fill="#b47e43" />
+      <path d="m15 7 16 8-8-2zm-3 13 18 3-9 2zM47 16h18v2H47z" fill="#ffe5a1" />
+      <path d="M40 5 54 24 40 43 26 24Z" fill="#402133" stroke="#ffe2a1" strokeWidth="1.75" />
+      <path d="M40 10 50 24 40 38 30 24Z" fill="#c93450" /><path d="M40 10 30 24h10l6-5z" fill="#ff856e" />
+      <path d="m40 24 10 0-10 14Z" fill="#8a1938" /><path d="M40 15 37 24l3 8 3-8Z" fill="#fff2bf" />
+    </svg>
+  );
+}
+
 function Boss({ game, boss, compact }) {
   return (
-    <div className="boss-plate">
+    <div className={cx('boss-plate', boss.wounded && 'is-wounded', boss.broken && 'is-broken')}>
       <div className="boss-title">
-        {boss.wounded ? (
-          <span role="status" className="boss-phase">Phase 2<span className="sr-only"> · Wounded, new attacks</span></span>
-        ) : <svg viewBox="0 0 36 28" aria-hidden="true" className="boss-crown" fill="currentColor">
-          <path d="m2 6 9 6 7-10 7 10 9-6-5 15H7zm16 6-3 4 3 3 3-3z" fillRule="evenodd" />
-          <path d="M7 23h22v2H7z" />
-        </svg>}
-        <h2 className="truncate" aria-live="polite">
-          {boss.incoming ? (
-            <HoverTip data-inspect="" className="boss-warning" tip={<StatusTip id={boss.incoming} source="Incoming" />}>
-              <Sign id={boss.incoming} className="size-5" />
-              Incoming · {boss.incoming === 'frightened' ? 'Fear' : STATUSES[boss.incoming].name}
-            </HoverTip>
-          ) : <HoverTip data-inspect="" tabIndex={0} showOnPress className="pointer-events-auto" tip={<PropertyTip foe={ENEMIES[boss.enemyId]} />}>Lv. {boss.level} · {boss.name}</HoverTip>}
+        <span className="boss-level">Lv. {boss.level}</span>
+        <h2 className="truncate">
+          <HoverTip data-inspect="" tabIndex={0} showOnPress className="pointer-events-auto" tip={<PropertyTip foe={ENEMIES[boss.enemyId]} />}>{boss.name}</HoverTip>
         </h2>
         <strong>{Math.ceil(boss.hp / boss.maxHp * 100)}%</strong>
       </div>
-      <Bar className="boss-health" value={boss.hp} max={boss.maxHp} label={boss.name} showValue />
+      <div className="boss-track">
+        <Bar className="boss-health" value={boss.hp} max={boss.maxHp} label={boss.name} showValue />
+        <Finial /><Finial right />
+      </div>
       <div className="boss-poise">
         <span>Break</span>
         <div className="grow" role="meter" aria-label="Break" aria-valuemin={0} aria-valuemax={100} aria-valuenow={boss.broken ? 100 : boss.brk}>
@@ -240,8 +248,17 @@ function Boss({ game, boss, compact }) {
         </div>
         <span>{boss.broken ? 100 : boss.brk}%</span>
       </div>
-      {(boss.pressure > 0 || boss.broken || boss.searches || boss.statuses.length > 0) && (
+      {(boss.incoming || boss.wounded || boss.pressure > 0 || boss.broken || boss.searches || boss.statuses.length > 0) && (
         <div className="boss-effects flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          {boss.incoming && (
+            <span role="alert" className="boss-alert">
+              <HoverTip data-inspect="" className="boss-warning" tip={<StatusTip id={boss.incoming} source="Incoming" />}>
+                <Sign id={boss.incoming} className="size-5" />
+                Incoming · {boss.incoming === 'frightened' ? 'Fear' : STATUSES[boss.incoming].name}
+              </HoverTip>
+            </span>
+          )}
+          {boss.wounded && <span role="status" className="boss-phase">Phase 2<span className="sr-only"> · Wounded, new attacks</span></span>}
           {boss.pressure > 0 && <strong className="boss-pressure">Boss hits +{boss.pressure}%</strong>}
           {boss.broken && <strong className={cx('text-gold [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Broken' : 'Broken: 50% more damage'}</strong>}
           {boss.searches && <strong className={cx('text-[#c9b8ff] [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Searching' : 'Searching for you'}</strong>}
@@ -377,28 +394,39 @@ function CombatStats({ base, bonus, attrs, recovery }) {
   );
 }
 
+const HeroMedallion = memo(function HeroMedallion({ id, look, level }) {
+  const src = useFace(id, look);
+  return (
+    <div className="hero-rank" aria-label={'Level ' + level}>
+      <div className="hero-portrait">{src ? <img draggable="false" src={src} alt="" /> : <Glyph id="tower" className="size-7" />}</div>
+      <svg aria-hidden="true" viewBox="0 0 84 84" fill="none">
+        <circle cx="42" cy="42" r="39" stroke="#bc8952" />
+        <circle cx="42" cy="42" r="36" stroke="#ffdc92" strokeWidth="2" strokeDasharray="49 8" transform="rotate(6 42 42)" />
+        <path d="m16 14 20-9 6-4 6 4 20 9-21-6-5 5-5-5Z" fill="#f5ce83" />
+        <path d="M42 3 46 7 42 11 38 7Z" fill="#45d9d1" stroke="#815339" />
+        <path d="m8 49 8 12 12 7h28l12-7 8-12-3 13-13 11H24L11 62Z" fill="#785437" stroke="#f3c574" />
+      </svg>
+      <strong><small>Lv.</small> {level}</strong>
+    </div>
+  );
+});
+
 function Me({ me, hero }) {
   const tip = hero?.baseAttrs && hero.jobBonus && me.attrs &&
     <CombatStats base={hero.baseAttrs} bonus={hero.jobBonus} attrs={me.attrs} recovery={me.recovery} />;
   return (
     <div className={cx('hud-hero', !me.down && me.hp <= me.maxHp * 0.25 && 'is-critical')}>
-      <div className="hero-rank">
-        <svg aria-hidden="true" viewBox="0 0 56 64" fill="none" stroke="currentColor">
-          <path d="M28 2 53 12v22c0 12-11 20-25 28C14 54 3 46 3 34V12z" fill="#101624" strokeWidth="2" />
-          <path d="M28 6 49 15v18c0 11-10 18-21 24C17 51 7 44 7 33V15z" fill="#233247" opacity=".7" />
-          <path d="m28 1 4 5-4 4-4-4zM28 54l4 3-4 5-4-5z" fill="currentColor" />
-        </svg>
-        <small>LV</small><strong>{me.level}</strong>
-      </div>
+      <HeroMedallion id={me.classId} look={hero?.u.view.look} level={me.level} />
       <div className="min-w-0 grow">
         <HoverTip as="div" className="hero-name" showOnPress tabIndex={0} tip={tip}>
-          <strong className="truncate">{me.name}</strong><span>{CLASSES[me.classId].name}</span>
+          <strong className="truncate">{me.name}</strong>
+          <span className="hero-class">{SUPERIOR[hero?.u.view.look?.job]?.name ?? CLASSES[me.classId].name}</span>
+          {me.shield > 0 && <span className="hero-shield" aria-label={number(me.shield) + ' shield'}><Sign id="shield" className="size-4" />+{number(me.shield)}</span>}
         </HoverTip>
-        <div className={cx('hud-vital', me.recovery > 0 && 'is-recovering')}><b>HP</b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label={me.recovery ? `Your HP, recovering ${me.recovery * 100}% per second` : "Your HP"} className="grow" /></div>
-        <div className="hud-vital"><b>MP</b><Bar value={Math.floor(me.mana)} max={me.maxMana} showValue tone="mana" label="Your mana" className="grow" /></div>
+        <div className={cx('hud-vital', me.recovery > 0 && 'is-recovering')}><b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18 2 10 1 6l3-4h4l2 2 2-2h4l3 4-1 4Z" /></svg><span>HP</span></b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label={me.recovery ? `Your HP, recovering ${me.recovery * 100}% per second` : "Your HP"} className="grow" /></div>
+        <div className="hud-vital"><b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 17 11 16 16 10 20 4 16 3 11Z" /></svg><span>MP</span></b><Bar value={Math.floor(me.mana)} max={me.maxMana} showValue tone="mana" label="Your mana" className="grow" /></div>
       </div>
       <CombatExperience />
-      {me.shield > 0 && <span className="hero-shield">+{number(me.shield)} shield</span>}
     </div>
   );
 }
@@ -429,7 +457,7 @@ function HudTools({ floor, monsterLevel, difficulty, size, onSize, sound, onSoun
       </div>
       <div className="hud-floor">
         <RunClock />
-        {ping > 90 && <span>{ping} ms</span>}
+        {ping > 90 && <span className="hud-latency">{ping} ms</span>}
         <div className="hud-location"><Glyph id="tower" className="size-4" /> Floor {floor} · Lv. {monsterLevel}</div>
         <b>{difficultyOf(difficulty).name}</b>
       </div>
@@ -528,7 +556,7 @@ export default function Hud({ game, leave }) {
         <Songs songs={s.songs} compact={touch} className="grid gap-1.5" />
       </div>
       <Signs />
-      <Route game={game} touch={touch} />
+      <Route game={game} touch={touch} remaining={s.remaining} />
       {touch && game.travelling && !game.over && <TravelActions input={game.input} jump={(e) => game.input.tap('jump', e.timeStamp)} />}
       {game.me && (!game.path || game.stage === 'wave') && (
         <div className="hud-bound">
@@ -537,7 +565,7 @@ export default function Hud({ game, leave }) {
         </div>
       )}
 
-      {touch && <div className="pad pointer-events-auto absolute inset-0 z-0"><Stick game={game} /></div>}
+      {touch && <div className="pad pointer-events-auto absolute inset-0 z-0"><Stick game={game} rest="var(--stick-rest, 30px)" /></div>}
 
       <HudTools floor={s.floorId} monsterLevel={s.monsterLevel} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
         onSound={() => { unlockSound(); setSound(!sound); toggle(!sound); }} onLeave={() => setAsking(true)} />
@@ -568,7 +596,7 @@ export default function Hud({ game, leave }) {
             <div className="hud-pot"><span className="hud-group-title">Potions</span>{a.potions}</div>
             <div className="hud-attack"><span className="hud-group-title">Attack</span>{a.attack}</div>
             <div className="hud-spells"><span className="hud-group-title">Skills</span>{a.skills}</div>
-            <div className="hud-defense"><span className="hud-group-title">Parry</span>{a.parry}{a.dodge}<Pips me={me} /></div>
+            <div className="hud-defense"><span className="hud-group-title">Defense</span>{a.parry}{a.dodge}<Pips me={me} /></div>
           </div>
         </div>
       )}

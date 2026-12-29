@@ -263,7 +263,7 @@
 }
 
 /* Town, party hall and the floor selector */
-.town .town-routes, .town .town-tools, .shop-room .shop-map, .shop-room .shop-heading, .town .town-step.is-lit {
+.shop-room .shop-map, .shop-room .shop-heading {
   background:linear-gradient(125deg,#253654f2,#101a32ee 65%,#24253ae8);
   border-color:#c5a36c;
   box-shadow:inset 0 1px #fff2bc40,0 .35rem 1rem #090a1d66;
@@ -358,11 +358,6 @@
   background:linear-gradient(currentColor,currentColor) 50% 25% / 1px 35% no-repeat,
     linear-gradient(currentColor,currentColor) 75% 58% / 30% 1px no-repeat;
 }
-.combat-hud .hud-hero:not(.is-critical), .combat-hud .hud-keys, .combat-hud .hud-tool-row {
-  background:linear-gradient(125deg,#223453f0,#0b1629f5 68%,#20233dec);
-  border-color:#ab9269;
-}
-.combat-hud .boss-plate { border-color:#cf985d; }
 .fight-over .report-card { background:linear-gradient(125deg,#213150,#10182b 73%); border-color:#706952; }
 .fight-over .report-rank { text-shadow:0 0 1rem #ffc57347; }
 @media(max-width:700px) {
