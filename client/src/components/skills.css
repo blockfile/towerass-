@@ -762,16 +762,18 @@
   .equipment-layout { position: absolute; inset: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
   .equipment-layout > aside > .slab { top: 0; max-height: 100%; }
   .gear-sheet, .gear-bag { overflow-y: auto; }
-  .gear-sheet { gap: clamp(.35rem, 1.35dvh, 1.25rem); }
-  .gear-sheet > div:first-child { --slot-size: clamp(2.875rem, 11dvh - 1.4rem, 5.5rem); }
-  .gear-sheet > div:nth-child(2) { padding-bottom: .45rem; }
+  .gear-sheet { gap: clamp(.35rem, 1dvh, 1rem); }
+  .gear-sheet > div:first-child { --slot-size: clamp(2.875rem, 15dvh - 4.2rem, 5.5rem); }
+  .gear-sheet > div:has(h1) { padding-bottom: .45rem; }
+  .gear-sheet dl { line-height: 1.2; row-gap: .14rem; }
   .gear-bag > section + section { margin-top: 1rem; padding-top: 1rem; }
 }
 @media (min-width:64rem) and (height < 50rem) {
-  .gear-bag .bag-empty { padding-block: clamp(.25rem, 15dvh - 6rem, 1.25rem); }
-  .bag-empty svg { width: 2.875rem; height: 2.875rem; margin-bottom: .625rem; }
+  .hero-workspace .gear-bag .bag-empty { padding-block: .45rem; }
+  .gear-bag .bag-chest { height: clamp(3rem, 20dvh - 5.5rem, 4.5rem); }
+  .gear-bag > section + section { margin-top: .65rem; padding-top: .65rem; }
   .gear-sheet { gap: .375rem; }
-  .gear-sheet > div:first-child { --slot-size: clamp(2.75rem, 11dvh - 1.7rem, 4rem); }
+  .gear-sheet > div:first-child { --slot-size: clamp(2.75rem, 15dvh - 3.7rem, 4rem); }
   .gear-sheet h1, .gear-sheet .font-display { font-size: 1.875rem; }
   .gear-sheet dl { font-size: .875rem; row-gap: .125rem; }
   .gear-sheet .bar { height: .4rem; }
@@ -783,7 +785,7 @@
   .equipment-layout.is-bag .gear-sheet, .equipment-layout:not(.is-bag) .gear-bag { display: none; }
   .gear-sheet { gap: .375rem; }
   .gear-sheet > div:first-child { --slot-size: clamp(2.75rem, 7dvh - .25rem, 4rem); }
-  .gear-sheet > div:nth-child(2) { padding-bottom: .25rem; }
+  .gear-sheet > div:has(h1) { padding-bottom: .25rem; }
   .gear-sheet h1, .gear-sheet .font-display { font-size: 1.75rem; }
   .gear-sheet dl { row-gap: 0; font-size: .875rem; }
   .gear-bag { padding: .75rem; }

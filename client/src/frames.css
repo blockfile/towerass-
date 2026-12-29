@@ -1,0 +1,281 @@
+/* The Tower's metalwork in three weights. Keep art on the surface itself for
+   scroll areas, and above the image on panels whose headers fill the corners. */
+:root {
+  --gilding: url('./assets/gilded-rim.svg');
+  --frame-depth: inset 0 0 0 3px #060e20a8, inset 0 1px 22px #688bc11a, 0 7px 20px #02081654;
+}
+
+.game-panel .panel-frame,
+.party-page :is(.party-team, .party-plan, .party-welcome),
+.arena-hall .arena-choices article {
+  position: relative;
+  isolation: isolate;
+  border-radius: 18px;
+  border-color: transparent;
+  --corner: 62px;
+}
+
+.slab.slab-panel:where(:not(.tower-directory, .fd, .fl-sheet, .key-bar)),
+.slab.slab-glass:where(.town-panel, .town-chat.is-open, .town-speech) {
+  --corner: 40px;
+  clip-path: none;
+  border-radius: 12px;
+  box-shadow: var(--frame-depth);
+}
+.slab.slab-panel:where(:not(.tower-directory, .fd, .fl-sheet, .key-bar))::before,
+.slab.slab-glass:where(.town-panel, .town-chat.is-open, .town-speech)::before {
+  clip-path: none;
+  border-radius: inherit;
+}
+.sheet > .slab.slab-panel:where(:not(.fl-sheet)), .party-hall form.slab.slab-panel {
+  --corner: 54px;
+  border-radius: 16px;
+}
+.game-panel .panel-frame::after,
+.party-page :is(.party-team, .party-plan, .party-welcome)::after,
+.arena-hall .arena-choices article::after,
+.slab.slab-panel:where(:not(.tower-directory, .fd, .fl-sheet, .key-bar))::after,
+.slab.slab-glass:where(.town-panel, .town-chat.is-open, .town-speech)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  border-image: var(--gilding) 64 / var(--corner);
+  background: none;
+  clip-path: none;
+}
+
+.game-panel .panel-heading { padding-inline: 1.75rem 1.15rem; }
+.game-panel .panel-heading::after {
+  left: 0;
+  width: 100%;
+  background: linear-gradient(90deg, transparent, #ffdd93 12%, #a77a45 35%, #fff3cd, #a77a45 65%, #ffdd93 88%, transparent);
+}
+.game-panel .panel-close { border-radius: 50%; }
+.slab.slab-action, .slab.slab-field, .travel-actions .slab,
+.slab.slab-action::before, .slab.slab-field::before, .travel-actions .slab::before {
+  clip-path: none;
+  border-radius: 8px;
+}
+.slab.slab-action::before, .slab.slab-field::before { border-radius: 7px; }
+.travel-actions .slab::before, .inspect-tip[role=tooltip] { border-image: var(--gilding) 64 / 20px; }
+.panel-market .ware, .panel-market .ware::before,
+.panel-market .kind, .panel-market .kind::before {
+  clip-path: none;
+  border-radius: 8px;
+}
+.panel-market .ware::before { border-image: var(--gilding) 64 / 24px; }
+
+.hero-workspace :is(.hero-panel, .job-answer, .skill-board),
+.forge-workshop :is(.forge-rack, .forge-tools, .forge-stage),
+.fight-over .report-card, .pvp-hud .pvp-scores, .seal-veil .seal-panel {
+  border-radius: 12px;
+  border-image: var(--gilding) 64 / 40px;
+  box-shadow: var(--frame-depth);
+}
+.hero-workspace .key-bar.slab-panel {
+  clip-path: none;
+  border-radius: 10px;
+}
+.hero-workspace .key-bar.slab-panel::before {
+  clip-path: none;
+  border-radius: 9px;
+  border-image: var(--gilding) 64 / 28px;
+}
+
+/* Party hall */
+.party-hall .party-welcome { padding-inline: clamp(1.6rem, 3vw, 2.5rem); }
+.party-hall form.slab-panel {
+  --face: radial-gradient(ellipse at 50% -10%, #354a6c88, transparent 72%), linear-gradient(120deg, #172843, #0b1426);
+}
+.party-hall .open-parties.scroll-thin {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border-image: var(--gilding) 64 / 54px;
+  box-shadow: var(--frame-depth);
+}
+.party-hall .open-parties h2 { border-color: #cb9e565c; color: #fff0cd; }
+.party-hall .open-parties h2 span {
+  border: 1px solid #9b8353;
+  background: #0e1a2a;
+  border-radius: 20px;
+  min-width: 2.1rem;
+  padding: .1rem .55rem;
+  text-align: center;
+  box-shadow: inset 0 0 0 2px #070c17;
+}
+.party-hall .party-vacant {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  padding-block: 1.5rem 3rem;
+  background: radial-gradient(ellipse at center, #3157857d, transparent 68%);
+}
+.party-room .party-seats .is-mine { border-image: var(--gilding) 64 / 26px; }
+.party-room :is(.party-team, .party-plan) { --corner: 46px; border-radius: 14px; }
+
+/* Arena and party highlights are limited to the frame so the art stays still. */
+@media (prefers-reduced-motion: no-preference) {
+  .arena-hall .arena-choices article::after,
+  .party-hall form.slab-panel::after { transition: filter .2s ease; }
+}
+.arena-hall .arena-choices article:is(:focus-within, :hover)::after,
+.party-hall form.slab-panel:is(:focus-within, :hover)::after {
+  filter: brightness(1.25) drop-shadow(0 0 4px #f7bb5573);
+}
+
+@media (min-width: 691px) {
+  .arena-choices .arena-copy { position: relative; }
+  .arena-choices .arena-copy::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    width: 16px;
+    height: 16px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    border: 2px solid #ffe0a3;
+    background: linear-gradient(135deg, #fff, var(--glint) 42%, #19234a);
+    box-shadow: inset 0 0 0 2px #0d1727, 0 0 0 2px #0c1223, 0 0 14px var(--glint);
+  }
+}
+@media (min-width: 1024px) and (max-height: 825px) {
+  .party-page.party-hall { padding-block: .9rem; }
+  .party-hall .party-welcome { padding-block: 1.1rem; }
+  .party-hall form.slab-panel { gap: .9rem; padding-block: 1.35rem; }
+  .arena-hall:has(.arena-choices) { padding-block: .8rem; gap: 1rem; }
+  .arena-hall .arena-art { height: clamp(140px, 24vh, 192px); }
+  .arena-hall .arena-copy { padding-block: 1rem 1.25rem; }
+  .arena-hall .arena-copy small { margin: .6rem 0 .8rem; }
+}
+@media (max-width: 690px), (max-height: 520px) {
+  .game-panel .panel-frame,
+  .party-page :is(.party-team, .party-plan, .party-welcome),
+  .arena-hall .arena-choices article, .party-hall form.slab.slab-panel, .sheet > .slab.slab-panel:where(:not(.fl-sheet)) {
+    --corner: 36px;
+    border-radius: 11px;
+  }
+  .party-hall form .tower-nameplate { font-size: 1.18rem; }
+  .game-panel .panel-heading { padding-inline: .9rem .75rem; }
+}
+@media (max-width: 640px) {
+  .party-page.party-hall { padding: .5rem .7rem .75rem; }
+  .party-hall .party-welcome { padding: .85rem 1.25rem; margin-bottom: .65rem; }
+  .party-hall .party-welcome p { margin-top: .25rem; font-size: .85rem; line-height: 1.3; }
+  .party-hall > .grid, .party-hall > .grid > .grid { gap: .65rem; }
+  .party-hall form.slab-panel, .party-hall .open-parties.scroll-thin { padding: .8rem 1rem; gap: .5rem; }
+  .party-hall form.slab-panel p { font-size: .88rem; }
+  .party-hall form .btn-primary { min-height: 2.85rem; }
+  .party-hall .open-parties.scroll-thin { border-radius: 11px; border-image-width: 36px; }
+  .party-hall .open-parties h2 { margin: 0; padding-bottom: .4rem; font-size: 1.18rem; }
+  .party-hall .party-vacant {
+    grid-template-columns: auto 1fr;
+    column-gap: .65rem;
+    padding: 0;
+    text-align: left;
+    justify-items: start;
+  }
+  .party-hall .party-vacant > svg { grid-row: 1 / 3; align-self: center; width: 3.5rem; padding: .95rem; }
+  .party-hall .party-vacant h3 { margin: 0 0 .25rem; font-size: 1rem; }
+  .party-hall .party-vacant p { margin: 0; font-size: .85rem; line-height: 1.3; }
+}
+@media (max-width: 640px) and (max-height: 790px) {
+  .arena-hall:has(.arena-choices) { padding-block: .5rem; gap: .6rem; }
+  .party-hall .party-welcome { padding-block: .62rem; }
+  .party-hall .party-welcome p { font-size: .8rem; margin-top: .1rem; }
+  .party-hall > .grid, .party-hall > .grid > .grid { gap: .4rem; }
+  .party-hall form.slab-panel, .party-hall .open-parties.scroll-thin { padding-block: .65rem; gap: .36rem; }
+}
+
+/* HUDs keep their footprint. Use the existing pseudo surfaces behind the
+   floating portraits and command icons so the frame never covers the art. */
+.field-profile::before,
+.field-tray .field-actions::before,
+.town-hud .field-actions::before,
+.town-hud .town-routes::before,
+.town-hud .town-step,
+.town-hud .town-tools,
+.shop-hud :is(.shop-heading, .shop-map),
+.combat-hud :is(.hud-hero, .hud-route, .hud-directions),
+.pvp-hud :is(.pvp-summary, .span-radar) {
+  border-image: var(--gilding) 64 / 34px;
+  border-radius: 10px;
+}
+.town-hud .field-profile::before, .town-hud .town-step.is-lit,
+.town-hud.is-wide .town-tools {
+  border-image-width: 42px;
+  border-radius: 13px;
+}
+.field-tools :is(.field-gold, .slab),
+.field-party, .field-return, .shop-hud :is(.shop-talk, .shop-move, .shop-exit, .shop-nameplate),
+.combat-hud :is(.hud-tool-row, .battle-strip, .battle-menu, .spell-cast),
+.combat-hud .hud-party > ul:not(.worn-row),
+.hero-workspace .armory-open, .party-plan .plan-enemies {
+  border-image: var(--gilding) 64 / 24px;
+  border-radius: 7px;
+}
+.town-hud :is(.town-speak, .town-prompt),
+.town-hud :is(.town-speak, .town-prompt)::before {
+  border-radius: 8px;
+}
+.town-hud :is(.town-speak, .town-prompt)::before {
+  border-image: var(--gilding) 64 / 24px;
+}
+.combat-hud :is(.hud-bound, .hud-floor), .pvp-hud .pvp-head > strong {
+  border-image: var(--gilding) 64 / 15px;
+  border-radius: 5px;
+  box-shadow: 0 2px 6px #04091666;
+}
+.fight .span-wait > section { border-image: var(--gilding) 64 / 56px; }
+.combat-hud .spell-cast.is-channeling { box-shadow: 0 0 10px #74e8d870, inset 0 0 0 2px #74e8d87d; }
+.combat-hud .hud-hero.is-critical {
+  border-image: none;
+  outline: 1px solid #ff8095;
+  outline-offset: -4px;
+}
+
+/* The inset line and diamond retain the objective colour, even in tight
+   layouts where the secondary title is hidden. */
+.encounter-panel .encounter-task {
+  --accent: #ffd580;
+  position: relative;
+  border-image: var(--gilding) 64 / 26px;
+  border-radius: 8px;
+  box-shadow: inset 4px 0 0 -1px var(--accent), 0 4px 12px #0305178c;
+}
+.encounter-panel .encounter-task[data-secondary] {
+  --accent: #80efdc;
+  background: radial-gradient(ellipse at 0 0, #13586968, transparent 85%), #0a1728f2;
+}
+.encounter-task::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -2px;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: linear-gradient(135deg, white, var(--accent) 46%, #47374b);
+  border: 1px solid #101124;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+@media (max-width: 1000px), (max-height: 620px) {
+  .encounter-panel .encounter-task,
+  .combat-hud :is(.hud-hero, .hud-tool-row, .hud-route, .hud-directions),
+  .combat-hud .hud-party > ul:not(.worn-row),
+  .town-hud :is(.town-tools, .town-step.is-lit), .town-hud .town-routes::before,
+  .field-tray .field-actions::before, .field-profile::before, .town-hud .field-profile::before {
+    border-image-width: 20px;
+    border-radius: 6px;
+  }
+  .encounter-task::before { width: 6px; height: 6px; }
+  .combat-hud .battle-strip { padding-inline: 9px; }
+}
+@media (forced-colors: active) {
+  :root { --gilding: none; }
+  .slab.slab-panel, .slab.slab-action, .slab.slab-field { outline: 1px solid ButtonText; }
+}

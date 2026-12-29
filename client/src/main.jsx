@@ -10,6 +10,7 @@ import '@fontsource-variable/source-sans-3/wght-italic.css';
 import './index.css';
 import './theme.css';
 import App from './App.jsx';
+import './frames.css';
 import { queryClient } from './lib/me.js';
 import { beginAt } from './town/doors.js';
 

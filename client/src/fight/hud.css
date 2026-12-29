@@ -300,20 +300,16 @@
 }
 .hud-keys, .hud-keys > div { display: flex; gap: var(--space); align-items: center; position: relative; }
 .hud-keys {
-  --edge-cut: min(2vw, 24px);
-  --chamfer: polygon(0 24%,var(--edge-cut) 0,calc(100% - var(--edge-cut)) 0,100% 24%,100% 78%,calc(100% - var(--edge-cut)) 100%,var(--edge-cut) 100%,0 78%);
   padding: calc(3px + var(--space)) calc(var(--space) * 2.35) calc(11px + var(--space));
   gap: calc(var(--space) * 2.4);
   width: max-content;
   isolation: isolate;
   filter: drop-shadow(0 4px 6px #030818a6);
 }
-.hud-keys::before, .hud-keys::after {
-  position: absolute; content: ''; inset: 0; clip-path: var(--chamfer); z-index: -2;
-  background: linear-gradient(165deg,#ffdd94, #967349 35%,#f7cb7e 48%,#9c6e3b 70%,#ffdda0);
-}
-.hud-keys::after {
-  inset: 2px; z-index: -1;
+.hud-keys::before {
+  position: absolute; content: ''; inset: 0; z-index: -1; pointer-events: none;
+  border-radius: 12px;
+  border-image: var(--gilding) 64 / 40px;
   background: linear-gradient(90deg, #152f3f, transparent 18% 82%, #152f3f),
     radial-gradient(ellipse at 50% 0%,#313556,transparent 76%),linear-gradient(#101b2c,#080f20);
   box-shadow: inset 0 0 0 3px #0b1122, inset 0 0 0 4px #ecce902e;
@@ -513,7 +509,8 @@
   .boss-warning svg { height: 15px; width: 15px; }
 }
 @media (max-width: 620px) {
-  .hud-keys { padding-inline: 2vw; --edge-cut: 8px; }
+  .hud-keys { padding-inline: 2vw; }
+  .hud-keys::before { border-radius: 6px; border-image-width: 20px; }
   .hud-keys .hud-pot::before, .hud-keys .hud-defense::after { display: none; }
 }
 

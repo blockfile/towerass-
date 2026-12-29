@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192" fill="none">
+  <!-- Four fixed 64px corners. Only the straight sections of the two rails stretch. -->
+  <defs>
+    <linearGradient id="gold" x2="1" y2="1">
+      <stop stop-color="#fff3c5"/>
+      <stop offset=".26" stop-color="#d59a4f"/>
+      <stop offset=".56" stop-color="#fff0aa"/>
+      <stop offset=".8" stop-color="#b4773d"/>
+      <stop offset="1" stop-color="#ffe699"/>
+    </linearGradient>
+    <g id="corner">
+      <path d="M1 60V19A18 18 0 0 1 19 1H60" stroke="#ffdf94" stroke-width="2"/>
+      <path d="M5 47V19A14 14 0 0 1 19 5H47" stroke="#c8904f" stroke-width="1.5"/>
+      <path d="M5 46Q6 20 15 15Q20 6 46 5C32 9 23 12 17 17C12 23 9 32 5 46Z" fill="#c18647"/>
+      <path d="M5 34Q8 16 14 14Q16 8 34 5L16 12L12 16Z" fill="#ffe9a5"/>
+      <path d="M12 4 20 12 12 20 4 12Z" stroke="#191624" stroke-width="2" fill="#1f2136"/>
+      <path d="M12 5 19 12 12 19 5 12Z" stroke="#ffe1a2" stroke-width="1.6"/>
+      <path d="M12 7 17 12 12 17 7 12Z" fill="#df923d"/>
+      <path d="m12 7 1 5H7Z" fill="#fff8df"/>
+      <path d="M12 7 17 12 12 16Z" fill="#ffd586"/>
+      <path d="M46 5l5-2 7 2-7 2zm-41 41 2 5-2 7-2-7z" fill="#f9cb75"/>
+      <path d="M24 16 21 21 16 24 19 19Z" fill="#ffdd8a"/>
+    </g>
+  </defs>
+  <rect x="1" y="1" width="190" height="190" rx="18" stroke="url(#gold)" stroke-width="2"/>
+  <rect x="3.5" y="3.5" width="185" height="185" rx="16" stroke="#090f20" stroke-width="3"/>
+  <rect x="5.5" y="5.5" width="181" height="181" rx="14" stroke="#eeba6a" stroke-opacity=".52" stroke-width="1.5"/>
+  <use href="#corner"/>
+  <use href="#corner" transform="translate(192 0) scale(-1 1)"/>
+  <use href="#corner" transform="translate(0 192) scale(1 -1)"/>
+  <use href="#corner" transform="translate(192 192) scale(-1)"/>
+</svg>

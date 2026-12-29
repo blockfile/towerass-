@@ -6,6 +6,7 @@ import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { floorOptions } from '../components/FloorPicker.jsx';
 import { useGuide } from '../components/HowToFight.jsx';
 import LineUp from '../components/LineUp.jsx';
+import { Nameplate } from '../components/Nameplate.jsx';
 import { ClassIcon } from '../components/Shell.jsx';
 import UnspentPoints from '../components/UnspentPoints.jsx';
 import { Glyph, SkillIcon, Spire } from '../components/icons.jsx';
@@ -77,7 +78,7 @@ function Start({ me, online }) {
   const [open, setOpen] = useState(true);
   return (
     <Slab as="form" className="grid gap-5 p-6 sm:p-7" onSubmit={(e) => { e.preventDefault(); send('party.create', { ...to, open }); }}>
-      <h2 className="text-3xl">Start a party</h2>
+      <Nameplate>Start a party</Nameplate>
       <Destination c={c} {...to} onChange={setTo} />
       <p className="-mt-1 text-bone-dim">Everyone who comes along needs level {levelFor(to.floorId, to.difficultyId)}.</p>
       <Check checked={open} onChange={(e) => setOpen(e.target.checked)}>Let anyone join from the open list</Check>
@@ -90,7 +91,7 @@ function Join({ online }) {
   const [code, setCode] = useState('');
   return (
     <Slab as="form" className="grid gap-4 p-6 sm:p-7" onSubmit={(e) => { e.preventDefault(); send('party.join', { code }); }}>
-      <h2 className="text-3xl">Join with a code</h2>
+      <Nameplate>Join with a code</Nameplate>
       <div className="flex items-end gap-3">
         <div className="min-w-0 flex-1">
           <label htmlFor="code" className="mb-1.5 block font-bold">Party code</label>
