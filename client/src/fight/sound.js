@@ -1,8 +1,11 @@
 /** One AudioContext for the whole game. The two buses share a limiter but have independent volume. */
 import { createScore } from './music.js';
 import { makeImpacts } from './percussion.js';
+import { clips, voiceOf } from './combatClips.js';
 
 let ctx, out, master, music, duck, effects, noiseBuffer, impacts, score, scene;
+let creatures, bank, pending, inCombat = false;
+const playing = new Set();
 const KEY = 'ascension.sound';
 function read(key, fallback) {
   try {
@@ -32,6 +35,7 @@ function mix() {
   const now = ctx.currentTime;
   master.gain.setTargetAtTime(active ? 1 : 0, now, .012);
   effects.gain.setTargetAtTime(levels.effects / 100, now, .02);
+  if (active && levels.effects && inCombat) prepareCombatSound();
   music.gain.setTargetAtTime(levels.music / 100, now, .04);
   score(active && levels.music ? scene : null);
 }
@@ -89,6 +93,8 @@ export function unlockSound() {
   const limiter = ctx.createDynamicsCompressor();
   master.connect(limiter).connect(ctx.destination);
   effects = ctx.createGain();
+  creatures = ctx.createGain();
+  creatures.connect(effects);
   music = ctx.createGain();
   duck = ctx.createGain();
   duck.connect(music).connect(master);
@@ -341,9 +347,55 @@ function heard(own, play, group, gap = 0) {
   }
 }
 
+/** One optional download per session. Keep the synthesized attacks available on slow connections. */
+export function prepareCombatSound() {
+  inCombat = true;
+  if (!ctx || !on || !levels.effects || bank || pending) return pending;
+  pending = fetch(new URL('./combat.wav', import.meta.url))
+    .then(response => {
+      if (!response.ok) throw new Error('Missing combat sounds');
+      return response.arrayBuffer();
+    })
+    .then(data => ctx.decodeAudioData(data))
+    .then(buffer => { bank = buffer; })
+    .catch(() => { /* Leave gameplay alone and retry on the next room load. */ })
+    .finally(() => { pending = null; });
+  return pending;
+}
+
+export function endCombatSound() {
+  inCombat = false;
+  for (const source of playing) source.stop();
+  playing.clear();
+}
+
+function sample(key, volume, rate, bus) {
+  if (!bank || !clips[key] || !on || !levels.effects || document.hidden) return false;
+  const [start, duration] = clips[key];
+  const src = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  src.buffer = bank;
+  src.playbackRate.value = rate * (.977 + .046 * Math.random());
+  gain.gain.value = volume;
+  src.connect(gain).connect(bus);
+  src.onended = () => playing.delete(src);
+  playing.add(src);
+  src.start(ctx.currentTime, start / 1000, duration / 1000);
+  return true;
+}
+
+// Fade cries already in progress as well as new ones. Warnings always get priority.
+function quietCreatures(warning) {
+  if (!creatures || (!warning && performance.now() < flashUntil)) return;
+  const now = ctx.currentTime;
+  creatures.gain.cancelScheduledValues(now);
+  creatures.gain.setTargetAtTime(warning ? .16 : .58, now, .005);
+  creatures.gain.setTargetAtTime(1, now + (warning ? .18 : .082), .042);
+}
+
 /** Vary the weight of repeated strikes without changing the critical accent. */
 function impact(kind, volume) {
-  if (!ctx || !on) return;
+  if (!ctx || !on || !levels.effects) return;
   const src = ctx.createBufferSource();
   const amp = ctx.createGain();
   src.buffer = impacts[kind];
@@ -429,6 +481,7 @@ export const sfx = {
   flash(gold) {
     flashUntil = performance.now() + 150;
     duckMusic();
+    quietCreatures(true);
     if (gold) {
       tone(1760, { dur: 0.16, vol: 0.32, type: 'triangle' });
       tone(2640, { dur: 0.1, vol: 0.14 });
@@ -438,6 +491,16 @@ export const sfx = {
     }
   },
   swing: () => heard(true, swish, 'swing', 80),
+  monster(enemy, action, distance) {
+    if (!enemy || !bank || !on || !levels.effects || distance >= 23) return;
+    const boss = enemy.rank === 'boss';
+    const { family, rate } = voiceOf(enemy);
+    const gap = action === 'Hurt' ? (boss ? 1350 : 460) : action === 'Attack' ? 310 : 160;
+    const volume = action === 'Hurt' ? .19 : action === 'Attack' ? .32 : .43;
+    const near = Math.min(1, (23 - distance) / 17);
+    heard(true, () => sample(family + action, volume * near * (boss ? 1.18 : 1), rate, creatures),
+      (boss ? 'boss-' : 'mob-') + action, gap);
+  },
   bossStrike(school) {
     const effect = { neutral: 'impact', earth: 'quake', undead: 'boneSpear', holy: 'holy', ghost: 'phantomHost',
       fire: 'fire', ice: 'frost', wind: 'whirl', poison: 'venomCloud', shadow: 'shadow', water: 'spring' }[school];
@@ -452,9 +515,12 @@ export const sfx = {
       lastHit = now;
       return heard(true, () => {
         // Let the first crack lead, then leave space for the music and warnings.
-        impact('crit', now - lastCritical < 225 ? .33 : .48);
+        const rapid = now - lastCritical < 225;
+        const volume = rapid ? .34 : .54;
+        quietCreatures(false);
+        if (!sample(rapid ? 'flurry' : 'critical', level * volume, 1, effects)) impact('crit', volume);
         lastCritical = now;
-      }, 'critical', 105);
+      }, 'critical', 86);
     }
     if (lastHit && now - lastHit < 65) return;
     lastHit = now;
@@ -494,8 +560,9 @@ export const sfx = {
     tone(330, { to: 82, dur: 0.6, vol: 0.34, type: 'sawtooth' });
     tone(1320, { to: 660, dur: 0.5, vol: 0.16, type: 'triangle', delay: 0.05 });
   },
-  roar() {
+  roar(enemy) {
     duckMusic();
+    if (sample('roar', .59, enemy ? voiceOf(enemy).rate * 1.23 : 1, creatures)) return;
     noise(175, { to: 470, dur: .33, vol: .5, q: .85 });
     noise(630, { to: 88, dur: 1.72, vol: .72, q: 1.2, delay: .15 });
     tone(121, { to: 43, dur: 1.55, vol: .38, type: 'sawtooth', delay: .15 });

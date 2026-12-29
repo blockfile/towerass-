@@ -34,7 +34,7 @@ import { castOffer, stopCast } from './castClock.js';
 import { Shots, lob, showLanding } from './shots.js';
 import { statusColor } from '../components/icons.jsx';
 import { ALLY_SIGNS, signOrder } from './signs.js';
-import { doorSound, sfx } from './sound.js';
+import { doorSound, endCombatSound, prepareCombatSound, sfx } from './sound.js';
 import { useFight } from './store.js';
 import { GOLD, Mark, RED } from './telegraph.js';
 import { Unseen } from './unseen.js';
@@ -66,6 +66,7 @@ const HALL = { x: 0, z: -5.3 };
 
 export class Game {
   constructor({ fightId, layer, calm = false, arenaMode }) {
+    prepareCombatSound();
     this.arenaMode = arenaMode;
     this.onSpan = !!PVP[arenaMode]?.teamSize;
     this.fightId = fightId;
@@ -223,6 +224,7 @@ export class Game {
   }
 
   close() {
+    endCombatSound();
     if (this.arenaMode && this.ready) net.send({ t: 'arena.leave', mode: this.arenaMode });
     this.closed = true;
     for (const f of this.off) f();
@@ -521,6 +523,11 @@ export class Game {
     useFight.setState({ banner: { key: Math.random(), ...banner } });
   }
 
+  monsterSound(unit, action) {
+    if (!this.me || unit?.kind !== 'foe' || unit.view.mirrorOf || unit.gone) return;
+    sfx.monster(ENEMIES[unit.view.enemyId], action, Math.hypot(unit.x - this.me.x, unit.z - this.me.z));
+  }
+
   on(e) {
     const u = this.units.get(e.id);
     const mine = e.id === this.me?.id;
@@ -599,6 +606,7 @@ export class Game {
           this.boss = s;
           this.banner({ title: def.name, sub: `Lv. ${e.unit.level} · ${def.title}`, tone: 'boss' });
           sfx.boss();
+          this.monsterSound(s, 'Attack');
           this.jolt(0.6);
           this.at(e.wake - 0.9, () => !s.gone && s.actor.play('cast'));
         }
@@ -606,6 +614,7 @@ export class Game {
       }
       case 'die':
         if (!u) break;
+        this.monsterSound(u, 'Down');
         u.gone = true;
         u.actor.relax();
         u.actor.die();
@@ -693,7 +702,7 @@ export class Game {
         u.actor.relax();
         u.actor.play('castBig');
         this.jolt(.65);
-        sfx.roar();
+        sfx.roar(ENEMIES[u.view.enemyId]);
         break;
       case 'enraged':
         if (!u) break;
@@ -1015,7 +1024,10 @@ export class Game {
       return;
     }
     if (e.s === 'raiseDead') by?.summons?.strike(this.vfx, u, e.summon, net.now());
-    if (own) sfx.hit(e, SKILLS[e.s]?.poise > 7);
+    if (own) {
+      sfx.hit(e, SKILLS[e.s]?.poise > 7);
+      if (!e.echo && !e.c && !e.low && e.n < u.hp) this.monsterSound(u, 'Hurt');
+    }
     // A rain of needles or a storm hits many times in one moment: one spark for all of it.
     const now = performance.now();
     if (e.low) {
@@ -1223,6 +1235,7 @@ export class Game {
   }
 
   blowLands(m) {
+    if (m.clip) this.monsterSound(m.foe, 'Attack');
     if (m.school) {
       bossImpact(this, m);
       if (m.clip) {

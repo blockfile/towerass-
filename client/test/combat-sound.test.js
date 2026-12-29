@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test, { after, before } from 'node:test';
-import { CLASSES, COMBOS, SKILLS, skillAt } from '@ascension/shared';
-import { listenForSound, setSound, setVolume, sfx, soundLevels, unlockSound } from '../src/fight/sound.js';
+import { CLASSES, COMBOS, ENEMIES, MAX_ATTACK_RATE, SKILLS, skillAt } from '@ascension/shared';
+import { clips, voiceOf } from '../src/fight/combatClips.js';
+import { endCombatSound, listenForSound, prepareCombatSound, setSound, setVolume, sfx, soundLevels, unlockSound } from '../src/fight/sound.js';
 
 // Record oscillators, noise filters and cached one-shots without a sound card.
 let ms = 0;
 const voices = [];
 const impactLevels = [];
+const active = new Set();
 const gain = { setTargetAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {}, exponentialRampToValueAtTime() {} };
 const node = () => ({ connect: (output) => output, start() {}, stop() {} });
 const source = (kind) => ({
@@ -26,11 +29,21 @@ class AudioContext {
   }
   createGain() { return { ...node(), gain: { ...gain } }; }
   createDynamicsCompressor() { return node(); }
+  async decodeAudioData(data) { return { duration: (data.byteLength - 44) / 48000 }; }
   createBufferSource() {
     return {
       ...node(), playbackRate: { value: 1 },
       connect(output) { this.output = output; return output; },
-      start() {
+      stop() { active.delete(this); },
+      start(when, offset, length) {
+        if (length != null) {
+          assert.ok(offset + length <= this.buffer.duration);
+          assert.ok(this.playbackRate.value > .6 && this.playbackRate.value < 1.3);
+          active.add(this);
+          voices.push(['clip', Math.round(offset * 1000), Math.round(length * 1000)]);
+          impactLevels.push(this.output.gain.value);
+          return;
+        }
         assert.ok(this.playbackRate.value >= .95 && this.playbackRate.value <= 1.05);
         if (this.output.gain) impactLevels.push(this.output.gain.value);
         voices.push(['buffer', this.buffer.duration]);
@@ -152,4 +165,61 @@ test('near-simultaneous ally spells share a cue without suppressing either warni
   } finally {
     setSound(true);
   }
+});
+
+test('every enemy has separate audible attack, hurt and defeat sounds inside the mono WAV', async () => {
+  const pcm = await readFile(new URL('../src/fight/combat.wav', import.meta.url));
+  assert.equal(pcm.toString('ascii', 8, 12), 'WAVE');
+  assert.equal(pcm.readUInt16LE(22), 1);
+  assert.equal(pcm.readUInt32LE(24), 24000);
+  assert.equal(pcm.readUInt16LE(34), 16);
+  assert.equal(pcm.toString('ascii', 36, 40), 'data');
+  let end = 44;
+  for (const [key, [start, length]] of Object.entries(clips)) {
+    const from = 44 + start * 48;
+    assert.ok(from >= end, key);
+    end = from + length * 48;
+    assert.ok(end <= pcm.length, key);
+    let peak = 0;
+    for (let i = from; i < end; i += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)));
+    assert.ok(peak > 5000 && peak < 32767, key);
+    assert.equal(pcm.readInt16LE(from), 0);
+    assert.equal(pcm.readInt16LE(end - 2), 0);
+  }
+  for (const enemy of Object.values(ENEMIES)) {
+    const { family } = voiceOf(enemy);
+    for (const action of ['Attack', 'Hurt', 'Down']) assert.ok(clips[family + action], enemy.id);
+  }
+});
+
+test('combat loads once, preserves max-speed crits and limits simultaneous creature calls', async t => {
+  const fetchClip = t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(url)));
+  await Promise.all([prepareCombatSound(), prepareCombatSound()]);
+  assert.equal(fetchClip.mock.callCount(), 1);
+  const crit = () => sfx.hit({ crit: 1 });
+  const hit = () => sfx.monster(ENEMIES.cellarRat, 'Hurt', 3);
+  const dies = () => sfx.monster(ENEMIES.cellarRat, 'Down', 3);
+  const interval = 1000 / MAX_ATTACK_RATE;
+  assert.ok(clips.flurry[1] < interval);
+  assert.deepEqual(play(crit, 600), [['clip', ...clips.critical]]);
+  const opening = impactLevels.at(-1);
+  for (let i = 0; i < 12; i++) {
+    assert.deepEqual(play(() => { crit(); crit(); }, interval), [['clip', ...clips.flurry]]);
+    assert.ok(impactLevels.at(-1) < opening);
+  }
+  assert.deepEqual(play(() => { hit(); hit(); dies(); dies(); }), [['clip', ...clips.ratHurt], ['clip', ...clips.ratDown]]);
+  assert.deepEqual(play(() => sfx.monster(ENEMIES.golem, 'Attack', 40)), []);
+  assert.deepEqual(play(() => sfx.monster(ENEMIES.golem, 'Attack', 6)), [['clip', ...clips.constructAttack]]);
+  assert.deepEqual(play(() => sfx.roar(ENEMIES.embermaw)), [['clip', ...clips.roar]]);
+  try {
+    setVolume('effects', 0);
+    assert.deepEqual(play(() => { crit(); hit(); dies(); }, 900), []);
+    setVolume('effects', 78);
+    setSound(false);
+    assert.deepEqual(play(() => { crit(); hit(); dies(); }, 900), []);
+  } finally {
+    setSound(true);
+    endCombatSound();
+  }
+  assert.equal(active.size, 0);
 });
