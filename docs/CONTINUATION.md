@@ -2,6 +2,13 @@
 
 Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost:5180 and the API listens on port 4100. Saving a file under `server/src` or `shared/src` during development restarts the server and ends active fights.
 
+## Boss attacks
+
+- All 100 bosses have two named sequences in `shared/src/signatures.js`. Each boss opens with the first, uses two moves from its usual pool, then returns to its signature. Below 50% HP the second sequence replaces the first at the next opportunity. A root or silence can delay a sequence. Raid mechanics and each boss’s existing ailment attacks continue between sequences.
+- The bestiary property determines the attack style, including the speed and width of projectiles and expanding waves. Neutral is shown as Physical. Existing ward cards apply to direct hits as before. The new attacks use the same armor, guard, evasion and parry rules. The Ascendant has a 2% HP adjustment to keep its three raid objectives within the normal pacing target.
+- `server/src/game/enemies.js` owns the attack clock and aim. Curving, winding and forked paths share local coordinates across `shared/src/combat.js`, `client/src/three/attackPath.js` and `client/src/fight/bossEffects.js`. The server locks shots at the flash. Red edges warn of damage and gold edges mark a parryable blow. The meter under the attack name fills to release, so a projectile can still take time to reach the player.
+- To check the sequences, run `npm test -w server -- test/signatures.test.js` and `node --test client/test/bossEffects.test.js`. For repeat farming estimates, run `node server/scripts/farming.mjs 1 81-100 normal,legendary 5,8 skilled prepared`. This models one attempt per team and floor with repeat puzzles skipped.
+
 ## Stair puzzles and route votes
 
 - The two gates show how many living, connected heroes are standing in each room. The shared eight-second countdown begins when at least half gather in one. A lead change starts a fresh countdown. A tie keeps the counting room, with the left gate winning a simultaneous tie. If everyone gathers in one room the gate closes immediately. The whole party enters together and earns only that room’s bonus when it clears.

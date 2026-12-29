@@ -1,6 +1,6 @@
 import { parryBreak } from './cardDamage.js';
 /** Shots of both sides, and the rings that spread from an enemy's slam. Methods of Fight. */
-import { skillAt, GRACE, PARRY, forward } from '@ascension/shared';
+import { skillAt, GRACE, PARRY, forward, shotYaw } from '@ascension/shared';
 import { PAD, r2, r3 } from './measure.js';
 
 export const missiles = {
@@ -36,8 +36,7 @@ export const missiles = {
       const list = [];
       let until = 0;
       for (let i = 0; i < s.n; i++) {
-        const round = s.spread >= Math.PI * 2;
-        const a = foe.yaw + turn + w * (s.spin ?? 0) + (s.n === 1 ? 0 : round ? (i / s.n) * s.spread : (i / (s.n - 1) - 0.5) * s.spread);
+        const a = shotYaw(b.aim ?? (foe.yaw + turn), s, i, w);
         const [fx, fz] = forward(a);
         const x = foe.x + fx * foe.radius * 0.8;
         const z = foe.z + fz * foe.radius * 0.8;

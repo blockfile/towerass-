@@ -70,11 +70,26 @@ export const haste = (stats, swift = 0) => Math.min(1.9, Math.min(1.6, 0.6 + 0.4
 export const givesWay = (basic, wind) => wind + (basic.hits - 1) * basic.every + 0.05;
 export const moveSpeed = (stats, swift = 0, slow = 0) => 5.3 * haste(stats, swift) * (1 - slow) * (1 + (stats.cardPace?.move ?? stats.cards?.lostSandal ?? 0) / 100);
 
+/** A full circle has no duplicate final projectile. */
+export function shotYaw(yaw, shots, i, wave = 0) {
+  const { n, spread, spin = 0 } = shots;
+  const side = n === 1 ? 0 : spread >= Math.PI * 2 ? i / n : i / (n - 1) - .5;
+  return yaw + spin * wave + side * spread;
+}
+
 export const forward = (yaw) => [Math.sin(yaw), Math.cos(yaw)];
 export const yawTo = (ax, az, bx, bz) => Math.atan2(bx - ax, bz - az);
 export function angleBetween(a, b) {
   const d = Math.abs(a - b) % (Math.PI * 2);
   return d > Math.PI ? Math.PI * 2 - d : d;
+}
+
+/** Lateral offset along a curving attack. Mirror these three functions in the floor shader. */
+export function pathOffset(k, bend, t) {
+  if (k === 'snake') return bend * Math.sin(t * Math.PI * 2);
+  if (k === 'bow') return bend * 4 * t * (1 - t);
+  if (k === 'fork') return bend * Math.max(0, (t - .28) / .72);
+  return 0;
 }
 
 /**
@@ -95,10 +110,16 @@ export function inShape(s, px, pz, pad = BODY * 0.6) {
     case 'cone':
       if (dist > s.r + pad) return false;
       return dist < pad * 2 || angleBetween(Math.atan2(dx, dz), s.yaw) <= s.arc / 2 + Math.asin(Math.min(1, pad / dist));
+    case 'snake':
+    case 'bow':
+    case 'fork':
     case 'line': {
       const [fx, fz] = forward(s.yaw);
       const along = dx * fx + dz * fz;
-      return along >= -pad && along <= s.len + pad && Math.abs(dx * fz - dz * fx) <= s.w / 2 + pad;
+      if (along < -pad || along > s.len + pad) return false;
+      const lateral = dx * fz - dz * fx;
+      const offset = pathOffset(s.k, s.bend, Math.min(1, Math.max(0, along / s.len)));
+      return Math.abs((s.k === 'fork' ? Math.abs(lateral) : lateral) - offset) <= s.w / 2 + pad;
     }
     case 'safe':
       return !s.spots.some(([x, z, r]) => Math.hypot(px - x, pz - z) <= r - pad * 0.5);

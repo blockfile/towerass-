@@ -11,6 +11,7 @@
 import { BESTIARY } from './bestiary.js';
 import { BOSS_AILMENTS } from './ailments.js';
 import { PATTERNS } from './patterns.js';
+import { SIGNATURES } from './signatures.js';
 import { FLOOR_ROWS } from './tower.js';
 import a from './foes/f001-010.js';
 import b from './foes/f011-020.js';
@@ -42,16 +43,18 @@ export function minionsOf(floorId) {
 
 export const BOSSES = FLOOR_ROWS.map(([, , id, name, title, patterns, later], i) => {
   const { radius, speed } = BY_FLOOR[i + 1].boss;
-  const watch = patterns.split(' ').map((p) => PATTERNS[p].hint);
+  const signatures = SIGNATURES[id];
   return {
     id, name, title,
-    /** What to watch for, in the player's words. */
-    desc: `Watch for ${watch[0]} and ${watch[1]}.`,
+    signatures,
+    desc: `Opens with ${PATTERNS[signatures[0]].name}. Below half HP, watch for ${PATTERNS[signatures[1]].name}.`,
     rank: 'boss', ...profile(id, radius),
     ailments: BOSS_AILMENTS[id],
     floorId: i + 1,
     speed, radius,
-    hp: 1,
+    // The Ascendant's two new sequences overlap its three raid objectives.
+    // Leave time to handle both within the final fight's eight-minute budget.
+    hp: id === 'theAscendant' ? .98 : 1,
     patterns: patterns.split(' '),
     later: later.split(' '),
   };

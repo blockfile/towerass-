@@ -425,6 +425,11 @@ export const sfx = {
     }
   },
   swing: () => heard(true, swish, 'swing', 80),
+  bossStrike(school) {
+    const effect = { neutral: 'impact', earth: 'quake', undead: 'boneSpear', holy: 'holy', ghost: 'phantomHost',
+      fire: 'fire', ice: 'frost', wind: 'whirl', poison: 'venomCloud', shadow: 'shadow', water: 'spring' }[school];
+    heard(true, SKILL_SOUND[effect], 'boss-strike', 110);
+  },
   hit({ crit, low, e, echo, dot, c }, heavy) {
     // Combo splash, echoes and status damage are already represented by the original hit.
     if (echo || dot || c) return;

@@ -6,6 +6,7 @@
  *   CLEAR              GLSL: float clearOf(vec3 world), 1 where nothing is warned of
  *   clearing           the uniforms it needs, shared by all materials
  */
+import { attackPath } from './attackPath.js';
 import * as THREE from 'three';
 
 const MOST = 6;
@@ -15,6 +16,7 @@ const LEFT = 0.3;
 export const clearing = { warned: { value: 0 }, warnings: { value: Array.from({ length: MOST }, () => new THREE.Matrix4()) } };
 
 export const CLEAR = /* glsl */ `
+  ${attackPath}
   uniform int warned; uniform mat4 warnings[${MOST}];
   /** Below 0 inside: the shapes of the warnings, see telegraph.js. */
   float warnedAt(mat4 m, vec2 w) {
@@ -26,7 +28,7 @@ export const CLEAR = /* glsl */ `
     if (kind == 0) return r - m[1].x;
     if (kind == 1) return max(m[1].x - r, r - m[1].y);
     if (kind == 2) return max(r - m[1].x, r * (abs(atan(p.x, p.y)) - m[1].y));
-    if (kind == 3) return max(abs(p.x) - m[1].y, abs(p.y - m[1].x * 0.5) - m[1].x * 0.5);
+    if (kind == 3 || kind >= 6) return pathField(kind, p, m[1].xyz);
     if (kind == 4) {
       float d = 100.0;
       for (int i = 1; i < 4; i++) if (m[i].z > 0.0) d = min(d, length(p - m[i].xy) - m[i].z);

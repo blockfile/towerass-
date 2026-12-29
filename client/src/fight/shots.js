@@ -1,12 +1,13 @@
 /**
- * Everything that flies, on the room's clock. A hero's shots look like the skill they came from; an enemy's are red and
- * have a ring on the ground, because only what can hurt a hero does.
+ * Everything that flies, on the room's clock. A hero's shots look like the skill they came from; a boss uses its element.
+ * Only hostile shots carry a red ring on the ground.
  *   shots.add(e, own, by)   from a 'shots' event, `by` the unit it comes from;  shots.take(id) removes one and returns it
  *   shots.update(now, dt, camera, vfx)   once a frame
  *   lob, showLanding   for what an enemy throws onto a place instead of at someone
  */
 import * as THREE from 'three';
-import { forward } from '@ascension/shared';
+import { ATTACK_STYLE } from './attackStyle.js';
+import { ENEMIES, forward } from '@ascension/shared';
 import { ease } from '../three/kit.js';
 import { fxOf } from '../three/spells.js';
 import { AFTER_HERO, UPRIGHT } from '../three/swarm.js';
@@ -25,6 +26,7 @@ const V = new THREE.Vector3();
 const S = new THREE.Vector3();
 const Q = new THREE.Quaternion();
 const TURN = new THREE.Quaternion();
+const rockTurn = new THREE.Euler();
 
 /** Unlit, so that shots glow in any light; each facet has its own shade to keep them solid. */
 function flying(geometry, max) {
@@ -56,7 +58,12 @@ const octa = (x, y, z) => facets(new THREE.OctahedronGeometry(1, 0)).scale(x, y,
 export class Shots {
   constructor(root) {
     this.all = new Map();
-    this.looks = { gem: flying(octa(1, 1, 1), 260), blade: flying(octa(0.4, 2, 0.16), 120), lance: flying(octa(0.55, 3.6, 0.55), 24), note: flying(noteShape(), 40) };
+    this.looks = {
+      fang: flying(octa(.69, 2.9, .65), 180),
+      edge: flying(octa(1.45, 1.9, .27), 180),
+      pearl: flying(facets(new THREE.IcosahedronGeometry(1, 1)), 180),
+      coal: flying(facets(new THREE.IcosahedronGeometry(1)), 180),
+      gem: flying(octa(1, 1, 1), 260), blade: flying(octa(0.4, 2, 0.16), 120), lance: flying(octa(0.55, 3.6, 0.55), 24), note: flying(noteShape(), 40) };
     this.marks = new THREE.InstancedMesh(new THREE.RingGeometry(0.72, 1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff2f49', transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }), 260);
     this.marks.renderOrder = 3;
     this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }), 60);
@@ -77,12 +84,17 @@ export class Shots {
   add({ side, fx: name, r, born, until, list }, own, by) {
     const foe = side === 'foe';
     const look = by?.throws;
+    const style = by?.view?.boss && ATTACK_STYLE[ENEMIES[by.view.enemyId].property];
     /** A skill learned well throws brighter things with a longer trail. */
     const rich = by?.lastCast?.fx === name ? by.lastCast.rich : 0;
     const fx = foe ? null : fxOf(name);
     const kind = foe
       ? { foe, own, mesh: this.looks.gem, color: FOE, spark: look?.spark ?? FOE_SPARK, size: r * (look?.size ?? 1), stretch: 1.5, trail: (look?.trail ?? 0) * 0.6, halo: look ? r * 5.5 : 0, glow: look && new THREE.Color(look.tint).multiplyScalar(0.75), from: look?.mouth[0] ?? FLY_AT }
       : { foe, own, fx: name, rich, mesh: this.looks[fx.shot.look], color: new THREE.Color(fx.color).multiplyScalar(own ? 1.7 : 1.1), spark: fx.spark, size: r * fx.shot.size, stretch: 2.4, trail: fx.shot.trail * (own ? 1 : 0.4) * (1 + rich * 0.6), halo: ((fx.shot.halo ?? 0) + (rich ? 1.6 + rich * 0.7 : 0)) * r, glow: new THREE.Color(fx.spark).multiplyScalar(own ? 0.8 : 0.4), from: FLY_AT };
+    if (foe && style) Object.assign(kind, {
+      color: new THREE.Color(style.light), mesh: this.looks[style.shot], size: r,
+      halo: r * 6, glow: new THREE.Color(style.color), spark: style.color, trail: .42,
+    });
     for (const [id, x, z, vx, vz] of list) this.all.set(id, { ...kind, r, born, until, x, z, vx, vz });
   }
   take(id) {
@@ -109,6 +121,7 @@ export class Shots {
       V.set(s.x + s.vx * age, FLY_AT + (s.from - FLY_AT) * (1 - ease(Math.min(1, age / SETTLE))), s.z + s.vz * age);
       if (mesh === note) Q.copy(camera.quaternion).multiply(UPRIGHT).multiply(TURN.setFromAxisAngle(UP, Math.sin(age * 11) * 0.35));
       else Q.setFromAxisAngle(UP, Math.atan2(s.vx, s.vz)).multiply(LYING);
+      if (mesh === this.looks.coal) Q.setFromEuler(rockTurn.set(age * 5, age * 8, 0));
       if (mesh === gem) S.set(size * 1.15, size * s.stretch, size * 1.15);
       else S.setScalar(mesh === note ? size * 2.4 : size);
       mesh.setMatrixAt(mesh.count, M.compose(V, Q, S));

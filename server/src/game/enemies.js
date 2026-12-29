@@ -24,6 +24,27 @@ const grown = (shape, radius) => {
 const casts = (id) => PATTERNS[id].steps.some((s) => s.shots || s.summon || s.sky || s.clip === 'cast' || s.clip === 'castBig');
 const travels = (id) => PATTERNS[id].steps.some((s) => s.move);
 
+// Flight and wave profiles change the timing and space to dodge, never the
+// reaction window or a hero's elemental matchup against this monster.
+const pace = {
+  neutral: [1, 1], fire: [1.05, 1.05], water: [.9, 1.18], earth: [.83, 1.28],
+  wind: [1.22, .8], holy: [1.1, .9], poison: [.8, 1.24], ice: [1.14, .85],
+  undead: [.95, 1.08], shadow: [1.12, .94], ghost: [1.04, .87],
+};
+
+function attune(step, property) {
+  const [speed, width] = pace[property];
+  if (step.shots) {
+    const s = step.shots;
+    return { ...step, shots: { ...s, speed: s.speed * speed, r: s.r * width } };
+  }
+  if (step.wave) {
+    const w = step.wave;
+    return { ...step, wave: { ...w, speed: w.speed * speed, width: w.width * width } };
+  }
+  return step;
+}
+
 export const enemies = {
   addPoise(foe, n, by) {
     if (foe.dead || foe.brokenUntil > this.now || !n) return;
@@ -175,6 +196,12 @@ export const enemies = {
     return id && { id, since: this.now };
   },
   choosePattern(foe, gap, near = false) {
+    // Count launched sequences, not choices. A retarget or approach must not
+    // consume the opener. Keep the raid's own phase-specific pool between them.
+    if (foe.boss && foe.def.signatures && !foe.untilSignature) {
+      const id = foe.def.signatures[+foe.wounded];
+      if (this.able(foe, id)) return id;
+    }
     const d = gap - Math.max(0, foe.radius - 0.6);
     const all = foe.wounded ? [...foe.def.patterns, ...foe.def.later, ...foe.def.later] : foe.def.patterns;
     const can = all.filter((id) => this.able(foe, id));
@@ -231,6 +258,10 @@ export const enemies = {
   begin(foe, id) {
     foe.want = null;
     foe.last = id;
+    if (foe.boss && foe.def.signatures) {
+      if (foe.def.signatures.includes(id)) foe.untilSignature = 2;
+      else if (foe.untilSignature) foe.untilSignature--;
+    }
     if (PATTERNS[id].once) foe.called = true;
     foe.plan = { beats: beatsOf(id), inflict: foe.def.ailments?.[id], beat: -1, queue: [], clear: this.now, gridYaw: yawTo(foe.x, foe.z, foe.target.x, foe.target.z) };
     this.runPlan(foe, 0);
@@ -238,9 +269,13 @@ export const enemies = {
 
   runPlan(foe, dt) {
     const { plan } = foe;
+    // Long volleys may span the end of a veil. Clear the search indicator
+    // without moving the origin of any strike already shown.
+    if (foe.hunt && this.seenHeroes().length) foe.hunt = null;
     if (!plan.queue.length && this.now >= plan.clear) {
       plan.beat += 1;
       if (plan.beat >= plan.beats.length) return void this.rest(foe);
+      plan.anchor = null;
       const base = this.now;
       plan.queue = plan.beats[plan.beat].map((step) => ({ step, t0: base + (step.after ?? 0) }));
     }
@@ -274,6 +309,7 @@ export const enemies = {
   /** Put a blow's warning on the ground. */
   warn(foe, step) {
     const { rng } = this;
+    if (foe.boss) step = attune(step, foe.def.property);
     const targets = this.marks(foe);
     if (!targets.length) return void this.rest(foe);
     const main = targets.includes(foe.target) || foe.target?.statuses?.has('taunt') ? foe.target : rng.pick(targets);
@@ -295,7 +331,7 @@ export const enemies = {
       this.emit('blink', { id: foe.id, x: r2(foe.x), z: r2(foe.z), yaw: r2(foe.yaw) });
     }
     const add = (shape, more) => {
-      const b = { id: this.nextId++, foe, step, shape, target: main, t0, flash, hit, parry: !!step.parry, track, locked: false, parried: false, released: false, answered: new Set(), flinched: new Set(), ...more };
+      const b = { id: this.nextId++, foe, move: foe.last, step, shape, target: main, t0, flash, hit, parry: !!step.parry, track, locked: false, parried: false, released: false, answered: new Set(), flinched: new Set(), ...more };
       this.blows.push(b);
       if (!b.track && !shape) b.locked = true;
       this.emit('warn', this.blowView(b));
@@ -303,7 +339,21 @@ export const enemies = {
     const turn = step.turn ?? 0;
     if (!step.shape) {
       if (blind) foe.yaw = yawTo(foe.x, foe.z, main.x, main.z) + astray;
-      return void add(null, { locked: !track });
+      return void add(null, { locked: !track, ...(step.shots && !track && { aim: foe.yaw + turn }) });
+    }
+    // Capture the aim once per beat so a staggered sweep cannot stack all
+    // its tines by following a running player. Hail reacquires on each drop.
+    if (step.fixed && !track) {
+      foe.plan.anchor ??= { x: main.x, z: main.z, yaw: yawTo(foe.x, foe.z, main.x, main.z) + astray };
+      foe.yaw = foe.plan.anchor.yaw;
+    }
+    if (step.from === 'prey' || step.from === 'petal') {
+      const anchor = foe.plan.anchor;
+      const centre = step.from === 'prey' ? main : anchor;
+      const [fx, fz] = forward(anchor.yaw + turn);
+      const off = step.offset ?? 0;
+      const [x, z] = this.ground.place(centre.x + fx * off + (blind ? astray * 3 : 0), centre.z + fz * off);
+      return void add({ ...step.shape, x, z }, { locked: true });
     }
     if (step.shape.k === 'safe') {
       const spots = [];
@@ -339,7 +389,7 @@ export const enemies = {
       }
       return;
     }
-    const yaw = (step.track ? foe.yaw : yawTo(foe.x, foe.z, main.x, main.z)) + astray;
+    const yaw = foe.plan.anchor?.yaw ?? ((step.track ? foe.yaw : yawTo(foe.x, foe.z, main.x, main.z)) + astray);
     if (blind || (!step.track && !turn)) foe.yaw = yaw;
     // A charge gets its way at the flash, also when it was aimed blindly.
     add({ ...grown(step.shape, foe.radius), x: foe.x, z: foe.z, yaw: yaw + turn }, { turn, track: track || step.move === 'dash', locked: !track && step.move !== 'dash' });
@@ -351,7 +401,13 @@ export const enemies = {
     if (shape) Object.assign(shape, { x: foe.x, z: foe.z, yaw: foe.yaw + (b.turn ?? 0) });
     if (this.now < b.flash) return;
     b.locked = true;
-    if (!shape) return;
+    if (!shape) {
+      if (b.step.shots) {
+        b.aim = foe.yaw + (b.step.turn ?? 0);
+        if (foe.boss) this.emit('lock', { id: b.id, aim: r3(b.aim) });
+      }
+      return;
+    }
     if (b.step.move === 'dash') {
       const [fx, fz] = forward(shape.yaw);
       const [x1, z1] = this.ground.place(foe.x + fx * shape.len, foe.z + fz * shape.len, Math.min(1.2, foe.radius));
@@ -364,6 +420,7 @@ export const enemies = {
   blowView(b) {
     return {
       id: b.id, by: b.foe.id, s: b.shape && tidyShape(b.shape), t0: r3(b.t0), flash: r3(b.flash), hit: r3(b.hit), clip: b.step.clip ?? null,
+      ...(b.foe.boss && { move: b.move, school: b.foe.def.property, ...(b.step.shots && { volley: b.step.shots, ...(b.aim != null && { aim: r3(b.aim) }) }) }),
       ...(b.foe.boss && b.step.inflict && { ailment: b.step.inflict.id }),
       ...(b.parry && { parry: 1 }), ...(!b.locked && { track: 1 }), ...(b.turn && { turn: r2(b.turn) }), ...(b.go && { go: b.go.map(r3) }), ...(b.step.sky && { sky: 1 }),
     };
@@ -393,7 +450,7 @@ export const enemies = {
       for (const h of this.standing()) {
         if (b.answered.has(h.id) || this.safeAt(h, b.hit)) continue;
         const p = this.posAt(h, b.hit);
-        if (inShape(b.shape, p.x, p.z, PAD)) this.hurt(h, b.step.dmg, b.foe, b.hit, b.step.inflict, b.step.move || b.foe.last === 'charge' ? 'charge' : b.shape.k === 'cone' ? 'melee' : 'area');
+        if (inShape(b.shape, p.x, p.z, PAD)) this.hurt(h, b.step.dmg, b.foe, b.hit, b.step.inflict, b.step.move ? 'charge' : b.parry || b.shape.k === 'cone' ? 'melee' : 'area');
         if (this.result) return;
       }
     }

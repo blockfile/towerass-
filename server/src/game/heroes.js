@@ -325,7 +325,7 @@ export const heroes = {
     h.skill.hits += 1;
     const exposed = n > h.shield;
     const breaksCast = h.casting && exposed;
-    this.lose(h, n, foe.id, { deadly: true, type });
+    this.lose(h, n, foe.id, { deadly: true, type, ...(foe.boss && { school: foe.def.property }) });
     // Only an enemy hit through the shield can break concentration. Damage over time and shared losses bypass hurt().
     if (breaksCast && (h.hp >= 1 || h.graceLeft)) {
       const cancelled = this.cancelCast(h, at);

@@ -16,7 +16,7 @@ import { initCards, startRoom } from './cardActions.js';
  *
  * Events sent to players (`k` is the kind, `id` the unit it is about, all times in room time, `l` a skill's level):
  *   stage   { stage: intro|way|wave|breath|boss|won|lost, until?, walked }      spawn { unit, at, wake }    die { id }      left { id }
- *   warn    { by, s, t0, flash, hit, parry, track, clip, go?, sky?, ailment? }   lock { id, s, go? }          cancel { ids }
+ *   warn    { by, s, t0, flash, hit, parry, track, clip, go?, sky?, ailment?, school?, move?, volley?, aim? }   lock { id, s?, go?, aim? }          cancel { ids }
  *   shots   { by, side, r, born, until, fx, list: [[id, x, z, vx, vz]] }                            gone { id, x, z, blast? }
  *   ring    { id, by, x, z, r0, speed, width, born, until }  blink { id, x, z, yaw }                phase { id }
  *   cast    { id, s, l, at, hit, x, z, yaw, tx, tz, allyId?, ready }  dodge { id, at, dx, dz }   parry { id, at }

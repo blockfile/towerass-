@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ENEMIES, ATTRS, BOUND, CLASSES, SUPERIOR, dodgeRecharge, PARRY, POTIONS, POTION_GAP, POTIONS_PER_RUN, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
-import { Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
+import { ATTACK_STYLE } from './attackStyle.js';
+import { PATTERNS, ENEMIES, ATTRS, BOUND, CLASSES, SUPERIOR, dodgeRecharge, PARRY, POTIONS, POTION_GAP, POTIONS_PER_RUN, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { ElementIcon, Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
 import HoverTip from '../components/HoverTip.jsx';
 import SkillTip, { BindingTip } from '../components/SkillTip.jsx';
 import { PropertyTip } from '../components/MonsterProfile.jsx';
@@ -229,6 +230,32 @@ function Finial({ right }) {
   );
 }
 
+function BossMove({ attack }) {
+  const { name, icon, light } = ATTACK_STYLE[attack.school];
+  const bar = useRef(null);
+  useEffect(() => {
+    // Sample the room clock directly, including when joining mid-cast.
+    let frame;
+    const tick = () => {
+      const left = Math.max(0, (attack.hit - net.now()) / (attack.hit - attack.at));
+      bar.current.style.transform = 'scaleX(' + (1 - Math.min(left, 1)) + ')';
+      if (left) frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [attack.at, attack.hit]);
+  const cue = attack.parry ? 'Parry' : attack.shot ? 'Shots' : attack.summon ? 'Summon' : 'Dodge';
+  return (
+    <div className="boss-move" style={{ '--ink': light, '--cue': attack.parry ? '#ffd768' : '#ff907c' }}>
+      <ElementIcon id={icon} className="boss-element" title={name} />
+      <span>{name}</span>
+      <b>{PATTERNS[attack.id]?.name}</b>
+      <strong>{cue}</strong>
+      <i ref={bar} />
+    </div>
+  );
+}
+
 function Boss({ game, boss, compact }) {
   return (
     <div className={cx('boss-plate', boss.wounded && 'is-wounded', boss.broken && 'is-broken')}>
@@ -250,13 +277,14 @@ function Boss({ game, boss, compact }) {
         </div>
         <span>{boss.broken ? 100 : boss.brk}%</span>
       </div>
-      {(boss.incoming || boss.wounded || boss.pressure > 0 || boss.broken || boss.searches || boss.statuses.length > 0) && (
+      {(boss.attack || boss.incoming || boss.wounded || boss.pressure > 0 || boss.broken || boss.searches || boss.statuses.length > 0) && (
         <div className="boss-effects flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          {boss.attack && <BossMove attack={boss.attack} />}
           {boss.incoming && (
             <span role="alert" className="boss-alert">
               <HoverTip data-inspect="" className="boss-warning" tip={<StatusTip id={boss.incoming} source="Incoming" />}>
                 <Sign id={boss.incoming} className="size-5" />
-                Incoming · {boss.incoming === 'frightened' ? 'Fear' : STATUSES[boss.incoming].name}
+                {boss.incoming === 'frightened' ? 'Fear' : STATUSES[boss.incoming].name}
               </HoverTip>
             </span>
           )}

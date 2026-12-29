@@ -503,6 +503,8 @@ export const skills = {
     if (foe.hp <= 0) this.kill(foe);
     else if (foe.boss && !foe.wounded && foe.hp < foe.maxHp / 2) {
       foe.wounded = true;
+      foe.untilSignature = 0;
+      foe.want = null;
       foe.called = false;
       foe.restUntil = Math.max(foe.restUntil, this.now + 0.9);
       this.emit('phase', { id: foe.id });

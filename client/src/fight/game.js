@@ -22,6 +22,8 @@ import { strikeWith } from '../three/spells.js';
 import { Vfx } from '../three/vfx.js';
 import { net } from '../net/socket.js';
 import { Auras } from './auras.js';
+import { ATTACK_STYLE } from './attackStyle.js';
+import { BossEffects, bossImpact } from './bossEffects.js';
 import { blowStyle, placeBlow } from './blows.js';
 import { showBlast, showCast, showCombo, showResisted } from './casting.js';
 import { castOffer, stopCast } from './castClock.js';
@@ -80,6 +82,7 @@ export class Game {
     this.blows = new Set();
     this.marks = new Map();
     this.shots = new Shots(this.root);
+    this.bossEffects = new BossEffects(this.root);
     this.rings = new Map();
     this.frames = [];
     this.later = [];
@@ -214,6 +217,7 @@ export class Game {
     this.encounterArt.dispose();
     this.vfx.dispose();
     this.shots.dispose();
+    this.bossEffects.dispose();
     for (const m of [this.reticle, this.footing]) {
       m.geometry.dispose();
       m.material.dispose();
@@ -556,6 +560,10 @@ export class Game {
         const m = this.marks.get(e.id);
         if (!m) break;
         m.track = false;
+        if (e.aim != null) {
+          m.aim = e.aim;
+          break;
+        }
         m.s = e.s;
         m.mark?.set(e.s);
         if (e.go) this.carry(m, e.go);
@@ -577,11 +585,14 @@ export class Game {
         break;
       }
       case 'ring': {
-        const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.55, 56, 1, true), glowMaterial('#ff4a5f', 1.5, { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const source = this.units.get(e.by);
+        const school = source?.view.boss && ENEMIES[source.view.enemyId].property;
+        const tint = ATTACK_STYLE[school]?.color;
+        const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.55, 56, 1, true), glowMaterial(tint ?? '#ff4a5f', 1.5, { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
         wall.position.set(e.x, 0.27, e.z);
-        const mark = new Mark({ k: 'ring', x: e.x, z: e.z, r: e.r0, w: e.width }, RED, { order: 3 });
+        const mark = new Mark({ k: 'ring', x: e.x, z: e.z, r: e.r0, w: e.width }, RED, { order: 3, tint });
         this.root.add(wall, mark.object);
-        this.rings.set(e.id, { ...e, wall, mark });
+        this.rings.set(e.id, { ...e, wall, mark, school, foe: source });
         break;
       }
       case 'blink':
@@ -857,7 +868,7 @@ export class Game {
     if (u.kind === 'hero') {
       u.actor.flash('#ff3b4e', 1.3);
       if (!u.actor.clip || u.actor.clip === 'hit') u.actor.play('hit');
-      this.vfx.emit({ at: u.actor.at(0.55), n: 18, color: '#ff4a5f', speed: 4, up: 1.6, life: 0.5, size: 0.055 });
+      this.vfx.emit({ at: u.actor.at(0.55), n: 18, color: ATTACK_STYLE[e.school]?.light ?? '#ff4a5f', speed: 4, up: 1.6, life: 0.5, size: 0.055 });
       this.float(u, String(e.n), 'hurt');
       if (mine) {
         this.jolt(0.55);
@@ -1012,7 +1023,7 @@ export class Game {
   warn(b) {
     const foe = this.units.get(b.by);
     const gold = !!b.parry;
-    const m = { ...b, foe, casts: b.clip?.startsWith('cast') ? foe?.throws : null, gold, track: !!b.track, turn: b.turn ?? 0, lit: false, landed: false, mark: b.s && new Mark(b.s, gold ? GOLD : RED, { gold }) };
+    const m = { ...b, foe, casts: b.clip?.startsWith('cast') ? foe?.throws : null, gold, track: !!b.track, turn: b.turn ?? 0, lit: false, landed: false, mark: b.s && new Mark(b.s, gold ? GOLD : RED, { gold, tint: ATTACK_STYLE[b.school]?.color }) };
     if (m.mark) this.root.add(m.mark.object);
     this.marks.set(b.id, m);
     if (foe && b.clip) foe.actor.threaten(b.clip, b.t0, b.flash, b.hit);
@@ -1056,7 +1067,7 @@ export class Game {
       if (!u) continue;
       u.time.value = time;
       u.aiming.value = m.track && !m.lit ? 1 : 0;
-      u.alpha.value = now > m.hit ? Math.max(0, 1 - (now - m.hit) / 0.18) : Math.min(1, (now - m.t0) / 0.12);
+      u.alpha.value = Math.max(0, Math.min(1, (now - m.t0) / .12, (m.hit + .18 - now) / .18));
       u.lit.value = m.lit ? Math.exp(-(now - m.flash) * 9) + (now > m.hit ? 0.7 : 0) : 0;
       u.shut.value = m.lit ? Math.min(1, (now - m.flash) / (m.hit - m.flash)) : 0;
     }
@@ -1067,7 +1078,11 @@ export class Game {
     const color = m.gold ? '#ffc21f' : '#ff2f49';
     m.foe.actor.flash(color, 1.5);
     m.foe.alarm = m.hit;
-    if (m.sky && m.casts) lob(this.vfx, m.casts, m.foe, m.s, Math.max(0.05, m.hit - net.now()));
+    if (m.sky && m.school && m.hit > net.now()) {
+      const { color, light } = ATTACK_STYLE[m.school];
+      const shape = ['holy', 'undead'].includes(m.school) ? 'sword' : m.school === 'earth' ? 'rock' : 'gem';
+      this.vfx.fall(m.s, color, light, { shape, life: Math.max(.04, m.hit - net.now()), size: shape === 'sword' ? .64 : .33, from: [0, 6.2, 0] });
+    } else if (m.sky && m.casts && !m.school) lob(this.vfx, m.casts, m.foe, m.s, Math.max(0.05, m.hit - net.now()));
     if (m.clip) {
       const at = m.foe.actor.at(0.95);
       this.vfx.alarm(at, color, 2.4 + m.foe.radius * 1.4, 0.22);
@@ -1077,6 +1092,15 @@ export class Game {
   }
 
   blowLands(m) {
+    if (m.school) {
+      bossImpact(this, m);
+      if (m.clip) {
+        if (m.gold || m.go) sfx.swing();
+        else sfx.bossStrike(m.school);
+        if (m.s?.k === 'circle') this.jolt(.28 * Math.max(.15, 1 - Math.hypot(m.s.x - this.me.x, m.s.z - this.me.z) / 14));
+      }
+      return;
+    }
     if (!m.s) return;
     const big = m.s.k !== 'line' && m.s.k !== 'cone';
     if (m.s.k === 'cone' && m.foe) this.vfx.sweep(V.set(m.foe.x, 0.85, m.foe.z), '#ffd9c0', { yaw: m.s.yaw, r: m.s.r, arc: m.s.arc, life: 0.22 });
@@ -1359,6 +1383,7 @@ export class Game {
     this.updateMarks(now, time);
     this.shots.update(now, dt, camera, this.vfx);
     this.updateRings(now);
+    this.bossEffects.update(this.marks, this.rings, now, this.calm);
     keepClear([...this.marks.values(), ...this.rings.values()].flatMap((m) => m.mark ?? []));
     this.auras.update(now, dt, this.units);
     this.unseen.update(now, dt, time, size);
@@ -1540,7 +1565,9 @@ export class Game {
    */
   fit(places, x, z, far) {
     const { width, height } = this.size;
-    const [top, bottom] = COVERED[!this.input?.touch ? 'keys' : width > height ? 'aside' : 'upright'].map((px) => HALF * (1 - (2 * px) / height));
+    const reserved = COVERED[!this.input?.touch ? 'keys' : width > height ? 'aside' : 'upright'];
+    const banner = this.stage === 'boss' ? (this.input?.touch ? 58 : 76) : 0;
+    const [top, bottom] = [reserved[0] + banner, reserved[1]].map(px => HALF * (1 - (2 * px) / height));
     const [down, back] = [VIEW.y / VIEW.length(), VIEW.z / VIEW.length()];
     const between = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
     for (let k = far; ; k += 0.03) {
@@ -1579,7 +1606,10 @@ export class Game {
       // Aim below the middle: the controls cover the bottom of the screen, most of all on a phone held upright, but not on its side.
       const tz = Math.max(me.z - 3.8, lerp(this.path ? me.z - 1.8 : me.z * 0.85, lerp(me.z, lean.z, lean.share), lean.k) + (!touch ? 1.1 : sideways ? 0 : 3.2));
       // Newcomers, from the feet to the head, and the places where a blow does not reach must be seen, whatever it takes.
-      const show = safe ? [...safe.s.spots] : news.flatMap((f) => [[f.x, f.z, f.radius], [f.x, f.z - f.actor.height * 0.75, 0.3]]);
+      // Keep the boss's weapon and face below the cast banner after the
+      // opening, too. Otherwise a distant windup can be entirely hidden.
+      const show = safe ? [...safe.s.spots] : (boss ? [boss] : news).flatMap((f) =>
+        [[f.x, f.z, f.radius], [f.x, f.z - f.actor.height * (boss ? 1.12 : .75), .3]]);
       // Step back to frame urgent objectives. Positions of moving targets come
       // from the same rendered snapshots as their 3D markers.
       if (this.stage === 'wave' || boss) {
@@ -1626,6 +1656,7 @@ export class Game {
       r.wall.visible = now >= r.born;
       r.wall.scale.set(radius, 1, radius);
       r.mark.uniforms.alpha.value = now >= r.born ? 1 : 0;
+      r.mark.uniforms.time.value = now;
       r.mark.set({ k: 'ring', x: r.x, z: r.z, r: radius, w: r.width });
     }
   }
@@ -1726,7 +1757,11 @@ export class Game {
     const now = net.now();
     const boss = [...this.units.values()].find((x) => x.view.boss && !x.gone) ?? null;
     if (all && boss) this.boss = boss;
-    const incoming = boss && [...this.marks.values()].find((m) => m.foe === boss && m.ailment && now < m.hit)?.ailment;
+    const warning = boss && [...this.marks.values()].filter(m => m.foe === boss && m.move && now >= m.t0 && now < m.hit).sort((a, b) => a.hit - b.hit)[0];
+    const attack = warning && {
+      id: warning.move, school: warning.school, parry: warning.gold, shot: !!warning.volley,
+      summon: !warning.s && !warning.volley, at: warning.t0, hit: warning.hit,
+    };
     const songs = [...this.auras.songs.values()].filter((o) => now < o.until).map((o) => {
       const by = this.units.get(o.by);
       return { s: o.s, by: by?.name, mine: o.own, near: !!by && Math.hypot(by.x - u.x, by.z - u.z) <= o.r, until: o.until };
@@ -1749,7 +1784,7 @@ export class Game {
       allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, distance: m.helps ? Math.ceil(Math.hypot(h.x - m.x, h.z - m.z)) : null, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, linked: h.has('oath') && h.st.get('oath').by === m.id, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
       boss: boss && {
         pressure: boss.view.pressure ? Math.round(100 * pressureBonus(boss.view.pressure, now - boss.view.wake)) : 0,
-        incoming, enemyId: boss.view.enemyId, level: boss.view.level, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
+        incoming: warning?.ailment, attack, enemyId: boss.view.enemyId, level: boss.view.level, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
     };
     // Only what changed is handed on, so the HUD is not drawn again for nothing.
     this.shown ??= {};
