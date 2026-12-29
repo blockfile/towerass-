@@ -2,7 +2,7 @@
  * Repeat-farming simulation, including waves, travel, stairs and wipes.
  * node server/scripts/farming.mjs 4 50,75,81-100 nightmare,abyssal,legendary 5,8 skilled prepared
  */
-import { IMBUEMENTS, bossOf, propertyRate, DIFFICULTY_IDS, PARTY_LIMIT, Rng, SIGNS, TICK, TOP_FLOOR, dropChances, repeatDrops, floorOf, levelFor } from '@ascension/shared';
+import { IMBUEMENTS, bossOf, propertyRate, DIFFICULTY_IDS, PARTY_LIMIT, POTIONS_PER_RUN, Rng, SIGNS, TICK, TOP_FLOOR, dropChances, repeatDrops, floorOf, levelFor } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
 import { UPPER } from './balance.mjs';
 import { career } from './career.mjs';
@@ -20,7 +20,7 @@ export function farm({ floorId, difficultyId, size, player = 'skilled', i, roste
     const hero = roster?.get(build) ?? career(build, (seed + j * 77) % 12)[TOP_FLOOR];
     if (hero.level < levelFor(floorId, difficultyId)) throw Error('Hero below required level');
     const gear = imprint ? hero.gear?.map(item => item.slot === 'weapon' ? { ...item, imprint } : item) : hero.gear;
-    return { ...hero, gear, name: 'H' + j, characterId: 'h' + j, look: {}, potions: { health: 3, mana: 3 } };
+    return { ...hero, gear, name: 'H' + j, characterId: 'h' + j, look: {}, potions: { health: POTIONS_PER_RUN, mana: POTIONS_PER_RUN } };
   });
   const fight = new Fight({ floorId, difficultyId, heroes, seed, day: 20600 + i });
   const players = heroes.map(h => new Player(fight, h.characterId, { ...PLAYERS[player], combos: true }, rng));

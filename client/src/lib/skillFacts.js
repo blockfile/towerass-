@@ -12,6 +12,7 @@ function facts(id, level, lookup) {
   const put = (name, value, words) => value && !(name in out) && (out[name] = words(value));
   put(s.kind === 'field' ? 'Damage per second' : s.n > 1 ? 'Damage each' : 'Damage', s.power, pct);
   if (s.bolts) put('Bolts', s.hits, String);
+  if (s.links) put('Linked allies', s.links, String);
   if (s.execute) put('Damage to the wounded', s.execute.power, pct);
   put('Extra for what is left', s.rupture, pct);
   for (const r of skillReach(id, level)) put(r.name, r.now, metres);
@@ -28,7 +29,8 @@ function facts(id, level, lookup) {
       // A song lasts as long as it is sung; anything else has an end to add up to, as in the text of the skill.
       if (s.kind === 'song') put(`${STATUSES[g.id].name} per second`, g.power, pct);
       else put(`${STATUSES[g.id].name} in all`, g.power && g.power * g.time, pct);
-      put(g.id === 'veil' ? 'Ambush adds' : STATUSES[g.id].name, g.id !== 'aegis' && g.value, pct);
+      if (g.id === 'oath') put('Damage redirected', g.value, pct);
+      else put(g.id === 'veil' ? 'Ambush adds' : STATUSES[g.id].name, g.id !== 'aegis' && g.value, pct);
     }
     if (s.kind !== 'song') for (const { time } of [shield, ...grant].filter(Boolean)) put('Lasts', time, secs);
   }

@@ -93,6 +93,9 @@
 .hud-vital + .hud-vital { margin-top: 4px; }
 .hud-vital b { font-size: calc(var(--text) * .8); line-height: 1; width: 1.6em; color: #ff9da9; }
 .hud-vital + .hud-vital b { color: #94cdff; }
+.hud-vital.is-recovering b { position: relative; color: #84f0c3; }
+.hud-vital.is-recovering b::after { content: '+'; position: absolute; left: 1.5em; top: -.3em; color: #84f0c3; text-shadow: 0 0 4px #45b486; }
+.hud-vital.is-recovering .bar { box-shadow: 0 0 0 1px #84f0c377; }
 .hud-vital .bar { height: calc(var(--text) * 1.15); }
 .hud-vital .bar > span, .boss-health > span { font-size: calc(var(--text) * .9); }
 .hero-shield { position: absolute; right: 8px; top: calc(100% - 5px); color: #b0e1ff; font-size: .8rem; background: #15243a; padding: 0 6px; }

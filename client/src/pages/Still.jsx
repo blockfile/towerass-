@@ -46,7 +46,7 @@ export default function Still() {
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-5 lg:py-6">
       <h1 className="room-heading text-4xl sm:text-5xl">The Still</h1>
-      <p className="mt-3 mb-6 max-w-2xl text-bone-dim">Drink them in a fight, up to {POTIONS_PER_RUN} of each. They cost a little more with every floor you clear.</p>
+      <p className="mt-3 mb-6 max-w-2xl text-bone-dim">Bring up to {POTIONS_PER_RUN} of each draught per run. Unused bottles return to your bag. Prices rise with every floor you clear.</p>
       <ul className="grid gap-4 sm:grid-cols-2">{POTION_IDS.map((id) => <Draught key={id} id={id} c={c} change={change} />)}</ul>
     </div>
   );

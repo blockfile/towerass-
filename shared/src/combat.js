@@ -45,6 +45,9 @@ export const BREAK = { time: 4, bonus: 0.5, max: 100 };
 export const REVIVE = { time: 2, range: 2.2, hp: 0.4 };
 export const reviveReach = hero => (hero.bound.help?.reach ?? REVIVE.range) + (hero.stats.cards?.wellRope ?? 0);
 export const POTION_GAP = 6;
+/** Fractions of maximum HP recovered each second after the last actual HP loss. */
+export const HP_REGEN = { delay: 5, combat: .005, between: .02 };
+export const hpRegenRate = stage => stage === 'way' || stage === 'breath' ? HP_REGEN.between : HP_REGEN.combat;
 /** Fraction of maximum mana recovered per second before gear, passives and Flow. */
 export const manaRegen = (classId) => classId === 'mage' ? 0.008 : 0.006;
 

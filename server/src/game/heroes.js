@@ -3,7 +3,7 @@ import { parryBreak } from './cardDamage.js';
 import { healingFactor, healCards, incoming, cardDefense, damaged } from './cardSupport.js';
 /** What heroes do and suffer apart from their skills: moving, answering blows, potions, wounds, falling. Methods of Fight. */
 import {
-  ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, manaRegen, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE,
+  ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, HP_REGEN, hpRegenRate, manaRegen, MAX_REWIND, PARRY, POTIONS, POTION_GAP, REVIVE,
   SPRINT, dodgeRecharge, reviveReach, evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, pressureBonus, statFactor, statsOf,
 } from '@ascension/shared';
 import { onPerfect } from './techniques.js';
@@ -58,6 +58,12 @@ export const heroes = {
       return;
     }
     this.tickStatuses(h);
+    // Passive recovery goes directly to HP. It cannot proc healing bonuses,
+    // generate shields, or credit a player for healing the party.
+    if (!h.down && h.hp < h.stats.hp && this.now > h.hpRegenAt) {
+      const elapsed = Math.min(dt, this.now - h.hpRegenAt);
+      h.hp = Math.min(h.stats.hp, h.hp + h.stats.hp * hpRegenRate(this.stage) * elapsed);
+    }
     if (h.statuses.has('wraith') && !h.down) this.tendWraith(h);
     const regen = h.cards ? tickCards(this, h, dt) : 0;
     const slow = this.value(h, 'slow');
@@ -298,7 +304,7 @@ export const heroes = {
       if (h.cards?.grandmother) this.shield(h, h.stats.hp * h.cards.grandmother / 100, 6);
       if (h.cards) h.cardState.raised = this.now;
     }
-    Object.assign(h, { down: false, hp: h.stats.hp * hp, revived: 0, mercyUntil: this.now + mercy, movedAt: this.now });
+    Object.assign(h, { down: false, hp: h.stats.hp * hp, hpRegenAt: this.now + HP_REGEN.delay, revived: 0, mercyUntil: this.now + mercy, movedAt: this.now });
     this.emit('up', { id: h.id });
   },
 
@@ -314,7 +320,7 @@ export const heroes = {
     let n = foe.atk * blow * incoming(this, h, foe, type) * (1 - mitigation(cardDefense(this, h), foe.level)) * (1 - this.value(h, 'guard')) * (1 - this.value(foe, 'weaken')) * this.rng.range(0.96, 1.04);
     if (foe.pressure) n *= 1 + pressureBonus(foe.pressure, at - foe.inertUntil);
     if (h.classId === 'warrior' && h.hp < h.stats.hp / 2) n *= 0.8;
-    n = Math.max(1, Math.round(this.keepOath(h, n * this.takeStand(h) * this.softened(foe), foe)));
+    n = Math.max(1, Math.round(this.keepOath(h, n * this.takeStand(h) * this.softened(foe), foe.id)));
     h.reviving = null;
     h.skill.hits += 1;
     const exposed = n > h.shield;
@@ -344,12 +350,27 @@ export const heroes = {
     if (aegis.value > 0) this.tellStatus(h, 'aegis', aegis);
     else this.strip(h, 'aegis');
   },
-  /** Whoever swore an oath for this hero takes their share, after their own guard. Returns what is left. */
-  keepOath(h, n, foe) {
+  /** Split the incoming damage once. Going straight to lose() prevents loops between two tanks. */
+  keepOath(h, n, by, dot) {
     const oath = h.statuses.get('oath');
-    if (!oath || oath.h === h || oath.h.down || oath.h.gone) return n;
-    this.lose(oath.h, n * oath.value * (1 - this.value(oath.h, 'guard')), foe.id, { oath: 1 });
-    return n * (1 - oath.value);
+    const protector = oath?.h;
+    if (!protector || protector === h || protector.down || protector.gone || oath.until <= this.now) return n;
+    const linked = oath.origin === 'stormwall';
+    if (dot && !linked) return n;
+    const share = n * oath.value;
+    // Stormwall carries hostile hits and ailments. Like other ailments, transferred ticks are nonlethal.
+    const deadly = linked && !dot;
+    this.lose(protector, share * (1 - this.value(protector, 'guard')), by, { oath: 1, deadly, ...(dot && { dot }) });
+    if (deadly && protector.hp < 1) this.fall(protector);
+    return n - share;
+  },
+
+  releaseLinks(h) {
+    h.linkAgain = null;
+    for (const ally of this.heroes) {
+      const oath = ally.statuses.get('oath');
+      if (oath?.origin === 'stormwall' && oath.h === h) this.strip(ally, 'oath');
+    }
   },
   /** Lose HP, the shield first. Only a deadly loss takes the last one. */
   lose(h, amount, by, { deadly = false, type, ...extra } = {}) {
@@ -358,6 +379,7 @@ export const heroes = {
     const soaked = Math.min(h.shield, n);
     h.shield -= soaked;
     h.hp -= n - soaked;
+    if (n > soaked) h.hpRegenAt = this.now + HP_REGEN.delay;
     h.tally.taken += n;
     damaged(this, h, n, soaked, type);
     this.emit('dmg', { id: h.id, by, n: Math.max(1, Math.round(n)), ...(soaked >= 0.5 && { soaked: Math.round(soaked) }), ...extra });
@@ -365,6 +387,7 @@ export const heroes = {
   fall(h) {
     h.casting = null;
     h.gripShots = 0;
+    this.releaseLinks(h);
     Object.assign(h, { hp: 0, down: true, shield: 0, revived: 0, reviving: null });
     for (const id of h.statuses.keys()) this.strip(h, id);
     this.effects = this.effects.filter((e) => e.h !== h);

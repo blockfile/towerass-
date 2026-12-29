@@ -28,6 +28,15 @@ export const ways = {
 
   /** At the press. */
   beginWay(h, skill, job, at) {
+    if (skill.links && job.ally && job.ally !== h) {
+      // Every extra target uses the same window. Keep Standard's separate recast available.
+      const linked = [...(job.again?.linked ?? []), job.ally.id];
+      const limit = Math.min(skill.links, this.standing().filter(o => o !== h && o.online).length);
+      h.linkAgain = linked.length < limit ? {
+        of: skill.id, skill: skill.again ?? skill, linked, limit,
+        born: job.again?.born ?? at, until: job.again?.until ?? at + skill.linkWindow,
+      } : null;
+    }
     if (job.again) {
       if (job.again.of === 'standard') {
         const field = this.fields.find((f) => f.h === h && f.skill.id === 'standard');
@@ -47,7 +56,7 @@ export const ways = {
       h.heatAt = at + 7;
       this.showHeat(h);
     }
-    if (skill.again) h.again = { of: skill.id, skill: skill.again, born: at, until: at + skill.again.time, grows: skill.grows, axe: skill.again.from ? this.axeOf(job) : null, tx: job.tx, tz: job.tz };
+    if (skill.again && !skill.links) h.again = { of: skill.id, skill: skill.again, born: at, until: at + skill.again.time, grows: skill.grows, axe: skill.again.from ? this.axeOf(job) : null, tx: job.tx, tz: job.tz };
     if (skill.paid) {
       if (!(skill.freeLow && h.hp < h.stats.hp / 2)) this.lose(h, h.stats.hp * skill.price, h.id);
       h.paid = { n: skill.paid.n, until: at + skill.paid.time, value: skill.paid.value };
@@ -195,6 +204,7 @@ export const ways = {
   tendWays() {
     for (const h of this.heroes) {
       if (h.chain && this.now > h.chain.until) h.chain = null;
+      if (h.linkAgain && (this.now > h.linkAgain.until || h.down || h.gone)) h.linkAgain = null;
       if (h.sequence && (this.now > h.sequence.until || h.down || h.gone)) h.sequence = null;
       if (h.down || h.gone) {
         h.again = h.hand = h.thread = h.paid = h.stands = h.dare = h.chain = null;

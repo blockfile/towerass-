@@ -222,7 +222,7 @@ describe('solo fights', () => {
   });
 
   it('sets potions aside during the fight and returns what is left', async () => {
-    const p = await s.player({ potions: { health: 5, mana: 1 } });
+    const p = await s.player({ potions: { health: 17, mana: 1 } });
     const c = await p.connect();
     const fightId = await p.solo();
     expect((await p.me()).character.potions).toEqual({ health: 2, mana: 0 });
@@ -233,7 +233,7 @@ describe('solo fights', () => {
     c.send('potion', { id: 'mana' });
     c.send('cast', cast('lose'));
     await c.next('fight.end');
-    expect((await p.me()).character.potions).toEqual({ health: 4, mana: 0 });
+    expect((await p.me()).character.potions).toEqual({ health: 16, mana: 0 });
   });
 
   it('frees a hero whose finished fight could not be saved', async () => {
