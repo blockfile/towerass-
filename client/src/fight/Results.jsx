@@ -290,7 +290,7 @@ export default function Results({ fightId, result: r, allies }) {
           {way && <p><strong>Floor {above} needs level {levelFor(above, 'normal')}.</strong> You are level {me.character.level}. {way.words}</p>}
           {me?.character && <BagRoom c={me.character} className="report-bag" />}
           <div className="report-actions">
-            {inParty ? <Button variant="primary" size="lg" to="/party" state={retry ? { stair: retry, ...again } : undefined}>Back to the party</Button> : (
+            {inParty ? <Button variant="party" size="lg" to="/party" state={retry ? { stair: retry, ...again } : undefined}>Back to the party</Button> : (
               <>
                 {retry && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ ...again, stair: retry })}>Retry boss</Button>}
                 {next && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ floorId: next, difficultyId: 'normal' })}>Climb to floor {next}</Button>}

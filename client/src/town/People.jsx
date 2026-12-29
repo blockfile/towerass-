@@ -53,7 +53,7 @@ export function People({ people, back, byKeys, onPick, onClose }) {
       ) : (
         <div className="scroll-thin grid min-h-0 gap-3 overflow-y-auto px-4 pt-2 pb-3">
           <p className="leading-snug text-bone-dim">You’re alone in the square. Visit Climbers’ Hall to find an open party.</p>
-          <Button size="sm" to="/party">See open parties</Button>
+          <Button size="sm" variant="party" to="/party">See open parties</Button>
         </div>
       )}
     </Panel>
@@ -132,7 +132,7 @@ export function PlayerCard({ hero, town, byKeys, onClose }) {
               {ours ? 'In your party' : 'Already in a party'}
             </p>
           ) : (
-            <Button size="sm" variant="primary" className="col-span-2" disabled={state === 'asking' || state === 'asked'} onClick={() => { ask(hero.name); town.invite(hero.characterId); }}>
+            <Button size="sm" variant="party" className="col-span-2" disabled={state === 'asking' || state === 'asked'} onClick={() => { ask(hero.name); town.invite(hero.characterId); }}>
               {state === 'asked' ? 'Invited' : 'Invite to party'}
             </Button>
           )}
@@ -178,7 +178,7 @@ export function Invitation({ invite }) {
         </p>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button size="sm" variant={short ? 'quiet' : 'primary'} onClick={accept}>Join the party</Button>
+        <Button size="sm" variant={short ? 'quiet' : 'party'} onClick={accept}>Join the party</Button>
         <Button size="sm" onClick={decline}>Decline</Button>
       </div>
     </Slab>

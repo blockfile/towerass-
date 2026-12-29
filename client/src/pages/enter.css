@@ -1,6 +1,6 @@
 /* The gate camera leaves the western sky open for the title and account controls. */
 .gate {
-  --inscription: 'Cinzel Variable', Georgia, serif;
+  --inscription: var(--display-caps);
   --panel: clamp(25.5rem, min(55dvh, 40vw), 30rem);
   --gutter: clamp(1rem, 2.5vw, 3.5rem);
   position: relative;
@@ -11,7 +11,7 @@
   min-height: 100svh;
   padding: 3.9rem var(--gutter) 3rem;
   color: #fff0da;
-  font-family: 'Inter Variable', 'Segoe UI', sans-serif;
+  font-family: var(--font-body);
 }
 .gate-scene, .gate-shade, .gate-embers {
   position: fixed;
@@ -101,7 +101,7 @@
   margin-bottom: .35rem;
   gap: .8rem;
   color: #ffd48b;
-  font: 650 .75rem/1.3 'Inter Variable', sans-serif;
+  font: 650 .75rem/1.3 var(--font-body);
   text-transform: uppercase;
   letter-spacing: .25em;
 }
@@ -298,21 +298,7 @@
   color: #341e11;
   text-shadow: 0 1px #ffe7af;
 }
-.gate-submit:not(:disabled)::before {
-  background: linear-gradient(#fff1b1, #ffd37e 22%, #ffc463 54%, #e39b3c 95%, #ffd880);
-  box-shadow: inset 0 0 0 2px #984e294d, inset 0 0 0 3px #fff1b35e;
-}
-.gate-submit span { width: 100%; justify-content: center; gap: .85rem; white-space: nowrap; }
-.gate-submit span::before, .gate-submit span::after {
-  content: '';
-  flex: 1;
-  max-width: 23%;
-  height: .72rem;
-  background: linear-gradient(90deg, transparent, #98571d);
-  clip-path: polygon(0 48%, 80% 40%, 87% 0, 100% 50%, 87% 100%, 80% 60%, 0 52%);
-}
-.gate-submit span::after { transform: scaleX(-1); }
-.gate-submit:hover:not(:disabled)::before { filter: brightness(1.09); }
+.gate-submit .action-label { white-space: nowrap; }
 .gate-or {
   display: flex;
   align-items: center;
@@ -381,8 +367,8 @@
   .gate-form label { font-size: .875rem; margin-bottom: .25rem; }
   .gate-wallet { font-size: clamp(.78rem, 3.7vw, .97rem); padding-inline: .4rem; }
   .gate-submit { font-size: 1.1rem; }
-  .gate-submit span { gap: .6rem; }
-  .gate-submit span::before, .gate-submit span::after { max-width: 14%; }
+
+
   .gate-etching svg { width: 3.35rem; height: 3.35rem; }
 }
 @media (max-width: 52rem) and (max-height: 47rem) {
@@ -417,7 +403,7 @@
   .gate-modes button { font-size: 1.1rem; }
   .gate-wallet { padding-inline: 0; font-size: .85rem; }
   .gate-submit { font-size: 1rem; }
-  .gate-submit span::before, .gate-submit span::after { max-width: 12%; }
+
   .gate-shade { background: linear-gradient(90deg, #0a0c21c9, #090b1c78 70%, #07081a22); }
 }
 @media (min-width: 35rem) and (max-height: 25rem) {
@@ -439,8 +425,6 @@
   .gate-form .slab-field > svg { margin-left: .75rem; }
   .gate-form input { padding-inline: .55rem; }
   .gate-submit { padding-inline: .45rem; font-size: 1rem; }
-  .gate-submit span::before, .gate-submit span::after { max-width: 10%; }
-  .gate-submit span { gap: .4rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .gate-brand::after {
@@ -459,15 +443,6 @@
     0%, 28%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(.4); }
     12% { opacity: .95; transform: translate(-50%, -50%) scale(1); }
   }
-  .gate-submit::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(110deg, transparent 36%, #fff8d672 48%, transparent 59%);
-    transform: translateX(-90%);
-  }
-  .gate-submit:hover:not(:disabled)::after { transform: translateX(90%); transition: transform .65s; }
 }
 @media (prefers-reduced-motion: reduce) {
   .gate-embers i { animation: none; opacity: .56; }

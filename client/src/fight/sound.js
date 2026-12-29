@@ -55,11 +55,24 @@ export function listenForSound() {
     if (on && ctx?.state !== 'running') unlockSound();
   };
   const gestures = ['pointerdown', 'keydown', 'touchend'];
+  // Menu activation only. Combat inputs, opening doors and sliders already have their own feedback.
+  const tap = event => {
+    if (!on || !levels.effects || !event.isTrusted) return;
+    const action = event.target?.closest?.('.slab-action, [role=tab], [role=switch], .field-action, .panel-close, .town-close, .field-settings, .fd-way, .floor-dial button, .journey-begin');
+    if (!action || action.matches(':disabled,[aria-disabled=true],[aria-busy=true]')) return;
+    heard(true, () => {
+      noise(1950, { to: 520, dur: .046, vol: .09, q: .78 });
+      tone(action.matches('.btn-danger') ? 510 : 1140, { to: 760, dur: .067, vol: .036 });
+      if (action.matches('.btn-primary,.btn-party,.journey-begin')) tone(2380, { dur: .115, vol: .018 });
+    }, 'control', 65);
+  };
   for (const event of gestures) window.addEventListener(event, wake, true);
+  window.addEventListener('click', tap, true);
   document.addEventListener('visibilitychange', mix);
   if (navigator.userActivation?.hasBeenActive) wake();
   return () => {
     for (const event of gestures) window.removeEventListener(event, wake, true);
+    window.removeEventListener('click', tap, true);
     document.removeEventListener('visibilitychange', mix);
     setScene(null);
   };

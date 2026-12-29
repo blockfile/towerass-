@@ -197,8 +197,8 @@ export function PartyStrip({ party, heroId, tower = false, inTown = false }) {
           <p><strong>Party {party.members.length}/{PARTY_LIMIT}</strong><span>Floor {party.floorId}</span></p>
           <p className={low ? 'text-[#ff9aa9]' : 'text-bone-dim'}>{low ?? (party.members.length === 1 ? 'Waiting for heroes' : waiting ? `${waiting} not ready` : 'Everyone ready')}</p>
         </div>
-        {ready && <Button size="sm" variant="primary" onClick={() => send('party.ready', { ready: true })}>Ready</Button>}
-        <Button size="sm" to="/party">Open party</Button>
+        {ready && <Button size="sm" variant="party" onClick={() => send('party.ready', { ready: true })}>Ready</Button>}
+        <Button size="sm" variant="party" to="/party">Open party</Button>
       </section>
     );
   }
@@ -217,8 +217,8 @@ export function PartyStrip({ party, heroId, tower = false, inTown = false }) {
         <span className={low ? 'text-[#ff9aa9]' : 'text-bone-dim'}>{low ?? (party.members.length === 1 ? 'Nobody has joined yet.' : waiting ? `Waiting for ${waiting} to be ready.` : 'Everyone is ready.')}</span>
       </p>
       <div className="flex shrink-0 gap-2">
-        {ready && <Button size="sm" variant="primary" onClick={() => send('party.ready', { ready: true })}>Ready</Button>}
-        <Button size="sm" to="/party">Open party</Button>
+        {ready && <Button size="sm" variant="party" onClick={() => send('party.ready', { ready: true })}>Ready</Button>}
+        <Button size="sm" variant="party" to="/party">Open party</Button>
       </div>
     </section>
   );

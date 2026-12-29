@@ -7,14 +7,17 @@ import { GoldIcon } from './icons.jsx';
 
 export { toast } from '../lib/toast.js';
 
-const VARIANT = { primary: 'btn-primary font-bold', quiet: '', danger: 'btn-danger font-bold' };
+const VARIANT = { primary: 'btn-primary', party: 'btn-party', quiet: '', danger: 'btn-danger' };
 const SIZE = { sm: 'min-h-10 px-4 text-sm', md: 'min-h-12 px-6', lg: 'min-h-14 px-8 text-lg' };
 
-/** variant: primary | quiet | danger. `busy` keeps the label and blocks repeat clicks. `to` renders a link. */
+/** A single treatment for links and buttons. Keep the label mounted during pending actions. */
 export function Button({ variant = 'quiet', size = 'md', busy = false, disabled, to, className, children, type = 'button', ...rest }) {
-  const cls = cx('slab slab-btn slab-action inline-flex items-center justify-center text-center leading-tight no-underline select-none', VARIANT[variant], SIZE[size], className);
-  const inner = <span className={cx('inline-flex min-w-0 items-center justify-center gap-2', busy && 'animate-[busy-pulse_1s_infinite]')}>{children}</span>;
-  if (to && !disabled) return <PanelLink to={to} className={cls} {...rest}>{inner}</PanelLink>;
+  const cls = cx('slab slab-btn slab-action inline-flex items-center justify-center text-center leading-tight no-underline select-none', VARIANT[variant], SIZE[size], 'action-' + size, className);
+  const inner = <>
+    <i aria-hidden="true" className="action-trim" />
+    <span className="action-label inline-flex min-w-0 items-center justify-center gap-2">{children}</span>
+  </>;
+  if (to && !disabled && !busy) return <PanelLink to={to} className={cls} {...rest}>{inner}</PanelLink>;
   return (
     <button type={type} className={cls} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
       {inner}
@@ -117,7 +120,7 @@ export function Toasts() {
   return (
     <div ref={ref} popover="manual" className={`toasts notes at-${page} pointer-events-none fixed inset-x-0 bottom-auto m-0 flex w-full flex-col-reverse items-center gap-2 overflow-visible border-0 bg-transparent px-4 py-0 text-bone`} role="status" aria-live="polite">
       {list.map((t) => (
-        <button key={t.id} type="button" onClick={() => dismiss(t.id)} style={{ '--edge': TOAST[t.tone], '--face': 'var(--color-dusk-800)' }} className={cx('slab max-w-md animate-[note_0.22s] px-5 py-2.5 text-left [--cut:9px]', !inFight && 'pointer-events-auto')}>
+        <button key={t.id} type="button" onClick={() => dismiss(t.id)} data-tone={t.tone} style={{ '--edge': TOAST[t.tone], '--face': 'var(--color-dusk-800)' }} className={cx('slab max-w-md animate-[note_0.22s] px-5 py-2.5 text-left [--cut:9px]', !inFight && 'pointer-events-auto')}>
           {t.message}
           <span className="sr-only"> Dismiss</span>
         </button>

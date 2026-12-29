@@ -1,7 +1,5 @@
 /* Keep the centre of the arena clear. The HUD scales independently of the 3D camera. */
 .combat-hud {
-  --font-body: 'Inter Variable', 'Segoe UI', sans-serif;
-  --font-display: 'Cinzel Variable', Georgia, serif;
   font-family: var(--font-body);
   --scale: 1;
   --gap: clamp(8px, 1.3vw, 24px);

@@ -36,7 +36,7 @@
   display:flex;
   align-items:center;
   gap:.65rem;
-  font:720 clamp(.95rem,1.5vw,1.35rem) 'Cinzel Variable',serif;
+  font:720 clamp(.95rem,1.5vw,1.35rem) var(--display-caps);
 }
 .creation-header img { width:clamp(4rem,7vw,6rem); }
 .creation-choices { grid-area:classes; display:flex; flex-direction:column; align-self:center; min-height:0; max-height:100%; }
@@ -123,7 +123,7 @@
 }
 .creation-caption { text-align:center; padding-bottom:1dvh; }
 .creation-caption h2 {
-  font:680 clamp(1.6rem,3.1vw,3.5rem)/1.1 'Cinzel Variable',serif;
+  font:680 clamp(1.6rem,3.1vw,3.5rem)/1.1 var(--display-caps);
   text-shadow:0 0 21px var(--aura),0 2px 5px #080c14;
   color:#fff1ce;
 }

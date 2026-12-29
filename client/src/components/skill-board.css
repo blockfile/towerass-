@@ -1,12 +1,10 @@
 /* The tree, selected skill and quick slots use the same type scale as the in-fight cards. */
 .skill-layout, .sheet:has(.skill-detail), .hero-fit .page-tabs {
-  --font-body: 'Inter Variable', 'Segoe UI', sans-serif;
-  --font-display: 'Cinzel Variable', Georgia, serif;
   font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
 }
 .hero-fit .page-tabs .tab-label { font: 670 clamp(.78rem, 3.55vw, 1.15rem)/1.25 var(--font-display); }
-.panel-frame:has(.hero-fit) .panel-heading-name strong { font-family: 'Cinzel Variable', Georgia, serif; font-size: clamp(1rem, 1.55vw, 1.38rem); }
+.panel-frame:has(.hero-fit) .panel-heading-name strong { font-family: var(--display-caps); font-size: clamp(1rem, 1.55vw, 1.38rem); }
 .skill-layout .hero-panel {
   --trim: #9d865ce0;
   border-radius: 8px;

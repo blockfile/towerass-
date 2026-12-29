@@ -99,7 +99,8 @@ export default function ClassShowcase({ at }) {
             <h2 id="classes-title">Choose your hero</h2>
           </div>
           <Button to="/enter" variant="primary" state={{ join: true, classId: hero.id }}>
-            Start as {hero.name}<span aria-hidden="true">›</span>
+            Start as {hero.name}
+            <svg aria-hidden="true" viewBox="0 0 12 18" width="10" height="15" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M2 2L9 9L2 16" /></svg>
           </Button>
         </div>
         <div className="hero-banners" role="group" aria-label="Classes" style={{ '--columns': columns }}>

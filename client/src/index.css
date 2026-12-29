@@ -29,8 +29,9 @@
   --color-rarity-epic: #c084fc;
   --color-rarity-legendary: #ffb347;
 
-  --font-display: 'Cormorant Garamond', Georgia, serif;
-  --font-body: 'Source Sans 3 Variable', 'Segoe UI', sans-serif;
+  --font-display: 'Alegreya Variable', Georgia, serif;
+  --font-body: 'Asap Variable', 'Segoe UI', sans-serif;
+  --display-caps: 'Cinzel Variable', Georgia, serif;
 
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.4;
@@ -62,8 +63,8 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    font-weight: 700;
-    line-height: 1.04;
+    font-weight: 730;
+    line-height: 1.1;
     text-wrap: balance;
   }
   p {
@@ -223,10 +224,6 @@
     --face: #26364d;
     --edge: #576c86;
   }
-  .slab-action::before {
-    background: linear-gradient(#ffefff09, transparent 45%, #160c262b), var(--face);
-    box-shadow: inset 0 1px #ffffff12, inset 0 -2px #180d2a35;
-  }
   :where(header) .slab-btn:where(:not(.slab *)) {
     --face: #192439;
     --edge: #495e79;
@@ -254,31 +251,6 @@
     --line: 2.5px;
     --edge: var(--color-gold);
     --face: radial-gradient(120% 115% at 50% 115%, #624c38, #273047 78%);
-  }
-  .btn-primary {
-    --edge: #ffe3a5;
-    --face: #f3c374;
-    color: #22190e;
-  }
-  .btn-primary:not(:disabled)::before {
-    background: linear-gradient(180deg, #fff3ba77, transparent 48%, #d6802f38), var(--face);
-    box-shadow: inset 0 1px #fff7c6a6, inset 0 -2px #97451166;
-  }
-  .btn-primary:hover:not(:disabled) {
-    --edge: #fff1bc;
-    --face: #ffda90;
-  }
-  .btn-primary:focus-visible {
-    --face: #ffda90;
-  }
-  .btn-danger {
-    --edge: var(--color-blood);
-    --face: #5a2140;
-    color: #ffe3e6;
-  }
-  .btn-danger:hover:not(:disabled) {
-    --edge: #ff9aa9;
-    --face: #75284c;
   }
   .slab-btn:disabled {
     --face: var(--color-dusk-900);

@@ -30,12 +30,12 @@ export default function AudioSettings() {
       <legend className="sr-only">Audio settings</legend>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xl">Audio</h3>
-        <button type="button" className="min-h-9 font-semibold text-gold" aria-label="Game sound" aria-pressed={enabled} onClick={toggle}>{enabled ? 'Sound on' : 'Sound off'}</button>
+        <button type="button" className="sound-toggle min-h-9 font-semibold text-gold" aria-label="Game sound" aria-pressed={enabled} onClick={toggle}>{enabled ? 'Sound on' : 'Sound off'}</button>
       </div>
       {Object.entries({ music: 'Music', effects: 'Effects' }).map(([id, label]) => (
         <label key={id} className="grid min-h-8 grid-cols-[4rem_minmax(0,1fr)_3rem] items-center gap-2">
           {label}
-          <input type="range" min="0" max="100" className="min-w-0 w-full accent-amber-300" aria-label={label + ' volume'} disabled={!enabled} value={levels[id]}
+          <input type="range" min="0" max="100" className="sound-range min-w-0 w-full" style={{ '--level': levels[id] + '%' }} aria-label={label + ' volume'} disabled={!enabled} value={levels[id]}
             onChange={(e) => adjust(id, e.currentTarget.valueAsNumber)}
             onPointerUp={() => { if (id === 'effects') sfx.boon(); }} />
           <span className="text-right text-sm text-bone-dim tabular-nums">{levels[id]}%</span>

@@ -272,7 +272,7 @@ function FloorDetail({ me, floorId, wide, depart, onPreview, previewing }) {
           ) : along ? (
             <div className="grid gap-3">
               <p>Your party is going here, and you have the level to come along.</p>
-              <Button variant="primary" size="lg" className="fd-go" to="/party">Open party</Button>
+              <Button variant="party" size="lg" className="fd-go" to="/party">Open party</Button>
             </div>
           ) : (
             <div className="grid gap-2">
@@ -283,7 +283,7 @@ function FloorDetail({ me, floorId, wide, depart, onPreview, previewing }) {
                 {party && !leading ? (
                   <p className="text-sm text-balance text-bone-dim">Your party leader chooses where the party goes.</p>
                 ) : (
-                  <Button variant={boss.pressure ? 'primary' : 'quiet'} size="lg" className={cx('fd-go px-2 whitespace-nowrap max-sm:text-base', !boss.pressure && 'fd-party')} onClick={toParty}><Glyph id="party" className="size-5" />{leading ? 'Take the party' : 'Form a party'}</Button>
+                  <Button variant="party" size="lg" className={cx('fd-go px-2 whitespace-nowrap max-sm:text-base', boss.pressure && 'party-advised')} onClick={toParty}><Glyph id="party" className="size-5" />{leading ? 'Take the party' : 'Form a party'}</Button>
                 )}
               </div>
               <div className="fd-supplies">

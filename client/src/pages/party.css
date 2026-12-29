@@ -1,7 +1,5 @@
 /* Party hall and ready check share a palette and type scale with the skill board. */
 .party-page {
-  --font-body: 'Inter Variable', 'Segoe UI', sans-serif;
-  --font-display: 'Cinzel Variable', Georgia, serif;
   --gutter: clamp(1rem, 1.5vw, 1.65rem);
   --rule: #86a9d538;
   --trim: #a08b60;
@@ -16,7 +14,7 @@
 .party-selects { display: grid; grid-template-columns: minmax(0,1.56fr) minmax(0,1fr); gap: .75rem; }
 .party-selects label { min-width: 0; }
 .party-selects label > span:first-child, .party-hall label[for=code] { color: var(--muted); font-size: .8rem; font-weight: 570; }
-.party-selects select { height: 2.7rem; border: 1px solid #516883; border-radius: .35rem; text-overflow: ellipsis; padding-inline: .75rem; font-size: .9rem; font-weight: 600; background: #0c1525; }
+.party-selects select { height: 2.7rem; font-size: .9rem; padding-left:.75rem; }
 .party-toggle { display: flex; align-items: center; gap: .7rem; min-height: 2.5rem; font-weight: 570; }
 .party-toggle input {
   appearance: none;
@@ -248,6 +246,11 @@
   .plan-help { min-height: 1.4rem; }
   .plan-actions .btn-primary { min-height: 2.85rem; }
 }
+@media (width >= 62rem) and (height <= 46rem) {
+  .party-plan { gap: .32rem; padding-block: .6rem; }
+  .plan-stats { padding-block: .3rem; }
+  .party-scene { flex-basis: 19dvh; }
+}
 @media (width <= 70rem) {
   .party-room { grid-template-columns: minmax(0,1fr) 22.5rem; padding-inline: .8rem; gap: .8rem; }
   .party-seats li { padding: .45rem; }
@@ -302,7 +305,7 @@
   .plan-header { gap: .4rem; padding-bottom: .45rem; }
   .plan-header h2 { font-size: 1.2rem; }
   .plan-header a { font-size: .76rem; }
-  .party-selects select { font-size: .8rem; padding-inline: .35rem; height: 2.55rem; }
+  .party-selects select { font-size: .8rem; padding-left: .45rem; height: 2.55rem; }
   .party-welcome p { max-width: 100%; text-shadow: 0 1px 3px #061126; }
   .party-hall form, .party-hall .open-parties { padding: .9rem; gap: .75rem; }
   .party-hall .open-parties li > .slab { grid-template-columns: 2rem minmax(0,1fr) auto; gap: .5rem; padding: .65rem; }

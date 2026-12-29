@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
+import { Button } from '../components/ui.jsx';
 import { TOP_FLOOR, TOWN_NAME } from '@ascension/shared';
 import crest from '../art/gate-crest.svg';
 import dial from '../art/star-dial.svg';
@@ -93,9 +94,9 @@ function Online() {
 
 function Begin() {
   return (
-    <Link className="journey-begin" to="/enter" state={{ join: true }}>
-      <span>Begin the climb <Sigil name="next" /></span>
-    </Link>
+    <Button className="journey-begin" variant="primary" size="lg" to="/enter" state={{ join: true }}>
+      Begin the climb <Sigil name="next" />
+    </Button>
   );
 }
 

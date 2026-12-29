@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
 import { CLASSES, COMBOS, SKILLS, skillAt } from '@ascension/shared';
-import { setSound, sfx, unlockSound } from '../src/fight/sound.js';
+import { listenForSound, setSound, setVolume, sfx, soundLevels, unlockSound } from '../src/fight/sound.js';
 
 // Record oscillators, noise filters and cached one-shots without a sound card.
 let ms = 0;
@@ -55,6 +55,38 @@ const play = (fn, wait = 300) => {
   fn();
   return [...voices];
 };
+
+test('menu sounds respect Effects volume, mute, disabled controls and repeated clicks', () => {
+  const handlers = new Map();
+  const bind = {
+    addEventListener: (key, fn) => handlers.set(key, fn),
+    removeEventListener(key, fn) { if (handlers.get(key) === fn) handlers.delete(key); },
+  };
+  Object.assign(window, bind);
+  Object.assign(document, bind);
+  const { effects } = soundLevels();
+  const off = listenForSound();
+  const click = (state = '.btn-primary') => handlers.get('click')({
+    isTrusted: true,
+    target: { closest: selector => selector.includes('.slab-action') && { matches: query => query.includes(state) } },
+  });
+  try {
+    assert.ok(play(click).length);
+    assert.deepEqual(play(click, 15), []);
+    assert.deepEqual(play(() => click(':disabled')), []);
+    assert.deepEqual(play(() => click('[aria-busy=true]')), []);
+    setSound(false);
+    assert.deepEqual(play(click), []);
+    setSound(true);
+    setVolume('effects', 0);
+    assert.deepEqual(play(click), []);
+  } finally {
+    setSound(true);
+    setVolume('effects', effects);
+    off();
+  }
+  assert.equal(handlers.size, 0);
+});
 
 test('a critical strike has a distinct sound and cuts through the first ordinary hit in a volley', () => {
   const normal = play(() => sfx.hit({ e: 'blade' }, false));

@@ -45,7 +45,7 @@ function QueueButtons({ rooms, online, busy }) {
         const { teamSize, capacity } = PVP[mode];
         const other = rooms.some(r => r.mode !== mode && (r.joined || r.queued));
         return (
-          <Button key={mode} variant="primary" to={'/arena/' + mode} disabled={!online || !room || busy || other}>
+          <Button key={mode} variant="party" to={'/arena/' + mode} disabled={!online || !room || busy || other}>
             <span>{room?.joined || room?.queued ? 'Return to' : 'Queue'} {teamSize}v{teamSize}</span>
             <b>{online && room ? room.count + '/' + capacity : '…'}</b>
           </Button>

@@ -82,7 +82,7 @@ function Start({ me, online }) {
       <Destination c={c} {...to} onChange={setTo} />
       <p className="-mt-1 text-bone-dim">Everyone who comes along needs level {levelFor(to.floorId, to.difficultyId)}.</p>
       <Check checked={open} onChange={(e) => setOpen(e.target.checked)}>Let anyone join from the open list</Check>
-      <Button type="submit" variant="primary" size="lg" disabled={!online}>Start a party</Button>
+      <Button type="submit" variant="party" size="lg" disabled={!online}>Start a party</Button>
     </Slab>
   );
 }
@@ -99,7 +99,7 @@ function Join({ online }) {
             <input id="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} minLength={5} maxLength={5} required autoComplete="off" autoCapitalize="characters" spellCheck={false} className="h-12 w-full bg-transparent px-4 text-lg font-bold tracking-[0.18em] outline-none" />
           </div>
         </div>
-        <Button type="submit" disabled={!online || code.length < 5}>Join</Button>
+        <Button type="submit" variant="party" disabled={!online || code.length < 5}>Join</Button>
       </div>
     </Slab>
   );
@@ -139,7 +139,7 @@ function OpenParties({ level, list, online }) {
                     </p>
                     <p className="mt-1 text-sm">{rolesOf(p.members)}</p>
                   </div>
-                  <Button size="sm" disabled={full || !online} aria-label={`Join ${leader?.name}’s party`} onClick={() => send('party.join', { code: p.code })}>{full ? 'Full' : 'Join'}</Button>
+                  <Button size="sm" variant="party" disabled={full || !online} aria-label={`Join ${leader?.name}’s party`} onClick={() => send('party.join', { code: p.code })}>{full ? 'Full' : 'Join'}</Button>
                 </Slab>
               </li>
             );
@@ -325,7 +325,7 @@ function InParty({ me, party, online }) {
           {leading ? (
             <Check checked={party.open} onChange={(e) => send('party.set', { open: e.target.checked })}>List in open parties</Check>
           ) : <p className="text-bone-dim">{party.open ? 'Anyone can join this party.' : 'Share the code to invite heroes.'}</p>}
-          <Button size="sm" onClick={() => send('party.leave')}>Leave the party</Button>
+          <Button size="sm" variant="danger" onClick={() => send('party.leave')}>Leave the party</Button>
         </footer>
       </section>
 
@@ -379,7 +379,7 @@ function InParty({ me, party, online }) {
           ) : way ? (
             <Button variant="primary" size="lg" to={`/tower?floor=${way.place.floorId}`} state={{ arrived: true }}>Go to {placeName(way.place)} alone</Button>
           ) : (
-            <Button variant={mine?.ready ? 'quiet' : 'primary'} size="lg" disabled={!online || (isFull(c) && !mine?.ready)} aria-pressed={!!mine?.ready} onClick={() => (mine?.ready ? send('party.ready', { ready: false }) : guide.before(() => send('party.ready', { ready: true }), 'Ready'))}>
+            <Button variant="party" size="lg" disabled={!online || (isFull(c) && !mine?.ready)} aria-pressed={!!mine?.ready} onClick={() => (mine?.ready ? send('party.ready', { ready: false }) : guide.before(() => send('party.ready', { ready: true }), 'Ready'))}>
               {mine?.ready ? <><Glyph id="check" className="size-5 text-verdigris" />You are ready</> : 'Ready'}
             </Button>
           )}
