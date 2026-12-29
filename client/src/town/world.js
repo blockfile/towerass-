@@ -489,8 +489,8 @@ export class Town {
     else this.walk(...p.door, { yaw: p.yaw + Math.PI, door: wait ? null : door });
   }
   /** Leaves the flame over the name of a place, or takes it away. See labels.js. */
-  mark(placeId, under) {
-    this.labels.mark(placeId, under);
+  mark(placeId, corners) {
+    this.labels.mark(placeId, corners);
   }
   /**
    * `door`: what to go in by at the end. The rest is for again(): `puts`, how often the server moved the hero without their
@@ -504,6 +504,8 @@ export class Town {
     this.later = null;
     this.way = { x, z, corners, who, stop, yaw, then, mark, door, puts, least, freed, stuck: 0, planned: clock(), gx, gz };
     this.led = !!who || yaw !== null;
+    const destination = door?.id ?? null;
+    if (useTown.getState().destination !== destination) useTown.setState({ destination });
     this.goal.visible = !who && (!then || !!mark);
     this.goal.position.set(mark?.[0] ?? gx, townHeight(gx, mark?.[1] ?? gz) + 0.05, mark?.[1] ?? gz);
     this.goal.scale.setScalar(this.calm ? 1 : 2.2);
@@ -523,6 +525,7 @@ export class Town {
     this.me.pace = 0;
   }
   stand() {
+    if (useTown.getState().destination) useTown.setState({ destination: null });
     this.way = null;
     this.later = null;
     this.goal.visible = false;
@@ -856,6 +859,7 @@ export class Town {
     const { me } = this;
 
     const speed = this.live ? this.steer(dt) : 0;
+    this.drawCompass?.(me, this.way);
     if (this.live && me.body.jumpTime != null) this.landOnSeat();
     const settle = Math.exp(-9 * dt);
     me.ox *= settle;

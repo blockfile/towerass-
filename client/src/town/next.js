@@ -1,5 +1,5 @@
 /** What a hero in the plaza could do next. The rules are the shared ones and lib/tower.js; this only puts them in order and into words. */
-import { DIFFICULTY_IDS, INVENTORY_LIMIT, TOP_FLOOR, entryBlock, floorOf, gearChange, highestFor, levelFor, levelToWear, nextUncleared } from '@ascension/shared';
+import { DIFFICULTY_IDS, INVENTORY_LIMIT, TOP_FLOOR, difficultyOf, entryBlock, floorOf, gearChange, highestFor, levelFor, levelToWear, nextUncleared } from '@ascension/shared';
 import { number } from '../lib/format.js';
 import { placeName, wayInto } from '../lib/tower.js';
 
@@ -15,7 +15,8 @@ function climb(c) {
   if (!entryBlock(c, next, difficultyId)) {
     const destination = floorOf(next).name;
     const floor = placeName({ floorId: next, difficultyId });
-    return { id: 'climb', place: 'gate', floorId: next, floor, destination, words: `Next: ${floor}, ${destination}` };
+    const tier = difficultyId === 'normal' ? null : difficultyOf(difficultyId).name;
+    return { id: 'climb', place: 'gate', floorId: next, floor, tier, destination, words: `Next: ${floor}, ${destination}` };
   }
   // A hero from before floors needed a level can lack it for one they have cleared: that one comes first.
   const floorId = Math.min(next, highestFor(c) + 1);

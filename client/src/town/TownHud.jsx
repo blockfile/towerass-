@@ -11,6 +11,8 @@ import { useMe } from '../lib/me.js';
 import { useParty } from '../lib/party.js';
 import { SHOPS } from '../shop/shops.js';
 import Chat from './Chat.jsx';
+import Compass from './Compass.jsx';
+import { SignArt, TownArt, TownCrest } from './TownArt.jsx';
 import { DOORS } from './doors.js';
 import { Invitation, People, PlayerCard } from './People.jsx';
 import { Controls, Gestures, Places, SIGN, STOP_LABEL, firstTime, seen, soldWords } from './Panels.jsx';
@@ -25,16 +27,16 @@ const heroes = (n) => `${n} ${n === 1 ? 'hero' : 'heroes'}`;
 /** { [floorId]: heroes } as [[floorId, heroes], ...], the highest floor first. */
 const fights = (climbing) => Object.entries(climbing).map(([f, n]) => [Number(f), n]).sort((a, b) => b[0] - a[0]);
 
-function World({ counts, offline, fighting, brief }) {
+function World({ counts, here, offline, fighting, brief }) {
   const inside = fights(counts.climbing).reduce((sum, [, n]) => sum + n, 0);
   return (
     <div className="town-title">
-      <span className="town-crest" aria-hidden="true"><Glyph id="town" /></span>
+      <span className="town-crest" aria-hidden="true"><TownCrest /></span>
       <div>
         <h1>{TOWN_NAME}</h1>
         {offline ? <p className={brief ? 'sr-only' : 'town-presence is-offline'} role="alert">{fighting ? 'You are alone here until your fight is over' : 'Connecting…'}</p> : (
           <p className={brief ? 'sr-only' : 'town-presence'}>
-            {Math.max(1, counts.online)} online
+            {Math.max(here, counts.online)} online
             {inside > 0 && ` · ${inside} in the Tower`}
           </p>
         )}
@@ -44,14 +46,14 @@ function World({ counts, offline, fighting, brief }) {
 }
 
 /** One lit line for the way up and at most one quiet one under it. Pressing one walks there and goes in. */
-function Next({ ref, lit, quiet, progress, onGo }) {
+function Next({ lit, quiet, progress, onGo }) {
   const region = lit?.floorId && regionOf(lit.floorId);
   const floors = region && Array.from({ length: region.floors[1] - region.floors[0] + 1 }, (_, i) => region.floors[0] + i);
   const line = (step, picture, more) => (
-    <button type="button" className={cx('town-step slab slab-btn', step === lit && 'is-lit')} aria-label={step.destination ? step.words : undefined} title={`Walk to ${inSentence(placeOf(step.place).name)} and go in`} onClick={() => onGo(step)}>
-      {picture}
+    <button type="button" className={cx('town-step', step === lit && 'is-lit', step.destination && 'has-floor')} aria-label={step.destination ? step.words : undefined} title={`Walk to ${inSentence(placeOf(step.place).name)} and go in`} onClick={() => onGo(step)}>
+      {step.destination ? <span className="town-standard"><span>Floor</span><b>{String(step.floorId).padStart(2,'0')}</b></span> : picture}
       <span className="min-w-0 grow">
-        {step.destination ? <><span className="town-floor">Next · {step.floor}</span>{step.destination}</> : step.words}
+        {step.destination ? <><span className="town-floor">Next ascent{step.tier && ' · ' + step.tier}</span><span className="town-floor-name">{step.destination}</span></> : step.words}
         {more && <small>{more}</small>}
         {step === lit && region && (
           <span className="town-region" aria-hidden="true">
@@ -66,7 +68,7 @@ function Next({ ref, lit, quiet, progress, onGo }) {
     </button>
   );
   return (
-    <section ref={ref} aria-label="What to do next" className="town-next">
+    <section aria-label="What to do next" className="town-next">
       {lit && line(lit, <i className="town-flame" />, !quiet && lit.more)}
       {quiet && line(quiet, <Glyph id={SIGN[quiet.place]} className="size-5 shrink-0" />)}
     </section>
@@ -99,16 +101,17 @@ function Climbing({ climbing }) {
 const STOPS = ['forge', 'market', 'still', 'gate', 'arena', 'hall', 'inn', 'vault'].filter((id) => DOORS[id]);
 
 function Destinations({ town, sales }) {
+  const destination = useTown(s => s.destination);
   return (
     <nav className="town-routes" aria-label="Walk to a destination">
       {STOPS.map((id) => {
         const place = placeOf(id);
         const sold = id === 'market' && sales > 0;
         return (
-          <button key={id} type="button" data-stop={id} className={cx(id === 'gate' && 'is-gate')} onClick={() => town.goTo(id)}
+          <button key={id} type="button" data-stop={id} aria-current={id === destination ? 'true' : undefined} className={cx(id === 'gate' && 'is-gate', id === destination && 'is-walking')} onClick={() => town.goTo(id)}
             title={place.name + ' · ' + place.does} aria-label={'Walk to ' + inSentence(place.name) + (sold ? ', ' + soldWords(sales) : '')}>
-            <Glyph id={SIGN[id]} />
-            {STOP_LABEL[id]}
+            <span className="town-medal"><SignArt id={id} /></span>
+            <span>{STOP_LABEL[id]}</span>
             {sold && <span className="town-sale">{sales}</span>}
           </button>
         );
@@ -180,7 +183,6 @@ export default function TownHud({ town }) {
   // A party has its own strip over the page, which says where it goes.
   const lit = party?.members.length > 1 ? null : steps.find((s) => s.place === 'gate');
   const quiet = lit && compact && flat ? null : steps.find((s) => s.place !== 'gate');
-  const next = useRef(null);
   const [chatting, setChatting] = useState(false);
   /** 'people' | 'gestures' | 'controls' | null. The card and the map belong to the town itself. */
   const [newcomer] = useState(firstTime);
@@ -274,23 +276,24 @@ export default function TownHud({ town }) {
   const prompt = ask && s.phase === 'live' && !s.line && <Prompt {...ask} touch={touch} onUse={() => town.use()} />;
   const busy = compact && (hero || s.map || panel || s.invite);
   const lines = (lit || quiet) && !busy && !(compact && chatting);
+  const compass = !top && !s.invite && !flat;
   useEffect(() => {
-    // Reflow from a new viewport, font or wrapped title can move the gate label.
-    const box = compact && upright && next.current;
-    if (!box) {
-      town.mark(lit?.place, 0);
-      return undefined;
-    }
-    // An observer can deliver a final resize while the route is being removed.
-    const mark = () => {
-      if (box.offsetParent) town.mark(lit?.place, box.offsetParent.offsetTop + box.offsetTop + box.offsetHeight);
+    // Read the corner panels only on reflow. Projected signs move every frame.
+    const hud = root.current;
+    const panels = [...hud.querySelectorAll('.town-title, .town-next, .town-tools, .town-compass')];
+    const measure = () => {
+      if (!hud.isConnected) return;
+      const scene = hud.parentElement.getBoundingClientRect();
+      const corners = panels.map(panel => panel.getBoundingClientRect())
+        .filter(box => box.width && box.top < scene.top + scene.height / 2)
+        .map(box => ({ left: box.left - scene.left, right: box.right - scene.left, bottom: box.bottom - scene.top }));
+      town.mark(lit?.place, corners);
     };
-    mark();
-    const observer = new ResizeObserver(mark);
-    observer.observe(box);
-    observer.observe(box.previousElementSibling);
+    const observer = new ResizeObserver(measure);
+    observer.observe(hud);
+    panels.forEach(panel => observer.observe(panel));
     return () => observer.disconnect();
-  }, [town, lit, quiet, lines, compact, upright]);
+  }, [town, lit?.place, !!lines, compact, flat, compass]);
   const low = compact && upright;
   const map = s.map && !hero && <Places low={low} sales={sales} byKeys={byKeys} onPick={(id) => { shut('map'); town.goTo(id); }} onClose={() => shut('map')} />;
   /** On a small screen these lie where the thumbs' controls are, which make way. */
@@ -312,14 +315,16 @@ export default function TownHud({ town }) {
       >
         {touch && !below && <div className="pad town-stick">{newcomer && !s.walked && <p className="town-note town-first">Walk to the shining gate</p>}<Stick game={town} left={28} rest="var(--rest)" /></div>}
 
+        <TownArt />
         <div className="town-west">
-          <World counts={s.counts} offline={s.offline} fighting={!!me?.fight} brief={busy} />
-          {lines && <Next ref={next} lit={lit} quiet={quiet} progress={me.character.progress} onGo={(step) => town.goTo(step.place, step)} />}
+          <World counts={s.counts} here={here} offline={s.offline} fighting={!!me?.fight} brief={busy} />
+          {lines && <Next lit={lit} quiet={quiet} progress={me.character.progress} onGo={(step) => town.goTo(step.place, step)} />}
           {!compact && <Climbing climbing={s.counts.climbing} />}
           <Chat town={town} open={chatting} onOpen={chat} onClose={() => shut('chat')} onPick={(id) => { if (compact) setChatting(false); town.select(id); }} compact={compact} hidden={busy} />
         </div>
 
         <div className="town-east">
+          {compass && <Compass town={town} open={() => open('map')} />}
           <div className="town-tools" role="group" aria-label="Town tools">
             {tool('people', panel === 'people', `Who is here: ${heroes(here)}`, <><Glyph id="party" className="size-5" /><span>{compact ? here : `${here} here`}</span></>)}
             {tool('map', s.map, 'Map', <><Glyph id="map" className="size-5" />{!compact && <><span>Map</span><Key>M</Key></>}</>)}

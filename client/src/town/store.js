@@ -13,6 +13,7 @@ const FRESH = {
   people: [],
   /** Id of the place the hero stands at, or null. */
   place: null,
+  destination: null,
   /** Nearby seat kind, or the action available on a raised seat. */
   seat: null,
   /** Townsperson in reach, or null: { id, name, role }. `line` is set while they are speaking. */

@@ -37,6 +37,7 @@ export class Labels {
     this.box = make('div', 'town-names');
     layer.append(this.box);
     this.tags = new Set();
+    this.corners = [];
     this.sortAt = 0;
     // Widths change once the real typeface has arrived.
     document.fonts?.ready.then(() => {
@@ -57,6 +58,14 @@ export class Labels {
   /** `count` is news waiting behind a door. */
   set(t, { name, sub, party, count = 0 }) {
     t.label.textContent = name;
+    if (t.kind === 'place') {
+      const art = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      const sign = document.createElementNS(art.namespaceURI, 'use');
+      sign.setAttribute('href', '#ll-' + t.owner.place);
+      art.setAttribute('viewBox', '0 0 48 48');
+      art.append(sign);
+      t.label.prepend(art);
+    }
     if (count) t.label.append(make('b', 'town-count', count));
     if (party) t.label.insertAdjacentHTML('afterbegin', PARTY);
     t.small.textContent = sub;
@@ -67,9 +76,9 @@ export class Labels {
     this.tags.delete(t);
     t.el.remove();
   }
-  /** A small flame over the name of one place, or of none. The name keeps below `under`, pixels from the top. */
-  mark(placeId, under = 0) {
-    this.under = under;
+  /** Keep signs clear of the HUD and a small flame over the suggested destination. */
+  mark(placeId, corners) {
+    this.corners = corners;
     this.flame ??= make('i', 'town-flame');
     this.marked = [...this.tags].find((t) => t.kind === 'place' && t.owner.place === placeId);
     if (this.marked) this.marked.label.before(this.flame);
@@ -128,7 +137,16 @@ export class Labels {
       const half = Math.min(size.width / 2, (t.lines.length ? t.wide : t.w) / 2 + 6);
       t.x = clamp(((V.x + 1) / 2) * size.width, half, size.width - half);
       t.y = ((1 - V.y) / 2) * size.height;
-      if (t === this.marked && !map) t.y = Math.max(t.y, this.under + t.h + 4);
+      if (t.kind === 'place' && !map && t.ahead) {
+        let top = 0;
+        for (const box of this.corners) {
+          if (t.x + half > box.left && t.x - half < box.right) top = Math.max(top, box.bottom);
+        }
+        // Let distant signs leave the view instead of pinning them to the controls.
+        const below = top + t.h + 6;
+        if (t === this.marked || t.lit || below - t.y < 96) t.y = Math.max(t.y, below);
+        else t.ahead = false;
+      }
     }
     if (time > this.sortAt || time < this.sortAt - 1) {
       this.sortAt = time + SORT;

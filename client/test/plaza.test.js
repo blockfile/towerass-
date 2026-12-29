@@ -9,9 +9,19 @@ test('plaza routes lead to the next available floor, skills and the Still', () =
   const [climb, points, draughts] = nextSteps({ character: hero });
   assert.equal(climb.place, 'gate');
   assert.match(climb.words, /floor 9/);
+  assert.equal(climb.floorId, 9);
+  assert.equal(climb.tier, null);
   assert.equal(points.search, '?tab=skills');
   assert.equal(draughts.place, 'still');
   assert.deepEqual(nextSteps({ character: hero, fight: { id: 'active' } }), []);
+});
+
+test('the next ascent names the remaining Summit difficulty and retires after Legendary', () => {
+  const atSummit = (clears) => nextSteps({ character: { ...hero, level: 100, progress: { 99: 1, 100: clears } } });
+  const [next] = atSummit(4);
+  assert.equal(next.floorId, 100);
+  assert.equal(next.tier, 'Legendary');
+  assert.equal(atSummit(5).some(step => step.place === 'gate'), false);
 });
 
 test('a full bag sends the hero to make room even if a piece is listed', () => {

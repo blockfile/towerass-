@@ -34,14 +34,21 @@
 .town-tag.is-folk .town-name { color: #f3d48d; }
 .town-tag.is-folk.is-far small { display: block; }
 
-.town-tag.is-place { font: 700 clamp(1.1875rem, 1.55vw, 1.5rem)/1.1 var(--font-display); -webkit-text-stroke-width: 0; }
+.town-tag.is-place { font: 700 clamp(1.1rem, 1.35vw, 1.37rem)/1.1 var(--font-display); -webkit-text-stroke-width: 0; }
 .town-tag.is-place .town-name {
-  padding: .15rem .7rem .25rem;
+  position:relative; gap:.35rem;
+  padding:.17rem .8rem .2rem .31rem;
   color: #fff4de;
-  background: linear-gradient(100deg, #0d1524cf, #121e32f5 50%, #0d1524cf);
-  border-bottom: 1px solid #c7a468;
-  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 5px 100%, 0 50%);
+  background:linear-gradient(150deg,#273951f0,#0a1125ed 80%);
+  border:1px solid #dfbb7dbd; border-radius:25px;
+  box-shadow:0 3px 8px #060b2180,inset 0 1px 1px #fff2;
 }
+.town-tag.is-place .town-name svg { width:1.1em; height:1.1em; stroke:none; fill:initial; }
+.town-layer:not(.town-map) .town-tag.is-place .town-name::after {
+  content:'';position:absolute;bottom:-7px;left:calc(50% - 5px);
+  border:5px solid transparent;border-bottom:0;border-top-color:#f3d89e;
+}
+.town-tag.is-place.is-lit .town-name::after { border-top-color:#ffcf79; }
 .town-tag.is-place:has(.town-flame) .town-name { color: #ffe1a8; border-color: #ffd484; }
 .town-tag.is-place .town-flame { filter: drop-shadow(0 0 7px #ffae55); }
 .town-tag.is-place small { -webkit-text-stroke-width: 4px; }
@@ -108,6 +115,8 @@
 .town-map .town-tag.is-place small { display: block; margin-top: .125rem; text-wrap: balance; }
 @media (max-width: 700px), (max-height: 520px) {
   .town-map .town-tag.is-place { font-size: 1.125rem; }
+  .town-tag.is-place .town-name { font-size:.98rem; padding:.15rem .5rem; gap:.2rem; }
+  .town-map .town-tag.is-place .town-name svg { display:none; }
   .town-map .town-tag.is-place small { display: none; }
 }
 @media (max-height: 420px) and (orientation: landscape) {

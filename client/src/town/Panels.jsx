@@ -1,5 +1,6 @@
 import { EMOTES, PLACES } from '@ascension/shared';
 import { Glyph } from '../components/icons.jsx';
+import { SignArt } from './TownArt.jsx';
 import { cx } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { DOORS } from './doors.js';
@@ -37,7 +38,7 @@ export function Places({ low, sales, byKeys, onPick, onClose }) {
         {PLACES.map((p) => (
           <li key={p.id}>
             <button type="button" className="town-row" title={p.name} onClick={() => onPick(p.id)}>
-              <Glyph id={SIGN[p.id]} className="size-6 shrink-0 text-ember" />
+              <SignArt id={p.id} />
               {low || small ? (
                 <>
                   <span>{STOP_LABEL[p.id]}</span>
