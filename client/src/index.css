@@ -102,7 +102,7 @@
   .game-gold { font-weight: 650; }
   @media (min-width: 80rem) {
     .game-header nav { border-left: 1px solid #c8af7c46; }
-    .game-header nav .game-link { min-width: 7rem; }
+    .game-header nav .game-link { min-width: clamp(5rem, 6vw, 7rem); }
     .game-gold { padding-inline: .85rem; border-inline: 1px solid #c8af7c46; }
   }
   .game-dock { box-shadow: inset 0 1px #b28a5b66, 0 -5px 18px #10092055; }
@@ -129,6 +129,9 @@
       font-weight: 600;
       padding-inline: clamp(0.625rem, 1.45vw, 1.75rem);
     }
+  }
+  @media (48rem <= width < 90rem) {
+    .game-header .game-link { padding-inline: .65rem; gap: .3rem; }
   }
   .game-link:hover { color: var(--color-bone); background-color: #fff4de0b; }
   .game-link[aria-current] {

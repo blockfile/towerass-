@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useParams } from 'react-router';
-import { floorOf } from '@ascension/shared';
+import { Navigate, useNavigate, useParams } from 'react-router';
+import { floorOf, PVP, PVP_MODES } from '@ascension/shared';
 import { Button } from '../components/ui.jsx';
 import { useReducedMotion, useTitle } from '../lib/hooks.js';
 import { refreshMe } from '../lib/me.js';
@@ -12,6 +12,7 @@ import { Game } from '../fight/game.js';
 import Hud, { KeysRehearsal } from '../fight/Hud.jsx';
 import { Input } from '../fight/input.js';
 import { keyOrder, keySkills, loadKeys } from '../fight/keys.js';
+import { ArenaHud, GuardRings } from '../fight/ArenaHud.jsx';
 import Results from '../fight/Results.jsx';
 import { unlockSound } from '../fight/sound.js';
 import { resetFight, useFight } from '../fight/store.js';
@@ -31,12 +32,15 @@ const PATIENCE = 1500;
 const keyPictures = (c) => Promise.race([loadKeys(c).then(() => true), new Promise((done) => setTimeout(done, PATIENCE, false))]);
 
 export default function Fight() {
-  const { id } = useParams();
+  const { id, mode } = useParams();
+  if (mode && !PVP_MODES.includes(mode)) return <Navigate to="/arena" replace />;
   // A new fight is a new screen: nothing may leak from the last one.
-  return <Round key={id} id={id} />;
+  return <Round key={mode ?? id} id={id} mode={mode} />;
 }
 
-function Round({ id }) {
+function Round({ id, mode }) {
+  const navigate = useNavigate();
+  const arena = PVP[mode];
   const layer = useRef();
   const scene = useRef();
   const calm = useReducedMotion();
@@ -50,11 +54,11 @@ function Round({ id }) {
   const problem = useFight((s) => s.problem);
   const elsewhere = useParty().error?.code === 'replaced';
   const result = useFight((s) => s.result);
-  useTitle(phase === 'loading' ? 'Entering' : floorOf(floorId).name);
+  useTitle(arena?.name ?? (phase === 'loading' ? 'Entering' : floorOf(floorId).name));
 
   useEffect(() => {
     resetFight();
-    const g = new Game({ fightId: id, layer: layer.current, calm });
+    const g = new Game({ fightId: id, arenaMode: mode, layer: layer.current, calm });
     const input = new Input(scene.current, (what, stamp) => {
       unlockSound();
       g.press(what, stamp);
@@ -62,14 +66,14 @@ function Round({ id }) {
     g.input = input;
     setGame(g);
     if (navigator.userActivation?.hasBeenActive) unlockSound();
-    refreshMe().then((me) => (me?.fight?.id === id ? me : null), () => null).then((me) => {
+    refreshMe().then((me) => ((arena && me?.character) || me?.fight?.id === id ? me : null), () => null).then((me) => {
       if (g.closed) return;
       if (me) {
         setSkills(keySkills(me.character));
         input.order = keyOrder(me.character.slots);
-        g.rehearse(me.fight.floorId, keyPictures(me.character));
+        g.rehearse(arena?.floor ?? me.fight.floorId, keyPictures(me.character));
       } else g.enter();
-      setFloor(me?.fight.floorId ?? 0);
+      setFloor(arena?.floor ?? me?.fight?.floorId ?? 0);
     });
     if (import.meta.env.DEV) window.game = g;
     const wake = () => unlockSound();
@@ -82,7 +86,7 @@ function Round({ id }) {
       g.close();
       setGame(null);
     };
-  }, [id, calm]);
+  }, [id, calm, mode, arena]);
 
   useEffect(() => {
     if (phase !== 'over') return;
@@ -91,25 +95,27 @@ function Round({ id }) {
   }, [phase, game]);
 
   const shown = floor || (game?.me ? floorId : 0);
-  const leave = useCallback(() => net.send({ t: 'fight.leave', fightId: id }), [id]);
+  const leave = useCallback(() => mode ? navigate('/arena', { replace: true }) : net.send({ t: 'fight.leave', fightId: id }), [id, mode, navigate]);
 
   return (
     <main className="fight">
-      <h1 className="sr-only">{phase === 'loading' ? 'Entering the floor' : `Floor ${floorId}: ${floorOf(floorId).name}`}</h1>
+      <h1 className="sr-only">{arena?.name ?? (phase === 'loading' ? 'Entering the floor' : `Floor ${floorId}: ${floorOf(floorId).name}`)}</h1>
       <div ref={scene} className={`fight-scene absolute inset-0 ${phase === 'live' ? 'is-aiming' : ''}`}>
         {game && shown > 0 && (
           <Stage camera={{ position: [0, 15.5, 8.6], fov: 40, near: 1, far: 260 }} bloom={0.5}>
             <Arena floorId={shown} game={game} />
+            {mode === 'golem' && <GuardRings game={game} />}
             <Loop game={game} />
           </Stage>
         )}
       </div>
       <div ref={layer} className="fight-layer" aria-hidden="true" />
       {game && phase === 'live' && <Hud game={game} leave={leave} />}
+      {arena && game && phase === 'live' && <ArenaHud game={game} leave={leave} />}
       {phase === 'loading' && !problem && (
         <div className="absolute inset-0 grid place-content-center gap-2 bg-dusk-950 px-6 text-center" role="status">
-          <p className="font-display text-4xl sm:text-5xl">{floor ? floorOf(floor).name : 'Entering the Tower'}</p>
-          {floor > 0 && <p className="text-lg text-bone-dim">Floor {floor}</p>}
+          <p className="font-display text-4xl sm:text-5xl">{arena?.name ?? (floor ? floorOf(floor).name : 'Entering the Tower')}</p>
+          {!arena && floor > 0 && <p className="text-lg text-bone-dim">Floor {floor}</p>}
           {skills.length > 0 && <KeysRehearsal skills={skills} />}
         </div>
       )}
@@ -118,7 +124,7 @@ function Round({ id }) {
           <p className="max-w-md text-2xl">{problem}</p>
           <div className="flex flex-wrap justify-center gap-3">
             {elsewhere && <Button variant="primary" onClick={net.takeOver}>Play here</Button>}
-            <Button variant={elsewhere ? 'quiet' : 'primary'} to="/town">Back to town</Button>
+            <Button variant={elsewhere ? 'quiet' : 'primary'} to={arena ? '/arena' : '/town'}>{arena ? 'Back to arenas' : 'Back to town'}</Button>
           </div>
         </div>
       )}

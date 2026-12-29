@@ -2,7 +2,7 @@ import { makeInstruments } from './instruments.js';
 import { themes } from './themes.js';
 
 export function scoreFor(path, stage) {
-  if (path.startsWith('/fight/')) {
+  if (path.startsWith('/fight/') || path.startsWith('/arena/')) {
     if (stage === 'boss' || stage === 'rage') return stage;
     if (stage === 'won' || stage === 'lost') return null;
     return stage === 'wave' ? 'battle' : 'tower';

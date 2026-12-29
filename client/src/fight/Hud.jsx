@@ -464,7 +464,7 @@ function RunClock() {
   return <span className="run-clock" role="timer" aria-label="Run time">{elapsed}</span>;
 }
 
-function HudTools({ floor, monsterLevel, difficulty, size, onSize, sound, onSound, onLeave, ping }) {
+function HudTools({ arena, floor, monsterLevel, difficulty, size, onSize, sound, onSound, onLeave, ping }) {
   return (
     <div className="hud-tools">
       <div className="hud-tool-row">
@@ -482,8 +482,8 @@ function HudTools({ floor, monsterLevel, difficulty, size, onSize, sound, onSoun
       <div className="hud-floor">
         <RunClock />
         {ping > 90 && <span className="hud-latency">{ping} ms</span>}
-        <div className="hud-location"><Glyph id="tower" className="size-4" /> Floor {floor} · Lv. {monsterLevel}</div>
-        <b>{difficultyOf(difficulty).name}</b>
+        {arena ? <b>Player vs player</b> : <><div className="hud-location"><Glyph id="tower" className="size-4" /> Floor {floor} · Lv. {monsterLevel}</div>
+        <b>{difficultyOf(difficulty).name}</b></>}
       </div>
     </div>
   );
@@ -582,7 +582,7 @@ export default function Hud({ game, leave }) {
         <Songs songs={s.songs} compact={touch} className="grid gap-1.5" />
       </div>
       <Signs />
-      <Route game={game} touch={touch} remaining={s.remaining} />
+      {!s.arena && <Route game={game} touch={touch} remaining={s.remaining} />}
       {!game.over && s.encounters.length > 0 && <EncounterPanel game={game} encounters={s.encounters} />}
       {touch && game.travelling && !game.over && <TravelActions input={game.input} jump={(e) => game.input.tap('jump', e.timeStamp)} />}
       {game.me && (!game.path || game.stage === 'wave') && (
@@ -594,7 +594,7 @@ export default function Hud({ game, leave }) {
 
       {touch && <div className="pad pointer-events-auto absolute inset-0 z-0"><Stick game={game} rest="var(--stick-rest, 30px)" /></div>}
 
-      <HudTools floor={s.floorId} monsterLevel={s.monsterLevel} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
+      <HudTools arena={s.arena} floor={s.floorId} monsterLevel={s.monsterLevel} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
         onSound={() => { unlockSound(); setSound(!sound); toggle(!sound); }} onLeave={() => setAsking(true)} />
 
       {s.reviving && !idle && (
@@ -604,7 +604,7 @@ export default function Hud({ game, leave }) {
           ) : `Hold E to revive ${s.reviving}`}
         </div>
       )}
-      {me.down && s.phase === 'live' && s.allies.some((x) => !x.down) && (
+      {!s.arena && me.down && s.phase === 'live' && s.allies.some((x) => !x.down) && (
         <p className="fight-call text-2xl font-bold [text-shadow:0_1px_4px_#1b1430]">You are down. An ally can revive you.</p>
       )}
 
@@ -643,7 +643,7 @@ export default function Hud({ game, leave }) {
       {s.offline && (
         <div className="absolute inset-x-0 top-1/2 text-center" role="alert">
           <p className="text-3xl font-bold [text-shadow:0_1px_6px_#1b1430]">Connection lost. Reconnecting…</p>
-          {!s.allies.length && <p className="mt-2 text-lg [text-shadow:0_1px_4px_#1b1430]">The fight is paused and waits a minute for you.</p>}
+          {!s.arena && !s.allies.length && <p className="mt-2 text-lg [text-shadow:0_1px_4px_#1b1430]">The fight is paused and waits a minute for you.</p>}
         </div>
       )}
 
@@ -653,7 +653,8 @@ export default function Hud({ game, leave }) {
         title="Leave this fight?"
         actions={<><Button onClick={() => setAsking(false)}>Keep fighting</Button><Button variant="danger" onClick={() => { setAsking(false); leave(); }}>Leave the fight</Button></>}
       >
-        <p>It counts as a defeat. You keep half the EXP and Gold for the progress made, and no loot. The fight goes on while you decide.</p>
+        {s.arena ? <p>You’ll leave the arena and give up your score. Your inventory and dungeon progress stay the same.</p>
+          : <p>It counts as a defeat. You keep half the EXP and Gold for the progress made, and no loot. The fight goes on while you decide.</p>}
       </Dialog>
     </div>
   );

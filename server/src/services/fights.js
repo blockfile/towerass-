@@ -22,6 +22,30 @@ function battleItems(c, session = null) {
   return Item.find({ characterId: c._id, ...filter }).session(session).lean();
 }
 
+// The same server-built loadout for dungeons and the arena. Only dungeons
+// reserve consumables or write a result to the character's progression.
+function fighter(c, inventory) {
+  const build = buildOf(c);
+  const { slots, job, jobLevel } = build;
+  const skills = { ...build.skills, ...build.castRanks };
+  const snapshot = (pieces, stats) => ({
+    stats, look: { ...lookOf(pieces), job },
+    gear: pieces.map(({ templateId, rarity, power, level, enhance, imprint, cards = [], extraSockets = 0 }) =>
+      ({ templateId, rarity, power, level, enhance, imprint, cards, extraSockets })),
+  });
+  const { stats, itemKeys, loadoutPower, offense } = battleBuild(c, build, inventory, snapshot);
+  return { job, jobLevel, ...snapshot(inventory.filter(i => i.equipped), stats), loadoutPower, offense, itemKeys, skills, slots };
+}
+
+export async function arenaHero(characterId) {
+  const c = await Character.findById(characterId).lean();
+  if (!c) throw new GameError(404, 'no_character', 'That hero does not exist.');
+  if (c.fightId) throw new GameError(409, 'in_fight', 'Finish your dungeon run first.');
+  const potions = Object.fromEntries(POTION_KINDS.map(k => [k, Math.min(POTIONS_PER_RUN, c.potions[k] ?? 0)]));
+  return { characterId: String(c._id), name: c.name, classId: c.classId, level: c.level,
+    ...fighter(c, await battleItems(c)), arrows: arrowStock(c.arrows), quiver: c.quiver, potions };
+}
+
 /** A hero as other party members see them, plus `progress` for what they may enter. */
 export async function heroSummary(characterId) {
   const c = await Character.findById(characterId).lean();
@@ -78,21 +102,9 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
       if (Object.keys(arrows).length) c.arrows = {};
       await c.save({ session });
       const inventory = await battleItems(c, session);
-      const items = inventory.filter(i => i.equipped);
       const base = { characterId: String(id), name: c.name, classId: c.classId, level: c.level };
-      const build = buildOf(c);
-      const { slots, job, jobLevel } = build;
-      // Snapshot what is equipped. Learned ranks still determine points,
-      // promotion, prerequisites and passives, including during this fight.
-      const skills = { ...build.skills, ...build.castRanks };
-      const snapshot = (pieces, stats) => ({
-        stats, look: { ...lookOf(pieces), job },
-        gear: pieces.map(({ templateId, rarity, power, level, enhance, imprint, cards = [], extraSockets = 0 }) =>
-          ({ templateId, rarity, power, level, enhance, imprint, cards, extraSockets })),
-      });
-      const { stats, itemKeys, loadoutPower, offense } = battleBuild(c, build, inventory, snapshot);
-      heroes.push({ ...base, floorCleared: (c.progress?.[floorId] ?? 0) > 0, job, jobLevel,
-        ...snapshot(items, stats), loadoutPower, offense, itemKeys, arrows, quiver: c.quiver, potions, skills, slots });
+      heroes.push({ ...base, floorCleared: (c.progress?.[floorId] ?? 0) > 0,
+        ...fighter(c, inventory), arrows, quiver: c.quiver, potions });
       members.push({ ...base, potions, arrows, seed: seed() });
     }
     if (low.length) throw othersTooLow(low, floorId, difficultyId);

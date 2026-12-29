@@ -1,7 +1,9 @@
 import { config } from '../config/env.js';
 import { Fight as FightRecord } from '../models/index.js';
-import { getFight, heroSummary, persistently, recoverFight, settleFight, settleHero, startFight, voidFight } from '../services/fights.js';
+import { arenaHero, getFight, heroSummary, persistently, recoverFight, settleFight, settleHero, startFight, voidFight } from '../services/fights.js';
 import { CLOSE, createGateway } from './gateway.js';
+import { createArenas } from './arenas.js';
+import { GameError } from '../lib/errors.js';
 import { FIGHT_INPUT } from './messages.js';
 import { createParties } from './parties.js';
 import { createRooms } from './rooms.js';
@@ -20,11 +22,14 @@ export function createLive({ Fight, roll, rooms: roomSettings, town: townSetting
     onClose: (id) => {
       parties.disconnected(id);
       rooms.disconnected(id);
+      arenas.disconnected(id);
       town.disconnected(id);
     },
     onMessage(id, message) {
-      if (FIGHT_INPUT.has(message.t)) return rooms.input(id, message);
-      if (message.t === 'sync') return gateway.send(id, { t: 'sync', c: message.c, s: rooms.time(id) });
+      if (message.t.startsWith('arena.')) return arenas.handle(id, message);
+      if (FIGHT_INPUT.has(message.t)) return arenas.has(id) ? arenas.input(id, message) : rooms.input(id, message);
+      if (message.t === 'town.enter') arenas.leave(id);
+      if (message.t === 'sync') return gateway.send(id, { t: 'sync', c: message.c, s: arenas.time(id) ?? rooms.time(id) });
       if (message.t.startsWith('town.')) return town.handle(id, message);
       if (message.t === 'fight.join') {
         town.remove(id, 'gate');
@@ -81,8 +86,17 @@ export function createLive({ Fight, roll, rooms: roomSettings, town: townSetting
     }
   }
 
+  const starting = new Map();
+  const arenas = createArenas({
+    gateway, load: arenaHero,
+    busy: id => starting.has(id) || rooms.has(id),
+    onEnter: id => town.remove(id, 'gate'),
+  });
+
   async function launch(entry) {
+    if (entry.characterIds.some(id => arenas.has(id))) throw new GameError(409, 'in_arena', 'All heroes must leave the arena before starting a dungeon.');
     const giveBack = rooms.reserve();
+    for (const id of entry.characterIds) starting.set(id, (starting.get(id) ?? 0) + 1);
     try {
       const fight = await claim(entry);
       try {
@@ -94,13 +108,17 @@ export function createLive({ Fight, roll, rooms: roomSettings, town: townSetting
       for (const id of entry.characterIds) town.remove(id, 'gate');
       return fight.id;
     } finally {
+      for (const id of entry.characterIds) {
+        if (starting.get(id) === 1) starting.delete(id);
+        else starting.set(id, starting.get(id) - 1);
+      }
       giveBack();
     }
   }
 
-  const parties = createParties({ gateway, load: heroSummary, inFight: rooms.has, launch, grace: partyGrace, onChange: (id) => town.partyChanged(id) });
+  const parties = createParties({ gateway, load: heroSummary, inFight: id => rooms.has(id) || arenas.has(id), launch, grace: partyGrace, onChange: (id) => town.partyChanged(id) });
   const world = () => ({ online: gateway.size(), climbing: rooms.climbing() });
-  const town = createTown({ gateway, load: heroSummary, inFight: rooms.fighting, inParty: parties.has, matesOf: parties.matesOf, invite: parties.invite, world, settings: townSettings });
+  const town = createTown({ gateway, load: heroSummary, inFight: id => rooms.fighting(id) || arenas.has(id), inParty: parties.has, matesOf: parties.matesOf, invite: parties.invite, world, settings: townSettings });
 
   return {
     attach: gateway.attach,
@@ -114,10 +132,11 @@ export function createLive({ Fight, roll, rooms: roomSettings, town: townSetting
     sold: ({ accountId, ...news }) => gateway.sendAccount(accountId, { t: 'sold', ...news }),
     /** Nobody bought it, and it is theirs again. */
     returned: ({ accountId, ...news }) => gateway.sendAccount(accountId, { t: 'returned', ...news }),
-    heroDeleted: parties.forget,
+    heroDeleted(id) { arenas.leave(String(id)); parties.forget(id); },
     heroSwitched: (accountId) => gateway.dropAccount(accountId, [CLOSE.heroChanged, 'Another hero was selected']),
     signedOut: (accountId) => gateway.dropAccount(accountId, [CLOSE.signedOut, 'Signed out']),
     async close() {
+      arenas.close();
       gateway.close();
       town.close();
       parties.close();
@@ -125,7 +144,7 @@ export function createLive({ Fight, roll, rooms: roomSettings, town: townSetting
     },
     isOnline: gateway.isOnline,
     /** How many are where, for everyone to see: { online, town, climbing }. */
-    world: town.counts,
+    world: () => ({ ...town.counts(), ...(arenas.size() && { arena: arenas.size() }) }),
     rooms,
   };
 }

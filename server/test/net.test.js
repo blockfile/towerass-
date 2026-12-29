@@ -31,6 +31,53 @@ const knock = (host, target) => new Promise((resolve, reject) => {
   socket.once('error', reject);
 });
 
+describe('arena sockets', () => {
+  it('uses the account build, reconnects in place, and never spends inventory or grants rewards', async () => {
+    const [a, b] = await Promise.all([s.player(), s.player({ classId: 'mage' })]);
+    const c = await a.connect();
+    const d = await b.connect();
+    const before = await hero(a.id);
+    c.send('arena.join', { mode: 'free', level: 100, stats: { hp: 5000000 } });
+    const { fight } = await c.next('arena.state');
+    expect(fight.units[0]).toMatchObject({ name: a.name, level: 1 });
+    expect(fight.me.stats.hp).toBeLessThan(1000);
+    expect(fight.arena.players).toHaveLength(1);
+    d.send('arena.join', { mode: 'free' });
+    const other = (await d.next('arena.state')).fight;
+    expect(other.arena.players).toHaveLength(2);
+    expect(other.me.id).not.toBe(fight.me.id);
+    await c.next('arena.frame', m => m.u.length === 2);
+    c.send('potion', { id: 'health' });
+    await c.next('arena.frame', m => m.e.some(e => e.k === 'potion' && e.left === 1));
+    expect((await a.call('POST', '/fights', { floorId: 1, difficultyId: 'normal' })).status).toBe(409);
+    const again = await a.connect();
+    again.send('arena.join', { mode: 'free' });
+    const reconnect = (await again.next('arena.state')).fight;
+    expect(reconnect.me.id).toBe(fight.me.id);
+    expect(reconnect.me.potions.health).toBe(1);
+    again.send('arena.leave', { mode: 'free' });
+    await d.next('arena.frame', m => m.e.some(e => e.k === 'left'));
+    d.send('arena.leave', { mode: 'free' });
+    d.send('arena.list');
+    expect((await d.next('arena.list')).rooms.find(r => r.mode === 'free').count).toBe(0);
+    expect(await hero(a.id)).toMatchObject({ gold: before.gold, potions: before.potions, fightId: null, runs: 0 });
+    expect(await Fight.countDocuments({ 'members.characterId': a.id })).toBe(0);
+  });
+
+  it('prevents joining a public room during a dungeon or while playing another mode', async () => {
+    const { c } = await s.soloist();
+    c.send('arena.join', { mode: 'free' });
+    expect((await c.next('error')).code).toBe('in_fight');
+    const a = await (await s.player()).connect();
+    a.send('arena.join', { mode: 'golem' });
+    const start = await a.next('arena.state');
+    expect(start.fight.arena).toMatchObject({ mode: 'golem', active: false });
+    a.send('arena.join', { mode: 'free' });
+    expect((await a.next('error')).code).toBe('in_arena');
+    a.send('arena.leave', { mode: 'golem' });
+  });
+});
+
 describe('connecting', () => {
   it('answers a request for no address at all, and lives on', async () => {
     for (const target of ['//', 'http://', '//ws', '/ws/', '/other?x=/ws']) expect([target, await knock(s.host, target)]).toEqual([target, 404]);

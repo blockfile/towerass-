@@ -63,7 +63,8 @@ const COVERED = { keys: [100, 232], upright: [180, 250], aside: [70, 20] };
 const HALL = { x: 0, z: -5.3 };
 
 export class Game {
-  constructor({ fightId, layer, calm = false }) {
+  constructor({ fightId, layer, calm = false, arenaMode }) {
+    this.arenaMode = arenaMode;
     this.fightId = fightId;
     this.layer = layer;
     this.calm = calm;
@@ -112,11 +113,11 @@ export class Game {
     this.footing.visible = false;
     this.root.add(this.footing);
     this.off = [
-      net.on('fight.state', (m) => this.load(m)),
-      net.on('f', (m) => this.receive(m)),
+      net.on(arenaMode ? 'arena.state' : 'fight.state', (m) => this.load(m)),
+      net.on(arenaMode ? 'arena.frame' : 'f', (m) => this.receive(m)),
       net.on('clock', ({ lost }) => this.turnBack(lost)),
       net.on('fight.end', ({ result }) => this.end(result)),
-      net.on('error', (m) => m.re?.startsWith('fight') && this.trouble(m)),
+      net.on('error', (m) => m.re?.startsWith(arenaMode ? 'arena.' : 'fight') && this.trouble(m)),
       net.on('open', () => this.join()),
       net.on('close', () => !this.over && useFight.setState(net.aside() ? { problem: 'This hero is being played in another window.' } : { offline: true })),
     ];
@@ -202,7 +203,7 @@ export class Game {
   join() {
     if (!this.ready || this.over || !net.online()) return;
     useFight.setState({ offline: false });
-    net.send({ t: 'fight.join', fightId: this.fightId });
+    net.send(this.arenaMode ? { t: 'arena.join', mode: this.arenaMode } : { t: 'fight.join', fightId: this.fightId });
   }
   trouble(m) {
     if (m.code === 'no_room') return void setTimeout(() => this.join(), 1200);
@@ -210,6 +211,7 @@ export class Game {
   }
 
   close() {
+    if (this.arenaMode && this.ready) net.send({ t: 'arena.leave', mode: this.arenaMode });
     this.closed = true;
     for (const f of this.off) f();
     net.stopClock();
@@ -256,7 +258,9 @@ export class Game {
     this.walked = fight.walked ?? 0;
     const floor = floorOf(fight.floorId);
     loadWay(this, floor, fight.way);
-    this.largeParty = fight.units.filter((v) => v.kind === 'hero').length > 5;
+    if (this.arenaMode) this.over = !!fight.arena?.result;
+    this.team = fight.arena && fight.units.find(v => v.id === fight.me.id)?.team;
+    this.largeParty = !this.arenaMode && fight.units.filter((v) => v.kind === 'hero').length > 5;
     for (const v of fight.units) this.add(v);
     this.frames.push({ t: now, rows: new Map(fight.u.map((r) => [r[0], r])) });
     for (const [id, row] of this.frames[0].rows) this.place(this.units.get(id), row);
@@ -288,20 +292,32 @@ export class Game {
     for (const f of fight.fields) this.auras.field(f, f.by === m.id);
     for (const s of fight.songs) this.auras.song(s, s.by === m.id);
     useFight.setState({
-      phase: 'live', offline: false, problem: null, floorId: fight.floorId, monsterLevel: fight.monsterLevel, difficultyId: fight.difficultyId, boss: null,
+      arena: fight.arena ?? null, phase: 'live', offline: false, problem: null, floorId: fight.floorId, monsterLevel: fight.monsterLevel, difficultyId: fight.difficultyId, boss: null,
       ...(fight.stage === 'intro' && { banner: { key: 'intro', title: floor.name, sub: `Floor ${floor.id}${fight.difficultyId === 'normal' ? '' : `, ${difficultyOf(fight.difficultyId).name}`}`, tone: 'floor' } }),
     });
     // The names say who the others are; a ring on the floor says which one is you.
     u.bar.el.remove();
     u.bar = null;
     this.footing.visible = true;
+    if (this.arenaMode === 'golem') this.footing.material.color.set(this.team === 'dawn' ? '#61e7ff' : '#ff9072');
     this.haunt(u.actor);
     this.unseen.expect(u);
     this.refreshHud(true);
   }
 
-  receive({ now, u, e }) {
+  receive({ now, u, e, arena }) {
     if (!this.me) return;
+    if (arena) {
+      for (const g of arena.guards) {
+        const unit = this.units.get(g.id);
+        if (unit) unit.maxHp = g.maxHp;
+      }
+      if (arena.result) {
+        this.over = true;
+        this.input?.clear();
+      }
+      useFight.setState({ arena });
+    }
     this.frames.push({ t: now, rows: new Map(u.map((r) => [r[0], r])) });
     while (this.frames.length > 2 && this.frames[1].t < now - 1) this.frames.shift();
     for (const ev of e) this.on(ev);
@@ -371,7 +387,7 @@ export class Game {
     // The boss was already built for the rehearsal; the minions there stay in the wings to keep their materials ready.
     const spare = v.boss ? (this.troupe ?? []).findIndex((a) => a.kind === v.enemyId) : -1;
     const reflection = v.mirrorOf && this.units.get(v.mirrorOf)?.view;
-    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(reflection?.classId ?? (hero ? v.classId : v.enemyId), { look: reflection?.look ?? v.look, elite: v.crowned, phase: v.id * 1.7 });
+    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(reflection?.classId ?? (hero ? v.classId : v.enemyId), { scale: v.guardian ? 2 : 1, look: reflection?.look ?? v.look, elite: v.crowned, phase: v.id * 1.7 });
     actor.object.visible = true;
     const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, ward: v.ward ?? 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: actor.throws, down: false, name: hero ? v.name : reflection ? 'Echo of ' + reflection.name : ENEMIES[v.enemyId].name, override: null };
     // Statuses come with their times. One that runs out is not told.
@@ -383,6 +399,17 @@ export class Game {
     actor.object.rotation.y = u.yaw;
     this.root.add(actor.object);
     if (hero && v.classId === 'necromancer') u.summons = raisedMonsters(this.root, u, Actor);
+    if (v.guardian) u.name = v.name;
+    if (this.arenaMode) {
+      u.hostile = v.team !== this.team;
+      if (v.guardian) {
+        for (const part of actor.base) {
+          part.color.set(v.team === 'dawn' ? '#148eb0' : '#bc4221');
+          part.power = .38;
+        }
+        actor.applyFlash();
+      }
+    }
     if (!v.boss) u.bar = this.makeBar(u);
     if (v.rageAt) this.showRage(u, v.rageAt);
     this.units.set(v.id, u);
@@ -414,15 +441,19 @@ export class Game {
   makeBar(u) {
     const el = document.createElement('div');
     el.className = `fight-bar ${u.kind === 'hero' ? 'is-hero' : 'is-foe'}`;
-    if (u.kind === 'hero') {
+    if (this.arenaMode) {
+      el.classList.add(u.hostile ? 'is-hostile' : 'is-friendly');
+      if (this.arenaMode === 'golem') el.dataset.team = u.view.team;
+    }
+    if (u.kind === 'hero' || u.view.guardian) {
       const name = document.createElement('span');
       // Hero IDs are one-based party slots and stay the same across reconnects.
       el.classList.toggle('is-numbered', this.largeParty);
-      name.textContent = this.largeParty ? u.id : u.name;
+      name.textContent = this.largeParty ? u.id : this.arenaMode && !u.view.guardian ? u.name + ' · ' + u.view.level : u.name;
       el.append(name);
     }
     let signs = null;
-    if (u.kind === 'foe') {
+    if (u.kind === 'foe' && !u.view.guardian) {
       const level = document.createElement('span');
       level.className = u.view.crowned ? 'enemy-level is-elite' : 'enemy-level';
       level.textContent = `${u.view.crowned ? '♛ Elite · ' : ''}Lv. ${u.view.level}`;
@@ -521,7 +552,15 @@ export class Game {
       case 'stage':
         this.onStage(e);
         break;
+      case 'slam':
+        if (u) {
+          u.actor.play('heavy');
+          this.vfx.ring(u.actor.at(0).setY(.08), '#ffb867', { to: 5, life: .42, width: .26 });
+          sfx.bossStrike('earth');
+        }
+        break;
       case 'spawn': {
+        if (this.arenaMode && this.units.has(e.unit.id)) break;
         const s = this.add(e.unit);
         this.vfx.pillar(V.set(s.x, 0, s.z), '#b48cff', { radius: s.radius * 1.3, height: 4, life: 0.8 });
         this.puff(s.x, s.z, '#b48cff', 24, s.radius);
@@ -923,13 +962,13 @@ export class Game {
   onDamage(e, u, mine) {
     if (!u) return;
     const by = this.units.get(e.by);
-    if (u.kind === 'hero' && e.dot) {
+    if (u.kind === 'hero' && !u.hostile && e.dot) {
       this.vfx.tick(u.actor, e.dot);
       u.actor.flash(STATUS_GLOW[e.dot], 0.5);
       if (mine) this.gather(u, e.dot, e.n);
       return;
     }
-    if (u.kind === 'hero') {
+    if (u.kind === 'hero' && !u.hostile) {
       u.actor.flash('#ff3b4e', 1.3);
       if (!u.actor.clip || u.actor.clip === 'hit') u.actor.play('hit');
       this.vfx.emit({ at: u.actor.at(0.55), n: 18, color: ATTACK_STYLE[e.school]?.light ?? '#ff4a5f', speed: 4, up: 1.6, life: 0.5, size: 0.055 });
@@ -1394,7 +1433,7 @@ export class Game {
   // ================================================================ aiming
 
   foes() {
-    return [...this.units.values()].filter((u) => u.kind === 'foe' && !u.gone);
+    return [...this.units.values()].filter(u => !u.gone && (this.arenaMode ? u.hostile && !u.down : u.kind === 'foe'));
   }
   nearest(x, z) {
     let best = null;
@@ -1418,7 +1457,7 @@ export class Game {
     return this.pointerPoint() ?? this.nearest(this.me.x, this.me.z);
   }
   heroes() {
-    return [...this.units.values()].filter((u) => u.kind === 'hero');
+    return [...this.units.values()].filter(u => u.kind === 'hero' && !u.hostile);
   }
   healingCircle(s) {
     return (s.kind === 'zone' || s.kind === 'field') && s.range > 1 && s.aid.some((a) => a.heal);
@@ -1547,7 +1586,7 @@ export class Game {
 
   tendAllies() {
     const m = this.me;
-    const fallen = [...this.units.values()].find((u) => u.kind === 'hero' && u.down && u.id !== m.id && Math.hypot(u.x - m.x, u.z - m.z) < reviveReach(m) - 0.2);
+    const fallen = this.heroes().find((u) => u.down && u.id !== m.id && Math.hypot(u.x - m.x, u.z - m.z) < reviveReach(m) - 0.2);
     const near = fallen?.name ?? null;
     if (useFight.getState().reviving !== near) useFight.setState({ reviving: near });
     const want = fallen && this.input.held.has('revive') ? fallen.view.characterId : null;
@@ -1843,7 +1882,7 @@ export class Game {
     if (m.strokeUntil < now) m.strokes = 0;
     const next = {
       bar: m.bar, strokes: m.strokes, allyId: m.allyId,
-      exposure: this.stage === 'wave' || this.stage === 'boss' ? Math.round((exposure(now - this.walked) - 1) * 100) : 0,
+      exposure: !this.arenaMode && (this.stage === 'wave' || this.stage === 'boss') ? Math.round((exposure(now - this.walked) - 1) * 100) : 0,
       encounters: this.encounters, puzzle: this.path?.puzzle ?? null,
       remaining: this.stage === 'wave' ? this.foes().length : 0,
       stage: this.stage, route: this.path && this.stage === 'way' ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.votes, this.path.finds, Math.floor(now)] : null,

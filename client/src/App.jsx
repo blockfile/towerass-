@@ -20,6 +20,7 @@ const Create = page('Create');
 const Town = page('Town');
 const Tower = page('Tower');
 const Party = page('Party');
+const Arena = page('Arena');
 const Hero = page('Hero');
 const Shop = page('Shop');
 const Forge = page('Forge');
@@ -100,10 +101,12 @@ export default function App() {
             </Route>
             <Route element={<Account />}>
               <Route path="/fight/:id" element={<Fight />} />
+              <Route path="/arena/:mode" element={<Fight />} />
               <Route element={<Shell wallet={<WalletButton />} />}>
                 <Route path="/town" element={<Suspense fallback={<div className="town"><Cover /></div>}><Town covered={covered} /></Suspense>} />
                 <Route path="/tower" element={<Tower />} />
                 <Route path="/party" element={<Party />} />
+                <Route path="/arena" element={<Arena />} />
                 <Route path="/shop/:place" element={<Shop covered={covered} />} />
                 <Route path="/shop" element={<Navigate to="/shop/market" replace />} />
                 {DOORS.vault && <Route path={DOORS.vault} element={<Vault />} />}

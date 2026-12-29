@@ -14,7 +14,7 @@ import Experience from './Experience.jsx';
 import { Button, Dialog, Loading, Money, Slab, toast } from './ui.jsx';
 
 /** What a hero has with them everywhere. The Tower, the forge and the market are places: their doors are in town. */
-const LINKS = [['/town', 'Town', 'town'], ['/party', 'Party', 'party'], ['/hero', 'Hero', 'hero']];
+const LINKS = [['/town', 'Town', 'town'], ['/party', 'Party', 'party'], ['/arena', 'Arena', 'arena'], ['/hero', 'Hero', 'hero']];
 const WEAPON = { warrior: 'en.sword', assassin: 'en.daggers', mage: 'en.staff', cleric: 'en.mace', bard: 'en.lute', archer: 'en.bow', necromancer: 'en.grimoire' };
 const COMPACT_GOLD_AT = 100_000;
 
@@ -226,6 +226,7 @@ function NavIcon({ id }) {
   const paths = {
     town: 'M2 11 12 3l10 8M5 9v11h5v-6h4v6h5V9M16 6V4h3v5',
     party: 'M8 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0ZM3 20v-1a7 5 0 0 1 14 0v1ZM17 5a3 3 0 0 1 0 6m1 3q4 1 4 6',
+    arena: 'M3 3l5 1 12 13-3 3L4 8ZM14 19l5-5M18 18l3 3M14 8l3-4 4-1-1 5-4 3M9 14l-5 6-1-1 5-6M5 13l6 6',
     hero: 'm12 2 8 3v7q-1 6-8 10-7-4-8-10V5Zm0 5 3 4-3 5-3-5Z',
   };
   return (
@@ -238,7 +239,7 @@ function NavIcon({ id }) {
 function MainNav({ waiting, mobile = false }) {
   const here = useLocation();
   return (
-    <nav aria-label="Main" className={mobile ? 'game-dock fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 pb-[env(safe-area-inset-bottom)] md:hidden' : 'hidden h-full md:flex'}>
+    <nav aria-label="Main" className={mobile ? 'game-dock fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 pb-[env(safe-area-inset-bottom)] md:hidden' : 'hidden h-full md:flex'}>
       {LINKS.map(([to, label, icon]) => (
         <NavLink key={to} to={to} state={to === '/hero' ? { behind: here } : undefined} className="game-link">
           <NavIcon id={icon} />
