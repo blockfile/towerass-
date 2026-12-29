@@ -20,7 +20,7 @@ const AT_FEET = 6;
 
 const Sign = memo(StatusIcon);
 
-function Worn({ game, id, until, span, v, song, raised, foe = false, atFeet = false }) {
+function Worn({ game, id, until, span, v, song, raised, by, foe = false, atFeet = false }) {
   const soon = foe ? SOON_ON_FOE : Math.min(SOON, span / 3);
   const box = useRef(), text = useRef(), rest = useRef();
   useEffect(() => {
@@ -44,7 +44,7 @@ function Worn({ game, id, until, span, v, song, raised, foe = false, atFeet = fa
   const { name, bad } = about(id);
   return (
     <HoverTip as="li" ref={box} data-inspect="" tabIndex={atFeet ? undefined : 0} aria-label={BUFFS[id] ? name + ' ' + buffLabel(id, v) : name}
-      tip={<StatusTip game={game} id={id} v={v} until={until} song={song} raised={raised} foe={foe} />}
+      tip={<StatusTip game={game} id={id} v={v} until={until} song={song} raised={raised} by={by} foe={foe} />}
       className={cx('worn', foe ? 'is-foe' : bad && 'is-bad')} style={foe ? { '--sign': statusColor(id) } : undefined}>
       <span className="worn-top">
         <Sign id={id} />

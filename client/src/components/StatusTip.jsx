@@ -3,7 +3,7 @@ import { BUFFS, ENEMIES, STATUSES } from '@ascension/shared';
 import { statusText } from '../lib/inspect.js';
 import { StatusIcon, statusColor } from './icons.jsx';
 
-export default function StatusTip({ game, id, v, until, song, raised, foe, source, duration }) {
+export default function StatusTip({ game, id, v, until, song, raised, by, foe, source, duration }) {
   const clock = useRef(null);
   useEffect(() => {
     if (until == null || !game) return;
@@ -29,6 +29,7 @@ export default function StatusTip({ game, id, v, until, song, raised, foe, sourc
         {duration && <kbd>{duration}s</kbd>}
       </header>
       <p>{statusText(id, v, foe, raised?.length)}</p>
+      {id === 'oath' && game?.units.get(by) && <p className="tip-extra">Protected by {game.units.get(by).name}</p>}
       {raised && <p className="tip-extra">{raised.map(m => ENEMIES[m.enemyId].name).join(' · ')}</p>}
       {raised?.[0]?.id === 0 && <p>A local shade follows you until the first monster falls.</p>}
       {raised && until === null && <p>Summon time pauses between rooms.</p>}

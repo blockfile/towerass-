@@ -47,19 +47,20 @@ export const skills = {
   /** Free follow-ups are replicated on change. The ordinary skill keeps its own cooldown. */
   freeCasts(h) {
     const casts = {};
-    if (h.down || !(h.chain || h.again || h.answerUntil > this.now || h.paid?.until > this.now)) return casts;
+    if (h.down || !(h.chain || h.again || h.linkAgain || h.answerUntil > this.now || h.paid?.until > this.now)) return casts;
     for (const id of [h.basic, ...h.slots]) {
       const { skill, step, answer, again } = this.meant(h, id);
       const paid = h.paid?.n > 0 && this.now <= h.paid.until && (skill.cd || skill.attackPaced) && !skill.paid;
       if (step == null && !answer && !again && !paid) continue;
       const [kind, until] = step != null ? ['chain', h.chain.until] : answer ? ['answer', h.answerUntil]
         : again ? ['repeat', again.until] : ['paid', h.paid.until];
-      casts[id] = { id: skill.id, name: skill.name ?? SKILLS[id].name, until: r3(until), kind, level: skill.level, ...(answer && { wind: skill.wind, dur: skill.dur }) };
+      const name = again?.linked ? `Link ${again.linked.length + 1}/${again.limit}` : skill.name ?? SKILLS[id].name;
+      casts[id] = { id: skill.id, name, until: r3(until), kind, level: skill.level, ...(again?.linked && { linked: again.linked, limit: again.limit }), ...(answer && { wind: skill.wind, dur: skill.dur }) };
     }
     return casts;
   },
   tellFreeCasts(h) {
-    if (!h.freeKey && !(h.chain || h.again || h.answerUntil > this.now || h.paid?.until > this.now)) return;
+    if (!h.freeKey && !(h.chain || h.again || h.linkAgain || h.answerUntil > this.now || h.paid?.until > this.now)) return;
     const freeCasts = this.freeCasts(h);
     const signature = Object.keys(freeCasts).length ? JSON.stringify(freeCasts) : '';
     if (signature !== (h.freeKey ?? '')) this.emit('freeCasts', { id: h.id, freeCasts });
@@ -73,6 +74,7 @@ export const skills = {
       if (held && SKILLS[id].attackPaced) return { skill: skillOf(h, id, h.skills[id]) };
       return { skill: skillOf(h, h.chainOf.steps[c.next], h.skills[h.chainOf.id]), free: true, step: c.next, run: c.run };
     }
+    if (h.linkAgain?.of === id && at <= h.linkAgain.until) return { skill: h.linkAgain.skill, free: true, again: h.linkAgain };
     if (h.again?.of === id && at <= h.again.until) return { skill: h.again.skill, free: true, again: h.again };
     const a = h.answerUntil > 0 && at <= h.answerUntil && h.answers.findLast((x) => x.skill === id);
     if (a) return { skill: skillOf(h, id, h.skills[id], a.change, `answer${h.answers.indexOf(a)}`), free: true, answer: true };
@@ -101,7 +103,7 @@ export const skills = {
     const aid = targetedAid(skill);
     const aim = m.tx != null && m.tz != null ? { x: tx, z: tz } : null;
     const { target: ally, problem } = aid ? resolveAid(aid, h, this.heroes, m.allyId, aim) : {};
-    if (problem) return void no('target');
+    if (problem || again?.linked?.includes(ally?.id)) return void no('target');
     if (ally) {
       tx = ally.x;
       tz = ally.z;
@@ -125,7 +127,7 @@ export const skills = {
     if (paid) { paid.n -= 1; job.extra += paid.value; }
     if (!skill.castTime) this.beginWay(h, skill, job, at);
     if (answer) h.answerUntil = 0;
-    if (again) h.again = null;
+    if (again && !again.linked) h.again = null;
     h.reviving = null;
     // What was cut off, or begun a little early, is still owed: nobody gets more done by it.
     const priorBusy = h.busyUntil;
@@ -147,6 +149,7 @@ export const skills = {
     if (skill.cd && !free) h.ready[skill.id] = r3(at + cooldownSeconds(skill, h.stats, this.value(h, 'tempo')) - (job.inTime ?? 0));
     const event = { id: h.id, key: m.skill, s: skill.id, l: skill.level, at: r3(at), hit: r3(hit), x: r2(from.x), z: r2(from.z), yaw: r2(yaw), tx: r2(tx), tz: r2(tz), ready: h.ready[skill.id] ?? 0 };
     if (ally) event.allyId = ally.id;
+    if (again?.linked) event.link = true;
     if (skill.id === h.basic || skill.attackPaced) event.duration = r3(dur);
     if (skill.castTime) {
       // Reserve the cost now. No shot, damage, heat or follow-up exists until release.

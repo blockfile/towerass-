@@ -5,7 +5,7 @@
  * The build planner spends 70 points, without first-clear bonuses.
  */
 import {
-  ITEM_TEMPLATES, JOB_MAX, MAX_ENHANCE, MAX_LEVEL, PATH_STATS, Rng, SUPERIOR, TICK, TOP_FLOOR,
+  ITEM_TEMPLATES, JOB_MAX, MAX_ENHANCE, MAX_LEVEL, PATH_STATS, POTIONS_PER_RUN, Rng, SUPERIOR, TICK, TOP_FLOOR,
   difficultyOf, heroStats, rollItem, spendPoints, spendStats, statPoints,
 } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
@@ -42,7 +42,7 @@ function build(key) {
 // resource use, incoming hits, crowd control and interrupts in the simulation.
 function measure(hero, floorId, i) {
   const seed = 1000 + i * 131 + floorId;
-  const heroes = [{ ...hero, characterId: 'H', name: 'H', potions: { mana: 3 } }];
+  const heroes = [{ ...hero, characterId: 'H', name: 'H', potions: { mana: POTIONS_PER_RUN } }];
   const fight = new Fight({ floorId, difficultyId: 'normal', heroes, seed, day: 20600 + i, from: 'stair' });
   const player = new Player(fight, 'H', { ...PLAYERS.skilled, combos: true }, new Rng(seed ^ 0x5bd1e995));
   const h = fight.heroes[0];

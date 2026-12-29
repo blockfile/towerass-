@@ -17,7 +17,7 @@
  */
 import os from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { CLASS_IDS, PARTY_LIMIT, Rng, SKILLS, TICK, powerOf, recommendedParty, recommendedPower } from '@ascension/shared';
+import { CLASS_IDS, PARTY_LIMIT, POTIONS_PER_RUN, Rng, SKILLS, TICK, powerOf, recommendedParty, recommendedPower } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
 import { ALL_BUILDS, career, readBuild } from './career.mjs';
 import { PLAYERS, Player } from './player.mjs';
@@ -43,7 +43,7 @@ const ROLES = [
 ];
 
 /** A hero as they would arrive at this floor after climbing the ones below. */
-const climber = (build, floorId, seed) => ({ ...career(build, seed % 12)[floorId], potions: { health: 3, mana: 3 } });
+const climber = (build, floorId, seed) => ({ ...career(build, seed % 12)[floorId], potions: { health: POTIONS_PER_RUN, mana: POTIONS_PER_RUN } });
 
 const tried = new Map();
 /** The keys of someone who thinks in combos: the usual six, or with one attack among them changed if that proves better in a few fights. */

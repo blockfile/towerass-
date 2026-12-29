@@ -151,7 +151,8 @@ export const POTIONS = {
   mana: { id: 'mana', name: 'Mana draught', desc: 'Recover 60% of maximum mana.', manaPct: 0.6 },
 };
 export const POTION_IDS = Object.keys(POTIONS);
-export const POTIONS_PER_RUN = 3;
+/** Maximum bottles of each kind a hero can bring through the whole dungeon. */
+export const POTIONS_PER_RUN = 15;
 
 const round = (stat, v) => (STATS[stat].pct || stat === 'speed' ? Math.round(v * 10) / 10 : Math.round(v));
 const curve = (stat, level) => STATS[stat].base + STATS[stat].perLevel * level;

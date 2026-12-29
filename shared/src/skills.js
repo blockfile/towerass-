@@ -81,7 +81,7 @@ export const STATUSES = {
 /** The order in which statuses are listed. */
 export const STATUS_ORDER = Object.keys(STATUSES);
 /** What a fight snapshot says about a unit in one number. Statuses come as events: see server/src/game/fight.js. */
-export const UNIT_FLAG = { down: 1, broken: 2, offline: 4, wounded: 8 };
+export const UNIT_FLAG = { down: 1, broken: 2, offline: 4, wounded: 8, recovering: 16 };
 
 export const SKILL_MAX = 10;
 export const PASSIVE_MAX = 5;
@@ -430,6 +430,16 @@ export function skillAt(id, level = 1) {
   if (n >= 3) three?.[1](s);
   if (n >= 5) five?.[1](s);
   if (n >= 10) ten?.[1](s);
+  if (s.linkWindow) {
+    // New links at ranks 4, 7 and 10. Keep the split identical to the displayed whole percent.
+    const ally = s.aid.find(a => a.who === 'ally');
+    const oath = ally.grant.find(g => g.id === 'oath');
+    oath.value = Math.round(oath.value * 100) / 100;
+    s.links = 1 + Math.floor(more / 3);
+    // Recasts only apply the ally effect, never another taunt or blast.
+    if (s.links > 1) Object.assign(s.again, { time: s.linkWindow, links: s.links, aid: [ally] });
+    else delete s.again;
+  }
   if (s.kind === 'aid' && !reaches) {
     for (const a of s.aid) for (const x of [a.shield, ...(a.grant ?? [])]) if (x) x.time *= 1 + LAST_STEP * more;
   }

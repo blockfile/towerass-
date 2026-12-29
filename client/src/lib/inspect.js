@@ -26,9 +26,15 @@ export function skillInfo(id, rank, stats, { swift = 0, tempo = 0, free } = {}) 
     const target = targetedAid(skill);
     const buff = skillBuff(skill);
     if (buff) facts.push(['Buff', BUFFS[buff.id].party ? 'Entire party' : 'Self']);
-    if (target) facts.push(['Target', target.enemy ? 'Ally or foe' : target.others ? 'Teammate' : 'One hero']);
+    if (skill.links) facts.push(['Links', free?.linked ? `${free.linked.length} / ${free.limit}` : skill.links]);
+    else if (target) facts.push(['Target', target.enemy ? 'Ally or foe' : target.others ? 'Teammate' : 'One hero']);
     if (stats?.attrs && usesHealingPower(skill)) facts.push(['Healing power', healingPower(stats.attrs)]);
     if (skill.channel) facts.push(['Channel', round(channelDuration(skill)) + 's']);
+  }
+  if (free?.linked) {
+    const oath = skill.again.aid[0].grant[0];
+    return { name: free.name, kind, level, facts,
+      text: `Select another teammate and use Stormwall again. You take ${percent(oath.value)} of their damage for ${oath.time} s. The taunt and lightning strike only happen on the first cast.` };
   }
   return { name: skill.name, kind, level, text, facts };
 }
@@ -55,6 +61,7 @@ export function statusText(id, v, foe = false, count = 1) {
     case 'slow': return 'Reduces movement speed by ' + percent(v) + '.';
     case 'weaken': return 'Reduces damage dealt by ' + percent(v) + '.';
     case 'wraith': return 'Your summons share ' + percent(v * raisedPower(count)) + ' shadow damage every 1.2 s. They prefer cursed enemies within 13 m.';
+    case 'oath': return 'Your protector takes ' + percent(v) + ' of incoming damage.';
     case 'guard': return 'Reduces damage from direct hits by ' + percent(v) + '.';
     case 'regen': return 'Restores ' + round(v) + ' HP per second.';
     case 'aegis': return 'Blocks the next ' + (v === 1 ? 'hit.' : v + ' hits.');

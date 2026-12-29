@@ -15,6 +15,15 @@ test('skill previews and final ranks resolve all placeholders for every job', ()
   }
 });
 
+test('Stormwall shows the link limit and the free follow-up for the rank in use', () => {
+  assert.equal(Object.fromEntries(skillInfo('stormwall', 1).facts).Links, 1);
+  const free = { id: 'stormwall', kind: 'repeat', linked: [2], limit: 3, name: 'Link 2/3' };
+  const followUp = skillInfo('stormwall', 10, undefined, { free });
+  assert.equal(followUp.name, 'Link 2/3');
+  assert.match(followUp.text, /70%/);
+  assert.deepEqual(Object.fromEntries(followUp.facts), { Mana: 'Free', Cooldown: 'None', Links: '1 / 3' });
+});
+
 test('Mend shows its short ranked cooldown with DEX and equipment applied', () => {
   const card = (level, stats) => Object.fromEntries(skillInfo('mend', level, stats).facts);
   assert.deepEqual(card(1), { Mana: 22, Cooldown: '0.5s', Target: 'One hero' });

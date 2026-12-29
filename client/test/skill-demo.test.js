@@ -60,6 +60,14 @@ test('demonstrations distinguish support, enemy, self and passive activation', (
   assert.equal(skillDemo(hero('archer'), 'eagleEye')[0].s, undefined);
 });
 
+test('Stormwall previews the actual redirect and only offers another ally from rank four', () => {
+  const demo = rank => skillDemo(hero('warrior', { stormwall: rank }), 'stormwall');
+  assert.deepEqual(demo(1).map(step => step.result), ['20% redirected']);
+  assert.equal(demo(3).length, 1);
+  assert.equal(demo(4)[1].cue, 'Select another ally');
+  assert.equal(demo(10)[1].result, '70% redirected');
+});
+
 test('only the selected skill’s own follow-ups are included', () => {
   const c = hero('archer', { twinShot: 6, crosswind: 4 });
   assert.equal(skillDemo(c, 'twinShot').length, 1);

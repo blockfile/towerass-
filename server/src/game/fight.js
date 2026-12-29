@@ -112,7 +112,7 @@ export class Fight {
       chainOf: h.job && h.skills[SUPERIOR[h.job].chain] ? SKILLS[SUPERIOR[h.job].chain] : null,
       master: h.job ? SUPERIOR[h.job].master : null, chain: null, book: new Map(),
       heat: 0, heatAt: 0, verve: 0, lastSong: null, again: null,
-      hp: h.stats.hp, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
+      hp: h.stats.hp, hpRegenAt: Infinity, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
       x: formationX(i, heroes.length), z: 5, yaw: Math.PI, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
       charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, givesWay: Infinity, steadyAt: 0, ready: {}, potionAt: 0,
       lastSeen: null, cover: 0, safe: [], mercyUntil: 0, controlledThrough: 0, controlReadyAt: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true, reviving: null, revived: 0,
@@ -206,6 +206,7 @@ export class Fight {
       const foe = !u.characterId;
       let bits = 0;
       if (u.down) bits |= UNIT_FLAG.down;
+      if (!foe && !u.down && u.hp < u.stats.hp && this.now >= u.hpRegenAt) bits |= UNIT_FLAG.recovering;
       if (foe && u.brokenUntil > this.now) bits |= UNIT_FLAG.broken;
       if (foe && u.wounded) bits |= UNIT_FLAG.wounded;
       if (!foe && !u.online) bits |= UNIT_FLAG.offline;
@@ -244,7 +245,10 @@ export class Fight {
     // Time passed while they were away must not turn into a stored-up sprint.
     h.movedAt = Math.max(h.movedAt, this.now);
     h.steadyAt = this.now + UNSURE;
-    if (!online) h.reviving = null;
+    if (!online) {
+      h.reviving = null;
+      this.releaseLinks(h);
+    }
   }
 
   forfeit(characterId) {
@@ -255,6 +259,7 @@ export class Fight {
     h.down = true;
     h.hp = 0;
     h.statuses.clear();
+    this.releaseLinks(h);
     if (h.unbuffed) this.refreshStats(h);
     this.effects = this.effects.filter((e) => e.h !== h);
     for (const f of this.fields) if (f.h === h) this.emit('fieldEnd', { id: f.id });

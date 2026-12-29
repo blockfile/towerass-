@@ -39,7 +39,7 @@ export const statuses = {
   },
 
   /** The stronger one of a kind stays, an equal one lasts longer. A song may always change what it gave itself. */
-  give(u, id, { until, value = 0, dps = 0, h = null, by = null, song = null, run, attack, origin, cardTick }) {
+  give(u, id, { until, value = 0, dps = 0, h = null, by = null, song = null, run, attack, origin, cardTick, links }) {
     const foe = !u.characterId;
     const old = u.statuses.get(id);
     if (foe && barred(id, u.statuses)) return;
@@ -65,6 +65,18 @@ export const statuses = {
     if (id === 'wraith') {
       st.raised = this.raiseFormation(u);
       if (old) Object.assign(st, { next: old.next, turn: old.turn });
+    }
+    if (id === 'oath' && origin === 'stormwall') {
+      if (!h.online || h.gone || h.down) return;
+      // Overlapping casts can refresh an ally, but may never exceed the rank's cap.
+      const previous = this.heroes.filter(o => {
+        const link = o.statuses.get('oath');
+        return o !== u && link?.h === h && link.origin === origin && link.until > this.now;
+      });
+      if (previous.length >= links) {
+        previous.sort((a, b) => a.statuses.get('oath').since - b.statuses.get('oath').since);
+        for (const ally of previous.slice(0, previous.length - links + 1)) this.strip(ally, 'oath');
+      }
     }
     u.statuses.set(id, st);
     if (BUFFS[id] && !equal) this.refreshStats(u);
@@ -147,7 +159,7 @@ export const statuses = {
       if (skill && attackStat(skill) === 'matk') bonus += c.tidewarden ?? 0;
     }
     this.give(u, s.id, {
-      run, attack, origin: skill?.id,
+      run, attack, origin: skill?.id, links: skill?.links,
       until: this.now + time * (other ? 1 + mod(h, 'buffTime') : 1),
       value: (s.value ?? 0) * beat,
       dps: (s.power ?? 0) * beat * attack * (u.characterId ? 1 : 1 + mod(h, 'dot') + bonus / 100),
@@ -216,7 +228,10 @@ export const statuses = {
     st.paid = until;
     const amount = st.dps * seconds;
     if (!u.characterId) this.wound(u, st.h, st.cardTick ? amount : amount * this.force(st.h, u), { dot: id, final: st.cardTick });
-    else if (STATUSES[id].bad) this.lose(u, amount * tickFactor(u, id), st.by, { dot: id });
+    else if (STATUSES[id].bad) {
+      const harm = this.keepOath(u, amount * tickFactor(u, id), st.by, id);
+      this.lose(u, harm, st.by, { dot: id });
+    }
     else this.heal(u, amount, st.h, false, { periodic: true, song: st.song, skill: { id: st.origin } });
   },
 

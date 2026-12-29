@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {
-  ARENA, BOUND, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, reviveReach, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, hpRegenRate, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, reviveReach, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { raisedMonsters } from './raised.js';
 import { climb, frameClimb } from './climb.js';
@@ -587,7 +587,10 @@ export class Game {
           if (e.ready) this.me.ready[e.s] = e.ready;
           const pending = u?.pendingSpells?.get(e.s);
           if (pending) pending.at = e.at;
-        } else if (u) showCast(this, u, skillAt(e.s, e.l), e);
+        } else if (u) {
+          const s = skillAt(e.s, e.l);
+          showCast(this, u, e.link ? s.again : s, e);
+        }
         break;
       case 'castCancel':
         stopCast(u, e);
@@ -1204,7 +1207,8 @@ export class Game {
       const aim = allyId == null ? this.pointerPoint() : null;
       const choice = resolveAid(aid, m, this.heroes(), allyId, aim);
       target = choice.target;
-      const problem = choice.problem ?? (target?.bits & UNIT_FLAG.offline ? 'Ally offline' : null);
+      const problem = choice.problem ?? (free?.linked?.includes(target?.id) ? 'Choose a different ally'
+        : target?.bits & UNIT_FLAG.offline ? 'Ally offline' : null);
       if (problem) {
         if (pressed) this.float(m.u, problem, 'note');
         return false;
@@ -1675,7 +1679,7 @@ export class Game {
     const list = STATUS_ORDER.filter((id) => u.has(id)).map((id) => {
       const { until, span, v, raised } = u.st.get(id);
       if (raised) return { id, until, span, v, raised };
-      if (until !== null) return { id, until, span, v };
+      if (until !== null) return { id, until, span, v, by: u.st.get(id).by };
       const o = songs.find((x) => [skillAt(x.s, x.l)].some(({ aid, to }) => [...aid.flatMap((a) => a.grant ?? []), ...to].some((s) => s.id === id)));
       return { id, until: o?.until ?? null, span: o ? o.until - o.born : 0, v, song: true };
     });
@@ -1709,10 +1713,11 @@ export class Game {
       me: {
         id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, levels: m.levels, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,
         charges: m.charges, maxCharges: m.maxCharges, health: m.potions.health, manaPotions: m.potions.mana, focus: u.has('focus'), down: u.down, revive: u.revive,
+        recovery: u.bits & UNIT_FLAG.recovering ? hpRegenRate(this.stage) : 0,
         attrs: m.attrs, statuses: this.lasting(u, now),
       },
       songs,
-      allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, distance: m.helps ? Math.ceil(Math.hypot(h.x - m.x, h.z - m.z)) : null, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
+      allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, distance: m.helps ? Math.ceil(Math.hypot(h.x - m.x, h.z - m.z)) : null, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, linked: h.has('oath') && h.st.get('oath').by === m.id, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
       boss: boss && {
         pressure: boss.view.pressure ? Math.round(100 * pressureBonus(boss.view.pressure, now - boss.view.wake)) : 0,
         incoming, enemyId: boss.view.enemyId, level: boss.view.level, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },

@@ -3,7 +3,7 @@ import { LOANS, SKILLS, SUPERIOR, jobSkills, isActive, lent, placeOfSkill, start
 import { cast, duel, evenDice, of, press, run, throwBlow } from './support/arena.js';
 
 const setup = (j, skills, slots = Object.keys(skills)) => duel({
-  party: [[j.classId, { job: j.id, jobLevel: 70, level: 95, attrs: startingAttrs(), skills, slots }], 'cleric'],
+  party: [[j.classId, { job: j.id, jobLevel: 70, level: 95, attrs: startingAttrs(), skills, slots }], 'cleric', ...(skills.stormwall ? ['mage'] : [])],
   foes: 3, dice: evenDice,
 });
 const healthy = (fight) => {
@@ -59,7 +59,7 @@ describe('the ten superior jobs', () => {
           expect(of(events, 'cast')[0].s).toBe(id);
           if (SKILLS[id].again) {
             expect(fight.view(h.characterId).me.freeCasts[id].kind).toBe('repeat');
-            press(fight, h, 'cast', fight.now, { skill: id });
+            press(fight, h, 'cast', fight.now, { skill: id, ...(SKILLS[id].linkWindow && { allyId: fight.heroes[2].id }) });
             expect(of(run(fight, 0.75), 'cast')[0].s).toBe(id);
           }
         } else expect(Object.keys(SKILLS[id].mods).every((k) => h.mods[k] > 0)).toBe(true);

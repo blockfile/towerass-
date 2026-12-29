@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ENEMIES, ATTRS, BOUND, CLASSES, dodgeRecharge, PARRY, POTIONS, POTION_GAP, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { ENEMIES, ATTRS, BOUND, CLASSES, dodgeRecharge, PARRY, POTIONS, POTION_GAP, POTIONS_PER_RUN, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
 import HoverTip from '../components/HoverTip.jsx';
 import SkillTip, { BindingTip } from '../components/SkillTip.jsx';
@@ -93,7 +93,7 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
       <section>
         <header><strong>{name}</strong><kbd>{hint}</kbd></header>
         <p>{POTIONS[what] ? draughtText(what, binding) : (what === 'parry' ? 'Time a parry with a gold flash or an incoming shot to block the hit.' : 'Roll in your movement direction to evade a hit. Stand still to dodge backward.')}</p>
-        {POTIONS[what] && <p className="tip-extra">Shared cooldown · {binding?.gap ?? POTION_GAP}s</p>}
+        {POTIONS[what] && <p className="tip-extra">Shared cooldown · {binding?.gap ?? POTION_GAP}s<br />Up to {POTIONS_PER_RUN} bottles of each kind per run</p>}
         <BindingTip binding={binding} />
       </section>
     );
@@ -283,9 +283,9 @@ function Allies({ game, allies, compact, selected }) {
       </li>}
       {allies.map((a) => (
         <li key={a.id} className={cx('min-w-0', support && 'support-ally', selected === a.id && 'is-target', (a.down || a.offline) && 'opacity-60')}>
-          {support && <button type="button" disabled={a.offline} aria-pressed={selected === a.id} aria-label={`Target ${a.name}`} onClick={(e) => pick(e, a.id)} />}
+          {support && <button type="button" disabled={a.offline} aria-pressed={selected === a.id} aria-label={`Target ${a.name}${a.linked ? ', protected by you' : ''}`} onClick={(e) => pick(e, a.id)} />}
           <div className="flex justify-between gap-2 text-sm leading-tight font-bold [text-shadow:0_1px_3px_#1b1430]">
-            <span className="truncate" title={a.name}>{selected === a.id && <span className="mr-1 text-verdigris">◆</span>}{a.marker && <span className="mr-1 text-gold tabular-nums">{a.marker}</span>}{a.name}</span>
+            <span className="truncate" title={a.name}>{a.linked && <StatusIcon id="oath" className="mr-1 inline-block size-4 align-middle" />}{selected === a.id && <span className="mr-1 text-verdigris">◆</span>}{a.marker && <span className="mr-1 text-gold tabular-nums">{a.marker}</span>}{a.name}</span>
             <span className={cx('flex shrink-0 gap-0.5', a.down ? 'text-blood' : 'text-bone-dim')}>{a.offline ? 'Offline' : a.down ? 'Down' : support ? <>
               <span className="support-range">{a.distance} m</span>
               <b className={a.hp < a.maxHp * 0.35 ? 'text-blood' : 'text-bone'}>{Math.ceil(100 * a.hp / a.maxHp)}%</b>
@@ -353,7 +353,7 @@ const CombatExperience = memo(function CombatExperience() {
   return <Experience character={data?.character} combat />;
 });
 
-function CombatStats({ base, bonus, attrs }) {
+function CombatStats({ base, bonus, attrs, recovery }) {
   return (
     <section>
       <header><strong>Combat stats</strong></header>
@@ -372,13 +372,14 @@ function CombatStats({ base, bonus, attrs }) {
           );
         })}</tbody>
       </table>
+      {recovery > 0 && <p className="tip-extra text-verdigris">Recovering {100 * recovery}% of maximum HP per second</p>}
     </section>
   );
 }
 
 function Me({ me, hero }) {
   const tip = hero?.baseAttrs && hero.jobBonus && me.attrs &&
-    <CombatStats base={hero.baseAttrs} bonus={hero.jobBonus} attrs={me.attrs} />;
+    <CombatStats base={hero.baseAttrs} bonus={hero.jobBonus} attrs={me.attrs} recovery={me.recovery} />;
   return (
     <div className={cx('hud-hero', !me.down && me.hp <= me.maxHp * 0.25 && 'is-critical')}>
       <div className="hero-rank">
@@ -393,7 +394,7 @@ function Me({ me, hero }) {
         <HoverTip as="div" className="hero-name" showOnPress tabIndex={0} tip={tip}>
           <strong className="truncate">{me.name}</strong><span>{CLASSES[me.classId].name}</span>
         </HoverTip>
-        <div className="hud-vital"><b>HP</b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label="Your HP" className="grow" /></div>
+        <div className={cx('hud-vital', me.recovery > 0 && 'is-recovering')}><b>HP</b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label={me.recovery ? `Your HP, recovering ${me.recovery * 100}% per second` : "Your HP"} className="grow" /></div>
         <div className="hud-vital"><b>MP</b><Bar value={Math.floor(me.mana)} max={me.maxMana} showValue tone="mana" label="Your mana" className="grow" /></div>
       </div>
       <CombatExperience />
