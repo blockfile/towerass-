@@ -28,7 +28,7 @@ server.on('error', (err) => {
   log.error(`cannot listen on port ${config.port}: ${err.message}`);
   db.stop().finally(() => process.exit(1));
 });
-server.listen(config.port, () => log.info(`The Ascension API is ready on http://localhost:${config.port}`));
+server.listen(config.port, config.host, () => log.info(`The Ascension API is ready on http://${config.host ?? 'localhost'}:${config.port}`));
 
 let stopping = false;
 async function shutdown() {

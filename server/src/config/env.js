@@ -37,6 +37,7 @@ export const config = {
   env,
   production: env === 'production',
   port,
+  host: process.env.BIND_HOST || undefined,
   mongodbUri: process.env.MONGODB_URI || null,
   mongoDbName: process.env.MONGO_DB_NAME ?? 'ascension',
   mongoDevPort: Number(process.env.MONGO_DEV_PORT ?? 27118),

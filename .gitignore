@@ -8,3 +8,5 @@ server/.data/
 .playwright-mcp/
 *.log
 .DS_Store
+/Conversation History/
+/2026-12-27-003225-can-you-pass-the-work-not-done-yet-on-the-codex.txt
