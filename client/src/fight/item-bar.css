@@ -1,8 +1,8 @@
 .battle-strip {
-  --slot: clamp(36px, calc(var(--key) * .72), 52px);
+  --slot: clamp(30px, calc(var(--key) * .66), 40px);
   position: relative; width: max-content; margin: 0 auto 5px; display: flex; gap: 5px;
   background: linear-gradient(#1d2c43f5,#0c1629f5); border: 1px solid #ae8c55; border-bottom-color: #755835;
-  box-shadow: 0 3px 12px #05091699, inset 0 0 0 2px #0c172a; padding: 5px 9px 12px;
+  box-shadow: 0 3px 12px #05091699, inset 0 0 0 2px #0c172a; padding: 3px 7px 9px;
   border-radius: 10px 10px 5px 5px; font: 700 13px/1.1 var(--font-body);
   font-variant-numeric: tabular-nums; pointer-events: auto; z-index: 3;
 }
@@ -25,7 +25,7 @@
   font: 800 11px/15px var(--font-body); text-align: center; background: #0c1528; min-width: 16px;
   border: 1px solid #907a58; border-radius: 4px; color: #ffe5b0;
 }
-.battle-key kbd { position: absolute; left: -4px; bottom: -10px; }
+.battle-key kbd { position: absolute; left: -4px; bottom: -8px; }
 .battle-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; font: 700 19px var(--font-display); }
 .battle-heading small { font: 600 12px var(--font-body); }
 .battle-set > :is(img,svg) { width: 34px; height: 34px; object-fit: contain; }
@@ -33,6 +33,7 @@
 .battle-set[aria-pressed=true] small { color: #7aecd2; }
 .battle-key[aria-pressed=true] kbd { color:#101729; background:#ffd789; }
 .battle-key small { position: absolute; bottom: -4px; right: -2px; padding-inline: 1px; background: #0b1024ea; color: white; font-size: 11px; border-radius: 3px; }
+.battle-strip:not(.is-pocket) .battle-key small { top: -2px; bottom: auto; }
 .battle-key strong { display: grid; place-items: center; position: absolute; inset: 0; color: #fff; background: #070f24cd; }
 .battle-menu {
   position: absolute; bottom: calc(100% + 5px); left: 50%; translate: -50% 0; width: min(335px,92vw);

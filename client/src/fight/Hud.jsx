@@ -82,7 +82,7 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
         {icon ? <img className="slab-fill" src={icon} alt="" draggable="false" /> : face}
       </span>
       {(!icon || !['health', 'mana'].includes(what)) && children}
-      {icon && bindKey === 'draught' && <span className={cx('absolute left-1 top-1 rounded px-1 text-xs font-bold text-white', what === 'health' ? 'bg-red-800' : 'bg-blue-800')}>{what === 'health' ? 'HP' : 'MP'}</span>}
+      {icon && bindKey === 'draught' && <span className={cx('draught-label absolute left-1 top-1 rounded px-1 text-xs font-bold text-white', what === 'health' ? 'bg-red-800' : 'bg-blue-800')}>{what === 'health' ? 'HP' : 'MP'}</span>}
       {bindKey === 'blow' && binding?.id === 'thirdStroke' && <span className="absolute top-0 text-xs text-gold">{'●'.repeat(game.me.strokes ?? 0)}{'○'.repeat(2 - (game.me.strokes ?? 0))}</span>}
       <span className="shade" ref={shade} />
       <span className="glint" ref={glint} />
@@ -124,9 +124,9 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
  * around them. Centres from the right and bottom edge, then the size.
  */
 const THUMB = {
-  attack: [42, 42, 84], dodge: [126, 38, 70], parry: [38, 126, 70],
+  attack: [37, 37, 74], dodge: [114, 34, 62], parry: [34, 114, 62],
   skills: ARC,
-  health: [30, 257, 46], mana: [84, 252, 46],
+  health: [28, 241, 46], mana: [81, 241, 46],
 };
 
 /** Everything the hero can do. `touch` turns the row into buttons. */
