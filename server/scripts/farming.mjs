@@ -20,7 +20,7 @@ export function farm({ floorId, difficultyId, size, player = 'skilled', i, roste
     const hero = roster?.get(build) ?? career(build, (seed + j * 77) % 12)[TOP_FLOOR];
     if (hero.level < levelFor(floorId, difficultyId)) throw Error('Hero below required level');
     const gear = imprint ? hero.gear?.map(item => item.slot === 'weapon' ? { ...item, imprint } : item) : hero.gear;
-    return { ...hero, gear, name: 'H' + j, characterId: 'h' + j, look: {}, potions: { health: POTIONS_PER_RUN, mana: POTIONS_PER_RUN } };
+    return { ...hero, floorCleared: true, gear, name: 'H' + j, characterId: 'h' + j, look: {}, potions: { health: POTIONS_PER_RUN, mana: POTIONS_PER_RUN } };
   });
   const fight = new Fight({ floorId, difficultyId, heroes, seed, day: 20600 + i });
   const players = heroes.map(h => new Player(fight, h.characterId, { ...PLAYERS[player], combos: true }, rng));
@@ -33,7 +33,12 @@ export function farm({ floorId, difficultyId, size, player = 'skilled', i, roste
         arrive = fight.now + 4.5;
         for (const p of players) { p.x = undefined; p.dash = null; }
       }
-      if (!fight.shut && fight.now >= arrive) {
+      if (fight.puzzle) {
+        // Repeat farmers vote to bypass the seal as soon as it appears.
+        for (const h of fight.standing()) if (fight.puzzle) {
+          fight.input(h.characterId, { t: 'puzzle', version: fight.puzzle.version, action: 'skip' });
+        }
+      } else if (!fight.shut && fight.now >= arrive) {
         const signs = fight.signs[fight.picks.length] ?? [];
         const pick = ['crown', 'sword', 'heart'].find(sign => signs.includes(sign));
         fight.close(pick ? signs.indexOf(pick) : 0);

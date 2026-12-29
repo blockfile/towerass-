@@ -462,9 +462,16 @@ export class Game {
   on(e) {
     const u = this.units.get(e.id);
     const mine = e.id === this.me?.id;
+    const previousPuzzle = this.path?.puzzle;
     if (this.path) wayEvent(this, e);
     if (e.k === 'gate' && e.climb != null) this.endTravel();
     switch (e.k) {
+      case 'puzzle':
+        this.input?.clear();
+        if (e.puzzle?.version === previousPuzzle?.version) break;
+        if (e.puzzle?.mistake) sfx.hurt();
+        else if (e.puzzle?.mode === 'reward' || e.puzzle?.mode === 'choice') sfx.found();
+        break;
       case 'encounters':
         this.encounters = e.encounters;
         break;
@@ -1099,7 +1106,7 @@ export class Game {
   // ================================================================ what the player does
 
   get travelling() {
-    return this.stage === 'way' && !this.path?.gate?.at;
+    return this.stage === 'way' && !this.path?.gate?.at && !this.path?.puzzle;
   }
 
   /** A key or button went down. `stamp` is the event's own time. */
@@ -1343,7 +1350,7 @@ export class Game {
     }
     if (this.me) {
       const climbing = this.path?.gate?.climb != null && this.path.gate.list;
-      if (this.input && !climbing) this.steer(dt, now);
+      if (this.input && !climbing && !this.path?.puzzle) this.steer(dt, now);
       this.follow(now, dt);
       if (climbing) climb(this, now);
     }
@@ -1728,9 +1735,9 @@ export class Game {
     const next = {
       strokes: m.strokes, allyId: m.allyId,
       exposure: this.stage === 'wave' || this.stage === 'boss' ? Math.round((exposure(now - this.walked) - 1) * 100) : 0,
-      encounters: this.encounters,
+      encounters: this.encounters, puzzle: this.path?.puzzle ?? null,
       remaining: this.stage === 'wave' ? this.foes().length : 0,
-      stage: this.stage, route: this.path && this.stage === 'way' ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.finds, Math.floor(now)] : null,
+      stage: this.stage, route: this.path && this.stage === 'way' ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.votes, this.path.finds, Math.floor(now)] : null,
       freeCasts: m.freeCasts,
       me: {
         id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, levels: m.levels, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,

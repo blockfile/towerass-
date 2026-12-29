@@ -49,6 +49,7 @@ export const way = {
     this.ground = ground(openCells(this.lab, this.picks));
     this.setStage('way');
     this.wait = null;
+    this.votes = null;
     this.idleAt = this.now + IDLE;
   },
   /** The rooms that can be entered next: one, two at a fork, or the stair. */
@@ -58,6 +59,7 @@ export const way = {
 
   runWay(dt) {
     this.walked += dt;
+    if (this.puzzle) return this.tickPuzzle();
     if (this.shut) return void (this.now >= this.shut.at && this.enter(this.shut));
     const here = this.standing().filter((h) => h.online);
     if (!here.length) return;
@@ -68,12 +70,18 @@ export const way = {
       this.emit('find', { jar: i });
     });
     let best = null;
+    const counts = [];
     this.ahead().forEach((cell, room) => {
       const g = ground([cell]);
       const n = here.filter((h) => { const [x, z] = g.place(h.x, h.z, INSIDE); return x === h.x && z === h.z; }).length;
+      counts.push(n);
       // At a tie the room that is being counted for stays the one.
       if (n > (best?.n ?? 0) || (n && n === best?.n && this.wait?.room === room)) best = { room, n };
     });
+    if (counts.length > 1 && (this.votes?.total !== here.length || counts.some((n,i) => this.votes.counts[i] !== n))) {
+      this.votes = { counts, total: here.length };
+      this.emit('votes', { votes: this.votes });
+    }
     if (best?.n === here.length) return void this.close(best.room);
     // Whoever is late is brought along; if everybody leaves the room again, the count ends. Long idling counts as being late.
     const idle = this.now >= this.idleAt - WAIT;
@@ -92,6 +100,10 @@ export const way = {
   close(room) {
     this.wait = null;
     const stop = this.lab.stops[this.picks.length]?.[room];
+    if (!stop && !this.sealOpen) {
+      if (!this.puzzle) this.startPuzzle();
+      return;
+    }
     const at = r3(this.now + (stop ? SOON : CLIMB));
     const gate = { room, at, ...(!stop && { climb: r3(this.now) }) };
     this.emit('gate', gate);
@@ -178,6 +190,6 @@ export const way = {
   },
   /** For somebody who joins now. The labyrinth itself is not sent: it follows from floor and day. */
   wayView() {
-    return this.lab && { day: this.lab.day, picks: [...this.picks], finds: [...this.finds], signs: this.signs, jars: this.foundJars, room: this.stage === 'wave' ? this.room : null, gate: this.shut ?? this.wait };
+    return this.lab && { puzzle: this.puzzleView(), votes: this.votes, day: this.lab.day, picks: [...this.picks], finds: [...this.finds], signs: this.signs, jars: this.foundJars, room: this.stage === 'wave' ? this.room : null, gate: this.shut ?? this.wait };
   },
 };

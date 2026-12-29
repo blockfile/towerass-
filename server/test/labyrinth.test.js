@@ -5,7 +5,7 @@ import { rollRewards } from '../src/game/loot.js';
 import { hero, press, run } from './support/arena.js';
 
 function start(floorId, n = 1, from = 'entrance') {
-  const f = new Fight({ floorId, day: 20431, seed: 78, difficultyId: 'normal', from, heroes: Array.from({ length: n }, (_, i) => hero(i)) });
+  const f = new Fight({ floorId, day: 20431, seed: 78, difficultyId: 'normal', from, heroes: Array.from({ length: n }, (_, i) => ({ ...hero(i), floorCleared: true })) });
   run(f, 1.7);
   return f;
 }
@@ -27,6 +27,7 @@ describe('the way to a guardian', () => {
           const amount = Math.min(1, 0.32 / (gap || 1));
           press(f, h, 'in', f.now, { x: h.x + (t.x - h.x) * amount, z: h.z + (t.z - h.z) * amount });
           f.step(f.now + 0.05);
+          if (f.puzzle) f.input(h.characterId, { t: 'puzzle', version: f.puzzle.version, action: 'skip' });
         }
         expect(f.shut?.room, 'floor ' + floor + ', gate ' + i).toBe(room);
         expect(f.view('h0').way.gate.room).toBe(room);
@@ -59,7 +60,10 @@ describe('the way to a guardian', () => {
     const { ax, az } = f.lab.stair;
     const [a, b, c] = f.heroes;
     for (const [i, h] of f.heroes.entries()) f.jump(h, ax + i, az);
-    const events = run(f, 0.1);
+    run(f, .1);
+    expect(f.puzzle.mode).toBe('seal');
+    for (const h of [a,b]) f.input(h.characterId, { t: 'puzzle', version: f.puzzle.version, action: 'skip' });
+    const events = run(f, 0.05);
     const gate = events.find((e) => e.k === 'gate');
     expect(gate.at - gate.climb).toBeCloseTo(2.25);
     expect(events.find((e) => e.k === 'go').at).toBe(gate.at);

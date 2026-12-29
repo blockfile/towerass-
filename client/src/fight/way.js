@@ -55,6 +55,11 @@ export function wayEvent(game, e) {
   const w = game.path;
   if (!w) return;
   const m = game.me;
+  if (e.k === 'votes') w.votes = e.votes;
+  if (e.k === 'puzzle') {
+    w.puzzle = e.puzzle;
+    w.gate = w.auto = null;
+  }
   if (e.k === 'gate') w.gate = e.room == null ? null : e;
   if (e.k === 'go' && w.gate) w.gate.list = e.list;
   if (e.k === 'stage' && (e.stage === 'wave' || e.stage === 'breath')) {
@@ -70,6 +75,7 @@ export function wayEvent(game, e) {
     [m.x, m.z] = game.ground.place(m.x, m.z);
   }
   if (e.k === 'open') {
+    w.votes = null;
     w.picks = e.picks;
     w.room = null;
     for (const id of [...game.marks.keys()]) game.unwarn(id);

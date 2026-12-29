@@ -247,7 +247,7 @@ export default function Results({ fightId, result: r, allies }) {
                   ))}
                 </Fact>
               )}
-              {r.finds?.length > 0 && <Fact name={r.won ? 'On the way' : 'Finds lost'}>{r.finds.join(' · ')}</Fact>}
+              {r.finds?.length > 0 && <Fact name={r.won ? 'On the way' : 'Finds lost'}>{r.finds.map(k => k === 'cacheGear' ? 'Puzzle cache' : k).join(' · ')}</Fact>}
             </dl>
             {me?.character && !me.fight ? <Experience character={me.character} /> : (
               <Bar value={r.after.exp} max={Number.isFinite(expToNext(r.after.level)) ? expToNext(r.after.level) : 1} tone="exp" label="EXP to the next level" className="mt-3 h-3" />

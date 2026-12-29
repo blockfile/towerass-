@@ -1,5 +1,5 @@
 import {
-  SIGNS, JAR, BASE_EXP, BASE_GOLD, CLASSES, Rng,
+  PUZZLE_GOLD, SIGNS, JAR, BASE_EXP, BASE_GOLD, CLASSES, Rng,
   KEEPER_GEAR_RATE, SECRET_KEEPERS, VARIANT_HUNTS,
   cardChance, difficultyOf, farmingFactor, floorOf, lootOf, relicOf, rollFind, makeItem, rollRarity,
 } from '@ascension/shared';
@@ -50,7 +50,7 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
   const purse = signs.includes('purse') ? share : 0;
   const jars = Math.max(0, signs.filter(id => id === 'jar').length - Number(signs.includes('merchant')));
   const bonuses = {
-    cache: .15, vault: .35, rescue: .10, defense: .10, banner: .10,
+    puzzle: PUZZLE_GOLD / 100, cache: .15, vault: .35, rescue: .10, defense: .10, banner: .10,
     treasure: .20, shrine: .25, mimic: .30, hunter: .40, variant: .25, hidden: .40,
   };
   const extra = Object.entries(bonuses).reduce((sum, [key, value]) => sum + (signs.includes(key) ? value : 0), 0);
@@ -71,6 +71,8 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
     // The first clear always gives a Rare piece or better: the weapon where the floor has one.
     drop('first', finds.find(t => t.weapon === CLASSES[classId].weapon) ?? ordinary());
   }
+  // The optional timed board adds one regular piece after all ordinary rolls.
+  if (signs.includes('cacheGear')) drop('find', ordinary());
   // Side hunts only pay after the named visitor dies and the party clears the
   // floor. Their independent stream cannot displace an ordinary or first drop.
   const hunt = new Rng(seed ^ 0x568bf221);

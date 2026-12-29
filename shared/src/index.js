@@ -27,6 +27,7 @@ export * from './weave.js';
 
 export * from './labyrinth.js';
 export * from './encounters.js';
+export * from './puzzles.js';
 export * from './signs.js';
 export * from './discoveries.js';
 

@@ -77,7 +77,7 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
       // Snapshot what is equipped. Learned ranks still determine points,
       // promotion, prerequisites and passives, including during this fight.
       const skills = { ...build.skills, ...build.castRanks };
-      heroes.push({ ...base, job, jobLevel, stats: heroStats({ ...build, items }), look: { ...lookOf(items), job }, gear: items.map(({ templateId, rarity, power, level, enhance, imprint, cards = [], extraSockets = 0 }) => ({ templateId, rarity, power, level, enhance, imprint, cards, extraSockets })), potions, skills, slots });
+      heroes.push({ ...base, floorCleared: (c.progress?.[floorId] ?? 0) > 0, job, jobLevel, stats: heroStats({ ...build, items }), look: { ...lookOf(items), job }, gear: items.map(({ templateId, rarity, power, level, enhance, imprint, cards = [], extraSockets = 0 }) => ({ templateId, rarity, power, level, enhance, imprint, cards, extraSockets })), potions, skills, slots });
       members.push({ ...base, potions, seed: seed() });
     }
     if (low.length) throw othersTooLow(low, floorId, difficultyId);

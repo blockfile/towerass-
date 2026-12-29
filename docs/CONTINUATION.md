@@ -2,6 +2,14 @@
 
 Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost:5180 and the API listens on port 4100. Saving a file under `server/src` or `shared/src` during development restarts the server and ends active fights.
 
+## Stair puzzles and route votes
+
+- The two gates show how many living, connected heroes are standing in each room. The shared eight-second countdown begins when at least half gather in one. A lead change starts a fresh countdown. A tie keeps the counting room, with the left gate winning a simultaneous tie. If everyone gathers in one room the gate closes immediately. The whole party enters together and earns only that room’s bonus when it clears.
+- Every floor has a named puzzle at the boss stair. The 100 recipes in `shared/src/puzzles.js` use 23 rule types in 143 main stages. The server creates each layout separately from attack and loot rolls. One player can complete every stage. Party members can take turns, and reconnecting restores the current stage. Stale or duplicate moves are ignored.
+- A prior clear on any difficulty counts for a repeat visit. The entire entering party must have a recorded clear on that floor to use Skip puzzle. Unlocking access alone does not count. A legitimate retry from the boss stair bypasses the puzzle and carries no puzzle rewards.
+- A solved seal adds 15% of base gold on victory. The party then has ten seconds to opt into a 35-second extra challenge for one additional regular equipment drop per eligible hero. Timeout keeps the gold bonus. Reset, skip and challenge decisions take a majority of living connected heroes, including the single vote of a solo player.
+- Run `npm test -w server -- test/puzzle.test.js test/labyrinth.test.js test/fights.test.js` to check the board generators, party choices, gate timing and clear records. The solver in `server/test/support/solveBoard.js` is only used by tests. Farming simulations model repeat parties choosing to skip.
+
 ## Dungeon encounters
 
 - A full climb has one to three rooms before the boss, except for the final walk on floor 100. Gate choices show the objective and the boon together. The first floor teaches extermination. From floor 2 onward the objectives on a floor are distinct, including both sides of a fork.

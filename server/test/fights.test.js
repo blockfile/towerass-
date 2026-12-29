@@ -40,12 +40,16 @@ describe('settlement', () => {
     const party = { characterIds: [a.id, b.id], floorId: 100, difficultyId: 'legendary' };
     await expect(startFight({ ...party, leaderId: b.id })).rejects.toMatchObject({ code: 'locked' });
     expect((await a.me()).character.progress).toEqual(progress);
-    const { id } = await startFight({ ...party, leaderId: a.id });
+    const { id, heroes } = await startFight({ ...party, leaderId: a.id });
+    expect(heroes.map(h => h.floorCleared)).toEqual([false, false]);
     const result = await settleFight(id, outcome(true, a, b), pay);
     expect(result[a.id]).toMatchObject({ firstClear: true, progressed: true });
     expect(result[b.id]).toMatchObject({ firstClear: false, progressed: false });
     expect((await hero(a.id)).progress).toEqual({ ...progress, 100: 5 });
     expect((await hero(b.id)).progress).toEqual({});
+    const next = await startFight({ ...party, leaderId: a.id });
+    expect(next.heroes.map(h => h.floorCleared)).toEqual([true, false]);
+    await voidFight(next.id, 'aborted');
     const solo = await a.solo(81, 'normal');
     await voidFight(solo, 'aborted');
   });

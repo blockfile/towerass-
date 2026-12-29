@@ -21,6 +21,7 @@ import { ARC } from './keys.js';
 import { setSound, soundOn, unlockSound } from './sound.js';
 import { useFight } from './store.js';
 import useFace from '../lib/useFace.js';
+import StairPuzzle from './StairPuzzle.jsx';
 import EncounterPanel from './EncounterPanel.jsx';
 import './hud.css';
 import { AtFeet, OnBoss, Statuses } from './Worn.jsx';
@@ -610,6 +611,8 @@ export default function Hud({ game, leave }) {
           {s.banner.tone === 'floor' && <p className="mt-1 text-lg [text-shadow:0_1px_4px_#1b1430]">After the flash you have {leadOf(s.floorId).toFixed(2)} seconds.</p>}
         </div>
       )}
+
+      {s.puzzle && !game.over && !s.offline && <StairPuzzle puzzle={s.puzzle} floorId={s.floorId} me={game.me.id} leave={() => setAsking(true)} />}
 
       {s.offline && (
         <div className="absolute inset-x-0 top-1/2 text-center" role="alert">

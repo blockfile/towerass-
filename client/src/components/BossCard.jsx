@@ -1,6 +1,6 @@
 import MonsterProfile from './MonsterProfile.jsx';
 import useFace from '../lib/useFace.js';
-import { RAID_NAMES, REGION_RULES, fightsOn, ENEMIES, PARTY_LIMIT, PATTERNS, PRESSURE_PEAK, PRESSURE_START, STATUSES, bossOf, bossPressure, floorOf, recommendedParty } from '@ascension/shared';
+import { RAID_NAMES, REGION_RULES, stairSeal, fightsOn, ENEMIES, PARTY_LIMIT, PATTERNS, PRESSURE_PEAK, PRESSURE_START, STATUSES, bossOf, bossPressure, floorOf, recommendedParty } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import HoverTip from './HoverTip.jsx';
 import StatusTip from './StatusTip.jsx';
@@ -49,6 +49,7 @@ export function Company({ floorId, className }) {
     <section aria-labelledby="company" className={cx('company', className)}>
       <h2 id="company" className="mb-1.5 font-body text-sm font-normal text-bone-dim">{count ? <>{count} {count === 1 ? 'room' : 'rooms'} · <b className="text-gold">{terrain}</b></> : 'Summit approach · No guard rooms'}</h2>
       {count > 0 && <p className="mb-2 text-sm leading-tight">{tip}</p>}
+      <p className="mb-2 text-sm leading-tight text-bone-dim">Stair puzzle · <b className="text-gold">{stairSeal(floorId).name}</b></p>
       <ul className={cx('grid grid-cols-2 gap-x-3 gap-y-2', minions.length > 2 && 'sm:grid-cols-3')}>
         {minions.map((id) => (
           <li key={id} className="flex min-w-0 items-center gap-2.5">

@@ -1,3 +1,4 @@
+import { stairPuzzle } from './stairPuzzle.js';
 import { trials } from './trials.js';
 import { terrain } from './terrain.js';
 import { raid } from './raid.js';
@@ -133,6 +134,7 @@ export class Fight {
     this.sealsBroken = 0;
     this.partyFor = recommendedParty(floorId);
     this.lab = !this.fromStair && day != null ? labyrinth(floorId, day) : null;
+    this.replaySeal = heroes.every(h => h.floorCleared === true);
     if (this.lab) this.startWay();
     this.setStage('intro', INTRO);
   }
@@ -142,6 +144,8 @@ export class Fight {
   input(characterId, m) {
     const h = this.hero(characterId);
     if (!h || h.gone || this.result) return;
+    if (m.t === 'puzzle') return this.puzzleInput(h, m);
+    if (this.puzzle) return;
     if (heroControlled(h.statuses) || m.at < h.controlledThrough) {
       // Undo actions predicted before the client heard about the hit.
       if (m.t === 'dodge') this.emit('deny', { id: h.id, what: 'dodge', charges: h.charges, chargeAt: r3(h.chargeAt) });
@@ -169,7 +173,7 @@ export class Fight {
       this.runStage();
       if (this.stage === 'way') this.runWay(dt);
       if (this.lab && !this.result) {
-        this.tickDiscoveries(dt);
+        if (!this.puzzle) this.tickDiscoveries(dt);
         if (this.stage === 'wave') this.tickTrial(dt);
       }
       if (this.stage === 'boss') this.tickRaid(dt);
@@ -473,4 +477,4 @@ export class Fight {
   }
 }
 
-Object.assign(Fight.prototype, bound, trials, terrain, raid, discoveries, way, ways, heroes, skills, statuses, unseen, enemies, missiles, necromancy);
+Object.assign(Fight.prototype, bound, stairPuzzle, trials, terrain, raid, discoveries, way, ways, heroes, skills, statuses, unseen, enemies, missiles, necromancy);

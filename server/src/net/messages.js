@@ -21,6 +21,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   msg('fight.leave', { fightId: id }),
   msg('in', { x: place, z: place, yaw: angle, at, sprint: z.boolean().optional() }),
   msg('jump', { at }),
+  msg('puzzle', { version: z.number().int().min(1), action: z.enum(['tap', 'reset', 'skip', 'bonus']), tile: z.number().int().min(0).max(24).optional() }),
   msg('cast', { held: z.boolean().optional(), allyId: z.number().int().min(1).max(PARTY_LIMIT).optional(), skill: z.string().min(1).max(40), x: place, z: place, yaw: angle, tx: place.optional(), tz: place.optional(), at }),
   msg('glide.end'),
   msg('dodge', { still: z.boolean().optional(), x: place, z: place, dx: unit, dz: unit, at }),
@@ -47,7 +48,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   msg('town.invite', { characterId: id }),
 ]);
 
-export const FIGHT_INPUT = new Set(['in', 'jump', 'cast', 'glide.end', 'dodge', 'parry', 'potion', 'revive']);
+export const FIGHT_INPUT = new Set(['puzzle', 'in', 'jump', 'cast', 'glide.end', 'dodge', 'parry', 'potion', 'revive']);
 /** Handled one at a time and in order, because they wait for the database or for those that do. */
 export const isQueued = (t) => t.startsWith('party.') || (t.startsWith('town.') && t !== 'town.go');
 /** Messages that can reach the database cost more of the sender's budget. */
