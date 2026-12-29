@@ -46,7 +46,7 @@ export const BOSSES = FLOOR_ROWS.map(([, , id, name, title, patterns, later], i)
   const signatures = SIGNATURES[id];
   return {
     id, name, title,
-    signatures,
+    signatures, ultimate: id + 'Rage',
     desc: `Opens with ${PATTERNS[signatures[0]].name}. Below half HP, watch for ${PATTERNS[signatures[1]].name}.`,
     rank: 'boss', ...profile(id, radius),
     ailments: BOSS_AILMENTS[id],

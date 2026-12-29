@@ -23,6 +23,7 @@ import { Vfx } from '../three/vfx.js';
 import { net } from '../net/socket.js';
 import { Auras } from './auras.js';
 import { ATTACK_STYLE } from './attackStyle.js';
+import { rageArt } from './rageArt.js';
 import { BossEffects, bossImpact } from './bossEffects.js';
 import { blowStyle, placeBlow } from './blows.js';
 import { showBlast, showCast, showCombo, showResisted } from './casting.js';
@@ -65,6 +66,8 @@ export class Game {
     this.fightId = fightId;
     this.layer = layer;
     this.calm = calm;
+    // Reserve the same space as Hud even before the player's first tap.
+    this.touchHud = window.matchMedia('(hover: none) and (pointer: coarse)');
     this.root = new THREE.Group();
     this.encounters = [];
     this.encounterArt = createEncounters(this);
@@ -380,6 +383,7 @@ export class Game {
     this.root.add(actor.object);
     if (hero && v.classId === 'necromancer') u.summons = raisedMonsters(this.root, u, Actor);
     if (!v.boss) u.bar = this.makeBar(u);
+    if (v.rageAt) this.showRage(u, v.rageAt);
     this.units.set(v.id, u);
     return u;
   }
@@ -394,7 +398,12 @@ export class Game {
       mesh.add(ghost);
     }
   }
+  showRage(u, until) {
+    u.rageAt = u.wakeAt = until;
+    u.rageArt ??= rageArt(u, this);
+  }
   drop(u) {
+    u.rageArt?.dispose();
     this.auras.forget(u);
     this.unseen.forget(u);
     u.summons?.dispose();
@@ -601,6 +610,29 @@ export class Game {
         this.puff(e.x, e.z, '#7c5bd6', 26, u.radius);
         Object.assign(u, { x: e.x, z: e.z, yaw: e.yaw });
         u.override = { x0: e.x, z0: e.z, x1: e.x, z1: e.z, a: 0, b: net.now(), hop: 0 };
+        break;
+      case 'rage':
+        if (!u) break;
+        for (const [id, mark] of this.marks) if (mark.foe === u) this.unwarn(id);
+        this.shots.withdraw(u.id);
+        for (const [id, ring] of this.rings) if (ring.foe === u) {
+          this.dropRing(ring);
+          this.rings.delete(id);
+        }
+        u.override = null;
+        u.hp = e.hp;
+        this.showRage(u, e.until);
+        u.actor.relax();
+        u.actor.play('castBig');
+        this.jolt(.65);
+        sfx.roar();
+        break;
+      case 'enraged':
+        if (!u) break;
+        u.hp = e.hp;
+        u.actor.flash('#ff8456', 1.25);
+        this.jolt(1);
+        sfx.boss();
         break;
       case 'phase':
         if (!u) break;
@@ -1402,6 +1434,7 @@ export class Game {
       u.lag = (u.lag ?? 0) + dt * (1 - tempo);
       u.actor.update(dt * slow * tempo, time - u.lag, now);
       u.summons?.update(dt, time, now);
+      u.rageArt?.update(now, dt);
       if (tempo < 1) u.actor.dim(dt * slow * (1 - tempo));
       this.auras.ailments.shiver(u, time);
     }
@@ -1570,9 +1603,13 @@ export class Game {
    */
   fit(places, x, z, far) {
     const { width, height } = this.size;
-    const reserved = COVERED[!this.input?.touch ? 'keys' : width > height ? 'aside' : 'upright'];
-    const banner = this.stage === 'boss' ? (this.input?.touch ? 58 : 76) : 0;
-    const [top, bottom] = [reserved[0] + banner, reserved[1]].map(px => HALF * (1 - (2 * px) / height));
+    const touch = this.touchHud.matches;
+    const reserved = COVERED[!touch ? 'keys' : width > height ? 'aside' : 'upright'];
+    const raid = touch && this.stage === 'boss' && this.encounters.length;
+    const space = raid && width > height ? 58 : (touch && width <= height ? 40 : 0);
+    const rage = this.boss?.rageAt ? (touch ? 12 : 56) : 0;
+    const banner = this.stage === 'boss' ? (touch ? 58 : 76) + rage : 0;
+    const [top, bottom] = [reserved[0] + banner, reserved[1] + space].map(px => HALF * (1 - (2 * px) / height));
     const [down, back] = [VIEW.y / VIEW.length(), VIEW.z / VIEW.length()];
     const between = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
     for (let k = far; ; k += 0.03) {
@@ -1588,7 +1625,7 @@ export class Game {
   moveCamera(dt, time) {
     const { camera, size, lean } = this;
     const sideways = size.width > size.height;
-    const touch = this.input?.touch;
+    const touch = this.touchHud.matches;
     // Narrow screens step back so an attack from the side is still seen coming.
     const back = Math.min(1.5, Math.max(1, 1.25 / Math.max(0.5, size.width / size.height)));
     if (this.me) {
@@ -1788,6 +1825,7 @@ export class Game {
       songs,
       allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, distance: m.helps ? Math.ceil(Math.hypot(h.x - m.x, h.z - m.z)) : null, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, linked: h.has('oath') && h.st.get('oath').by === m.id, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
       boss: boss && {
+        rageAt: boss.rageAt, countdown: boss.rageAt ? Math.max(0, Math.ceil(boss.rageAt - now)) : 0,
         pressure: boss.view.pressure ? Math.round(100 * pressureBonus(boss.view.pressure, now - boss.view.wake)) : 0,
         incoming: warning?.ailment, attack, enemyId: boss.view.enemyId, level: boss.view.level, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },
     };

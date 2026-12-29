@@ -317,13 +317,16 @@ export class Fight {
   progress() {
     if (this.stage === 'won') return 1;
     const boss = this.boss;
+    // The last stand fills the final 15% of the run, including the restored
+    // life. Reaching it cannot reduce the progress credited on a defeat.
+    const remaining = boss && Math.max(0, boss.hp) * (boss.enraged ? boss.rageStartHp / boss.rageFullHp : 1);
     const wave = this.waveSize ? WAVE_SHARE * (Math.min(1, this.killed / this.waveSize)) : 0;
-    if (this.fromStair) return boss ? r3((1 - WAVE_SHARE) * (1 - Math.max(0, boss.hp) / boss.maxHp)) : 0;
+    if (this.fromStair) return boss ? r3((1 - WAVE_SHARE) * (1 - remaining / boss.maxHp)) : 0;
     if (this.lab && !boss) {
       if (!this.lab.need) return this.stage === 'breath' ? WAVE_SHARE : 0;
       return r3((WAVE_SHARE * this.picks.length + (this.stage === 'wave' ? wave : 0)) / this.lab.need);
     }
-    return r3(boss ? WAVE_SHARE + (1 - WAVE_SHARE) * (1 - Math.max(0, boss.hp) / boss.maxHp) : Math.min(WAVE_SHARE, wave));
+    return r3(boss ? WAVE_SHARE + (1 - WAVE_SHARE) * (1 - remaining / boss.maxHp) : Math.min(WAVE_SHARE, wave));
   }
 
   // ================================================================ stages
@@ -474,7 +477,7 @@ export class Fight {
     return { id: h.id, kind: 'hero', characterId: h.characterId, name: h.name, classId: h.classId, level: h.level, look: h.look, maxHp: h.stats.hp, maxMana: h.stats.mana, speed: r2(moveSpeed(h.stats)), online: h.online, ward: h.shield ? r3(h.shieldUntil) : 0, st: this.statusList(h) };
   }
   foeView(f) {
-    return { id: f.id, kind: 'foe', ...(f.mirrorOf && { mirrorOf: f.mirrorOf }), ...(f.singer && { singer: true }), enemyId: f.enemyId, level: f.level, crowned: f.crowned, boss: f.boss, ...(f.pressure && { pressure: f.pressure, wake: f.inertUntil }), maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
+    return { id: f.id, kind: 'foe', ...(f.mirrorOf && { mirrorOf: f.mirrorOf }), ...(f.singer && { singer: true }), enemyId: f.enemyId, level: f.level, crowned: f.crowned, boss: f.boss, ...(f.rageAt && { rageAt: f.rageAt }), ...(f.pressure && { pressure: f.pressure, wake: f.inertUntil }), maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
   }
 }
 

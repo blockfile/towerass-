@@ -95,7 +95,10 @@ export class Shots {
       color: new THREE.Color(style.light), mesh: this.looks[style.shot], size: r,
       halo: r * 6, glow: new THREE.Color(style.color), spark: style.color, trail: .42,
     });
-    for (const [id, x, z, vx, vz] of list) this.all.set(id, { ...kind, r, born, until, x, z, vx, vz });
+    for (const [id, x, z, vx, vz] of list) this.all.set(id, { ...kind, by: by?.id, r, born, until, x, z, vx, vz });
+  }
+  withdraw(by) {
+    for (const [id, s] of this.all) if (s.by === by) this.all.delete(id);
   }
   take(id) {
     const s = this.all.get(id);

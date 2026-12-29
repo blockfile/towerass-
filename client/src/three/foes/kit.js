@@ -72,7 +72,7 @@ export const creature = (build, { size = 1, light = 1.6, rough = 0.75, metal = 0
         return death < 1 ? Math.max(0, -low) : -low;
       });
       feel(a, p, size);
-      glow.level(a.live * (0.92 + Math.sin(a.time * 2.4) * 0.08 + a.tense * 0.6 + a.burst * 0.3));
+      glow.level(a.live * (1 + (rig.object.userData.rage ?? 0) * .8) * (0.92 + Math.sin(a.time * 2.4) * 0.08 + a.tense * 0.6 + a.burst * 0.3));
       act();
       const k = Math.min(2, Math.floor(a.death * 3));
       if (hardFloor && a.death) {
@@ -623,6 +623,7 @@ export function eyes(rig, head, [x, y, z], { r = 0.06, look = 'round', color = '
     const place = (dz) => ({ p: [one ? 0 : s * x, y, z + dz], r: [tilt, one ? 0 : s * turn, 0], ao: 0 });
     rig.put(head, [part(plate(outline(1.5), 0.03), socket, place(0))]);
     const lid = rig.joint(head, one ? 0 : s * x, y, z);
+    lid.userData.eye = r;
     rig.shine(lid, [lit(plate(outline(0.95), 0.03), color, { ...place(0.018), p: [0, 0, 0.018] })]);
     lids.push(lid);
   }

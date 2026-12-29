@@ -17,6 +17,23 @@ function raid(floorId, party = ['warrior']) {
   return f;
 }
 
+it('holds the raid clock during rage and never regrows the last ledge after healing', () => {
+  const f = raid(100);
+  const b = f.boss;
+  const hit = hp => f.wound(b, f.heroes[0], b.hp - Math.floor(b.maxHp * hp), {final:true});
+  hit(.16);
+  run(f,.1);
+  expect(f.raidState.radius).toBe(7);
+  const pulse = f.raidState.pulse;
+  hit(.14);
+  expect(f.raidState.pulse).toBeCloseTo(pulse+3);
+  run(f,3.2);
+  expect(b.hp/b.maxHp).toBeCloseTo(.45);
+  expect(f.raidView.phase).toBe(3);
+  expect(f.raidState.radius).toBe(7);
+  expect(f.raidView.markers[0].until).toBeCloseTo(pulse+3);
+});
+
 function stand(h, x, z) {
   Object.assign(h, { x, z, trail: [] });
 }

@@ -1,3 +1,4 @@
+import { beginRage, rageFloor } from './rage.js';
 import { cardSkill, weaponContact, weaponElement, propertyRate, FAVORED_SIZE, SIZE_BONUS, ITEM_TEMPLATES } from '@ascension/shared';
 import { buffCards, spent, interruptedCards, refreshPace } from './cardActions.js';
 import { contact, allDamage, cardHit, extraHit, buildBreak } from './cardDamage.js';
@@ -119,7 +120,7 @@ export const skills = {
     const swift = this.value(h, 'swift');
     const { wind, dur } = spellTiming(skill, h.stats, swift);
     const hit = at + wind;
-    if (landsTooSoon(skill, hit, this.foes.filter((f) => !f.dead).map((f) => (f.boss ? f.inertUntil : 0)))) return void no('asleep');
+    if (landsTooSoon(skill, hit, this.foes.filter((f) => !f.dead).map((f) => (f.boss ? f.rageAt ?? f.inertUntil : 0)))) return void no('asleep');
     this.prepare(h, job);
 
     job.cost = free || paid ? 0 : skill.mana;
@@ -460,7 +461,7 @@ export const skills = {
   },
   /** A boss that is still making its entrance cannot be hurt. */
   sleeping(foe) {
-    return foe.boss && this.now < foe.inertUntil;
+    return foe.boss && (this.now < foe.inertUntil || (foe.rageAt && !foe.enraged));
   },
 
   /** What strengthens or weakens all damage of a hero to an enemy, over time as well. */
@@ -492,15 +493,19 @@ export const skills = {
     if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s, e, echo: true });
   },
   wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a, summon, ignore = 0, final = false }) {
+    if (foe.dead || (foe.rageAt && !foe.enraged)) return 0;
+    const floor = rageFloor(this, foe);
     // Echoes start from raw damage. A final card proc is already based on damage dealt.
     const rate = final ? 100 : damageRate(this, h, foe, e ?? PERIODIC[dot]);
     const taken = (1 - (foe.ward ?? 0)) * (1 - mitigation(foe.armor * (1 - ignore), h.level));
-    const n = Math.max(1, Math.round(final ? amount : amount * exposure(this.now - this.walked) * taken * allDamage(this, h, foe) * (rate / 100)));
+    const raw = Math.max(1, Math.round(final ? amount : amount * exposure(this.now - this.walked) * taken * allDamage(this, h, foe) * (rate / 100)));
+    const n = floor ? Math.min(raw, Math.max(0, foe.hp - floor)) : raw;
     h.tally.damage += Math.min(n, foe.hp);
     foe.hp -= n;
     if (!final) this.threadHeal(foe, h, n);
     this.emit('dmg', { id: foe.id, by: h.id, n, ...(summon != null && { summon }), ...(crit && { crit: 1 }), ...(echo && { echo: 1 }), ...(dot && { dot }), ...(s && { s }), ...(e && { e }), ...(rate !== 100 && { rate }), ...(up && { up: 1 }), ...(low && { low: 1 }), ...(c && { c }), ...(a && { a: 1 }) });
-    if (foe.hp <= 0) this.kill(foe);
+    if (floor && foe.hp <= floor) beginRage(this, foe);
+    else if (foe.hp <= 0) this.kill(foe);
     else if (foe.boss && !foe.wounded && foe.hp < foe.maxHp / 2) {
       foe.wounded = true;
       foe.untilSignature = 0;

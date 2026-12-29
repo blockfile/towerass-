@@ -28,12 +28,12 @@ test('curved world-space strike paths and player spell masks agree with the serv
   keepClear([]);
 });
 
-test('all 200 moves build bounded meshes and clear on interrupt in both motion settings', () => {
+test('all 300 moves build bounded meshes and clear on interrupt in both motion settings', () => {
   const root = new THREE.Group();
   const fx = new BossEffects(root);
-  for (const { signatures, property } of BOSSES) {
+  for (const { signatures, ultimate, property } of BOSSES) {
     assert.ok(ATTACK_STYLE[property]);
-    for (const id of signatures) {
+    for (const id of [...signatures, ultimate]) {
       const marks = PATTERNS[id].steps.map(step => ({
         school: property, volley: step.shots, s: step.shape && { ...step.shape, x: 0, z: 0, yaw: .2 },
         t0: 0, flash: .5, hit: 1, turn: step.turn ?? 0, gold: !!step.parry,

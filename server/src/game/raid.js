@@ -1,6 +1,6 @@
 /** Raid mechanics live on the same clock as the boss. Only raidView crosses
  * the wire. The private state can hold actors, skills and interrupted casts. */
-import { GRACE, yawTo } from '@ascension/shared';
+import { RAGE_THRESHOLD, GRACE, yawTo } from '@ascension/shared';
 import { dist, r2, r3 } from './measure.js';
 
 const participants = f => f.standing().filter(h => h.online);
@@ -239,7 +239,7 @@ function mirror(f, s) {
  * Remain able to move or dodge back from the brink, including after a revive. */
 function collapse(f, s) {
   const final = s.run === summit;
-  const hp = f.boss.hp / f.boss.maxHp;
+  const hp = f.boss.rageAt ? RAGE_THRESHOLD : f.boss.hp / f.boss.maxHp;
   const radius = final ? (hp > 1 / 6 ? 9 : 7) : hp > .75 ? 10.5 : hp > .5 ? 9 : hp > .25 ? 7.5 : 6;
   if (radius !== s.radius) {
     s.radius = radius;
@@ -260,7 +260,7 @@ const SUMMIT = [
 ];
 
 function summit(f, s) {
-  const hp = f.boss.hp / f.boss.maxHp;
+  const hp = f.boss.rageAt ? RAGE_THRESHOLD : f.boss.hp / f.boss.maxHp;
   const phase = hp > 2 / 3 ? 1 : hp > 1 / 3 ? 2 : 3;
   if (phase !== s.phase) {
     const { title, hint, patterns } = SUMMIT[phase - 1];
@@ -313,7 +313,8 @@ export const raid = {
   },
   tickRaid(dt) {
     const s = this.raidState;
-    if (!s || this.result || this.boss.dead) return;
+    if (!s || this.result || this.boss.dead || this.now < this.boss.rageAt) return;
+    if (s.run === ascender && this.boss.rageAt && !this.boss.enraged) return;
     if (s.run === summit || this.now >= s.next) s.run(this, s, dt);
   },
 };

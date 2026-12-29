@@ -1,16 +1,28 @@
-# The Ascension · 29 December 2026
+# The Ascension · 30 December 2026
 
 Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost:5180 and the API listens on port 4100. Saving a file under `server/src` or `shared/src` during development restarts the server and ends active fights.
 
 ## Boss attacks
 
-- All 100 bosses have two named sequences in `shared/src/signatures.js`. Each boss opens with the first, uses two moves from its usual pool, then returns to its signature. Below 50% HP the second sequence replaces the first at the next opportunity. A root or silence can delay a sequence. Raid mechanics and each boss’s existing ailment attacks continue between sequences.
+- All 100 bosses have three named sequences in `shared/src/signatures.js`. Each boss opens with the first, uses two moves from its usual pool, then returns to its signature. Below 50% HP the second sequence replaces the first at the next opportunity. A root or silence can delay a sequence. Raid mechanics and each boss’s existing ailment attacks continue between sequences.
+- At 15% HP a lethal burst stops at the threshold, the boss withdraws attacks and becomes immune for three seconds. It then restores health once and opens its final phase with its ultimate. The ultimate recurs after five other sequences. The speed bonus shortens windups and recovery while leaving the flash-to-impact reaction window intact. Raid clocks pause during the change. The last ledge and final raid phase persist through healing.
+- `shared/src/combat.js` defines the tiers. `shared/src/stats.js` reserves HP for the restoration in the existing fight budget. The server handles the phase in `server/src/game/rage.js`. Reconnecting players see the same countdown or transformed boss through `rageAt`.
+
+| Floors | Max HP restored | Attack speed and damage bonus |
+| --- | ---: | ---: |
+| 1–20 | 5% | 10% |
+| 21–50 | 10% | 15% |
+| 51–80 | 15% | 20% |
+| 81–99 | 20% | 25% |
+| 100 | 30% | 30% |
+
 - The bestiary property determines the attack style, including the speed and width of projectiles and expanding waves. Neutral is shown as Physical. Existing ward cards apply to direct hits as before. The new attacks use the same armor, guard, evasion and parry rules. The Ascendant has a 2% HP adjustment to keep its three raid objectives within the normal pacing target.
 - `server/src/game/enemies.js` owns the attack clock and aim. Curving, winding and forked paths share local coordinates across `shared/src/combat.js`, `client/src/three/attackPath.js` and `client/src/fight/bossEffects.js`. The server locks shots at the flash. Red edges warn of damage and gold edges mark a parryable blow. The meter under the attack name fills to release, so a projectile can still take time to reach the player.
 - To check the sequences, run `npm test -w server -- test/signatures.test.js` and `node --test client/test/bossEffects.test.js`. For repeat farming estimates, run `node server/scripts/farming.mjs 1 81-100 normal,legendary 5,8 skilled prepared`. This models one attempt per team and floor with repeat puzzles skipped.
 
 ## Stair puzzles and route votes
 
+- Choosing a route overrides held movement. A new direction takes control back. If a hero gets stuck, **Regroup at the stairs** becomes available 15 seconds after the final room clears. It moves that hero once and preserves the party vote, stair puzzle and ascent. Both wheel puzzle types rotate each needle around the same SVG centre as its notch.
 - The two gates show how many living, connected heroes are standing in each room. The shared eight-second countdown begins when at least half gather in one. A lead change starts a fresh countdown. A tie keeps the counting room, with the left gate winning a simultaneous tie. If everyone gathers in one room the gate closes immediately. The whole party enters together and earns only that room’s bonus when it clears.
 - Every floor has a named puzzle at the boss stair. The 100 recipes in `shared/src/puzzles.js` use 23 rule types in 143 main stages. The server creates each layout separately from attack and loot rolls. One player can complete every stage. Party members can take turns, and reconnecting restores the current stage. Stale or duplicate moves are ignored.
 - A prior clear on any difficulty counts for a repeat visit. The entire entering party must have a recorded clear on that floor to use Skip puzzle. Unlocking access alone does not count. A legitimate retry from the boss stair bypasses the puzzle and carries no puzzle rewards.

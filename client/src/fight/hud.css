@@ -141,6 +141,29 @@
 .combat-hud .boss-health { height: calc(var(--text) * 1.28); background: #230f20; }
 .boss-health > i:first-child { background: linear-gradient(90deg, #a11c40, #ce294a, #fd645d) !important; }
 .is-wounded .boss-health > i:first-child { background: linear-gradient(90deg, #bc2450, #ff6851, #ffaf5d) !important; }
+/* The same plate keeps the tells in view throughout the last stand. */
+.boss-plate.is-enraged::before {
+  background: radial-gradient(ellipse at 50% 15%, #8b1429c9, transparent 72%), linear-gradient(90deg, transparent, #180917f5 10% 90%, transparent);
+}
+.is-enraged .boss-health > i:first-child { background: linear-gradient(90deg,#9c0027,#ed0835 66%,#ff6763) !important; }
+.is-enraged .boss-track { background: linear-gradient(90deg,#ac173a,#ffd0a1,#ac173a); box-shadow:0 0 13px #ff264d75; }
+.is-enraged .boss-title strong { color:#ffa195; }
+.rage-badge {
+  text-transform: uppercase; font: 850 10px/1 var(--font-body); color: #ffdda4;
+  background:#960f2d; padding:2px 0; box-shadow:0 0 9px #ff264d59;
+}
+.rage-windup, .rage-flag {
+  display:inline-flex; justify-content:center; align-items:center; gap:.55em; color:#fff3da;
+  background:linear-gradient(90deg,transparent,#8a0f28 14%,#66091e 86%,transparent);
+  padding:.2em 1.4em; font-size:clamp(11px,var(--text),16px); line-height:1.15;
+}
+.rage-flag, .rage-windup b { text-transform:uppercase; letter-spacing:.09em; font-weight:850; }
+.rage-flag b, .rage-windup span { font-size:.9em; color:#ffdfc9; text-transform:none; letter-spacing:0; font-weight:650; }
+.rage-windup { flex-basis:100%; padding:.45em .3em; border-block:1px solid #ffab77a8; }
+@media (prefers-reduced-motion:no-preference) {
+  .is-enraged .boss-track { animation:rage-pulse 1.35s ease-in-out infinite alternate; }
+  @keyframes rage-pulse { to { box-shadow:0 0 18px #ff264db5; } }
+}
 .boss-health::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #230c2099 calc(10% - 2px) 10%), linear-gradient(#fff2 0 42%, transparent 42%); }
 .boss-move {
   flex-basis: 100%; position: relative; isolation: isolate; overflow: hidden;

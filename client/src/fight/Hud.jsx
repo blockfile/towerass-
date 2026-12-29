@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { ATTACK_STYLE } from './attackStyle.js';
-import { PATTERNS, ENEMIES, ATTRS, BOUND, CLASSES, SUPERIOR, dodgeRecharge, PARRY, POTIONS, POTION_GAP, POTIONS_PER_RUN, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { rageOf, PATTERNS, ENEMIES, ATTRS, BOUND, CLASSES, SUPERIOR, dodgeRecharge, PARRY, POTIONS, POTION_GAP, POTIONS_PER_RUN, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { ElementIcon, Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
 import HoverTip from '../components/HoverTip.jsx';
 import SkillTip, { BindingTip } from '../components/SkillTip.jsx';
@@ -257,14 +257,16 @@ function BossMove({ attack }) {
 }
 
 function Boss({ game, boss, compact }) {
+  const rage = boss.rageAt && rageOf(ENEMIES[boss.enemyId].floorId);
   return (
-    <div className={cx('boss-plate', boss.wounded && 'is-wounded', boss.broken && 'is-broken')}>
+    <div className={cx('boss-plate', rage && 'is-enraged', boss.wounded && 'is-wounded', boss.broken && 'is-broken')}>
       <div className="boss-title">
-        <span className="boss-level">Lv. {boss.level}</span>
+        {compact && rage && !boss.countdown ? <span className="rage-badge" role="status">Enraged<br/>+{rage.boost}%<span className="sr-only"> speed and damage</span></span> :
+          <span className="boss-level">Lv. {boss.level}</span>}
         <h2 className="truncate">
           <HoverTip data-inspect="" tabIndex={0} showOnPress className="pointer-events-auto" tip={<PropertyTip foe={ENEMIES[boss.enemyId]} />}>{boss.name}</HoverTip>
         </h2>
-        <strong>{Math.ceil(boss.hp / boss.maxHp * 100)}%</strong>
+        <strong>{Math.max(boss.hp > 0 ? 1 : 0, Math.round(boss.hp / boss.maxHp * 100))}%</strong>
       </div>
       <div className="boss-track">
         <Bar className="boss-health" value={boss.hp} max={boss.maxHp} label={boss.name} showValue />
@@ -277,8 +279,11 @@ function Boss({ game, boss, compact }) {
         </div>
         <span>{boss.broken ? 100 : boss.brk}%</span>
       </div>
-      {(boss.attack || boss.incoming || boss.wounded || boss.pressure > 0 || boss.broken || boss.searches || boss.statuses.length > 0) && (
+      {(rage || boss.attack || boss.incoming || boss.wounded || boss.pressure > 0 || boss.broken || boss.searches || boss.statuses.length > 0) && (
         <div className="boss-effects flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          {boss.countdown > 0 && <div className="rage-windup" role="alert">
+            <b>Rage in {boss.countdown}s</b><span>Immune · Heals {rage.heal}%</span>
+          </div>}
           {boss.attack && <BossMove attack={boss.attack} />}
           {boss.incoming && (
             <span role="alert" className="boss-alert">
@@ -288,7 +293,8 @@ function Boss({ game, boss, compact }) {
               </HoverTip>
             </span>
           )}
-          {boss.wounded && !game.encounters.some(e => e.phase) && <span role="status" className="boss-phase">Phase 2<span className="sr-only"> · Wounded, new attacks</span></span>}
+          {!compact && rage && !boss.countdown && <span className="rage-flag" role="status">Enraged <b>+{rage.boost}% speed &amp; damage</b></span>}
+          {!rage && boss.wounded && !game.encounters.some(e => e.phase) && <span role="status" className="boss-phase">Phase 2<span className="sr-only"> · Wounded, new attacks</span></span>}
           {boss.pressure > 0 && <strong className="boss-pressure">Boss hits +{boss.pressure}%</strong>}
           {boss.broken && <strong className={cx('text-gold [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Broken' : 'Broken: 50% more damage'}</strong>}
           {boss.searches && <strong className={cx('text-[#c9b8ff] [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Searching' : 'Searching for you'}</strong>}

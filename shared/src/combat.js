@@ -10,6 +10,13 @@ export function exposure(seconds) {
   return 1 + Math.min(17, (late * late / 1200) * (1 + finalMinute / 45));
 }
 
+export const RAGE_THRESHOLD = .15;
+export const RAGE_SECONDS = 3;
+export function rageOf(floor) {
+  const heal = floor < 21 ? 5 : floor <= 50 ? 10 : floor <= 80 ? 15 : floor < 100 ? 20 : 30;
+  return { heal, boost: Math.min(30, heal + 5) };
+}
+
 export const ARENA_RADIUS = 12;
 export const BODY = 0.45;
 

@@ -11,12 +11,13 @@ const arena = floorId => {
   return { f, boss, h };
 };
 
-it('all 100 bosses open and change phase with their own two playable sequences', () => {
+it('all 100 bosses open, change phase and enrage with their own three playable sequences', () => {
   const steps = new Set(), names = new Set();
   for (const def of BOSSES) {
-    for (const [phase, id] of def.signatures.entries()) {
+    for (const [phase, id] of [...def.signatures, def.ultimate].entries()) {
       const { f, boss, h } = arena(def.floorId);
       boss.wounded = Boolean(phase);
+      boss.enraged = phase === 2;
       expect(f.choosePattern(boss, 10)).toBe(id);
       f.begin(boss, id);
       expect(f.choosePattern(boss, 10)).not.toBe(id);
@@ -39,9 +40,42 @@ it('all 100 bosses open and change phase with their own two playable sequences',
       expect(boss.plan).toBeNull();
     }
   }
-  expect(names.size).toBe(200);
-  expect(steps.size).toBe(200);
+  expect(names.size).toBe(300);
+  expect(steps.size).toBe(300);
 });
+
+it.each([[1,5,10],[20,5,10],[21,10,15],[50,10,15],[51,15,20],[80,15,20],[81,20,25],[99,20,25],[100,30,30]])(
+  'floor %i stops lethal bursts once, announces rage, heals and opens with its ultimate', (floor, heal, boost) => {
+    const { f, boss, h } = arena(floor);
+    const before = boss.atk, threshold = Math.ceil(boss.maxHp * .15);
+    const extra = f.spawn(f.floor.minions[0], 1, 1, 10);
+    f.begin(boss, boss.def.signatures[0]);
+    expect(f.blows.length).toBeGreaterThan(0);
+    f.shots.push({ by:boss.id }, { by:extra.id });
+    f.rings.push({ foe:boss }, { foe:extra });
+    const hit = () => f.wound(boss, h, 5 * boss.maxHp, { final: true, dot: 'burn' });
+    expect(hit()).toBe(boss.maxHp - threshold);
+    expect(f.shots).toEqual([{ by:extra.id }]);
+    expect(f.rings).toEqual([{ foe:extra }]);
+    f.shots = f.rings = [];
+    expect(f.blows).toHaveLength(0);
+    expect(hit()).toBe(0);
+    expect(f.view(h.characterId).units.find(u=>u.boss).rageAt).toBeCloseTo(f.now+3);
+    const events = run(f, 2.9);
+    expect(events.filter(e=>e.k==='rage')).toHaveLength(1);
+    expect(boss.hp).toBe(threshold);
+    const progress = f.progress();
+    expect(boss.plan).toBeNull();
+    expect(f.sleeping(boss)).toBeTruthy();
+    run(f,.2);
+    expect(f.progress()).toBe(progress);
+    expect(boss.hp).toBe(threshold + Math.round(boss.maxHp * heal / 100));
+    expect(boss.atk).toBeCloseTo(before * (1+boost/100));
+    expect(boss.last).toBe(boss.def.ultimate);
+    expect(boss.plan).toBeTruthy();
+    hit();
+    expect(f.result.won).toBe(true);
+  });
 
 it('a frozen petal centre survives target movement, and breaking the boss withdraws pending impacts', () => {
   const { f, boss, h } = arena(4);

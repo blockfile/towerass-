@@ -1,4 +1,4 @@
-import { SIGNATURE_MOVES } from './signatures.js';
+import { SIGNATURE_MOVES, ULTIMATE_MOVES } from './signatures.js';
 
 /**
  * Shared attacks and each boss’s two personal sequences.
@@ -27,6 +27,7 @@ const times = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 
 export const PATTERNS = {
   ...SIGNATURE_MOVES,
+  ...ULTIMATE_MOVES,
   cleave: { name: 'Cleave', hint: 'a wide swing to parry', min: 0, max: 4, steps: [{ shape: cone(3.6, 2.2), track: true, hold: [0.25, 0.6], parry: true, dmg: 1, clip: 'attack' }] },
   backhand: { name: 'Backhand', hint: 'a fast reversed swing', min: 0, max: 4, steps: [{ shape: cone(3.4, 2.4), track: true, hold: [0.2, 0.45], parry: true, dmg: 0.8, clip: 'attack' }, { shape: cone(3.8, 3.4), track: true, hold: [0.05, 0.35], parry: true, dmg: 0.9, clip: 'attack' }] },
   triple: { name: 'Broken rhythm', hint: 'three blows with uneven timing', min: 0, max: 4.5, steps: [

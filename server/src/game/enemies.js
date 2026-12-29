@@ -1,3 +1,4 @@
+import { finishRage } from './rage.js';
 import { onBreak } from './cardDamage.js';
 /** What enemies do: choosing a target and an attack, warning, striking, breaking and dying. Methods of Fight. */
 import { BREAK, EFFECT, ENDGAME_FLOOR, GRACE, PATTERNS, forward, inShape, yawTo } from '@ascension/shared';
@@ -47,7 +48,7 @@ function attune(step, property) {
 
 export const enemies = {
   addPoise(foe, n, by) {
-    if (foe.dead || foe.brokenUntil > this.now || !n) return;
+    if (foe.dead || this.sleeping(foe) || foe.brokenUntil > this.now || !n) return;
     foe.poise += n * (foe.statuses.has('shocked') ? EFFECT.shocked : 1);
     foe.poisedAt = this.now;
     if (foe.poise < foe.poiseMax) return;
@@ -120,8 +121,9 @@ export const enemies = {
 
   tickFoe(foe, dt) {
     if (foe.dead) return;
+    if (foe.rageAt && !foe.enraged && this.now >= foe.rageAt) finishRage(this, foe);
     this.tickStatuses(foe);
-    if (foe.dead || foe.singer || this.now < foe.inertUntil) return;
+    if (foe.dead || foe.singer || this.now < foe.inertUntil || this.now < foe.rageAt) return;
     if (this.now > foe.poisedAt + 3) foe.poise = Math.max(0, foe.poise - 2.5 * dt);
     if (foe.brokenUntil > this.now || this.held(foe)) return;
     if (foe.motion) this.runMotion(foe);
@@ -196,6 +198,7 @@ export const enemies = {
     return id && { id, since: this.now };
   },
   choosePattern(foe, gap, near = false) {
+    if (foe.enraged && !foe.untilUltimate && this.able(foe, foe.def.ultimate)) return foe.def.ultimate;
     // Count launched sequences, not choices. A retarget or approach must not
     // consume the opener. Keep the raid's own phase-specific pool between them.
     if (foe.boss && foe.def.signatures && !foe.untilSignature) {
@@ -258,6 +261,10 @@ export const enemies = {
   begin(foe, id) {
     foe.want = null;
     foe.last = id;
+    if (foe.enraged) {
+      if (id === foe.def.ultimate) foe.untilUltimate = 5;
+      else if (foe.untilUltimate) foe.untilUltimate--;
+    }
     if (foe.boss && foe.def.signatures) {
       if (foe.def.signatures.includes(id)) foe.untilSignature = 2;
       else if (foe.untilSignature) foe.untilSignature--;
@@ -300,10 +307,10 @@ export const enemies = {
     foe.plan = null;
     foe.target = null;
     // A final push on high floors. Keep the full warning and reaction window.
-    const pressing = this.floorId >= ENDGAME_FLOOR && foe.hp <= foe.maxHp / 4;
+    const pressing = this.floorId >= ENDGAME_FLOOR && (foe.enraged || foe.hp <= foe.maxHp / 4);
     const recovery = pressing ? 0.5 : foe.wounded ? 0.75 : 1;
     const base = foe.boss ? lerp(1.3, 0.55, (this.floorId - 1) / 99) * recovery : 1.7;
-    foe.restUntil = this.now + base * this.rng.range(0.6, 1.4) * (1 + this.value(foe, 'slow'));
+    foe.restUntil = this.now + base * this.rng.range(0.6, 1.4) * (1 + this.value(foe, 'slow')) / (foe.tempo ?? 1);
   },
 
   /** Put a blow's warning on the ground. */
@@ -314,7 +321,7 @@ export const enemies = {
     if (!targets.length) return void this.rest(foe);
     const main = targets.includes(foe.target) || foe.target?.statuses?.has('taunt') ? foe.target : rng.pick(targets);
     const t0 = this.now;
-    const flash = t0 + Math.max(0.12 + this.late, rng.range(...step.hold));
+    const flash = t0 + Math.max(0.12 + this.late, rng.range(...step.hold) / (foe.tempo ?? 1));
     const hit = flash + foe.lead;
     foe.plan.clear = Math.max(foe.plan.clear, hit + 0.08);
     // Whoever sees nothing strikes where they believe someone is. The ground still says where it will land.

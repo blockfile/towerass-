@@ -3,7 +3,7 @@ import { themes } from './themes.js';
 
 export function scoreFor(path, stage) {
   if (path.startsWith('/fight/')) {
-    if (stage === 'boss') return 'boss';
+    if (stage === 'boss' || stage === 'rage') return stage;
     if (stage === 'won' || stage === 'lost') return null;
     return stage === 'wave' ? 'battle' : 'tower';
   }
@@ -23,9 +23,8 @@ const lead = {
   battle: ['fiddle', 'drive'], boss: ['drive', 'fiddle'],
 };
 
-function arrange({ note, drum }, scene, tick, time) {
-  const { chords, tune, bpm, swing } = themes[scene];
-  const step = 30 / bpm;
+function arrange({ note, drum }, scene, tick, time, step) {
+  const { chords, tune, swing } = themes[scene];
   const i = tick % 8;
   const bar = Math.floor(tick / 8) % chords.length;
   const repeat = Math.floor(tick / (8 * chords.length)) % 2;
@@ -120,18 +119,21 @@ export function createScore(ctx, destination) {
   let scene, timer, bus, room, next, tick;
 
   function schedule() {
-    const step = 30 / themes[scene].bpm;
+    const theme = scene === 'rage' ? 'boss' : scene;
+    const step = 30 / (themes[theme].bpm * (scene === 'rage' ? 1.14 : 1));
     const now = ctx.currentTime;
     // Avoid a backlog of notes after a suspended tab or a long frame.
     if (next < now) next = now + .02;
     while (next < now + .42) {
-      arrange(room, scene, tick++, next);
+      arrange(room, theme, tick++, next, step);
       next += step;
     }
   }
 
   return (name) => {
     if (scene === name) return;
+    // Keep the same phrase and instruments through the transformation.
+    if (scene === 'boss' && name === 'rage') { scene = name; return; }
     const now = ctx.currentTime;
     if (bus) {
       clearInterval(timer);

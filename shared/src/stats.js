@@ -328,7 +328,11 @@ export function bossSeconds(floorId) {
   // Leave the payoff of choosing a suitable weapon intact. Budget for prepared
   // groups by depth, independently of which imprints the party actually owns.
   const preparation = 1 + 0.45 * endurance(floorId);
-  return (40 + 50 * climb(floorId, 0.6)) * (1 + endurance(floorId) * (1.8 - 0.47 * late)) * preparation;
+  // Reserve part of the existing health budget for the last stand. Ease into
+  // each tier so max HP keeps growing as the floor level rises.
+  const ramp = (start, span = 4) => Math.max(0, Math.min(1, (floorId - start) / span));
+  const reserve = .05 * (1 + ramp(17) + ramp(47) + ramp(77)) + .1 * ramp(93, 6) + .052 * ramp(90, 10);
+  return (40 + 50 * climb(floorId, 0.6)) / (1 + reserve) * (1 + endurance(floorId) * (1.8 - 0.47 * late)) * preparation;
 }
 
 /** Early bosses have fewer rooms and little protection from eight simultaneous

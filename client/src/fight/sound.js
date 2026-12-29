@@ -481,6 +481,13 @@ export const sfx = {
     tone(330, { to: 82, dur: 0.6, vol: 0.34, type: 'sawtooth' });
     tone(1320, { to: 660, dur: 0.5, vol: 0.16, type: 'triangle', delay: 0.05 });
   },
+  roar() {
+    duckMusic();
+    noise(175, { to: 470, dur: .33, vol: .5, q: .85 });
+    noise(630, { to: 88, dur: 1.72, vol: .72, q: 1.2, delay: .15 });
+    tone(121, { to: 43, dur: 1.55, vol: .38, type: 'sawtooth', delay: .15 });
+    tone(74, { to: 31, dur: 1.95, vol: .52, type: 'triangle' });
+  },
   boss() {
     tone(62, { to: 48, dur: 1.5, vol: 0.55, type: 'sawtooth' });
     tone(93, { to: 72, dur: 1.4, vol: 0.32, type: 'square', delay: 0.05 });

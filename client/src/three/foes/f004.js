@@ -29,6 +29,7 @@ export const colossus = creature((rig) => {
   const MOSS = '#7da53a';
   const base = rig.joint();
   const cairn = rig.joint(base, 0.05, 0, 0);
+  cairn.userData.core = true;
   const pile = [[0, 0.43, 0, 0.62, 0.56], [-0.62, 0.36, 0.1, 0.4, 0.7], [0.6, 0.4, 0.02, 0.42, 0.62], [0.1, 0.36, 0.55, 0.42, 0.74], [-0.1, 0.36, -0.55, 0.42, 0.6], [-0.22, 0.72, 0.08, 0.44, 0.78], [0.3, 0.74, -0.05, 0.4, 0.66], [0.02, 1.12, 0.02, 0.36, 0.86]];
   rig.put(cairn, pile.map(([x, y, z, r, k], i) => part(rough(dodeca(r), 0.05, i + 3), shade('#8a84a4', k), { p: [x, y, z], r: [i, i * 2, 0], s: [1, 0.72, 1] })));
   rig.shine(cairn, [[0.02, 1.46, 0.02, 0.2], [0.36, 1.0, 0.3, 0.12], [-0.42, 0.98, 0.34, 0.12], [0.02, 0.66, 0.6, 0.11]].map(([x, y, z, r]) => lit(octa(r), '#ffb04a', { p: [x, y, z], s: [1, 0.8, 1] })));
