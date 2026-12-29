@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import ItemBar from './ItemBar.jsx';
 import { ATTACK_STYLE } from './attackStyle.js';
 import { rageOf, PATTERNS, ENEMIES, ATTRS, BOUND, CLASSES, SUPERIOR, dodgeRecharge, PARRY, POTIONS, POTION_GAP, POTIONS_PER_RUN, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { ElementIcon, Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
@@ -575,8 +576,10 @@ export default function Hud({ game, leave }) {
   if (!s.me) return null;
   const { me } = s;
   const a = actions(game, me, touch);
+  const pocket = touch || (game.path && game.stage !== 'wave');
   /** Nothing can be done: no key may look ready. */
   const idle = me.down || s.offline || me.statuses.some((x) => stopsHero(x.id));
+  const items = s.bar && !s.puzzle && !game.over && <ItemBar game={game} bar={s.bar} compact={pocket} idle={idle} boss={ENEMIES[s.boss?.enemyId]} />;
   return (
     <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', s.boss && 'has-boss')} data-size={size}>
       <div className={cx('edge is-focus', me.focus && 'is-on')} />
@@ -618,6 +621,7 @@ export default function Hud({ game, leave }) {
         <p className="fight-call text-2xl font-bold [text-shadow:0_1px_4px_#1b1430]">You are down. An ally can revive you.</p>
       )}
 
+      {pocket && items}
       {game.path && game.stage !== 'wave' ? null : touch ? (
         <div className={cx('pad thumb absolute right-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-10 [&_button]:pointer-events-auto', idle && 'is-idle')}>
           {a.potions}
@@ -629,6 +633,7 @@ export default function Hud({ game, leave }) {
       ) : (
         <div className={cx('hud-dock', idle && 'is-idle')}>
           <CastBar game={game} />
+          {items}
           <div className="hud-keys" role="group" aria-label="Combat actions">
             <div className="hud-pot"><span className="hud-group-title">Potions</span>{a.potions}</div>
             <div className="hud-attack"><span className="hud-group-title">Attack</span>{a.attack}</div>

@@ -54,6 +54,13 @@ Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost
 - With the larger loot pool, the excess-member boss HP multiplier for rooms with preceding waves now reaches 22% at eight players. The recommended party size and solo HP remain unchanged. The existing 8% multiplier on the final boss still applies.
 - Regression checks include `server/test/necromancer.test.js`, account creation and promotion cases in `server/test/api.test.js`, and the raised monster preview in `client/test/skill-demo.test.js`. Use `npm run art -w client -- skills/necromancer` to regenerate its 23 painted icons.
 
+## Battle items and quivers
+
+- Open Hero → Equipment → Battle items. Assign keys 5 through 0 to arrow types or save your current gear as a named set. Every class can swap sets. The eight skills and Z/X draughts keep their original controls. Touch players can tap the small items panel.
+- A set references each worn piece. It uses the current upgrades and cards when the fight begins. A sold, listed or unavailable piece disables the set. Valid sets count toward dungeon scaling from the start. Press the active set again to restore starting gear. Gear reverts after the fight. Swaps have a shared 3-second cooldown and preserve HP and mana percentages, skill timers and card cooldowns.
+- Archers can buy 500 arrows for 15 gold at the Forge. New types fill free shortcuts. Equip in the quiver, switch in combat, or tap an active arrow key again to return to unlimited normal arrows. Switching has a separate 0.5-second cooldown. Elemental arrows override a bow enchantment for one projectile or rain wave at a time. Normal arrows keep the bow’s enchantment. The last selection and unused arrows return with the hero.
+- The floor and party cards show your basic attack against the boss, a weakness and a resistance when present. Open the matchup to compare all rates and equip an available recommended arrow. The in-fight quiver lists the selected boss’s damage rates.
+
 ## Enemy weaknesses and upper-floor cards
 
 - Select the element below the boss in the Tower or Party to inspect all enemies on that floor. Hover or tap the boss name during combat to check weaknesses. Race determines which offensive cards work, while elemental property determines weaknesses, resistances and defensive cards. Size grants a 5% bonus for a matching weapon.

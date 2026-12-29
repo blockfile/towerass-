@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { placeOf } from '@ascension/shared';
 import { doorSound, sfx } from '../fight/sound.js';
+import { ArrowShop } from '../components/BattleItems.jsx';
 import { Glyph } from '../components/icons.jsx';
 import { Button, Dialog } from '../components/ui.jsx';
 import { useTitle } from '../lib/hooks.js';
@@ -15,7 +16,10 @@ import { DOORS } from '../town/doors.js';
 
 function Conversation({ place, sales, onClose }) {
   const { merchant, choices, greeting, buysGear } = SHOPS[place];
+  const { data } = useMe();
+  const [arrows, setArrows] = useState(false);
   const [selling, setSelling] = useState(false);
+  if (arrows) return <ArrowShop onClose={() => setArrows(false)} />;
   if (selling) return <Trade merchant={merchant} onBack={() => setSelling(false)} />;
   return (
     <Dialog open onClose={onClose} title={merchant.name} className="shop-dialogue">
@@ -31,6 +35,7 @@ function Conversation({ place, sales, onClose }) {
             </Button>
           );
         })}
+        {place === 'forge' && data?.character?.classId === 'archer' && <Button onClick={() => setArrows(true)}>Buy arrows</Button>}
         {buysGear && <Button onClick={() => setSelling(true)}>Sell for gold</Button>}
         <Button onClick={onClose}>Goodbye</Button>
       </div>

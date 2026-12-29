@@ -1,5 +1,5 @@
 import {
-  imbueCost, CARD_COPY_LIMIT, CARD_DEFS, CLASSES, INVENTORY_LIMIT, canEquip, cardCapacity, socketCost, cardRemovalCost, draughtPrice, enhanceCost, enhanceResult, levelToWear, salvageYield, sellValue,
+  ARROW_BUNDLE, ARROW_PRICE, MAX_ARROWS, IMBUEMENTS, ITEM_KEYS, arrowStock, imbueCost, CARD_COPY_LIMIT, CARD_DEFS, CLASSES, INVENTORY_LIMIT, canEquip, cardCapacity, socketCost, cardRemovalCost, draughtPrice, enhanceCost, enhanceResult, levelToWear, salvageYield, sellValue,
 } from '@ascension/shared';
 import { GameError, illegal } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
@@ -32,6 +32,62 @@ function notFighting(character) {
   if (character.fightId) throw new GameError(409, 'in_fight', 'Your hero is in a fight. You can change gear when it is over.');
 }
 
+export function guardReserve(c, ids) {
+  if (c.fightId && c.itemKeys?.some(key => key?.ids?.some(id => ids.includes(id)))) {
+    throw new GameError(409, 'in_fight', 'That item is on your combat bar. Finish the fight first.');
+  }
+}
+
+function archerOnly(c) {
+  if (c.classId !== 'archer') throw illegal('wrong_class', 'Only Archers have a quiver.');
+}
+
+export const buyArrows = (characterId, { element, bundles }) => withTransaction(async session => {
+  const c = await lockCharacter(characterId, session);
+  notFighting(c);
+  archerOnly(c);
+  const stock = arrowStock(c.arrows);
+  const total = (stock[element] ?? 0) + bundles * ARROW_BUNDLE;
+  if (total > MAX_ARROWS) throw illegal('quiver_full', 'You cannot carry that many arrows of one element.');
+  pay(c, { gold: bundles * ARROW_PRICE });
+  c.arrows = { ...stock, [element]: total };
+  const keys = ITEM_KEYS.map((_, i) => c.itemKeys[i] ?? null);
+  const empty = keys.indexOf(null);
+  if (empty !== -1 && !keys.includes(element)) {
+    keys[empty] = element;
+    c.itemKeys = keys;
+  }
+  await c.save({ session });
+});
+
+export const setQuiver = (characterId, { element }) => withTransaction(async session => {
+  const c = await lockCharacter(characterId, session);
+  notFighting(c);
+  archerOnly(c);
+  if (element && !arrowStock(c.arrows)[element]) throw illegal('no_arrows', 'Buy this arrow bundle at the Forge first.');
+  c.quiver = element;
+  await c.save({ session });
+});
+
+export const setItemKey = (characterId, { index, key, name }) => withTransaction(async session => {
+  const c = await lockCharacter(characterId, session);
+  notFighting(c);
+  if (IMBUEMENTS.includes(key)) {
+    archerOnly(c);
+    if (!arrowStock(c.arrows)[key]) throw illegal('no_arrows', 'Buy this arrow bundle at the Forge first.');
+  } else if (key) {
+    const worn = await Item.find({ characterId, equipped: true }).session(session).select('_id').lean();
+    if (!worn.length) throw illegal('empty_set', 'Equip something before saving a set.');
+    key = { name: name || 'Set ' + (index + 1), ids: worn.map(i => String(i._id)).sort() };
+  }
+  const keys = ITEM_KEYS.map((_, i) => c.itemKeys[i] ?? null);
+  const old = key && keys.indexOf(key);
+  if (key && old >= 0) keys[old] = keys[index];
+  keys[index] = key;
+  c.itemKeys = keys;
+  await c.save({ session });
+});
+
 export const equip = (characterId, { itemId }) => withTransaction(async (session) => {
   const c = await lockCharacter(characterId, session);
   const item = await Item.findOne({ _id: itemId, characterId }).session(session);
@@ -57,6 +113,7 @@ export const unequip = (characterId, { itemId }) => withTransaction(async (sessi
 export const dispose = (characterId, { itemIds, mode }) => withTransaction(async (session) => {
   const c = await lockCharacter(characterId, session);
   const ids = [...new Set(itemIds)];
+  guardReserve(c, ids);
   const items = await Item.find({ _id: { $in: ids }, characterId }).session(session);
   if (items.length !== ids.length) throw missingItem();
   if (items.some((i) => i.equipped)) throw illegal('in_use', 'Take off equipped items first.');
@@ -84,6 +141,7 @@ export const enhance = (characterId, { itemId, from, flaw }) => withTransaction(
   const item = await Item.findOne({ _id: itemId, characterId }).session(session);
   if (!item) throw missingItem();
   if (item.tradeStatus === 'listed') throw illegal('listed', 'Take the item off the market first.');
+  guardReserve(c, [itemId]);
   if (from !== item.enhance || (flaw ?? null) !== (item.flaw ?? null)) throw new GameError(409, 'changed', 'That item has changed. Check it and try again.');
   if (item.flaw === 'broken') throw illegal('broken', 'This item is broken and can never be enhanced again.');
   const cost = enhanceCost(item);

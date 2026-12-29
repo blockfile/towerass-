@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import {
-  dayOf, DIFFICULTY_IDS, INVENTORY_LIMIT, PARTY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, gainJobExp, jobMilestones, jobReward, jobSkills, statPoints, heroStats, isUnlocked, learnBlock, levelsShort, lookOf, offenseOf, powerOf, roleOf, skillPoints,
+  arrowStock, dayOf, DIFFICULTY_IDS, INVENTORY_LIMIT, PARTY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, gainJobExp, jobMilestones, jobReward, jobSkills, statPoints, isUnlocked, learnBlock, levelsShort, lookOf, roleOf, skillPoints,
 } from '@ascension/shared';
 import { checkEntry, othersTooLow } from '../lib/entry.js';
 import { GameError } from '../lib/errors.js';
@@ -10,23 +10,28 @@ import { log } from '../lib/logger.js';
 import { withTransaction } from '../lib/tx.js';
 import { Character, Fight, Item, RewardGrant } from '../models/index.js';
 import { addCard } from './cards.js';
-import { buildOf, itemView } from './characters.js';
+import { buildOf, itemView, battleBuild } from './characters.js';
 import { bagCount, lockCharacter } from './inventory.js';
 
 const seed = () => crypto.randomBytes(4).readUInt32LE();
 const POTION_KINDS = ['health', 'mana'];
 
-const equipped = (characterId, session = null) => Item.find({ characterId, equipped: true }).session(session).lean();
+function battleItems(c, session = null) {
+  const reserve = (c.itemKeys ?? []).flatMap(k => k?.ids ?? []);
+  const filter = reserve.length ? { $or: [{ equipped: true }, { _id: { $in: reserve } }] } : { equipped: true };
+  return Item.find({ characterId: c._id, ...filter }).session(session).lean();
+}
 
 /** A hero as other party members see them, plus `progress` for what they may enter. */
 export async function heroSummary(characterId) {
-  const [c, items, held] = await Promise.all([Character.findById(characterId).lean(), equipped(characterId), bagCount(characterId, null)]);
+  const c = await Character.findById(characterId).lean();
   if (!c) throw new GameError(404, 'no_character', 'That hero does not exist.');
   const build = buildOf(c);
-  const stats = heroStats({ ...build, items });
+  const [items, held] = await Promise.all([battleItems(c), bagCount(characterId, null)]);
+  const { power, loadoutPower, offense } = battleBuild(c, build, items);
   return {
     characterId: String(c._id), name: c.name, classId: c.classId, level: c.level, role: roleOf(c.classId, build.skills, build.job), job: build.job, jobLevel: build.jobLevel,
-    power: powerOf(stats), offense: offenseOf(stats), look: { ...lookOf(items), job: build.job }, progress: build.progress,
+    power, loadoutPower, offense, look: { ...lookOf(items.filter(i => i.equipped)), job: build.job }, progress: build.progress,
     bagFull: held >= INVENTORY_LIMIT,
   };
 }
@@ -69,16 +74,26 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
       }
       const potions = Object.fromEntries(POTION_KINDS.map((k) => [k, Math.min(POTIONS_PER_RUN, c.potions[k])]));
       for (const k of POTION_KINDS) c.potions[k] -= potions[k];
+      const arrows = arrowStock(c.arrows);
+      if (Object.keys(arrows).length) c.arrows = {};
       await c.save({ session });
-      const items = await equipped(id, session);
+      const inventory = await battleItems(c, session);
+      const items = inventory.filter(i => i.equipped);
       const base = { characterId: String(id), name: c.name, classId: c.classId, level: c.level };
       const build = buildOf(c);
       const { slots, job, jobLevel } = build;
       // Snapshot what is equipped. Learned ranks still determine points,
       // promotion, prerequisites and passives, including during this fight.
       const skills = { ...build.skills, ...build.castRanks };
-      heroes.push({ ...base, floorCleared: (c.progress?.[floorId] ?? 0) > 0, job, jobLevel, stats: heroStats({ ...build, items }), look: { ...lookOf(items), job }, gear: items.map(({ templateId, rarity, power, level, enhance, imprint, cards = [], extraSockets = 0 }) => ({ templateId, rarity, power, level, enhance, imprint, cards, extraSockets })), potions, skills, slots });
-      members.push({ ...base, potions, seed: seed() });
+      const snapshot = (pieces, stats) => ({
+        stats, look: { ...lookOf(pieces), job },
+        gear: pieces.map(({ templateId, rarity, power, level, enhance, imprint, cards = [], extraSockets = 0 }) =>
+          ({ templateId, rarity, power, level, enhance, imprint, cards, extraSockets })),
+      });
+      const { stats, itemKeys, loadoutPower, offense } = battleBuild(c, build, inventory, snapshot);
+      heroes.push({ ...base, floorCleared: (c.progress?.[floorId] ?? 0) > 0, job, jobLevel,
+        ...snapshot(items, stats), loadoutPower, offense, itemKeys, arrows, quiver: c.quiver, potions, skills, slots });
+      members.push({ ...base, potions, arrows, seed: seed() });
     }
     if (low.length) throw othersTooLow(low, floorId, difficultyId);
     const [fight] = await Fight.create([{ _id, floorId, difficultyId, day, from, seed: seed(), members }], { session });
@@ -109,6 +124,15 @@ export async function settleHero(fightId, characterId, outcome, { roll } = {}) {
     if (!outcome) result = emptyResult(fight, { aborted: true });
     else result = await payHero({ fight, member, c, outcome, roll, session });
 
+    // Aborted fights return all bundles. Normal settlement bills only released arrows.
+    if (member.arrows) {
+      const remaining = arrowStock(member.arrows);
+      const spent = arrowStock(outcome?.hero.arrowsUsed);
+      for (const id of Object.keys(remaining)) remaining[id] -= spent[id] ?? 0;
+      c.arrows = arrowStock(remaining);
+      if (outcome && 'quiver' in outcome.hero) c.quiver = outcome.hero.quiver;
+      if (!c.arrows[c.quiver]) c.quiver = null;
+    }
     const used = outcome?.hero.potionsUsed ?? {};
     for (const k of POTION_KINDS) c.potions[k] += member.potions[k] - Math.min(member.potions[k], Math.max(0, Math.floor(used[k] ?? 0)));
     if (String(c.fightId) === String(fightId)) c.fightId = null;

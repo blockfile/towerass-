@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, cleanCastRanks, gainJobExp, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
+import { canEquip, levelToWear, arrowStock, IMBUEMENTS, ITEM_KEYS, CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, cleanCastRanks, gainJobExp, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, offenseOf, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { Account, Character, Fight, Item, Listing, Sale, WalletLink } from '../models/index.js';
@@ -64,25 +64,51 @@ export function buildOf(c) {
   };
 }
 
+/** Resolve references against this hero's inventory. A missing piece invalidates the entire set. */
+export function battleBuild(c, build, items, snapshot = () => ({})) {
+  const worn = items.filter(i => i.equipped);
+  const stats = heroStats({ ...build, items: worn });
+  const power = powerOf(stats);
+  let loadoutPower = power;
+  let offense = offenseOf(stats);
+  const owned = new Map(items.map(i => [String(i._id), i]));
+  const itemKeys = ITEM_KEYS.map((_, index) => {
+    const key = c.itemKeys?.[index];
+    if (IMBUEMENTS.includes(key) && c.classId === 'archer') return key;
+    if (!key?.ids?.length) return null;
+    const pieces = key.ids.map(id => owned.get(id));
+    const available = pieces.every(i => i && i.tradeStatus !== 'listed' &&
+      canEquip(CLASSES[c.classId].weapon, i) && levelToWear(i) <= c.level);
+    if (!available || new Set(pieces.map(i => i.slot)).size !== pieces.length) return { ...key, missing: true };
+    const alternate = heroStats({ ...build, items: pieces });
+    loadoutPower = Math.max(loadoutPower, powerOf(alternate));
+    offense = Math.max(offense, offenseOf(alternate));
+    return { ...key, ...snapshot(pieces, alternate) };
+  });
+  return { stats, power, loadoutPower, offense, itemKeys };
+}
+
 export async function characterView(character) {
   const build = buildOf(character);
   const [items, unseenSales] = await Promise.all([
     Item.find({ characterId: character._id }).sort({ createdAt: -1, _id: -1 }).lean(),
     Sale.countDocuments({ sellerId: character._id, seen: false }),
   ]);
-  const stats = heroStats({ ...build, items: items.filter((i) => i.equipped) });
   const next = expToNext(character.level);
+  const arrows = arrowStock(character.arrows);
   return {
     id: String(character._id), name: character.name, classId: character.classId,
     level: character.level, exp: character.exp, expToNext: Number.isFinite(next) ? next : null,
     gold: character.gold,
     materials: { ember: character.materials.ember, resin: character.materials.resin, core: character.materials.core },
     cards: character.cards ?? {}, cardAlbum: character.cardAlbum ?? [],
+    ...battleBuild(character, build, items),
+    ...(character.classId === 'archer' && { arrows, quiver: arrows[character.quiver] ? character.quiver : null }),
     potions: { health: character.potions.health, mana: character.potions.mana },
     progress: character.progress, runs: character.runs, wins: character.wins, skill: skillView(character.skill),
     ...build, points: pointsLeft(build), role: roleOf(build.classId, build.skills, build.job),
     statPoints: statPointsLeft(build), jobExpToNext: Number.isFinite(jobExpToNext(build.jobLevel)) ? jobExpToNext(build.jobLevel) : null,
-    stats, power: powerOf(stats), items: items.map(itemView), unseenSales,
+    items: items.map(itemView), unseenSales,
   };
 }
 

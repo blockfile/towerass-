@@ -8,7 +8,7 @@ import { ensureCollections, startEmbedded } from '../src/db/connect.js';
 import { log } from '../src/lib/logger.js';
 import { Character, Item, RewardGrant } from '../src/models/index.js';
 import { createLive } from '../src/net/live.js';
-import { startFight, voidFight } from '../src/services/fights.js';
+import { heroSummary, settleFight, startFight, voidFight } from '../src/services/fights.js';
 import { Fight } from '../src/game/fight.js';
 import { FakeFight } from './support/fakeFight.js';
 
@@ -40,6 +40,82 @@ const give = async (id, over = {}) => {
   const [doc] = await Item.create([{ ...rollItem(new Rng(1), { templateId: 'en.armor', rarity: 'rare', level: 5, ...over }), characterId: id, source: { kind: 'drop' } }]);
   return String(doc._id);
 };
+
+describe('battle items', () => {
+  const enter = id => startFight({ characterIds: [id], leaderId: id, floorId: 1, difficultyId: 'normal' });
+  const path = '/api/inventory/item-key';
+  const buy = '/api/forge/arrows';
+  const bundle = { element: 'fire', bundles: 1 };
+
+  it('buys, pins and reserves arrows with the hero, returning unspent arrows only once', async () => {
+    const { id, agent } = await player('archer');
+    await (await player()).agent.post(buy).send(bundle).expect(422);
+    await agent.post(buy).send({ ...bundle, bundles: -1 }).expect(400);
+    await agent.post('/api/inventory/quiver').send({ element: 'fire' }).expect(422);
+    await boost(id, { gold: 15 });
+    const attempts = await Promise.all([agent.post(buy).send(bundle), agent.post(buy).send(bundle)]);
+    expect(attempts.map(r => r.status).sort()).toEqual([200, 422]);
+    const c = (await agent.get('/api/me')).body.character;
+    expect(c).toMatchObject({ gold: 0, arrows: { fire: 500 }, quiver: null });
+    expect(c.itemKeys[0]).toBe('fire');
+    await agent.post('/api/inventory/quiver').send({ element: 'fire' }).expect(200);
+    const moved = await agent.post(path).send({ index: 5, key: 'fire' }).expect(200);
+    expect(moved.body.me.character.itemKeys).toEqual([null, null, null, null, null, 'fire']);
+    const one = await enter(id);
+    expect(one.heroes[0]).toMatchObject({ arrows: { fire: 500 }, quiver: 'fire' });
+    await agent.post(buy).send(bundle).expect(409);
+    await agent.post(path).send({ index: 5, key: null }).expect(409);
+    await voidFight(one.id, 'aborted');
+    const two = await enter(id);
+    expect(two.heroes[0].arrows).toEqual({ fire: 500 });
+    const fight = new Fight(two);
+    const result = fight.heroOutcome(id);
+    result.hero.arrowsUsed.fire = 17;
+    const finish = () => settleFight(two.id, { ...result, heroes: [result.hero] }, {
+      roll: () => ({ items: [], exp: 0, gold: 0, materials: {} }),
+    });
+    await finish();
+    await finish();
+    expect((await agent.get('/api/me')).body.character).toMatchObject({ arrows: { fire: 483 }, quiver: 'fire' });
+  });
+
+  it('snapshots weapons, armor, accessories and cards and rejects missing or listed pieces', async () => {
+    const { id, agent, me } = await player();
+    const armor = me.character.items.find(i => i.slot === 'armor').id;
+    const ring = await give(id, { templateId: 'en.ring', level: 1 });
+    await agent.post('/api/inventory/equip').send({ itemId: ring }).expect(200);
+    await Item.updateOne({ characterId: id, slot: 'weapon' }, { cards: ['gatekeeper'] });
+    await agent.post(path).send({ index: 0, key: ring }).expect(400);
+    await agent.post(path).send({ index: 0, key: 'outfit', name: 'Guardian' }).expect(200);
+    await agent.post('/api/inventory/unequip').send({ itemId: armor }).expect(200);
+    const hero = (await agent.get('/api/me')).body.character;
+    expect(hero.loadoutPower).toBeGreaterThan(hero.power);
+    const ratings = { loadoutPower: hero.loadoutPower, offense: hero.offense };
+    expect(await heroSummary(id)).toMatchObject(ratings);
+    const entry = await enter(id);
+    expect(entry.heroes[0]).toMatchObject(ratings);
+    const fight = new Fight(entry);
+    const h = fight.heroes[0];
+    expect(h.look.armor).toBeUndefined();
+    fight.input(id, { t: 'item', index: 0 });
+    expect(h.look.armor).toBeTruthy();
+    expect(h.look.ring).toBeTruthy();
+    expect(h.weapon.cards).toEqual(['gatekeeper']);
+    expect(fight.view(id).me.bar.keys[0].gear).toHaveLength(3);
+    const dispose = () => agent.post('/api/inventory/dispose').send({ itemIds: [armor], mode: 'sell' });
+    await dispose().expect(409);
+    await voidFight(entry.id, 'aborted');
+    expect((await Item.findById(armor)).equipped).toBe(false);
+    await Item.updateOne({ _id: armor }, { tradeStatus: 'listed' });
+    expect((await agent.get('/api/me')).body.character.itemKeys[0].missing).toBe(true);
+    await Item.updateOne({ _id: armor }, { $unset: { tradeStatus: 1 } });
+    await dispose().expect(200);
+    const next = await enter(id);
+    expect(next.heroes[0].itemKeys[0]).toMatchObject({ name: 'Guardian', missing: true });
+    expect(next.heroes[0].itemKeys[0].gear).toBeUndefined();
+    await voidFight(next.id, 'aborted');
+  });
+});
 
 describe('weapon enchantments', () => {
   it('checks ownership, slot, funds, fight and market state and charges a replacement only once', async () => {

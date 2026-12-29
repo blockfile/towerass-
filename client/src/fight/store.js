@@ -7,6 +7,7 @@ const blank = {
   floorId: 1,
   difficultyId: 'normal',
   boss: null, // { name, title, hp, maxHp, brk, broken, wounded, statuses: [{ id, until, span, v }] }
+  bar: null,
   me: null, // { classId, level, skills, levels, hp, maxHp, mana, maxMana, shield, charges, maxCharges, potions, focus, down, statuses: [{ id, until, v }] }
   allyId: null, // Manual support target, or automatic targeting.
   encounters: [],

@@ -57,6 +57,9 @@ export const Character = model('Character', new Schema({
   gold: count,
   materials: { ember: count, resin: count, core: count },
   potions: { health: count, mana: count },
+  arrows: { type: Mixed, default: {} },
+  quiver: { type: String, default: null },
+  itemKeys: { type: [Mixed], default: [] },
   /** Loose copies by monster ID. Discoveries survive socketing and trade. */
   cards: { type: Mixed, default: {} },
   cardAlbum: [String],
@@ -141,6 +144,7 @@ const fightSchema = new Schema({
     level: Number,
     /** Taken from the hero at the start; what is left goes back when the hero is settled. */
     potions: { health: count, mana: count },
+    arrows: Mixed,
     /** Loot seed, fixed at the start so that a retried settlement rolls the same items. */
     seed: { type: Number, required: true },
     /** This hero's own result. Set once, together with the rewards. */

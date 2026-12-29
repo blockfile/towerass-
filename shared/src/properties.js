@@ -32,6 +32,30 @@ export function propertyRate(foe, element) {
 }
 
 export const IMBUEMENTS = ['fire', 'ice', 'lightning', 'water', 'earth', 'light', 'shadow', 'poison', 'arcane'];
+// A quiver is a separate inventory. Only the element selected by the
+// player is consumed. Empty quivers fall back to the equipped bow.
+export const ARROW_BUNDLE = 500;
+export const ARROW_PRICE = 15;
+export const MAX_ARROWS = 99999;
+export const ITEM_KEYS = ['5', '6', '7', '8', '9', '0'];
+export const QUIVER_SWAP = .5;
+export const EQUIPMENT_SWAP = 3;
+
+export function arrowStock(stock) {
+  const result = {};
+  for (const id of IMBUEMENTS) {
+    const n = stock?.[id];
+    if (Number.isSafeInteger(n) && n > 0) result[id] = Math.min(MAX_ARROWS, n);
+  }
+  return result;
+}
+
+export function bestElements(foe) {
+  const rates = IMBUEMENTS.map(id => propertyRate(foe, id));
+  const best = Math.max(...rates);
+  return best > 100 ? IMBUEMENTS.filter((_, i) => rates[i] === best) : [];
+}
+
 export const imbueCost = (item, element) => element ? 20 + 2 * item.level : 0;
 
 // A size advantage applies to direct weapon hits only. Unfavoured sizes keep full damage.

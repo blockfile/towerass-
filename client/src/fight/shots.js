@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { ATTACK_STYLE } from './attackStyle.js';
-import { ENEMIES, forward } from '@ascension/shared';
+import { ELEMENTS, ENEMIES, forward } from '@ascension/shared';
 import { ease } from '../three/kit.js';
 import { fxOf } from '../three/spells.js';
 import { AFTER_HERO, UPRIGHT } from '../three/swarm.js';
@@ -81,7 +81,7 @@ export class Shots {
     for (const m of this.meshes) m.count = on ? 1 : 0;
   }
 
-  add({ side, fx: name, r, born, until, list }, own, by) {
+  add({ side, fx: name, r, born, until, list, arrow, paid }, own, by) {
     const foe = side === 'foe';
     const look = by?.throws;
     const style = by?.view?.boss && ATTACK_STYLE[ENEMIES[by.view.enemyId].property];
@@ -95,7 +95,11 @@ export class Shots {
       color: new THREE.Color(style.light), mesh: this.looks[style.shot], size: r,
       halo: r * 6, glow: new THREE.Color(style.color), spark: style.color, trail: .42,
     });
-    for (const [id, x, z, vx, vz] of list) this.all.set(id, { ...kind, by: by?.id, r, born, until, x, z, vx, vz });
+    const tint = ELEMENTS[arrow]?.color;
+    const charged = tint && { ...kind, spark: tint, color: new THREE.Color(tint).multiplyScalar(1.8), glow: new THREE.Color(tint), halo: 7 * r };
+    list.forEach(([id, x, z, vx, vz], i) => {
+      this.all.set(id, { ...(charged && i < paid ? charged : kind), by: by?.id, r, born, until, x, z, vx, vz });
+    });
   }
   withdraw(by) {
     for (const [id, s] of this.all) if (s.by === by) this.all.delete(id);

@@ -15,7 +15,8 @@ export const keySkills = ({ classId, slots }) => [CLASSES[classId].basic, ...slo
 export const loadKeys = (c) => Promise.all([
   loadArt(Object.values(boundOn(c.items.filter((i) => i.equipped))).map((b) => skillArt(b.id))),
   loadArt([...[...keySkills(c), 'parry', 'dodge'].map(id => skillArt(SKILLS[id]?.emblem ?? id)), thingArt('health'), thingArt('mana')]),
-  loadWeapons([lookOf(c.items)]),
+  loadWeapons([lookOf(c.items), ...(c.itemKeys ?? []).filter(k => k?.ids && !k.missing).map(k =>
+    lookOf(c.items.filter(i => k.ids.includes(i.id)).map(i => ({ ...i, equipped: true }))))]),
 ]);
 export const useKeysAhead = (c) => {
   useEffect(() => {

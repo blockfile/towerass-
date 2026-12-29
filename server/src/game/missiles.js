@@ -1,3 +1,4 @@
+import { spendArrows } from './loadout.js';
 import { parryBreak } from './cardDamage.js';
 /** Shots of both sides, and the rings that spread from an enemy's slam. Methods of Fight. */
 import { skillAt, GRACE, PARRY, forward, shotYaw } from '@ascension/shared';
@@ -15,17 +16,19 @@ export const missiles = {
     const extra = rank && h.gripShots === 0;
     if (extra) this.applySkillBuff(h, skillAt('steadyGrip', rank));
     const count = extra ? 2 : skill.n;
+    const arrow = h.quiver;
+    const paid = skill.arrow ? spendArrows(this, h, count) : 0;
     for (let i = 0; i < count; i++) {
       const side = count > 1 ? i / (count - 1) - 0.5 : 0;
       const [fx, fz] = forward(yaw + side * (extra ? .032 : skill.spread));
       const s = {
         id: this.nextId++, by: h.id, h, job, side: 'hero', x: from.x + fx * 0.5, z: from.z + fz * 0.5, vx: fx * skill.speed, vz: fz * skill.speed, r: skill.size, born, until, fx: skill.fx,
-        share: side && skill.sides ? skill.sides : 1, through: skill.pierce ? new Set() : null,
+        arrow: i < paid ? arrow : null, share: side && skill.sides ? skill.sides : 1, through: skill.pierce ? new Set() : null,
       };
       this.shots.push(s);
       list.push([s.id, r2(s.x), r2(s.z), r2(s.vx), r2(s.vz)]);
     }
-    this.emit('shots', { by: h.id, side: 'hero', r: skill.size, born: r3(born), until: r3(until), fx: skill.fx, list });
+    this.emit('shots', { by: h.id, side: 'hero', r: skill.size, born: r3(born), until: r3(until), fx: skill.fx, ...(paid && { arrow, paid }), list });
   },
 
   /** An enemy's shots, wave after wave from the moment its blow lands. */
@@ -105,6 +108,7 @@ export const missiles = {
       return Math.hypot(px + lx * k - f.x, pz + lz * k - f.z) <= s.r + f.radius + 0.1;
     });
     if (!touched.length) return false;
+    if (s.job.skill.arrow) s.job.arrowElement = s.arrow;
     if (s.through) {
       for (const f of touched) s.through.add(f.id);
       this.strike(s.h, touched, s.job, s.share);

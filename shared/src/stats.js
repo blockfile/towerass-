@@ -246,9 +246,10 @@ export function dungeonScale(floorId, party) {
   let surplus = 0;
   for (const h of party) {
     const ref = referenceHero(h.level);
-    const ratio = (h.power ?? powerOf(h.stats)) / powerOf(ref);
+    // Include available swaps so entering without armor cannot lower the encounter's scaling.
+    const ratio = (h.loadoutPower ?? h.power ?? powerOf(h.stats)) / powerOf(ref);
     // Only count exceptional damage builds. The party preview sends the same
-    // offensive rating as the server computes from equipped gear on entry.
+    // offensive rating as the server computes from all valid loadouts on entry.
     const offense = h.offense ?? (h.stats && offenseOf(h.stats));
     if (offense) surplus += Math.min(5, Math.max(0, offense / offenseOf(ref) - 1.5));
     const strength = Math.min(1.4, Math.max(0.35, Math.sqrt(ratio)));

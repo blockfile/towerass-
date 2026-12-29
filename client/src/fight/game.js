@@ -20,6 +20,7 @@ import { createEncounters } from '../three/encounters.js';
 import { floorReady, loadFloor } from '../three/foes/index.js';
 import { strikeWith } from '../three/spells.js';
 import { Vfx } from '../three/vfx.js';
+import { loadWeapons } from '../three/forge/load.js';
 import { net } from '../net/socket.js';
 import { Auras } from './auras.js';
 import { ATTACK_STYLE } from './attackStyle.js';
@@ -57,7 +58,7 @@ const VIEW = new THREE.Vector3(0, 15.5, 11.6);
 /** Half the height of the picture for every unit between the camera and what it shows. */
 const HALF = Math.tan(THREE.MathUtils.degToRad(20));
 /** Pixels at the top and at the bottom of the screen where the boss's bar and the keys lie: with a keyboard, on a phone upright and on its side. */
-const COVERED = { keys: [100, 165], upright: [180, 250], aside: [70, 20] };
+const COVERED = { keys: [100, 232], upright: [180, 250], aside: [70, 20] };
 /** Where the first enemies will come in, looked at before they do. */
 const HALL = { x: 0, z: -5.3 };
 
@@ -262,7 +263,7 @@ export class Game {
     const u = this.units.get(fight.me.id);
     const m = fight.me;
     this.me = {
-      baseAttrs: m.baseAttrs, jobBonus: m.jobBonus,
+      bar: m.bar, mods: m.mods, baseAttrs: m.baseAttrs, jobBonus: m.jobBonus,
       u, id: m.id, classId: u.view.classId, attrs: m.stats.attrs, bound: m.bound ?? {}, freeCasts: m.freeCasts ?? {}, stats: m.stats, skills: m.skills, levels: m.levels, ready: { ...m.ready }, waits: {}, charges: m.charges, maxCharges: m.maxCharges, chargeAt: m.chargeAt,
       potions: { ...m.potions }, potionAt: m.potionAt, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, givesWay: Infinity, lockUntil: 0, lastDodge: -9, rollAt: null, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
     };
@@ -743,6 +744,32 @@ export class Game {
       case 'cardCharge':
         if (mine) Object.assign(this.me, { charges: e.charges, chargeAt: e.chargeAt });
         break;
+      case 'equipment':
+        if (u) {
+          u.view.look = e.look;
+          loadWeapons([e.look]).then(() => {
+            if (this.units.get(e.id) === u && u.view.look === e.look) u.actor.setLook(e.look);
+          });
+        }
+        if (mine) {
+          const m = this.me;
+          Object.assign(m, { bound: e.bound, mods: e.mods, potions: e.potions, baseAttrs: e.baseAttrs, glide: null });
+          m.bar = { ...m.bar, active: e.active, gearReady: e.ready, imprint: e.imprint };
+          m.book?.clear();
+          this.float(m.u, m.bar.keys[e.active]?.name ?? 'Starting gear', 'good');
+        }
+        break;
+      case 'itemBlocked':
+        if (mine) this.float(this.me.u, e.message, 'note');
+        break;
+      case 'quiver':
+        if (mine) {
+          const m = this.me;
+          const arrows = e.element ? { ...m.bar.arrows, [e.element]: e.left } : m.bar.arrows;
+          m.bar = { ...m.bar, arrows, quiver: e.selected, quiverReady: e.ready };
+          if (!e.element || !e.left) this.float(m.u, e.selected ? ELEMENTS[e.selected].name + ' arrows' : 'Normal arrows', 'note');
+        }
+        break;
       case 'stats':
         if (u) {
           u.maxHp = u.view.maxHp = e.stats.hp;
@@ -1174,6 +1201,11 @@ export class Game {
   press(what, stamp) {
     const m = this.me;
     if (!m || this.over || m.down || heroControlled(m.u) || !net.online()) return;
+    if (what.startsWith('item')) {
+      const index = Number(what.slice(4));
+      if (m.bar?.keys[index]) net.send({ t: 'item', index });
+      return;
+    }
     if (what === 'jump') {
       if (this.travelling && beginJump(m.u.actor)) net.send({ t: 'jump', at: net.now() });
       return;
@@ -1810,7 +1842,7 @@ export class Game {
     });
     if (m.strokeUntil < now) m.strokes = 0;
     const next = {
-      strokes: m.strokes, allyId: m.allyId,
+      bar: m.bar, strokes: m.strokes, allyId: m.allyId,
       exposure: this.stage === 'wave' || this.stage === 'boss' ? Math.round((exposure(now - this.walked) - 1) * 100) : 0,
       encounters: this.encounters, puzzle: this.path?.puzzle ?? null,
       remaining: this.stage === 'wave' ? this.foes().length : 0,

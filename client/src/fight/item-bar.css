@@ -1,0 +1,59 @@
+.battle-strip {
+  --slot: clamp(36px, calc(var(--key) * .72), 52px);
+  position: relative; width: max-content; margin: 0 auto 5px; display: flex; gap: 5px;
+  background: linear-gradient(#1d2c43f5,#0c1629f5); border: 1px solid #ae8c55; border-bottom-color: #755835;
+  box-shadow: 0 3px 12px #05091699, inset 0 0 0 2px #0c172a; padding: 5px 9px 12px;
+  border-radius: 10px 10px 5px 5px; font: 700 13px/1.1 var(--font-body);
+  font-variant-numeric: tabular-nums; pointer-events: auto; z-index: 3;
+}
+.battle-strip button { cursor: pointer; touch-action: manipulation; }
+.battle-strip button:disabled { cursor: default; }
+.battle-toggle { display: flex; align-items: center; gap: 4px; min-height: var(--slot); text-align: left; padding-right: 6px; color: #ffe4ac; }
+.battle-toggle > span:not(.arrow-emblem) { width: 7.1em; overflow: hidden; white-space: nowrap; }
+.battle-toggle b { color: #faca77; }
+.battle-strip small { display: block; color: #b7cce5; font-size: .9em; margin-top: .2em; overflow: hidden; text-overflow: ellipsis; }
+.battle-key {
+  width: var(--slot); height: var(--slot); padding: 2px; border-radius: 5px; border: 1px solid #61728c;
+  background: radial-gradient(ellipse at top,#263c59,#0b1324); position: relative; display: grid; place-items: center;
+}
+.battle-key .arrow-emblem { width: 84%; height: 84%; }
+.battle-key :is(img,svg) { object-fit: contain; min-height: 0; }
+.battle-strip button[aria-pressed=true] { border-color: #ffdf93; background: radial-gradient(#56412e,#202335); box-shadow: inset 0 0 0 1px #ffce79; }
+.battle-strip button:hover:enabled { border-color: #70e2d4; color: #89ffe5; }
+.battle-key:disabled:not(:has(strong)) { opacity: .55; }
+.battle-key kbd { left: -4px; bottom: -10px; font-size: 11px; line-height: 15px; min-width: 16px; }
+.battle-key[aria-pressed=true] kbd { color:#101729; background:#ffd789; }
+.battle-key small { position: absolute; bottom: -4px; right: -2px; padding-inline: 1px; background: #0b1024ea; color: white; font-size: 11px; border-radius: 3px; }
+.battle-key strong { display: grid; place-items: center; position: absolute; inset: 0; color: #fff; background: #070f24cd; }
+.battle-menu {
+  position: absolute; bottom: calc(100% + 5px); left: 50%; translate: -50% 0; width: min(335px,92vw);
+  max-height: 48dvh; overflow-y: auto; padding: 9px; color: #fff0cd; background: #101b31f7;
+  border: 1px solid #ac8d5b; border-radius: 7px; display: grid; gap: 5px; box-shadow: 0 3px 14px #070a17ab;
+}
+.battle-menu p { font-size: 12px; line-height: 1.45; color: #d0ddef; padding: 2px; }
+.battle-ammo { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.battle-menu button:not(.battle-key) { display: flex; align-items: center; gap: 5px; text-align: left; padding: 6px; border: 1px solid #445b73; border-radius: 5px; background: #1c2b43; }
+.battle-touch { display: flex; justify-content: space-between; gap: 2px; padding-bottom: 4px; }
+.battle-strip.is-pocket { position: absolute; left: var(--left, 14px); bottom: max(5px,env(safe-area-inset-bottom)); padding: 3px 6px; --slot: min(12vw,46px); z-index: 12; }
+.is-pocket .battle-menu { left: 0; translate: none; }
+.uses-touch .battle-strip.is-pocket { left: 50%; translate: -50% 0; }
+.uses-touch .is-pocket .battle-menu { left: 50%; translate: -50% 0; }
+@media (orientation: landscape) and (pointer: coarse) {
+  .uses-touch .battle-strip.is-pocket { left: 150px; translate: none; }
+  .uses-touch:has(.hud-directions) { --stick-rest: 68px; }
+  .uses-touch:has(.hud-directions) .battle-strip.is-pocket { left: 8px; }
+  .uses-touch:has(.hud-directions) .is-pocket .battle-menu { left: 0; translate: none; }
+}
+@media (max-width: 560px) {
+  .battle-strip { font-size: 12px; gap: 2px; --slot: min(9vw,36px); padding-inline: 4px; }
+  .uses-touch .battle-strip.is-pocket { left: 8px; translate: none; bottom: calc(170px + env(safe-area-inset-bottom)); }
+  .uses-touch .is-pocket .battle-menu { left: 0; translate: none; max-height: 50dvh; }
+  .uses-touch:has(.hud-directions) .battle-strip.is-pocket { left: 50%; translate: -50% 0; bottom: max(12px,env(safe-area-inset-bottom)); }
+  .uses-touch:has(.hud-directions) .is-pocket .battle-menu { left: 50%; translate: -50% 0; }
+  .uses-touch:has(.hud-directions) .battle-toggle > .arrow-emblem { display: none; }
+  .battle-toggle > span:not(.arrow-emblem) { width: 6.1em; }
+}
+@media (max-height: 500px) {
+  .battle-menu { max-height: 65dvh; }
+  .battle-strip:not(.is-pocket) { --slot: 31px; padding-block: 3px 9px; }
+}

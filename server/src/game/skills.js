@@ -1,3 +1,4 @@
+import { spendArrows } from './loadout.js';
 import { beginRage, rageFloor } from './rage.js';
 import { cardSkill, weaponContact, weaponElement, propertyRate, FAVORED_SIZE, SIZE_BONUS, ITEM_TEMPLATES } from '@ascension/shared';
 import { buffCards, spent, interruptedCards, refreshPace } from './cardActions.js';
@@ -15,9 +16,9 @@ const PERIODIC = { burn: 'fire', poison: 'poison', cursed: 'shadow' };
 
 // The native skill still determines stats, aim, accuracy and status reactions.
 // Re-evaluate the weapon element per target, including each foe in a piercing shot.
-function elementOf(h, foe, skill) {
+function elementOf(h, foe, skill, job) {
   return weaponContact(skill, h.basic)
-    ? weaponElement(foe.def, skill.element, h.weapon?.imprint, h.statuses.has('consecrated'))
+    ? weaponElement(foe.def, skill.element, job?.arrowElement ?? h.weapon?.imprint, h.statuses.has('consecrated'))
     : skill.element;
 }
 
@@ -230,7 +231,13 @@ export const skills = {
       if (skill.kind === 'shot') {
         this.applySkillBuff(h, skill);
         this.shoot(h, job, hit);
-      } else for (let i = 0; i < skill.hits; i++) this.effects.push({ h, job, at: hit + (skill.delay ?? 0) + i * skill.every, first: i === 0 });
+      } else {
+        const arrow = h.quiver;
+        const paid = skill.fx === 'arrowRain' ? spendArrows(this, h, skill.hits) : 0;
+        for (let i = 0; i < skill.hits; i++) this.effects.push({
+          h, job, at: hit + (skill.delay ?? 0) + i * skill.every, first: i === 0, arrow: i < paid ? arrow : null,
+        });
+      }
     }
   },
 
@@ -242,7 +249,8 @@ export const skills = {
   },
 
   /** One hit of a cast lands; `first` is when everything else it does happens too. */
-  land({ h, job, first, boltTarget }) {
+  land({ h, job, first, boltTarget, arrow }) {
+    if (job.skill.fx === 'arrowRain') job.arrowElement = arrow;
     if (boltTarget) {
       if (!boltTarget.dead && this.foes.includes(boltTarget)) this.strike(h, [boltTarget], job);
       return;
@@ -455,7 +463,7 @@ export const skills = {
       } else {
         // One cast bursts over the same enemy once, however many it sets off.
         splashed.add(f.id);
-        this.wound(f, h, attackOf(h.stats, skill) * power * combo.burst.share * this.force(h, f), { s: skill.id, c: combo.id, e: elementOf(h, f, skill) });
+        this.wound(f, h, attackOf(h.stats, skill) * power * combo.burst.share * this.force(h, f), { s: skill.id, c: combo.id, e: elementOf(h, f, skill, job) });
       }
     }
   },
@@ -471,7 +479,7 @@ export const skills = {
   /** A single blow of `power` x attack, with everything that only blows profit from. */
   hit(h, foe, power, skill, { x, combo, wrong, critical, sneak = 0, job } = NOTHING) {
     const { id, s = id, critIf } = skill;
-    const e = elementOf(h, foe, skill);
+    const e = elementOf(h, foe, skill, job);
     const broken = foe.brokenUntil > this.now;
     const sure = critical || (critIf && !wrong && (critIf === 'any' || (broken && [critIf].flat().includes('broken'))));
     const bonus = h.cards && cardHit(this, h, foe, skill, job, sneak, e);

@@ -1,0 +1,84 @@
+import { useEffect, useRef, useState } from 'react';
+import { ELEMENTS, IMBUEMENTS, ITEM_KEYS, ITEM_TEMPLATES, propertyRate } from '@ascension/shared';
+import { ArrowIcon, arrowName, KeyIcon } from '../components/BattleItems.jsx';
+import { net } from '../net/socket.js';
+import './item-bar.css';
+
+const count = n => n >= 10000 ? Math.floor(n / 1000) + 'k' : n;
+const gearList = k => k.gear?.map(i => ITEM_TEMPLATES[i.templateId].name).join(', ');
+
+export default function ItemBar({ game, bar, idle, compact, boss }) {
+  const [open, toggle] = useState(false);
+  const [now, tick] = useState(net.now);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = e => { if (!ref.current?.contains(e.target)) toggle(false); };
+    const escape = e => {
+      if (e.code === 'Escape') { toggle(false); e.stopPropagation(); }
+    };
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('keydown', escape, true);
+    return () => {
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('keydown', escape, true);
+    };
+  }, [open]);
+  useEffect(() => { toggle(false); }, [bar.active, bar.quiver]);
+  const until = Math.max(bar.gearReady, bar.quiverReady);
+  useEffect(() => {
+    if (!until) return;
+    tick(net.now());
+    const timer = setInterval(() => {
+      const time = net.now();
+      tick(time);
+      if (time >= until) clearInterval(timer);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [until]);
+  const archer = game.me.classId === 'archer';
+  const active = bar.keys[bar.active];
+  const element = bar.quiver;
+  const ammo = element ? bar.arrows[element] : '∞';
+  const rate = id => boss ? ' · ' + propertyRate(boss, id || bar.imprint || 'blade') + '%' : '';
+  const slots = ITEM_KEYS.map((key, i) => {
+    const k = bar.keys[i];
+    const arrow = typeof k === 'string';
+    const on = arrow ? k === element : bar.active === i;
+    const left = (arrow ? bar.quiverReady : bar.gearReady) - now;
+    const label = !k ? 'Empty · Assign in Hero › Equipment › Battle items'
+      : arrow ? arrowName(k) + ' ×' + (bar.arrows[k] ?? 0) + rate(k) + (on ? ' · Press again for normal arrows' : '')
+      : k.name + (k.missing ? ' · Unavailable' : ' · ' + gearList(k) + (on ? ' · Press again for starting gear' : ''));
+    return <button key={key} type="button" className="battle-key" aria-label={key + ' · ' + label} aria-pressed={on} title={label}
+      disabled={idle || !k || k.missing || (arrow && !bar.arrows[k]) || left > 0}
+      onClick={e => { e.currentTarget.blur(); game.press('item' + i, e.timeStamp); toggle(false); }}>
+      <KeyIcon entry={k} />
+      {arrow && left <= 0 && <small>{count(bar.arrows[k] ?? 0)}</small>}
+      {k && left > 0 && <strong>{left.toFixed(1)}</strong>}
+      {!compact && <kbd>{key}</kbd>}
+    </button>;
+  });
+  return <div className={'battle-strip' + (compact ? ' is-pocket' : '')} ref={ref} data-support="" role="group" aria-label="Battle items">
+    <button type="button" className="battle-toggle" disabled={idle} aria-expanded={open} onClick={e => { e.currentTarget.blur(); toggle(!open); }}>
+      {archer && <ArrowIcon id={element} />}
+      <span>{archer ? (ELEMENTS[element]?.name ?? 'Normal') + ' · ' + ammo : 'Items'}<small>{active?.name ?? 'Starting gear'}</small></span>
+      <b aria-hidden="true">{open ? '⌄' : '⌃'}</b>
+    </button>
+    {!compact && slots}
+    {open && <div className="battle-menu">
+      {compact && <div className="battle-touch">{slots}</div>}
+      {archer && <div className="battle-ammo">
+        {[null, ...IMBUEMENTS.filter(id => bar.arrows[id])].map(id => <button key={id || 'normal'} type="button"
+          aria-pressed={id === element} disabled={idle || now < bar.quiverReady}
+          onClick={e => { e.currentTarget.blur(); net.send({ t: 'quiver', element: id }); toggle(false); }}>
+          <ArrowIcon id={id} /><span>{ELEMENTS[id]?.name ?? 'Normal'}{rate(id)}<small>{id ? bar.arrows[id] : '∞'} arrows</small></span>
+        </button>)}
+      </div>}
+      {bar.keys.map((k, i) => k?.gear || k?.missing ? <button key={i} type="button" aria-pressed={bar.active === i}
+        disabled={idle || k.missing || now < bar.gearReady} onClick={e => { game.press('item' + i, e.timeStamp); toggle(false); }}>
+        <span>{ITEM_KEYS[i]} · {k.name}<small>{k.missing ? 'Missing equipment' : bar.active === i ? 'Restore starting gear' : gearList(k)}</small></span>
+      </button> : null)}
+      <p>Set up shortcuts in Hero › Equipment › Battle items.</p>
+    </div>}
+  </div>;
+}

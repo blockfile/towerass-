@@ -8,7 +8,7 @@ import { withTransaction } from '../lib/tx.js';
 import { Character, Item, LISTING_ORDERS, Listing, Sale } from '../models/index.js';
 import { addCard, removeCard } from './cards.js';
 import { buildOf, itemView } from './characters.js';
-import { bagCount, lockCharacter, pay } from './inventory.js';
+import { bagCount, guardReserve, lockCharacter, pay } from './inventory.js';
 
 const PAGE = 24;
 const LIVE = { $in: ['open', 'held'] };
@@ -156,6 +156,7 @@ const REFUSAL = {
 };
 
 async function takeGear(character, itemId, session) {
+  guardReserve(character, [itemId]);
   const item = await Item.findOne({ _id: itemId, characterId: character._id }).session(session);
   if (!item) throw missingItem();
   const view = itemView(item.toObject());

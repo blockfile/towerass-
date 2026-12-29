@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { ELEMENTS, FAVORED_SIZE, IMBUEMENTS, ITEM_TEMPLATES, PROPERTIES, SIZE_BONUS, imbueCost, propertyName, CARD_DEFS, cardText, rarityOf, MATERIALS, MATERIAL_IDS, MAX_ENHANCE, SAFE_ENHANCE, SLOTS, STATS, socketCost, enhanceCost, enhanceOdds, itemName, itemStats, rarityRank } from '@ascension/shared';
+import { ArrowStoreButton } from '../components/BattleItems.jsx';
 import CardSockets from '../components/CardSockets.jsx';
 import { socketLayout, socketPriority } from '../lib/album.js';
 import { ItemArt } from '../components/ItemArt.jsx';
@@ -238,6 +239,7 @@ function Outcomes({ item, odds }) {
   );
 }
 
+
 function EnchantBench({ item, c, change }) {
   const [selected, setSelected] = useState(item.imprint ?? null);
   if (item.slot !== 'weapon') return <div className="forge-bench"><h2>Weapon enchantment</h2><p>Select a weapon from your equipment to change its element.</p></div>;
@@ -248,9 +250,10 @@ function EnchantBench({ item, c, change }) {
   return (
     <div className="forge-bench forge-enchant">
       <header>
-        <h2 className="text-2xl">{kind === 'bow' ? 'Elemental arrows' : kind === 'daggers' ? 'Blade coating' : 'Weapon enchantment'}</h2>
+        <h2 className="text-2xl">{kind === 'bow' ? 'Bow enchantment' : kind === 'daggers' ? 'Blade coating' : 'Weapon enchantment'}</h2>
         <span>Current · <b>{ELEMENTS[previous]?.name ?? 'Unenchanted'}</b></span>
       </header>
+      {kind === 'bow' && c.classId === 'archer' && <ArrowStoreButton />}
       <p>Changes basic attacks and Blade or Blunt hits. Spells keep their own elements. +{SIZE_BONUS}% weapon damage against {FAVORED_SIZE[kind]} enemies.</p>
       <div className="forge-elements" role="group" aria-label="Weapon element">
         {IMBUEMENTS.map(id => (

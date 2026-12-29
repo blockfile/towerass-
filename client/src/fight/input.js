@@ -5,6 +5,7 @@
  *   order  which key each skill of the fight lies on, see keyOrder in keys.js
  *   press(what, timeStamp) is called for dodge, parry, skill1..8 as the fight counts them, health, mana
  */
+import { ITEM_KEYS } from '@ascension/shared';
 import { SLOT_KEYS } from '../lib/format.js';
 import { keyOrder } from './keys.js';
 
@@ -12,6 +13,7 @@ const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Tab: 'sprint', Space: 'dodge', ShiftLeft: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack', KeyE: 'revive',
   ...Object.fromEntries(SLOT_KEYS.map((key, i) => [(/^[0-9]$/.test(key) ? 'Digit' : 'Key') + key, 'skill' + (i + 1)])),
+  ...Object.fromEntries(ITEM_KEYS.map((key, i) => ['Digit' + key, 'item' + i])),
   KeyZ: 'health', KeyX: 'mana',
 };
 const DIRECTIONS = ['up', 'down', 'left', 'right'];

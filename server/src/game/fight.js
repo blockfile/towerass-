@@ -3,6 +3,7 @@ import { trials } from './trials.js';
 import { terrain } from './terrain.js';
 import { raid } from './raid.js';
 import { discoveries } from './discoveries.js';
+import { initLoadout, barView, useItem } from './loadout.js';
 import { initCards, startRoom } from './cardActions.js';
 /**
  * One running fight. Pure: no sockets, database or clock; times are seconds of room time.
@@ -125,6 +126,7 @@ export class Fight {
     }));
     for (const h of this.heroes) {
       initCards(h, heroes[h.id - 1].gear);
+      initLoadout(h, heroes[h.id - 1]);
       if (h.bound.draught?.sips) for (const id of ['health', 'mana']) h.potions[id] *= h.bound.draught.sips;
     }
     this.fromStair = from === 'stair';
@@ -152,6 +154,7 @@ export class Fight {
       if (m.t === 'cast') this.emit('deny', { id: h.id, what: m.skill, why: 'busy', ready: r3(h.ready[m.skill] ?? 0), busy: r3(h.busyUntil) });
       return;
     }
+    if (m.t === 'item' || m.t === 'quiver') return useItem(this, h, m);
     if (m.t === 'regroup') return this.regroup(h);
     if (m.t === 'in') this.move(h, m);
     else if (m.t === 'jump') {
@@ -252,7 +255,7 @@ export class Fight {
       units: [...this.heroes.filter((h) => !h.gone).map((h) => this.heroView(h)), ...this.foes.map((f) => this.foeView(f))],
       u: this.snapshot(),
       blows: this.blows.map((b) => this.blowView(b)),
-      shots: this.shots.map((s) => ({ k: 'shots', by: s.by, side: s.side, r: s.r, born: s.born, until: s.until, fx: s.fx, list: [[s.id, s.x, s.z, s.vx, s.vz]] })),
+      shots: this.shots.map((s) => ({ k: 'shots', by: s.by, side: s.side, r: s.r, born: s.born, until: s.until, fx: s.fx, ...(s.arrow && { arrow: s.arrow, paid: 1 }), list: [[s.id, s.x, s.z, s.vx, s.vz]] })),
       rings: this.rings.map((r) => this.ringView(r)),
       fields: [...this.fields, ...this.jars].map((f) => this.fieldView(f)),
       songs: this.songs.map((s) => this.songView(s)),
@@ -261,7 +264,7 @@ export class Fight {
         baseAttrs: (me.unbuffed ?? me.stats).attrs, jobBonus: jobBonus(me.classId, me.jobLevel, me.job),
         id: me.id, bound: me.bound, stats: me.stats, skills: [me.basic, ...me.slots], keys: [me.basic, ...me.keys], freeCasts: this.freeCasts(me), levels: me.skills, mods: me.mods, ready: me.ready, charges: me.charges, maxCharges: me.maxCharges, chargeAt: me.chargeAt,
         ...(me.casting && { casting: me.casting.event, busy: r3(me.busyUntil) }),
-        potions: me.potions, potionAt: me.potionAt, x: r2(me.x), z: r2(me.z),
+        bar: barView(me), potions: me.potions, potionAt: me.potionAt, x: r2(me.x), z: r2(me.z),
       },
     };
   }
@@ -445,6 +448,7 @@ export class Fight {
       alive: !h.down && !h.gone,
       part: this.part(h),
       potionsUsed: { ...h.used },
+      ...(h.classId === 'archer' && { arrowsUsed: { ...h.arrowsUsed }, quiver: h.quiver }),
       performance: this.performance(h, reactionMs),
       skill: { reactionMs, samples: k.samples, bestReactionMs: k.best, perfectDodges: k.perfectDodges, dodges: k.dodges, parries: k.parries, hits: k.hits },
       tally: { damage: Math.round(h.tally.damage), healing: Math.round(h.tally.healing), taken: Math.round(h.tally.taken) },
