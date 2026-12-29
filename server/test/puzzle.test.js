@@ -53,6 +53,29 @@ function start(floorId, cleared = [false], stair = true) {
   }
   return f;
 }
+it('recovers a stranded hero only after the last room and waits for the shared first-clear seal', () => {
+  const f = start(4, [false, false], false);
+  const regroup = () => f.input('h0', clientMessage.parse({ t:'regroup' }));
+  expect(FIGHT_INPUT.has('regroup')).toBe(true);
+  run(f, 16);
+  regroup();
+  expect(f.heroes[0].regrouped).toBeFalsy();
+  f.picks = f.lab.stops.map(() => 1);
+  f.picks[0] = 0;
+  f.goOn();
+  regroup();
+  expect(f.heroes[0].regrouped).toBeFalsy();
+  run(f, 15.1);
+  regroup();
+  run(f,.2);
+  expect(f.heroes[0].regrouped).toBe(true);
+  expect(f.wait.room).toBe(0);
+  expect(f.puzzle).toBeFalsy();
+  run(f,8);
+  expect(f.puzzle.mode).toBe('seal');
+  expect(f.puzzleView().canSkip).toBe(false);
+});
+
 function play(f, id, action, tile, version = f.puzzle.version) {
   f.input('h'+id, {t:'puzzle',version,action,tile});
 }

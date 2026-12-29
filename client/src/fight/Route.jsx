@@ -47,6 +47,8 @@ export default function Route({ game, touch, remaining }) {
   const leading = gate?.room != null && pair?.[gate.room];
   const tied = votes && votes.counts[0] === votes.counts[1];
   const walking = game.stage === 'way';
+  const atStair = i === lab.need && Math.hypot(game.me.x - lab.stair.ax, game.me.z - lab.stair.az) <= lab.stair.r - 1.2;
+  const canRegroup = !atStair && w.regroupAt && net.now() >= w.regroupAt && !gate?.at && !w.regrouped;
   const title = i === lab.need ? 'The stair' : 'Room ' + (i + 1) + ' of ' + lab.need;
   return (
     <>
@@ -61,22 +63,26 @@ export default function Route({ game, touch, remaining }) {
         {walking && w.finds.length > 0 && <div className="capitalize text-xs text-bone-dim">{w.finds.join(' · ')}</div>}
       </div>
       {walking && <div className="hud-directions pointer-events-auto absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 mx-auto w-fit max-w-[96vw] text-center">
-        <div className="mb-1 text-sm font-bold [text-shadow:0_2px_4px_black]">{gate?.at ? 'Gate closing' : votes ? 'Stand in a room to vote · One shared bonus' : auto != null ? 'Following the path · move to steer' : touch ? 'Move freely or select a route' : <><kbd>Space</kbd> Jump <kbd>Tab</kbd> Hold to sprint</>}</div>
+        <div className="mb-1 text-sm font-bold [text-shadow:0_2px_4px_black]">{gate?.at ? 'Gate closing' : atStair ? 'Waiting for your party' : votes ? 'Stand in a room to vote · One shared bonus' : auto != null ? 'Following path · move to stop' : touch ? 'Move freely or select a route' : <><kbd>Space</kbd> Jump <kbd>Tab</kbd> Hold to sprint</>}</div>
         <div className="flex justify-center gap-2">
           {goals.map((g, k) => {
             const sign = pair?.[k];
             const objective = i < lab.need && OBJECTIVES[objectiveAt(lab.floorId, i, k, !!pair)];
-            return <button key={k} type="button" title={objective?.hint} style={{ '--route-color': color[sign] ?? '#f6d485' }} aria-pressed={auto === k} onClick={() => { w.auto = auto === k ? null : k; }} className="slab slab-btn min-h-12 px-4 py-2 aria-pressed:ring-2 aria-pressed:ring-gold">
+            return <button key={k} type="button" title={objective?.hint} style={{ '--route-color': color[sign] ?? '#f6d485' }} aria-pressed={auto === k} onClick={() => { game.input?.releaseMovement(); w.auto = k; }} className="slab slab-btn min-h-12 px-4 py-2 aria-pressed:ring-2 aria-pressed:ring-gold">
               {votes && <span className="room-votes" data-leading={k === gate?.room || undefined}>
                 {votes.counts[k]}/{votes.total} here {gate?.room === k && (tied ? '· Tie lead' : '· Leading')}
               </span>}
               {i === lab.need && <span className="gate-objective">Puzzle · {stairSeal(lab.floorId).name}</span>}
               {objective && <span className="gate-objective">{objective.name}</span>}
-              <strong className="capitalize">{sign ? (k ? 'Right · ' : 'Left · ') + sign : i === lab.need ? 'Walk to the boss' : 'Walk to room ' + (i + 1)}</strong>
+              <strong className="capitalize">{sign ? (k ? 'Right · ' : 'Left · ') + sign : i === lab.need ? (atStair ? 'At the stairs' : auto === k ? 'Walking to the boss…' : 'Walk to the boss') : 'Walk to room ' + (i + 1)}</strong>
               {sign && <span className="block text-xs">{signText(sign, w.share)}</span>}
             </button>;
           })}
         </div>
+        {!!canRegroup && <button type="button" className="mt-1 text-sm text-gold underline" onClick={() => {
+          game.input?.releaseMovement();
+          net.send({ t: 'regroup' });
+        }}>Stuck? Regroup at the stairs</button>}
       </div>}
     </>
   );

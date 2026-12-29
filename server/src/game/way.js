@@ -47,6 +47,7 @@ export const way = {
   },
   goOn() {
     this.ground = ground(openCells(this.lab, this.picks));
+    this.regroupAt = this.picks.length === this.lab.need ? r3(this.now + 15) : null;
     this.setStage('way');
     this.wait = null;
     this.votes = null;
@@ -55,6 +56,16 @@ export const way = {
   /** The rooms that can be entered next: one, two at a fork, or the stair. */
   ahead() {
     return this.lab.stops[this.picks.length]?.map((r) => r.cell) ?? [this.lab.stair];
+  },
+
+  // Recovery for a stranded player. Use the normal gate vote, seal and climb.
+  regroup(h) {
+    if (this.stage !== 'way' || !this.lab || this.shut || this.puzzle || this.picks.length !== this.lab.need ||
+        !this.regroupAt || this.now < this.regroupAt || h.down || !h.online || h.regrouped) return;
+    h.regrouped = true;
+    const { ax, az } = this.lab.stair;
+    this.jump(h, ax, az);
+    this.emit('pull', { id: h.id, x: ax, z: az, regrouped: true });
   },
 
   runWay(dt) {
@@ -189,7 +200,7 @@ export const way = {
     Object.assign(h, { x, z, trail: [{ at: this.now, x, z }], extra: 0, slack: 0.5, movedAt: this.now, jumpedAt: this.now });
   },
   /** For somebody who joins now. The labyrinth itself is not sent: it follows from floor and day. */
-  wayView() {
-    return this.lab && { puzzle: this.puzzleView(), votes: this.votes, day: this.lab.day, picks: [...this.picks], finds: [...this.finds], signs: this.signs, jars: this.foundJars, room: this.stage === 'wave' ? this.room : null, gate: this.shut ?? this.wait };
+  wayView(me) {
+    return this.lab && { regroupAt: me?.regrouped ? null : this.regroupAt, puzzle: this.puzzleView(), votes: this.votes, day: this.lab.day, picks: [...this.picks], finds: [...this.finds], signs: this.signs, jars: this.foundJars, room: this.stage === 'wave' ? this.room : null, gate: this.shut ?? this.wait };
   },
 };

@@ -55,6 +55,7 @@ export function wayEvent(game, e) {
   const w = game.path;
   if (!w) return;
   const m = game.me;
+  if (e.k === 'stage') w.regroupAt = e.regroupAt;
   if (e.k === 'votes') w.votes = e.votes;
   if (e.k === 'puzzle') {
     w.puzzle = e.puzzle;

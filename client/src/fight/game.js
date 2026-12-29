@@ -777,6 +777,11 @@ export class Game {
         if (mine) Object.assign(this.me, { x: u.x, z: u.z });
         break;
       case 'pull':
+        if (mine && e.regrouped && this.path) {
+          this.path.regrouped = true;
+          this.path.auto = null;
+          this.framed = false;
+        }
         if (mine && Math.hypot(this.me.x - e.x, this.me.z - e.z) > 0.35) Object.assign(this.me, { x: e.x, z: e.z, dash: null });
         break;
       case 'deny':

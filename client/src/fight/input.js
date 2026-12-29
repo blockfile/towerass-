@@ -14,7 +14,8 @@ const KEYS = {
   ...Object.fromEntries(SLOT_KEYS.map((key, i) => [(/^[0-9]$/.test(key) ? 'Digit' : 'Key') + key, 'skill' + (i + 1)])),
   KeyZ: 'health', KeyX: 'mana',
 };
-const HELD = new Set(['up', 'down', 'left', 'right', 'attack', 'revive', 'sprint']);
+const DIRECTIONS = ['up', 'down', 'left', 'right'];
+const HELD = new Set([...DIRECTIONS, 'attack', 'revive', 'sprint']);
 
 export class Input {
   constructor(el, press, travelling) {
@@ -73,6 +74,7 @@ export class Input {
       if (!down) this.held.delete(what);
       else if (!e.repeat) this.held.add(what);
     }
+    if (down && e.repeat && DIRECTIONS.includes(what)) return;
     if (HELD.has(what)) return void (down ? this.held.add(what) : this.held.delete(what));
     if (down && !e.repeat) this.press(what, e.timeStamp);
   }
@@ -92,6 +94,12 @@ export class Input {
     this.touch = true;
     this.aim = null;
     this.stick = [x, z];
+  }
+  // A route click takes over from movement already held. A fresh press
+  // or a new joystick gesture still gives manual control back immediately.
+  releaseMovement() {
+    for (const key of DIRECTIONS) this.held.delete(key);
+    this.stick = [0, 0];
   }
   get move() {
     const h = this.held;

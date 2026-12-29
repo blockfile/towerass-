@@ -152,6 +152,7 @@ export class Fight {
       if (m.t === 'cast') this.emit('deny', { id: h.id, what: m.skill, why: 'busy', ready: r3(h.ready[m.skill] ?? 0), busy: r3(h.busyUntil) });
       return;
     }
+    if (m.t === 'regroup') return this.regroup(h);
     if (m.t === 'in') this.move(h, m);
     else if (m.t === 'jump') {
       if (this.stage !== 'way' || this.shut || h.down || this.now < h.landAt) return;
@@ -247,7 +248,7 @@ export class Fight {
     const me = this.hero(characterId);
     return {
       floorId: this.floorId, monsterLevel: this.scale.level, difficultyId: this.difficultyId, stage: this.stage, until: this.stageUntil, walked: r3(this.walked),
-      way: this.wayView(), encounters: this.encounters(),
+      way: this.wayView(me), encounters: this.encounters(),
       units: [...this.heroes.filter((h) => !h.gone).map((h) => this.heroView(h)), ...this.foes.map((f) => this.foeView(f))],
       u: this.snapshot(),
       blows: this.blows.map((b) => this.blowView(b)),
@@ -310,7 +311,7 @@ export class Fight {
     this.stage = stage;
     this.moveSummons(stage, stage === 'boss' ? BOSS_INTRO : 0);
     this.stageUntil = lasts === undefined ? null : r3(this.now + lasts);
-    this.emit('stage', { stage, until: this.stageUntil, walked: r3(this.walked) });
+    this.emit('stage', { stage, ...(this.regroupAt && stage === 'way' && { regroupAt: this.regroupAt }), until: this.stageUntil, walked: r3(this.walked) });
   }
 
   progress() {
