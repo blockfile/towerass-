@@ -16,6 +16,7 @@ import { beginJump, jumpHeight } from '../three/travel.js';
 import { Actor } from '../three/actor.js';
 import { keepClear } from '../three/clear.js';
 import { damp, ease, glowMaterial } from '../three/kit.js';
+import { createEncounters } from '../three/encounters.js';
 import { floorReady, loadFloor } from '../three/foes/index.js';
 import { strikeWith } from '../three/spells.js';
 import { Vfx } from '../three/vfx.js';
@@ -63,6 +64,8 @@ export class Game {
     this.layer = layer;
     this.calm = calm;
     this.root = new THREE.Group();
+    this.encounters = [];
+    this.encounterArt = createEncounters(this);
     this.ground = ARENA;
     this.vfx = new Vfx();
     this.root.add(this.vfx.object);
@@ -118,7 +121,8 @@ export class Game {
 
   /** Runs `go` once the enemies of the floor can be drawn. */
   fetchFoes(floorId, go) {
-    loadFloor(floorId).then(() => !this.closed && go(), (err) => {
+    // The wandering strongbox can be a mimic from the Sunken Barracks.
+    Promise.all([loadFloor(floorId), loadFloor(3)]).then(() => !this.closed && go(), (err) => {
       console.error(err);
       if (!this.closed) useFight.setState({ problem: 'The enemies of this floor did not load. Check your connection, then reload the page.' });
     });
@@ -207,6 +211,7 @@ export class Game {
     this.unseen.close();
     for (const a of this.troupe ?? []) a.dispose();
     for (const p of this.props ?? []) p.dispose();
+    this.encounterArt.dispose();
     this.vfx.dispose();
     this.shots.dispose();
     for (const m of [this.reticle, this.footing]) {
@@ -234,11 +239,12 @@ export class Game {
 
   load({ now, fight }) {
     // Without a rehearsal nobody has fetched them yet. The state is old by then: ask for it again.
-    if (!floorReady(fight.floorId)) return void this.fetchFoes(fight.floorId, () => this.join());
+    if (!floorReady(fight.floorId) || !floorReady(3)) return void this.fetchFoes(fight.floorId, () => this.join());
     net.syncClock(now);
     this.clear();
     this.floorId = fight.floorId;
     this.stage = fight.stage;
+    this.encounters = fight.encounters ?? [];
     this.walked = fight.walked ?? 0;
     const floor = floorOf(fight.floorId);
     loadWay(this, floor, fight.way);
@@ -356,9 +362,10 @@ export class Game {
     const hero = v.kind === 'hero';
     // The boss was already built for the rehearsal; the minions there stay in the wings to keep their materials ready.
     const spare = v.boss ? (this.troupe ?? []).findIndex((a) => a.kind === v.enemyId) : -1;
-    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(hero ? v.classId : v.enemyId, { look: v.look, elite: v.crowned, phase: v.id * 1.7 });
+    const reflection = v.mirrorOf && this.units.get(v.mirrorOf)?.view;
+    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(reflection?.classId ?? (hero ? v.classId : v.enemyId), { look: reflection?.look ?? v.look, elite: v.crowned, phase: v.id * 1.7 });
     actor.object.visible = true;
-    const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, ward: v.ward ?? 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: actor.throws, down: false, name: hero ? v.name : ENEMIES[v.enemyId].name, override: null };
+    const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, ward: v.ward ?? 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: actor.throws, down: false, name: hero ? v.name : reflection ? 'Echo of ' + reflection.name : ENEMIES[v.enemyId].name, override: null };
     // Statuses come with their times. One that runs out is not told.
     for (const s of v.st ?? []) u.st.set(s.s, { until: s.until, span: s.until - net.now(), v: s.v ?? 0, by: s.by, raised: s.raised });
     u.wardSpan = u.ward - net.now();
@@ -458,6 +465,9 @@ export class Game {
     if (this.path) wayEvent(this, e);
     if (e.k === 'gate' && e.climb != null) this.endTravel();
     switch (e.k) {
+      case 'encounters':
+        this.encounters = e.encounters;
+        break;
       case 'go':
         if (this.path?.gate?.at) break;
         for (const [id, x, z] of e.list) {
@@ -1338,6 +1348,7 @@ export class Game {
       if (climbing) climb(this, now);
     }
     this.path?.site.update(time, camera);
+    this.encounterArt.update(this.encounters, now);
     this.updateMarks(now, time);
     this.shots.update(now, dt, camera, this.vfx);
     this.updateRings(now);
@@ -1561,7 +1572,16 @@ export class Game {
       // Aim below the middle: the controls cover the bottom of the screen, most of all on a phone held upright, but not on its side.
       const tz = Math.max(me.z - 3.8, lerp(this.path ? me.z - 1.8 : me.z * 0.85, lerp(me.z, lean.z, lean.share), lean.k) + (!touch ? 1.1 : sideways ? 0 : 3.2));
       // Newcomers, from the feet to the head, and the places where a blow does not reach must be seen, whatever it takes.
-      const show = safe ? safe.s.spots : news.flatMap((f) => [[f.x, f.z, f.radius], [f.x, f.z - f.actor.height * 0.75, 0.3]]);
+      const show = safe ? [...safe.s.spots] : news.flatMap((f) => [[f.x, f.z, f.radius], [f.x, f.z - f.actor.height * 0.75, 0.3]]);
+      // Step back to frame urgent objectives. Positions of moving targets come
+      // from the same rendered snapshots as their 3D markers.
+      if (this.stage === 'wave' || boss) {
+        for (const e of this.encounters) for (const m of e.markers) {
+          if (m.outer || !['brazier','flame','star','choir','mirror','captive','crystal','seal','safe','platform','banner','vault','hunt'].includes(m.kind)) continue;
+          const p = this.units.get(m.target) ?? m;
+          show.push([p.x, p.z, Math.min(m.r, 2.2)]);
+        }
+      }
       const [x, z, far] = show.length ? this.fit([...show, [me.x, me.z, 0.6]], tx, tz, back) : [tx, tz, back];
       shift.x = at(shift.x, x - tx, 4);
       shift.z = at(shift.z, z - tz, 4);
@@ -1708,6 +1728,7 @@ export class Game {
     const next = {
       strokes: m.strokes, allyId: m.allyId,
       exposure: this.stage === 'wave' || this.stage === 'boss' ? Math.round((exposure(now - this.walked) - 1) * 100) : 0,
+      encounters: this.encounters,
       remaining: this.stage === 'wave' ? this.foes().length : 0,
       stage: this.stage, route: this.path && this.stage === 'way' ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.finds, Math.floor(now)] : null,
       freeCasts: m.freeCasts,

@@ -1,5 +1,6 @@
 import {
   SIGNS, JAR, BASE_EXP, BASE_GOLD, CLASSES, Rng,
+  KEEPER_GEAR_RATE, SECRET_KEEPERS, VARIANT_HUNTS,
   cardChance, difficultyOf, farmingFactor, floorOf, lootOf, relicOf, rollFind, makeItem, rollRarity,
 } from '@ascension/shared';
 
@@ -47,8 +48,15 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
   if (floor.id > 10 && rng.chance(Math.min(1, 0.25 + floor.id / 80) * Math.min(1, difficulty.reward))) add('core', difficulty.reward >= 1.7 ? 2 : 1);
 
   const purse = signs.includes('purse') ? share : 0;
-  out.gold += Math.round(out.gold * (purse * SIGNS.purse.gold + signs.filter((id) => id === 'jar').length * JAR.gold));
-  add('ember', Math.round(out.materials.ember * purse * SIGNS.purse.ember));
+  const jars = Math.max(0, signs.filter(id => id === 'jar').length - Number(signs.includes('merchant')));
+  const bonuses = {
+    cache: .15, vault: .35, rescue: .10, defense: .10, banner: .10,
+    treasure: .20, shrine: .25, mimic: .30, hunter: .40, variant: .25, hidden: .40,
+  };
+  const extra = Object.entries(bonuses).reduce((sum, [key, value]) => sum + (signs.includes(key) ? value : 0), 0);
+  out.gold += Math.round(out.gold * (purse * SIGNS.purse.gold + jars * JAR.gold + extra));
+  const embers = ['vault', 'shrine', 'merchant'].filter(key => signs.includes(key)).length * .5;
+  add('ember', Math.round(out.materials.ember * (purse * SIGNS.purse.ember + embers)));
 
   // A relic comes in place of an ordinary find.
   const found = rollFind(rng, difficultyId);
@@ -62,6 +70,16 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
     if (floor.id % 5 === 0) add('core', floor.id > 50 ? 2 : 1);
     // The first clear always gives a Rare piece or better: the weapon where the floor has one.
     drop('first', finds.find(t => t.weapon === CLASSES[classId].weapon) ?? ordinary());
+  }
+  // Side hunts only pay after the named visitor dies and the party clears the
+  // floor. Their independent stream cannot displace an ordinary or first drop.
+  const hunt = new Rng(seed ^ 0x568bf221);
+  const variant = VARIANT_HUNTS[floorId];
+  if (variant && signs.includes('variant') && hunt.chance(cardChance(variant.id, difficultyId))) out.cards.push(variant.id);
+  const keeper = SECRET_KEEPERS[floorId];
+  if (keeper && signs.includes('hidden') && hunt.chance(KEEPER_GEAR_RATE)) {
+    const rarity = rollRarity(hunt, floorId, difficultyId, 'first');
+    out.items.push(makeItem({ templateId: keeper.gear, level, rarity }));
   }
   return out;
 }

@@ -2,6 +2,7 @@ import { CLASSES, MAX_LEVEL } from './classes.js';
 import { difficultyOf, regionOf } from './floors.js';
 import { LOOT_ROWS, WEAPON_KINDS } from './loot/index.js';
 import { traitsOf } from './traits.js';
+import { SECRET_KEEPERS } from './discoveries.js';
 import { RELIC_ROWS, powerFrom } from './relics.js';
 
 /**
@@ -62,6 +63,7 @@ const pieceOf = (id, floor, name, kind, lean) => {
 export const ITEM_TEMPLATES = Object.fromEntries([
   ...Object.entries(LOOT_ROWS).flatMap(([floor, rows]) => rows.filter(([, name]) => name).map(([id, ...row]) => pieceOf(id, Number(floor), ...row))),
   ...RELIC_ROWS.map(([boss, name, slot, lean, power], i) => ({ ...pieceOf(`b.${boss}`, i + 1, name, slot, lean), boss, power: powerFrom(power) })),
+  ...Object.entries(SECRET_KEEPERS).map(([floor, v]) => ({ ...pieceOf(v.gear, Number(floor), v.title, 'necklace', v.lean), keeper: v.name, power: powerFrom(v.power) })),
 ].map((x) => [x.id, x]));
 
 // A binding belongs to the template. W denotes each of the class weapons for that floor.
@@ -182,7 +184,7 @@ export function itemProfile(template, rarity) {
     delete weights.atk;
   }
   const subs = [...new Set([...order, 'cdr', 'hp', 'def', 'mana', 'speed'])].filter(stat => !(stat in weights)).slice(0, r.subs);
-  const power = !boss && !bound && (ring || r.power) ? signature : undefined;
+  const power = !template.power && !bound && (ring || r.power) ? signature : undefined;
   return { affinity, weights, subs, power };
 }
 

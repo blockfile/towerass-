@@ -10,7 +10,7 @@ const yes = z.enum(['1', '0']).optional().transform((v) => v === '1');
 const search = z.object({
   kind: z.enum(MARKET_KINDS).optional(),
   slot: z.enum(SLOT_IDS).optional(),
-  rank: z.enum(['Boss', 'Monster']).optional(),
+  rank: z.enum(['Boss', 'Monster', 'Variant']).optional(),
   weapon: z.enum(Object.values(CLASSES).map((c) => c.weapon)).optional(),
   rarity: z.enum(RARITY_IDS).optional(),
   min: level,

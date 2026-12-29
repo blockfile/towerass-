@@ -30,7 +30,7 @@ test('nothing is found on two floors, and no two things share a name', () => {
 });
 
 test('every id resolves, and what is in old bags is still there', () => {
-  assert.equal(pieces.length, rows.length - open.length + 100);
+  assert.equal(pieces.filter(t => !t.keeper).length, rows.length - open.length + 100);
   for (const [id, t] of Object.entries(G.ITEM_TEMPLATES)) {
     assert.equal(t.id, id);
     assert.equal(t.region, G.regionOf(t.floor).id, id);
@@ -66,10 +66,20 @@ test('every boss leaves one relic, on its own floor, with a power somebody can u
   }
 });
 
-test('all 700 floor drops and 100 boss relics are named', () => {
+test('all 700 floor drops, 100 boss relics and two exclusive keeper necklaces are named', () => {
   assert.deepEqual(open, []);
   assert.equal(rows.length, 700);
-  assert.equal(pieces.length, 800);
+  assert.equal(pieces.length, 802);
+  const exclusive = pieces.filter(t => t.keeper);
+  assert.deepEqual(exclusive.map(t => t.floor), [60, 98]);
+  for (const t of exclusive) {
+    assert.equal(t.slot, 'necklace');
+    assert.equal(G.SECRET_KEEPERS[t.floor].gear, t.id);
+    assert.ok(!G.lootOf(t.floor).includes(t));
+    assert.ok(!t.boss && !t.bound);
+    assert.deepEqual(G.modsOfItem(G.makeItem({ templateId: t.id, level: t.floor, rarity: 'rare' })), t.power);
+    assert.equal(Object.keys(t.power).length, 2);
+  }
 });
 
 test('each floor gives its own pieces and filters weapons by class', () => {

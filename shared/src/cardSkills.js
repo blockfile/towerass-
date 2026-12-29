@@ -1,6 +1,9 @@
 import { secondaryBonus } from './cards.js';
 import { MAX_CAST_GEAR } from './skills.js';
 import { BUFFS } from './buffs.js';
+import { VARIANT_HUNTS } from './discoveries.js';
+
+const variantCards = Object.values(VARIANT_HUNTS);
 
 export function applyCardStats(s, attrs, c) {
   s.hp *= 1 + (c.cisternHeart ?? 0) / 100;
@@ -9,6 +12,9 @@ export function applyCardStats(s, attrs, c) {
   s.cooldown = Math.min(.2, s.cooldown + ((c.bellringer ?? 0) + (c.devourHour ?? 0)) / 100);
   s.castSpeed = Math.min(MAX_CAST_GEAR, s.castSpeed + ((c.lastLantern ?? 0) + secondaryBonus(c, 'gravity')) / 100);
   if (!attrs) return;
+  for (const { id, stats } of variantCards) {
+    if (c[id]) for (const key of stats) attrs[key] += c[id];
+  }
   for (const k of Object.keys(attrs)) attrs[k] += c.polishingCloth ?? 0;
   attrs.str += (c.hungryTongs ?? 0) + (c.cavePainting ?? 0);
   attrs.vit += (c.puffedCourtier ?? 0) + (c.cavePainting ?? 0);

@@ -21,7 +21,7 @@ import { Item } from '../src/models/index.js';
 /** The template an item should have: its own when it stays as it is, or null while the place it belongs to has no name yet. */
 export function pieceFor({ templateId, source }) {
   const t = ITEM_TEMPLATES[templateId];
-  if (t.boss || source?.kind !== 'drop' || !source.floorId) return templateId;
+  if (t.boss || t.keeper || source?.kind !== 'drop' || !source.floorId) return templateId;
   const [id, name] = nearestPlace(source.floorId, t.weapon ?? t.slot);
   return name ? id : null;
 }

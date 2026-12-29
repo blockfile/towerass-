@@ -21,6 +21,7 @@ import { ARC } from './keys.js';
 import { setSound, soundOn, unlockSound } from './sound.js';
 import { useFight } from './store.js';
 import useFace from '../lib/useFace.js';
+import EncounterPanel from './EncounterPanel.jsx';
 import './hud.css';
 import { AtFeet, OnBoss, Statuses } from './Worn.jsx';
 
@@ -258,7 +259,7 @@ function Boss({ game, boss, compact }) {
               </HoverTip>
             </span>
           )}
-          {boss.wounded && <span role="status" className="boss-phase">Phase 2<span className="sr-only"> · Wounded, new attacks</span></span>}
+          {boss.wounded && !game.encounters.some(e => e.phase) && <span role="status" className="boss-phase">Phase 2<span className="sr-only"> · Wounded, new attacks</span></span>}
           {boss.pressure > 0 && <strong className="boss-pressure">Boss hits +{boss.pressure}%</strong>}
           {boss.broken && <strong className={cx('text-gold [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Broken' : 'Broken: 50% more damage'}</strong>}
           {boss.searches && <strong className={cx('text-[#c9b8ff] [text-shadow:0_1px_3px_#1b1430]', compact ? 'text-sm' : 'text-lg')}>{compact ? 'Searching' : 'Searching for you'}</strong>}
@@ -557,6 +558,7 @@ export default function Hud({ game, leave }) {
       </div>
       <Signs />
       <Route game={game} touch={touch} remaining={s.remaining} />
+      {!game.over && s.encounters.length > 0 && <EncounterPanel game={game} encounters={s.encounters} />}
       {touch && game.travelling && !game.over && <TravelActions input={game.input} jump={(e) => game.input.tap('jump', e.timeStamp)} />}
       {game.me && (!game.path || game.stage === 'wave') && (
         <div className="hud-bound">

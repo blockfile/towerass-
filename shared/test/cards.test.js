@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  ATTRS, CARD_COPY_LIMIT, CARD_DEFS, DIFFICULTY_IDS, ENEMIES, ITEM_TEMPLATES, MAX_ATTACK_RATE,
+  ATTRS, CARD_COPY_LIMIT, CARD_DEFS, DIFFICULTY_IDS, ENEMIES, ITEM_TEMPLATES, MAX_ATTACK_RATE, VARIANT_HUNTS, PATTERNS,
   RARITY_IDS, TOP_FLOOR, attackRate, cardCapacity, cardChance, cardRemovalCost, cardSkill,
   cardText, cardValues, floorOf, heroStats, huntStrength, secondaryBonus, makeItem, regionOf, skillAt, spellTiming, startingAttrs,
 } from '../src/index.js';
@@ -36,9 +36,11 @@ test('each of the 301 floor enemies has its own ID, display name and effect', ()
   }
   assert.equal(encountered.length, 301);
   assert.deepEqual(encountered.sort(), Object.keys(ENEMIES).sort());
-  assert.deepEqual(Object.keys(CARD_DEFS).sort(), encountered);
+  assert.deepEqual(cards.filter(c => c.rank !== 'Variant').map(c => c.id).sort(), encountered);
   assert.equal(cards.filter((c) => c.rank === 'Boss').length, 100);
   assert.equal(cards.filter((c) => c.rank === 'Monster').length, 201);
+  assert.equal(cards.filter((c) => c.rank === 'Variant').length, 8);
+  assert.equal(cards.length, 309);
   assert.deepEqual(new Set(cards.map((c) => c.slot)), new Set(slots));
   for (const key of ['name', 'effect']) {
     const seen = new Set();
@@ -50,11 +52,27 @@ test('each of the 301 floor enemies has its own ID, display name and effect', ()
   }
 });
 
+test('each variant is local to its own floor and grants exactly its two advertised attributes', () => {
+  const attr = items => heroStats({ classId: 'mage', level: 40, attrs: startingAttrs(), items }).attrs;
+  const base = attr([]);
+  assert.deepEqual(cards.filter(c => c.rank === 'Variant').map(c => c.id), Object.values(VARIANT_HUNTS).map(v => v.id));
+  for (const [floor, { id, base: enemy, move, stats, value, slot }] of Object.entries(VARIANT_HUNTS)) {
+    assert.equal(CARD_DEFS[id].floor, Number(floor));
+    assert.ok(floorOf(Number(floor)).minions.includes(enemy));
+    assert.ok(PATTERNS[move] && !ENEMIES[enemy].patterns.includes(move));
+    const recipe = { ...gear(slot, id), stats: {} };
+    const expected = { ...base };
+    for (const key of stats) expected[key] += value;
+    assert.deepEqual(attr([recipe]), expected);
+    assert.equal(cardText(id), stats.map(key => key.toUpperCase()).join(' and ') + ' +' + value + '.');
+  }
+});
+
 test('each boss follows its difficulty odds and regular monsters stay at 0.03% per kill', () => {
   const boss = { normal: .001, hard: .002, nightmare: .003, abyssal: .005, legendary: .01 };
   assert.deepEqual(DIFFICULTY_IDS, Object.keys(boss));
   for (const c of cards) {
-    for (const d of DIFFICULTY_IDS) assert.equal(cardChance(c.id, d), c.rank === 'Boss' ? boss[d] : .0003, c.id + ' ' + d);
+    for (const d of DIFFICULTY_IDS) assert.equal(cardChance(c.id, d), c.rank === 'Boss' ? boss[d] : c.rank === 'Variant' ? .04 : .0003, c.id + ' ' + d);
   }
   for (const id of ['unknown', 'constructor', '__proto__']) {
     assert.equal(cardChance(id, 'normal'), 0);

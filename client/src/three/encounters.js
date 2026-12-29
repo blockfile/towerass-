@@ -1,0 +1,230 @@
+import * as THREE from 'three';
+import { CLEAR, clearing } from './clear.js';
+import { encounterModel } from './encounterProps.js';
+import { clamp, solidMaterial } from './kit.js';
+import { roomMask, roomShader } from './roomMask.js';
+
+// Each family also has its own linework. A hostile field keeps a red, barbed
+// edge even on a blue tide or a green pool, while a refuge has a double rim.
+const families = {
+  seek: ['switch', 'chest', 'vault', 'merchant', 'shrine', 'secret', 'brazier', 'star', 'choir', 'tracks', 'spoor', 'keeper'],
+  protect: ['crystal', 'captive', 'portal', 'platform', 'banner', 'flame', 'torch', 'safe'],
+  destroy: ['root', 'seal', 'ice'],
+  prey: ['hunt', 'elite', 'hunter', 'variant', 'hidden', 'mimic', 'mirror'],
+};
+const familyOf = new Map(Object.entries(families).flatMap(([family, kinds]) => kinds.map(k => [k, family])));
+const rim = { seek: '#ffcd54', protect: '#45ffe2', destroy: '#ff68e8', prey: '#ffa449', hazard: '#ff334f' };
+const ink = {
+  poison: '#a8df46', water: '#239cfd', frost: '#9ddaff', sand: '#ff9c43', crack: '#ff680b', bridge: '#e24d18',
+  gravity: '#8462ff', rift: '#dd52fb', ambush: '#e14e84', collapse: '#991b5e', judgment: '#f04237', nova: '#ff6aaf',
+  merchant: '#ff9859', shrine: '#e765ff', choir: '#fcb1ff', mirror: '#71c7ff', flame: '#ffb443',
+};
+const effect = {
+  water: 1, sand: 2, poison: 3, frost: 4, crack: 5, bridge: 10, gravity: 6, rift: 6, portal: 6,
+  collapse: 5, nova: 7, judgment: 8, trap: 8, ambush: 9,
+};
+const vertexShader = /* glsl */ `
+  varying vec3 world;
+  varying vec2 p;
+  void main() {
+    vec4 v = modelMatrix * vec4(position, 1.0);
+    world = v.xyz;
+    p = v.xz - modelMatrix[3].xz;
+    gl_Position = projectionMatrix * viewMatrix * v;
+  }
+`;
+const fragmentShader = /* glsl */ `
+  ${roomShader}
+  ${CLEAR}
+  varying vec2 p;
+  varying vec3 world;
+  uniform float radius, time, elapsed;
+  uniform vec3 tint, edge;
+  uniform int style, pattern;
+  uniform bool outside;
+  const float TAU = 6.2831853;
+
+  float textureAt(float r, float a) {
+    if (pattern == 1) {
+      // Waves at adjoining tiles run in the same direction and meet at their edges.
+      float surge = outside ? r * 4. + time * 2. : world.z * 4. - time * 4. + .9 * sin(world.x * 1.8 + time);
+      return smoothstep(.53,1.,sin(surge));
+    }
+    if (pattern == 2) return .5 + .5 * sin(6. * p.y + 1.6 * sin(p.x * 2. - time) + time * 3.);
+    if (pattern == 3) {
+      vec2 q = p * 1.7;
+      float pulse = .5 + .5 * sin(time * 2. + dot(floor(q), vec2(2.4, 3.3)));
+      return (1. - smoothstep(.025,.085,abs(length(fract(q) - .5) - .32 * pulse))) * pulse;
+    }
+    if (pattern == 4) return smoothstep(.96,1.,cos(6. * a)) + .4 * smoothstep(.85,1.,cos(5. * r));
+    if (pattern == 5 || pattern == 10) {
+      float seam = a * 15. + 1.3 * sin(4. * a) + .7 * sin(r * 3. + 12. * a) + .25 * sin(r * 8. + 5. * a);
+      float width = .94 + .045 * sin(a * 9. + r * 3.);
+      return smoothstep(width, 1., cos(seam));
+    }
+    if (pattern == 6) return smoothstep(.32,.99,sin(a * 4. + r * 4. + time * 2.));
+    if (pattern == 7) return 1. - smoothstep(.02,.12,abs(r / radius - .58 - .19 * cos(a * 5. + time)));
+    if (pattern == 8) return 1. - smoothstep(.012,.08,abs(abs(p.x) - abs(p.y)));
+    if (pattern == 9) return 1. - smoothstep(.03,.1,abs((abs(p.y) + .28 * p.x * p.x) / radius - .28));
+    return 0.;
+  }
+
+  void main() {
+    float r = length(p);
+    float a = r < .001 ? 0. : atan(p.x, -p.y);
+    float d = outside ? radius - r : r - radius;
+    float px = max(.008, fwidth(r));
+    if (d > .19 + px || edgeDistance(world.xz) > .08) discard;
+    float inside = 1. - smoothstep(-px, px, d);
+    float line = 1. - smoothstep(.036, .036 + px, abs(d + .036));
+    float tick = fract(a / TAU + 1.);
+    float inner = 1. - smoothstep(.014,.014 + px, abs(d + .19));
+    float decoration = textureAt(r,a);
+    float pulse = .5 + .5 * sin(time * 2.6);
+    float fill = .09 + .16 * decoration + .14 * exp(-abs(d) * 4.);
+    if (style == 0) {
+      // Barbs point into the unsafe side, including outside a shrinking arena.
+      float tips = abs(fract(tick * max(8.,floor(radius * 4.))) - .5);
+      line += .76 * inside * step(-.34,d) * step(tips, .44 + 1.25 * d);
+      fill += .09 + .1 * pulse;
+      if (elapsed >= 0.) fill += .15 * step(-d, elapsed * radius);
+    } else if (style == 1) {
+      line += .85 * inner;
+    } else if (style == 2) {
+      float bars = smoothstep(.15,.85,cos(a * 8. + time * .65));
+      line *= .55 + .45 * bars;
+      line += inner * (1. - bars);
+      fill += step(abs(abs(p.x) - abs(p.y)),.06) * .33;
+    } else if (style == 3) {
+      line *= smoothstep(-.35,.1,cos(4. * a));
+      line += inner * smoothstep(.1,.65,cos(4. * a));
+      fill *= .45;
+    } else {
+      line += inner * smoothstep(-.25, .2, cos(12. * a + time * .8));
+    }
+    float progress = elapsed < 0. ? 0. : step(tick,elapsed) * inner;
+    float stud = length(vec2(min(abs(p.x),abs(p.y)), d));
+    line = max(line, 1. - smoothstep(.085,.085 + px,stud));
+    vec3 groundColor = tint + (.22 + tint) * decoration;
+    if (pattern == 10) {
+      // Boards split progressively under the heroes, beneath the barbed rim and countdown.
+      float plank = floor(p.y * 2.);
+      float seams = abs(fract(p.y * 2.) - .5);
+      float wood = 1. - smoothstep(.41,.48,seams);
+      float rail = 1. - smoothstep(.055,.10,abs(abs(p.x) - 1.44));
+      vec3 boards = vec3(.47,.18,.058) * wood * (.83 + .16 * sin(plank * 2.));
+      groundColor = mix(boards + rail * vec3(.28,.12,.05),vec3(1.42,.14,.01),decoration);
+      fill = max(fill, .64);
+    }
+    if (pattern == 5 && elapsed >= 1.) {
+      groundColor = mix(vec3(.02,.005,.03),vec3(1.7,.14,.04),decoration);
+      fill += .22;
+    }
+    vec3 color = mix(groundColor, edge, clamp(line,0.,1.)) * (1. + .36 * line);
+    color += .82 * progress + .45 * max(0.,line - .65);
+    float alpha = clamp(fill * inside + .84 * line + progress, 0., .98);
+    gl_FragColor = vec4(color, alpha * mix(clearOf(world), 1., .55 * min(1.,line)));
+  }
+`;
+
+function field(kind) {
+  const family = familyOf.get(kind) ?? 'hazard';
+  const uniforms = {
+    ...clearing, ...roomMask,
+    radius: { value: 1 }, time: { value: 0 }, elapsed: { value: -1 }, outside: { value: false },
+    tint: { value: new THREE.Color(ink[kind] ?? rim[family]) }, edge: { value: new THREE.Color(rim[family]) },
+    style: { value: { hazard: 0, protect: 1, destroy: 2, prey: 3, seek: 4 }[family] },
+    pattern: { value: effect[kind] ?? 0 },
+  };
+  return new THREE.ShaderMaterial({
+    uniforms, vertexShader, fragmentShader, depthWrite: false, transparent: true, toneMapped: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+}
+
+/** One quad per marker. Baked faceted models and their materials live for the fight. */
+export function createEncounters(game) {
+  const root = new THREE.Group();
+  game.root.add(root);
+  const quad = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const solid = solidMaterial();
+  const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const models = new Map();
+  const active = new Map();
+  let frame = 0;
+
+  function make(kind) {
+    const group = new THREE.Group();
+    group.name = kind;
+    const ring = new THREE.Mesh(quad, field(kind));
+    ring.position.y = .026;
+    ring.renderOrder = 1;
+    group.add(ring);
+    if (!models.has(kind)) models.set(kind, encounterModel(kind, solid, glow));
+    const prop = models.get(kind)?.clone();
+    if (prop) group.add(prop);
+    root.add(group);
+    return { kind, group, ring, prop, floating: prop?.getObjectByName('floating') };
+  }
+  function remove(marker) {
+    marker.group.removeFromParent();
+    marker.ring.material.dispose();
+  }
+
+  return {
+    update(view, now) {
+      frame++;
+      const time = game.calm ? 0 : now;
+      for (let i = 0; i < (view?.length ?? 0); i++) {
+        for (const m of view[i]?.markers ?? []) {
+          const key = i + ':' + m.id;
+          const kind = m.kind;
+          let marker = active.get(key);
+          if (marker?.kind !== kind) {
+            if (marker) remove(marker);
+            marker = make(kind);
+            active.set(key, marker);
+          }
+          marker.frame = frame;
+          const { group, ring, prop, floating } = marker;
+          const u = ring.material.uniforms;
+          // Follow rendered units until the server clears target to lock the strike location.
+          const target = m.target != null ? game.units.get(m.target) : null;
+          const x = target?.x ?? m.x, z = target?.z ?? m.z;
+          group.position.set(x, 0, z);
+          u.time.value = time;
+          u.radius.value = m.r;
+          u.outside.value = !!m.outer;
+          const progress = m.fill ?? (m.until > m.start ? (now - m.start) / (m.until - m.start) : null);
+          u.elapsed.value = progress == null ? -1 : clamp(progress, 0, 1);
+          const reach = m.outer ? game.ground.reach + Math.hypot(x - game.ground.x, z - game.ground.z) : m.r;
+          ring.scale.setScalar(reach + .3);
+          if (prop && m.id === 'nook' && kind !== 'tracks') prop.position.set(1.2, 0, -.15);
+          if (floating) {
+            floating.position.y = (m.kind === 'platform' ? .14 : .064) * Math.sin(time * 2.6);
+            if (m.kind === 'crystal') floating.rotation.y = time * .83;
+            if (m.kind === 'platform') {
+              floating.scale.set(m.r / 3.2, 1, m.r / 3.2);
+              floating.rotation.y = time * .19;
+            }
+            if (m.kind === 'flame' || m.kind === 'torch') floating.scale.y = 1 + .057 * Math.sin(time * 7.4);
+          }
+        }
+      }
+      for (const [key, marker] of active) if (marker.frame !== frame) {
+        remove(marker);
+        active.delete(key);
+      }
+    },
+    dispose() {
+      root.removeFromParent();
+      for (const marker of active.values()) remove(marker);
+      active.clear();
+      for (const model of models.values()) model?.traverse(o => o.geometry?.dispose());
+      models.clear();
+      quad.dispose();
+      solid.dispose();
+      glow.dispose();
+    },
+  };
+}

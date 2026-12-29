@@ -2,6 +2,15 @@
 
 Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost:5180 and the API listens on port 4100. Saving a file under `server/src` or `shared/src` during development restarts the server and ends active fights.
 
+## Dungeon encounters
+
+- A full climb has one to three rooms before the boss, except for the final walk on floor 100. Gate choices show the objective and the boon together. The first floor teaches extermination. From floor 2 onward the objectives on a floor are distinct, including both sides of a fork.
+- Hunts end on the marked quarry. Escaped enemies leave no bodies or cards. Survival lasts up to 18 seconds or until three waves fall. Rush pits the party against two or three increasingly fast champions. Each uses an attack from the local boss.
+- A successful rescue or crystal defense adds 10% gold. Missing the rescue or losing the crystal still allows a clear by defeating the attackers. A vault is an optional gate with a timed blast and extra loot. Destroying each seal takes 2% off this run’s boss HP. A fresh stair attempt resets the seal bonus.
+- Regions introduce hidden caches, poison roots, collapsing bridges, floods, breakable ice, paired gates, a siege banner and shifting refuges. The server sends the current objectives and deadlines to reconnecting players. The HUD and 3D markers use the same data.
+- Special boss encounters appear on floors 81, 85, 86, 90, 93, 94, 95, 99 and 100. The last floor changes attack patterns at two thirds and one third HP. Solo entry remains available.
+- The regression tests are in `server/test/trials.test.js`, `server/test/discoveries.test.js`, `server/test/raid.test.js`, `shared/test/labyrinth.test.js` and `client/test/encounters.test.js`. Use `node server/scripts/farming.mjs 1 81-100 normal,legendary 5,8 skilled prepared` for a pacing sample. The simulator budgets 4.5 seconds per corridor and skips optional side chambers. Longer detours and player decisions can take a run past ten minutes.
+
 ## Holdfast and dungeon recovery
 
 - In the party list, select a teammate or aim at them and cast Stormwall. It redirects 20% of damage at rank 1, rising each rank to 70% at rank 10. Ranks 1, 4, 7 and 10 allow 1, 2, 3 and 4 linked teammates. Each link lasts 12 seconds before duration bonuses. Pick each additional teammate and use the same key within five seconds of the first cast. The extra links cost no mana and do not repeat the taunt, shield or lightning strike.
@@ -33,7 +42,9 @@ Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost
 - Fire Bolt keeps the saved key `fireball` for native and borrowed skills. The lead projectile locks onto the first enemy it hits. The volley deals its listed total across one hit per equipped rank and applies burn once. Its base cast scales from 0.4 to 3 seconds. Rank 10 Starfall, Blizzard and Cataclysm take 4, 4.5 and 5 seconds. Warrior’s only native charge is Skysplitter at 0.4 to 0.9 seconds.
 - Every 15 total DEX reduces preparation by 10%, capped at 75%. Gear and cards reduce the remaining time by up to 40%. With Swift included, a normal cast takes at least one sixth of its base time. A Stormcaller with 99 trained DEX and 14 job DEX, two 6% cast-time gear bonuses and two Last Lantern cards (8% each) takes 0.54 seconds for rank 10 Fire Bolt or Cloudburst and 0.90 for Cataclysm. Impact delay, shot travel, channel intervals and cooldown are separate. The last rank of charged Archer shots and advanced casts shortens recovery after release.
 - Cloudburst casts in 0.16 seconds at rank 1 and 3 seconds at rank 10 before bonuses. Interrupting the cast prevents both the rain and the lightning. Once released, rain lasts 3 seconds at ranks 1–9 or 2 seconds at rank 10, then the lightning strikes.
-- Loot & odds → Monster cards lists personal chances per kill. The floor results put card drops in Loot alongside gear. See the [fixed catalog](monster-card-effects.html) for all 301 monsters.
+- Loot & odds → Monster cards lists personal chances per kill. The floor results put card drops in Loot alongside gear. The [card catalog](monster-card-effects.html) covers all 100 bosses, 201 ordinary monsters and eight rare variants.
+- In a full dungeon run, the path to a jar can reveal a strongbox, mimic, merchant, shrine or hunt. A majority of the living online party must stand on the mark together for 1.5 seconds. Passing by still collects the jar. The merchant exchanges the jar’s gold bonus for 40% HP and mana now and 50% more embers on victory. The shrine adds 10% boss damage in exchange for 25% more gold and 50% more embers on victory.
+- Floors 8, 19, 30, 37, 48, 66, 83 and 97 each have a 15% chance of rare tracks. Defeat the visitor in the next room and clear the floor for a 4% personal chance at its card. Floors 60 and 98 instead have a 12% chance of a keeper challenge. Defeat the keeper and clear the floor for a 25% personal chance at its exclusive Rare or better necklace. These independent rolls leave the normal loot table intact. Boss stair retries skip discoveries.
 - The Forge keeps the selected item and its cards in view when switching between Enhance and Sockets. Filter by Equipped or Bag. Choose a loose card by name or portrait to see its effect before insertion.
 - Equipped cards show their monster art on gear. Select an installed portrait in the Forge or equipment details for the enlarged card, source floor and combined effect. Weapon pictures show all three positions. A plus is empty and a gold padlock marks a locked slot.
 - Talk to Brannoc at the Forge and choose Card sockets, or switch from Enhance to Sockets. Select a weapon and choose Add socket to see the cost. Each purchase opens one socket permanently, up to three. Choose a card lists loose copies for the selected gear. Insertion is free and removal requires confirmation. A weapon holds at most two copies of the same card. You can also open a socket from Hero → Equipment or Hero → Cards.
@@ -41,9 +52,9 @@ Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost
 ## Playable systems
 
 - The town, parties, forge, market and Still use the same saved characters and items as before. The bag keeps overflow drops and requires a free space before the next fight. The market uses Gold.
-- All 100 floors have dedicated enemy models and attack sets. The 650 regular items and 100 relics have individual painted pictures. Existing equipment IDs still work.
+- All 100 floors have dedicated enemy models and attack sets. The 700 regular items, 100 relics and two hidden keeper necklaces have individual painted pictures. Existing equipment IDs still work.
 - Labyrinth layouts are shared by floor and UTC day. The server determines movement, party gates, room signs, jar finds and eligibility for a stair retry. A player can move manually or follow a selected route.
-- The hero page includes stat allocation, job levels, twelve superior jobs, specialization choices, borrowed skills and saved key layouts. Old heroes keep their learned skills and earned points. A binding on eligible gear is derived at equip time. No item conversion is required.
+- The hero page includes stat allocation, job levels, fourteen superior jobs, specialization choices, borrowed skills and saved key layouts. Old heroes keep their learned skills and earned points. A binding on eligible gear is derived at equip time. No item conversion is required.
 
 ## Checks and recovery
 

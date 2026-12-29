@@ -43,6 +43,7 @@ export const way = {
     const { ax, az } = this.lab.start;
     this.heroes.forEach((h) => Object.assign(h, { x: h.x + ax, z: az, yaw: Math.PI }));
     this.ground = ground(openCells(this.lab, this.picks));
+    this.startDiscoveries();
   },
   goOn() {
     this.ground = ground(openCells(this.lab, this.picks));
@@ -138,21 +139,13 @@ export const way = {
     const full = this.rng.int(2, this.floorId < 3 ? 2 : 3) + heads - 1;
     const size = sign === 'crown' ? heads : Math.max(2, Math.min(7, full) - (last ? 0 : 1));
     this.killed = 0;
-    this.waveSize = size;
-    // A lesson in order: the first room shows one kind, the next one two, the last all of them.
     const kinds = last ? this.kinds : this.kinds.slice(0, n + 1);
-    const { cell } = stop;
-    const g = ground([cell]);
-    const from = stop.gates[0];
-    const far = Math.atan2(g.x - from.x, g.z - from.z);
-    for (let i = 0; i < size; i++) {
-      const a = far - 1.1 + (size > 1 ? (2.2 * i) / (size - 1) : 1.1);
-      const [x, z] = g.place(g.x + Math.sin(a) * g.reach * 0.62, g.z + Math.cos(a) * g.reach * 0.62, 2);
-      const crowned = sign === 'crown' && i === (size >> 1);
-      this.spawn(kinds[(i + n) % kinds.length], x, z, 0.9, crowned).cardEligible = true;
-    }
+    this.startTrial(stop, kinds, size, sign === 'crown');
+    this.spawnDiscovery();
+    this.waveSize += this.foes.filter(f => f.discovery && !f.dead).length;
   },
   roomWon() {
+    this.trial = this.trialView = this.terrainView = this.terrain = null;
     const sign = this.signs[this.picks.length]?.[this.room];
     this.picks.push(this.room);
     this.shots = [];

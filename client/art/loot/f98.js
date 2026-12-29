@@ -9,6 +9,8 @@ import { CHAIN, LINE, hang } from '../parts/necklaces.js';
 import { BAND, SETTING, ringOf } from '../parts/rings.js';
 
 export default {
+  'secret.echo': () => [CHAIN.pearls({ of: S.silver, second: S.aqua, line: LINE.heart }), hang(CHARM.bell({ of: S.amethyst, band: S.gold }), { of: S.silver, size: 1.13 }), look({ turn: [16, -20, 7] })],
+
   // The listening wood
   'f98.helmet': () => [HELM.nasal({ of: S.bark, trim: S.copper }), CREST.antlers({ of: S.birch }), look({ turn: [16, 18, 5] })],
 

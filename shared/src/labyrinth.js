@@ -26,7 +26,7 @@ import { Rng } from './rng.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b);
 
 /** Far enough from the arena at the origin that both can stand from the start. The way climbs towards -Z, up the screen. */
-export const WAY = { z: -60, lane: 2, hall: 5.5, nook: 2.9, room: 8, rock: 2.5, gap: 4, pitch: 8.6, pace: 1.4 };
+export const WAY = { z: -60, lane: 2, hall: 5.5, nook: 4, room: 8, rock: 2.5, gap: 4, pitch: 8.6, pace: 1.4 };
 export const GUARDIANS = [5, 10, 20, 30, 40, 50, 75, 100];
 
 const ROWS = {
@@ -35,9 +35,20 @@ const ROWS = {
   mid: ['RTFR', 'FRTR', 'RFRT', 'TRFR', 'RFTR', 'RTRF'],
   high: ['FTRF', 'RFTF', 'TFRF', 'FRFT', 'FRTF', 'FTFR'],
 };
+// Short approaches alternate with longer delves. Keep a tangle and at least one
+// fork, including a fork before the stairs on discovery floors.
+const SHORT_ROUTES = {
+  12: 'FT', 14: 'TRF', 16: 'FTR', 18: 'TFR', 21: 'RFT', 23: 'TFF', 26: 'RTF', 28: 'FTF',
+  31: 'FT', 33: 'TFR', 35: 'FRT', 37: 'TRF', 39: 'FFT', 42: 'FTF', 44: 'TFR', 46: 'RFT', 48: 'TFF',
+  52: 'FFT', 54: 'TFR', 56: 'FT', 58: 'TRF', 60: 'TFF', 63: 'FTF', 65: 'RTF', 67: 'FFT',
+  69: 'TFR', 71: 'FT', 73: 'FTF', 76: 'TFF', 78: 'FFT', 80: 'TRF',
+  82: 'FTF', 83: 'TF', 85: 'TFF', 87: 'FTR', 90: 'FT', 92: 'FFT', 93: 'TF',
+  95: 'TFR', 97: 'FTF', 98: 'TFF',
+};
 /** A floor keeps its row for ever, so it stays a place one knows; what the pieces look like is new every day. */
 export function rowOf(floorId) {
   if (floorId === 100) return 'M';
+  if (SHORT_ROUTES[floorId]) return SHORT_ROUTES[floorId];
   const rows = GUARDIANS.includes(floorId) ? ROWS.guardian : floorId <= 10 ? ROWS.low : floorId <= 50 ? ROWS.mid : ROWS.high;
   return rows[(floorId - 1) % rows.length];
 }
@@ -145,7 +156,9 @@ export function compass(cells, goals) {
     for (const [c, a, b] of known) {
       const [px, pz] = nearest(c, x, z);
       const off = hyp(x - px, z - pz);
-      if (off > c.r) continue;
+      // A lane around the corner can be closer than its actual walkable edge.
+      // Wait until the hero fits inside it before turning (allow network rounding).
+      if (off > c.r - BODY + .008) continue;
       for (const n of [a, b]) {
         // Whoever has all but reached a corner looks past it.
         const to = hyp(n.x - x, n.z - z);
@@ -248,7 +261,7 @@ function draw(floorId, rng) {
       // The blind arm goes off to a side, in the middle or at the top, on the side nearer to the middle of the picture.
       const arms = [1, 2].flatMap((s) => [[t.floors[s][0], -1], [t.floors[s][1], 1]].map(([c, d]) => ({ s, c, d })));
       const { s, c, d } = rng.pick(arms.filter((a) => Math.abs(at(a.c + a.d, 0)[0]) < 25).length ? arms.filter((a) => Math.abs(at(a.c + a.d, 0)[0]) < 25) : arms);
-      const end = at(c + d, s);
+      const end = at(c + 1.35 * d, s);
       leg().push(lane(at(c, s), end), disc(...end, WAY.nook, 'nook'));
       lab.jars.push({ x: end[0], u: end[1], leg: lab.legs.length - 1 });
       const [a, b] = t.up[0];

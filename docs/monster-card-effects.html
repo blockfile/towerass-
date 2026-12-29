@@ -28,10 +28,11 @@ td{overflow-wrap:anywhere}td:nth-child(1){font:600 22px Georgia,serif;color:var(
 <body>
 <main>
 <header><svg aria-hidden="true" width="34" height="38" viewBox="0 0 34 38" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M17 2 32 11v13L17 36 2 24V11Z M17 2v34M2 24l9-6m21 6-9-6"/><path fill="currentColor" d="m17 6 4 11 4 6-8 10-8-10 4-6Z"/><path stroke="#1c283c" d="M17 15v17"/></svg>The Ascension<span class="stamp">Card album</span></header>
-<section class="intro"><div><h1>Monster cards</h1><p><strong>301 fixed effects</strong> across 100 floors. Each boss and regular monster drops its own card. The same card always gives the same effect. Difficulty changes boss drop rates only.</p></div>
+<section class="intro"><div><h1>Monster cards</h1><p><strong>309 fixed effects</strong> across 100 floors. The catalog includes 100 bosses, 201 regular monsters and eight rare variants. The same card always gives the same effect. Difficulty changes boss drop rates only.</p></div>
 <div class="copybox"><span class="legend">Copies in one weapon</span><div class="tabs" role="group" aria-label="Copies in one weapon"><button aria-pressed="true">1×</button><button aria-pressed="false">2×</button></div></div></section>
 <details><summary>How sockets and duplicates work</summary>
 <ul>
+<li>On the eight floors with variant cards, look for rare tracks near the jar. The chance is 15% per run. Defeat the visitor and clear the floor for a 4% personal chance at its card.</li>
 <li>Weapons start with one to three sockets. At the Forge, ask Brannoc for Card sockets, choose a weapon and use Add socket to open another one permanently. Existing cards and enhancement levels stay intact. Helmets, armor, gloves, boots and rings have one socket each. Necklaces and artifacts have none.</li>
 <li>The second socket costs 12 Ember shards and 250 Gold plus 10 per weapon level. The third costs 8 Echo resin, 2 Guardian cores and 750 Gold plus 25 per weapon level.</li>
 <li>Use up to two copies of a card on one weapon. A third socket takes a different card. Two Sergeant Vane cards add 16 percentage points to critical damage. A 200% multiplier becomes 216% before caps.</li>
@@ -43,7 +44,7 @@ td{overflow-wrap:anywhere}td:nth-child(1){font:600 22px Georgia,serif;color:var(
 <div class="controls">
 <label><span>Find cards</span><input type="search" id="q" placeholder="Name, effect or floor #" autocomplete="off"></label>
 <label><span>Equipment</span><select id="slot"><option value="">All slots</option></select></label>
-<label><span>Source</span><select id="rank"><option value="">All enemies</option><option value="Boss">Bosses</option><option value="Monster">Monsters</option></select></label>
+<label><span>Source</span><select id="rank"><option value="">All enemies</option><option value="Boss">Bosses</option><option value="Monster">Monsters</option><option value="Variant">Variants</option></select></label>
 <label><span>Effect</span><select id="family"><option value="">All effects</option></select></label>
 <label><span>Region</span><select id="region"><option value="">All regions</option></select></label>
 <button id="reset">Reset</button>
@@ -332,6 +333,17 @@ const cards = [
   "slot": "Ring",
   "family": "Healing and support",
   "effect": "Healing you receive +@4%."
+ },
+ {
+  "floor": 8,
+  "region": "Forest of Echoes",
+  "room": "Shrine of Antlers",
+  "id": "moonHare",
+  "name": "Moonlit hare",
+  "rank": "Variant",
+  "slot": "Boots",
+  "family": "Attributes",
+  "effect": "AGI and INT +@2."
  },
  {
   "floor": 9,
@@ -697,6 +709,17 @@ const cards = [
   "effect": "Take @4% less direct damage while poisoned."
  },
  {
+  "floor": 19,
+  "region": "The Crimson Wastes",
+  "room": "The Hollow Mesa",
+  "id": "scarletDaughter",
+  "name": "Scarlet daughter",
+  "rank": "Variant",
+  "slot": "Gloves",
+  "family": "Attributes",
+  "effect": "STR and DEX +@2."
+ },
+ {
   "floor": 20,
   "region": "The Crimson Wastes",
   "room": "Throat of the Wastes",
@@ -1060,6 +1083,17 @@ const cards = [
   "effect": "Riposte deals +@7% damage."
  },
  {
+  "floor": 30,
+  "region": "Abyssal Kingdom",
+  "room": "Throne of the Deep",
+  "id": "pearlCourtier",
+  "name": "Pearl courtier",
+  "rank": "Variant",
+  "slot": "Helmet",
+  "family": "Attributes",
+  "effect": "VIT and LUK +@2."
+ },
+ {
   "floor": 31,
   "region": "The Frozen Dominion",
   "room": "First Frost",
@@ -1289,6 +1323,17 @@ const cards = [
   "slot": "Armor",
   "family": "Healing and support",
   "effect": "Shields on you last @0.5 s longer."
+ },
+ {
+  "floor": 37,
+  "region": "The Frozen Dominion",
+  "room": "Aurora Loom",
+  "id": "borealFox",
+  "name": "Boreal fox fire",
+  "rank": "Variant",
+  "slot": "Armor",
+  "family": "Attributes",
+  "effect": "VIT and AGI +@3."
  },
  {
   "floor": 38,
@@ -1652,6 +1697,17 @@ const cards = [
   "slot": "Gloves",
   "family": "Break and parry",
   "effect": "Area skills hitting at least three enemies add @3 Break per target."
+ },
+ {
+  "floor": 48,
+  "region": "The Celestial Ruins",
+  "room": "The Falling Stair",
+  "id": "solarSpring",
+  "name": "Solar spring",
+  "rank": "Variant",
+  "slot": "Ring",
+  "family": "Attributes",
+  "effect": "INT and DEX +@3."
  },
  {
   "floor": 49,
@@ -2248,6 +2304,17 @@ const cards = [
   "effect": "Arc lightning deals +@7% damage."
  },
  {
+  "floor": 66,
+  "region": "The Domain of Kings",
+  "room": "The Glass Queen’s Hall",
+  "id": "sableSwan",
+  "name": "Sable swan",
+  "rank": "Variant",
+  "slot": "Gloves",
+  "family": "Attributes",
+  "effect": "STR and LUK +@3."
+ },
+ {
   "floor": 67,
   "region": "The Domain of Kings",
   "room": "The Unpaid Army",
@@ -2809,6 +2876,17 @@ const cards = [
   "effect": "While you have no shield, gain +@3% defense. Take 8% less direct damage from Earth enemies."
  },
  {
+  "floor": 83,
+  "region": "The Unknown Realm",
+  "room": "The Unborn Forest",
+  "id": "twilightBark",
+  "name": "Twilight bark",
+  "rank": "Variant",
+  "slot": "Armor",
+  "family": "Attributes",
+  "effect": "INT and VIT +@4."
+ },
+ {
   "floor": 84,
   "region": "The Unknown Realm",
   "room": "The Hunter’s Echo",
@@ -3269,6 +3347,17 @@ const cards = [
   "slot": "Helmet",
   "family": "Mana",
   "effect": "Spells with a base cost of at least 30 mana cost @5% less."
+ },
+ {
+  "floor": 97,
+  "region": "The Unknown Realm",
+  "room": "The Architect’s Desk",
+  "id": "gildedPlan",
+  "name": "Gilded plan",
+  "rank": "Variant",
+  "slot": "Ring",
+  "family": "Attributes",
+  "effect": "DEX and LUK +@4."
  },
  {
   "floor": 98,

@@ -79,6 +79,10 @@ export function wayEvent(game, e) {
     m.dash = m.buffered = m.rollAt = null;
     setRoute(game);
   }
+  if (e.k === 'discovery') {
+    w.finds.push(e.find);
+    game.float(m.u, e.message ?? e.find, 'note');
+  }
   if (e.k === 'find') {
     w.jars.push(e.jar);
     w.finds.push('jar');

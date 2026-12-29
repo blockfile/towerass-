@@ -2,6 +2,7 @@ import { propertyName } from './properties.js';
 import { ENEMIES } from './foes.js';
 import { floorOf, regionOf } from './floors.js';
 import { ITEM_TEMPLATES } from './items.js';
+import { VARIANT_HUNTS, VARIANT_CARD_RATE } from './discoveries.js';
 
 export const CARD_COPY_LIMIT = 2;
 const bossRates = { normal: .001, hard: .002, nightmare: .003, abyssal: .005, legendary: .01 };
@@ -353,10 +354,18 @@ for (const [id, perk] of Object.entries(hunt)) {
     : ` Take @${bonus}% less direct damage from ${propertyName(perk.property)} enemies.`;
 }
 
+const visitors = Object.fromEntries(Object.values(VARIANT_HUNTS).map(hunt => [hunt.id, hunt]));
+for (const { id, slot, stats, value } of Object.values(visitors)) {
+  recipes[id] = [slot, 'Attributes', `${stats.map(s => s.toUpperCase()).join(' and ')} +@${value}.`];
+}
+
 export const CARD_DEFS = Object.freeze(Object.fromEntries(Object.entries(recipes).map(([id, [slot, family, pattern]]) => {
-  const { floorId: floor, name, rank } = ENEMIES[id];
+  const visitor = visitors[id];
+  const { floorId: floor, name, rank } = ENEMIES[visitor?.base ?? id];
   const value = Number(pattern.match(/@(\d+(?:\.\d+)?)/)[1]);
-  return [id, { id, name, floor, room: floorOf(floor).name, region: regionOf(floor).name, rank: rank === 'boss' ? 'Boss' : 'Monster', hunt: hunt[id], slot, family, value, effect: pattern.replaceAll('@', '') }];
+  const card = { id, name, floor, room: floorOf(floor).name, region: regionOf(floor).name, rank: rank === 'boss' ? 'Boss' : 'Monster', hunt: hunt[id], slot, family, value, effect: pattern.replaceAll('@', '') };
+  if (visitor) Object.assign(card, { name: visitor.name, rank: 'Variant', base: visitor.base });
+  return [id, card];
 })));
 
 export function cardText(id, copies = 1) {
@@ -383,6 +392,7 @@ export function huntBonuses(values) {
 
 export function cardChance(id, difficultyId) {
   if (!Object.hasOwn(CARD_DEFS, id) || !Object.hasOwn(bossRates, difficultyId)) return 0;
+  if (CARD_DEFS[id].rank === 'Variant') return VARIANT_CARD_RATE;
   return CARD_DEFS[id].rank === 'Boss' ? bossRates[difficultyId] : .0003;
 }
 

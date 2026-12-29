@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CARD_COPY_LIMIT, DIFFICULTIES, SLOTS, cardChance, cardText, canTrade, rarityOf } from '@ascension/shared';
+import { CARD_COPY_LIMIT, DIFFICULTIES, SLOTS, VARIANT_CHANCE, cardChance, cardText, canTrade, rarityOf } from '@ascension/shared';
 import { collection, compatibleItems, filterCards, socketLayout, socketSlots } from '../lib/album.js';
 import { cx } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
@@ -34,6 +34,7 @@ function Source({ card, trade }) {
       <summary>Floor {card.floor} · {card.room} <span>Drop rates</span></summary>
       <div className="mt-2 grid gap-1">
         <p>{card.region}</p>
+        {card.rank === 'Variant' && <p>Look for rare tracks near the jar ({odds.format(VARIANT_CHANCE)} per run). Defeat the visitor and clear the floor to roll for this card.</p>}
         {card.rank === 'Boss' ? DIFFICULTIES.map(d => (
           <p key={d.id} className="flex justify-between gap-2">{d.name}<strong>{odds.format(cardChance(card.id, d.id))}</strong></p>
         )) : <p>All difficulties · {odds.format(cardChance(card.id, 'normal'))}</p>}
@@ -140,7 +141,7 @@ export default function CardAlbum({ c, itemId, cardId }) {
             onChange={e => browse(0, { ...filters, search: e.target.value })} />
           {select('status', 'Collection status', [['', 'All cards'], ['loose', 'Loose'], ['socketed', 'In gear'], ['found', 'Discovered'], ['missing', 'Missing']])}
           {select('slot', 'Gear slot', [['', 'All slots'], ...socketSlots.map(id => [id, SLOTS[id].name])])}
-          {select('rank', 'Card rank', [['', 'All ranks'], ['Boss', 'Boss'], ['Monster', 'Monster']])}
+          {select('rank', 'Card rank', [['', 'All ranks'], ['Boss', 'Boss'], ['Monster', 'Monster'], ['Variant', 'Variant']])}
         </div>
         {visible.length ? <div className="album-grid" style={{ '--columns': columns, '--rows': rows }}>
           {visible.map(card => <AlbumTile key={card.id} card={card} active={card.id === selected.id} onClick={() => inspect(card.id)} />)}

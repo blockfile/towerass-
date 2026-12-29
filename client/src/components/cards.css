@@ -12,6 +12,12 @@
   clip-path: polygon(14% 0,86% 0,100% 14%,100% 86%,86% 100%,14% 100%,0 86%,0 14%);
 }
 .monster-art.is-boss { --frame: #ffcd75; --glow: #a45937; }
+.monster-art.is-variant { --frame: #cfadff; --glow: #733da8; }
+.monster-art.is-variant img { filter: hue-rotate(85deg) saturate(1.5) drop-shadow(0 0 3px #a569fc); }
+.monster-art.is-variant::after {
+  content: ''; position: absolute; width: 23%; aspect-ratio: 1; top: 5%; right: 5%;
+  background: #ffe8b4; clip-path: polygon(50% 0, 66% 36%, 100% 50%, 66% 64%, 50% 100%, 34% 64%, 0 50%, 34% 36%);
+}
 .monster-art::before {
   content: '';
   position: absolute;

@@ -126,6 +126,7 @@ export class Player {
         else if (!h.reviving) this.send('revive', { target: ally.characterId, on: true });
       }
       if (!dir && low) dir = unit(this.x - prey.x || 0.01, this.z - prey.z);
+      if (!dir && !h.reviving && fight.raidView?.markers.length) dir = this.raidDirection();
       if (!dir && prey && !h.reviving) {
         const d = Math.hypot(prey.x - this.x, prey.z - this.z) || 1;
         const want = prey.radius + RANGE[h.classId];
@@ -163,6 +164,57 @@ export class Player {
     this.send('cast', { skill: s.key ?? s.id, tx: aim.x, tz: aim.z, ...(aim.characterId && { allyId: aim.id }) });
     const go = carried(s, Math.hypot(prey.x - this.x, prey.z - this.z) - prey.radius, this.yaw);
     if (go) this.dash = { ...go, until: now + 0.25 };
+  }
+
+  /** Respond only to visible signals, after the same delay as a normal attack.
+   * Existing dodges, avoiding blows and reviving a teammate take priority. */
+  raidDirection() {
+    const { fight, h, skill, rng, x, z } = this;
+    const markers = fight.raidView.markers.filter(m => {
+      if (m.kind === 'mirror' || m.kind === 'flame') return false;
+      if (!this.plans.has(m.id)) {
+        const delay = Math.max(.14, skill.reaction + SCREEN + this.gauss() * skill.spread);
+        this.plans.set(m.id, { notice: m.start + delay, lapse: rng.chance(skill.lapse) });
+      }
+      const p = this.plans.get(m.id);
+      // Persistent ledges are hard to miss twice.
+      return fight.now >= p.notice + (p.lapse ? 2 : 0);
+    });
+    const [first] = markers;
+    if (!first) return null;
+    if (first.kind === 'safe' || first.kind === 'rift') {
+      const refuge = markers.find(m => m.kind === 'safe');
+      if (!refuge) return null;
+      return Math.hypot(x - refuge.x, z - refuge.z) < refuge.r - .7 ? [0, 0] : unit(refuge.x - x, refuge.z - z);
+    }
+    if (first.outer) return Math.hypot(x, z) > first.r - .75 ? unit(-x, -z) : null;
+    if (first.kind === 'nova' || first.kind === 'judgment') {
+      // Pick a direction clear of overlapping blasts and still inside the arena.
+      const distance = (px, pz) => Math.min(...markers.map(m => {
+        const center = m.target ? fight.heroes.find(o => o.id === m.target) ?? m : m;
+        return Math.hypot(px - center.x, pz - center.z) - m.r;
+      }));
+      if (distance(x, z) > .65) return null;
+      let best = -Infinity;
+      let dir;
+      for (let i = 0; i < 12; i++) {
+        const dx = Math.sin(i * Math.PI / 6), dz = Math.cos(i * Math.PI / 6);
+        const px = x + 3 * dx, pz = z + 3 * dz;
+        const score = Math.min(distance(px, pz), ARENA_RADIUS - Math.hypot(px, pz));
+        if (score > best) [best, dir] = [score, [dx, dz]];
+      }
+      return dir;
+    }
+    // Send the closest free player to each flame, singer or star.
+    const free = fight.standing().filter(ally => ally.online);
+    for (const m of markers) {
+      if (!free.length) break;
+      const d = who => Math.hypot(m.x - who.x, m.z - who.z);
+      const nearest = free.reduce((a, b) => d(a) <= d(b) ? a : b);
+      if (nearest === h) return unit(m.x - x, m.z - z);
+      free.splice(free.indexOf(nearest), 1);
+    }
+    return null;
   }
 
   answer(b) {

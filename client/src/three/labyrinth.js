@@ -18,7 +18,7 @@ const off = (c, x, z) => { const [dx, dz] = [c.bx - c.ax, c.bz - c.az]; const l 
 export function buildLab(lab, floorId, look, signs, taken) {
   const s = new Site(floorId + 500);
   const all = [...new Set([...lab.legs.flat(), ...lab.stops.flat().flatMap((r) => [r.cell, ...r.in, ...r.out])])];
-  const rooms = all.filter((c) => c.k === 'room' || c.k === 'stair');
+  const rooms = all.filter((c) => c.k === 'room' || c.k === 'stair' || c.k === 'nook');
   const rock = (x, z, but) => { let d = 99; for (const c of all) if (c !== but) d = Math.min(d, off(c, x, z)); return d; };
   const shift = (from, x, z) => { const p = s.ground.pos; for (let i = from; i < p.length; i += 3) { p[i] += x; p[i + 2] += z; } };
   // One bed of flagstones under all passages and halls; its ragged rim lies under the walls.
@@ -63,6 +63,11 @@ export function buildLab(lab, floorId, look, signs, taken) {
       const first = dx * ux + dz * uz < 0 || !long;
       put(c, (first ? c.ax : c.bx) + dx * R, (first ? c.az : c.bz) + dz * R, a);
     }
+  }
+  // The side passage ends in a recessed chamber overlooking the shaft.
+  for (const { x, z } of lab.jars) {
+    for (const sign of [-1, 1]) s.put(brazier(s, { size: .7 }), { at: [x + sign * 2.35, 0, z - 2.9] });
+    s.put(arch(s, { w: 3.6, h: 2.75, depth: .7, pier: .6, tint: look.wall, trim: look.accent }), { at: [x, 0, z - 3.5] });
   }
   // A pair of warm lights frame the entrance and the stair.
   for (const t of [lab.start, lab.stair]) for (const side of [-1, 1]) {

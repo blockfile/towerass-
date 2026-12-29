@@ -181,8 +181,9 @@ export function ItemPower({ item, className }) {
 
 /** Where a piece comes from. Each is found on one floor only. */
 function origin({ templateId, tradeStatus }) {
-  const { boss, floor } = ITEM_TEMPLATES[templateId];
+  const { boss, floor, keeper } = ITEM_TEMPLATES[templateId];
   if (tradeStatus === 'bound') return 'You came to the Tower with it';
+  if (keeper) return `Hidden keeper · ${keeper} on floor ${floor}`;
   return boss ? `Left behind by ${ENEMIES[boss].name} on floor ${floor}` : `Found on floor ${floor}, ${floorOf(floor).name}`;
 }
 

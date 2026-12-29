@@ -141,6 +141,7 @@ function Finer({ filters, set, tall }) {
           <Select label="Card rank" hideLabel={!tall} value={filters.rank ?? ''} onChange={(e) => set({ rank: e.target.value })}>
             <option value="">Every rank</option>
             <option value="Monster">Monster</option>
+            <option value="Variant">Variant</option>
             <option value="Boss">Boss</option>
           </Select>
         </>

@@ -9,6 +9,7 @@ const blank = {
   boss: null, // { name, title, hp, maxHp, brk, broken, wounded, statuses: [{ id, until, span, v }] }
   me: null, // { classId, level, skills, levels, hp, maxHp, mana, maxMana, shield, charges, maxCharges, potions, focus, down, statuses: [{ id, until, v }] }
   allyId: null, // Manual support target, or automatic targeting.
+  encounters: [],
   allies: [], // { id, name, classId, level, hp, maxHp, shield, down, offline, revive, statuses: [id] }
   songs: [], // { s: skill, by: name, mine, near, until }
   banner: null, // { key, title, sub, tone }

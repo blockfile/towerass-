@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ITEM_TEMPLATES, KEEPER_CHANCE, KEEPER_GEAR_RATE, SECRET_KEEPERS, VARIANT_CHANCE, VARIANT_HUNTS } from '@ascension/shared';
 import { BOUND, cardCapacity, cardChance, CLASSES, FINE_FLOOR, LEAST, SLOTS, STATS, difficultyOf, dropChances, floorOf, itemProfile, modsOfItem, lootOf, powerWords, rarityOf, rarityRank, relicOf, weaponClass } from '@ascension/shared';
 import { DropTable, FarmingOdds, findWords } from './DropChances.jsx';
 import { CardInfo } from './CardArt.jsx';
@@ -6,6 +7,7 @@ import { ItemIcon } from './icons.jsx';
 import { Button, Dialog } from './ui.jsx';
 
 function lootLabel(piece, rarity) {
+  if (piece.keeper) return `Hidden keeper · Rare+ necklace · ${powerWords(piece.power)}`;
   if (piece.boss) return `Relic (${rarityOf(LEAST.relic).name}+) · ` + SLOTS[piece.slot].name + ' · ' + powerWords(piece.power);
   const job = weaponClass(piece.weapon);
   const { affinity, weights, subs, power } = itemProfile(piece, rarity);
@@ -16,7 +18,8 @@ function lootLabel(piece, rarity) {
   return [profile, ...(sockets ? [sockets + (sockets === 1 ? ' socket' : ' sockets')] : []), ...stats].join(' · ');
 }
 function Picture({ piece, preview, className }) {
-  const rarity = piece.boss && rarityRank(preview) < rarityRank(LEAST.relic) ? LEAST.relic : preview;
+  const minimum = piece.keeper ? LEAST.first : piece.boss ? LEAST.relic : 'common';
+  const rarity = rarityRank(preview) < rarityRank(minimum) ? minimum : preview;
   return <ItemIcon item={{ templateId: piece.id, rarity }} art className={className} />;
 }
 
@@ -28,9 +31,13 @@ export default function FloorLoot({ floorId, difficultyId, classId, compact = fa
   const choices = dropChances(floorId, difficultyId);
   const preview = choices.some(r => r.id === selected) ? selected : choices[0].id;
   const floor = floorOf(floorId);
+  const keeper = SECRET_KEEPERS[floorId];
+  const visitor = VARIANT_HUNTS[floorId];
   const monsters = [floor.boss, ...floor.minions];
+  if (visitor) monsters.push(visitor.id);
   const relic = relicOf(floor.boss);
   const pieces = [relic, ...lootOf(floorId)];
+  if (keeper) pieces.push(ITEM_TEMPLATES[keeper.gear]);
   const ownWeapon = pieces.find(p => p.weapon === CLASSES[classId].weapon);
   const highlights = [relic, ownWeapon, ...pieces.filter(p => !p.boss && !p.weapon)].filter(Boolean).slice(0, 4);
   return (
@@ -57,6 +64,7 @@ export default function FloorLoot({ floorId, difficultyId, classId, compact = fa
         </div>
         {cards ? (
           <section aria-label="Monster cards">
+            {visitor && <p className="mb-2 text-sm text-bone-dim">Rare tracks appear near the jar in {VARIANT_CHANCE * 100}% of runs. Only {visitor.name} drops the variant card.</p>}
             <p className="mb-2 flex justify-between text-sm text-bone-dim"><strong className="text-gold">{difficultyOf(difficultyId).name}</strong>Chance per kill</p>
             <ul className="grid gap-2">
               {monsters.map(id => (
@@ -74,6 +82,7 @@ export default function FloorLoot({ floorId, difficultyId, classId, compact = fa
           <div><strong>{relic.name}</strong><p>{findWords(difficultyId)}</p></div>
         </div>
         <FarmingOdds floorId={floorId} difficultyId={difficultyId} />
+        {keeper && <p className="mb-3 text-sm text-bone-dim"><strong className="text-gold">{keeper.name}</strong> appears near the jar in {KEEPER_CHANCE * 100}% of runs. Defeat this keeper and clear the floor for a {KEEPER_GEAR_RATE * 100}% chance at {keeper.title}.</p>}
         {ownWeapon && <p className="mb-3 text-sm text-bone-dim">Any job can find and sell these weapons. Each job equips its own. Your first clear also gives <strong className="text-gold">{ownWeapon.name}</strong> at Rare or better.</p>}
         <p className="mb-2 text-sm text-bone-dim">Each item has fixed traits. Higher rarities unlock more of them. A job name on an accessory or armor suggests a build.</p>
         <div role="group" aria-label="Preview rarity" className="mb-3 flex flex-wrap items-center gap-1.5">

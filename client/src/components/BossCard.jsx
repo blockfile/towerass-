@@ -1,6 +1,6 @@
 import MonsterProfile from './MonsterProfile.jsx';
 import useFace from '../lib/useFace.js';
-import { ENEMIES, PARTY_LIMIT, PATTERNS, PRESSURE_PEAK, PRESSURE_START, STATUSES, bossOf, bossPressure, floorOf, recommendedParty } from '@ascension/shared';
+import { RAID_NAMES, REGION_RULES, fightsOn, ENEMIES, PARTY_LIMIT, PATTERNS, PRESSURE_PEAK, PRESSURE_START, STATUSES, bossOf, bossPressure, floorOf, recommendedParty } from '@ascension/shared';
 import { cx } from '../lib/format.js';
 import HoverTip from './HoverTip.jsx';
 import StatusTip from './StatusTip.jsx';
@@ -25,6 +25,7 @@ export default function BossCard({ floorId, className, label }) {
         {label}
         <h2 className="boss-name text-[1.75rem]">{boss.name}</h2>
         <MonsterProfile key={boss.id} boss={boss} />
+        {RAID_NAMES[floorId] && <p className="mt-1 text-sm font-bold text-gold">{RAID_NAMES[floorId]}</p>}
         <p className="boss-words mt-1.5 leading-snug">{boss.desc}</p>
         <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm font-bold leading-tight text-[#ffbfaf]" aria-label="Boss ailments">
           {Object.entries(boss.ailments).map(([move, { id, time, value }]) => (
@@ -41,10 +42,13 @@ export default function BossCard({ floorId, className, label }) {
 
 /** The lesser enemies of a floor: the wave before its boss. */
 export function Company({ floorId, className }) {
-  const { minions } = floorOf(floorId);
+  const { minions, region } = floorOf(floorId);
+  const count = fightsOn(floorId);
+  const [terrain, tip] = REGION_RULES[region];
   return (
     <section aria-labelledby="company" className={cx('company', className)}>
-      <h2 id="company" className="mb-1.5 font-body text-sm font-normal text-bone-dim">Before the boss</h2>
+      <h2 id="company" className="mb-1.5 font-body text-sm font-normal text-bone-dim">{count ? <>{count} {count === 1 ? 'room' : 'rooms'} · <b className="text-gold">{terrain}</b></> : 'Summit approach · No guard rooms'}</h2>
+      {count > 0 && <p className="mb-2 text-sm leading-tight">{tip}</p>}
       <ul className={cx('grid grid-cols-2 gap-x-3 gap-y-2', minions.length > 2 && 'sm:grid-cols-3')}>
         {minions.map((id) => (
           <li key={id} className="flex min-w-0 items-center gap-2.5">

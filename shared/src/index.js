@@ -26,7 +26,9 @@ export * from './superior.js';
 export * from './weave.js';
 
 export * from './labyrinth.js';
+export * from './encounters.js';
 export * from './signs.js';
+export * from './discoveries.js';
 
 export * from './bound.js';
 

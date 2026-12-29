@@ -46,7 +46,10 @@ test('the smith offers loose matching cards and prioritizes weapons with room to
 
 test('album counts loose copies, installed copies and discoveries independently', () => {
   const cards = collection(character);
-  assert.equal(cards.length, 301);
+  assert.equal(cards.length, 309);
+  assert.equal(cards.filter(c => c.rank !== 'Variant').length, 301);
+  assert.equal(filterCards(cards, { rank: 'Variant' }).length, 8);
+  assert.deepEqual(filterCards(cards, { rank: 'Variant', search: 'Floor 37' }).map(c => c.id), ['borealFox']);
   assert.equal(filterCards(cards, { status: 'missing' }).length, cards.length - 3);
   assert.equal(filterCards(cards, { status: 'found' }).length, 3);
   assert.equal(filterCards(cards, { status: 'loose' })[0].loose, 2);

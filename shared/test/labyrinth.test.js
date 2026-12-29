@@ -123,6 +123,22 @@ test('a shot flies to the wall of a long room and no further', () => {
   }
 });
 
+test('the compass waits for space to turn when returning from a side chamber', () => {
+  const lab = labyrinth(83, 20816);
+  const cells = openCells(lab, []), g = ground(cells);
+  for (const { cell } of lab.stops[0]) {
+    const to = compass(cells, [cell]);
+    const goal = ground([cell]);
+    let { x, z } = lab.jars[0];
+    for (let i = 0; i < 400 && !on(goal, x, z, 1.2); i++) {
+      const p = to(x, z);
+      const d = Math.hypot(p.x - x, p.z - z);
+      [x, z] = g.step(x, z, .25 * (p.x - x) / d, .25 * (p.z - z) / d);
+    }
+    assert.ok(on(goal, x, z, 1.2), 'walked from the jar to the chosen gate');
+  }
+});
+
 test('the compass leads from everywhere to the next room', () => each((lab, f) => {
   if (f % 5) return;
   const cells = openCells(lab, []);

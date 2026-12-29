@@ -83,6 +83,7 @@ export const enemies = {
       foe.cardEligible = false;
     }
     foe.dead = true;
+    if (this.lab) this.endDiscovery(foe);
     foe.hp = 0;
     this.interrupt(foe);
     this.emit('die', { id: foe.id });
@@ -90,7 +91,8 @@ export const enemies = {
     this.rememberFallen(foe);
     if (this.stage !== 'wave') return;
     this.killed += 1;
-    if (this.foes.every((f) => f.dead)) this.takeBreath();
+    if (this.trial) this.trialKill(foe);
+    else if (this.foes.every((f) => f.dead)) this.takeBreath();
   },
 
   // ---------------------------------------------------------------- choosing
@@ -98,7 +100,7 @@ export const enemies = {
   tickFoe(foe, dt) {
     if (foe.dead) return;
     this.tickStatuses(foe);
-    if (foe.dead || this.now < foe.inertUntil) return;
+    if (foe.dead || foe.singer || this.now < foe.inertUntil) return;
     if (this.now > foe.poisedAt + 3) foe.poise = Math.max(0, foe.poise - 2.5 * dt);
     if (foe.brokenUntil > this.now || this.held(foe)) return;
     if (foe.motion) this.runMotion(foe);
@@ -107,6 +109,7 @@ export const enemies = {
     const afraid = foe.statuses.has('frightened');
     if (afraid && !foe.boss) return this.flee(foe, dt);
 
+    if (this.trial && this.trialMove(foe, dt)) return;
     const marks = this.marks(foe);
     const taunter = this.standing().find((h) => h.statuses.has('taunt'));
     if (taunter) foe.target = taunter;

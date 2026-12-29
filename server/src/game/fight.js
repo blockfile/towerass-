@@ -1,3 +1,7 @@
+import { trials } from './trials.js';
+import { terrain } from './terrain.js';
+import { raid } from './raid.js';
+import { discoveries } from './discoveries.js';
 import { initCards, startRoom } from './cardActions.js';
 /**
  * One running fight. Pure: no sockets, database or clock; times are seconds of room time.
@@ -125,6 +129,8 @@ export class Fight {
     this.fromStair = from === 'stair';
     this.ground = ARENA;
     this.walked = 0;
+    this.encounterKey = '[]';
+    this.sealsBroken = 0;
     this.partyFor = recommendedParty(floorId);
     this.lab = !this.fromStair && day != null ? labyrinth(floorId, day) : null;
     if (this.lab) this.startWay();
@@ -162,6 +168,11 @@ export class Fight {
     if (!this.result && dt > 0) {
       this.runStage();
       if (this.stage === 'way') this.runWay(dt);
+      if (this.lab && !this.result) {
+        this.tickDiscoveries(dt);
+        if (this.stage === 'wave') this.tickTrial(dt);
+      }
+      if (this.stage === 'boss') this.tickRaid(dt);
       for (const h of this.heroes) if (!h.gone) this.tickHero(h, dt);
       for (const f of this.foes) this.tickFoe(f, dt);
       this.releaseSpells();
@@ -175,6 +186,13 @@ export class Fight {
       this.spreadRings();
       for (const h of this.heroes) if (!h.gone) this.tellFreeCasts(h);
       this.foes = this.foes.filter((f) => !f.dead);
+      // Keep late joins and live clients on the same server clock. Static markers only travel once.
+      const encounters = this.encounters();
+      const key = JSON.stringify(encounters);
+      if (key !== this.encounterKey) {
+        this.encounterKey = key;
+        this.emit('encounters', { encounters: JSON.parse(key) });
+      }
     }
     const out = this.events;
     this.events = [];
@@ -216,11 +234,16 @@ export class Fight {
     });
   }
 
+  encounters() {
+    if (this.result) return [];
+    return [this.trialView, this.terrainView, this.discoveryView, this.raidView].filter(Boolean);
+  }
+
   view(characterId) {
     const me = this.hero(characterId);
     return {
       floorId: this.floorId, monsterLevel: this.scale.level, difficultyId: this.difficultyId, stage: this.stage, until: this.stageUntil, walked: r3(this.walked),
-      way: this.wayView(),
+      way: this.wayView(), encounters: this.encounters(),
       units: [...this.heroes.filter((h) => !h.gone).map((h) => this.heroView(h)), ...this.foes.map((f) => this.foeView(f))],
       u: this.snapshot(),
       blows: this.blows.map((b) => this.blowView(b)),
@@ -289,7 +312,7 @@ export class Fight {
   progress() {
     if (this.stage === 'won') return 1;
     const boss = this.boss;
-    const wave = this.waveSize ? WAVE_SHARE * (this.killed / this.waveSize) : 0;
+    const wave = this.waveSize ? WAVE_SHARE * (Math.min(1, this.killed / this.waveSize)) : 0;
     if (this.fromStair) return boss ? r3((1 - WAVE_SHARE) * (1 - Math.max(0, boss.hp) / boss.maxHp)) : 0;
     if (this.lab && !boss) {
       if (!this.lab.need) return this.stage === 'breath' ? WAVE_SHARE : 0;
@@ -320,8 +343,9 @@ export class Fight {
         if (h.down) this.raise(h);
         else this.heal(h, h.stats.hp * 0.2);
       }
-      this.boss = this.spawn(this.floor.boss, ...this.stageFor(8.5), BOSS_INTRO);
+      this.boss = this.spawn(this.floor.boss, ...this.stageFor(8.5), BOSS_INTRO, false, { hpScale: 1 - Math.min(6, this.sealsBroken) * 0.02 });
       this.boss.cardEligible = true;
+      this.startRaid(this.boss);
     }
   }
 
@@ -360,7 +384,7 @@ export class Fight {
     this.rings = [];
   }
 
-  spawn(enemyId, x, z, inert = 0.9, crowned = false) {
+  spawn(enemyId, x, z, inert = 0.9, crowned = false, options = {}) {
     const def = ENEMIES[enemyId];
     // A wide party cannot lower the level at entry and then shed its extra HP by leaving.
     const heads = this.scale.mixed ? this.heroes.length : Math.max(1, this.heroes.filter(h => !h.gone).length);
@@ -378,6 +402,13 @@ export class Fight {
       foe.crowned = true;
       foe.hp = foe.maxHp = Math.round(foe.hp * SIGNS.crown.hp);
     }
+    const { hpScale = 1, speedScale = 1, atkScale = 1, mirrorOf, singer } = options;
+    if (mirrorOf) foe.mirrorOf = mirrorOf;
+    if (singer) foe.singer = true;
+    foe.hp = foe.maxHp = Math.max(1, Math.round(foe.hp * hpScale));
+    foe.atk *= atkScale;
+    foe.speed *= speedScale;
+    if (this.lab) this.applyDiscovery(foe);
     this.foes.push(foe);
     this.emit('spawn', { unit: this.foeView(foe), at: r3(this.now), wake: r3(foe.inertUntil) });
     return foe;
@@ -438,8 +469,8 @@ export class Fight {
     return { id: h.id, kind: 'hero', characterId: h.characterId, name: h.name, classId: h.classId, level: h.level, look: h.look, maxHp: h.stats.hp, maxMana: h.stats.mana, speed: r2(moveSpeed(h.stats)), online: h.online, ward: h.shield ? r3(h.shieldUntil) : 0, st: this.statusList(h) };
   }
   foeView(f) {
-    return { id: f.id, kind: 'foe', enemyId: f.enemyId, level: f.level, crowned: f.crowned, boss: f.boss, ...(f.pressure && { pressure: f.pressure, wake: f.inertUntil }), maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
+    return { id: f.id, kind: 'foe', ...(f.mirrorOf && { mirrorOf: f.mirrorOf }), ...(f.singer && { singer: true }), enemyId: f.enemyId, level: f.level, crowned: f.crowned, boss: f.boss, ...(f.pressure && { pressure: f.pressure, wake: f.inertUntil }), maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
   }
 }
 
-Object.assign(Fight.prototype, bound, way, ways, heroes, skills, statuses, unseen, enemies, missiles, necromancy);
+Object.assign(Fight.prototype, bound, trials, terrain, raid, discoveries, way, ways, heroes, skills, statuses, unseen, enemies, missiles, necromancy);

@@ -211,6 +211,8 @@ export const skills = {
   },
 
   launch(h, skill, job, hit, at) {
+    if (this.stage === 'boss') this.rememberRaidSkill(h, skill);
+    if (this.trial) this.strikeMarker(h, skill, job);
     if (h.cards) spent(this, h, job);
     if (skill.ends) this.effects.push({
       h, at: hit + skill.ends.after, first: true,
@@ -492,7 +494,7 @@ export const skills = {
   wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a, summon, ignore = 0, final = false }) {
     // Echoes start from raw damage. A final card proc is already based on damage dealt.
     const rate = final ? 100 : damageRate(this, h, foe, e ?? PERIODIC[dot]);
-    const taken = 1 - mitigation(foe.armor * (1 - ignore), h.level);
+    const taken = (1 - (foe.ward ?? 0)) * (1 - mitigation(foe.armor * (1 - ignore), h.level));
     const n = Math.max(1, Math.round(final ? amount : amount * exposure(this.now - this.walked) * taken * allDamage(this, h, foe) * (rate / 100)));
     h.tally.damage += Math.min(n, foe.hp);
     foe.hp -= n;

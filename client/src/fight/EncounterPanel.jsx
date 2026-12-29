@@ -1,0 +1,56 @@
+import { useEffect, useRef } from 'react';
+import { Vector3 } from 'three';
+import './encounterPanel.css';
+
+const bad = new Set(['crack', 'danger', 'frost', 'poison', 'ambush', 'judgment', 'nova', 'rift', 'trap', 'bridge', 'gravity']);
+// Use the live scene camera even while React and the network are idle.
+function Label({ game, marker }) {
+  const ref = useRef();
+  useEffect(() => {
+    const v = new Vector3();
+    const follow = now => {
+      const el = ref.current;
+      if (!el || !game.camera) return;
+      const m = marker;
+      const target = m.target != null && game.units.get(m.target);
+      const p = game.project(v.set(target?.x ?? m.x, .08, (target?.z ?? m.z) + Math.min(1.7, m.r * .65)));
+      el.hidden = v.z > 1 || v.z < -1 || p.y < 0 || p.y > game.size.height;
+      el.style.transform = 'translate3d(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px,0) translateX(-50%)';
+      const left = m.until - now;
+      el.lastChild.textContent = left > 0 && left <= 9 ? ' ' + Math.ceil(left) + 's' : '';
+    };
+    game.watchers.add(follow);
+    return () => game.watchers.delete(follow);
+  }, [game, marker]);
+  return <span className="encounter-label" hidden ref={ref} data-danger={bad.has(marker.kind) || (marker.kind === 'water' && !marker.outer) || undefined}>
+    {marker.label}<b />
+  </span>;
+}
+
+export default function EncounterPanel({ game, encounters }) {
+  const markers = encounters.flatMap(e => e.markers);
+  // Art already carries the shapes of repeated tiles. Place one caption on a breaking span.
+  const captions = markers.filter((m, i) => {
+    if (!m.label) return false;
+    if (m.kind === 'portal' && markers.some(p => p.kind === 'platform' && Math.hypot(p.x - m.x, p.z - m.z) < p.r)) return false;
+    return !['water', 'bridge', 'nova', 'mirror', 'crack'].includes(m.kind) ||
+      markers.findIndex(other => other.kind === m.kind) === i;
+  });
+  return (
+    <>
+      {encounters.some(e => e.darkness) && <div className="night-veil" />}
+      <div aria-hidden="true" className="encounter-markers">
+        {captions.map(m => <Label key={m.id} game={game} marker={m} />)}
+      </div>
+      <aside className={'encounter-panel at-' + game.stage} aria-label="Current objectives">
+        {encounters.map((e, i) => (
+          <div key={e.title} className="encounter-task" data-secondary={i > 0 || undefined}>
+            <strong>{e.title}</strong>
+            {e.progress && <b>{e.progress}</b>}
+            <span>{e.hint}</span>
+          </div>
+        ))}
+      </aside>
+    </>
+  );
+}

@@ -11,10 +11,11 @@ import './cards.css';
 export default function CardArt({ id, size = 64, className }) {
   const ref = useRef(null);
   const near = useNear(ref, '100px');
-  const face = useFace(near ? id : null);
-  const boss = CARD_DEFS[id]?.rank === 'Boss';
+  const card = CARD_DEFS[id];
+  const face = useFace(near ? (card?.base ?? id) : null);
+  const boss = card?.rank === 'Boss';
   return (
-    <span ref={ref} className={cx('monster-art', boss && 'is-boss', className)} style={{ width: size }} aria-hidden="true">
+    <span ref={ref} className={cx('monster-art', boss && 'is-boss', card?.rank === 'Variant' && 'is-variant', className)} style={{ width: size }} aria-hidden="true">
       {face ? <img alt="" src={face} /> : <Glyph id={boss ? 'crown' : 'int'} className="size-2/5" />}
     </span>
   );
