@@ -12,6 +12,8 @@ const paths = [
   'M32 4 45 22 32 56 19 22Z M15 20 25 52 5 26Z M49 20 39 52 59 26Z',
   'M3 32Q31 0 61 32Q31 64 3 32Z M21 32A11 11 0 1 0 43 32A11 11 0 1 0 21 32 M27 32 32 24 37 32 32 40Z',
 ];
+const directions = ['up', 'right', 'down', 'left'];
+
 export function Rune({ id = 0 }) {
   return <svg viewBox="0 0 64 64" aria-hidden="true"><path d={paths[id]} fill={colors[id]} fillRule="evenodd" /></svg>;
 }
@@ -100,10 +102,10 @@ function tile(b, i) {
   if (kind === 'stars') return ['Star '+(i+1), <span className="star-gem">✦</span>, b.lit.includes(i)];
   if (kind === 'shards') return ['Fragment '+(i+1), <Crest n={n} variant={b.crest} index={v}/>, b.selected === i];
   if (kind === 'witness') return [people[i], <><Rune id={i}/><strong>{people[i]}</strong><span>{people[v.who]} {v.guilty ? 'lies.' : 'is honest.'}</span></>];
-  if (kind === 'rings' || kind === 'gears') return ['Wheel '+(i+1)+', position '+v+', target '+b.target[i], <svg viewBox="0 0 64 64">
+  if (kind === 'rings' || kind === 'gears') return ['Wheel '+(i+1)+', pointing '+directions[v]+', target '+directions[b.target[i]], <svg viewBox="0 0 64 64">
     <circle cx="32" cy="32" r="22" fill="#0b1428" stroke="#879db2" strokeWidth="2"/>
     <path transform={'rotate('+90*b.target[i]+' 32 32)'} d="M23 3 32 13 41 3Z" fill="#ffce66"/>
-    <g className="seal-hand" style={{transform:'rotate('+90*v+'deg)'}}><path d="M32 12 25 34 32 45 39 34Z" fill="#83ede2"/><circle cx="32" cy="32" r="3" fill="#0b1428"/></g>
+    <g className="seal-hand" transform={'rotate('+90*v+' 32 32)'}><path d="M32 12 25 34 32 45 39 34Z" fill="#83ede2"/><circle cx="32" cy="32" r="3" fill="#0b1428"/></g>
   </svg>, v === b.target[i]];
   if (kind === 'water') return ['Vessel '+(i+1)+', '+v+' of '+b.target[i], <><svg viewBox="0 0 50 90">
     <rect x="7" y="6" width="36" height="76" rx="8" fill="#101932" stroke="#92afc0" strokeWidth="2"/>
