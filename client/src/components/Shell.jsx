@@ -13,6 +13,7 @@ import canDraw from '../town/canDraw.js';
 import FieldActions from './FieldActions.jsx';
 import './field.css';
 import AudioSettings from './AudioSettings.jsx';
+import { HudSettings, useExplorationHud } from './ExplorationHud.jsx';
 import Experience from './Experience.jsx';
 import { Button, Dialog, Loading, Money, Slab, toast } from './ui.jsx';
 
@@ -116,7 +117,7 @@ function HeroMenu({ me, inTown }) {
         <span className="field-medallion">
           <span className="town-portrait">
             <ClassIcon id={c.classId} className="size-6" />
-            {canDraw() && <Suspense fallback={null}><TownPortrait character={c} /></Suspense>}
+            {canDraw() && <Suspense fallback={null}><TownPortrait character={c} live={inTown} /></Suspense>}
           </span>
           <b>{c.level}</b>
         </span>
@@ -223,7 +224,7 @@ export function PartyStrip({ party, heroId, tower = false, inTown = false }) {
   );
 }
 
-function FieldTools({ character, wallet }) {
+function FieldTools({ character, wallet, hud }) {
   const [settings, setSettings] = useState(false);
   return (
     <div className="field-tools">
@@ -237,6 +238,7 @@ function FieldTools({ character, wallet }) {
       </button>
       {settings && <Dialog open title="Settings" onClose={() => setSettings(false)} className="w-[min(92vw,25rem)]">
         <AudioSettings />
+        <HudSettings hud={hud} />
         <Button className="mt-5 w-full" size="sm" onClick={() => setSettings(false)}>Done</Button>
       </Dialog>}
     </div>
@@ -246,6 +248,7 @@ function FieldTools({ character, wallet }) {
 export default function Shell({ wallet = null }) {
   const { data: me } = useMe();
   const { pathname } = useLocation();
+  const hud = useExplorationHud(pathname === '/tower' || pathname === '/town' ? pathname : null);
   const { party } = useParty();
   if (!me) return null;
   const c = me.character;
@@ -253,7 +256,7 @@ export default function Shell({ wallet = null }) {
   const room = pathname === '/party' && hall;
   const profile = <HeroMenu me={me} inTown={inTown} />;
   const actions = <FieldActions character={c} inTown={inTown} />;
-  const tools = <FieldTools character={c} wallet={wallet} />;
+  const tools = <FieldTools character={c} wallet={wallet} hud={hud} />;
   const status = me.fight && pathname !== '/tower' ? (
     <div className="field-return">
       <span>{floorOf(me.fight.floorId).name} · Floor {me.fight.floorId}</span>
@@ -263,7 +266,7 @@ export default function Shell({ wallet = null }) {
     <PartyStrip party={party} heroId={c.id} inTown={inTown} />
   );
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col" data-hud={hud.mode} data-resting={hud.idle || undefined}>
       <a href="#main" className="sr-only z-50 bg-bone px-4 py-2 text-dusk-950 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
       {!inTown && <>
         <header className="field-tray">{profile}{actions}{tools}</header>
@@ -272,7 +275,7 @@ export default function Shell({ wallet = null }) {
       <main id="main" tabIndex={-1} className="relative isolate flex flex-1 flex-col outline-none">
         {room && <div key={room} className="room" aria-hidden="true"><img src={room} alt="" onLoad={(e) => e.currentTarget.classList.add('is-here')} /></div>}
         <Suspense fallback={<Loading />}>
-          <Outlet context={{ profile, actions, tools, status }} />
+          <Outlet context={{ profile, actions, tools, status, hud }} />
         </Suspense>
       </main>
     </div>

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { CLASSES, difficultyOf, floorOf, levelFor, levelsShort } from '@ascension/shared';
+import { CLASSES, ITEM_TEMPLATES, SLOTS, SUPERIOR, difficultyOf, floorOf, levelFor, levelsShort } from '@ascension/shared';
 import { ClassIcon } from '../components/Shell.jsx';
-import { Glyph } from '../components/icons.jsx';
+import { Glyph, ItemIcon } from '../components/icons.jsx';
+import useFace from '../lib/useFace.js';
 import { Button, Slab } from '../components/ui.jsx';
 import { cx, number } from '../lib/format.js';
 import { useMe } from '../lib/me.js';
@@ -77,7 +78,26 @@ function useAsked() {
 }
 const NEWS = { asking: '', asked: 'Invitation sent.', declined: 'Your invitation was turned down.' };
 
+function WornGear({ look }) {
+  const gear = Object.values(SLOTS).filter(slot => ITEM_TEMPLATES[look?.[slot.id]?.id]);
+  if (!gear.length) return null;
+  return (
+    <section className="town-inspect">
+      <h3>Equipped gear</h3>
+      <ul>{gear.map(slot => {
+        const { id, rarity, enhance } = look[slot.id];
+        const label = (enhance ? '+' + enhance + ' ' : '') + ITEM_TEMPLATES[id].name;
+        return <li key={slot.id} style={{ color: `var(--color-rarity-${rarity})` }}>
+          <ItemIcon art item={{ templateId: id, rarity }} className="size-9 shrink-0" />
+          <span><small>{slot.name}</small>{label}</span>
+        </li>;
+      })}</ul>
+    </section>
+  );
+}
+
 export function PlayerCard({ hero, town, byKeys, onClose }) {
+  const face = useFace(hero.classId, hero.look);
   const { party } = useParty();
   const muted = useMuted((s) => !!s[hero.characterId]);
   const [asked, ask] = useAsked();
@@ -86,7 +106,13 @@ export function PlayerCard({ hero, town, byKeys, onClose }) {
   return (
     <Panel title={hero.name} byKeys={byKeys} onClose={onClose} closeLabel={`Close ${hero.name}’s card`}>
       <div className="scroll-thin min-h-0 overflow-y-auto px-4 pb-4">
-        <p className="flex items-center gap-2 text-bone-dim"><ClassIcon id={hero.classId} className="size-5" />{rank(hero)}</p>
+        <div className="flex items-center gap-3">
+          {face ? <img src={face} alt="" className="size-14 rounded-full border border-gold bg-dusk-800" /> : <ClassIcon id={hero.classId} className="size-10" />}
+          <div>
+            <p className="font-bold text-gold">{SUPERIOR[hero.job]?.name ?? CLASSES[hero.classId].name} {hero.jobLevel && ' · Job ' + hero.jobLevel}</p>
+            <p className="text-sm text-bone-dim">{rank(hero)}</p>
+          </div>
+        </div>
         <dl className="mt-3 grid grid-cols-2 gap-x-4">
           <div>
             <dt className="text-sm text-bone-dim">Power</dt>
@@ -98,6 +124,7 @@ export function PlayerCard({ hero, town, byKeys, onClose }) {
           </div>
         </dl>
         {hero.top > 0 && <p className="text-sm text-bone-dim">Cleared {floorOf(hero.top).name}</p>}
+        <WornGear look={hero.look} />
         <div className="mt-4 grid grid-cols-2 gap-2">
           {ours || hero.party ? (
             <p className="col-span-2 flex items-center gap-2 font-bold">
@@ -111,6 +138,7 @@ export function PlayerCard({ hero, town, byKeys, onClose }) {
           )}
           <Button size="sm" onClick={() => town.approach(hero.characterId)}>Walk over</Button>
           <Button size="sm" onClick={() => town.mute(hero.characterId, !muted)}>{muted ? 'Unmute' : 'Mute'}</Button>
+          <Button size="sm" className="col-span-2" to={'/market?seller=' + encodeURIComponent(hero.name)}>Browse market stall</Button>
         </div>
         {party && !ours && !hero.party && levelsShort(hero.level, party.floorId, party.difficultyId) > 0 && (
           <p className="mt-2 text-sm text-[#ff9aa9]">Your party goes to floor {party.floorId}, which needs level {levelFor(party.floorId, party.difficultyId)}.</p>

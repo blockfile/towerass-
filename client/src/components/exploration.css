@@ -1,0 +1,40 @@
+.exploration-options { margin-top: 1rem; border-top: 1px solid #af925e55; }
+.exploration-options legend { padding-right: .75rem; color:#ffe1a6; font-weight:700; }
+.exploration-options div { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; margin:.65rem 0; }
+.exploration-options label {
+  display:flex; gap:.5rem; align-items:center; padding:.6rem;
+  border-radius:7px; cursor:pointer; font-weight:650; background:#0b172d; border:1px solid #40536e;
+}
+.exploration-options input { accent-color:#ffcf80; }
+.exploration-options label:has(:checked) { color:#ffe1ae; background:#453329; border-color:#e2ad5f; }
+.exploration-options p { color:#c5d4e6; font-size:.9rem; line-height:1.35; }
+
+/* The same controls remain in the keyboard and touch paths in all four views. */
+[data-hud=Immersive] :is(.town-west,.town-east,.town-title,.town-routes,.town-hud .field-actions,
+  .tower-directory,.fd-place,.floor-dial,.tower-mobile,.field-tray:has(+ main .tower-map)) { transition:opacity .22s; }
+[data-resting]:not(:has(dialog[open], :focus-visible, .town-panel, .town-chat.is-open, .town-speech, #hero-menu, .town-prompt, .field-party, .field-return, .tower-party, .town-routes .is-walking))
+  :is(.town-west,.town-east,.town-title,.town-routes,.town-hud .field-actions,.tower-directory,.fd-place,.floor-dial,.tower-mobile,.field-tray:has(+ main .tower-map)) {
+  opacity:.19;
+  transition-duration:1.25s;
+}
+[data-hud=Minimal] .town-hud :is(.town-next,.town-presence,.experience,.town-wing,.town-routes button > span:nth-child(2)),
+[data-hud=Minimal] .town-hud .field-action > span:last-child,
+[data-hud=Minimal] .tower-map .fd-lore { display:none; }
+[data-hud=Minimal] .town-hud .field-profile { min-height:var(--portrait); }
+[data-hud=Minimal] .town-hud .town-routes { padding-bottom:.55rem; }
+[data-hud=Minimal] .town-hud .field-actions { padding-bottom:.45rem; }
+@media (min-width: 1024px) {
+  :is([data-hud=Compact],[data-hud=Minimal]) .town-hud.is-wide { --compass:120px; }
+  :is([data-hud=Compact],[data-hud=Minimal]) .town-hud.is-wide .field-profile { width:min(100%,19rem); --portrait:60px; }
+  :is([data-hud=Compact],[data-hud=Minimal]) .town-hud.is-wide .town-routes { --medal:38px; max-width:39rem; }
+  :is([data-hud=Compact],[data-hud=Minimal]) .town-hud.is-wide .field-action { width:46px; font-size:.7rem; }
+  :is([data-hud=Compact],[data-hud=Minimal]) .town-hud.is-wide .field-sign { width:36px; }
+  :is([data-hud=Compact],[data-hud=Minimal]) .tower-map .tower-layout { grid-template-columns:18rem minmax(0,1fr) 26rem; padding:.75rem; }
+  [data-hud=Compact] .tower-map .fd-header { padding-block:.65rem; }
+  [data-hud=Minimal] .tower-map .tower-directory { height:65dvh; align-self:center; }
+  :is([data-hud=Compact],[data-hud=Minimal]) .town-routes button:first-child .door-hint { left:0; transform:none; }
+  :is([data-hud=Compact],[data-hud=Minimal]) .town-routes button:last-child .door-hint { left:auto; right:0; transform:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  [data-hud=Immersive] :is(.town-hud,.tower-map) *, [data-hud=Immersive] .field-tray { transition:none; }
+}

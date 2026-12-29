@@ -233,7 +233,6 @@
   background: linear-gradient(95deg,#0a1127 0%,#0d1937ed 28%,#121e35a1 65%,#1c1c3340),
     linear-gradient(transparent 46%,#0b1327c4),url('../assets/lastlight.webp') 60% 25% / cover;
 }
-.fd-crest { position: absolute; pointer-events: none; height: 115%; right: -1.15rem; bottom: -15%; color: var(--region); opacity: .18; z-index: -1; }
 .fd-place-line { text-shadow: 0 1px 3px #0b0c20; color: var(--region); }
 .fd-raid { color: #ffdc90; font-size: .83rem; text-transform: none; letter-spacing: 0; }
 .fd-raid::before { content: '✦'; margin-right: .4rem; }
@@ -570,7 +569,7 @@
   .fd-company > button { font-size: .775rem; }
   .fd-go { font-size: .92rem; }
 }
-@media (width < 30rem) and (height < 50rem) {
+@media (width < 30rem) and (height < 56rem) {
   .tower-layout { padding: .375rem .5rem .625rem; }
   .tower-party { padding-block: .375rem; }
   .tower-mobile, .tower-party + .tower-mobile { height: 3.5rem; padding-bottom: .25rem; }

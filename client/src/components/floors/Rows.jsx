@@ -42,7 +42,7 @@ export const Row = memo(function Row({ id, done, able, on, here, rests, open }) 
   const { name } = floorOf(id);
   const boss = bossOf(id).name;
   return (
-    <div {...option(id, on, done ? `${done} of ${ALL} difficulties cleared` : open ? 'open' : 'locked', able, here)} className={cx('fl-row', !open && 'is-locked', on && 'is-on', rests && 'can-rest')}>
+    <div {...option(id, on, done ? `${done} of ${ALL} difficulties cleared` : open ? 'open' : 'locked', able, here)} className={cx('fl-row', done > 0 && 'is-won', !open && 'is-locked', on && 'is-on', rests && 'can-rest')}>
       <span className="fl-number">
         <span className="font-display leading-none">{id}</span>
         {done > 0 ? <Windows id={id} lit={done} able={able} /> : <Level id={id} able={able} brief />}

@@ -381,7 +381,7 @@ export default function Buy({ onSell }) {
   const total = data?.pages[0].total ?? 0;
   const narrowed = FILTERS.filter((f) => f !== 'sort' && filters[f]);
   const outside = filters.kind === 'card' ? ['kind', 'q'] : ['kind', 'slot', 'q'];
-  const inside = narrowed.filter((f) => !outside.includes(f)).length + (filters.sort ? 1 : 0);
+  const inside = narrowed.filter((f) => f !== 'seller' && !outside.includes(f)).length + (filters.sort ? 1 : 0);
   // One that has left the whole list since was sold or taken back. It must not make way for another under the hand of a buyer.
   const l = picked ? listings.find((x) => x.id === picked.id) ?? (data && !isPlaceholderData && !query.hasNextPage ? { ...picked, gone: !picked.bought && 'unknown' } : picked) : roomy ? listings[0] : undefined;
   const leave = () => {
@@ -414,6 +414,10 @@ export default function Buy({ onSell }) {
       <a href="#for-sale" className="slab slab-btn sr-only focus:not-sr-only focus:relative focus:col-span-full focus:justify-self-start focus:px-4 focus:py-2.5" onClick={(e) => { e.preventDefault(); list.current.focus(); }}>Skip to the list</a>
       <Kinds filters={filters} set={search} classId={c.classId} />
       <section aria-label="For sale" className="min-w-0">
+        {filters.seller && <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-gold/40 bg-dusk-800 p-2">
+          <h2 className="min-w-0 truncate pl-2 text-xl text-gold">{filters.seller}’s stall</h2>
+          <Button size="sm" className="shrink-0" onClick={() => search({ seller: '' })}>All sellers</Button>
+        </div>}
         <div className="flex flex-wrap items-center gap-2.5">
           <Search value={filters.q ?? ''} onChange={(q) => search({ q })} className="min-w-40 flex-1" />
           {wide ? <Finer filters={filters} set={search} /> : <Button size="sm" className="min-h-11" aria-haspopup="dialog" onClick={() => setFiner(true)}>{inside ? `Filter (${inside})` : 'Filter'}</Button>}

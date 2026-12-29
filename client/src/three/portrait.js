@@ -28,6 +28,28 @@ export function getStudio() {
 /** Where the face is, as a share of height, and how much of the body to show. */
 const FRAME = { warrior: [0.86, 0.62], assassin: [0.86, 0.6], mage: [0.8, 0.78], necromancer: [0.82, 0.87], cleric: [0.87, 0.62], bard: [0.86, 0.72], archer: [0.86, 0.7], hollow: [0.87, 0.62] };
 
+/** Match the live preview to the still portrait, including wide and flying foes. */
+export function frameActor(actor, camera, { onDais = false } = {}) {
+  const kind = actor.kind;
+  const [face, zoom] = FRAME[kind] ?? [];
+  let span = actor.height * zoom * 0.75;
+  const mid = new THREE.Vector3(0, actor.height * face, 0);
+  if (!face) {
+    // The whole body as it is: its height and radius say where the health bar hangs and what it bumps into.
+    const box = new THREE.Box3();
+    actor.object.updateMatrixWorld(true);
+    actor.object.traverseVisible((o) => o.isMesh && box.expandByObject(o, true));
+    const size = box.getSize(new THREE.Vector3());
+    box.getCenter(mid);
+    span = Math.max(size.x, size.y) * 1.08 + size.z * 0.23;
+    // A very wide weapon can leave the actor suspended well above the summoning ring.
+    if (onDais) mid.y += Math.max(0, span * .42 - size.y / 2);
+  }
+  const d = span / 2 / Math.tan(THREE.MathUtils.degToRad(13));
+  camera.position.set(mid.x, mid.y + d * 0.06, mid.z + d);
+  camera.lookAt(mid);
+}
+
 /** Resolves to the address of the picture, or to '' where there is no WebGL. */
 export async function portrait(kind, look) {
   const key = `${kind}:${JSON.stringify(look ?? {})}`;
@@ -42,21 +64,7 @@ export async function portrait(kind, look) {
     actor.shadow.visible = false;
     actor.update(0, 0.6);
     scene.add(actor.object);
-    const [face, zoom] = FRAME[kind] ?? [];
-    let span = actor.height * zoom * 0.75;
-    const mid = new THREE.Vector3(0, actor.height * face, 0);
-    if (!face) {
-      // The whole body as it is: its height and radius say where the health bar hangs and what it bumps into.
-      const box = new THREE.Box3();
-      actor.object.updateMatrixWorld(true);
-      actor.object.traverseVisible((o) => o.isMesh && box.expandByObject(o, true));
-      const size = box.getSize(new THREE.Vector3());
-      box.getCenter(mid);
-      span = Math.max(size.x, size.y) * 1.08 + size.z * 0.23;
-    }
-    const d = span / 2 / Math.tan(THREE.MathUtils.degToRad(13));
-    camera.position.set(mid.x, mid.y + d * 0.06, mid.z + d);
-    camera.lookAt(mid);
+    frameActor(actor, camera);
     renderer.render(scene, camera);
     url = renderer.domElement.toDataURL('image/png');
     actor.dispose();

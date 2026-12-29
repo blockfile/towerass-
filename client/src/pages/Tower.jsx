@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, RAID_NAMES, TOP_FLOOR, difficultyOf, difficultyHealth, dungeonScale, entryBlock, floorOf, foeStats, hardestFor, isUnlocked, levelFor, levelsShort, nextUncleared, recommendedParty, recommendedPower, regionOf, winPays } from '@ascension/shared';
 import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
@@ -17,13 +17,15 @@ import { Glyph, PotionIcon } from '../components/icons.jsx';
 import { Button, Dialog, Money, Slab, toast } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
 import { cx, number, percent } from '../lib/format.js';
-import { useMedia, useTitle } from '../lib/hooks.js';
+import { useMedia, useReducedMotion, useTitle } from '../lib/hooks.js';
 import { refreshMe, setMe, useMe } from '../lib/me.js';
 import { send, useParty } from '../lib/party.js';
 import { wayInto, wayTo } from '../lib/tower.js';
 import TowerView from '../three/TowerView.jsx';
 import { useKeysAhead } from '../fight/keys.js';
+import Guardian, { Horizon } from './Guardian.jsx';
 import './tower.css';
+import './summit.css';
 
 function verdict(power, wanted) {
   const r = power / wanted;
@@ -34,13 +36,14 @@ function verdict(power, wanted) {
 }
 
 /** Enter a floor alone: ask the server for a fight, then go to it. */
-function useEnter() {
+function useEnter(depart) {
   const go = useNavigate();
   return useMutation({
     mutationFn: (choice) => api.post('/fights', choice),
-    onSuccess: async ({ fight }) => {
-      await refreshMe().catch(() => {});
-      go(`/fight/${fight.id}`);
+    onSuccess: async ({ fight }, choice) => {
+      const current = window.location.pathname;
+      await Promise.all([refreshMe().catch(() => {}), depart(choice.floorId)]);
+      if (window.location.pathname === current) go(`/fight/${fight.id}`);
     },
     onError: (err) => {
       if (err.status === 401) setMe(null);
@@ -48,20 +51,6 @@ function useEnter() {
       toast(err.message, 'bad');
     },
   });
-}
-
-/** The tower and its orbit sit behind the region name, tinted for the selected floor. */
-function TowerCrest() {
-  return (
-    <svg aria-hidden="true" className="fd-crest" viewBox="0 0 155 118" fill="none" stroke="currentColor">
-      <circle cx="93" cy="70" r="61" />
-      <circle cx="93" cy="70" r="50" strokeDasharray="2 6" />
-      <path d="M93 2 147 70 93 138 39 70Z M93 16 126 70 93 124 60 70Z" />
-      <path d="M93 26 99 46 96 53 109 39 102 62 106 62 106 69 103 71 106 104 115 118H71L80 104 83 71 80 69V62H84L77 39 90 53 87 46Z" fill="currentColor" fillOpacity=".28" />
-      <path d="M81 62H105M82 71H104M81 82H105M80 91H106M79 104H107M89 74V80M93 74V80M97 74V80M88 94V101M93 94V101M98 94V101" />
-      <path fill="currentColor" d="M41 12 43 20 51 22 43 24 41 32 39 24 31 22 39 20ZM139 28 140 32 144 33 140 34 139 38 138 34 134 33 138 32ZM20 74 21 79 26 80 21 81 20 86 19 81 14 80 19 79Z" />
-    </svg>
-  );
 }
 
 /** What a difficulty changes, in words. */
@@ -150,12 +139,12 @@ function EncounterPreview({ floorId, difficultyId, hero, party }) {
   );
 }
 
-function FloorDetail({ me, floorId, wide }) {
+function FloorDetail({ me, floorId, wide, depart, onPreview, previewing }) {
   const c = me.character;
   const go = useNavigate();
   const { state } = useLocation();
   const { party } = useParty();
-  const enter = useEnter();
+  const enter = useEnter(depart);
   const guide = useGuide(c, floorId);
   const leading = party?.leaderId === c.id;
   const taken = party?.floorId === floorId && !leading; // their party goes to this floor
@@ -220,7 +209,7 @@ function FloorDetail({ me, floorId, wide }) {
       <TowerRim />
       <div className="fd-scroll scroll-thin">
         <header className="fd-header">
-          <TowerCrest />
+          <Horizon region={floor.region} />
           <div className="floor-standard"><span>Floor</span><strong>{String(floorId).padStart(2, '0')}</strong><i /></div>
           <p className="fd-kicker fd-place-line">
             <span className="fd-region">{regionOf(floorId).name}</span>
@@ -232,7 +221,7 @@ function FloorDetail({ me, floorId, wide }) {
         </header>
 
         <div className="fd-encounter">
-          <BossCard framed className="fd-boss" floorId={floorId} label={<span className="fd-kicker"><Glyph id="crown" className="size-4" />{partySize > 1 ? 'Party' : 'Solo'} boss · Lv. {boss.level}</span>} />
+          <BossCard framed onPreview={onPreview} previewing={previewing} className="fd-boss" floorId={floorId} label={<span className="fd-kicker"><Glyph id="crown" className="size-4" />{partySize > 1 ? 'Party' : 'Solo'} boss · Lv. {boss.level}</span>} />
           <div className="fd-company">
             <button type="button" onClick={() => setCompany(true)} aria-haspopup="dialog">
               <span>Enemies &amp; party</span>
@@ -332,15 +321,31 @@ export default function Tower() {
   const next = nextUncleared(progress) ?? TOP_FLOOR;
   const asked = Number(params.get('floor'));
   const floorId = FLOORS.some((f) => f.id === asked) ? asked : (me.fight?.floorId ?? next);
+  const { hud } = useOutletContext();
+  const [preview, setPreview] = useState(null);
+  const previewing = preview?.wide === wide && preview.mode === hud.mode ? preview.show : wide && hud.mode !== 'Minimal';
+  const showPreview = show => setPreview({ wide, mode: hud.mode, show });
+  const region = floorOf(floorId).region;
+  const tint = coloursOf(region).light;
+  const still = useReducedMotion();
+  const [leaving, setLeaving] = useState(null);
+  const depart = async id => {
+    if (still) return;
+    setLeaving(id);
+    await new Promise(resolve => setTimeout(resolve, 680));
+    setLeaving(null);
+  };
   const pick = (id) => setParams({ floor: id }, { replace: true, preventScrollReset: true });
 
   return (
-    <div className="tower-map relative isolate flex-1 lg:absolute lg:inset-0 lg:overflow-hidden">
+    <div data-region={region} data-departing={!!leaving || undefined} style={{ '--region': tint }} className="tower-map relative isolate flex-1 lg:absolute lg:inset-0 lg:overflow-hidden">
       <div className="tower-landscape absolute inset-x-0 top-0 -z-10 h-[clamp(12rem,30dvh,20rem)] lg:inset-0 lg:h-auto" aria-hidden="true">
-        <TowerView mode="map" floor={floorId} unlocked={progress.allFloorsUnlocked ? TOP_FLOOR : next} onSelect={pick} />
+        <TowerView mode="map" floor={leaving ?? floorId} tint={tint} entering={!!leaving} unlocked={progress.allFloorsUnlocked ? TOP_FLOOR : next} onSelect={leaving ? undefined : pick} />
       </div>
       {/* The empty middle lets clicks and drags through to the tower. */}
-      <div className="tower-layout">
+      {leaving && <div className="tower-departure" role="status"><span>Floor {leaving}</span><strong>{floorOf(leaving).name}</strong></div>}
+      <div className="tower-layout" inert={!!leaving}>
+        {wide && previewing && <Guardian floorId={floorId} tint={tint} />}
         {party && !me.fight && <PartyStrip party={party} heroId={me.character.id} tower />}
         {wide ? (
           <Slab className="tower-directory flex min-h-0 flex-col p-3">
@@ -359,9 +364,14 @@ export default function Tower() {
         )}
         {wide && <FloorDial floorId={floorId} onPick={pick} />}
         <div className="fd-place pointer-events-none! *:pointer-events-auto lg:col-start-3">
-          <FloorDetail key={`${me.character.id} ${floorId}`} me={me} floorId={floorId} wide={wide} />
+          <FloorDetail key={`${me.character.id} ${floorId}`} me={me} floorId={floorId} wide={wide} depart={depart} onPreview={() => showPreview(!previewing)} previewing={previewing} />
         </div>
       </div>
+      {!wide && previewing && (
+        <Dialog open title="Boss preview" onClose={() => showPreview(false)} actions={<Button onClick={() => showPreview(false)}>Close</Button>}>
+          <Guardian floorId={floorId} tint={tint} />
+        </Dialog>
+      )}
       {!wide && (
         <Dialog open={choosing} onClose={() => setChoosing(false)} title="Choose a floor" Heading={Nameplate} className="fl-sheet w-[92vw]">
           <TowerRim />

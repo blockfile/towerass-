@@ -23,15 +23,22 @@ export function TowerRim() {
   );
 }
 
+// Paired metalwork around the inset gem. The lock and clear mark stay legible at every tier.
+const CRESTS = [
+  'M8 11 18 10 21 17 14 15Z',
+  'M3 5 17 10 21 17 10 14ZM7 16 19 18 23 23 15 21Z',
+  'M0 2 20 7 17 11 8 9ZM5 11 17 13 20 18 11 16ZM11 18 19 20 24 25 16 23Z',
+  'M4 0 19 6 17 10 10 7 13 12 18 13 21 21 11 16 0 6 8 8ZM3 17 13 20 18 25Z',
+  'M0 2 10 6 9 0 20 6 17 10 6 8ZM4 10 18 13 20 18 10 15ZM9 17 20 20 24 25 16 22Z',
+];
 export function TierGem({ tier, cleared, locked }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 54 26" className="tier-gem" fill="currentColor">
       {[0, 1].map(side => (
         <g key={side} transform={side ? 'translate(54) scale(-1 1)' : undefined}>
-          <path d="M4 9 16 12 20 18 10 14Z" opacity=".8" />
-          <path d="M10 16 18 18 22 22 15 20Z" opacity=".55" />
-          {tier > 1 && <path d="M1 2 19 7 16 10 7 8Z" />}
-          {tier > 2 && <path d="M10 0 23 3 20 6 14 4Z" />}
+          <path d={CRESTS[tier]} />
+          {tier > 1 && <path d="M8 12 17 14 19 17Z" fill="white" opacity=".55" />}
+          {tier === 4 && <path d="M3 14 5 17 3 20 1 17Z" fill="#fff3c7" />}
         </g>
       ))}
       <path d="m27 0 12 12-12 14-12-14z" fill="#11172c" stroke="currentColor" strokeWidth="1.3" />

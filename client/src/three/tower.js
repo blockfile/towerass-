@@ -726,6 +726,7 @@ export function buildTower({ inTown = false } = {}) {
   return {
     object,
     limit,
+    sky, stars,
     /** height: camera height, used to deepen the sky. bearing: camera angle around the tower. */
     update(t, height, bearing) {
       time.value = t;

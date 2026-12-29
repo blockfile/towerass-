@@ -859,7 +859,6 @@ export class Town {
     const { me } = this;
 
     const speed = this.live ? this.steer(dt) : 0;
-    this.drawCompass?.(me, this.way);
     if (this.live && me.body.jumpTime != null) this.landOnSeat();
     const settle = Math.exp(-9 * dt);
     me.ox *= settle;
@@ -872,11 +871,12 @@ export class Town {
     me.tag.at.set(me.body.x, y + this.headOf(me.body), me.body.z);
     this.report();
     this.follow(dt);
-    this.tend();
+    this.tend(dt, time);
     if (this.live) this.look();
 
     const arriving = this.view.arriving;
     this.view.update(dt, camera, size, { x: me.body.x, y, z: me.body.z, yaw: me.yaw, speed, sent: this.led, seat: me.seat });
+    this.drawCompass?.(me, this.way);
     if (this.live && !this.leaving) me.body.hidden = this.view.inside && this.view.above < 0.2;
     if (arriving && !this.view.arriving) useTown.setState({ arriving: false });
     this.spread();
@@ -900,18 +900,32 @@ export class Town {
 
     if (this.listPeople) {
       this.listPeople = false;
-      useTown.setState({ people: [...this.people.values()].map(({ view: { n, characterId, name, classId, role, level, power, look, top, party } }) => ({ n, characterId, name, classId, role, level, power, look, top, party })) });
+      useTown.setState({ people: [...this.people.values()].map(({ view: { n, characterId, name, classId, role, level, job, jobLevel, power, look, top, party } }) => ({ n, characterId, name, classId, role, level, job, jobLevel, power, look, top, party })) });
     }
   }
 
   /** Townsfolk turn to a hero who comes close and back to their work afterwards. */
-  tend() {
-    for (const f of this.folk) {
+  tend(dt, time) {
+    for (const [index, f] of this.folk.entries()) {
       const d = Math.hypot(f.x - this.me.x, f.z - this.me.z);
+      f.body.speed = 0;
       if (d < 5.5) f.body.yaw = yawTo(f.x, f.z, this.me.x, this.me.z);
       else if (d > 7) {
         f.body.yaw = f.home;
         f.greeted &&= d < 30;
+        // Stay near the shop. Hold position while the player approaches an NPC.
+        if (this.calm || this.way?.then) continue;
+        const home = TOWNSFOLK[index];
+        const offset = 1.75 * Math.sin(time * .42 + index * 1.8);
+        const dx = home.x + Math.cos(f.home) * offset - f.x;
+        const dz = home.z - Math.sin(f.home) * offset - f.z;
+        const k = Math.min(1, dt / Math.max(.001, Math.hypot(dx, dz)));
+        const [x,z] = townStep(f.x, f.z, k * dx, k * dz);
+        const speed = Math.hypot(x - f.x, z - f.z) / Math.max(.001, dt);
+        if (speed > .08) f.body.yaw = yawTo(f.x, f.z, x, z);
+        Object.assign(f.body, { x, z, speed });
+        f.x = f.tag.at.x = x;
+        f.z = f.tag.at.z = z;
       }
     }
   }

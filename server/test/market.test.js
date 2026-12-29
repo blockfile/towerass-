@@ -42,6 +42,20 @@ const everything = () => Promise.all([
   Character.find().select('-updatedAt').sort({ _id: 1 }).lean(), Item.find().select('-updatedAt').sort({ _id: 1 }).lean(), Listing.find().sort({ _id: 1 }).lean(), Sale.find().sort({ _id: 1 }).lean(),
 ]);
 
+it('opens just the chosen town stall, respecting other filters and expiry', async () => {
+  const [a, b] = await Promise.all([trader(), trader()]);
+  const shown = await offer(a);
+  await offer(b);
+  await expire(await offer(a));
+  const seller = (await hero(a.id)).name;
+  const result = await browse(b, { seller });
+  expect(result.total).toBe(1);
+  expect(result.listings.map(l => l.id)).toEqual([shown.id]);
+  expect((await browse(b, { seller, slot: 'helmet' })).total).toBe(0);
+  expect((await browse(b, { seller: '.*' })).total).toBe(0);
+  expect((await browse(b)).total).toBe(2);
+});
+
 describe('monster card listings', () => {
   it('transfers only the listed loose copies, records a discovery once and charges once per purchase', async () => {
     const [a, b] = await Promise.all([trader({ cards: { gatekeeper: 4 }, cardAlbum: ['gatekeeper'] }), trader({ progress: { 1: 1, 2: 1 } })]);

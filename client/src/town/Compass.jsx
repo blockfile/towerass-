@@ -1,7 +1,8 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import { FOUNTAIN, HOUSES, PLACES, POND, TREES, TOWN_BOUNDS, TOWN_SITES } from '@ascension/shared';
+import { useReducedMotion } from '../lib/hooks.js';
 
-// Draw in world units, north up. The road, route and hero share the same projection.
+// Rotate the entire world projection around the plaza. Labels stay upright.
 const Chart = memo(function Chart() {
   const { x0, x1, z0, z1, corner } = TOWN_BOUNDS;
   return <g>
@@ -28,40 +29,79 @@ const Chart = memo(function Chart() {
         const [x,,z] = TOWN_SITES[p.id]?.at ?? [0, 0, p.door[1]];
         return <g key={p.id} transform={`translate(${x} ${z})`}>
           <circle r={p.id === 'gate' ? 10 : 8.6} fill="#0f1c31" stroke={p.id === 'gate' ? '#ffcf78' : '#a99569'} />
-          <use href={'#ll-' + p.id} width="14" height="14" x="-7" y="-7" />
+          <g className="map-upright"><use href={'#ll-' + p.id} width="14" height="14" x="-7" y="-7" /></g>
         </g>;
       })}
     </g>
     <circle cy="74" r="67" fill="none" stroke="#edc380" />
     <path fill="url(#ll-gold)" d="m0-3 10 9-10 10-10-10zM-76 74l6-4 6 4-6 4zm152 0-6-4-6 4 6 4zM0 149l-4-5 4-6 4 6z" />
-    <text x="0" y="9" textAnchor="middle" fill="#101522" fontWeight="900" fontSize="9">N</text>
+    <g transform="translate(0 6)"><text className="map-upright" y="3" textAnchor="middle" fill="#101522" fontWeight="900" fontSize="9">N</text></g>
   </g>;
 });
 
 export default function Compass({ town, open }) {
   const player = useRef();
   const route = useRef();
+  const dial = useRef();
+  const target = useRef();
+  const yards = useRef();
+  const still = useReducedMotion();
   useLayoutEffect(() => {
-    // Only move two SVG elements during a walk, without rerendering the HUD.
-    let previous, line;
+    let previous, line, angle;
+    const folk = dial.current.querySelectorAll('.folk-pin');
     const update = ({ x, z, yaw }, way) => {
+      const heading = still ? 0 : Math.round(town.view.yaw * 180/Math.PI);
+      if (angle !== heading) {
+        angle = heading;
+        dial.current.setAttribute('transform', 'rotate(' + angle + ' 0 74)');
+        dial.current.style.setProperty('--north', -angle + 'deg');
+      }
       const pos = `translate(${x.toFixed(2)} ${z.toFixed(2)}) rotate(${Math.round(180 - yaw * 180/Math.PI)})`;
       if (previous !== pos) player.current.setAttribute('transform', previous = pos);
-      const path = way ? [[x,z], ...way.corners].join(' ') : '';
-      if (line !== path) route.current.setAttribute('points', line = path);
+      const path = way?.corners.length ? [[x,z], ...way.corners].join(' ') : '';
+      if (line !== path) {
+        route.current.setAttribute('points', line = path);
+        target.current.style.display = yards.current.style.display = path ? '' : 'none';
+        if (path) {
+          const [gx,gz] = way.corners.at(-1);
+          target.current.setAttribute('transform', 'translate(' + gx + ' ' + gz + ')');
+          let distance = 0;
+          for (const [a,b] of way.corners) {
+            distance += Math.hypot(a-x, b-z);
+            x = a;
+            z = b;
+          }
+          const label = Math.ceil(distance) + ' m';
+          if (yards.current.textContent !== label) yards.current.textContent = label;
+        }
+      }
+      town.folk.forEach((f,i) => {
+        if (f.body.speed || !folk[i].hasAttribute('cx')) {
+          folk[i].setAttribute('cx', f.x);
+          folk[i].setAttribute('cy', f.z);
+        }
+      });
     };
     update(town.me, town.way);
     town.drawCompass = update;
     return () => { town.drawCompass = null; };
-  }, [town]);
+  }, [town, still]);
   return <button className="town-compass" aria-label="Open town map" title="Open town map (M)" onClick={open} type="button">
     <svg aria-hidden="true" viewBox="-77 -4 154 156">
-      <Chart />
-      <polyline ref={route} fill="none" stroke="#ffde81" strokeWidth="2" strokeDasharray="2.6 1.9" />
-      <g ref={player}>
+      <g ref={dial}>
+        <Chart />
+        {town.folk.map(f => <circle key={f.id} className="folk-pin" r="2.7" fill="#ffe4a2" stroke="#201a2f" strokeWidth="1.25" />)}
+        <polyline className="map-trail" ref={route} fill="none" stroke="#ffea98" strokeWidth="2.3" strokeDasharray="3 2" />
+        <g ref={target} fill="none" stroke="#ffe5a0" strokeWidth="1.6">
+          <circle r="8" className="map-ripple" /><circle r="4" fill="#fe903b" />
+        </g>
+        <g ref={player}>
+        <path d="M0 0 -9 -16 Q0 -21 9 -16Z" fill="#8dffe0" opacity=".32" />
         <circle r="6.2" stroke="#fff9d1" strokeWidth=".7" fill="#12283a" />
         <path d="M0-7 5 5 0 3-5 5Z" fill="#62ffdd" stroke="#e6ffff" strokeWidth=".7" />
       </g>
+      </g>
     </svg>
+    <span className="map-distance" ref={yards} aria-hidden="true" />
   </button>;
 }

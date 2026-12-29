@@ -13,6 +13,8 @@ import { useParty } from '../lib/party.js';
 import { SHOPS } from '../shop/shops.js';
 import Chat from './Chat.jsx';
 import Compass from './Compass.jsx';
+import { daylightAt } from './daylight.js';
+import './lastlight.css';
 import { SignArt, TownArt, TownCrest } from './TownArt.jsx';
 import { DOORS } from './doors.js';
 import { Invitation, People, PlayerCard } from './People.jsx';
@@ -35,6 +37,21 @@ function Wing() {
   </svg>;
 }
 
+function DayMark() {
+  const read = () => daylightAt(Date.now()).phase;
+  const [phase, setPhase] = useState(read);
+  useEffect(() => {
+    const timer = setInterval(() => setPhase(read()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+  return <span className="day-mark" data-phase={phase}>
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      {phase === 'Night' ? <path d="M19 17A10 10 0 0 1 8 3a10 10 0 1 0 11 14ZM17 1l1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/> :
+        <><circle cx="12" cy="12" r="5.5" />{Array.from({length:8}, (_,i)=><path key={i} transform={`rotate(${i*45} 12 12)`} d="M12 0l1.5 5h-3z"/>)}</>}
+    </svg>{phase}
+  </span>;
+}
+
 function World({ counts, here, offline, fighting, brief }) {
   const inside = fights(counts.climbing).reduce((sum, [, n]) => sum + n, 0);
   return (
@@ -47,6 +64,7 @@ function World({ counts, here, offline, fighting, brief }) {
           <p className={brief ? 'sr-only' : 'town-presence'}>
             {Math.max(here, counts.online)} online
             {inside > 0 && ` · ${inside} in the Tower`}
+            {!inside && <DayMark />}
           </p>
         )}
       </div>
@@ -119,9 +137,10 @@ function Destinations({ town, sales }) {
         const sold = id === 'market' && sales > 0;
         return (
           <button key={id} type="button" data-stop={id} aria-current={id === destination ? 'true' : undefined} className={cx(id === 'gate' && 'is-gate', id === destination && 'is-walking')} onClick={() => town.goTo(id)}
-            title={place.name + ' · ' + place.does} aria-label={'Walk to ' + inSentence(place.name) + (sold ? ', ' + soldWords(sales) : '')}>
+            aria-label={'Walk to ' + inSentence(place.name) + (sold ? ', ' + soldWords(sales) : '')}>
             <span className="town-medal"><SignArt id={id} /></span>
             <span>{STOP_LABEL[id]}</span>
+            <span className="door-hint" aria-hidden="true"><b>{place.name}</b>{place.does}</span>
             {sold && <span className="town-sale">{sales}</span>}
           </button>
         );

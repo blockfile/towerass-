@@ -49,8 +49,9 @@ const levelOrder = (level, rank) => level * 10 + rank;
 const rarityOrder = (level, rank) => (rank + 1) * 1000 + level;
 
 /** The search, as the database wants it. Names are looked up here, so what somebody types never gets there. */
-function filterOf({ kind, slot, rank, weapon, rarity, min, max, q, fits, pay: affordable }, hero) {
+function filterOf({ kind, slot, rank, weapon, rarity, min, max, q, seller, fits, pay: affordable }, hero) {
   const filter = { status: 'open', until: { $gt: new Date() } };
+  if (seller) filter['seller.name'] = seller;
   const gearOnly = (slot && kind !== 'card') || weapon || rarity || min || max || fits;
   if (kind || rank || gearOnly || q || affordable) {
     const part = q && fold(q);

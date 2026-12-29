@@ -17,12 +17,21 @@ function Face({ id, className, glyph }) {
 }
 
 /** Who waits on a floor, and how they fight. `--boss-face` sets the size of the picture. */
-export default function BossCard({ floorId, className, label, framed = false }) {
+export default function BossCard({ floorId, className, label, framed = false, onPreview, previewing }) {
   const boss = bossOf(floorId);
   return (
     <div className={cx('flex items-start gap-4', className)}>
       {framed && <Nameplate className="boss-name">{boss.name}</Nameplate>}
-      <Face id={boss.id} className="size-[var(--boss-face,6rem)]" glyph="size-9" />
+      {onPreview ? (
+        <button type="button" className="boss-preview-toggle" onClick={onPreview} aria-expanded={previewing}
+          aria-label={previewing ? 'Hide boss preview' : 'Show boss preview'} title={previewing ? 'Hide boss preview' : 'Show boss preview'}>
+          <Face id={boss.id} className="size-[var(--boss-face,6rem)]" glyph="size-9" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" /><circle cx="12" cy="12" r="3" />
+            {!previewing && <path d="M3 3L21 21"/>}
+          </svg>
+        </button>
+      ) : <Face id={boss.id} className="size-[var(--boss-face,6rem)]" glyph="size-9" />}
       <div className="min-w-0">
         {label}
         {!framed && <h2 className="boss-name text-[1.75rem]">{boss.name}</h2>}

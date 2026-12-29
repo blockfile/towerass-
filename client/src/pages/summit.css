@@ -1,0 +1,129 @@
+/* The guardian shares the dial's column. All pointer input in that column still reaches the tower. */
+.tower-layout > .summit-guardian {
+  grid-column:2;
+  place-self:end center;
+  margin-bottom:clamp(5rem,11dvh,8rem);
+  width:min(85%,clamp(10rem,min(33dvh,22vw),25rem));
+  pointer-events:none;
+}
+.summit-guardian * { pointer-events:none !important; }
+dialog .summit-guardian { width:min(66vw,44dvh,20rem); margin:auto; }
+.summit-stage {
+  position:relative; isolation:isolate; aspect-ratio:1; color:var(--aura);
+  background:radial-gradient(ellipse at 50% 68%,color-mix(in srgb,var(--aura) 50%,#17173396),transparent 67%);
+}
+.summit-stage::before {
+  content:''; position:absolute; inset:-18% -22% -12%; z-index:-1;
+  background:radial-gradient(ellipse at 50% 56%,#091129bd 12%,#100e2380 45%,transparent 68%);
+}
+.summit-orbit {
+  position:absolute; inset:-4%; background:url('../art/star-dial.svg') center/contain no-repeat;
+  filter:drop-shadow(0 0 4px currentColor); opacity:.65;
+}
+.summit-seal {
+  position:absolute; width:112%; height:23%; bottom:-1%; left:-6%;
+  border-radius:50%; border:1px solid; box-shadow:0 0 16px currentColor, inset 0 0 12px,0 6px 0 #13182c,0 7px 0 #d9b671,0 11px 24px #060817;
+  background:radial-gradient(closest-side,#06081c 16%,#1c223a 45%,currentColor 90%,#12172b 92%);
+}
+.summit-seal i {
+  position:absolute; inset:10% 3%; background:repeating-conic-gradient(#fff6d7 0deg 1deg,transparent 1deg 9deg);
+  mask:radial-gradient(closest-side,transparent 78%,black 80%); border-radius:50%;
+}
+.summit-stage .live-figure { bottom:3%; top:-3%; filter:drop-shadow(0 6px 4px #080a22a6); }
+.summit-spark { display:none; }
+.summit-caption {
+  position:relative; margin:.6rem -10% 0; padding:.35rem .75rem .55rem; text-align:center;
+  background:linear-gradient(90deg,transparent,#0e172bea 20%,#0b1129f7 50%,#0e172bea 80%,transparent);
+  text-shadow:0 2px 3px #070a1f; border-block:1px solid;
+  border-image:linear-gradient(90deg,transparent,var(--aura),transparent) 1;
+}
+.summit-caption small {
+  display:flex; align-items:center; justify-content:center; gap:.55rem; font:800 .7rem/1.3 var(--font-body);
+  text-transform:uppercase; letter-spacing:.14em; color:var(--aura);
+}
+.summit-caption small::before,.summit-caption small::after { content:''; width:.36rem; height:.36rem; rotate:45deg; background:currentColor; box-shadow:0 0 8px; }
+.summit-caption strong { display:block; font:700 clamp(1.25rem,1.68vw,2.1rem)/1.06 var(--font-display); color:#ffedd0; text-wrap:balance; }
+@media (height < 37rem) {
+  .tower-layout > .summit-guardian { margin-bottom:4.5rem; width:min(72%,30dvh); }
+  .tower-layout .summit-caption { display:none; }
+}
+@media (height < 28rem) {
+  .tower-layout:has(.tower-party) > .summit-guardian { align-self:center; width:min(68%,26dvh); margin-bottom:0; }
+}
+.boss-preview-toggle { position:relative; border-radius:50%; }
+.boss-preview-toggle > svg {
+  width:1.5rem; padding:3px; position:absolute; bottom:0; right:0; color:var(--region);
+  background:#0b172e; border:1px solid; border-radius:50%;
+}
+.boss-preview-toggle:is(:hover,:focus-visible) > svg { background:#33506c; box-shadow:0 0 .65rem; }
+.tower-map {
+  --map-trim:linear-gradient(148deg,var(--region),#b08046 18%,#584131 31%,var(--region) 58%,#624426 83%,#ffdc94);
+}
+.tower-map .tower-rim circle { fill:var(--region); }
+.summit-sky {
+  position:absolute; right:0; top:0; width:48%; height:100%; z-index:-1;
+  pointer-events:none; color:var(--region); opacity:.82; mask:linear-gradient(90deg,transparent,black 76%);
+}
+.tower-map .fd-header {
+  background:linear-gradient(97deg,#0d1935 3%,#121c31f2 21%,#11203bb8 62%,transparent),
+    linear-gradient(150deg,#081126aa,color-mix(in srgb,var(--region) 42%,#0f163880)),
+    url('../assets/lastlight.webp') center 26% /cover;
+}
+.tower-map .fl-card.is-on { box-shadow:0 0 12px color-mix(in srgb,var(--region) 24%,transparent); }
+.tower-map .fl-row.is-won:not(.fl-card)::before {
+  content:''; position:absolute; inset:-1px auto -1px 0; width:2px;
+  background:linear-gradient(#42bbab,#a6fff3 20%,#42bbab 40%) 0 0/100% 180%;
+}
+.tower-map .fl-row.is-won:not(.fl-card)::after {
+  content:''; position:absolute; top:calc(50% - 3px); left:-2px; width:6px; height:6px;
+  background:#a2fbe5; rotate:45deg; box-shadow:0 0 7px #6cf0d2;
+}
+.tower-map .fl-row.is-on .fl-number,.tower-map .fl-card.is-on .fl-name { text-shadow:0 0 11px var(--region); }
+.tower-map .fd-way:has(:checked) { box-shadow:0 0 12px color-mix(in srgb,var(--tier) 28%,transparent); }
+.tower-map .fd-way:has(:checked) .tier-gem { scale:1.14; }
+.tower-map .fd-loot-icons > span {
+  position:relative; overflow:hidden; border-color:var(--shine);
+  box-shadow:0 0 .55rem color-mix(in srgb,var(--shine) 30%,transparent);
+}
+.tower-map .fd-loot-icons > span::after {
+  content:''; position:absolute; inset:0; translate:-110% 0;
+  background:linear-gradient(115deg,transparent 20%,#fff7 50%,transparent 75%);
+}
+.tower-departure {
+  position:fixed; inset:0; z-index:10; display:grid; place-content:center; justify-items:center; gap:.5rem;
+  background:radial-gradient(ellipse,#141d3399,#080c1ef5); color:var(--region); text-shadow:0 2px 6px #080c1e;
+  letter-spacing:.2em; text-align:center; font-weight:800; text-transform:uppercase;
+}
+.tower-departure strong { font:700 clamp(2rem,5vw,5rem)/1.1 var(--font-display); letter-spacing:normal; color:#fff1d6; text-transform:none; }
+
+@media (prefers-reduced-motion:no-preference) {
+  .summit-orbit { animation:orbit-guardian 56s linear infinite; }
+  .summit-spark {
+    display:block; position:absolute; top:90%; width:4px; height:4px; rotate:45deg;
+    background:var(--region); box-shadow:0 0 7px var(--region); animation:summit-drift 3.85s ease-in infinite;
+  }
+  [data-region=frost] .summit-spark { animation-direction:reverse; border-radius:50%; }
+  [data-region=forest] .summit-spark { width:7px; border-radius:0 90%; }
+  [data-region=abyss] .summit-spark { width:7px; height:7px; border-radius:50%; border:1px solid var(--region); background:none; }
+  [data-region=unknown] .summit-spark { height:11px; rotate:12deg; }
+  .tower-map .fl-row.is-won:not(.fl-card)::before { animation:ascent-wave 2.8s linear infinite; }
+  .tower-map .fd-way .tier-gem { transition:scale .22s; }
+  .tower-map .fd-way:hover .tier-gem { scale:1.12; }
+  .tower-map .fd-way:has(:checked) .tier-gem { animation:gem-flare 2.6s ease-in-out infinite alternate; }
+  .tower-map .fd-way[data-tier=abyssal] .tier-gem { animation-duration:1.7s; }
+  .tower-map .fd-way[data-tier=legendary] .tier-gem { animation-duration:1.15s; }
+  .tower-map .fd-loot-icons > span:first-child::after { animation:relic-sheen 5s ease-out infinite; }
+  .tower-map .fd-loot:hover .fd-loot-icons > span::after { animation:relic-sheen 2s ease-out; }
+  .tower-map[data-departing] .tower-layout { animation:departure .34s ease-in reverse both; }
+  .tower-departure { animation:departure .5s ease-out both; }
+  [data-resting] .tower-layout .summit-guardian { opacity:.25; transition:opacity 1s; }
+}
+@keyframes orbit-guardian { to { transform:rotate(360deg); } }
+@keyframes gem-flare { to { filter:drop-shadow(0 0 8px var(--tier)) brightness(1.24); } }
+@keyframes summit-drift {
+  0%,100% { opacity:0; } 25%,55% { opacity:1; }
+  100% { translate:1.25rem min(-9rem,-29dvh); scale:.35; }
+}
+@keyframes ascent-wave { to { background-position:0 180%; } }
+@keyframes relic-sheen { 0%,70% { translate:-105% 0; } 100% { translate:110% 0; } }
+@keyframes departure { from { opacity:0; scale:.95; } to { opacity:1; scale:1; } }

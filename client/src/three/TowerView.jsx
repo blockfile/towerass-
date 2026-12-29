@@ -29,13 +29,13 @@ const pose = {
   },
 };
 
-function Scene({ mode, floor, unlocked, onSelect }) {
+function Scene({ mode, floor, unlocked, onSelect, tint, entering }) {
   const { gl, camera, size } = useThree();
   const still = useMemo(calm, []);
   const tower = useMemo(buildTower, []);
   const marks = useMemo(() => {
     const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    const ring = new THREE.Mesh(ringGeometry('#ff6418', 1.6), material);
+    const ring = new THREE.Mesh(ringGeometry('#ffffff', 1.6), material.clone());
     const hover = new THREE.Mesh(ringGeometry('#e8d8c8', 0.9), material);
     const sparks = motes({ count: 46, area: [1, 4.5, 1], center: [0, 4, 0], color: ['#ff9a48', '#ffc888'], power: 2, size: 0.3, rise: 1.5, sway: 0.05, seed: 9, keepOut: 0.93 });
     const lamp = new THREE.PointLight('#ff9a50', 0, 40, 1.5);
@@ -72,7 +72,8 @@ function Scene({ mode, floor, unlocked, onSelect }) {
       const k = pose.map(at, tall, aspect);
       const goal = { y: k.look[1], a: Math.atan2(k.eye[0], k.eye[2]), d: Math.hypot(k.eye[0], k.eye[2]) };
       const jump = first || s.view !== 'map';
-      const speed = still ? 9 : 3.2;
+      if (entering && !still) goal.d = Math.max(radiusAt(at) + 8, goal.d * .56);
+      const speed = still ? 9 : entering ? 4.6 : 3.2;
       for (const n of ['y', 'a', 'd']) s[n] = jump ? goal[n] : damp(s[n], goal[n], speed, dt);
       const a = s.a + Math.sin(t * 0.16) * 0.05;
       want = { ...k, eye: [Math.sin(a) * s.d, s.y + s.d * 0.12 + Math.sin(t * 0.23) * 0.5, Math.cos(a) * s.d], look: [0, s.y, 0] };
@@ -98,6 +99,8 @@ function Scene({ mode, floor, unlocked, onSelect }) {
     ring.visible = sparks.object.visible = mode === 'map';
     if (mode === 'map') {
       const { y: height, r } = ringAt(at);
+      ring.material.color.set(tint);
+      lamp.color.set(tint);
       const beat = 1 + (still ? 0 : Math.sin(t * 2.2) * 0.006);
       ring.position.y = first ? height : damp(ring.position.y, height, still ? 30 : 7, dt);
       ring.scale.set(r * beat, 1, r * beat);
@@ -149,10 +152,10 @@ function Scene({ mode, floor, unlocked, onSelect }) {
  *   mode "gate"     calm view of the entrance, for signing in
  *   mode "map"      frames `floor`, dims floors above `unlocked`, and calls onSelect(floorId) on click
  */
-export default function TowerView({ mode, floor = 1, unlocked = FLOORS, onSelect, className = '' }) {
+export default function TowerView({ mode, floor = 1, unlocked = FLOORS, onSelect, tint = '#ff6418', entering = false, className = '' }) {
   return (
     <Stage camera={{ position: [0, 6, 70], fov: FOV, near: 1, far: 3200 }} bloom={0.6} className={className}>
-      <Scene mode={mode} floor={floor} unlocked={unlocked} onSelect={onSelect} />
+      <Scene mode={mode} floor={floor} unlocked={unlocked} onSelect={onSelect} tint={tint} entering={entering} />
     </Stage>
   );
 }

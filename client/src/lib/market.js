@@ -8,7 +8,7 @@ import { queryClient, useChange, useMe } from './me.js';
 export const THINGS = { ...MATERIALS, ...POTIONS };
 
 /** What can be looked for, as it stands in the address of the page. */
-export const FILTERS = ['kind', 'slot', 'rank', 'weapon', 'rarity', 'min', 'max', 'q', 'fits', 'pay', 'sort'];
+export const FILTERS = ['kind', 'slot', 'rank', 'weapon', 'rarity', 'min', 'max', 'q', 'fits', 'pay', 'sort', 'seller'];
 
 export function useListings(filters) {
   const hero = useMe().data.character.id;

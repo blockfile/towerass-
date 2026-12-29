@@ -16,6 +16,7 @@ const search = z.object({
   min: level,
   max: level,
   q: z.string().trim().max(40, 'Use at most 40 characters.').optional(),
+  seller: z.string().trim().min(1).max(40).optional(),
   fits: yes,
   pay: yes,
   sort: z.enum(MARKET_SORTS).default('new'),

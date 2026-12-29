@@ -17,9 +17,12 @@ function lootLabel(piece, rarity) {
   const sockets = cardCapacity({ templateId: piece.id });
   return [profile, ...(sockets ? [sockets + (sockets === 1 ? ' socket' : ' sockets')] : []), ...stats].join(' · ');
 }
-function Picture({ piece, preview, className }) {
+function previewRarity(piece, preview) {
   const minimum = piece.keeper ? LEAST.first : piece.boss ? LEAST.relic : 'common';
-  const rarity = rarityRank(preview) < rarityRank(minimum) ? minimum : preview;
+  return rarityRank(preview) < rarityRank(minimum) ? minimum : preview;
+}
+function Picture({ piece, preview, className }) {
+  const rarity = previewRarity(piece, preview);
   return <ItemIcon item={{ templateId: piece.id, rarity }} art className={className} />;
 }
 
@@ -45,9 +48,12 @@ export default function FloorLoot({ floorId, difficultyId, classId, compact = fa
       {compact ? <button type="button" className="loot-link" aria-haspopup="dialog" onClick={() => setOpen(true)}>Loot odds</button> :
       <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="fd-loot group">
         <span className="fd-loot-icons flex shrink-0" aria-hidden="true">
-          {highlights.map(p => (
-            <span key={p.id} title={p.name}><Picture piece={p} preview={p === ownWeapon ? 'rare' : preview} className="size-full" /></span>
-          ))}
+          {highlights.map(p => {
+            const rarity = previewRarity(p, p === ownWeapon ? 'rare' : preview);
+            return <span key={p.id} style={{ '--shine': `var(--color-rarity-${rarity})` }} title={p.name + ' · ' + lootLabel(p, rarity)}>
+              <Picture piece={p} preview={rarity} className="size-full" />
+            </span>;
+          })}
         </span>
         <span className="fd-loot-text min-w-0 flex-1">
           <span className="block font-bold text-gold underline-offset-4 group-hover:underline">{relic.name}</span>

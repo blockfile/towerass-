@@ -15,6 +15,7 @@ import { door, hat, lantern } from './townKit.js';
 import { buildPark } from './townPark.js';
 import { HERO_SHADOW, STILL_SHADOW, Yard, castStill } from './townYard.js';
 import { buildTower } from './tower.js';
+import { butterflies, townLighting } from './townLife.js';
 
 const P = () => new Prop();
 /** Towards the sun: low in the west, so that shadows lie long across the square and the gate still catches light. */
@@ -249,7 +250,7 @@ function lights() {
   const heart = lamp('#ffb868', 26, 15, [FOUNTAIN.x, 3.4, FOUNTAIN.z]);
   /** One lamp that is always at the street light nearest to the player. */
   const roving = lamp(EMBER, 0, 12, [0, 3, 90]);
-  return { all: [sun, sun.target, near, near.target, fill, sky, gate, forge, heart, roving], sun, near, forge, roving };
+  return { all: [sun, sun.target, near, near.target, fill, sky, gate, forge, heart, roving], sun, sky, near, forge, roving };
 }
 
 const SPOTS = LAMP_POSTS.map(([x, z]) => [x, z]);
@@ -285,6 +286,10 @@ export function buildTown({ calm = false } = {}) {
   object.add(flies.object, sparks.object);
   const light = lights();
   object.add(...light.all);
+  const fog = new THREE.Fog('#5f3c5c', 60, 950);
+  const daylight = townLighting(light, tower, fog);
+  const garden = calm ? null : butterflies();
+  if (garden) object.add(garden.mesh);
 
   const at = new THREE.Vector3();
   const lamp = { i: -1, level: 0 };
@@ -308,6 +313,7 @@ export function buildTown({ calm = false } = {}) {
 
   const flow = (t) => {
     yard.time.value = t;
+    garden?.update(t);
     smoke.update(t);
     flies.update(t);
     sparks.update(t);
@@ -320,7 +326,7 @@ export function buildTown({ calm = false } = {}) {
   return {
     object,
     background: color('#2a1c44'),
-    fog: new THREE.Fog('#5f3c5c', 60, 950),
+    fog,
     sun: light.sun,
     update(time, camera, focus) {
       if (frames < 4 && ++frames === 4) for (const o of culled) o.frustumCulled = true;
@@ -344,8 +350,9 @@ export function buildTown({ calm = false } = {}) {
       const t = calm ? 0 : time;
       if (!calm) flow(t);
       tower.update(t + 40, camera.position.y, Math.atan2(camera.position.x, camera.position.z));
+      daylight(Date.now());
     },
-    dispose: () => disposeScene(object),
+    dispose: () => { garden?.mesh.dispose(); disposeScene(object); },
   };
 }
 
