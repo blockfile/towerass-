@@ -101,7 +101,7 @@ export default function MonsterProfile({ boss }) {
     <>
       <button type="button" className="monster-link" aria-haspopup="dialog" aria-label={'View weaknesses for ' + boss.name} onClick={() => setSelected(boss.id)}>
         <span>{propertyLabel(boss)}</span>
-        {rate > 100 && <><ElementIcon id={recommended} className="size-4" />Weak to {ELEMENTS[recommended].name}{archer && ' arrows'} {delta(rate)}</>}
+        {rate > 100 && <strong className="inline-flex items-center gap-1"><ElementIcon id={recommended} className="size-4 shrink-0" />Weak to {ELEMENTS[recommended].name}{archer && ' arrows'} {delta(rate)}</strong>}
         {rate === 100 && 'View elements'}
         {low < 100 && <em>Resists {ELEMENTS[resist].name} {delta(low)}</em>}
         {element && <i>Your attack · {attackName(hero, element)} {propertyRate(boss, element)}%</i>}

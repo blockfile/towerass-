@@ -61,7 +61,7 @@ export function Money({ amount, short = false, compact = false, className }) {
 }
 
 /** Modal built on <dialog>: focus is trapped, Escape and the backdrop close it, focus returns afterwards. A long text scrolls, the actions stay in sight. The second half of a double click that opened it does not close it. */
-export function Dialog({ open, onClose, title, children, actions, className }) {
+export function Dialog({ open, onClose, title, Heading = 'h2', children, actions, className }) {
   const ref = useRef(null);
   const body = useRef(null);
   useEffect(() => {
@@ -80,7 +80,7 @@ export function Dialog({ open, onClose, title, children, actions, className }) {
       {open && (
         <Slab className={cx('flex max-h-[90dvh] max-w-full flex-col sm:max-w-[34rem]', className)}>
           <div ref={body} tabIndex={-1} className="scroll-thin min-h-0 overflow-y-auto overscroll-contain p-4 outline-none min-[24rem]:p-6 sm:p-8">
-            {title && <h2 className="mb-4 text-3xl">{title}</h2>}
+            {title && <Heading className="mb-4 text-3xl">{title}</Heading>}
             {children}
           </div>
           {actions && <div className="sheet-actions mx-px flex shrink-0 flex-wrap justify-end gap-2 p-4 sm:gap-3 sm:px-8 sm:py-5">{actions}</div>}

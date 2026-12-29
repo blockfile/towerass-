@@ -1,3 +1,4 @@
+import { Nameplate } from './Nameplate.jsx';
 import MonsterProfile from './MonsterProfile.jsx';
 import useFace from '../lib/useFace.js';
 import { RAID_NAMES, REGION_RULES, stairSeal, fightsOn, ENEMIES, PARTY_LIMIT, PATTERNS, PRESSURE_PEAK, PRESSURE_START, STATUSES, bossOf, bossPressure, floorOf, recommendedParty } from '@ascension/shared';
@@ -16,16 +17,17 @@ function Face({ id, className, glyph }) {
 }
 
 /** Who waits on a floor, and how they fight. `--boss-face` sets the size of the picture. */
-export default function BossCard({ floorId, className, label }) {
+export default function BossCard({ floorId, className, label, framed = false }) {
   const boss = bossOf(floorId);
   return (
     <div className={cx('flex items-start gap-4', className)}>
+      {framed && <Nameplate className="boss-name">{boss.name}</Nameplate>}
       <Face id={boss.id} className="size-[var(--boss-face,6rem)]" glyph="size-9" />
       <div className="min-w-0">
         {label}
-        <h2 className="boss-name text-[1.75rem]">{boss.name}</h2>
+        {!framed && <h2 className="boss-name text-[1.75rem]">{boss.name}</h2>}
         <MonsterProfile key={boss.id} boss={boss} />
-        {RAID_NAMES[floorId] && <p className="mt-1 text-sm font-bold text-gold">{RAID_NAMES[floorId]}</p>}
+        {!framed && RAID_NAMES[floorId] && <p className="mt-1 text-sm font-bold text-gold">{RAID_NAMES[floorId]}</p>}
         <p className="boss-words mt-1.5 leading-snug">{boss.desc}</p>
         <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm font-bold leading-tight text-[#ffbfaf]" aria-label="Boss ailments">
           {Object.entries(boss.ailments).map(([move, { id, time, value }]) => (

@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, TOP_FLOOR, difficultyOf, difficultyHealth, dungeonScale, entryBlock, floorOf, foeStats, hardestFor, isUnlocked, levelFor, levelsShort, nextUncleared, recommendedParty, recommendedPower, regionOf, winPays } from '@ascension/shared';
+import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, RAID_NAMES, TOP_FLOOR, difficultyOf, difficultyHealth, dungeonScale, entryBlock, floorOf, foeStats, hardestFor, isUnlocked, levelFor, levelsShort, nextUncleared, recommendedParty, recommendedPower, regionOf, winPays } from '@ascension/shared';
 import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { PartyStrip } from '../components/Shell.jsx';
-import { TierGem, FloorDial } from './TowerControls.jsx';
+import { Nameplate } from '../components/Nameplate.jsx';
+import { TierGem, FloorDial, TowerRim } from './TowerControls.jsx';
 import { DropChances } from '../components/DropChances.jsx';
 import FloorLoot from '../components/FloorLoot.jsx';
 import FloorPicker from '../components/FloorPicker.jsx';
@@ -216,18 +217,22 @@ function FloorDetail({ me, floorId, wide }) {
 
   return (
     <Slab as="section" aria-labelledby="floor-name" className="fd" style={{ '--region': coloursOf(floor.region).light }}>
+      <TowerRim />
       <div className="fd-scroll scroll-thin">
         <header className="fd-header">
           <TowerCrest />
           <div className="floor-standard"><span>Floor</span><strong>{String(floorId).padStart(2, '0')}</strong><i /></div>
-          <p className="fd-kicker fd-place-line"><span className="fd-region">{regionOf(floorId).name}</span></p>
+          <p className="fd-kicker fd-place-line">
+            <span className="fd-region">{regionOf(floorId).name}</span>
+            {RAID_NAMES[floorId] && <span className="fd-raid">{RAID_NAMES[floorId]}</span>}
+          </p>
           <h1 ref={title} id="floor-name" tabIndex={-1}>{floor.name}</h1>
           <p className="fd-lore">{floor.lore}</p>
           {floorId === FINE_FLOOR && !c.progress[floorId] && <p className="fd-fine">Mythical and Legendary pieces begin here.</p>}
         </header>
 
         <div className="fd-encounter">
-          <BossCard className="fd-boss" floorId={floorId} label={<span className="fd-kicker"><Glyph id="crown" className="size-4" />{partySize > 1 ? 'Party' : 'Solo'} boss · Lv. {boss.level}</span>} />
+          <BossCard framed className="fd-boss" floorId={floorId} label={<span className="fd-kicker"><Glyph id="crown" className="size-4" />{partySize > 1 ? 'Party' : 'Solo'} boss · Lv. {boss.level}</span>} />
           <div className="fd-company">
             <button type="button" onClick={() => setCompany(true)} aria-haspopup="dialog">
               <span>Enemies &amp; party</span>
@@ -282,7 +287,7 @@ function FloorDetail({ me, floorId, wide }) {
             </div>
           ) : (
             <div className="grid gap-2">
-              <UnspentPoints c={c} compact className="text-sm" />
+              <UnspentPoints c={c} compact className="fd-points text-sm" />
               <BagRoom c={c} className="lg:text-sm" />
               <div className="grid grid-cols-2 items-center gap-3">
                 <Button variant={boss.pressure ? 'quiet' : 'primary'} size="lg" className="fd-go px-2 whitespace-nowrap max-sm:text-base" busy={enter.isPending} disabled={isFull(c)} onClick={() => guide.before(() => enter.mutate({ floorId, difficultyId }), 'Enter alone')}><Glyph id="str" className="size-5" />Enter alone</Button>
@@ -339,7 +344,8 @@ export default function Tower() {
         {party && !me.fight && <PartyStrip party={party} heroId={me.character.id} tower />}
         {wide ? (
           <Slab className="tower-directory flex min-h-0 flex-col p-3">
-            <div className="tower-directory-title"><Glyph id="tower" /><h2>Floor selection</h2><i /></div>
+            <TowerRim />
+            <Nameplate className="tower-directory-title">Floor selection</Nameplate>
             <FloorPicker progress={progress} level={me.character.level} value={floorId} onPick={pick} className="flex-1" />
           </Slab>
         ) : (
@@ -357,7 +363,8 @@ export default function Tower() {
         </div>
       </div>
       {!wide && (
-        <Dialog open={choosing} onClose={() => setChoosing(false)} title="Choose a floor" className="fl-sheet w-[92vw]">
+        <Dialog open={choosing} onClose={() => setChoosing(false)} title="Choose a floor" Heading={Nameplate} className="fl-sheet w-[92vw]">
+          <TowerRim />
           <FloorPicker progress={progress} level={me.character.level} value={floorId} onPick={pick} />
           <Button variant="primary" className="mt-5 w-full" onClick={() => setChoosing(false)}>Go to floor {floorId}</Button>
         </Dialog>

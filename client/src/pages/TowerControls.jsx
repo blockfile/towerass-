@@ -2,6 +2,27 @@ import { useState } from 'react';
 import { TOP_FLOOR } from '@ascension/shared';
 import { Button, Dialog } from '../components/ui.jsx';
 
+/** Mirrored metalwork follows the rounded rim without masking the panel contents. */
+export function TowerRim() {
+  return (
+    <div className="tower-rim" aria-hidden="true">
+      {['nw','ne','sw','se'].map(corner => (
+        <svg key={corner} className={corner} viewBox="0 0 64 64" fill="none">
+          <path d="M1 62V19A18 18 0 0 1 19 1H62" stroke="#fee6ae" strokeWidth="1.6" />
+          <path d="M5 51V19A14 14 0 0 1 19 5H51" stroke="#ad793e" />
+          <path d="M5 43Q6 20 15 15Q20 6 43 5C30 9 23 12 17 17C12 23 9 30 5 43Z" fill="#cb9353" />
+          <path d="M5 33Q8 16 14 14Q16 8 33 5L16 12L12 16Z" fill="#ffe4a1" />
+          <path d="M12 6 18 12 12 18 6 12Z" stroke="#ffe5ad" fill="#342431" />
+          <path d="M12 8 16 12 12 16 8 12Z" fill="#eab663" />
+          <path d="m12 8 1 4H8Z" fill="#fff5da" />
+          <circle cx="5" cy="49" r="1.6" fill="#ffd685" />
+          <circle cx="49" cy="5" r="1.6" fill="#ffd685" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
 export function TierGem({ tier, cleared, locked }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 54 26" className="tier-gem" fill="currentColor">
