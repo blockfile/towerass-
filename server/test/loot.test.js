@@ -8,6 +8,26 @@ import { Item } from '../src/models/index.js';
 import { database } from './support/harness.js';
 
 describe('what a floor gives', () => {
+  it('awards forge materials only on clears, with distinct floor gates and first-clear cores', () => {
+    const materials = (floorId, options = {}) => rollRewards({
+      hero: { classId: 'mage', level: 100 }, floorId, difficultyId: 'normal',
+      won: true, progress: 1, performance: { score: 1 }, seed: 12, ...options,
+    }).materials;
+    expect(materials(100, { won: false, firstClear: true, finds: ['purse', 'vault', 'merchant'] })).toEqual({});
+    for (let floor = 1; floor <= 100; floor++) {
+      const base = materials(floor);
+      expect(base.ember).toBeGreaterThan(0);
+      expect(!!base.resin).toBe(floor >= 6);
+      if (floor <= 10) expect(base.core).toBeUndefined();
+      if (floor >= 60) expect(base.core).toBe(1);
+      const bonus = materials(floor, { firstClear: true });
+      expect((bonus.core ?? 0) - (base.core ?? 0)).toBe(floor % 5 ? 0 : floor > 50 ? 2 : 1);
+    }
+    const firstBossDrops = Array.from({ length: 50 }, (_, seed) => materials(11, { seed }).core ?? 0);
+    expect(new Set(firstBossDrops)).toEqual(new Set([0, 1]));
+    expect(materials(100, { difficultyId: 'legendary', firstClear: true }).core).toBe(4);
+  });
+
   const win = (over) => rollRewards({ hero: { classId: 'mage', level: 100 }, floorId: 1, difficultyId: 'normal', won: true, progress: 1, performance: { score: 1 }, firstClear: false, seed: 1, ...over }).items;
 
   it('is its own loot and the relic of its boss, and nothing else', () => {

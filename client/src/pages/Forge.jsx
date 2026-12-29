@@ -62,10 +62,10 @@ function Pieces({ items, picked, onPick, sockets, busy }) {
 function Materials({ c }) {
   return (
     <section aria-label="Your materials" className="forge-stock">
-      <strong>Materials</strong>
+      <strong>Tower materials</strong>
       <ul>
         {MATERIAL_IDS.map(k => (
-          <li key={k} title={MATERIALS[k].name + ' · ' + MATERIALS[k].desc}>
+          <li key={k} title={MATERIALS[k].name + ' · ' + MATERIALS[k].desc + ' ' + MATERIALS[k].source}>
             <ThingIcon id={k} art className="size-8" />
             <span className="sr-only">{MATERIALS[k].name}</span>
             {number(c.materials[k] ?? 0)}
@@ -331,7 +331,7 @@ function Bench({ item, c, change }) {
           <h2 className="text-3xl">{broken ? 'Broken' : 'Fully upgraded'}</h2>
           <UpgradeOdds item={item} />
         </div>
-        <p className="mt-2 text-bone-dim">{broken ? `${itemName(item)} stays at +${item.enhance}. You can wear, sell or salvage it, but never enhance it again.` : `${fullName(item)} has every enhancement the forge can give.`}</p>
+        <p className="mt-2 text-bone-dim">{broken ? `${itemName(item)} stays at +${item.enhance}. You can wear or sell it, but never enhance it again.` : `${fullName(item)} has every enhancement the forge can give.`}</p>
       </Slab>
     );
   }

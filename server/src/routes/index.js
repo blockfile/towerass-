@@ -115,7 +115,7 @@ export function apiRoutes(live) {
   change('/inventory/socket', itemRef.extend({ capacity: z.number().int().min(1).max(3) }), addSocket);
   change('/inventory/equip', itemRef, equip);
   change('/inventory/unequip', itemRef, unequip);
-  change('/inventory/dispose', z.object({ itemIds: z.array(objectId).min(1, 'Choose at least one item.').max(100), mode: z.enum(['sell', 'salvage']) }), dispose);
+  change('/inventory/dispose', z.object({ itemIds: z.array(objectId).min(1, 'Choose at least one item.').max(100), mode: z.literal('sell', 'Gear can only be sold for Gold. Clear Tower floors for forging materials.') }), dispose);
   change('/inventory/enhance', itemRef.extend({ from: z.number().int().min(0).max(15), flaw: z.enum(FLAWS).nullish() }), enhance);
   change('/still/buy', z.object({ id: z.enum(POTION_IDS, 'The Still does not make that.'), quantity: z.number().int().min(1).max(20).default(1) }), buyDraught);
   r.use('/market', marketRoutes({ live, change: changing }));

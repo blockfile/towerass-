@@ -23,7 +23,7 @@ export default function BagRoom({ c, className }) {
   return (
     <div className={cx('flex items-center justify-between gap-3', className)}>
       <p className={cx('leading-tight font-bold', over > 0 ? 'text-blood' : 'text-gold')}>
-        {over > 0 ? `Your bag is full. Sell or salvage ${over === 1 ? 'an item' : `${over} items`} before the next fight.` : `Your bag is nearly full: room for ${INVENTORY_LIMIT - n}.`}
+        {over > 0 ? `Your bag is full. Sell ${over === 1 ? 'an item' : `${over} items`} before the next fight.` : `Your bag is nearly full: room for ${INVENTORY_LIMIT - n}.`}
       </p>
       <Button size="sm" variant={over > 0 ? 'primary' : 'quiet'} to="/hero" state={{ makeRoom: true }} className="shrink-0">Make room</Button>
     </div>

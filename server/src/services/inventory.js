@@ -1,5 +1,5 @@
 import {
-  ARROW_BUNDLE, ARROW_PRICE, MAX_ARROWS, IMBUEMENTS, ITEM_KEYS, arrowStock, imbueCost, CARD_COPY_LIMIT, CARD_DEFS, CLASSES, INVENTORY_LIMIT, canEquip, cardCapacity, socketCost, cardRemovalCost, draughtPrice, enhanceCost, enhanceResult, levelToWear, salvageYield, sellValue,
+  ARROW_BUNDLE, ARROW_PRICE, MAX_ARROWS, IMBUEMENTS, ITEM_KEYS, arrowStock, imbueCost, CARD_COPY_LIMIT, CARD_DEFS, CLASSES, INVENTORY_LIMIT, canEquip, cardCapacity, socketCost, cardRemovalCost, draughtPrice, enhanceCost, enhanceResult, levelToWear, sellValue,
 } from '@ascension/shared';
 import { GameError, illegal } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
@@ -115,13 +115,14 @@ export const equip = (characterId, { itemId }) => withTransaction(async (session
 
 export const unequip = (characterId, { itemId }) => withTransaction(async (session) => {
   notFighting(await lockCharacter(characterId, session));
-  if ((await bagCount(characterId, session)) >= INVENTORY_LIMIT) throw illegal('bag_full', 'Your bag is full. Sell or salvage something first.');
+  if ((await bagCount(characterId, session)) >= INVENTORY_LIMIT) throw illegal('bag_full', 'Your bag is full. Sell something first.');
   const r = await Item.updateOne({ _id: itemId, characterId, equipped: true }, { equipped: false }, { session });
   if (!r.matchedCount) throw missingItem();
 });
 
-/** Sell or salvage items from the bag. All or nothing. */
+/** Reject retired actions before touching the bag, even for stale clients. */
 export const dispose = (characterId, { itemIds, mode }) => withTransaction(async (session) => {
+  if (mode !== 'sell') throw illegal('invalid', 'Clear Tower floors for forging materials.');
   const c = await lockCharacter(characterId, session);
   const ids = [...new Set(itemIds)];
   guardReserve(c, ids);
@@ -129,17 +130,12 @@ export const dispose = (characterId, { itemIds, mode }) => withTransaction(async
   if (items.length !== ids.length) throw missingItem();
   if (items.some((i) => i.equipped)) throw illegal('in_use', 'Take off equipped items first.');
   if (items.some((i) => i.tradeStatus === 'listed')) throw illegal('listed', 'Take the item off the market first.');
-  if (items.some((i) => i.cards.length)) throw illegal('socketed', 'Remove all cards before selling or salvaging gear.');
-  const gained = { gold: 0, materials: {} };
-  for (const item of items) {
-    if (mode === 'sell') gained.gold += sellValue(item);
-    else for (const [k, n] of Object.entries(salvageYield(item))) gained.materials[k] = (gained.materials[k] ?? 0) + n;
-  }
-  c.gold += gained.gold;
-  for (const [k, n] of Object.entries(gained.materials)) c.materials[k] += n;
+  if (items.some((i) => i.cards.length)) throw illegal('socketed', 'Remove all cards before selling gear.');
+  const gold = items.reduce((sum, item) => sum + sellValue(item), 0);
+  c.gold += gold;
   await c.save({ session });
   await Item.deleteMany({ _id: { $in: ids }, characterId }, { session });
-  return gained;
+  return { gold, materials: {} };
 });
 
 /**

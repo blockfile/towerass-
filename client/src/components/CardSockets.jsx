@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CARD_DEFS, SLOTS, cardCapacity, cardRemovalCost, cardText } from '@ascension/shared';
+import { CARD_DEFS, MATERIALS, SLOTS, cardCapacity, cardRemovalCost, cardText } from '@ascension/shared';
 import { insertBlock, looseCards } from '../lib/album.js';
 import { number } from '../lib/format.js';
 import { useChange } from '../lib/me.js';
@@ -102,7 +102,7 @@ export default function CardSockets({ c, item, card: highlighted, onInspect, onN
         <p className="mt-4">One copy will leave <strong>{fullName(item)}</strong> and return to your album.</p>
         <p className="mt-3 font-bold text-gold">Cost · {costText(cost)}</p>
         <p className="text-bone-dim">You have {costText({ gold: c.gold, core: c.materials.core ?? 0 })}.</p>
-        {!enough && <p className="mt-2 text-[#ffb99b]">You need more {c.gold < cost.gold ? 'gold' : 'Guardian cores'} to remove this card.</p>}
+        {!enough && <p className="mt-2 text-[#ffb99b]">You need more {c.gold < cost.gold ? 'gold' : 'Guardian cores'} to remove this card. {c.materials.core < cost.core && MATERIALS.core.source}</p>}
       </Dialog>
     </>
   );

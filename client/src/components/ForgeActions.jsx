@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { MATERIALS, MAX_WEAPON_SOCKETS, cardCapacity, socketCost, highestCleared } from '@ascension/shared';
+import { MATERIALS, MAX_WEAPON_SOCKETS, cardCapacity, socketCost } from '@ascension/shared';
 import { useChange } from '../lib/me.js';
-import { number } from '../lib/format.js';
+import { listOf, number } from '../lib/format.js';
 import { sfx, unlockSound } from '../fight/sound.js';
 import { Button, Dialog, toast } from './ui.jsx';
 import { ItemTile, fullName } from './ItemCard.jsx';
@@ -23,10 +23,16 @@ export function Need({ id, name, need, have }) {
 
 /** What the hero has too little of for the next try, in words, and where to get it. */
 export function shortOf(c, { gold, materials }) {
-  const short = [c.gold < gold && 'Gold', ...Object.entries(materials).map(([k, n]) => (c.materials[k] ?? 0) < n && MATERIALS[k].name.toLowerCase())].filter(Boolean);
-  if (!short.length) return null;
-  const soon = short.includes('echo resin') && highestCleared(c.progress) < 6;
-  return `Not enough ${short.join(' or ')}. ${soon ? 'Echo resin is found from floor 6 up.' : 'Clear floors, sell or salvage gear, or look in at the market.'}`;
+  const needs = Object.entries(materials).filter(([id, n]) => (c.materials[id] ?? 0) < n);
+  const missing = needs.map(([id, n]) => {
+    const deficit = n - (c.materials[id] ?? 0);
+    const plural = deficit > 1 && id !== 'resin' ? 's' : '';
+    return `${number(deficit)} ${MATERIALS[id].name}${plural}`;
+  });
+  if (c.gold < gold) missing.unshift(number(gold - c.gold) + ' gold');
+  if (!missing.length) return null;
+  const hint = needs.length ? needs.map(([id]) => MATERIALS[id].source).join(' ') : 'Clear floors or sell spare gear.';
+  return `Missing ${listOf(missing)}. ${hint}`;
 }
 
 export function SocketUpgrade({ item, c, busy, variant = 'primary', onNotice, children }) {

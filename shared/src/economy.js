@@ -1,17 +1,30 @@
 import { DIFFICULTY_IDS, FLOORS, REGIONS, difficultyOf, entryBlock, floorOf, hardestFor, highestCleared, highestFor } from './floors.js';
-import { ITEM_TEMPLATES, MAX_ENHANCE, rarityOf, rarityRank } from './items.js';
+import { MAX_ENHANCE, rarityOf, rarityRank } from './items.js';
 import { CLASS_IDS, MAX_LEVEL } from './classes.js';
 
 export const INVENTORY_LIMIT = 80;
 /** Heroes of one account: room for one of every class. */
 export const CHARACTER_LIMIT = CLASS_IDS.length;
-export const STARTING = { gold: 60, potions: { health: 2, mana: 1 }, materials: { ember: 2, resin: 0, core: 0 } };
+export const STARTING = { gold: 60, potions: { health: 2, mana: 1 }, materials: { ember: 0, resin: 0, core: 0 } };
 
 /** Base rewards of one run, before the floor, difficulty and performance multipliers (design document 5.3). */
 export const BASE_EXP = 60;
 export const BASE_GOLD = 45;
 /** What the way it was fought makes of a win. 1 is an average fight. */
 export const SCORE = { worst: 0.85, best: 1.3 };
+
+/** Tower clear payouts before route bonuses and participation. Round quantities only after rolling. */
+export function forgeDrops(floorId, difficultyId) {
+  const { reward } = difficultyOf(difficultyId);
+  const resin = (1 + floorId / 25) * reward;
+  return {
+    ember: [2 * reward, 4 * reward],
+    resin: floorId >= 6 ? [resin, 2 * resin] : null,
+    coreChance: floorId >= 11 ? Math.min(1, .25 + floorId / 80) * Math.min(1, reward) : 0,
+    coreCount: reward >= 1.7 ? 2 : 1,
+    firstCores: floorId % 5 === 0 ? (floorId > 50 ? 2 : 1) : 0,
+  };
+}
 
 /** About one first clear of the matching floor per level. */
 export function expToNext(level) {
@@ -127,13 +140,6 @@ export function enhanceCost(item) {
 /** What the smith pays. An enhancement never brings back what it cost. */
 export function sellValue(item) {
   return Math.round((6 + 2.4 * item.level + 0.12 * item.level ** 2) * rarityOf(item.rarity).value * (1 + 0.1 * (item.enhance ?? 0)));
-}
-
-export function salvageYield(item) {
-  const rank = rarityRank(item.rarity);
-  const out = { [ITEM_TEMPLATES[item.templateId].region === 'entrance' ? 'ember' : 'resin']: [2, 3, 5, 8, 12][rank] };
-  if (rank >= 3 && item.level > 10) out.core = rank - 2;
-  return out;
 }
 
 const DRAUGHTS = { health: 22, mana: 18 };

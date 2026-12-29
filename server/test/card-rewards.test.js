@@ -131,7 +131,7 @@ describe('card settlement and inventory', () => {
     expect(await Character.findById(p.id).lean()).toMatchObject({ gold: 500, cards: {} });
   });
 
-  it('never destroys sockets at the forge or through bulk sales and salvage', async () => {
+  it('never destroys sockets at the forge or through bulk sales', async () => {
     const p = await s.player({ cards: { gatekeeper: 1 }, gold: 500, 'materials.ember': 4, 'materials.core': 1 });
     const itemId = await give(p);
     const other = await give(p);
@@ -139,7 +139,7 @@ describe('card settlement and inventory', () => {
     expect((await p.call('POST', '/inventory/enhance', { itemId, from: 0 })).status).toBe(200);
     expect(await Item.findById(itemId).lean()).toMatchObject({ enhance: 1, cards: ['gatekeeper'] });
     const dispose = (mode) => p.call('POST', '/inventory/dispose', { mode, itemIds: [other, itemId] });
-    for (const mode of ['salvage', 'sell']) expect((await dispose(mode)).body.error.code).toBe('socketed');
+    expect((await dispose('sell')).body.error.code).toBe('socketed');
     expect((await remove(p, itemId, 'gatekeeper', 0)).status).toBe(200);
     expect((await dispose('sell')).status).toBe(200);
     expect((await p.me()).character.cards).toEqual({ gatekeeper: 1 });

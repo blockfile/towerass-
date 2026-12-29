@@ -1,10 +1,34 @@
 import { useState } from 'react';
-import { ITEM_TEMPLATES, KEEPER_CHANCE, KEEPER_GEAR_RATE, SECRET_KEEPERS, VARIANT_CHANCE, VARIANT_HUNTS } from '@ascension/shared';
+import { forgeDrops, MATERIALS, ITEM_TEMPLATES, KEEPER_CHANCE, KEEPER_GEAR_RATE, SECRET_KEEPERS, VARIANT_CHANCE, VARIANT_HUNTS } from '@ascension/shared';
 import { BOUND, cardCapacity, cardChance, CLASSES, FINE_FLOOR, LEAST, SLOTS, STATS, difficultyOf, dropChances, floorOf, itemProfile, modsOfItem, lootOf, powerWords, rarityOf, rarityRank, relicOf, weaponClass } from '@ascension/shared';
 import { DropTable, FarmingOdds, findWords } from './DropChances.jsx';
 import { CardInfo } from './CardArt.jsx';
 import { ItemIcon } from './icons.jsx';
+import { ThingIcon } from './Things.jsx';
 import { Button, Dialog } from './ui.jsx';
+
+function ForgeLoot({ floorId, difficultyId }) {
+  const drops = forgeDrops(floorId, difficultyId);
+  const range = ([lo, hi]) => Math.round(lo) + '–' + Math.round(hi);
+  const core = [
+    drops.coreChance && (drops.coreChance === 1 ? drops.coreCount : `${drops.coreCount} at ${Number((100 * drops.coreChance).toFixed(2))}%`),
+    drops.firstCores && `+${drops.firstCores} on first clear`,
+  ].filter(Boolean).join(' · ');
+  const amounts = { ember: range(drops.ember), resin: drops.resin && range(drops.resin), core };
+  return (
+    <section className="mb-3 rounded-lg border border-dusk-600 bg-dusk-950/50 px-3 py-2 text-sm" aria-label="Forge materials">
+      <h3 className="mb-1 text-lg text-gold">Forge materials · {difficultyOf(difficultyId).name}</h3>
+      {Object.entries(amounts).map(([id, amount]) => amount && (
+        <div key={id} className="flex items-center gap-2 py-0.5">
+          <ThingIcon id={id} art className="size-7 shrink-0" />
+          <span className="shrink-0">{MATERIALS[id].name}</span>
+          <strong className="ml-auto text-right text-verdigris">{amount}</strong>
+        </div>
+      ))}
+      <p className="mt-1 text-bone-dim">Clear the floor to earn materials. Your share depends on participation.</p>
+    </section>
+  );
+}
 
 function lootLabel(piece, rarity) {
   if (piece.keeper) return `Hidden keeper · Rare+ necklace · ${powerWords(piece.power)}`;
@@ -87,6 +111,7 @@ export default function FloorLoot({ floorId, difficultyId, classId, compact = fa
           <Picture piece={relic} preview={preview} className="size-16" />
           <div><strong>{relic.name}</strong><p>{findWords(difficultyId)}</p></div>
         </div>
+        <ForgeLoot floorId={floorId} difficultyId={difficultyId} />
         <FarmingOdds floorId={floorId} difficultyId={difficultyId} />
         {keeper && <p className="mb-3 text-sm text-bone-dim"><strong className="text-gold">{keeper.name}</strong> appears near the jar in {KEEPER_CHANCE * 100}% of runs. Defeat this keeper and clear the floor for a {KEEPER_GEAR_RATE * 100}% chance at {keeper.title}.</p>}
         {ownWeapon && <p className="mb-3 text-sm text-bone-dim">Any job can find and sell these weapons. Each job equips its own. Your first clear also gives <strong className="text-gold">{ownWeapon.name}</strong> at Rare or better.</p>}

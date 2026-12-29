@@ -44,7 +44,7 @@ On phones, switch between **Equipped** and **Bag** under Equipment. Under Job & 
 
 On floors with weapons, any job can find and sell all five weapon types. The extra first-clear reward on those floors is a matching weapon of Rare quality or better. Only the matching job can equip a weapon. Swords and daggers roll ATK, staves roll M.ATK, and maces and lutes roll both. New armor and accessories roll attack stats for the finder. Trading gear preserves its rolls.
 
-The bag holds 80 unequipped items, including gear you list on the market. A fight can put you over 80. You keep every drop. Sell, salvage or equip enough pieces to leave at least one space before the next fight. Each party member needs a free space.
+The bag holds 80 unequipped items, including gear you list on the market. A fight can put you over 80. You keep every drop. Sell or equip enough pieces to leave at least one space before the next fight. Each party member needs a free space.
 
 ## The level a floor needs
 
@@ -66,6 +66,8 @@ Whoever clears one floor after the other almost always has the level for the nex
 The market sells only what players bring: gear, materials and draughts. A hero who has cleared floor 1 can put things up for Gold there, straight from the bag or from the loot after a fight, up to 20 at a time. Each stays for 7 days and then comes back. Bought gear needs a hero of the level it is worth, which its card says before you pay. The market keeps 2.5% of the price. The seller is paid at once, online or not, and the sign on the market's door counts the sales they have not seen yet. The Still, next to it, brews the health and mana draughts.
 
 Gear is Common, Uncommon, Rare, Mythical or Legendary. The last two lie only on the floors from 50 up. The page of a floor shows the chance of each in percent for the chosen difficulty, and the server rolls those same numbers.
+
+Only Tower clears create forging materials. New heroes start with none. Each floor drops Ember shards, Echo resin starts on floor 6, and bosses can drop Guardian cores from floor 11. The first clear of each difficulty on every fifth floor also awards cores. Players can trade their supplies on the market. Selling gear to the smith pays Gold only.
 
 At the forge every try up to +4 works. After that a try can fail, and its chances stand beside the button. The first failure sets a piece back one level and leaves a crack for good. A cracked piece can break: it keeps its level and can still be worn or sold, but is never enhanced again.
 

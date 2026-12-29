@@ -181,14 +181,14 @@ describe('selling and buying', () => {
     expect(await hero(a.id)).toMatchObject({ materials: { ember: 10 }, potions: { health: 0 } });
     await post(b, '/market/buy', { listingId: embers.id, price: 81 });
     await post(b, '/market/buy', { listingId: draughts.id, price: 1 });
-    expect(await hero(b.id)).toMatchObject({ gold: 918, materials: { ember: 42 }, potions: { health: 4 } });
+    expect(await hero(b.id)).toMatchObject({ gold: 918, materials: { ember: 40 }, potions: { health: 4 } });
     // A price of 1 is all fee.
     expect(await hero(a.id)).toMatchObject({ gold: 1000 + 78, materials: { ember: 10 } });
     expect((await mine(a)).sales).toMatchObject([{ thing: { id: 'health', count: 2 }, price: 1, fee: 1, got: 0, buyer: b.name }, { thing: { id: 'ember', count: 40 }, price: 81, fee: 3, got: 78, seen: false }]);
   });
 
   it('gives back what is taken off, and a new price does not make it last longer', async () => {
-    const a = await trader();
+    const a = await trader({ 'materials.ember': 2 });
     const gear = await offer(a);
     const stack = await list(a, { thing: 'ember', count: 2, price: 5 });
     const { outcome } = await post(a, '/market/reprice', { listingId: stack.id, price: 7 });
@@ -326,7 +326,7 @@ describe('at the same moment', () => {
   });
 
   it('does nothing twice when the database asks to run a purchase again', async () => {
-    const [a, b] = await Promise.all([trader(), trader()]);
+    const [a, b] = await Promise.all([trader({ 'materials.ember': 2 }), trader()]);
     const listing = await list(a, { thing: 'ember', count: 2, price: 100 });
     const create = vi.spyOn(Sale, 'create').mockImplementationOnce(() => {
       const again = new mongoose.mongo.MongoServerError({ message: 'write conflict', code: 112 });
@@ -336,7 +336,7 @@ describe('at the same moment', () => {
     await post(b, '/market/buy', { listingId: listing.id, price: 100 });
     expect(create).toHaveBeenCalledTimes(2);
     create.mockRestore();
-    expect(await hero(b.id)).toMatchObject({ gold: 900, materials: { ember: 4 } });
+    expect(await hero(b.id)).toMatchObject({ gold: 900, materials: { ember: 2 } });
     expect(await hero(a.id)).toMatchObject({ gold: 1097, materials: { ember: 0 } });
     expect(await Sale.countDocuments({ listingId: listing.id })).toBe(1);
   });
@@ -404,7 +404,7 @@ describe('at the same moment', () => {
 
 describe('fair to everybody', () => {
   it('tells a buyer whose answer was lost that it is theirs, and takes nothing twice', async () => {
-    const [a, b, c] = await Promise.all([trader(), trader(), trader()]);
+    const [a, b, c] = await Promise.all([trader({ 'materials.ember': 2 }), trader(), trader()]);
     const gear = await offer(a);
     const stack = await list(a, { thing: 'ember', count: 2, price: 50 });
     for (const l of [gear, stack]) {
@@ -413,7 +413,7 @@ describe('fair to everybody', () => {
       expect(again.outcome).toEqual(first.outcome);
       expect(await code(c, '/market/buy', { listingId: l.id, price: l.price }, 404)).toBe('gone');
     }
-    expect(await hero(b.id)).toMatchObject({ gold: 850, materials: { ember: 4 } });
+    expect(await hero(b.id)).toMatchObject({ gold: 850, materials: { ember: 2 } });
     expect((await mine(a)).sales).toHaveLength(2);
   });
 
@@ -462,7 +462,7 @@ describe('fair to everybody', () => {
 
   it('draughts only go to heroes who have climbed no higher than the one who sells them', async () => {
     const climbed = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, 1]));
-    const [low, high, peer] = await Promise.all([trader({ progress: climbed(3) }), trader({ progress: climbed(40) }), trader({ progress: climbed(3) })]);
+    const [low, high, peer] = await Promise.all([trader({ progress: climbed(3), 'materials.ember': 1 }), trader({ progress: climbed(40) }), trader({ progress: climbed(3) })]);
     const cheap = await list(low, { thing: 'health', count: 1, price: 30 });
     expect(cheap.thing).toEqual({ id: 'health', count: 1, floor: 3 });
     expect(await code(high, '/market/buy', { listingId: cheap.id, price: 30 }, 422)).toBe('too_weak');
@@ -512,7 +512,7 @@ describe('while something is listed', () => {
     const before = await everything();
     expect(await code(a, '/inventory/equip', { itemId: item.id }, 422)).toBe('listed');
     expect(await code(a, '/inventory/enhance', { itemId: item.id, from: 0 }, 422)).toBe('listed');
-    for (const mode of ['sell', 'salvage']) expect(await code(a, '/inventory/dispose', { itemIds: [spare, item.id], mode }, 422)).toBe('listed');
+    expect(await code(a, '/inventory/dispose', { itemIds: [spare, item.id], mode: 'sell' }, 422)).toBe('listed');
     expect(await everything()).toEqual(before);
   });
 
@@ -557,7 +557,7 @@ describe('while something is listed', () => {
 
 describe('when the time is over', () => {
   it('neither shows nor sells it, and gives it back once', async () => {
-    const [a, b] = await Promise.all([trader(), trader()]);
+    const [a, b] = await Promise.all([trader({ 'materials.ember': 2 }), trader()]);
     const gear = await offer(a);
     const stack = await list(a, { thing: 'ember', count: 2, price: 5 });
     const stays = await list(a, { thing: 'health', count: 1, price: 5 });
@@ -573,7 +573,7 @@ describe('when the time is over', () => {
   });
 
   it('happens by itself when the server starts after a week, and one bad listing does not hold up the rest', async () => {
-    const a = await trader();
+    const a = await trader({ 'materials.ember': 2 });
     const lost = await offer(a);
     const stack = await list(a, { thing: 'ember', count: 2, price: 5 });
     await Listing.updateMany({}, { until: new Date(Date.now() - 7 * 86400_000) });
@@ -590,7 +590,7 @@ describe('when the time is over', () => {
 
 describe('what nobody bought', () => {
   it('is told to the seller, at once or at the next visit', async () => {
-    const [a, b] = await Promise.all([trader(), trader()]);
+    const [a, b] = await Promise.all([trader({ 'materials.ember': 2 }), trader()]);
     const gear = await offer(a);
     const stack = await list(a, { thing: 'ember', count: 2, price: 5 });
     const old = await list(a, { thing: 'health', count: 1, price: 5 });
@@ -647,7 +647,7 @@ describe('records of sales', () => {
   });
 
   it('tell the seller, at once or at the next visit', async () => {
-    const [a, b] = await Promise.all([trader(), trader()]);
+    const [a, b] = await Promise.all([trader({ 'materials.ember': 2 }), trader()]);
     const one = await list(a, { thing: 'ember', count: 2, price: 200 });
     const two = await offer(a, 100, { templateId: 'fo.ring' });
     await post(b, '/market/buy', { listingId: one.id, price: 200 });

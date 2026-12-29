@@ -953,7 +953,7 @@ export class Game {
     const shown = this.stage === 'won' ? 2600 : this.stage === 'lost' ? 1700 : 0;
     this.endTimer = setTimeout(() => {
       this.input?.clear();
-      useFight.setState({ phase: 'over', result: result ?? { won: false, aborted: true, items: [], materials: {}, salvaged: {} }, offline: false, problem: null });
+      useFight.setState({ phase: 'over', result: result ?? { won: false, aborted: true, items: [], materials: {} }, offline: false, problem: null });
     }, shown);
   }
 

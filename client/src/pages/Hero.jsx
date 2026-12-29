@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import {
-  CLASSES, SUPERIOR, ITEM_TEMPLATES, weaponClass, canPromote, MATERIALS, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
-  cardCapacity, socketCost, canEquip, cooldownReduction, totalCastReduction, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, salvageYield, sellBlock, sellValue,
+  CLASSES, SUPERIOR, ITEM_TEMPLATES, weaponClass, canPromote, MATERIAL_IDS, POTION_IDS, RARITIES, SLOTS, SLOT_IDS, STAT_IDS, STATS,
+  cardCapacity, socketCost, canEquip, cooldownReduction, totalCastReduction, gearChange, itemStats, leadOf, levelToWear, rarityOf, rarityRank, sellBlock, sellValue,
 } from '@ascension/shared';
 import BattleLoadouts from '../components/BattleLoadouts.jsx';
 import { BagCount } from '../components/BagRoom.jsx';
@@ -13,7 +13,7 @@ import JobTab from '../components/JobTab.jsx';
 import SkillsTab from '../components/SkillsTab.jsx';
 import { SellDialog } from '../components/market/SellForm.jsx';
 import { Price } from '../components/market/parts.jsx';
-import { ThingIcon, Things, materialWords } from '../components/Things.jsx';
+import { Things } from '../components/Things.jsx';
 import { Glyph, ItemIcon } from '../components/icons.jsx';
 import { Button, Dialog, Money, Select, Slab, toast } from '../components/ui.jsx';
 import { cx, listOf, number, statValue } from '../lib/format.js';
@@ -41,32 +41,6 @@ const PILE = 24;
 const precious = (i) => i.enhance > 0 || rarityRank(i.rarity) >= 2;
 /** Up to four by name, and how many more there are. */
 const named = (items, name) => listOf([...items.slice(0, 4).map(name), items.length > 4 && `${items.length - 4} more`].filter(Boolean));
-
-/** Total materials from breaking down several items. */
-function yieldOf(items) {
-  const out = {};
-  for (const i of items) for (const [k, n] of Object.entries(salvageYield(i))) out[k] = (out[k] ?? 0) + n;
-  return out;
-}
-const Yield = ({ items }) => (
-  <span className="inline-flex flex-wrap items-center gap-x-3">
-    {Object.entries(yieldOf(items)).map(([k, n]) => (
-      <span key={k} className="inline-flex items-center gap-1.5 font-bold"><ThingIcon id={k} art className="size-10" />{materialWords(k, n)}</span>
-    ))}
-  </span>
-);
-
-/** On a button: what an item brings. */
-const Gain = ({ verb, things }) => (
-  <span className="grid justify-items-center py-1">
-    {verb} for
-    <span className="flex gap-2.5">
-      {Object.entries(things).map(([k, n]) => (
-        <span key={k} className={cx('flex items-center gap-1 font-bold', k === 'gold' && 'text-gold')}><ThingIcon id={k} art className="size-7" /><span className="sr-only">{k === 'gold' ? 'Gold' : MATERIALS[k].name} </span>{number(n)}</span>
-      ))}
-    </span>
-  </span>
-);
 
 function Slot({ slot, item, selected, onPick }) {
   if (item) return <ItemTile item={item} selected={selected} onClick={() => onPick(item.id)} className="size-(--slot-size)" label={`${SLOTS[slot].name}: ${fullName(item)}, ${rarityOf(item.rarity).name.toLowerCase()}, level ${item.level}${flawWords(item)}`} />;
@@ -215,7 +189,7 @@ function Detail({ item, c, worn, act, onDispose, onMarket, onCards }) {
           <Button size="sm" onClick={() => onCards(item.id)}>Manage cards · {item.cards?.length ?? 0}/{cardCapacity(item)}</Button>
           {socketCost(item) && <SocketUpgrade key={item.id} item={item} c={c} busy={busy} variant="quiet" />}
         </div>}
-        {!!item.cards?.length && <p className="text-sm text-gold">Remove all cards before selling, salvaging or listing this item.</p>}
+        {!!item.cards?.length && <p className="text-sm text-gold">Remove all cards before selling or listing this item.</p>}
         {sellBlock(item) ? item.flaw !== 'broken' && <Button to="/forge" state={{ itemId: item.id }}>Enhance at the forge</Button> : item.flaw === 'broken' ? <Button size="sm" className="min-h-12" onClick={() => onMarket({ goods: { item } })}>Sell on the market</Button> : (
           <div className="grid grid-cols-2 gap-2.5">
             <Button size="sm" className="min-h-12" to="/forge" state={{ itemId: item.id }}>Enhance</Button>
@@ -223,10 +197,7 @@ function Detail({ item, c, worn, act, onDispose, onMarket, onCards }) {
           </div>
         )}
         {!item.equipped && !item.cards?.length && (
-          <div className="grid grid-cols-2 gap-2.5">
-            <Button size="sm" onClick={() => onDispose('sell', [item])}><Gain verb="Sell" things={{ gold: sellValue(item) }} /></Button>
-            <Button size="sm" onClick={() => onDispose('salvage', [item])}><Gain verb="Salvage" things={salvageYield(item)} /></Button>
-          </div>
+          <Button size="sm" onClick={() => onDispose([item])}>Sell for <Money amount={sellValue(item)} /></Button>
         )}
       </div>
     </ItemDetail>
@@ -236,7 +207,6 @@ function Detail({ item, c, worn, act, onDispose, onMarket, onCards }) {
 /** `gains`: what each item would change the hero's power by. */
 function DisposeDialog({ ask, gains, busy, onClose, onKeep, onConfirm }) {
   const items = ask?.items ?? [];
-  const sell = ask?.mode === 'sell';
   const better = items.filter((i) => gains.get(i.id) > 0).sort((a, b) => gains.get(b.id) - gains.get(a.id));
   const good = items.filter((i) => precious(i) && !better.includes(i));
   const fit = items.length > PILE ? PILE - 1 : items.length;
@@ -245,9 +215,9 @@ function DisposeDialog({ ask, gains, busy, onClose, onKeep, onConfirm }) {
     <Dialog
       open={!!ask}
       onClose={onClose}
-      title={`${sell ? 'Sell' : 'Salvage'} ${what}?`}
+      title={`Sell ${what}?`}
       className={items.length > 1 && 'w-[92vw]'}
-      actions={<><Button onClick={onClose}>Keep</Button><Button variant="danger" busy={busy} onClick={onConfirm}>{sell ? 'Sell' : 'Salvage'}</Button></>}
+      actions={<><Button onClick={onClose}>Keep</Button><Button variant="danger" busy={busy} onClick={onConfirm}>Sell</Button></>}
     >
       {items.length > 1 && (
         <ul className="mb-5 grid grid-cols-6 gap-1.5 sm:grid-cols-8">
@@ -263,7 +233,7 @@ function DisposeDialog({ ask, gains, busy, onClose, onKeep, onConfirm }) {
       )}
       <div className="flex items-center gap-5">
         {items.length === 1 && <ItemTile item={items[0]} eager className="size-28" label="" />}
-        <p className="flex flex-wrap items-center gap-x-2">You get {sell ? <Money amount={items.reduce((s, i) => s + sellValue(i), 0)} /> : <Yield items={items} />}</p>
+        <p className="flex flex-wrap items-center gap-x-2">You get <Money amount={items.reduce((s, i) => s + sellValue(i), 0)} /></p>
       </div>
       {good.length > 0 && items.length > 1 && <p className="mt-3 text-gold">This includes {named(good, fullName)}.</p>}
       {better.length > 0 && items.length === 1 && <p className="mt-3 font-bold text-gold">It is better than what you wear: +{gains.get(items[0].id)} power.</p>}
@@ -277,7 +247,7 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
   const [slot, setSlot] = useState('');
   const [rarity, setRarity] = useState('');
   const [sort, setSort] = useState('newest');
-  const [marked, setMarked] = useState(() => (makeRoom ? new Set() : null)); // null: browsing. A Set of ids: choosing what to sell or salvage.
+  const [marked, setMarked] = useState(() => (makeRoom ? new Set() : null)); // null: browsing. A Set of ids: choosing what to sell.
   const shown = useMemo(() => (marked ? goodsForGold(items) : items).filter((i) => (!slot || i.slot === slot) && (!rarity || i.rarity === rarity)).sort(SORT[sort][1]), [items, slot, rarity, sort, marked]);
   const [touched, setTouched] = useState(null);
   const chosen = marked ? goodsForGold(items).filter((i) => marked.has(i.id)) : [];
@@ -298,7 +268,7 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
     ['All common', (i) => i.rarity === 'common'],
     ['All uncommon', (i) => i.rarity === 'uncommon'],
   ].map(([name, fits]) => [name, shown.filter((i) => !i.enhance && !(gains.get(i.id) > 0) && fits(i))]);
-  const dispose = (mode) => onDispose(mode, chosen, (kept) => setMarked((m) => new Set([...m].filter((id) => !kept.some((i) => i.id === id)))));
+  const sellChosen = () => onDispose(chosen, (kept) => setMarked((m) => new Set([...m].filter((id) => !kept.some((i) => i.id === id)))));
 
   if (!items.length) {
     return (
@@ -326,9 +296,9 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
         <Select label="Sort" hideLabel value={sort} onChange={(e) => setSort(e.target.value)} className="min-w-36 flex-1 @lg:flex-none">
           {Object.entries(SORT).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
         </Select>
-        <Button size="sm" className="ml-auto" onClick={() => setMarked(marked ? null : new Set())}>{marked ? 'Done' : 'Sell or salvage'}</Button>
+        <Button size="sm" className="ml-auto" onClick={() => setMarked(marked ? null : new Set())}>{marked ? 'Done' : 'Sell items'}</Button>
       </div>
-      {marked && items.some(i => i.cards?.length) && <p className="mb-3 text-sm text-gold">Gear with cards is protected. Remove its cards in the album to sell or salvage it.</p>}
+      {marked && items.some(i => i.cards?.length) && <p className="mb-3 text-sm text-gold">Gear with cards is protected. Remove its cards in the album to sell it.</p>}
       {shown.length ? (
         <ul className="grid grid-cols-4 gap-2.5 @sm:grid-cols-5 @lg:grid-cols-6 @2xl:grid-cols-7 @3xl:grid-cols-8 @4xl:grid-cols-10">
           {shown.map((i) => (
@@ -347,8 +317,7 @@ function Bag({ items, gains, picked, beside, makeRoom, onPick, onDispose }) {
           </div>
           {last && <button type="button" className="-my-2 min-h-10 w-full truncate text-left font-bold text-ember underline underline-offset-4" onClick={() => onPick(last.id)}>Look at {fullName(last)}</button>}
           <p className="mr-auto text-sm" role="status">{chosen.length ? `${chosen.length} chosen` : 'None chosen'}</p>
-          <Button size="sm" disabled={!chosen.length} onClick={() => dispose('sell')}>Sell {chosen.length > 0 && <Money amount={chosen.reduce((s, i) => s + sellValue(i), 0)} />}</Button>
-          <Button size="sm" disabled={!chosen.length} onClick={() => dispose('salvage')}>Salvage</Button>
+          <Button size="sm" disabled={!chosen.length} onClick={sellChosen}>Sell {chosen.length > 0 && <Money amount={chosen.reduce((s, i) => s + sellValue(i), 0)} />}</Button>
         </Slab>
       )}
     </>
@@ -407,13 +376,13 @@ export default function Hero() {
   const act = { isPending: equip.isPending || unequip.isPending, mutate: ({ itemId, on }) => (on ? equip : unequip).mutate({ itemId }) };
   const dispose = useChange('/inventory/dispose', {
     onDone: (_o, input) => {
-      toast(`${input.mode === 'sell' ? 'Sold' : 'Salvaged'} ${input.itemIds.length === 1 ? 'one item' : `${input.itemIds.length} items`}`, 'good');
+      toast(`Sold ${input.itemIds.length === 1 ? 'one item' : `${input.itemIds.length} items`}`, 'good');
       setAsk(null);
       setPicked(null);
     },
   });
   /** `unmark(items)` takes items back out of the choice in the bag. */
-  const onDispose = (mode, items, unmark) => setAsk({ mode, items, unmark });
+  const onDispose = (items, unmark) => setAsk({ items, unmark });
   const onKeep = (kept) => {
     ask.unmark(kept);
     const items = ask.items.filter((i) => !kept.includes(i));
@@ -449,7 +418,7 @@ export default function Hero() {
           <Button size="sm" className="mt-2.5 w-full" onClick={() => setPicked(null)}>Close</Button>
         </Dialog>
       )}
-      <DisposeDialog ask={ask} gains={gains} busy={dispose.isPending} onClose={() => setAsk(null)} onKeep={onKeep} onConfirm={() => dispose.mutate({ mode: ask.mode, itemIds: ask.items.map((i) => i.id) })} />
+      <DisposeDialog ask={ask} gains={gains} busy={dispose.isPending} onClose={() => setAsk(null)} onKeep={onKeep} onConfirm={() => dispose.mutate({ mode: 'sell', itemIds: ask.items.map((i) => i.id) })} />
       <SellDialog goods={selling?.goods} listing={selling?.listing} onClose={() => setSelling(null)} />
     </div>
   );

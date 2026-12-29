@@ -53,7 +53,7 @@ export function EquipmentSockets({ item, layout = socketLayout(item), decorative
 
 /**
  * Square tile with the picture of an item on a ground of its rarity. With onClick it is a button.
- *   selected  chosen for the detail view (aria-pressed)   marked  ticked for selling or salvaging
+ *   selected  chosen for the detail view (aria-pressed)   marked  ticked for selling
  *   equipped  a sign that the hero wears it               eager   load the picture at once
  *   listed    a sign that it is for sale on the market
  * A cracked or broken piece shows it by itself.

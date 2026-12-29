@@ -142,9 +142,9 @@ export const lootOf = (floorId, weapon) => LOOT_ROWS[floorId]
 export const lookOf = (items) => Object.fromEntries(items.map(({ slot, rarity, enhance, templateId }) => [slot, { id: templateId, rarity, enhance, region: ITEM_TEMPLATES[templateId].region }]));
 
 export const MATERIALS = {
-  ember: { id: 'ember', name: 'Ember shard', desc: 'Enhances gear to +4. Found on every floor.' },
-  resin: { id: 'resin', name: 'Echo resin', desc: 'Enhances gear past +4. Found from floor 6 up.' },
-  core: { id: 'core', name: 'Guardian core', desc: 'Enhances gear past +10. Bosses drop it from floor 11 up.' },
+  ember: { id: 'ember', name: 'Ember shard', desc: 'Enhances gear to +4.', source: 'Clear any Tower floor.' },
+  resin: { id: 'resin', name: 'Echo resin', desc: 'Enhances gear past +4.', source: 'Clear Tower floor 6 or higher.' },
+  core: { id: 'core', name: 'Guardian core', desc: 'Enhances gear past +10.', source: 'Bosses can drop cores from floor 11. Every fifth floor awards a first-clear bonus.' },
 };
 export const MATERIAL_IDS = Object.keys(MATERIALS);
 

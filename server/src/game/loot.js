@@ -1,7 +1,7 @@
 import {
   PUZZLE_GOLD, SIGNS, JAR, BASE_EXP, BASE_GOLD, CLASSES, Rng,
   KEEPER_GEAR_RATE, SECRET_KEEPERS, VARIANT_HUNTS,
-  cardChance, difficultyOf, farmingFactor, floorOf, lootOf, relicOf, rollFind, makeItem, rollRarity,
+  cardChance, difficultyOf, farmingFactor, floorOf, forgeDrops, lootOf, relicOf, rollFind, makeItem, rollRarity,
 } from '@ascension/shared';
 
 /**
@@ -43,9 +43,10 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
   const drop = (kind, template) => out.items.push(makeItem({ templateId: template.id, rarity: rollRarity(rng, floorId, difficultyId, kind), level }));
   const add = (id, n) => n > 0 && (out.materials[id] = (out.materials[id] ?? 0) + n);
 
-  add('ember', Math.round(rng.range(2, 4) * difficulty.reward));
-  if (floor.id > 5) add('resin', Math.round(rng.range(1, 2) * (1 + floor.id / 25) * difficulty.reward));
-  if (floor.id > 10 && rng.chance(Math.min(1, 0.25 + floor.id / 80) * Math.min(1, difficulty.reward))) add('core', difficulty.reward >= 1.7 ? 2 : 1);
+  const drops = forgeDrops(floorId, difficultyId);
+  add('ember', Math.round(rng.range(...drops.ember)));
+  if (drops.resin) add('resin', Math.round(rng.range(...drops.resin)));
+  if (drops.coreChance && rng.chance(drops.coreChance)) add('core', drops.coreCount);
 
   const purse = signs.includes('purse') ? share : 0;
   const jars = Math.max(0, signs.filter(id => id === 'jar').length - Number(signs.includes('merchant')));
@@ -67,7 +68,7 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
     out.firstClearBonus = { exp: Math.round(BASE_EXP * worth), gold: Math.round(BASE_GOLD * worth) };
     out.exp += out.firstClearBonus.exp;
     out.gold += out.firstClearBonus.gold;
-    if (floor.id % 5 === 0) add('core', floor.id > 50 ? 2 : 1);
+    add('core', drops.firstCores);
     // The first clear always gives a Rare piece or better: the weapon where the floor has one.
     drop('first', finds.find(t => t.weapon === CLASSES[classId].weapon) ?? ordinary());
   }

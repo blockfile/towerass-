@@ -3,7 +3,7 @@
  * gear enhanced with sense, skill points spent on one path. Usage: node scripts/career.mjs [class:path ...]
  * `node scripts/career.mjs levels` compares the level a find needs with the lowest a hero can have when they find it.
  */
-import { promotionProgress, PATH_STATS, SKILL_SLOTS, SKILLS, SUPERIOR, canEquip, canPromote, gainJobExp, jobReward, spendStats, statPoints, CLASSES, CLASS_IDS, DIFFICULTIES, FLOORS, Rng, SAFE_ENHANCE, SLOT_IDS, enhanceCost, enhanceOdds, enhanceResult, gainExp, heroStats, levelNeeded, newSkills, newSlots, powerOf, recommendedPower, rollItem, salvageYield, sellValue, spendPoints } from '@ascension/shared';
+import { promotionProgress, PATH_STATS, SKILL_SLOTS, SKILLS, SUPERIOR, canEquip, canPromote, gainJobExp, jobReward, spendStats, statPoints, CLASSES, CLASS_IDS, DIFFICULTIES, FLOORS, Rng, SAFE_ENHANCE, SLOT_IDS, enhanceCost, enhanceOdds, enhanceResult, gainExp, heroStats, levelNeeded, newSkills, newSlots, powerOf, recommendedPower, rollItem, STARTING, sellValue, spendPoints } from '@ascension/shared';
 import { rollRewards } from '../src/game/loot.js';
 
 /** 'mage:rime' or just 'mage', which means the first path. */
@@ -34,8 +34,8 @@ export function career(build, seed, extra = 0.35) {
   const job = Object.values(SUPERIOR).find((j) => j.path === path);
   const [primary, secondary] = PATH_STATS[path];
   let kit = { skills: newSkills(classId), slots: newSlots(classId) };
-  let gold = 60;
-  const bag = { ember: 2, resin: 0, core: 0 };
+  let gold = STARTING.gold;
+  const bag = { ...STARTING.materials };
   const worn = { weapon: rollItem(rng, { templateId: `en.${weapon}`, rarity: 'common', level: 1 }) };
   const spares = [];
   const statsOf = (items) => heroStats({ ...hero, classId, items: Object.values(items), skills: kit.skills });
@@ -46,8 +46,7 @@ export function career(build, seed, extra = 0.35) {
     return { ...item, enhance: item.flaw === 'broken' ? item.enhance : Math.max(item.enhance, aim) };
   };
   const drop = (item) => {
-    if (rng.chance(0.5)) gold += sellValue(item);
-    else for (const [k, n] of Object.entries(salvageYield(item))) bag[k] += n;
+    gold += sellValue(item);
   };
   const log = [];
   for (let floor = 1; floor <= 100; floor++) {

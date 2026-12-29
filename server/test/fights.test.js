@@ -163,7 +163,7 @@ describe('settlement', () => {
     const result = (await settleFight(id, outcome(true, p), { roll }))[p.id];
     expect(result.items.map((i) => i.rarity)).toEqual(['common', 'common', 'legendary']);
     expect(await bagSize(p)).toBe(INVENTORY_LIMIT + 2);
-    expect((await hero(p.id)).materials).toMatchObject({ ember: 5, resin: 0, core: 0 });
+    expect((await hero(p.id)).materials).toMatchObject({ ember: 3, resin: 0, core: 0 });
     expect(String((await Item.findById(result.items[2].id)).source.fightId)).toBe(id);
   });
 
@@ -189,7 +189,7 @@ describe('settlement', () => {
     expect(await bagSize(p)).toBe(INVENTORY_LIMIT + 3);
     // Everything in it can go at once.
     const all = items.filter((i) => !i.equipped).map((i) => i.id);
-    expect((await p.call('POST', '/inventory/dispose', { itemIds: all, mode: 'salvage' })).status).toBe(200);
+    expect((await p.call('POST', '/inventory/dispose', { itemIds: all, mode: 'sell' })).status).toBe(200);
     expect(await bagSize(p)).toBe(0);
   });
 
@@ -199,6 +199,8 @@ describe('settlement', () => {
     const result = (await settleFight(id, outcome(true, p), { roll: rollRewards }))[p.id];
     expect(result.exp).toBeGreaterThan(0);
     expect((await hero(p.id)).gold).toBe(60 + result.gold);
+    expect(result.materials.ember).toBeGreaterThan(0);
+    expect((await hero(p.id)).materials).toMatchObject({ ember: result.materials.ember, resin: 0, core: 0 });
     expect((await p.me()).character.items).toHaveLength(2 + result.items.length);
   });
 

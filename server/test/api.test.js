@@ -347,6 +347,24 @@ describe('accounts and heroes', () => {
 });
 
 describe('inventory', () => {
+  it('starts without forge materials, rejects salvage without consuming gear and pays only gold for sales', async () => {
+    const { agent, id, me } = await player();
+    const empty = { ember: 0, resin: 0, core: 0 };
+    expect(me.character.materials).toEqual(empty);
+    const starter = me.character.items.find(i => i.equipped && i.slot === 'weapon').id;
+    const drop = await give(id, { templateId: 'fo.ring', rarity: 'legendary', level: 60 });
+    const refusal = await agent.post('/api/inventory/enhance').send({ itemId: starter, from: 0 }).expect(422);
+    expect(refusal.body.error.code).toBe('no_materials');
+    await agent.post('/api/inventory/unequip').send({ itemId: starter }).expect(200);
+    const itemIds = [starter, drop];
+    await agent.post('/api/inventory/dispose').send({ itemIds, mode: 'salvage' }).expect(400);
+    expect(await Item.countDocuments({ _id: { $in: itemIds } })).toBe(2);
+    expect((await Character.findById(id)).gold).toBe(me.character.gold);
+    const sold = await agent.post('/api/inventory/dispose').send({ itemIds, mode: 'sell' }).expect(200);
+    expect(sold.body.outcome.gold).toBeGreaterThan(0);
+    expect(sold.body.me.character.materials).toEqual(empty);
+  });
+
   it('swaps equipment and updates stats', async () => {
     const { agent, id, me } = await player();
     const armor = await give(id);
@@ -485,7 +503,8 @@ describe('the forge', () => {
     expect(outcome.gold).toBe(sellValue({ rarity: 'rare', level: 5, enhance: 6 }));
     const other = await give(id);
     await Item.updateOne({ _id: other }, { enhance: 6, flaw: 'broken' });
-    await agent.post('/api/inventory/dispose').send({ itemIds: [other], mode: 'salvage' }).expect(200);
+    await agent.post('/api/inventory/dispose').send({ itemIds: [other], mode: 'salvage' }).expect(400);
+    expect(await Item.exists({ _id: other })).toBeTruthy();
   });
 
   it('takes no try that the player was not shown', async () => {
