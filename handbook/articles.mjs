@@ -1,0 +1,200 @@
+export function articles({g,esc,link,table,fig,h,art,page,game,svg}) {
+const {MAX_LEVEL,JOB_MAX,JOB_BASE,FIRST_JOB}=g;
+const list=(rows,ordered=false)=>{const tag=ordered?'ol':'ul';return `<${tag}>${rows.map(x=>`<li>${x}</li>`).join('')}</${tag}>`};
+const p=(...xs)=>xs.map(x=>`<p>${x}</p>`).join('');
+const note=(title,text)=>`<div class="note"><strong>${title}</strong> ${text}</div>`;
+const section=(id,title,...paragraphs)=>h(id,title)+p(...paragraphs);
+const btn=(url,text)=>`<a class="action" href="${url}">${text} <span>↗</span></a>`;
+const floor=n=>link('floors/'+n,'Floor '+n);
+page('','Project overview','The Ascension is a real-time browser RPG. Explore the project, read the development log and look up the heroes, equipment and 100 floors of the Tower.',`
+<div class="mast"><div class="eyebrow">Project documentation</div><h1>The Ascension</h1>
+<p>A co-op RPG in your browser. Choose a hero, gather your party in Lastlight and climb a tower with a different boss on every floor.</p>
+<div class="actions">${btn('/start/','Start your climb')}<a href="/devlog/">Read Devlog #1 →</a></div></div>
+<div class="facts">${[['100','Tower floors','floors'],['7','Hero classes','classes'],['14','Advanced jobs','progression'],['1–8','Players','party']].map(([num,label,path])=>`<a href="/${path}/"><b>${num}</b><span>${label}</span></a>`).join('')}</div>
+<div class="sectiontitle"><h2>Explore the project</h2><span></span></div>
+<div class="features">${[
+  ['classes','hall','Heroes & skills','Compare classes, jobs and skill ranks.'],
+  ['floors','road91','Floor atlas','Scout routes, boss weaknesses and loot.'],
+  ['forge','forge','The Forge','Plan upgrades, sockets and monster cards.'],
+].map(([key,image,title,text])=>`<a href="/${key}/"><img src="/media/${image}.${image==='road91'?'jpg':'webp'}" alt=""><div><b>${title} <span>→</span></b>${text}</div></a>`).join('')}</div>
+<div class="sectiontitle"><h2>Inside the Tower</h2><span></span></div>
+<div class="featureStory"><img src="/media/j6fight.jpg" alt="An Archer draws a bow as three enemies close in on Floor 6."><div><div class="eyebrow">Dungeon update</div><h3>Take the long way up</h3><p>Patrols move along connected paths. A detour to the miniboss can disable the floor’s traps. Returning parties can choose a faster route.</p>${link('updates','See what changed →')}</div></div>
+${section('vision','What kind of game is this?','Each run starts in Lastlight. Walk to the smith, visit the Market, meet other heroes at the fountain or head straight to the gate. On a run you can read enemy windups, dodge a crossing attack and decide whether to stop for a teammate or push ahead.','A solo hero can enter the Tower. Later encounters favor a group that can split duties between damage, protection and recovery. There are no required class slots. Your build also carries into the separate PvP arena.')}
+<div class="indexlinks">${[['technology','Under the hood','How movement, combat and rewards stay in sync'],['devlog','From the first prototype','Compare the original four heroes with today’s roster'],['testing','Help test the game','Try a run and send a reproducible report'],['account','Before you sign in','Email, wallets and character progress']].map(([k,t,s])=>`<a href="/${k}/"><b>${t} →</b>${s}</a>`).join('')}</div>`,{wide:true});
+
+page('world','Lastlight and the eight regions','A lantern-lit town sits below a tower that holds a forest, a desert, a drowned court and the remains of the sky.',
+  section('lastlight','The town below the gate','From the fountain you can see the stairs to the gate. The shops behind you are where a party prepares for a climb and where it returns to spend what it found. Follow the main road to the Tower or stop in the square to meet other heroes.')+
+  fig('gemHometown','Lastlight’s fountain surrounded by lit buildings.')+
+  section('climb','The first hundred floors',`The first floor opens with a warning. “${esc(g.floorOf(1).lore)}” Each region has its own places and guardians. Read the short lines beneath the floor names for a glimpse of what happened before your party arrived.`)+
+  g.ATLAS.map((_,i)=>g.regionOf(i+1)).filter((r,i)=>r.floors[0]===i+1).map(r=>{
+    const {id}=r;
+    const [first,last]=r.floors;
+    return h('region-'+id,r.name)+p(esc(r.summary),`${floor(first)} · ${esc(g.floorOf(first).name)} → ${floor(last)} · ${esc(g.floorOf(last).name)}`);
+  }).join(''),{related:['town','explore','floors']});
+
+page('devlog','Devlog #1 · The first climb','How The Ascension grew from four playable heroes into a co-op browser RPG with seven classes, eight-player parties and a hundred floors.',
+section('start','The first version','The earliest build already had the idea that held everything together. You could scroll up the outside of the Tower, see the floors go by and choose who you wanted to be when you went inside. You could bring four friends. There was no town to meet them in yet.')+
+`<div class="pair">${fig('xfirst','Original title screen with a sunset view of the Tower.','The first saved build')}${fig('xnow','Current title screen with the gold crest and Lastlight gate.','The same entrance today')}</div>`+
+section('party','From four heroes to seven','The Warrior, Assassin, Mage and Cleric were the original four. A Bard brought music into the party. The Archer gave players a reason to care about sight lines and arrow types. The Necromancer turned the creatures you just defeated into an army you could take up the stairs.')+
+`<div class="pair">${fig('xfirstClasses','Warrior, Assassin, Mage and Cleric in the original selection screen.','The original four')}${fig('xnowClasses','Seven playable heroes with Warrior selected.','Today’s lineup')}</div>`+
+section('town','Somewhere to meet','Lastlight gave the party a place to gather between runs. You can now walk through a shop door, speak to a merchant and leave through the same door. The Hero panel opens over the scene, so changing a skill doesn’t send you back through town.')+
+fig('gemHometown','Two Warriors facing the fountain of Lastlight.','Lastlight at night')+
+section('road','The problem with the next room','A different boss on each floor helped, but getting to the fight still felt familiar. Choose a doorway. Clear the room. Do it again. The new routes let scouts get ahead of the group and pull a patrol while someone else checks a cache.','That freedom exposed a problem on Floor 88. The Cistern Giant dashed across a gap and stranded itself on a different path. In a simulated run the party spent the rest of an hour-long test staring at it. We changed charges to stop at the edge. The same test then cleared the floor in 17 minutes and 7 seconds.')+
+fig('road91','A hero on a purple stone causeway between floating platforms.','The new approach on Floor 91')+
+section('next','What we want to learn next','When you finish your first climb, which detour would you take again? Which room made you wish you had a friend with you? Those answers are more useful than a perfect run.')+
+btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
+
+page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('expeditions','30 December 2026 · Connected expeditions')+list([
+ 'Floors 1–99 now have individual road layouts. Patrols, ambushes, active traps and minibosses share the same ground. Floor 100 keeps the memorial walk.',
+ 'Use M to choose a destination or join a distant fight. A single rally can bring the party back after a wipe on the approach.',
+ 'The Farm route opens once everyone has cleared the floor. Changing the party route clears ready checks.',
+ 'Charges stop at gaps. A displaced miniboss returns with its remaining health. A decoy can now be the target of a blink without stopping the run.',
+ 'Party text and opt-in voice work in the lobby and during the climb. The Forge shows the arrow shop to every hero. Forging materials come from Tower clears and player trade.'
+])+h('benchmark','How long does a run take?')+
+p('We simulated a geared party of eight on every floor from 81 through 99. The party sprinted, visited the full set of objectives on Explore and skipped the repeat stair puzzle. The times below cover wins. They exclude loading and player discussion.')+
+table(['Route','Difficulty','Wins','Time range'],[['Explore','Normal','19 / 19','15:31–18:52'],['Explore','Legendary','15 / 19','17:03–19:38'],['Farm','Normal','19 / 19','4:56–6:48'],['Farm','Legendary','19 / 19','6:20–8:49']])+
+p('There was one simulated attempt per floor, difficulty and route. The Legendary Explore party fell at bosses 88, 92, 98 and 99. Your results depend on aim, equipment, teamwork and route choice.')+
+h('arena','29–30 December 2026 · Parties and encounters')+list([
+ 'The Necromancer can raise fallen enemies and promote to Lich or Harbinger. Holdfast can redirect damage from multiple teammates.',
+ 'A cooperative stair seal precedes each boss. Late-fight rage, elemental attacks and ailments add new reasons to change equipment.',
+ 'Natural recovery starts after five seconds without HP loss. Each hero can now bring up to 15 draughts of each type.',
+ 'The Arena hosts Golem Guard and Free-for-all. Party fights now have compact controls, equipment sets and a separate quick bar.'
+])+h('growth','26–28 December 2026 · The roster grows')+list([
+ 'Lastlight, the Bard and then the Archer joined the original build. Parties grew from five heroes to eight.',
+ 'Both job trees now share points. The fight bar has eight active skill slots. Items gained distinct physical and magic attack traits.',
+ 'Base and Job progression have separate experience bars. First jobs now cap at Job 40.'
+]),{related:['explore','devlog','testing']});
+
+page('technology','How the project works','A look at what the browser renders, what the game server decides, and how a party shares one climb.',
+section('client','The world in your browser','React draws menus and the HUD. Three.js and React Three Fiber render the 3D town, equipment, creatures and attack effects. A shared library defines the floors, character growth, skills and equipment used by both the interface and the server.')+
+`<div class="flow"><b>Browser<small>Input & 3D scene</small></b><span>⇄</span><b>Game server<small>Combat & party state</small></b><span>⇄</span><b>MongoDB<small>Heroes & rewards</small></b></div>`+
+section('authority','Who decides whether a hit lands?','The client sends movement, aim and skill choices through a WebSocket. Each encounter advances on the server at 30 steps per second. It checks movement distance, cooldowns, mana, targets, damage and recovery. The browser can start showing movement before the next update arrives.','Boss attacks announce their shapes and impact times. A short allowance for network delay helps a timely dodge reach the server. The server returns the resulting positions, HP and events to everyone in the room.')+
+section('maps','One map for everyone','Each exploration floor has an authored road plan. Client and server turn that plan into the same junctions, battle clearings and paths. The floor and day determine hazard placements. Live updates describe which patrols have woken up, when a trap will strike and who is at the stair.','A returning player receives a snapshot of the encounter in progress. During testing, automated navigation checks walk the routes using the same collision rules as the game.')+
+section('data','What persists','The Node.js and Express service handles accounts, hero changes, trading and run records. MongoDB holds saved characters, inventory and progression. A run reserves supplies at entry and settles each participant’s rewards separately. A repeat request cannot award the same hero the same result twice.','Checkpoints last only for the current run. The documentation is a separate static site, so searching the atlas never touches your character.')+
+section('updates','Keeping the reference current','When these pages are built, the reference reads the same game definitions as the client and server. A skill page shows base values at a selected rank. Your in-game tooltip also includes the effects of your equipment and build.'),{related:['updates','account','testing']});
+
+page('testing','Playtesting & feedback','You can help with a ten-minute first impression or a full party climb. Use your normal browser and tell us where you hesitated.',
+h('try','Three useful tests')+list([
+ 'Create a hero and find the first boss without instructions. Write down the first button or map marker that confused you.',
+ 'Invite a friend. Split up at a junction, use party chat and try Join fight. Did both of you understand what the other player was doing?',
+ 'After a clear, compare Explore with Farm on the same floor. Record the difficulty, party size and how long each took.'
+],true)+section('report','What to send','Reply to the project’s devlog on <a href="https://x.com/kur0ro99">X</a>. A short clip or screenshot helps when something is out of place. Crop personal details and private chat before sharing.')+
+`<div class="report"><pre id="template">Floor and difficulty
+Class, job and level
+Party size and route
+Device and browser
+What I did
+What I expected
+What happened instead
+Can I repeat it?</pre><button id="copy">Copy template</button></div>`+
+section('help','If something goes wrong','If a hero stops following a route, try manual movement, reopen M and select the destination again. For a locked Farm route, check every member’s clear on that floor. A grey skill can mean insufficient mana, a missing target or an unequipped skill.','If your browser reloads mid-run, return promptly with the same hero. A long absence may forfeit the run. Include any error message you see in the report.'),{related:['controls','explore','party']});
+page('start','Your first climb','From a fresh account to the first boss, with a quick checklist for the return trip.',
+section('hero','1. Choose a hero',`Open <a href="${game}">The Ascension</a> and select Begin the climb. Create an email account or sign in with a supported wallet. Pick your class, name your hero and enter Lastlight. You can keep up to ${g.CHARACTER_LIMIT} characters on an account.`,
+`Warrior is a forgiving starting point if you like to fight up close. Archer gives you space to watch attack warnings. Cleric is a good choice if you like keeping friends alive. ${link('classes','Compare the seven classes')}.`)+
+fig('xnowClasses','Hero selection showing the seven classes and the Warrior’s two paths.')+
+section('town','2. Find the gate','Use the town map or the Tower shortcut. At the gate, choose The Threshold on Normal. Check the boss, the suggested power and your draughts. Enter alone or start a party.')+
+section('floor','3. Reach the stair',`Open M, choose a patrol and follow the path. Move out of red warnings and keep attacking between enemy swings. The first miniboss is optional. Clear the patrol and gather on the stair to start the seal. Follow the instructions beside the puzzle. ${link('floors/1','Preview The Threshold')}.`)+
+section('boss','4. Face the Gatekeeper','Keep moving until you see where the next hit will land. If you have room, step clear and save your dodge. If you stay close, watch for the parry flash. You can retry from the stair when that option appears after a loss.')+
+section('back','5. Spend your rewards','Read the results and compare drops with your worn equipment. Open Hero to equip upgrades, spend stat points and assign skills. Check that the bag has a free space before you climb again.')+btn(game,'Enter Lastlight'),{related:['controls','classes','floors/1']});
+
+page('controls','Controls','Default keyboard, mouse and touch controls. Your current in-game key labels take priority if you rearrange skills.',
+h('travel','In town and on the road')+table(['Action','Desktop','Touch'],[
+ ['Move','WASD or arrow keys','Left stick'],['Walk to a place in town','Click the ground or use the map','Tap the ground or map'],['Look around town','Drag','Drag'],['Map','M','Map button'],['Sprint while travelling','Hold Tab','Sprint'],['Jump while travelling','Space','Jump'],['Talk or enter','E near a door or NPC','Interaction prompt'],['Chat','Enter','Chat button']
+])+h('combat','In battle')+table(['Action','Default controls'],[
+ ['Move and aim','WASD or arrows to move, mouse to aim'],['Basic attack','Left mouse or J'],['Parry','Right mouse, F or K'],['Dodge','Space or left Shift'],['Revive a fallen teammate','Hold E while nearby'],['Eight skill keys','1 · 2 · 3 · 4 · Q · R · C · V'],['Arrow and equipment presets','5 · 6 · 7 · 8 · 9 · 0'],['Health and mana','Z for health, X for mana']
+])+p('On touch screens use the left stick to move and the buttons on the right to fight. For skill details, hover a skill on desktop or select it on the Hero panel. Hover an ailment to read its effect.')+
+section('route','Following the map','Open the map and select an objective. Steering manually cancels navigation. During a fight, Join fight guides a distant teammate along the road. You still have to respond to hazards.'),{related:['combat','explore']});
+
+page('town','Lastlight & shops','Lastlight is the shared town at the base of the Tower. Use the map to find a building or follow the signs from the fountain.',
+fig('gemHometown','The night market and fountain in Lastlight.')+
+section('visit','Walk inside','Approach a door, enter and move close to the shopkeeper. Choose an action in the dialogue. Goodbye closes the conversation. Walk back to the door to leave. Opening Hero lets you check your gear without leaving the scene.')+
+h('places','Who to look for')+table(['Place','Resident','Reason to visit'],[
+ ['Gate','Warden Isolde',link('floors','Choose a floor and difficulty')],['Forge','Brannoc',link('forge','Enhance gear, enchant weapons or manage sockets')],['Market','Odile',link('market','Trade with other players')],['Still','Ysolt','Restock health and mana draughts'],['Hall','Teodric',link('party','Organize a party')],['Vault','Maren','Visit the Vault counter'],['Arena','PvP entrance',link('arena','Queue for Golem Guard or join Free-for-all')]
+])+section('social','Between runs','Use Enter for town chat. Select another hero for social actions, including invitations. Look for seating at benches and along the fountain rim. In a party, check the party channel before sharing a plan intended just for teammates.'),{related:['party','gear','market']});
+
+page('account','Accounts & wallets','A wallet is optional. Email and password are enough to make a hero and climb the Tower.',
+section('methods','Choose a sign-in method','On the sign-in screen choose Create an account to register with email. A supported Solana wallet can also sign a login message. If you already play by email, sign into that account first and use Connect wallet to link it.','The game’s Market uses in-game gold. Signing in with a wallet does not give a hero more power. There is no token purchase step in the climb.')+
+section('heroes','Finding your characters','Your roster belongs to the account you used to create it. If the roster looks empty, check which account and sign-in method you used before creating another hero. Equipment and progression belong to the selected character. Check the active name before buying or changing a build.')+
+section('privacy','What to keep private','Use a public hero name you’re comfortable sharing. Do not put passwords, wallet recovery phrases or private keys in a chat or bug report. When sharing a screenshot, check the nameplate, wallet label and chat history.'),{related:['start','technology','market']});
+
+page('progression','Jobs & stats','Base EXP trains the hero. Job EXP opens skills, promotions and bonuses. Each has its own level and progress bar.',
+section('levels','Two progress bars',`Base level caps at ${MAX_LEVEL}. Your first job pauses at ${FIRST_JOB}. Reach Base ${JOB_BASE} and Job ${FIRST_JOB} to promote under Hero → Job & stats. Extra Job EXP is saved. Promotion grants the next job level and then applies the banked EXP, up to Job ${JOB_MAX}.`,
+'Job EXP normally starts at half the Base EXP reward. Winning on floors ending in 3 or 8 uses a higher multiplier of 1.5 before other bonuses. The two bars require different amounts of EXP per level.')+
+section('promote','Choose a promotion','Each class has two advanced jobs. The first promotion is free. A later change costs 100 gold per Base level. Review the role and bonuses before confirming. For a Warrior who wants to take hits for allies, Holdfast favors VIT and DEX. Reaver favors STR and AGI.')+
+h('attributes','The six attributes')+table(['Stat','What changes'],[
+ ['STR · Strength','Melee physical damage, Break damage and a small HP increase.'],
+ ['AGI · Agility','Basic attack speed, movement, dodge recharge and passive evasion.'],
+ ['VIT · Vitality','Maximum health and defense.'],
+ ['INT · Intelligence','Magic damage, mana and healing power.'],
+ ['DEX · Dexterity','Physical ranged damage, accuracy, shorter casts and cooldowns.'],
+ ['LUK · Luck','Critical chance, critical damage and extra time to land a manual Perfect Dodge.']
+])+p(`Training caps at ${g.ATTR_MAX} per stat. The price per rank increases every 25 ranks. At Base 100 a hero has ${g.statPoints(100)} training points. Job bonuses are separate. Preview the totals before applying changes.`)+
+section('skills','Where your points go','Job levels 2 through 69 each award one point. Level 70 awards two. Both trees draw from the same pool. You can spend 70 points before guardian bonuses. Clearing each guardian floor for the first time adds two more.',
+ `Guardian floors are ${g.GUARDIAN_FLOORS.map(floor).join(', ')}. Across all eight that is 16 extra points. Your basic attack and starter come with rank one. The first rank of the promotion skill and the first rank in a chosen specialization are also free.`,
+ `Borrowed skills open at Job ${g.LOAN_LEVELS.join(' and ')}. A borrowed skill costs ${g.LOAN_PRICE} points. Open Hero → Skills to see the options for your current build.`),{related:['classes','combat','gear']});
+
+page('combat','Combat & recovery','Read the attack before you spend a dodge. Keep an eye on mana, cast time and the next opening.',
+fig('j6fight','An Archer fighting a patrol on Floor 6 with a red warning beneath the hero.')+
+section('read','Reading an attack','The warning on the ground shows where a strike will land. Step outside its boundary, dodge through the impact or parry a marked attack at its flash. An early parry can miss the window. Moving rings and projectiles require movement or a dodge.','Parries and attacks build Break. When the enemy’s stance breaks, take advantage of the interruption. Bosses can resist effects that would stop lesser monsters. Watch for their late-fight rage and changing patterns.')+
+section('damage','Damage and accuracy',`ATK drives physical attacks and M.ATK drives spells. Both can score critical hits. Damage over time does not crit. Physical accuracy depends on DEX and enemy evasion. At ${g.SURE_HIT_DEX} DEX the evasion miss roll disappears. Spells bypass that roll. A projectile can still miss its target in space.`,
+`Basic attack speed tops out at about ${g.MAX_ATTACK_RATE.toFixed(2)} attacks per second. Archer’s Twin shot follows the weapon’s attack cycle and spends mana for each pair. Holding the key can empty your mana bar quickly.`)+
+section('cast','Skills and interrupted casts','Learn a skill, then assign it to one of eight active slots. On skills that support it, select a lower learned rank for a faster cast. DEX and equipment shorten casting. Compare the cast time on your equipped skill with the base rank in the reference.','Dodging before release cancels the cast. A direct hit that costs HP can also interrupt vulnerable spells. A cancelled windup can refund mana and reset the cooldown. A channel delivers its effects over time, so moving out of danger can mean giving up remaining pulses.')+
+section('support','Healing and recovery','Select a teammate in the party list or aim at them before a direct heal or buff. Choose Self to target yourself. Songs and fields can cover multiple teammates. Healing power starts at 15 plus 5 per point of the caster’s INT, before the skill’s coefficient and bonuses.',
+`Natural HP recovery starts ${g.HP_REGEN.delay} seconds after the last HP loss. Recover ${g.HP_REGEN.combat*100}% per second in combat and ${g.HP_REGEN.between*100}% between encounters. A run allows up to ${g.POTIONS_PER_RUN} health and ${g.POTIONS_PER_RUN} mana draughts, limited by your own stock. Health restores 40% and mana restores 60% before modifiers. The base draught gap is ${g.POTION_GAP} seconds.`),{related:['elements','party','classes']});
+
+page('explore','Dungeon routes','Each expedition from Floor 1 through 99 has a connected layout. The Summit keeps its memorial walk.',
+h('routes','Explore or Farm')+table(['Route','When available','What to expect'],[
+ ['Explore','First visit or repeat','Patrols, traps, a side cache, a miniboss, a stair seal and a boss.'],
+ ['Farm','Everyone has a recorded clear on this floor','A shorter route through guard rooms to the same boss.'],
+ ['Boss retry','After an eligible loss at the boss','Go directly to the boss without route bonuses.']
+])+fig('j6map','Floor 6 map with patrols, traps, a cache and the optional Brood Widow.')+
+section('scout','Pick a route','The diamonds mark patrols. A crown marks the miniboss. Triangles warn of traps. Select a destination to follow the trail, then move manually to stop. Routes stay recognizable, but trap placements can change each day.',
+'Some leaders shield their followers. Others draw protection from their escort. Read the map hint and watch for reinforcements. Lure enemies onto a trap and leave its marked area before the strike. Traps can injure enemies. A trap alone cannot take your last HP.')+
+section('rewards','Minibosses and caches','The miniboss is optional through Floor 10 and required on Floors 11–99. Defeating it shuts down traps, weakens the boss by 4% and awards 25% extra embers on victory. Return to its clearing outside combat for a shortcut to the furthest cleared patrol on the main road.','A cache can bring treasure and recovery or wake another enemy. Clearing all required encounters unlocks the stairs and gives 15% extra gold on victory.')+
+section('recover','Checkpoints and the stair','After a patrol or miniboss falls, a full party wipe in an approach fight can rally the team at the latest checkpoint once. Kills stay credited, living enemies keep their remaining health and used supplies stay spent. The rally does not apply inside the boss arena.',
+'Gather at the stair. If everyone arrives, the seal starts immediately. A strict majority can start a countdown to gather stragglers. Follow the shared puzzle instructions. A group of returning players can vote to skip a repeat seal.')+
+note('Planning a session?','See the '+link('updates','timing tests')+' for measured full and repeat runs with eight heroes.'),{related:['floors','party','updates']});
+
+page('party','Party & voice','Climb with up to eight heroes. Use a public listing, share a party code or invite someone you meet in Lastlight.',
+section('lobby','Form a group','Open Party, choose a floor and difficulty and decide whether to list your group. The leader chooses the route. Share the code with friends and have everyone check their gear before marking Ready. A floor or route change resets readiness.','Each hero must meet the level requirement and have a free bag space. A leader can bring a hero to a floor they have not personally unlocked. That visit alone may not advance the guest’s own clear record.')+
+section('scale','What scales','Lower-level heroes keep their own stats. Enemy levels follow party level with a floor minimum. In mixed groups the strongest hero also sets a lower bound on enemy durability and damage. Bringing more heroes increases resistance and health. Rewards are rolled separately and participation matters.')+
+section('chat','Speaking during a run','Open party chat in the lobby or press Enter during the run. Messages stay with the party. Use Join voice to listen, then unmute and allow microphone access to speak. If access is denied you can still listen. Mute the mic or leave voice when you finish.')+
+section('split','Splitting up',`Scouts can start different fights on the same map. Use Join fight to reach a teammate. To revive a downed ally, stay within ${g.REVIVE.range} metres and hold E for ${g.REVIVE.time} seconds. Watch for attacks while helping. A successful standard revive restores ${Math.round(g.REVIVE.hp*100)}% HP.`),{related:['explore','combat','arena']});
+
+page('arena','PvP arena','Your hero enters with their current stats, equipped gear and learned skills. The Arena is separate from the Tower climb.',
+h('modes','Choose a mode')+table(['Room','Players','Goal'],[
+ ['Golem Guard','4 vs 4','Protect your golem and defeat the opposing golem.'],['Golem Guard','8 vs 8','Split across the approaches and coordinate a push.'],['Free-for-all',`Up to ${g.PVP.free.capacity}`,'Join an open room and fight for as long as you like.']
+])+section('golems','Golem Guard',`Queues start when both teams are full. Scout the three routes across the Shattered Span and watch for incoming boulders. Enter the enemy golem’s five-metre ring to strike. Destroy it or lead on golem HP after ${g.GUARD_TIME/60} minutes.`)+
+section('respawn','Respawns and rewards',`Return to the fight after a ${g.RESPAWN_TIME}-second respawn. In Free-for-all your score lasts until you leave. Arena play does not award Tower EXP or loot. Draughts and arrows are kept after the fight.`),{related:['combat','gear']});
+page('gear','Equipment & arrows','Which gear can you use, and how do you change it in a fight?',
+section('bag','Your bag and equipped gear',`Open Hero → Equipment. Choose a slot to inspect what you’re wearing, then choose a bag item to compare it. Every hero has eight slots for a weapon, helmet, armor, gloves, boots, ring, necklace and artifact. Unequipped gear takes up bag space, including pieces listed for sale. The bag holds 80 pieces.`,
+`You can find another class’s weapon and sell it. Only a hero of the matching class can equip it. The ${link('items','item catalogue')} shows the stats attached to each design. Compare actual values in your bag because level, rarity, cards and upgrades all matter.`)+
+h('arrows','Where to buy and equip arrows')+list([
+'Play an Archer, Sharpshooter or Ranger. In Lastlight, enter the Forge and speak to Brannoc. Choose the arrow shop.',
+'Buy a bundle of 500 elemental arrows for 15 gold. Ordinary arrows are unlimited. Check the boss’s weakness in the '+link('floors','floor atlas')+' before buying.',
+'Open Hero → Equipment → Battle loadouts. A new arrow type can fill an empty shortcut. If the bar is full, choose a key and assign the arrows yourself.',
+'Activate that shortcut in battle to switch quivers. Buying a bundle adds it to your supplies. Check the active element before firing.'
+],true)+p(`Available elements include ${g.IMBUEMENTS.map(e=>g.ELEMENTS[e].name).join(', ')}.`)+
+section('sets','Switching gear in combat','Use Battle loadouts to save a full outfit, including armor and accessories, to one of the six keys from 5 through 0. These keys are shared with quivers. Reserve a key for the set you want to switch back to.',
+'Swapping equipment has a three-second cooldown. Switching arrows takes half a second. Your eight skill keys stay separate, and Z and X still use draughts.'),
+{related:['items','elements','forge']});
+page('forge','Forging & sockets','Brannoc at the Forge handles upgrades, weapon enchantments and monster cards.',
+h('materials','Where materials drop')+table(['Material','Use','Source'],Object.values(g.MATERIALS).map(m=>[art(m.id,'things')+esc(m.name),m.desc,m.source]))+
+p(`Materials come from the Tower. You can also buy another player’s spare materials on the ${link('market','Market')}. NPCs don’t sell them.`)+
+section('enhance','Enhancement risk','Choose Enhance gear, select the piece and review the preview before spending. The first four levels are safe. Beyond +4, a failed attempt on intact gear costs a level and leaves a crack. A cracked piece can break on a later attempt. A successful upgrade does not repair the crack.',
+'Each row shows the next attempt on a cracked piece. For an intact item, combine the last two columns to see the chance of a setback.')+
+table(['Attempt','Success','Step back','Break'],Array.from({length:15},(_,n)=>{const o=g.enhanceOdds({enhance:n,flaw:'cracked'});return [`+${n} → +${n+1}`,o.up+'%',o.back+'%',o.break+'%']}))+
+section('sockets','Open a weapon socket','Inspect the small socket symbols on the item. A plus marks an open slot. A padlock marks room for another socket. In Equipment choose Add socket, or use Card sockets at the Forge and select the weapon. The price uses the item’s level.')+
+table(['Sockets','Gold','Materials'],[['1 → 2','250 + 10 per level','12 Ember shards'],['2 → 3','750 + 25 per level','8 Echo resin and 2 Guardian cores']])+
+section('cards','Fit or remove a card',`Choose an open socket and a ${link('cards','card')} for that slot. A weapon holds up to three cards and can have at most two copies of the same card. Helmets, armor, gloves, boots and rings can take one card apiece.`,
+'Removing a card costs one Guardian core and 50 gold plus 5 gold per item level. Remove all cards before listing equipment for sale.')+
+section('enchant','Weapon enchantments',`Use Enchant weapon at the Forge. Compare the target’s ${link('elements','elemental rates')} with the new property before spending. A high rate on one floor may be a resistance on the next.`),
+{related:['cards','gear','market']});
+page('market','Trading','The Market is a player exchange. Clear Floor 1 to start trading.',
+section('buy','Buying','Visit the Market in Lastlight. Check the slot, required class and level before buying equipment. Compare the listing price and quantity when buying stacks of materials, draughts or cards.')+
+section('sell','Listing items','Take off the gear and remove any fitted cards. Bound items cannot be listed. You can also list spare monster cards, materials and draughts. Set a price in in-game gold. You can have up to 20 listings at once and each lasts seven days.',
+'The fee on a sale is 2.5% rounded up, with a minimum of one gold. A 100-gold sale leaves you 97 gold. Listed equipment still counts toward your bag limit.')+
+note('Need bag space?', 'Check what you have listed before a long climb. An NPC sale can free space immediately. Compare the offer with the price another player might pay.'),
+{related:['gear','forge','account']});
+}

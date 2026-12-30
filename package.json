@@ -11,6 +11,7 @@
     "test": "concurrently -g -n shared,client,server \"npm test -w shared\" \"npm test -w client\" \"npm test -w server\"",
     "balance": "npm run balance -w server --",
     "build": "npm run build -w client",
+    "docs:build": "node handbook/build.mjs",
     "start": "npm start -w server"
   },
   "devDependencies": { "concurrently": "^9.2.0" }

@@ -1,5 +1,7 @@
 # The Ascension
 
+[Project documentation](https://docs.tower-ascension.online/) covers the game, development history, combat and progression, the [floor atlas](https://docs.tower-ascension.online/floors/) and playtesting. See [the site build and deployment instructions](handbook/README.md) to update it.
+
 A browser RPG about one tower with 100 floors and 100 bosses. Fights happen in real time and are won by reacting well. Up to eight heroes can climb together. Floors recommend one to five heroes. Larger parties raise enemy HP and boss Break resistance. Each hero beyond five adds 3% enemy attack, up to 9% at eight. Solo and smaller party difficulty is unchanged.
 
 ## Run it
