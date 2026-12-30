@@ -12,7 +12,7 @@ import { characterLight } from '../three/atelier.js';
 import { travelPose } from '../three/travel.js';
 import { buildHero, clipOf, layFeathers, poseHumanoid } from '../three/humanoid.js';
 import { clamp, damp, lerp, smoothstep, solidMaterial } from '../three/kit.js';
-import { DISSOLVE } from '../three/townYard.js';
+import { coverage } from '../three/surfaces.js';
 
 const TAU = Math.PI * 2;
 const IDENTITY = new THREE.Matrix4();
@@ -127,8 +127,8 @@ function bakeBody(classId, look, armed) {
  * Whoever stands between the camera and `mine`, my hero's place in the view, is seen through.
  */
 function bodyMaterial(mine) {
-  const m = solidMaterial({flatShading:false});
-  m.onBeforeCompile = (s) => {
+  const m = solidMaterial({ flatShading: false, alphaToCoverage: true });
+  m.onBeforeCompile = (s, renderer) => {
     characterLight(s);
     s.uniforms.uMine = mine;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 fab;\nvarying vec3 vFab;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFab = fab;');
@@ -137,7 +137,7 @@ function bodyMaterial(mine) {
       .replace('#include <clipping_planes_fragment>', `if (vViewPosition.z < uMine.z - 1.) {
         vec2 off = (vViewPosition.xy / vViewPosition.z - uMine.xy / uMine.z) * uMine.z;
         float whole = .22 + .78 * smoothstep(.7, 1.7, length(off * vec2(1., .7)));
-        ${DISSOLVE}
+        ${coverage(renderer, 'whole')}
       }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFab.y;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFab.x;')

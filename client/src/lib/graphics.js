@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 const KEY = 'ascension.graphics';
 export const PRESETS = {
   Saver: { density: 1, samples: 0, shadows: false, bloom: false, description: 'Lower resolution and fewer effects to save power.' },
-  Balanced: { density: 1.25, samples: 0, shadows: true, bloom: true, description: 'Soft lighting at a lower resolution.' },
+  Balanced: { density: 1.25, samples: 0, shadows: true, bloom: true, description: 'Smooth edges and soft lighting.' },
   High: { density: 1.75, samples: 4, shadows: true, bloom: true, description: 'Sharper edges, higher resolution and full lighting.' },
 };
 
@@ -11,6 +11,20 @@ export function resolveGraphics(choice, touch, memory, cores) {
   if (Object.hasOwn(PRESETS, choice)) return choice;
   if (!touch) return 'High';
   return memory <= 4 || cores <= 4 ? 'Saver' : 'Balanced';
+}
+
+// Pixels per CSS pixel. Limit total work on tablets and foldables, where
+// the same ratio as a small phone would allocate a much larger framebuffer.
+const MOBILE = {
+  Saver:    { min: 1.25, start: 1.5, max: 1.5, pixels: 940_000 },
+  Balanced: { min: 1.5, start: 2, max: 2.25, pixels: 1_800_000 },
+  High:     { min: 2.5, start: 2.5, max: 2.5, pixels: 2_150_000 },
+};
+
+export function mobileResolution(name, ratio, area) {
+  const limits = MOBILE[name];
+  const max = Math.max(1, Math.min(ratio, limits.max, Math.sqrt(limits.pixels / Math.max(1, area))));
+  return { min: Math.min(max, limits.min), start: Math.min(max, limits.start), max };
 }
 
 // Snapshot this at scene construction. A resize or thumb press must not

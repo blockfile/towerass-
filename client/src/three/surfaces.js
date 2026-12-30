@@ -1,5 +1,16 @@
 import * as THREE from 'three';
 
+// Use the multisample coverage mask for cutaways. A screen-space noise
+// pattern crawls as the camera moves and becomes conspicuous on phones.
+// Without multisampling use a clean cut so the hero is never obscured.
+export function coverage(renderer, amount) {
+  const target = renderer.getRenderTarget();
+  const msaa = target ? target.samples > 1 : renderer.getContextAttributes().antialias;
+  return msaa
+    ? `if ((${amount}) <= 0.) discard; diffuseColor.a *= min(1., ${amount});`
+    : `if ((${amount}) < .5) discard;`;
+}
+
 // Shared tile sets, released with the last material using each map. Scenery
 // renders in its regional colours while the browser fetches the fine detail.
 const assets = {
@@ -57,6 +68,7 @@ export function clad(geometry, parts) {
 // Project a seamless stone grain onto the baked masonry. These meshes also
 // contain vertical faces and vaulted ceilings, so horizontal UVs alone stretch.
 export function masonry(material, focus = null, structure = false, meadow = false) {
+  if (focus) material.alphaToCoverage = true;
   const previous = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   const maps = { ...surface(material,'stone'), ...surface(material,'stoneNormal') };
@@ -119,7 +131,7 @@ export function masonry(material, focus = null, structure = false, meadow = fals
           float depth=clamp(dot(ray,v)/max(.01,dot(ray,ray)),0.,1.);
           float off=length(v-ray*depth);
           float gate=smoothstep(.11,.33,depth)*(1.-smoothstep(.97,1.84,off));
-          if(gate > fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))) discard;
+          ${coverage(renderer, '1. - gate')}
         }` : ''}
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `

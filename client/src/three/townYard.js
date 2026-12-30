@@ -7,7 +7,7 @@
 import { compactScene } from '../lib/graphics.js';
 import * as THREE from 'three';
 import { octa, seeded } from './kit.js';
-import { clad, masonry } from './surfaces.js';
+import { clad, coverage, masonry } from './surfaces.js';
 import { softDot } from './textures.js';
 
 /** Only things in this layer throw a shadow into the still shadow map, and only things in HERO_SHADOW into the moving one. */
@@ -17,9 +17,6 @@ export const HERO_SHADOW = 7;
 const CELL = 6;
 const linear = (c) => new THREE.Color(c);
 
-/** Throws away more and more of a surface as `whole` goes from 1 to 0, in a pattern fine enough to read as glass. */
-export const DISSOLVE = 'if (whole < 1. && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) >= whole) discard;';
-
 /**
  * Standard material that adds baked lamp light, lets heroes' shadows fall into sunlight, and skips the real lamps.
  *   sway   moves with the wind
@@ -27,7 +24,7 @@ export const DISSOLVE = 'if (whole < 1. && fract(52.9829189 * fract(dot(gl_FragC
  *   hero   uniform with the player's place in the view (depth 0 for none): what stands in front of the player dissolves too
  */
 function bakedMaterial(time, daylight, { sway = false, fade = null, hero = null, ...o } = {}) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02, ...o });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02, alphaToCoverage: !!fade, ...o });
   const chunk = THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0');
   const sun = chunk.indexOf('#if ( NUM_DIR_LIGHTS > 0 )');
   const lights = chunk.slice(0, sun) + chunk.slice(sun).replace('RE_Direct( directLight', `
@@ -35,7 +32,7 @@ function bakedMaterial(time, daylight, { sway = false, fade = null, hero = null,
     directLight.color *= receiveShadow ? getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowIntensity, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] ) : 1.0;
     #endif
     RE_Direct( directLight`);
-  m.onBeforeCompile = (sh) => {
+  m.onBeforeCompile = (sh, renderer) => {
     sh.uniforms.uTime = time;
     sh.uniforms.daylight = daylight;
     if (hero) sh.uniforms.uHero = hero;
@@ -52,7 +49,7 @@ function bakedMaterial(time, daylight, { sway = false, fade = null, hero = null,
           vec2 off = (vViewPosition.xy / vViewPosition.z - uHero.xy / uHero.z) * uHero.z;
           whole = min(whole, .1 + .9 * smoothstep(.9, 2.1, length(off * vec2(1., .8))));
         }
-        ${DISSOLVE}` : '');
+        ${coverage(renderer, 'whole')}` : '');
   };
   m.customProgramCacheKey = () => `town ${sway} ${fade}`;
   return m;
@@ -60,11 +57,11 @@ function bakedMaterial(time, daylight, { sway = false, fade = null, hero = null,
 
 /** Lit glass and windows. It dissolves close to the camera as the stone around it does. */
 function glassMaterial(fade) {
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-  m.onBeforeCompile = (sh) => {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, alphaToCoverage: true });
+  m.onBeforeCompile = (sh, renderer) => {
     sh.vertexShader = `varying float vAway;\n${sh.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\nvAway = length(mvPosition.xyz);');
     sh.fragmentShader = `varying float vAway;\n${sh.fragmentShader}`.replace('#include <clipping_planes_fragment>', `float whole = smoothstep(${fade.map((n) => n.toFixed(2)).join()}, vAway);
-      ${DISSOLVE}`);
+      ${coverage(renderer, 'whole')}`);
   };
   return m;
 }

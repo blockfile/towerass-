@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { surface } from './surfaces.js';
+import { coverage, surface } from './surfaces.js';
 import { seeded } from './kit.js';
 
 const tau = Math.PI * 2;
@@ -157,12 +157,12 @@ export function meadowShape(p, kind, seed, light = false) {
 // when the observer crosses a sector. Tiny grass never draws at the horizon.
 export function groveLayer(parent, geometry, records, range, clock, focus, inner = 0) {
   if (!records.length) { geometry.dispose(); return () => {}; }
-  const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaToCoverage: true });
   const fans = geometry.attributes.uv ? surface(material, 'fan') : null;
   const bark = geometry.userData.wood ? surface(material,'bark') : null;
   const grain = geometry.userData.rock ? surface(material,'stone') : surface(material,'grass');
   material.customProgramCacheKey = () => 'grove-' + !!bark + !!geometry.userData.rock + !!fans + '-' + !!geometry.userData.floating;
-  material.onBeforeCompile = shader => {
+  material.onBeforeCompile = (shader, renderer) => {
     Object.assign(shader.uniforms,grain);
     if (bark) Object.assign(shader.uniforms,bark);
     if (fans) Object.assign(shader.uniforms,fans);
@@ -186,7 +186,7 @@ export function groveLayer(parent, geometry, records, range, clock, focus, inner
       float high = smoothstep(5.,12.,cameraPosition.y);
       float clear = smoothstep(.95+high*4.,1.48+high*5.,length(rel-axis*t)) + 1. - smoothstep(.06,.28,t);
       if (grovePoint.y > 1.75 && high>.1) clear = min(clear,smoothstep(8.*high,11.*high,length(rel)));
-      if (grovePoint.y > .55 && clear <= fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))) discard;
+      if (grovePoint.y > .55) { ${coverage(renderer, 'clear')} }
       ${bark ? `vec2 trunkUV = vec2(dot(grovePoint.xz,vec2(.53,.41)),grovePoint.y*.26);
       float detail = texture2D(barkTex,trunkUV).r;
       diffuseColor.rgb *= 1. + wood * barkReady * clamp((detail-.42)*1.98,-.57,.6);` : ''}
@@ -203,7 +203,9 @@ export function groveLayer(parent, geometry, records, range, clock, focus, inner
       '#include <color_fragment>', `#include <color_fragment>
         if (leafCoord.x >= 0.) {
           vec2 fan=texture2D(fanTex,leafCoord).rg;
-          if(fan.r * fanReady < .41) discard;
+          float leafWidth = clamp(fwidth(fan.r), .035, .27);
+          float leafMask = smoothstep(.41-leafWidth, .41+leafWidth, fan.r*fanReady);
+          ${coverage(renderer, 'leafMask')}
           diffuseColor.rgb *= .53 + fan.g/max(.4,fan.r);
         }`);
   };

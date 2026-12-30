@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, MeshStandardMaterial, Vector3 } from 'three';
 import { CLASSES } from '@ascension/shared';
-import { FrameBudget, resolveGraphics } from '../src/lib/graphics.js';
+import { FrameBudget, mobileResolution, resolveGraphics } from '../src/lib/graphics.js';
+import { coverage } from '../src/three/surfaces.js';
 import { skillDemo } from '../src/lib/skillDemo.js';
 import { joint, disposeTree } from '../src/three/kit.js';
 import { fit, portrait, vestments } from '../src/three/atelier.js';
@@ -15,6 +16,46 @@ test('graphics honours a manual choice and uses a lighter preset on phones', () 
   assert.equal(resolveGraphics('Auto', true, undefined, 4), 'Saver');
   assert.equal(resolveGraphics('Auto', true, undefined, 8), 'Balanced');
   assert.equal(resolveGraphics('unknown', false), 'High');
+});
+
+test('phone views render at higher density and limit the total pixel count on tablets', () => {
+  const area = 844 * 390;
+  assert.deepEqual(mobileResolution('Balanced', 3, area), { min: 1.5, start: 2, max: 2.25 });
+  assert.deepEqual(mobileResolution('Saver', 2, area), { min: 1.25, start: 1.5, max: 1.5 });
+  assert.equal(mobileResolution('High', 3, area).max, 2.5);
+  for (const name of ['Saver', 'Balanced', 'High']) {
+    assert.deepEqual(mobileResolution(name, 1, area), { min: 1, start: 1, max: 1 });
+    const { min, start, max } = mobileResolution(name, 2, 1194 * 834);
+    assert.ok(min >= 1 && min <= start && start <= max && max <= 2);
+  }
+  const pixels = 1280 * 800;
+  assert.ok(pixels * mobileResolution('Balanced', 3, pixels).max ** 2 <= 1_800_001);
+});
+
+test('phone Auto preserves detail under load and recovers after it passes', () => {
+  for (const preset of ['Saver', 'Balanced']) {
+    const { min, start, max } = mobileResolution(preset, 3, 844 * 390);
+    const budget = new FrameBudget(min, max);
+    let density = start;
+    for (let i = 0; i < 400; i++) density = budget.sample(.05, density);
+    assert.equal(density, min);
+    for (let i = 0; i < 2400; i++) density = budget.sample(1/60, density);
+    assert.equal(density, max);
+  }
+});
+
+test('scenery cutaways follow the active target and leave a clear view without MSAA', () => {
+  const context = (samples, antialias) => ({
+    getRenderTarget: () => samples == null ? null : { samples },
+    getContextAttributes: () => ({ antialias }),
+  });
+  for (const renderer of [context(null, true), context(2, false)]) {
+    assert.match(coverage(renderer, 'clear'), /diffuseColor\.a/);
+  }
+  for (const renderer of [context(null, false), context(0, true)]) {
+    assert.match(coverage(renderer, 'clear'), /discard/);
+    assert.doesNotMatch(coverage(renderer, 'clear'), /gl_FragCoord|diffuseColor/);
+  }
 });
 
 test('adaptive resolution ignores stalls, backs off over several frames and recovers gradually', () => {
