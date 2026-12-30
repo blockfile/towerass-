@@ -1,4 +1,5 @@
 import { GUARDS, SPAN } from '@ascension/shared';
+import { highlands } from './atmosphere.js';
 import { Site, TAU, banner, brazier, color, column, crystal, mix, shade } from './arenaKit.js';
 import { box, cyl } from './kit.js';
 
@@ -93,5 +94,6 @@ export function buildSpan() {
     s.all.add(cyl(1.4, 3, 20, 7), s.pick(['#493c60','#273654','#615079']), { p: [x,y-10,z] });
     if (i % 3 === 0) s.put(crystal(s, { h: 3.3, tint: '#534572', tip: teamColor(x), glow: 1.4 }), { at: [x,y,z] });
   }
+  highlands(s, 181, 'span', edge, 123);
   return s.finish();
 }

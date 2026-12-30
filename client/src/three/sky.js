@@ -6,21 +6,22 @@ import { softDot } from './textures.js';
 const linear = (c) => new THREE.Color(c);
 
 /** Gradient dome with a glow around the sun. Always drawn behind everything and ignores fog. */
-export function skyDome({ zenith, mid, horizon, ground = horizon, glow, sun = [0, 0, -1], glowPower = 1, nebula, radius = 300 }) {
+export function skyDome({ zenith, mid, horizon, ground = horizon, glow, sun = [0, 0, -1], glowPower = 1, nebula, clouds, radius = 300 }) {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
     uniforms: {
+      cloudTime: clouds ?? { value:0 },
       zenith: { value: linear(zenith) }, mid: { value: linear(mid) }, horizon: { value: linear(horizon) },
       ground: { value: linear(ground) }, glow: { value: linear(glow ?? horizon) },
       sun: { value: new THREE.Vector3(...sun).normalize() }, glowPower: { value: glowPower },
       nebulaA: { value: linear(nebula?.[0] ?? '#000') }, nebulaB: { value: linear(nebula?.[1] ?? '#000') },
     },
-    defines: nebula ? { NEBULA: 1 } : {},
+    defines: { ...(nebula && { NEBULA:1 }), ...(clouds && { CLOUDS:1 }) },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = p.xyww; }',
     fragmentShader: `
-      varying vec3 vDir; uniform vec3 zenith, mid, horizon, ground, glow, sun; uniform float glowPower; uniform vec3 nebulaA, nebulaB;
+      uniform float cloudTime; varying vec3 vDir; uniform vec3 zenith, mid, horizon, ground, glow, sun; uniform float glowPower; uniform vec3 nebulaA, nebulaB;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
       float hash3(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
       float noise(vec3 p){
@@ -36,6 +37,15 @@ export function skyDome({ zenith, mid, horizon, ground = horizon, glow, sun = [0
         float s = max(dot(d, sun), 0.);
         float low = 1. - smoothstep(-.05, .5, abs(d.y - sun.y));
         c += glow * glowPower * (pow(s, 5.) * .55 * low + pow(s, 40.) * .6);
+        #ifdef CLOUDS
+          if (d.y > .025) {
+            vec3 air = vec3(d.xz / (.14+d.y)*1.51 + cloudTime*vec2(.024,-.011),2.4);
+            float layer = noise(air)*.54 + noise(air*2.4)*.32 + noise(air*5.7)*.14;
+            float veil = smoothstep(.49,.63,layer) * smoothstep(.025,.19,d.y);
+            vec3 silver = mix(horizon,glow,.67) * (.94+.38*smoothstep(.58,.7,layer));
+            c = mix(c,silver,veil*.63);
+          }
+        #endif
         #ifdef NEBULA
           vec3 q = d * 4.; q += noise(q * 1.3) * 1.4;
           float n = noise(q) * .55 + noise(q * 2.1 + 7.) * .3 + noise(q * 4.3) * .15;

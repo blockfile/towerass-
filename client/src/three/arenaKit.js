@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bake, box, clamp, cone, cyl, ico, lerp, octa, part, rough, seeded, smoothstep, solidMaterial, taper, torus } from './kit.js';
 import { cloudGeometry, curve, disposeScene, limb, mist, motes, skyDome, starField, taperRadii } from './sky.js';
+import { masonry } from './surfaces.js';
 import { softDot } from './textures.js';
 
 export const R = 12;
@@ -353,6 +354,7 @@ export class Site {
   constructor(seed) {
     this.rand = seeded(seed * 9973 + 17);
     this.object = new THREE.Group();
+    this.viewer = { value: new THREE.Vector3() };
     this.ground = new Tris();
     this.all = new Prop();
     this.ticks = [];
@@ -408,7 +410,7 @@ export class Site {
     return g;
   }
   solidMat() {
-    return (this._solid ??= solidMaterial({ roughness: 0.82, metalness: 0.05 }));
+    return (this._solid ??= masonry(solidMaterial({ roughness: 0.82, metalness: 0.05 }), this.viewer));
   }
   glowMat() {
     return (this._glow ??= new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
@@ -899,7 +901,7 @@ export class Site {
   finish() {
     const ground = this.ground.geometry();
     ground.computeVertexNormals();
-    const floor = new THREE.Mesh(ground, solidMaterial({ roughness: this.gloss ?? 0.9, metalness: 0.04 }));
+    const floor = new THREE.Mesh(ground, masonry(solidMaterial({ roughness: this.gloss ?? 0.9, metalness: 0.04 })));
     floor.receiveShadow = true;
     this.add(floor);
     if (this.cliffs) {
@@ -920,7 +922,7 @@ export class Site {
     const clear = [fog.near, fog.far];
     this.all = this.ground = this.glowGround = null;
     return {
-      object, background, fog,
+      object, background, fog, viewer: this.viewer,
       /** The fog starts beyond the players however far back the camera stands. */
       update: (time, camera) => {
         for (const fn of ticks) fn(time);

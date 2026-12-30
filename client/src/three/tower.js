@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { Prop, TAU, arch, banner, color, column, crystal, hot, island, mix, shade, skull, stairs, statue } from './arenaKit.js';
 import { bake, box, clamp, cone, cyl, ico, lerp, octa, part, rough, seeded, smoothstep, solidMaterial, taper, torus } from './kit.js';
 import { cloudGeometry, curve, disposeScene, limb, motes, skyDome, starField, taperRadii } from './sky.js';
+import { groveLayer, treeShape, meadowShape } from './grove.js';
+import { masonry } from './surfaces.js';
 import { softDot } from './textures.js';
 
 export const STOREY = 4;
@@ -118,12 +120,20 @@ function stairway(props) {
   }
 }
 
-function smallTree(p, s, x, y, z, h, tint) {
-  p.add(limb(curve([[x, y - 0.3, z], [x + s.range(-0.3, 0.3), y + h * 0.5, z], [x + s.range(-0.6, 0.6), y + h, z + s.range(-0.5, 0.5)]], 4), taperRadii(4, h * 0.075, h * 0.03), { seg: 5, seed: Math.floor(s.rand() * 99) }), '#5a4a50', { ao: 0.2 });
-  for (let k = 0; k < 3; k++) {
-    const q = h * s.range(0.26, 0.4);
-    p.add(rough(ico(1), 0.16, k + 3), shade(tint, s.range(0.82, 1.18)), { p: [x + s.range(-0.32, 0.32) * h, y + h * (0.8 + k * 0.14), z + s.range(-0.32, 0.32) * h], s: [q * 1.2, q * 0.8, q * 1.15], ao: 0.45 });
+function hangingGarden(object, ledges, time) {
+  const rng = seeded(131);
+  const focus = { value: new THREE.Vector2() };
+  const p = { shade:'#153c42', leaf:'#6caa65', grass:'#6eb186', bloom:'#ff91ab' };
+  const flowers = [];
+  for (const [x,y,z,r] of ledges) {
+    const a = Math.atan2(x,z);
+    for (let i=0; i<10; i++) {
+      const u = a+(rng()-.5)*.19, d = Math.hypot(x,z)+r*2;
+      flowers.push([d*Math.sin(u),y+.07,d*Math.cos(u),1+rng(),u]);
+    }
   }
+  groveLayer(object, treeShape(p,9,false), ledges, 50, time, focus)(0,0);
+  groveLayer(object, meadowShape(p,'flowers',3), flowers, 50, time, focus)(0,0);
 }
 
 // ---- the gate
@@ -267,6 +277,7 @@ const RAISE = {
     }
   },
   forest(p, s, g) {
+    p.gardens = [];
     for (let f = g.from; f <= g.to; f++) storey(p, s, g, f, { each: 2, lit: 0.5, piers: f % 2 === 0, window: { w: 0.8, h: 1.5 } });
     // Hanging gardens: planted ledges on three levels.
     for (const [y, r, n] of [[20.4, 20.6, 22], [28.4, 19.6, 18], [36.6, 18.9, 16]]) {
@@ -274,7 +285,7 @@ const RAISE = {
       for (let k = 0; k < n; k++) {
         const a = ((k + s.rand() * 0.6) / n) * TAU;
         const [x, z] = on(a, r - s.range(0.7, 1.5));
-        smallTree(p, s, x, y + 0.1, z, s.range(2.2, 5.2), s.pick(['#3f7a5a', '#5a8a54', '#35686a', '#7a8a4c']));
+        p.gardens.push([x, y+.1, z, s.range(.28,.53), a]);
         // Vines spilling over the lip.
         const [u, v] = on(a + 0.1, r + 0.1);
         const l = s.range(2, 6.5);
@@ -527,7 +538,7 @@ function mountains(s) {
       // Each peak is a cluster of broken cones with snow on its shoulders.
       for (let q = 0; q < 3; q++) {
         const h2 = hh * (q ? s.range(0.45, 0.75) : 1);
-        const g = rough(new THREE.ConeGeometry(h2 * s.range(0.75, 1), h2, 8, 4), h2 * 0.065, k * 3 + q + n);
+        const g = rough(new THREE.ConeGeometry(h2 * s.range(0.75, 1), h2, 16, 8), h2 * 0.048, k * 3 + q + n);
         p.add(g, (px, y, pz) => mix(c, '#d8c0cc', smoothstep(y + 26 + Math.sin(px * 0.2 + pz * 0.17) * hh * 0.08, hh * 0.5, hh * 0.66) * 0.6), { p: [x + (q ? s.range(-0.8, 0.8) * hh : 0), h2 / 2 - 26, z + (q ? s.range(-0.8, 0.8) * hh : 0)], r: [0, s.rand() * 6, 0], ao: 0.3, vary: 0.08 });
       }
     }
@@ -553,7 +564,7 @@ export function buildTower({ inTown = false } = {}) {
   const object = new THREE.Group();
   const limit = { value: 1e6 };
   const time = { value: 0 };
-  const stone = lockable(solidMaterial({ roughness: 0.86, metalness: 0.04 }), limit, 'grey * vec3(.4, .36, .5)');
+  const stone = masonry(lockable(solidMaterial({ roughness: 0.86, metalness: 0.04 }), limit, 'grey * vec3(.4, .36, .5)'));
   // The town's light is softer than the Tower's own.
   if (inTown) stone.color.setScalar(1.3);
   const glow = lockable(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), limit, 'grey * vec3(.045, .04, .07)');
@@ -568,7 +579,10 @@ export function buildTower({ inTown = false } = {}) {
   const props = REGION.map(() => P());
   REGION.forEach((g, i) => RAISE[g.id](props[i], dice(i * 31 + 9), g));
   stairway(props);
-  props.forEach((p) => place(p));
+  props.forEach(p => {
+    place(p);
+    if (p.gardens) hangingGarden(object,p.gardens,time);
+  });
   place(satellites(dice(5)));
   if (!inTown) place(land(dice(21)));
   object.add(...gateLight(time));
@@ -693,7 +707,7 @@ export function buildTower({ inTown = false } = {}) {
 
   // Sky. The higher the camera, the deeper it gets.
   const sun = [-0.86, 0.045, 0.5];
-  const sky = skyDome({ zenith: '#1c1638', mid: '#4a2c5e', horizon: '#c8604e', ground: '#80506a', glow: '#ff8a48', glowPower: 1.05, sun, radius: 1500 });
+  const sky = skyDome({ clouds: time, zenith: '#1c1638', mid: '#4a2c5e', horizon: '#c8604e', ground: '#80506a', glow: '#ff8a48', glowPower: 1.05, sun, radius: 1500 });
   const stars = starField({ count: 1500, radius: 1400, size: 9, lowest: 0.02 });
   object.add(sky, stars);
   const dusk = { zenith: [color('#1c1638'), color('#0b0a24')], mid: [color('#4a2c5e'), color('#2c1f56')], horizon: [color('#c8604e'), color('#d8705a')] };

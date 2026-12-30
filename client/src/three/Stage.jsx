@@ -7,6 +7,13 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { useGraphics } from '../lib/graphics.js';
 
+// Positive-priority frame callbacks (including the fight load check) take
+// over automatic rendering. Keep the same draw slot with bloom disabled.
+function Direct() {
+  useFrame(({ gl, scene, camera }) => gl.render(scene, camera), 1);
+  return null;
+}
+
 /** Renders through bloom. Only colours brighter than 1 glow, which means only glowMaterial() surfaces do. */
 function Post({ strength, radius, samples }) {
   const { gl, scene, camera, size, viewport } = useThree();
@@ -76,7 +83,7 @@ export default function Stage({ children, camera, bloom = 0.55, bloomRadius = 0.
         {...rest}
       >
         {children}
-        {!transparent && preset.bloom && <Post strength={bloom} radius={bloomRadius} samples={preset.samples} />}
+        {!transparent && preset.bloom ? <Post strength={bloom} radius={bloomRadius} samples={preset.samples} /> : <Direct />}
         {large && <Patience />}
       </Canvas>
     </div>

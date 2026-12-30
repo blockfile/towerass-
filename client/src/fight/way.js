@@ -2,6 +2,7 @@ import { ARENA, atlasLab, compass, ground, labyrinth, openCells } from '@ascensi
 import { atlasNavigation, atlasWalk } from './atlasNavigation.js';
 import { buildLab, LOOKS } from '../three/labyrinth.js';
 import { finishClimb } from './climb.js';
+import { currentGraphics } from '../lib/graphics.js';
 import { frameRoom } from '../three/roomMask.js';
 
 export function signText(id, share) {
@@ -31,7 +32,7 @@ export function loadWay(game, floor, view) {
   const lab = view.atlas ? atlasLab(floor.id, view.day) : labyrinth(floor.id, view.day);
   const { signs = [], jars = [] } = view;
   const share = 1 / Math.max(1, signs.filter(Boolean).length);
-  game.path = { picks: [], finds: [], ...view, signs, jars, share, lab, ...buildLab(lab, floor.id, LOOKS[floor.region], signs, jars) };
+  game.path = { picks: [], finds: [], ...view, signs, jars, share, lab, ...buildLab(lab, floor.id, LOOKS[floor.region], signs, jars, currentGraphics() === 'Saver') };
   game.root.add(game.path.site.object);
   game.framed = false;
   setRoute(game);

@@ -1,6 +1,7 @@
 import { ATLAS } from '@ascension/shared';
 import { INLAY, PAVING, Site, TAU, color, mix, shade } from './arenaKit.js';
-import { depths, entranceSeal, landmark, realms } from './expeditionArt.js';
+import { wildlands } from './wildlands.js';
+import { entranceSeal, landmark, realms } from './expeditionArt.js';
 import { signature } from './atlasLandmarks.js';
 import { box, cyl, ico, octa } from './kit.js';
 
@@ -85,7 +86,7 @@ function road(s, c, p, index, gap) {
   const ux = (c.bx - c.ax) / len, uz = (c.bz - c.az) / len;
   const ry = Math.atan2(-uz, ux);
   const at = (u, v) => [c.ax + u * ux - v * uz, c.az + u * uz + v * ux];
-  const y = -.032 - index * .0018, w = c.r + .13;
+  const y = -.032 - index * .0001, w = c.r + .13;
   const slab = (a, b, v, t, dy, tint) => s.ground.face([at(a, v), at(b, v), at(b, t), at(a, t)], y + dy, () => tint);
   const n = Math.ceil(len / (p.timber ? .64 : p.rails ? .94 : 1.36));
   const [x, z] = at(len / 2, 0);
@@ -185,7 +186,7 @@ function clearing(s, c, p, index, gap) {
       const moss = p.region === 'forest' ? '#55753d' : p.region === 'wastes' ? '#a76439' : '#c9edff';
       s.all.add(ico(1.02), mix(p.wall, moss, s.rand()), { p: [u, -.73, h], s: [1.18, s.range(.83, 1.47), 1.11], r: [0, i, .25] });
       if (i % 3 === 0) s.all.lit(octa(.18), p.lamp, 1.16, { p: [u, .62, h], s: [1, 1.75, 1] });
-    } else {
+    } else if (p.rails || p.runner) {
       const yaw = TAU * i / n;
       s.all.add(box(1.42, 3.63, .86), p.wall, { p: [u, -1.5, h], r: [0, yaw, 0] });
       s.all.add(box(1.46, .13, .97), i % 3 ? p.stone : p.trim, { p: [u, .33, h], r: [0, yaw, 0] });
@@ -238,11 +239,12 @@ function scenery(s, lab, p, gap) {
     if (count.featured < 2) slot(nodes[i], true, side);
     if (count.incidental < 13) slot(nodes[i], false, i % 2 ? side : -side);
   }
+  return spots;
 }
 
 // No geometry or assets for other floors are kept resident. Group the road
 // and island meshes by 40 m sector for standard Three.js frustum culling.
-export function buildAtlas(lab, id, look, region, buildStair) {
+export function buildAtlas(lab, id, look, region, buildStair, saver) {
   const s = new Site(id + 500);
   const p = palette(id, region, look);
   const cells = lab.legs[0];
@@ -250,12 +252,13 @@ export function buildAtlas(lab, id, look, region, buildStair) {
   const nodes = lab.atlas.nodes;
   const x0 = Math.min(...nodes.map(n => n.x - n.r)), x1 = Math.max(...nodes.map(n => n.x + n.r));
   const z0 = Math.min(...nodes.map(n => n.z - n.r)), z1 = Math.max(...nodes.map(n => n.z + n.r));
-  depths(s, p, p, x0, x1, z0, z1);
   s.motes({ count: Math.min(570, Math.round((x1 - x0) * (z1 - z0) * .055)), area: [(x1 - x0) * .52, 2.12, (z1 - z0) * .52],
     center: [(x0 + x1) / 2, 1.65, (z0 + z1) / 2], color: [p.lamp, p.glint], power: 1.23,
     size: region === 'frost' ? .146 : .099, rise: region === 'frost' ? -.64 : .28, blink: 1.28 });
   const sectors = new Map();
   for (const [i, c] of cells.entries()) {
+    if (c.k === 'lane' && !p.rails && !p.runner) continue;
+    if (c.k === 'hall' && c.r < 6) continue;
     const key = Math.floor((c.ax + c.bx) / 80) + ',' + Math.floor((c.az + c.bz) / 80);
     if (!sectors.has(key)) sectors.set(key, new Site(id + i * 111));
     const sector = sectors.get(key);
@@ -263,8 +266,9 @@ export function buildAtlas(lab, id, look, region, buildStair) {
     else clearing(sector, c, p, nodes.findIndex(n => n.x === c.ax && n.z === c.az), gap);
   }
   for (const sector of sectors.values()) s.add(sector.finish().object);
-  scenery(s, lab, p, gap);
+  const landmarks = scenery(s, lab, p, gap);
+  const follow = wildlands(s, lab, id, region, gap, [x0,x1,z0,z1], landmarks, saver);
   buildStair(s, lab.stair, p, p);
   s.object.name = ATLAS[id - 1].site;
-  return { site: s.finish(), gates: [] };
+  return { site: s.finish(), follow, gates: [] };
 }

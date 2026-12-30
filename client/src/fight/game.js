@@ -12,6 +12,7 @@ import {
 } from '@ascension/shared';
 import { raisedMonsters } from './raised.js';
 import { climb, frameClimb } from './climb.js';
+import { TrailCamera } from './trailCamera.js';
 import { keyOrder } from './keys.js';
 import { movementTime, nextReport, remotePosition } from './movement.js';
 import { leaveWay, loadWay, walk, wayEvent } from './way.js';
@@ -99,6 +100,7 @@ export class Game {
     this.watchers = new Set();
     /** When each key was last pressed, for the HUD. */
     this.pressed = {};
+    this.view = new TrailCamera();
     this.focus = new THREE.Vector3(0, 0, 5.35);
     this.near = 1;
     /** Whom the camera leans to and how much, and how far it moves on to have all in the picture that must be seen. */
@@ -1562,6 +1564,24 @@ export class Game {
     const { aim } = this.input;
     if (aim && this.camera) {
       ray.setFromCamera({ x: (aim.x / this.size.width) * 2 - 1, y: 1 - (aim.y / this.size.height) * 2 }, this.camera);
+      // At eye level a click on a head can land many metres behind its
+      // owner. Pick the nearest visible vertical body before the ground.
+      if (this.view.close) {
+        const { origin, direction: d } = ray.ray;
+        let first = Infinity, hit = null;
+        for (const u of this.units.values()) {
+          if (u.gone || !this.inSight(u) || u === this.me?.u) continue;
+          const x = u.x-origin.x, z = u.z-origin.z;
+          const along = (x*d.x + z*d.z) / Math.max(.0001, d.x*d.x+d.z*d.z);
+          if (along <= 0 || along >= first) continue;
+          const y = origin.y + along*d.y;
+          if (y < 0 || y > u.actor.height + .1) continue;
+          if (Math.hypot(x-d.x*along,z-d.z*along) > (u.radius || BODY)) continue;
+          hit = u;
+          first = along;
+        }
+        if (hit) return { x: hit.x, z: hit.z };
+      }
       const p = ray.ray.intersectPlane(plane, V);
       if (p) return { x: p.x, z: p.z };
     }
@@ -1657,6 +1677,7 @@ export class Game {
     }
     if (m.glide && !ix && !iz) [ix, iz] = [m.glide.dx, m.glide.dz];
     const road = this.travelling;
+    if (this.view.close && road && (ix || iz) && !m.dash && now >= m.busyUntil && !this.input.held.has('attack')) m.yaw = Math.atan2(ix, iz);
     const sprint = road && (this.input.held.has('sprint') || this.input.held.has('stickSprint'));
     let going = 0;
     if (m.dash && now < m.dash.until) {
@@ -1807,6 +1828,7 @@ export class Game {
   }
 
   moveCamera(dt, time) {
+    if (this.view.frame(this, dt, time)) return;
     const { camera, size, lean } = this;
     const sideways = size.width > size.height;
     const touch = this.touchHud.matches;
@@ -1910,6 +1932,7 @@ export class Game {
 
   project(p) {
     const v = p.project(this.camera);
+    if (v.z > 1 || v.z < -1) return { x: -4096, y: -4096 };
     return { x: ((v.x + 1) / 2) * this.size.width, y: ((1 - v.y) / 2) * this.size.height };
   }
   float(u, text, tone, small = null, color = '') {

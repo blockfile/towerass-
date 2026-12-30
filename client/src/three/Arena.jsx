@@ -17,7 +17,20 @@ export default function Arena({ floorId, game }) {
     const light = arena.object.children.find((o) => o.isDirectionalLight && o.castShadow);
     return light && { light, offset: light.position.clone() };
   }, [arena]);
-  useFrame(({ clock, camera }) => {
+  useFrame(({ scene, clock, camera }) => {
+    const field = game?.path?.follow && game.me ? game.path : null;
+    const viewer = (field?.site || arena).viewer?.value;
+    if (viewer) {
+      if (game?.view?.close && game.me && !game.path?.climb) viewer.set(game.me.x, 1.18, game.me.z);
+      else viewer.set(0, 0, 0);
+    }
+    scene.background = field ? field.site.background : arena.background;
+    scene.fog = field ? field.site.fog : arena.fog;
+    arena.object.visible = !field;
+    if (field) {
+      field.follow(game.me, camera);
+      return;
+    }
     if (sun) {
       const p = (game?.path || game?.onSpan) && game.me;
       sun.light.target.position.set(p?.x ?? 0, 0, p?.z ?? 0);

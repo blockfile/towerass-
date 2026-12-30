@@ -7,6 +7,7 @@
  */
 import { ITEM_KEYS } from '@ascension/shared';
 import { SLOT_KEYS } from '../lib/format.js';
+import { rotateMove } from './trailCamera.js';
 import { keyOrder } from './keys.js';
 
 const KEYS = {
@@ -14,13 +15,14 @@ const KEYS = {
   Tab: 'sprint', Space: 'dodge', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack',
   ...Object.fromEntries(SLOT_KEYS.map((key, i) => [(/^[0-9]$/.test(key) ? 'Digit' : 'Key') + key, 'skill' + (i + 1)])),
   ...Object.fromEntries(ITEM_KEYS.map((key, i) => ['Digit' + key, 'item' + i])),
-  KeyZ: 'health', KeyX: 'mana',
+  KeyB: 'camera', KeyZ: 'health', KeyX: 'mana',
 };
 const DIRECTIONS = ['up', 'down', 'left', 'right'];
 const HELD = new Set([...DIRECTIONS, 'attack', 'sprint']);
 
 export class Input {
-  constructor(el, press, travelling) {
+  constructor(el, press, travelling, view) {
+    this.view = view;
     this.travelling = travelling;
     this.el = el;
     this.press = press;
@@ -42,7 +44,31 @@ export class Input {
     const root = el.closest('.fight');
     const onArena = (e) => !e.target.closest('[data-support]') && (el.contains(e.target) || e.target.closest('div.skill, [data-inspect]'));
     root.addEventListener('contextmenu', (e) => onArena(e) && e.preventDefault(), o);
-    root.addEventListener('pointermove', (e) => onArena(e) && this.point(e), o);
+    root.addEventListener('pointerdown', e => {
+      const orbit = e.pointerType === 'touch' ? e.target.matches('.pad') || el.contains(e.target)
+        : onArena(e) && (e.button === 1 || e.button === 0 && e.altKey);
+      if (!view || !orbit || this.drag) return;
+      e.preventDefault();
+      e.target.setPointerCapture(e.pointerId);
+      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      this.aim = null;
+    }, o);
+    root.addEventListener('pointermove', e => {
+      const d = this.drag;
+      if (d && e.pointerId === d.id) {
+        view.turn(e.clientX - d.x, e.clientY - d.y, el.clientWidth);
+        d.x = e.clientX;
+        d.y = e.clientY;
+      } else if (onArena(e)) this.point(e);
+    }, o);
+    const stop = e => { if (e.pointerId === this.drag?.id) this.drag = null; };
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(name, stop, o);
+    root.addEventListener('wheel', e => {
+      if (view?.close && onArena(e) && !e.ctrlKey) {
+        e.preventDefault();
+        view.scroll(e.deltaY * (e.deltaMode ? 16 : 1));
+      }
+    }, { ...o, passive: false });
     window.addEventListener('pointerdown', (e) => (this.pointer = e.pointerType), { ...o, capture: true });
     // Mouse events, not pointer events: a second button pressed while the first is held fires no pointerdown, and
     // parrying in the middle of an attack must always register.
@@ -50,7 +76,7 @@ export class Input {
       if (this.pointer === 'touch' || !onArena(e)) return;
       e.preventDefault();
       document.activeElement?.blur?.();
-      if (e.button === 0) {
+      if (e.button === 0 && !e.altKey) {
         this.point(e);
         this.held.add('attack');
         // A short click may start and finish between render frames.
@@ -80,6 +106,10 @@ export class Input {
     if (e.target.closest?.('[data-support] button') && e.code === 'Space') return;
     if (e.target.closest?.('button, a') && (e.code === 'Space' || e.code === 'Enter')) e.target.blur();
     e.preventDefault();
+    if (what === 'camera') {
+      if (down && !e.repeat) this.view?.switchView();
+      return;
+    }
     if (what === 'dodge' || what.startsWith('skill')) {
       if (!down) this.held.delete(what);
       else if (!e.repeat) this.held.add(what);
@@ -118,9 +148,10 @@ export class Input {
     let z = (h.has('down') ? 1 : 0) - (h.has('up') ? 1 : 0) + this.stick[1];
     const d = Math.hypot(x, z);
     if (d > 1) [x, z] = [x / d, z / d];
-    return [x, z];
+    return rotateMove(x, z, this.view?.yaw);
   }
   clear() {
+    this.drag = null;
     this.held.clear();
     this.stick = [0, 0];
   }

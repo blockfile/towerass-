@@ -62,7 +62,7 @@ function Round({ id, mode, chatSlot }) {
     const input = new Input(scene.current, (what, stamp) => {
       unlockSound();
       g.press(what, stamp);
-    }, () => g.travelling);
+    }, () => g.travelling, g.view);
     g.input = input;
     setGame(g);
     if (navigator.userActivation?.hasBeenActive) unlockSound();

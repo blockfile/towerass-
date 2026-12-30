@@ -27,9 +27,12 @@ export function setGraphics(value) {
   try { localStorage.setItem(KEY, value); } catch { /* The in-memory choice still works. */ }
   for (const update of listeners) update();
 }
+export function currentGraphics(choice = selected) {
+  return resolveGraphics(choice, matchMedia('(pointer: coarse)').matches, navigator.deviceMemory, navigator.hardwareConcurrency);
+}
 export function useGraphics() {
   const saved = useSyncExternalStore(listen, () => selected);
   const choice = Object.hasOwn(PRESETS, saved) ? saved : 'Auto';
-  const name = resolveGraphics(choice, matchMedia('(pointer: coarse)').matches, navigator.deviceMemory, navigator.hardwareConcurrency);
+  const name = currentGraphics(choice);
   return { choice, name, preset: PRESETS[name] };
 }

@@ -1,7 +1,8 @@
 /** The park of the town: pond, brook and bridge, willows and blossom, and the light that plays over the water. */
 import * as THREE from 'three';
 import { BRIDGE, BROOK, FOUNTAIN, FURNITURE, LAMP_POSTS, POND, TREES } from '@ascension/shared';
-import { Prop, TAU, color, shade, tree } from './arenaKit.js';
+import { treeShape } from './grove.js';
+import { Prop, TAU, color, shade } from './arenaKit.js';
 import { box, cone, cyl, ico, lerp, octa, part, plate, rough, smoothstep } from './kit.js';
 import { curve, limb, taperRadii } from './sky.js';
 
@@ -22,20 +23,17 @@ function leaves(p, geo, tint, o, sway = 0.3) {
 /** Colour that runs from the shaded underside of a crown to its lit top. */
 const crown = (low, high, y0, y1) => { const [a, b] = [color(low), color(high)]; return (x, y) => a.clone().lerp(b, smoothstep(y, y0, y1)); };
 
-function broadleaf(s, { h = 6, r = 0.36, bark = '#5b4a4c', low, high, clump = 1.6, branches = 6 }) {
-  const p = tree(s, { h, r, bark, branches, roots: 4, lean: 0.08 });
-  const seed = Math.floor(s.rand() * 999);
-  const tint = crown(low, high, h * 0.62, h * 1.25);
-  p.tips.forEach((t, i) => {
-    const k = clump * s.range(0.75, 1.1) * (i ? 0.92 : 1.15);
-    leaves(p, rough(ico(1, 1), 0.2, seed + i * 3), tint, { p: [t[0], t[1] + k * 0.15, t[2]], s: [k * 1.15, k * 0.8, k * 1.1], r: [0, s.rand() * 6, 0], vary: 0.14 }, 0.22);
-    // Smaller sprays break up the outline.
-    for (let j = 0; j < 7; j++) {
-      const [a, q] = [(j / 7) * TAU + s.range(-0.4, 0.4), k * s.range(0.4, 0.62)];
-      const up = s.range(-0.4, 0.8);
-      leaves(p, rough(ico(1), 0.24, seed + i * 7 + j), tint, { p: [t[0] + Math.cos(a) * k * 0.95, t[1] + k * (0.15 + up * 0.75), t[2] + Math.sin(a) * k * 0.95], s: [q * 1.2, q * 0.8, q], r: [0, s.rand() * 6, 0], vary: 0.16 }, 0.26);
-    }
-  });
+function broadleaf(s, { h, bark, low, high }) {
+  const p = P();
+  const form = treeShape({ bark, shade: low, leaf: high }, Math.floor(s.rand()*999), false);
+  const g = form.toNonIndexed();
+  const flex = g.getAttribute('flex');
+  for (let i=0; i<flex.count; i++) flex.setX(i, flex.getX(i)*4.2);
+  g.setAttribute('sway', flex);
+  g.deleteAttribute('flex');
+  g.scale(.78,h/8.25,.78);
+  g.userData.upright = true;
+  p.cloth.push(g);
   return p;
 }
 
@@ -108,8 +106,8 @@ function cypress(s, h = 8.6) {
 function plantTrees(yard) {
   const grown = {
     willow: [willow(yard)],
-    blossom: [0, 1].map(() => broadleaf(yard, { h: 6, bark: '#5a4350', low: '#c48fb6', high: '#f4d9ec', clump: 1.4, branches: 7 })),
-    round: ['#35583f', '#40613f', '#4d6340'].map((low, i) => broadleaf(yard, { h: 6.6 + i * 0.5, low, high: ['#7aa562', '#93aa5a', '#a9aa5c'][i], clump: 1.55 })),
+    blossom: [0, 1].map(() => broadleaf(yard, { h: 6, bark: '#5a4350', low: '#c48fb6', high: '#f4d9ec' })),
+    round: ['#35583f', '#40613f', '#4d6340'].map((low, i) => broadleaf(yard, { h: 6.6 + i * 0.5, low, high: ['#7aa562', '#93aa5a', '#a9aa5c'][i] })),
     cypress: [cypress(yard), cypress(yard, 9.6)],
   };
   TREES.forEach((t, i) => {

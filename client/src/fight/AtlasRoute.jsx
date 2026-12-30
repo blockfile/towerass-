@@ -136,7 +136,7 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
     if (m.kind === 'atlasPack') return m.rare ? 'Hunt rare pack' : 'Hunt pack';
     return 'Go to ' + title(m);
   };
-  const meters = m => Number.isFinite(lengths.get(m)) ? Math.ceil(lengths.get(m)) + ' m' : '';
+  const meters = m => Number.isFinite(lengths.get(m)) ? Math.ceil(lengths.get(m)) + '\u00a0m' : '';
   return (
     <>
       <aside ref={panel} className="hud-route atlas-ui" data-open={open} data-fighting={!walking} data-miniboss={miniboss} aria-label="Dungeon map">
@@ -149,6 +149,7 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
             <Chart game={game} markers={markers} target={target} choose={choose} />
             <div className="atlas-key"><span>◆ Camp</span><span>♛ Miniboss</span><span>▲ Nearby trap</span><span>● Pack</span><span>★ Rare</span><span>● Ally</span></div>
             <p className="atlas-guide">Select a destination to follow it. Move to stop.
+              <br />{touch ? 'Swipe the open right side to look around. Camera is under …' : 'Middle drag to look around · Scroll to zoom · B to switch view'}
               {game.travelling && !touch && <><br />Space to jump · Hold Tab to sprint · Shift to dodge</>}
             </p>
           </div>
@@ -178,7 +179,7 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
           target?.kind === 'atlasExit' && <div>{stairSeal(lab.floorId).name}</div>}
         {atStair ? <span>Waiting for your party</span> : target && (
           <button type="button" aria-pressed={w.auto === target.id} onClick={() => choose(target)} style={{ '--target': ink[icon(target)] }}>
-            {to && <svg aria-hidden="true" viewBox="-7 -7 14 14" style={{ transform: 'rotate(' + Math.atan2(to.x - me.x, me.z - to.z) + 'rad)' }}>
+            {to && <svg aria-hidden="true" viewBox="-7 -7 14 14" style={{ transform: 'rotate(' + (Math.atan2(to.x - me.x, me.z - to.z) + game.view.yaw) + 'rad)' }}>
               <path d="M0-6 5 5 0 3-5 5Z" fill="currentColor" />
             </svg>}
             <b>{direction(target)} · {meters(target)}</b>

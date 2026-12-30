@@ -91,16 +91,25 @@ function townWall(yard) {
 function fountain(yard) {
   const p = P();
   const stone = '#aa9e98';
+  // A continuous turned marble rim keeps the same seat radius and height.
+  const bowl = [[3.15,.06],[3.15,.6],[3.04,.65],[3.04,.74],[3.12,.78],
+    [3.69,.78],[3.76,.73],[3.76,.65],[3.6,.57],[3.54,.4],[3.66,.16],[3.71,.12],[3.71,.01]];
+  p.add(new THREE.LatheGeometry(bowl.reverse().map(([x,y]) => new THREE.Vector2(x,y)), 80), '#d3c3b1', { ao:.27 });
+  for (const [r,y] of [[3.74,.64],[3.69,.155],[3.08,.772],[1.57,1.96],[.52,1.47]]) {
+    p.add(torus(r,.034,80), '#efbe67', { p:[0,y,0], r:[Math.PI/2,0,0] });
+  }
   for (const { yaw: a, post } of FOUNTAIN_RIM) {
     const [x, z] = [Math.sin(a), Math.cos(a)];
-    p.add(box(1.42, 0.62, 0.5), shade(stone, yard.range(0.84, 1)), { p: [x * 3.4, 0.3, z * 3.4], r: [0, a, 0], ao: 0.3 });
-    p.add(box(1.5, 0.16, 0.78), shade(stone, yard.range(1.1, 1.28)), { p: [x * 3.4, 0.68, z * 3.4], r: [0, a, 0], ao: 0.05 });
-    if (post) p.add(taper(0.8, 1.1, 0.9, 0.5, 0.8), shade(stone, 1.05), { p: [x * 3.5, 0.42, z * 3.5], r: [0, a, 0] }).add(octa(0.26), '#d0a056', { p: [x * 3.5, 1.06, z * 3.5], s: [1, 1.3, 1], ao: 0 });
+    const at = [x*3.56,.38,z*3.56];
+    p.add(torus(.17,.032,18), '#edbd77', { p: at, r: [0,a,0] });
+    p.add(octa(.13), post ? '#65ded7' : '#d0a056', { p: at, r:[0,a,0], s:[.74,1,.79] });
+    if (post) p.add(cyl(.14,.23,.22,14), stone, { p:[x*3.5,.87,z*3.5] })
+      .add(octa(.22), '#efc478', { p: [x*3.5,1.14,z*3.5], s:[1,1.3,1], ao:0 });
   }
   p.add(cyl(3.2, 3.2, 0.1, 16), '#3a4a5c', { p: [0, 0.12, 0], ao: 0 });
   p.add(cyl(0.5, 0.9, 1.1, 8), shade(stone, 0.95), { p: [0, 0.7, 0] }).add(cyl(0.34, 0.48, 0.4, 8), stone, { p: [0, 1.4, 0] });
-  p.add(cyl(1.62, 0.5, 0.52, 12), shade(stone, 1.05), { p: [0, 1.72, 0], ao: 0.45 }).add(torus(1.52, 0.11, 14), shade(stone, 1.3), { p: [0, 2, 0], r: [Math.PI / 2, 0, 0], ao: 0 });
-  for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; p.add(torus(0.62, 0.045, 10, Math.PI), '#d0a056', { p: [0, 2.3, 0], r: [0, a, 0], ao: 0 }).add(cyl(0.05, 0.07, 0.6, 5), '#d0a056', { p: [Math.cos(a) * 0.62, 2.05, -Math.sin(a) * 0.62], ao: 0 }); }
+  p.add(cyl(1.62, 0.5, 0.52, 48), shade(stone, 1.05), { p: [0, 1.72, 0], ao: 0.45 }).add(torus(1.52, 0.11, 48), shade(stone, 1.3), { p: [0, 2, 0], r: [Math.PI / 2, 0, 0], ao: 0 });
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; p.add(torus(0.62, 0.045, 28, Math.PI), '#d0a056', { p: [0, 2.3, 0], r: [0, a, 0], ao: 0 }).add(cyl(0.05, 0.07, 0.6, 5), '#d0a056', { p: [Math.cos(a) * 0.62, 2.05, -Math.sin(a) * 0.62], ao: 0 }); }
   yard.put(p, { at: [FOUNTAIN.x, 0, FOUNTAIN.z] });
   yard.lamp([FOUNTAIN.x, 2.9, FOUNTAIN.z], { tint: '#ffb868', power: 3.2, reach: 15, halo: 3, shine: 0.34 });
 }
@@ -110,13 +119,13 @@ function emberAndFalls(time) {
   const ember = new THREE.Mesh(octa(0.34), new THREE.MeshBasicMaterial({ color: color('#ffc27a').multiplyScalar(2.3), toneMapped: false }));
   const pos = [];
   const run = [];
-  const jets = 12;
+  const jets = 18;
   for (let i = 0; i < jets; i++) {
     const a = ((i + 0.5) / jets) * TAU;
     const [dx, dz] = [Math.sin(a), Math.cos(a)];
-    const at = (k) => [1.56 + k * 0.95, 2.02 + k * 0.16 - k * k * 1.6];
-    for (let j = 0; j < 6; j++) {
-      const [k0, k1] = [j / 6, (j + 1) / 6];
+    const at = (k) => [1.56 + k * (i%2 ? 1.41 : .91), 2.02 + k * .71 - k*k*2.15];
+    for (let j = 0; j < 14; j++) {
+      const [k0, k1] = [j / 14, (j + 1) / 14];
       const [w0, w1] = [0.1 + k0 * 0.13, 0.1 + k1 * 0.13];
       const v = (k, w) => { const [r, y] = at(k); return [FOUNTAIN.x + dx * r - dz * w, y, FOUNTAIN.z + dz * r + dx * w]; };
       const q = [v(k0, -w0), v(k0, w0), v(k1, w1), v(k1, -w1)];

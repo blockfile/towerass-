@@ -4,6 +4,7 @@ import { bridgeDeck, entranceSeal, landscape, realms } from './expeditionArt.js'
 import { box, cyl, octa, torus } from './kit.js';
 import { STAIR } from './stair.js';
 import { WAY, regionOf } from '@ascension/shared';
+import { wildlands } from './wildlands.js';
 import { buildAtlas } from './atlasLandscape.js';
 
 export const LOOKS = {
@@ -17,8 +18,8 @@ export const LOOKS = {
   abyss: { stone: '#5a7380', accent: '#8fb0ad', wall: '#3f5563', bed: 'rings', deep: '#0c1a2a' },
 };
 const off = (c, x, z) => { const [dx, dz] = [c.bx - c.ax, c.bz - c.az]; const l = dx * dx + dz * dz; const t = l ? Math.max(0, Math.min(1, ((x - c.ax) * dx + (z - c.az) * dz) / l)) : 0; return Math.sqrt((x - c.ax - dx * t) ** 2 + (z - c.az - dz * t) ** 2) - c.r; };
-export function buildLab(lab, floorId, look, signs, taken) {
-  if (lab.atlas) return buildAtlas(lab, floorId, look, regionOf(floorId).id, buildStair);
+export function buildLab(lab, floorId, look, signs, taken, saver = false) {
+  if (lab.atlas) return buildAtlas(lab, floorId, look, regionOf(floorId).id, buildStair, saver);
   const s = new Site(floorId + 500);
   const all = [...new Set([...lab.legs.flat(), ...lab.stops.flat().flatMap((r) => [r.cell, ...r.in, ...r.out])])];
   const rooms = all.filter(c => c.k !== 'lane');
@@ -28,7 +29,8 @@ export function buildLab(lab, floorId, look, signs, taken) {
   // The backdrop covers the entire walk, including the longest daily route.
   const [x0, x1] = [Math.min(...all.map((c) => Math.min(c.ax, c.bx) - c.r)) - 1, Math.max(...all.map((c) => Math.max(c.ax, c.bx) + c.r)) + 1];
   const [z0, z1] = [lab.stair.az - lab.stair.r - 1, WAY.z + 1];
-  all.filter(c => c.k === 'lane').forEach((c, i) => bridgeDeck(s, c, look, region, i));
+  const vigil = floorId === 100;
+  if (!vigil) all.filter(c => c.k === 'lane').forEach((c, i) => bridgeDeck(s, c, look, region, i));
   for (const r of rooms) {
     const from = s.ground.pos.length;
     const half = Math.abs(r.bx - r.ax) / 2;
@@ -78,7 +80,7 @@ export function buildLab(lab, floorId, look, signs, taken) {
   };
   const open = (x, z) => Math.abs(x - lab.stair.ax) < 2.6 && z < lab.stair.az - lab.stair.r + 1.2;
   const put = (c, x, z, ry) => { if (rock(x, z, c) > .25 && !open(x, z)) block(c, x, z, ry); };
-  for (const c of all) {
+  if (!vigil) for (const c of all) {
     const long = Math.sqrt((c.bx - c.ax) ** 2 + (c.bz - c.az) ** 2);
     const R = c.r + 0.5;
     const [ux, uz] = long ? [(c.bx - c.ax) / long, (c.bz - c.az) / long] : [0, 1];
@@ -142,8 +144,9 @@ export function buildLab(lab, floorId, look, signs, taken) {
       .lit(cyl(.05, .3, .7, 5), realm.lamp, 1.8, { p: [0, 2.7, 0] }), { at: [m.x, 0, m.z] });
   }
   buildStair(s, lab.stair, look, realm);
-  landscape(s, region, look, lab, rock, x0, x1, z0, z1);
-  return { site: s.finish(), gates };
+  const features = landscape(s, region, look, lab, rock, x0, x1, z0, z1);
+  const follow = vigil && wildlands(s, lab, floorId, region, rock, [x0,x1,z0,z1], features, saver);
+  return { site: s.finish(), gates, follow };
 }
 
 /** A gold-edged runner leads through a sunlit arch. The stair and the climb use the same measurements. */

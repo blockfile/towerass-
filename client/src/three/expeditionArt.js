@@ -214,7 +214,7 @@ export function landmark(s, id, look, realm, alternate) {
 
 export function landscape(s, id, look, lab, rock, x0, x1, z0, z1) {
   const realm = realms[id];
-  depths(s, look, realm, x0, x1, z0, z1);
+  if (lab.floorId !== 100) depths(s, look, realm, x0, x1, z0, z1);
   const mid = (z1 + z0) / 2;
   s.motes({ count: Math.round((z1 - z0) * 2.6), area: [(x1 - x0) / 2, 2.55, (z1 - z0) / 2],
     center: [(x0 + x1) / 2, 1.35, mid], color: [realm.lamp, realm.glint], power: 1.24,
@@ -253,6 +253,7 @@ export function landscape(s, id, look, lab, rock, x0, x1, z0, z1) {
       p: [x, -2.45, z], s: [1, s.range(.45, 1.35), 1], r: [0, s.rand(), .33], ao: .36,
     });
   }
+  return locations;
 }
 
 const lights = {

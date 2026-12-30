@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { octa, seeded, smoothstep } from './kit.js';
+import { masonry } from './surfaces.js';
 import { softDot } from './textures.js';
 
 /** Only things in this layer throw a shadow into the still shadow map, and only things in HERO_SHADOW into the moving one. */
@@ -280,8 +281,8 @@ export class Yard {
   }
 
   finish() {
-    const ground = bakedMaterial(this.time);
-    const stone = bakedMaterial(this.time, { fade: [0.8, 2.2], hero: this.hero });
+    const ground = masonry(bakedMaterial(this.time));
+    const stone = masonry(bakedMaterial(this.time, { fade: [0.8, 2.2], hero: this.hero }));
     const cloth = bakedMaterial(this.time, { sway: true, fade: [2, 5], hero: this.hero, roughness: 0.95, side: THREE.DoubleSide });
     const light = glassMaterial([0.8, 2.2]);
     if (this.floor.length) this.#mesh(this.#fuse(this.floor), ground, { receive: true });

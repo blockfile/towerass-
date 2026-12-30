@@ -484,11 +484,15 @@ function RunClock() {
   return <span className="run-clock" role="timer" aria-label="Run time">{elapsed}</span>;
 }
 
-function HudTools({ minimal, onDetails, arena, floor, monsterLevel, difficulty, size, onSize, sound, onSound, onLeave, ping }) {
+function HudTools({ game, minimal, onDetails, arena, floor, monsterLevel, difficulty, size, onSize, sound, onSound, onLeave, ping }) {
   return (
     <div className="hud-tools">
       <div className="hud-tool-row">
         <FullScreenButton className="hud-full-screen" />
+        <button type="button" onClick={() => game.view.switchView()} aria-label="Switch camera view"
+          title="Switch camera view (B) · Middle drag or Alt + drag to orbit · Scroll to zoom">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5l2-3h4l2 3h5v14H3z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
         <button type="button" onClick={onSize} aria-label={'HUD size: ' + size} title={'HUD size: ' + size + ' · Click to change'}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6 9h5m-5 3h3m5 3h4" /></svg>
           <span>{size}</span>
@@ -641,7 +645,7 @@ export default function Hud({ game, leave, chatSlot }) {
 
       {touch && <div className="pad pointer-events-auto absolute inset-0 z-0"><Stick game={game} canSprint={game.travelling} rest="var(--stick-rest, 30px)" /></div>}
 
-      <HudTools minimal={minimal} onDetails={phone ? toggleDetails : null} arena={s.arena} floor={s.floorId} monsterLevel={s.monsterLevel} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
+      <HudTools game={game} minimal={minimal} onDetails={phone ? toggleDetails : null} arena={s.arena} floor={s.floorId} monsterLevel={s.monsterLevel} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
         onSound={() => { unlockSound(); setSound(!sound); toggle(!sound); }} onLeave={() => setAsking(true)} />
 
       {!s.arena && me.down && s.phase === 'live' && s.allies.some((x) => !x.down) && (

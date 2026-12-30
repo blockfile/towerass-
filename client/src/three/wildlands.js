@@ -1,0 +1,225 @@
+import * as THREE from 'three';
+import { seeded } from './kit.js';
+import { surface } from './surfaces.js';
+import { sunbeams } from './atmosphere.js';
+import { skyDome } from './sky.js';
+import { groveLayer, meadowShape, treeShape } from './grove.js';
+
+const regions = {
+  // horizon, sky, track, low grass, deep leaves, sunlit leaves, water, blossom, tree spacing
+  entrance:  ['#f6e6bb','#62b8ed','#e3bb84','#94ba48','#135c51','#badc51','#49bebe','#ff9671', 6.5],
+  forest:    ['#d2f5df','#409ecd','#d5ae75','#71b743','#125354','#91d346','#229ca7','#b29aff', 5.6],
+  wastes:    ['#ffbd85','#ac667e','#c97c52','#c17635','#79213d','#ff9140','#ec592b','#ffe464', 10],
+  abyss:     ['#88ccd5','#264871','#8e8ca1','#39978e','#142b59','#44dec8','#2476a3','#ff84e0', 9],
+  frost:     ['#d5f4ff','#496cbe','#c6d6ed','#a8cde1','#294779','#befff8','#4b96b5','#6887ff', 7],
+  kings:     ['#ffdfa1','#875999','#d5a370','#b5a341','#732031','#ffbe43','#268c94','#ff5144', 8],
+  celestial: ['#ffe2ec','#9181ec','#eccba7','#9fbcd5','#8f4981','#ffaac0','#74cfe5','#ff8bb8', 7],
+  unknown:   ['#ae9cdd','#312959','#9683b3','#7865a7','#292956','#c179fb','#6a58ac','#62f6ef', 9],
+};
+
+export function biome(id) {
+  const [haze, sky, sand, grass, shade, leaf, water, bloom, spacing] = regions[id];
+  return { haze, sky, sand, grass, shade, leaf, water, bloom, spacing, pine: id === 'frost' };
+}
+
+const ease = value => {
+  const t = Math.max(0, Math.min(value, 1));
+  return t*t*(3-2*t);
+};
+
+// Signed distance from the actual collision capsules drives both the colour
+// boundary and the elevation. Leave the full walkable surface at foot height.
+export function relief(x, z, d, seed) {
+  const ridge = Math.sin(.15*x + seed + Math.sin(.21*z)) + Math.cos(.156*z + .077*x);
+  const rolling = Math.sin(x*.45 + z*.31) * Math.cos(z*.54 - seed);
+  const height = (.64 + ridge * 1.05 + rolling*.38) * ease((d-.35)/3.9);
+  return -.047 + height + ease((d-6)/20) * (5 + 3*ridge + rolling);
+}
+
+// Periodic value noise. A single small texture supplies both the fine speckle
+// and the broad patches of light without fetching any per-floor image files.
+function pigment(rng) {
+  const n = 128, pixels = new Uint8Array(n*n);
+  for (let i=0; i<pixels.length; i++) pixels[i] = rng()*256;
+  const map = new THREE.DataTexture(pixels, n, n, THREE.RedFormat);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipMapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+
+function earth(p, clock, rng) {
+  const map = pigment(rng);
+  const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  mat.addEventListener('dispose', () => map.dispose());
+  const maps = { ...surface(mat,'trail'), ...surface(mat,'grass'), ...surface(mat,'trailNormal') };
+  mat.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms,maps);
+    Object.assign(shader.uniforms, { wildTime: clock, pigment: { value: map },
+      sand: { value: new THREE.Color(p.sand) }, meadow: { value: new THREE.Color(p.grass) } });
+    shader.vertexShader = 'attribute float bank; varying vec3 groundP;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\ngroundP=vec3(position.xz,bank);');
+    shader.fragmentShader = `varying vec3 groundP;
+      uniform sampler2D pigment, trailTex, grassTex, trailNormalTex;
+      uniform float trailReady, grassReady, trailNormalReady;
+      uniform vec3 sand, meadow;
+      uniform float wildTime;
+      float grain(vec2 p) { return texture2D(pigment,p).r; }
+      ` + shader.fragmentShader.replace('#include <color_fragment>', `
+      vec2 q = groundP.xy;
+      float brush = grain(q*.018)*.56 + grain(q*.062)*.31 + grain(q*.19)*.13;
+      float edge = groundP.z + (brush-.5)*2.4;
+      float grass = smoothstep(-1.24,.14,edge);
+      float shadeMask = grain(q*.0034)*.54 + grain(q*.009)*.46;
+      float shade = smoothstep(.32,.60,shadeMask*.78+.22*grain(q*.033 + vec2(wildTime*.0017,0.)));
+      vec2 soilUV=q*.34+brush*.014;
+      vec3 trailLayer=texture2D(trailTex,soilUV).rgb;
+      vec3 lawn=texture2D(grassTex,q*.47).rgb;
+      vec3 pathTint=sand*mix(vec3(1.),clamp(.18+1.52*trailLayer,.25,1.36),trailReady);
+      vec3 fieldTint=meadow*mix(vec3(1.),.51+1.31*lawn,grassReady);
+      vec3 bed = mix(pathTint,fieldTint,grass);
+      bed *= .63 + .58*brush + .27*grain(q*.42);
+      bed *= mix(vec3(.34,.45,.63),vec3(1.03,1.01,.93),shade);
+      bed *= 1. - .26*smoothstep(0.,4.,groundP.z);
+      diffuseColor.rgb = bed;`).replace('#include <normal_fragment_maps>', `
+      #include <normal_fragment_maps>
+      vec2 rough=texture2D(trailNormalTex,soilUV).xy*2.-1.;
+      normal=normalize(normal + mat3(viewMatrix)*vec3(rough.x,0.,rough.y)*.58*trailNormalReady*(1.-.74*grass));`);
+  };
+  return mat;
+}
+
+function terrain(s, p, clock, gap, seed, bounds) {
+  const [x0,x1,z0,z1] = bounds;
+  const material = earth(p, clock, seeded(seed));
+  const side = 36;
+  for (let x=x0; x<x1; x+=side) for (let z=z0; z<z1; z+=side) {
+    const g = new THREE.PlaneGeometry(side, side, side, side).rotateX(-Math.PI/2).translate(x+side/2,0,z+side/2);
+    const pos = g.attributes.position, bank = new Float32Array(pos.count);
+    for (let i=0; i<pos.count; i++) {
+      const u = pos.getX(i), v = pos.getZ(i);
+      bank[i] = gap(u,v);
+      pos.setY(i,relief(u,v,bank[i],seed));
+    }
+    g.computeVertexNormals();
+    g.setAttribute('bank', new THREE.BufferAttribute(bank,1));
+    const patch = s.add(new THREE.Mesh(g,material));
+    patch.receiveShadow = true;
+    patch.name = 'Living terrain';
+  }
+  const water = new THREE.MeshBasicMaterial({ color: p.water });
+  water.onBeforeCompile = shader => {
+    shader.uniforms.wildTime = clock;
+    shader.vertexShader = 'varying vec2 lake;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nlake=position.xz;');
+    shader.fragmentShader = 'varying vec2 lake; uniform float wildTime;\n' + shader.fragmentShader.replace(
+      '#include <color_fragment>', `
+      float rip = sin(lake.x*3.+lake.y*18.+wildTime*2.+sin(lake.x*5.+wildTime))
+        + cos(lake.y*27.-wildTime+sin(lake.x*3.));
+      diffuseColor.rgb *= .86 + .13*rip + .12*sin(lake.y*3.+wildTime);
+      diffuseColor.rgb += .67*smoothstep(1.72,2.,rip);`);
+  };
+  s.add(new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,z1-z0).rotateX(-Math.PI/2)
+    .translate((x1+x0)/2,-.48,(z1+z0)/2),water));
+}
+
+function stoneShape(p, rng) {
+  const g = new THREE.SphereGeometry(1,9,6);
+  const pos = g.attributes.position;
+  const colors = new Float32Array(pos.count*3);
+  for (let i=0; i<pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const k = 1 + Math.sin(x*7+z*5)*.13 + .09*Math.cos(z*5+y*7);
+    pos.setXYZ(i,x*k+y*.16,y*k,z*k);
+    const c = new THREE.Color('#47414d').lerp(new THREE.Color(p.sand),.38 + y*.35);
+    if (y > .3) c.lerp(new THREE.Color(p.grass), .42*y);
+    c.multiplyScalar((.75 + y*.25 - x*.23 - z*.13)*(.94+rng()*.12)).toArray(colors,i*3);
+  }
+  g.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  g.userData.rock = true;
+  g.setAttribute('flex',new THREE.BufferAttribute(new Float32Array(pos.count),1));
+  return g;
+}
+
+export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
+  const p = biome(region), rng = seeded(id * 413 + 98);
+  const [x0,x1,z0,z1] = bounds.map((v,i) => Math.floor(v) + (i%2 ? 52 : -52));
+  const clock = { value: 0 }, focus = { value: new THREE.Vector2() };
+  const sun = [-.57,.74,-.88];
+  s.haze(p.haze, 9, saver ? 48 : 65);
+  s.light({ hemi: ['#fff7e4','#cabcd9',1.47], key: ['#fff1be',2.17,sun], rim: ['#dfedff',.68,[5,7,9]] });
+  const key = s.object.children.find(o => o.isDirectionalLight && o.castShadow);
+  const offset = key.position.clone();
+  const sky = s.add(skyDome({ clouds: saver ? null : clock, radius: 115, zenith: p.sky, mid: p.sky, horizon: p.haze, glow: '#fff4c6', sun, glowPower: .88 }));
+  terrain(s,p,clock,gap,id,[x0,x1,z0,z1]);
+  if (!saver) {
+    const shafts = [];
+    const light = seeded(id+833);
+    for (const c of lab.legs[0]) {
+      if (c.k !== 'lane') continue;
+      for (let i=0; i<4; i++) {
+        const t = (i+light())/4;
+        shafts.push([c.ax+(c.bx-c.ax)*t+light()*6-2,c.az+(c.bz-c.az)*t+light()*5-2,1.8+light()*5.8]);
+      }
+    }
+    sunbeams(s.object,clock,shafts,p.haze);
+  }
+  const bushes = [], trees = [[],[]], stones = [], flowers = [], grasses = [];
+  const roots = new Set();
+  const rootKey = (x,z) => Math.floor(x)*1024 + Math.floor(z);
+  const grid = (step, margin, place) => {
+    for (let i=x0+margin; i<x1-margin; i+=step) for (let j=z0+margin; j<z1-margin; j+=step) {
+      const x = i+step*rng(), z = j+step*rng(), d = gap(x,z);
+      if (d > 48 || (z < lab.stair.az && Math.abs(x-lab.stair.ax)<5)) continue;
+      const y = relief(x,z,d,id);
+      if (y < -.54) continue;
+      place(x,y,z,d,rng()*6.283);
+    }
+  };
+  grid(p.spacing,0,(x,y,z,d,a) => {
+    if (d < 1.96 || landmarks.some(([u,v]) => Math.abs(u-x)<4 && Math.abs(v-z)<4)) return;
+    const r = .6+rng()*.63;
+    trees[Number(rng()>.5)].push([x,y-.22,z,r,a,r*(.83+rng()*.48)]);
+    for (let dx=-1; dx<=1; dx++) for (let dz=-1; dz<=1; dz++) roots.add(rootKey(x+dx,z+dz));
+  });
+  grid(2.27,26,(x,y,z,d,a) => {
+    if (d < .49 || d > 20 || roots.has(rootKey(x,z))) return;
+    if (rng() < .38) bushes.push([x,y-.17,z,.55+rng()*.92,a]);
+    else if (rng() < .7) {
+      const r = Math.min(d,.46+rng()**2*2.5);
+      stones.push([x,y-.19,z,r,a,r*(.34+rng()*.77)]);
+    }
+  });
+  grid(saver ? 1.05 : .69,41,(x,y,z,d,a) => {
+    if (d < -.52) {
+      if (d > -2.6 && rng() < .29) {
+        const r = .036 + rng()**2*.149;
+        stones.push([x,y,z,r,a,r*.31]);
+      }
+    } else if (d < 4.35 && y > -.31) {
+      const r = (.52 + rng()*.86) * (.6 + .4 * ease(d+.5));
+      (rng() < .085 ? flowers : grasses).push([x,y-.016,z,r,a]);
+    }
+  });
+  const layer = (g,list,range,inner) => groveLayer(s.object,g,list,range,clock,focus,inner);
+  const treeline = saver ? 16 : 26;
+  const layers = [
+    ...trees.map((list,i) => layer(treeShape(p,id+i,!saver),list,treeline)),
+    ...trees.map((list,i) => layer(treeShape(p,id+i,null),list,saver ? 46 : 59,treeline)),
+    layer(meadowShape(p,'bush',id),bushes,saver ? 20 : 32),
+    layer(meadowShape(p,'grass',id),grasses,saver ? 14 : 24),
+    layer(meadowShape(p,'flowers',id),flowers,saver ? 16 : 26),
+    layer(stoneShape(p,rng),stones,saver ? 24 : 38),
+  ];
+  s.tick(t => { clock.value = t; });
+  return (me, camera) => {
+    key.target.position.set(me.x,0,me.z);
+    key.target.updateMatrixWorld();
+    key.position.copy(offset).add(key.target.position);
+    sky.position.copy(camera.position);
+    focus.value.set(me.x,me.z);
+    for (const show of layers) show(me.x,me.z);
+  };
+}

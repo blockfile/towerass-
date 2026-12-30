@@ -22,7 +22,13 @@ function Label({ game, marker }) {
         return;
       }
       const point = target || (pack ? packPoint(game.path.lab.atlas, m.lane, 0, now) : m);
-      const p = game.project(v.set(point.x, .08, point.z + (pack ? 1.4 : Math.min(1.7, m.r * .65))));
+      if (game.view.close && game.me && Math.hypot(point.x-game.me.x,point.z-game.me.z) > 26) {
+        el.hidden = true;
+        return;
+      }
+      const p = game.view.close
+        ? game.project(v.set(point.x, (target?.actor?.height ?? (pack ? 1.78 : .96)) + .54, point.z))
+        : game.project(v.set(point.x, .08, point.z + (pack ? 1.4 : Math.min(1.7, m.r * .65))));
       el.hidden = v.z > 1 || v.z < -1 || p.y < 0 || p.y > game.size.height;
       el.style.transform = 'translate3d(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px,0) translateX(-50%)';
       if (m.traits) {
