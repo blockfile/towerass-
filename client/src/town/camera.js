@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { TOWN_BOUNDS, townHeight } from '@ascension/shared';
+import { TravelHeading } from '../lib/travelHeading.js';
 import { clamp, damp, lerp } from '../three/kit.js';
 import { besideLamp, firstPennant, firstWall } from './sight.js';
 
@@ -41,6 +42,7 @@ function outside(x, z) {
 export class TownCamera {
   constructor({ calm = false } = {}) {
     this.calm = calm;
+    this.heading = new TravelHeading();
     this.yaw = 0;
     this.pitch = 0.07;
     this.wanted = 9.4;
@@ -60,6 +62,7 @@ export class TownCamera {
    * one side: where there is room and no lamp in the way, and rather where the Tower is in view.
    */
   behind(x, z, yaw) {
+    this.heading.reset();
     const back = yaw + Math.PI;
     this.focus.set(x, townHeight(x, z), z);
     A.set(x, this.focus.y + 1.62 + this.dist * 0.085, z);
@@ -91,6 +94,7 @@ export class TownCamera {
 
   turn(dx, dy) {
     if (this.mapOn) return;
+    this.heading.reset();
     this.turnedAt = this.clock;
     this.yaw = wrap(this.yaw - dx * 0.0052);
     this.pitch = clamp(this.pitch + dy * 0.0042, ...PITCH);
@@ -100,10 +104,15 @@ export class TownCamera {
   }
 
   /** Screen directions to directions on the ground. */
-  toGround(ix, iz) {
+  toGround(ix, iz, dt) {
     const a = this.above > 0.5 ? 0 : this.yaw;
     const [s, c] = [Math.sin(a), Math.cos(a)];
-    return [ix * c + iz * s, -ix * s + iz * c];
+    const move = [ix * c + iz * s, -ix * s + iz * c];
+    if (this.mapOn || this.above > 0 || this.clock - this.turnedAt < 1.4) {
+      this.heading.reset();
+      return move;
+    }
+    return this.heading.steer(...move, a, dt) ?? move;
   }
 
   /** How far back the camera can go from the hero's head before it meets a wall, the ground or the edge of town. */
@@ -139,11 +148,12 @@ export class TownCamera {
     focus.z = damp(focus.z, hero.z, 13, dt);
     focus.y = damp(focus.y, hero.y, 8, dt);
 
-    // Come round behind a hero who was sent somewhere, so that the door or the person is in view at the end. Otherwise only
-    // drift behind while walking, and leave the view alone for a while after a hand has turned it.
-    const off = wrap(hero.yaw + Math.PI - this.yaw);
-    if (hero.sent) this.yaw = wrap(this.yaw + clamp(off * 1.6, -1.9, 1.9) * dt);
-    else if (hero.speed > 1 && this.clock - this.turnedAt > 1.4) this.yaw = wrap(this.yaw + Math.sin(off) * 0.6 * Math.min(1, hero.speed / 6) * dt);
+    // Scripted walks face their destination. A held side turn follows the
+    // player's heading independently of wall sliding and camera collision.
+    if (hero.sent) {
+      const off = wrap(hero.yaw + Math.PI - this.yaw);
+      this.yaw = wrap(this.yaw + clamp(off * 1.6, -1.9, 1.9) * dt);
+    } else if (this.heading.angle !== null) this.yaw = wrap(this.heading.angle);
 
     const narrow = size.width / size.height < 0.8 ? 1.18 : 1;
     this.dist = damp(this.dist, this.wanted * narrow, 9, dt);

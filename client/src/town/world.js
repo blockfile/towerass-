@@ -606,6 +606,7 @@ export class Town {
     let want = 0;
     let most = Infinity;
     if (this.leaving) {
+      this.view.heading.reset();
       me.pace = this.leaving.id === 'gate' ? 4 : 0;
       this.leaving.t += dt;
       if (this.leaving.id === 'gate') {
@@ -619,6 +620,7 @@ export class Town {
     }
     const [ix, iz] = this.view.arriving ? [0, 0] : this.input.move;
     const push = Math.hypot(ix, iz);
+    if (push <= 0.12 || me.seat) this.view.heading.reset();
     if (me.seat) {
       // Holding forward through a landing must not immediately step back off.
       if (push <= 0.12) this.seatInput = null;
@@ -630,7 +632,7 @@ export class Town {
     if (push > 0.12) {
       this.stand();
       this.led = false;
-      const [gx, gz] = this.view.toGround(ix / push, iz / push);
+      const [gx, gz] = this.view.toGround(ix / push, iz / push, dt);
       Object.assign(me, { dx: gx, dz: gz, yaw: Math.atan2(gx, gz) });
       want = TOWN_SPEED * push;
     } else if (this.way) {

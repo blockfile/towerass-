@@ -46,15 +46,19 @@ function join(lanes, p, x, z) {
   return best;
 }
 
-export function followBends(game, ix, iz, enabled) {
+export function followBends(game, ix, iz, enabled, dt = 1 / 60) {
   const { me, path, view, ground } = game;
   const strength = Math.hypot(ix, iz);
-  const forward = -ix * Math.sin(view.yaw) - iz * Math.cos(view.yaw);
-  view.bearing = null;
   if (!enabled || !view.close || !path?.follow || path.auto != null || path.gate?.at ||
-      strength < .15 || forward < strength * .94 || performance.now() < view.manualUntil) {
-    view.lane = null;
+      strength < .15 || performance.now() < view.manualUntil) {
+    view.releaseSteering();
     return [ix, iz];
+  }
+  view.bearing = null;
+  const manual = view.heading.steer(ix, iz, view.yaw, dt);
+  if (manual) {
+    view.lane = null;
+    return manual;
   }
   if (view.roads?.cells !== ground.cells) {
     view.roads = roads(ground.cells);

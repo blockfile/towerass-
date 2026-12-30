@@ -1622,6 +1622,7 @@ export class Game {
     if (this.me) {
       const climbing = this.path?.gate?.climb != null && this.path.gate.list;
       if (this.input && !climbing && !this.path?.puzzle) this.steer(dt, now, movementTime(rawDt));
+      else this.view.releaseSteering();
       this.follow(now, dt);
       if (climbing) climb(this, now);
     }
@@ -1663,6 +1664,7 @@ export class Game {
       m.chargeAt += dodgeRecharge(m.stats);
     }
     if (m.down || this.over || heroControlled(m.u) || !net.online()) {
+      this.view.releaseSteering();
       m.buffered = null;
       m.rollAt = null;
       m.u.actor.running = 0;
@@ -1679,7 +1681,7 @@ export class Game {
     if (m.glide && !ix && !iz) [ix, iz] = [m.glide.dx, m.glide.dz];
     const road = this.travelling;
     const free = road && !m.dash && !m.glide && now >= m.busyUntil && !this.input.held.has('attack');
-    [ix, iz] = followBends(this, ix, iz, free);
+    [ix, iz] = followBends(this, ix, iz, free, dt);
     if (this.view.close && free && (ix || iz)) m.yaw = Math.atan2(ix, iz);
     const sprint = road && (this.input.held.has('sprint') || this.input.held.has('stickSprint'));
     let going = 0;

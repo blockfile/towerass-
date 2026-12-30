@@ -1,3 +1,5 @@
+import { TravelHeading } from '../lib/travelHeading.js';
+
 // Only manual motion is camera-relative. Pathfinding and network positions stay in world space.
 export function rotateMove(x, z, yaw) {
   if (!yaw) return [x, z];
@@ -23,14 +25,22 @@ export class TrailCamera {
   close = false;
   danger = 0;
 
+  heading = new TravelHeading();
+
+  releaseSteering() {
+    this.heading.reset();
+    this.bearing = this.lane = null;
+  }
+
   switchView() {
+    this.releaseSteering();
     this.close = !this.close;
     this.yaw = this.close ? this.angle : 0;
   }
 
   turn(dx, dy, width) {
     if (!this.close) this.switchView();
-    this.bearing = this.lane = null;
+    else this.releaseSteering();
     this.angle -= dx * 5.6 / Math.max(540, width);
     this.pitch = clamp(this.pitch + dy * .004, .04, 1.1);
     this.yaw = this.angle;
@@ -48,7 +58,8 @@ export class TrailCamera {
     const trail = path?.follow ? path.lab : null;
     if (trail !== this.trail) {
       this.trail = trail;
-      this.bearing = this.lane = this.roads = null;
+      this.releaseSteering();
+      this.roads = null;
       this.angle = trail ? entryAngle(trail) : 0;
       this.close = !!trail;
       this.danger = 0;
@@ -63,7 +74,9 @@ export class TrailCamera {
       game.framed = false;
     }
     if (!follow) return false;
-    if ((path?.auto != null || this.bearing != null) && performance.now() > (this.manualUntil || 0)) {
+    if (this.heading.angle !== null) {
+      this.yaw = this.angle = this.heading.angle;
+    } else if ((path?.auto != null || this.bearing != null) && performance.now() > (this.manualUntil || 0)) {
       const diff = (this.bearing ?? me.yaw + Math.PI) - this.angle;
       this.angle += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-3.2 * dt));
       this.yaw = this.angle;
