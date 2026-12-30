@@ -101,14 +101,14 @@ export class Input {
     this.aim = null;
     this.press(what, timeStamp);
   }
-  steer(x, z) {
-    this.touch = true;
-    this.aim = null;
+  steer(x, z, sprint = false) {
+    this.hold('stickSprint', sprint);
     this.stick = [x, z];
   }
   // A route click takes over from movement already held. A fresh press
   // or a new joystick gesture still gives manual control back immediately.
   releaseMovement() {
+    this.held.delete('stickSprint');
     for (const key of DIRECTIONS) this.held.delete(key);
     this.stick = [0, 0];
   }

@@ -11,6 +11,11 @@ export function useMedia(query) {
   }, [query]);
   return on;
 }
+// Both orientations of a phone. Keep tablets and keyboard layouts unchanged.
+export function usePhoneScreen() {
+  return useMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 540px)');
+}
+
 export const useReducedMotion = () => useMedia('(prefers-reduced-motion: reduce)');
 
 export function useTitle(title) {

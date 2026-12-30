@@ -1,0 +1,160 @@
+/* Phone play view. The details button restores the full HUD in place. */
+.combat-hud.is-minimal {
+  --glass: linear-gradient(150deg, #203551cf, #091528bd);
+  --gold-edge: 1px solid #edca887d;
+  --soft-shadow: inset 0 1px #ffe7bb30, 0 2px 6px #03091366;
+}
+/* Moving enemy labels must stay behind health, boss warnings and ally targets. */
+.combat-hud.is-minimal :is(.hud-party, .boss-plate) { z-index: 2; }
+.combat-hud.is-minimal .hud-party {
+  width: min(46vw, 172px); gap: 3px;
+}
+.combat-hud.is-minimal .hud-hero {
+  grid-template-columns: minmax(0, 1fr); padding: 4px 7px 6px;
+  background: var(--glass); border: var(--gold-edge); border-image: none;
+  border-radius: 10px; box-shadow: var(--soft-shadow);
+}
+.is-minimal .hud-hero .hero-name { font-size: 13px; margin-bottom: 3px; }
+.is-minimal .hud-hero .hero-name strong { text-decoration: none; }
+.is-minimal .hud-hero .hud-vital .bar { height: 14px; }
+.is-minimal .hud-vital + .hud-vital { margin-top: 3px; }
+.combat-hud.is-minimal .hud-hero.is-critical { background: #57152ad9; border-color: #ff7e78; }
+.combat-hud.is-minimal :is(.hero-rank, .exp-combat, .hud-floor, .hud-bound) { display: none; }
+.party-pulse {
+  display: flex; align-items: center; gap: 4px; padding: 0 6px; min-height: 36px;
+  background: linear-gradient(#0b162bbd,#0b162b99); border-radius: 8px; pointer-events: auto;
+  color: #ffdda1; font-size: 13px; font-weight: 750; touch-action: manipulation;
+}
+.party-pulse > i { flex: 1; background: #0a0f1c; height: 6px; border-radius: 2px; overflow: hidden; }
+.party-pulse > i > i { display: block; background: #70e2c7; height: 100%; }
+.party-pulse > i[data-down] { background: #9e4554; }
+.party-pulse > i[data-down] > i { display: none; }
+.party-pulse:has([data-down]) { color: #ffa5a5; }
+
+/* Keep the two screen controls and the folded map in a single row. */
+.is-minimal .hud-tools { width: auto; }
+.combat-hud.is-minimal .hud-tool-row,
+.combat-hud.is-minimal .atlas-ui[data-open=false],
+.combat-hud.is-minimal .travel-row .pc-bar {
+  background: none; border: 0; border-image: none; box-shadow: none; padding: 0; gap: 6px;
+}
+.is-minimal .hud-tool-row > button:not(.hud-full-screen,.hud-details),
+.is-minimal .hud-tool-row::before, .is-minimal .hud-tool-row button::before,
+.is-minimal .atlas-ui[data-open=false]::before,
+.is-minimal .atlas-ui[data-open=false] :is(.atlas-chart,.atlas-progress,.atlas-hint,.atlas-roads) { display: none; }
+.combat-hud.is-minimal .hud-tool-row > button,
+.combat-hud.is-minimal .atlas-ui[data-open=false] .atlas-toggle,
+.combat-hud.is-minimal .travel-row .pc-bar button {
+  flex: none; width: 42px; height: 42px; padding: 0;
+  border-radius: 50%; border: var(--gold-edge); background: var(--glass); box-shadow: var(--soft-shadow);
+}
+.combat-hud.is-minimal .travel-row .pc-bar button[data-live=true] { background: #15514d; border-color: #60ffd0; }
+.combat-hud.uses-touch.is-minimal .atlas-ui[data-open=false] {
+  top: var(--top); right: var(--right); width: 138px; height: auto;
+  text-align: left; pointer-events: none; padding: 0;
+}
+.combat-hud.is-minimal .atlas-ui[data-open=false] .atlas-toggle > span { font-size: 0; gap: 0; }
+.is-minimal .atlas-ui[data-open=false] .atlas-toggle svg { width: 19px; height: 19px; }
+.combat-hud.is-minimal .atlas-ui .atlas-actions, .is-minimal .atlas-join {
+  margin-top: 6px; font-size: 12px; text-align: center; text-shadow: 0 1px 3px #070e1b;
+}
+.is-minimal .atlas-actions button, .is-minimal .atlas-join {
+  border-radius: 12px; background: #0c1a30ca; padding: 5px; min-height: 38px;
+}
+.is-minimal .atlas-actions button svg { width: 14px; height: 14px; }
+.is-minimal .atlas-actions > div, .is-minimal .atlas-actions > span {
+  background: #0c1a30bf; padding: 3px; border-radius: 6px;
+}
+.combat-hud.is-minimal .encounter-task[data-secondary]:not(:has(button)) { display: none; }
+.is-minimal .encounter-task:not(:has(button)) span { display: none; }
+.combat-hud.is-minimal .encounter-task {
+  background: #081326bf; border: 0; border-left: 2px solid #ffcc77;
+  padding: 4px 7px; border-radius: 4px; box-shadow: none;
+}
+.is-minimal .encounter-task::before { display: none; }
+
+/* The entire left half still accepts steering. Only the idle guide shrinks. */
+.combat-hud.is-minimal .hud-stick[data-active=false] { opacity: .52; transform: scale(.79); }
+.hud-stick > div[data-sprint] {
+  border-color: #b9fff3; background: radial-gradient(ellipse at 50% 20%, #baffee, #1cae99 78%);
+  box-shadow: 0 0 15px #5fffe9bb, inset 0 0 0 3px #07233566;
+}
+.combat-hud.is-minimal .travel-actions { gap: 6px; }
+.combat-hud.is-minimal .travel-actions button {
+  min-width: 54px; min-height: 42px; padding-inline: 5px; font-size: 13px;
+  border: var(--gold-edge); background: var(--glass); box-shadow: var(--soft-shadow); border-radius: 14px;
+}
+.combat-hud.is-minimal .travel-actions button::before,
+.combat-hud.is-minimal .travel-actions button::after { display: none; }
+.combat-hud.is-minimal .travel-actions button:active { background: #195652; border-color: #7bffdc; }
+.is-minimal .thumb .skill:not(:active,[data-held],[data-down]) { opacity: .87; }
+.is-minimal .thumb .skill.is-gone { opacity: .38; }
+
+@media (orientation: portrait) {
+  .combat-hud.is-minimal .hud-party > .hud-support {
+    width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3px; padding: 4px;
+  }
+  .is-minimal .hud-support .support-controls { grid-column: 1/-1; }
+  .is-minimal .hud-support .support-controls button { flex: 1; min-height: 32px; }
+  .is-minimal .hud-support .support-ally { min-height: 34px; padding: 4px; }
+  .is-minimal .support-ally :is(.support-status,b), .is-minimal .support-controls span { display: none; }
+  .is-minimal .hud-support .support-ally > div:first-of-type { font-size: 12px; gap: 2px; }
+  /* Let attack warnings expand above the targets instead of covering them. */
+  .combat-hud.is-minimal .boss-plate {
+    position: relative; inset: auto; transform: none; margin: calc(var(--top) + 64px) auto 0;
+  }
+  .combat-hud.is-minimal .boss-plate .boss-effects { position: static; margin-top: 3px; gap: 3px; }
+  .combat-hud.is-minimal .boss-plate:has(+ .hud-party[data-grouped]) { min-height: 104px; }
+  .combat-hud.is-minimal.has-boss .hud-party {
+    position: relative; inset: auto; margin: 0 var(--right) 0 var(--left); width: auto;
+  }
+  .combat-hud.is-minimal.has-boss .hud-hero { position: fixed; top: var(--top); left: var(--left); width: min(46vw, 172px); }
+  .combat-hud.is-minimal.has-boss .hud-party > ul { transform: none; }
+  .combat-hud.is-minimal.has-boss .party-pulse { width: min(46vw, 172px); }
+  .combat-hud.is-minimal.has-boss .hud-support { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .combat-hud.is-minimal.has-boss .hud-support .support-controls { grid-column: auto; order: 1; gap: 2px; }
+  .combat-hud.is-minimal.has-boss .support-controls button { padding: 1px; font-size: 11px; }
+  .combat-hud.is-minimal.has-boss .hud-party .worn-row { position: static; width: auto; order: 2; }
+  .combat-hud.is-minimal.has-boss .encounter-panel {
+    position: relative; inset: auto; margin: 4px var(--right) 0 auto;
+  }
+}
+@media (orientation: portrait) and (max-width: 375px) {
+  /* Leave space for the leftmost skill in a full eight-skill arc. */
+  .is-minimal .battle-toggle { gap: 2px; padding-right: 0; font-size: 12px; }
+  .is-minimal .battle-toggle .arrow-emblem { display: none; }
+}
+@media (orientation: portrait) and (max-height: 625px) {
+  /* On the shortest screens leave a clear sightline between the two columns. */
+  .combat-hud.is-minimal.has-boss .hud-party > .hud-support {
+    grid-template-columns: repeat(2, min(27vw, 100px)); justify-content: space-between;
+    padding: 0; gap: 2px; background: none; border: none; border-image: none; box-shadow: none;
+    pointer-events: none;
+  }
+  .combat-hud.is-minimal.has-boss .support-ally,
+  .combat-hud.is-minimal.has-boss .support-controls {
+    min-height: 29px; padding: 2px 4px; pointer-events: auto; border-radius: 6px; background: #10223ae3;
+  }
+  .combat-hud.is-minimal.has-boss .support-controls button { min-height: 25px; }
+  .combat-hud.is-minimal.has-boss .boss-plate { padding-block: 3px; }
+  .combat-hud.is-minimal.has-boss .travel-row:not(:has(.travel-actions)) {
+    --travel-bottom: calc(194px + env(safe-area-inset-bottom)); left: var(--left);
+  }
+  .combat-hud.is-minimal.has-boss { --stick-rest: 8px; }
+  .combat-hud.is-minimal.has-boss:has(.travel-row):not(:has(.travel-actions)) .battle-strip.is-pocket {
+    bottom: calc(136px + env(safe-area-inset-bottom));
+  }
+}
+@media (orientation: landscape) {
+  .combat-hud.is-minimal .hud-party { width: var(--party-width, 172px); }
+  .combat-hud.is-minimal .travel-row { gap: 8px; }
+}
+@media (orientation: landscape) and (max-height: 379px) {
+  .combat-hud.is-minimal.has-boss .hud-allies-large { margin-top: 10px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .combat-hud.is-minimal:not(:has(.battle-strip,.hud-directions)) .travel-row .pc-bar {
+    position: fixed; bottom: max(12px,env(safe-area-inset-bottom));
+    left: calc(154px + env(safe-area-inset-left));
+  }
+}

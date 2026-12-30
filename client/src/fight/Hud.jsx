@@ -15,7 +15,7 @@ import { useMe } from '../lib/me.js';
 import { Bar, Button, Dialog } from '../components/ui.jsx';
 import { FOE_SIGNS } from './signs.js';
 import { cx, number, runTime, SLOT_KEYS as KEYS } from '../lib/format.js';
-import { useMedia } from '../lib/hooks.js';
+import { useMedia, usePhoneScreen } from '../lib/hooks.js';
 import { boundArt } from '../art/bound.js';
 import TravelActions from '../components/TravelActions.jsx';
 import FullScreenButton from '../components/FullScreenButton.jsx';
@@ -29,6 +29,8 @@ import useFace from '../lib/useFace.js';
 import StairPuzzle from './StairPuzzle.jsx';
 import EncounterPanel from './EncounterPanel.jsx';
 import './hud.css';
+import { stickMotion } from './movement.js';
+import './phoneHud.css';
 import { AtFeet, OnBoss, Statuses } from './Worn.jsx';
 
 /** The drawings and pictures never change, while the numbers around them do many times a second. */
@@ -304,7 +306,18 @@ const Signs = memo(() => (
   </svg>
 ));
 
-/** On a phone the fight needs the room: there an ally's statuses take the place of the level. */
+function PartyPulse({ allies, expand }) {
+  const down = allies.filter(a => a.down).length;
+  return <button type="button" className="party-pulse" onClick={expand} aria-label="Show party health and HUD details">
+    <Glyph id="party" className="size-4" />
+    <span>{down ? down + ' down' : allies.length + 1}</span>
+    {allies.map(a => <i key={a.id} data-down={a.down || a.offline || undefined}>
+      <i style={{ width: Math.ceil(100 * a.hp / a.maxHp) + '%', background: a.hp <= .35 * a.maxHp ? '#ff7473' : undefined }} />
+    </i>)}
+    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.6" d="m2 4 4 4 4-4" /></svg>
+  </button>;
+}
+
 function Allies({ game, allies, compact, selected }) {
   const support = game.me?.helps;
   const pick = (e, id) => {
@@ -345,19 +358,21 @@ function Allies({ game, allies, compact, selected }) {
 }
 
 /** The left thumb: a stick that appears where it lands, within `area`. `left` and `rest` are where it waits, from the left and the bottom edge. */
-export function Stick({ game, area = 'inset-y-0 left-0 w-1/2', left = 'max(14px, env(safe-area-inset-left))', rest = '30px' }) {
+export function Stick({ game, canSprint = false, area = 'inset-y-0 left-0 w-1/2', left = 'max(14px, env(safe-area-inset-left))', rest = '30px' }) {
   const [at, setAt] = useState(null);
   const knob = useRef();
+  useEffect(() => () => { game.input?.steer(0, 0); }, [game]);
   const move = (e) => {
-    if (!at) return;
+    if (e.pointerId !== at?.id) return;
     const [dx, dy] = [e.clientX - at.x, e.clientY - at.y];
-    const d = Math.hypot(dx, dy) || 1;
-    const k = Math.min(1, 52 / d);
-    knob.current.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-    const push = Math.min(1, Math.max(0, d - 8) / 44);
-    game.input?.steer((dx / d) * push, (dy / d) * push);
+    const { x, z, sprint } = stickMotion(dx, dy, canSprint, game.input?.held.has('stickSprint'));
+    knob.current.style.transform = `translate(${x * 52}px, ${z * 52}px)`;
+    knob.current.toggleAttribute('data-sprint', sprint);
+    game.input?.steer(x, z, sprint);
   };
-  const end = () => {
+  const end = (e) => {
+    if (e.pointerId !== at?.id) return;
+    knob.current.removeAttribute('data-sprint');
     setAt(null);
     knob.current.style.transform = '';
     game.input?.steer(0, 0);
@@ -369,13 +384,14 @@ export function Stick({ game, area = 'inset-y-0 left-0 w-1/2', left = 'max(14px,
         if (at) return;
         unlockSound();
         e.currentTarget.setPointerCapture(e.pointerId);
-        setAt({ x: e.clientX, y: e.clientY });
+        setAt({ id: e.pointerId, x: e.clientX, y: e.clientY });
       }}
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}
+      onLostPointerCapture={end}
     >
-      <div className="hud-stick pointer-events-none fixed size-32 rounded-full" style={at ? { left: at.x, top: at.y, translate: '-50% -50%' } : { left, bottom: `calc(env(safe-area-inset-bottom) + ${rest})` }}>
+      <div className="hud-stick pointer-events-none fixed size-32 rounded-full" data-active={!!at} style={at ? { left: at.x, top: at.y, translate: '-50% -50%' } : { left, bottom: `calc(env(safe-area-inset-bottom) + ${rest})` }}>
         <div ref={knob} className="absolute inset-8 rounded-full" />
       </div>
     </div>
@@ -468,7 +484,7 @@ function RunClock() {
   return <span className="run-clock" role="timer" aria-label="Run time">{elapsed}</span>;
 }
 
-function HudTools({ arena, floor, monsterLevel, difficulty, size, onSize, sound, onSound, onLeave, ping }) {
+function HudTools({ minimal, onDetails, arena, floor, monsterLevel, difficulty, size, onSize, sound, onSound, onLeave, ping }) {
   return (
     <div className="hud-tools">
       <div className="hud-tool-row">
@@ -483,6 +499,12 @@ function HudTools({ arena, floor, monsterLevel, difficulty, size, onSize, sound,
         <button type="button" aria-label="Leave" title="Leave" onClick={onLeave}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H4v16h8M9 12h12m-5-5 5 5-5 5" /></svg><span>Leave</span>
         </button>
+        {onDetails && <button type="button" className="hud-details" aria-expanded={!minimal}
+          aria-label={minimal ? 'Show HUD details and controls' : 'Hide HUD details'} onClick={onDetails}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">{minimal
+            ? <path strokeWidth="4" strokeLinecap="round" d="M5 12h.1m6.9 0h.1m6.9 0h.1" />
+            : <path d="m5 15 7-7 7 7" />}</svg>
+        </button>}
       </div>
       <div className="hud-floor">
         <RunClock />
@@ -542,6 +564,16 @@ function CastBar({ game, touch }) {
 export default function Hud({ game, leave, chatSlot }) {
   const s = useFight();
   const touch = useMedia('(hover: none) and (pointer: coarse)');
+  const phoneScreen = usePhoneScreen();
+  const phone = touch && phoneScreen;
+  const [details, setDetails] = useState(() => {
+    try { return localStorage.getItem('ascension.phoneDetails') === 'on'; } catch { return false; }
+  });
+  const toggleDetails = () => {
+    setDetails(!details);
+    try { localStorage.setItem('ascension.phoneDetails', details ? 'off' : 'on'); } catch { /* Session only. */ }
+  };
+  const minimal = phone && !details;
   const [size, setSize] = useState(readSize);
   const changeSize = () => {
     const next = HUD_SIZES[(HUD_SIZES.indexOf(size) + 1) % HUD_SIZES.length];
@@ -571,9 +603,10 @@ export default function Hud({ game, leave, chatSlot }) {
   const pocket = touch || !game.actionsReady;
   /** Nothing can be done: no key may look ready. */
   const idle = me.down || s.offline || me.statuses.some((x) => stopsHero(x.id));
-  const items = s.bar && !s.puzzle && !game.over && <ItemBar game={game} bar={s.bar} compact={pocket} idle={idle} boss={ENEMIES[s.boss?.enemyId]} />;
+  const canSwitch = s.bar && (s.bar.keys.some(Boolean) || (me.classId === 'archer' && (s.bar.quiver || Object.values(s.bar.arrows ?? {}).some(Boolean))));
+  const items = (!minimal || canSwitch) && s.bar && !s.puzzle && !game.over && <ItemBar game={game} bar={s.bar} compact={pocket} idle={idle} boss={ENEMIES[s.boss?.enemyId]} />;
   return (
-    <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', s.boss && 'has-boss', game.onSpan && 'on-span', game.onApproach && 'on-road')} data-size={size}>
+    <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', minimal && 'is-minimal', s.boss && 'has-boss', game.onSpan && 'on-span', game.onApproach && 'on-road')} data-size={size}>
       <div className={cx('edge is-focus', me.focus && 'is-on')} />
       <div className={cx('edge is-unseen', me.statuses.some((x) => x.id === 'veil') && 'is-on')} />
       <AtFeet game={game} me={me} />
@@ -583,7 +616,9 @@ export default function Hud({ game, leave, chatSlot }) {
       <div className="hud-party" data-grouped={s.allies.length > 0 || undefined}>
         <Me me={me} hero={game.me} />
         <Statuses game={game} me={me} className="is-small max-w-full" />
-        {s.allies.length > 0 && <Allies game={game} selected={s.allyId} allies={s.allies} compact={touch || game.onSpan} />}
+        {s.allies.length > 0 && (minimal && !game.me.helps
+          ? <PartyPulse allies={s.allies} expand={toggleDetails} />
+          : <Allies game={game} selected={s.allyId} allies={s.allies} compact={touch || game.onSpan} />)}
         <Songs songs={s.songs} compact={touch} className="grid gap-1.5" />
       </div>
       <Signs />
@@ -593,7 +628,7 @@ export default function Hud({ game, leave, chatSlot }) {
       {!game.over && s.encounters.length > 0 && <EncounterPanel game={game} encounters={s.encounters} />}
       {touch && game.onApproach && !game.over && (
         <div className="travel-row">
-          <TravelActions input={game.input} inRoom={!game.travelling} jump={(e) => game.input.tap('jump', e.timeStamp)} />
+          {(!minimal || game.travelling) && <TravelActions input={game.input} inRoom={!game.travelling} jump={(e) => game.input.tap('jump', e.timeStamp)} />}
           <div className="travel-chat-slot" ref={chatSlot} />
         </div>
       )}
@@ -604,9 +639,9 @@ export default function Hud({ game, leave, chatSlot }) {
         </div>
       )}
 
-      {touch && <div className="pad pointer-events-auto absolute inset-0 z-0"><Stick game={game} rest="var(--stick-rest, 30px)" /></div>}
+      {touch && <div className="pad pointer-events-auto absolute inset-0 z-0"><Stick game={game} canSprint={game.travelling} rest="var(--stick-rest, 30px)" /></div>}
 
-      <HudTools arena={s.arena} floor={s.floorId} monsterLevel={s.monsterLevel} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
+      <HudTools minimal={minimal} onDetails={phone ? toggleDetails : null} arena={s.arena} floor={s.floorId} monsterLevel={s.monsterLevel} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
         onSound={() => { unlockSound(); setSound(!sound); toggle(!sound); }} onLeave={() => setAsking(true)} />
 
       {!s.arena && me.down && s.phase === 'live' && s.allies.some((x) => !x.down) && (

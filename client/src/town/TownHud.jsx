@@ -348,7 +348,7 @@ export default function TownHud({ town }) {
           if (e.detail && !e.target.closest('dialog, #hero-menu')) e.target.closest('button')?.blur();
         }}
       >
-        {touch && !below && <div className="pad town-stick">{newcomer && !s.walked && <p className="town-note town-first">Walk to the shining gate</p>}<Stick game={town} left={28} rest="var(--rest)" /></div>}
+        {touch && !below && <div className="pad town-stick">{newcomer && !s.walked && <p className="town-note town-first">Walk to the shining gate</p>}<Stick game={town} canSprint left={28} rest="var(--rest)" /></div>}
 
         <TownArt />
         <World counts={s.counts} here={here} offline={s.offline} fighting={!!me?.fight} brief={busy} />

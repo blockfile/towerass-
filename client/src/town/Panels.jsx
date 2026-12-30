@@ -71,7 +71,7 @@ const KEYS = [
 ];
 const THUMBS = [
   [['Stick or tap'], 'Walk'],
-  [['Sprint'], 'Hold to run faster'],
+  [['Sprint'], 'Hold or drag past the stick ring'],
   [['Jump'], 'Leap onto seats or the fountain rim'],
   [['Drag'], 'Look around'],
   [['Pinch'], 'Zoom in or out'],

@@ -652,7 +652,7 @@ export class Town {
         most = left;
       }
     }
-    if (this.input.held.has('sprint')) want *= SPRINT;
+    if (this.input.held.has('sprint') || this.input.held.has('stickSprint')) want *= SPRINT;
     me.pace = damp(me.pace, want, want ? 13 : 20, dt);
     if (me.pace < 0.05) return (me.pace = 0);
     const step = Math.min(me.pace * dt, most);

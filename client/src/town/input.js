@@ -106,8 +106,10 @@ export class TownInput {
   }
 
   /** From the on-screen stick. */
-  steer(x, z) {
+  steer(x, z, sprint = false) {
     if (!this.stick[0] && !this.stick[1] && (x || z)) this.on.wake();
+    if (sprint) this.held.add('stickSprint');
+    else this.held.delete('stickSprint');
     this.stick = [x, z];
   }
   get move() {

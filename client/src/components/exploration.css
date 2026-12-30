@@ -21,6 +21,20 @@
 [data-hud=Minimal] .town-hud .field-action > span:last-child,
 [data-hud=Minimal] .tower-map .fd-lore { display:none; }
 [data-hud=Minimal] .town-hud .field-profile { min-height:var(--portrait); }
+@media (pointer: coarse) {
+  [data-hud=Minimal] .town-hud.is-compact .field-profile {
+    --portrait: 46px; padding: 4px 9px 4px 52px; align-items:center;
+  }
+  [data-hud=Minimal] .town-hud.is-compact .field-vitals,
+  [data-hud=Minimal] .town-hud.is-compact .town-title:not(:has(.is-offline)) { display:none; }
+  [data-hud=Minimal] .town-hud.is-compact .town-presence.is-offline { display:block; }
+  [data-hud=Minimal] .town-hud.is-compact:not(:has(.is-offline)) :is(.town-west,.town-east) { top:var(--head); }
+  [data-hud=Minimal] .town-hud.is-compact .field-actions { padding: 0 6px; max-width: 260px; }
+  [data-hud=Minimal] .town-hud.is-compact .field-actions::before { inset: 0; border-radius: 14px; }
+  [data-hud=Minimal] .town-hud.is-compact .field-action { justify-content: center; padding: 0; min-height: 48px; }
+  [data-hud=Minimal] .town-hud.is-compact .field-sign { width: 34px; }
+  [data-hud=Minimal] .town-hud.is-compact .hud-stick[data-active=false] { transform:scale(.8); opacity:.55; }
+}
 [data-hud=Minimal] .town-hud .town-routes { padding-bottom:.55rem; }
 [data-hud=Minimal] .town-hud .field-actions { padding-bottom:.45rem; }
 @media (min-width: 1024px) {

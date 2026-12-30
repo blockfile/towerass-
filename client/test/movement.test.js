@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { movementTime, nextReport, remotePosition } from '../src/fight/movement.js';
+import { movementTime, nextReport, remotePosition, stickMotion } from '../src/fight/movement.js';
+
+test('stick sprint uses deliberate overtravel, releases inside the ring and respects room locks', () => {
+  assert.deepEqual(stickMotion(0, 0, true, true), { x: 0, z: 0, sprint: false });
+  assert.deepEqual(stickMotion(0, 30, true, false), { x: 0, z: .5, sprint: false });
+  assert.deepEqual(stickMotion(0, -60, true, false), { x: 0, z: -1, sprint: false });
+  assert.deepEqual(stickMotion(60, 80, true, false), { x: .6, z: .8, sprint: true });
+  assert.equal(stickMotion(60, 0, true, true).sprint, true);
+  assert.equal(stickMotion(52, 0, true, true).sprint, false);
+  assert.equal(stickMotion(100, 0, false, true).sprint, false);
+});
 
 test('walking keeps pace on low frame rates without taking a huge step on resume', () => {
   for (const fps of [10, 15, 30, 60]) assert.equal(fps * movementTime(1 / fps), 1);

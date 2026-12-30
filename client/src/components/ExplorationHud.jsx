@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usePhoneScreen } from '../lib/hooks.js';
 import './exploration.css';
 
 const MODES = {
@@ -10,13 +11,15 @@ const MODES = {
 const KEY = 'ascension.explorationHud';
 
 export function useExplorationHud(scene) {
-  const [mode, setMode] = useState(() => {
+  const phone = usePhoneScreen();
+  const [savedMode, setMode] = useState(() => {
     try {
       const saved = localStorage.getItem(KEY);
       if (Object.hasOwn(MODES, saved)) return saved;
     } catch { /* Session preferences still work. */ }
-    return 'Standard';
+    return null;
   });
+  const mode = savedMode ?? (phone ? 'Minimal' : 'Standard');
   const [idle, setIdle] = useState(false);
   useEffect(() => {
     if (!scene || mode !== 'Immersive') return;

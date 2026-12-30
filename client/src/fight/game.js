@@ -982,6 +982,7 @@ export class Game {
 
   endTravel() {
     this.input?.held.delete('sprint');
+    this.input?.held.delete('stickSprint');
     for (const { actor } of this.heroes()) {
       actor.jumpTime = null;
       actor.sprinting = false;
@@ -1656,7 +1657,7 @@ export class Game {
     }
     if (m.glide && !ix && !iz) [ix, iz] = [m.glide.dx, m.glide.dz];
     const road = this.travelling;
-    const sprint = road && this.input.held.has('sprint');
+    const sprint = road && (this.input.held.has('sprint') || this.input.held.has('stickSprint'));
     let going = 0;
     if (m.dash && now < m.dash.until) {
       m.x += m.dash.x * m.dash.speed * dt;
