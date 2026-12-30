@@ -10,13 +10,16 @@ export function nextReport(last, now) {
 // intermediate positions. Never convert a background pause into a long stride.
 export const movementTime = dt => Math.min(dt, .125);
 
-// Drag past the normal travel of the stick to sprint with one thumb.
-// Keep the two thresholds apart so a small wobble doesn't toggle sprint.
-export function stickMotion(dx, dy, canSprint, sprinting) {
+// Cross the top of the ring to start sprinting. Keep steering around bends
+// until the thumb comes back inside. The gap avoids flicker near the rim.
+export function stickMotion(dx, dy, canSprint, sprinting, radius = 64) {
   const d = Math.hypot(dx, dy);
   if (d <= 8) return { x: 0, z: 0, sprint: false };
-  const push = Math.min(1, (d - 8) / 44);
-  return { x: (dx / d) * push, z: (dy / d) * push, sprint: canSprint && d >= (sprinting ? 56 : 74) };
+  const push = Math.min(1, (d - 8) / (radius * .8125 - 8));
+  const sprint = canSprint && (sprinting
+    ? d >= radius * .875
+    : d >= radius + 10 && -dy >= Math.abs(dx) * .85);
+  return { x: (dx / d) * push, z: (dy / d) * push, sprint };
 }
 
 // Server frames repeat the last accepted position when a phone has no new

@@ -17,7 +17,7 @@ import { FOE_SIGNS } from './signs.js';
 import { cx, number, runTime, SLOT_KEYS as KEYS } from '../lib/format.js';
 import { useMedia, usePhoneScreen } from '../lib/hooks.js';
 import { boundArt } from '../art/bound.js';
-import TravelActions from '../components/TravelActions.jsx';
+import { JumpButton, Stick } from '../components/TravelActions.jsx';
 import FullScreenButton from '../components/FullScreenButton.jsx';
 import Route from './Route.jsx';
 import AtlasRoute from './AtlasRoute.jsx';
@@ -29,7 +29,6 @@ import useFace from '../lib/useFace.js';
 import StairPuzzle from './StairPuzzle.jsx';
 import EncounterPanel from './EncounterPanel.jsx';
 import './hud.css';
-import { stickMotion } from './movement.js';
 import './phoneHud.css';
 import { AtFeet, OnBoss, Statuses } from './Worn.jsx';
 
@@ -130,7 +129,7 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
 const THUMB = {
   attack: [37, 37, 74], dodge: [114, 34, 62], parry: [34, 114, 62],
   skills: ARC,
-  health: [28, 241, 46], mana: [81, 241, 46],
+  health: [88, 241, 46], mana: [142, 241, 46],
 };
 
 /** Everything the hero can do. `touch` turns the row into buttons. */
@@ -354,47 +353,6 @@ function Allies({ game, allies, compact, selected }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** The left thumb: a stick that appears where it lands, within `area`. `left` and `rest` are where it waits, from the left and the bottom edge. */
-export function Stick({ game, canSprint = false, area = 'inset-y-0 left-0 w-1/2', left = 'max(14px, env(safe-area-inset-left))', rest = '30px' }) {
-  const [at, setAt] = useState(null);
-  const knob = useRef();
-  useEffect(() => () => { game.input?.steer(0, 0); }, [game]);
-  const move = (e) => {
-    if (e.pointerId !== at?.id) return;
-    const [dx, dy] = [e.clientX - at.x, e.clientY - at.y];
-    const { x, z, sprint } = stickMotion(dx, dy, canSprint, game.input?.held.has('stickSprint'));
-    knob.current.style.transform = `translate(${x * 52}px, ${z * 52}px)`;
-    knob.current.toggleAttribute('data-sprint', sprint);
-    game.input?.steer(x, z, sprint);
-  };
-  const end = (e) => {
-    if (e.pointerId !== at?.id) return;
-    knob.current.removeAttribute('data-sprint');
-    setAt(null);
-    knob.current.style.transform = '';
-    game.input?.steer(0, 0);
-  };
-  return (
-    <div
-      className={cx('absolute', area)}
-      onPointerDown={(e) => {
-        if (at) return;
-        unlockSound();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        setAt({ id: e.pointerId, x: e.clientX, y: e.clientY });
-      }}
-      onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onLostPointerCapture={end}
-    >
-      <div className="hud-stick pointer-events-none fixed size-32 rounded-full" data-active={!!at} style={at ? { left: at.x, top: at.y, translate: '-50% -50%' } : { left, bottom: `calc(env(safe-area-inset-bottom) + ${rest})` }}>
-        <div ref={knob} className="absolute inset-8 rounded-full" />
-      </div>
-    </div>
   );
 }
 
@@ -632,7 +590,6 @@ export default function Hud({ game, leave, chatSlot }) {
       {!game.over && s.encounters.length > 0 && <EncounterPanel game={game} encounters={s.encounters} />}
       {touch && game.onApproach && !game.over && (
         <div className="travel-row">
-          {(!minimal || game.travelling) && <TravelActions input={game.input} inRoom={!game.travelling} jump={(e) => game.input.tap('jump', e.timeStamp)} />}
           <div className="travel-chat-slot" ref={chatSlot} />
         </div>
       )}
@@ -655,6 +612,7 @@ export default function Hud({ game, leave, chatSlot }) {
       {pocket && items}
       {!game.actionsReady ? null : touch ? (
         <div className={cx('pad thumb absolute right-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-10 [&_button]:pointer-events-auto', idle && 'is-idle')}>
+          {game.travelling && !game.over && <JumpButton jump={e => game.input.tap('jump', e.timeStamp)} />}
           {a.potions}
           {a.skills}
           {a.parry}

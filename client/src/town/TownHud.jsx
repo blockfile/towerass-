@@ -4,8 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { EMOTES, PLACES, TOWN_NAME, placeOf, regionOf } from '@ascension/shared';
 import { Glyph } from '../components/icons.jsx';
 import { Slab } from '../components/ui.jsx';
-import TravelActions from '../components/TravelActions.jsx';
-import { Stick } from '../fight/Hud.jsx';
+import { JumpButton, Stick } from '../components/TravelActions.jsx';
 import { cx } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { useMe } from '../lib/me.js';
@@ -302,7 +301,7 @@ export default function TownHud({ town }) {
   const door = s.place && DOORS[s.place] && { sign: SIGN[s.place], ...DOOR[s.place], ...(s.place === 'market' && sales > 0 && { sub: soldWords(sales) }) };
   const seat = s.seat && (s.seat === 'sitting' || s.seat === 'standing'
     ? { title: s.seat === 'sitting' ? 'Stand up' : 'Sit down', sub: 'Move or jump to get down' }
-    : { title: `Sit on the ${s.seat}`, sub: touch ? 'Tap Jump to hop up' : 'Space to jump up' });
+    : { title: `Sit on the ${s.seat}`, sub: touch ? 'Tap the leaping figure' : 'Space to jump up' });
   const ask = door || (s.folk && { title: `Talk to ${s.folk.name}`, sub: `${s.folk.role}, one of the townsfolk` }) || seat;
   const prompt = ask && s.phase === 'live' && !s.line && <Prompt {...ask} touch={touch} onUse={() => town.use()} />;
   const busy = compact && (hero || s.map || panel || s.invite);
@@ -379,7 +378,7 @@ export default function TownHud({ town }) {
           <div className={cx('town-hands', crowded && 'is-gone')}>
             {panel === 'gestures' && !hero && !s.map && <Gestures touch={touch} byKeys={byKeys} onPick={(id) => { town.emote(id); shut('gestures'); }} onClose={() => shut('gestures')} />}
             {compact && !busy && prompt}
-            {touch && town && !busy && !chatting && !s.arriving && !s.line && <TravelActions input={town.input} jump={() => town.jump()} />}
+            {touch && town && !busy && !chatting && !s.arriving && !s.line && <JumpButton jump={() => town.jump()} />}
             {compact && <div className="flex gap-2">
               <button type="button" className="slab slab-btn town-thumb" aria-label="Chat" onClick={() => (chatting ? shut('chat') : chat())}><Glyph id="chat" className="size-7" /></button>
               {gestures}

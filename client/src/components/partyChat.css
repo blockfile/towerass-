@@ -152,8 +152,7 @@
 }
 .pc-dungeon:has(.pc-panel) { bottom: max(9px, env(safe-area-inset-bottom)); }
 
-/* The travel row owns button placement. Its two groups cannot cover each other
-   when text size, device orientation or the unread count changes. */
+/* Party chat stays independent of the movement stick and right-hand actions. */
 .travel-chat-slot .pc-dock { position: static; }
 .travel-chat-slot .pc-bar { font-size: 13px; }
 .travel-chat-slot .pc-bar button { min-width: 40px; min-height: 36px; position: relative; }

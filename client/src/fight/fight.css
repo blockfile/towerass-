@@ -362,25 +362,6 @@
 }
 
 .pad { touch-action: none; }
-.hud-stick {
-  border: 1.5px solid #f7d590cb;
-  background: radial-gradient(circle, #11192759 52%, #0a1223b5);
-  box-shadow: inset 0 0 0 5px #10162477, inset 0 0 0 6px #ffe5be50;
-}
-.hud-stick::before, .hud-stick::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: #f6d697af;
-  clip-path: polygon(46% 14%, 50% 9%, 54% 14%, 46% 14%, 46% 86%, 54% 86%, 50% 91%, 46% 86%);
-}
-.hud-stick::after { rotate: 90deg; }
-.hud-stick > div {
-  z-index: 1;
-  border: 2px solid #fee4afbf;
-  background: radial-gradient(ellipse at 50% 20%, #f6d9a9, #af8553e6 74%);
-  box-shadow: 0 3px 9px #02071199, inset 0 0 0 3px #0e1a2c57;
-}
 .thumb { width: 0; height: 0; }
 .thumb .skill { position: absolute; }
 .thumb .pips { position: absolute; bottom: 9px; gap: 7px; }

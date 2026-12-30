@@ -1,0 +1,55 @@
+.hud-stick {
+  border: 1.5px solid #f7d590cb;
+  background: radial-gradient(circle, #11192745 52%, #0a1223b5);
+  box-shadow: inset 0 0 0 4px #10162466, inset 0 0 0 5px #ffe5be50;
+}
+.hud-stick::before, .hud-stick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #f6d697af;
+  clip-path: polygon(46% 14%, 50% 9%, 54% 14%, 46% 14%, 46% 86%, 54% 86%, 50% 91%, 46% 86%);
+}
+.hud-stick::after { rotate: 90deg; }
+.hud-stick > div {
+  border: 2px solid #fee4afbf;
+  background: radial-gradient(ellipse at 50% 20%, #f6d9a9, #af8553e6 74%);
+  box-shadow: 0 3px 9px #02071199, inset 0 0 0 3px #0e1a2c57;
+}
+.hud-stick .stick-boost {
+  position: absolute; width: 62%; left: 19%; bottom: 94%;
+  color: #ffe7a7; filter: drop-shadow(0 1px 2px #030d22);
+}
+.hud-stick[data-active=false] .stick-boost {
+  bottom: 92%; width: 70%; left: 15%;
+  color: #fff3c5; filter: drop-shadow(0 1px 1.5px #020a18) drop-shadow(0 0 1px #15233f);
+}
+.hud-stick[data-sprint] {
+  background: radial-gradient(circle, #11192745 30%, #109a8870);
+  border-color: #a5ffea;
+  box-shadow: 0 0 8px #52f1d16b, inset 0 0 0 4px #0e303e70, inset 0 0 0 5px #91ffe488;
+}
+.hud-stick[data-sprint] .stick-boost {
+  color: #a2ffed; bottom: 115%;
+}
+.hud-stick[data-sprint] > div {
+  border-color: #b9fff3; background: radial-gradient(ellipse at 50% 20%, #baffee, #1cae99 78%);
+  box-shadow: 0 0 15px #5fffe9bb, inset 0 0 0 3px #07233566;
+}
+
+button.travel-jump {
+  display: grid; place-items: center;
+  width: 56px; height: 56px; padding: 0;
+  touch-action: none; user-select: none; -webkit-touch-callout: none;
+  color: #ffe9af; background: linear-gradient(155deg,#28405ad9,#081527da);
+  border-radius: 50%; border: 1px solid #ffdd94d9;
+  box-shadow: inset 0 0 0 3px #0b183566, inset 0 0 0 4px #ffecbb44, 0 2px 6px #07132966;
+}
+button.travel-jump svg { width: 68%; height: 68%; }
+button.travel-jump:active {
+  color: #d9fff3; background: #165f5ce6; border-color: #98ffe6;
+}
+button.travel-jump:focus-visible { outline: 2px solid #9bffe4; outline-offset: 2px; }
+.thumb .travel-jump {
+  position: absolute; right: 1px; bottom: 215px; width: 60px; height: 60px;
+}

@@ -74,19 +74,7 @@
 .is-minimal .encounter-task::before { display: none; }
 
 /* The entire left half still accepts steering. Only the idle guide shrinks. */
-.combat-hud.is-minimal .hud-stick[data-active=false] { opacity: .52; transform: scale(.79); }
-.hud-stick > div[data-sprint] {
-  border-color: #b9fff3; background: radial-gradient(ellipse at 50% 20%, #baffee, #1cae99 78%);
-  box-shadow: 0 0 15px #5fffe9bb, inset 0 0 0 3px #07233566;
-}
-.combat-hud.is-minimal .travel-actions { gap: 6px; }
-.combat-hud.is-minimal .travel-actions button {
-  min-width: 54px; min-height: 42px; padding-inline: 5px; font-size: 13px;
-  border: var(--gold-edge); background: var(--glass); box-shadow: var(--soft-shadow); border-radius: 14px;
-}
-.combat-hud.is-minimal .travel-actions button::before,
-.combat-hud.is-minimal .travel-actions button::after { display: none; }
-.combat-hud.is-minimal .travel-actions button:active { background: #195652; border-color: #7bffdc; }
+.combat-hud.is-minimal .hud-stick[data-active=false] { opacity: .72; transform: scale(.79); }
 .is-minimal .thumb .skill:not(:active,[data-held],[data-down]) { opacity: .87; }
 .is-minimal .thumb .skill.is-gone { opacity: .38; }
 
@@ -137,11 +125,11 @@
   }
   .combat-hud.is-minimal.has-boss .support-controls button { min-height: 25px; }
   .combat-hud.is-minimal.has-boss .boss-plate { padding-block: 3px; }
-  .combat-hud.is-minimal.has-boss .travel-row:not(:has(.travel-actions)) {
+  .combat-hud.is-minimal.has-boss .travel-row {
     --travel-bottom: calc(194px + env(safe-area-inset-bottom)); left: var(--left);
   }
   .combat-hud.is-minimal.has-boss { --stick-rest: 8px; }
-  .combat-hud.is-minimal.has-boss:has(.travel-row):not(:has(.travel-actions)) .battle-strip.is-pocket {
+  .combat-hud.is-minimal.has-boss:has(.travel-row) .battle-strip.is-pocket {
     bottom: calc(136px + env(safe-area-inset-bottom));
   }
 }
@@ -153,9 +141,13 @@
   .combat-hud.is-minimal.has-boss .hud-allies-large { margin-top: 10px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .combat-hud.is-minimal:not(:has(.battle-strip,.hud-directions)) .travel-row .pc-bar {
+  /* A clear vertical swipe from the left thumb, including with a quiver. */
+  .combat-hud.is-minimal:not(:has(.hud-directions)) .travel-row .pc-bar {
     position: fixed; bottom: max(12px,env(safe-area-inset-bottom));
     left: calc(154px + env(safe-area-inset-left));
+  }
+  .combat-hud.is-minimal:has(.battle-strip):not(:has(.hud-directions)) .travel-row .pc-bar {
+    left: calc(204px + env(safe-area-inset-left));
   }
 }
 
@@ -195,15 +187,6 @@ body .combat-hud.uses-touch .battle-strip .battle-menu {
 .uses-touch .battle-menu :is(.battle-ammo button,.battle-set) { min-height:48px; border-radius:9px; }
 .uses-touch .battle-menu button[aria-pressed=true] { border-color:#6be2ce; background:#16424a; }
 .uses-touch .battle-set small { white-space:normal; }
-.combat-hud.is-minimal .travel-actions button {
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  gap:2px; line-height:1; min-height:46px; padding-block:3px; font-size:11px;
-}
-.combat-hud.is-minimal .travel-actions svg {
-  display:block; width:20px; height:20px; color:#ffdf9e;
-  fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round;
-}
-.combat-hud.is-minimal .travel-actions button:active svg { color:#8affe4; }
 .combat-hud.is-minimal .hud-hero { border-radius:14px; padding:5px 8px 7px; }
 .combat-hud.is-minimal .hud-hero .hud-vital .bar { border-radius:5px; overflow:hidden; }
 .combat-hud.is-minimal .hud-hero .hero-name { color:#ffe7b9; }

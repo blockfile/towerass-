@@ -6,10 +6,25 @@ test('stick sprint uses deliberate overtravel, releases inside the ring and resp
   assert.deepEqual(stickMotion(0, 0, true, true), { x: 0, z: 0, sprint: false });
   assert.deepEqual(stickMotion(0, 30, true, false), { x: 0, z: .5, sprint: false });
   assert.deepEqual(stickMotion(0, -60, true, false), { x: 0, z: -1, sprint: false });
-  assert.deepEqual(stickMotion(60, 80, true, false), { x: .6, z: .8, sprint: true });
+  assert.deepEqual(stickMotion(60, 80, true, false), { x: .6, z: .8, sprint: false });
+  assert.deepEqual(stickMotion(0, -74, true, false), { x: 0, z: -1, sprint: true });
+  assert.equal(stickMotion(60, -80, true, false).sprint, true);
+  assert.equal(stickMotion(-120, -20, true, false).sprint, false);
   assert.equal(stickMotion(60, 0, true, true).sprint, true);
   assert.equal(stickMotion(52, 0, true, true).sprint, false);
   assert.equal(stickMotion(100, 0, false, true).sprint, false);
+  assert.equal(stickMotion(0, -105, false, false).sprint, false);
+});
+
+test('sprint and full deflection scale with the visible stick on short screens', () => {
+  for (const r of [48, 52, 64]) {
+    assert.deepEqual(stickMotion(0, -r, true, false, r), { x: 0, z: -1, sprint: false });
+    assert.equal(stickMotion(0, -r - 10, true, false, r).sprint, true);
+    assert.equal(stickMotion(0, -r, true, true, r).sprint, true);
+    assert.equal(stickMotion(r, 0, true, true, r).sprint, true);
+    assert.equal(stickMotion(r * .8, 0, true, true, r).sprint, false);
+    assert.equal(stickMotion(0, 0, true, true, r).sprint, false);
+  }
 });
 
 test('walking keeps pace on low frame rates without taking a huge step on resume', () => {

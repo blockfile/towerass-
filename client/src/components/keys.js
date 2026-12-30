@@ -3,7 +3,7 @@ import { SLOT_KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 
 /** Where the buttons of ARC in fight/keys.js sit under the thumb. */
-const PLACES = ['inner', 'lower left', 'left', 'upper left', 'top', 'top right', 'outer left', 'outer top'];
+const PLACES = ['inner', 'lower left', 'left', 'upper left', 'top', 'top right', 'outer left', 'outer top left'];
 const KEYS = { touch: false, one: 'key', click: 'Click', at: (i) => `key ${SLOT_KEYS[i]}` };
 const BUTTONS = { touch: true, one: 'button', click: 'Tap', at: (i) => `the ${PLACES[i]} button` };
 

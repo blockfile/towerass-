@@ -41,7 +41,6 @@
 .town-east { right: var(--gutter); align-items: flex-end; }
 .town-hands { display: flex; flex-direction: column; align-items: flex-end; margin-top: auto; gap: var(--gap); width: 100%; min-height: 0; }
 .town-hands > :not(.town-panel) { flex: none; }
-.town-hands .travel-actions { position: static; }
 .town-south { position: absolute; bottom: var(--gutter); display: grid; justify-items: center; }
 .is-wide .town-west { width: min(23rem, 31vw); }
 .is-wide .town-east { width: min(22rem, 33vw); }
@@ -569,7 +568,8 @@ body:has(.town-hud.is-compact) .toasts { top: 8.75rem; bottom: auto; }
   .is-compact:has(.town-chat.is-open) .town-tools { display: none; }
 }
 @media (max-height: 400px) {
-  .town-stick > div > div { scale: 0.8; }
+  .town-stick .hud-stick { width: 104px; height: 104px; }
+  .town-stick .hud-stick > div { inset: 25px; }
   .is-compact .town-step.is-lit { min-width: 0; font-size: 1rem; }
   .is-compact .town-floor { display: inline; letter-spacing: 0; margin-right: 0.375rem; }
 }

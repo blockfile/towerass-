@@ -53,13 +53,13 @@
   background: linear-gradient(90deg, transparent, #ffdd93 12%, #a77a45 35%, #fff3cd, #a77a45 65%, #ffdd93 88%, transparent);
 }
 .game-panel .panel-close { border-radius: 50%; }
-.slab.slab-action, .slab.slab-field, .travel-actions .slab,
-.slab.slab-action::before, .slab.slab-field::before, .travel-actions .slab::before {
+.slab.slab-action, .slab.slab-field,
+.slab.slab-action::before, .slab.slab-field::before {
   clip-path: none;
   border-radius: 8px;
 }
 .slab.slab-action::before, .slab.slab-field::before { border-radius: 7px; }
-.travel-actions .slab::before, .inspect-tip[role=tooltip] { border-image: var(--gilding) 64 / 20px; }
+.inspect-tip[role=tooltip] { border-image: var(--gilding) 64 / 20px; }
 .panel-market .ware, .panel-market .ware::before,
 .panel-market .kind, .panel-market .kind::before {
   clip-path: none;

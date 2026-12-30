@@ -541,15 +541,6 @@
 .support-ally > button:enabled:hover, .support-controls button:hover { background: #91e5ff18; outline: 1px solid #ffffff6b; }
 .support-range { margin-right: 7px; font-size: 11px; align-self: center; }
 .support-status { display: flex; gap: 2px; position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); }
-.travel-actions { position: absolute; display: flex; gap: 8px; right: max(12px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); pointer-events: auto; z-index: 12; }
-.travel-actions button { touch-action: none; user-select: none; font-size: 14px; min-height: 50px; min-width: 62px; --edge: #edc57f; --face: #172338; }
-.travel-actions button:active { --face: #20635d; }
-.travel-actions svg { display:none; }
-.travel-limit {
-  position: absolute; left: 0; bottom: 100%; padding: 2px 6px; border-radius: 4px;
-  background: #0a1125e8; font-size: 12px; color: #ffe8bc; white-space: nowrap;
-}
-.travel-actions button:disabled { opacity: .65; }
 .uses-touch .hud-tools { width: min(160px, 44vw); max-width: none; }
 .uses-touch .hud-tool-row { width: 100%; }
 .uses-touch .hud-tool-row button { min-width: 0; flex: 1; padding: 0; }
@@ -576,8 +567,6 @@
   display: flex; align-items: center; gap: 10px; pointer-events: none;
 }
 .travel-row:has(.pc-panel) { z-index: 46; }
-.travel-row .travel-actions { position: static; flex: none; }
-.travel-row .travel-actions button { min-height: 44px; min-width: 54px; }
 .travel-chat-slot:empty { display: none; }
 @media (max-width: 560px) {
   .travel-row { --travel-bottom: calc(236px + env(safe-area-inset-bottom)); }
@@ -588,8 +577,6 @@
 }
 @media (max-width: 359px) {
   .travel-row { left: max(6px, env(safe-area-inset-left)); gap: 4px; }
-  .travel-row .travel-actions { gap: 4px; }
-  .travel-row .travel-actions button { min-width: 48px; padding-inline: 3px; }
 }
 /* Reserve the left side for health, travel and the stick even with a full party. */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -614,11 +601,6 @@
   .uses-touch .hud-party .worn-row {
     position: absolute; top: 0; left: calc(100% + 6px); max-width: 23vw;
   }
-  .uses-touch.on-road .travel-limit {
-    inset: 0 auto 0 0; width: 116px; display: grid; place-items: center;
-    background: var(--plate); border: 1px solid var(--rim); border-radius: 8px;
-  }
-  .uses-touch.on-road .travel-actions button:disabled { visibility: hidden; }
 }
 @media (orientation: landscape) and (max-height: 420px) {
   .uses-touch .hud-party[data-grouped] .hud-hero { row-gap: 2px; padding-block: 4px; }
