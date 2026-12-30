@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { placeOf } from '@ascension/shared';
 import { doorSound, sfx } from '../fight/sound.js';
-import { ArrowShop } from '../components/BattleItems.jsx';
+import { ArrowIcon, ArrowShop } from '../components/BattleItems.jsx';
 import { Glyph } from '../components/icons.jsx';
 import { Button, Dialog } from '../components/ui.jsx';
 import { useTitle } from '../lib/hooks.js';
@@ -16,7 +16,6 @@ import { DOORS } from '../town/doors.js';
 
 function Conversation({ place, sales, onClose }) {
   const { merchant, choices, greeting, buysGear } = SHOPS[place];
-  const { data } = useMe();
   const [arrows, setArrows] = useState(false);
   const [selling, setSelling] = useState(false);
   if (arrows) return <ArrowShop onClose={() => setArrows(false)} />;
@@ -25,7 +24,7 @@ function Conversation({ place, sales, onClose }) {
     <Dialog open onClose={onClose} title={merchant.name} className="shop-dialogue">
       <div className="shop-speaker"><Glyph id={place} className="size-5" />{merchant.role}</div>
       <p>{greeting}</p>
-      <div className="shop-choices">
+      <div className={place === 'forge' ? 'shop-choices smith-choices' : 'shop-choices'}>
         {choices.map(([label, search], i) => {
           const stall = search === '?tab=stall';
           return (
@@ -35,7 +34,9 @@ function Conversation({ place, sales, onClose }) {
             </Button>
           );
         })}
-        {place === 'forge' && data?.character?.classId === 'archer' && <Button onClick={() => setArrows(true)}>Buy arrows</Button>}
+        {place === 'forge' && <Button variant="party" onClick={() => setArrows(true)}>
+          <ArrowIcon id="fire" />Buy arrows
+        </Button>}
         {buysGear && <Button onClick={() => setSelling(true)}>Sell for gold</Button>}
         <Button onClick={onClose}>Goodbye</Button>
       </div>
@@ -158,5 +159,6 @@ export default function Shop({ covered }) {
   const { character } = useMe().data;
   if (!Object.hasOwn(SHOPS, place)) return <Navigate to="/town" replace />;
   if (!canDraw()) return <Navigate to={DOORS[place]} replace />;
-  return <Room key={place + character.id} place={place} character={character} covered={covered} />;
+  // Switching to an Archer at the counter keeps the conversation and the chosen element open.
+  return <Room key={place} place={place} character={character} covered={covered} />;
 }

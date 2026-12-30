@@ -253,7 +253,6 @@ function EnchantBench({ item, c, change }) {
         <h2 className="text-2xl">{kind === 'bow' ? 'Bow enchantment' : kind === 'daggers' ? 'Blade coating' : 'Weapon enchantment'}</h2>
         <span>Current · <b>{ELEMENTS[previous]?.name ?? 'Unenchanted'}</b></span>
       </header>
-      {kind === 'bow' && c.classId === 'archer' && <ArrowStoreButton />}
       <p>Changes basic attacks and Blade or Blunt hits. Spells keep their own elements. +{SIZE_BONUS}% weapon damage against {FAVORED_SIZE[kind]} enemies.</p>
       <div className="forge-elements" role="group" aria-label="Weapon element">
         {IMBUEMENTS.map(id => (
@@ -442,6 +441,7 @@ export default function Forge() {
       <div className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center gap-4 px-6 py-20 text-center">
         <h1 className="text-5xl">Nothing to work on</h1>
         <p className="text-bone-dim">Bring a piece of gear and the forge can make it stronger, up to +{MAX_ENHANCE}.</p>
+        <ArrowStoreButton />
       </div>
     );
   }
@@ -450,8 +450,8 @@ export default function Forge() {
     <div className="forge-workshop">
       <section aria-labelledby="forge-title" className="forge-rack">
         <header className="forge-subhead">
-          <h1 id="forge-title">Equipment</h1>
-          <span>{visible.length} {visible.length === 1 ? 'item' : 'items'}</span>
+          <h1 id="forge-title">Equipment <small>({visible.length})</small></h1>
+          <ArrowStoreButton disabled={busy} />
         </header>
         <div className="forge-filters" role="group" aria-label="Equipment filter">
           {['All', 'Equipped', 'Bag'].map(key => (

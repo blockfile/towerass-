@@ -2,6 +2,10 @@
 .arrow-emblem > svg:first-child { width: 100%; height: 100%; filter: drop-shadow(0 0 4px color-mix(in srgb, currentColor 55%, transparent)); }
 .arrow-emblem .arrow-sigil { position: absolute; bottom: 1%; right: 0; width: 44%; height: 44%; }
 .armory { display: grid; gap: .65rem; font-size: .93rem; color: #e9f0fb; }
+.quiver-advice { display: flex; align-items: center; gap: .75rem; padding: .7rem .85rem; background: linear-gradient(105deg, #12364a, #17243b); border: 1px solid #46758b; border-radius: .55rem; }
+.quiver-advice b, .quiver-advice strong { color: var(--color-gold); }
+.quiver-advice .arrow-emblem { font-size: 1.25rem; }
+.ammo-grid button span { min-width: 0; overflow-wrap: anywhere; }
 .armory p, .armory small, .armory-open small { display: block; font-size: .84rem; color: #b6c7dd; line-height: 1.4; }
 .armory-row, .armory-open { display: flex; align-items: center; gap: .6rem; justify-content: space-between; }
 .armory-open, .ammo-grid button {

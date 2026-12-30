@@ -12,7 +12,7 @@ export const SHOPS = {
   forge: {
     merchant: merchant('smith'),
     buysGear: true,
-    greeting: 'I can strengthen gear, enchant weapons, open sockets or fit monster cards. What do you need?',
+    greeting: 'I can strengthen your gear, fit cards or enchant a weapon. I also sell elemental arrows for Archers.',
     choices: [['Enhance gear', ''], ['Card sockets', '?tab=sockets'], ['Enchant weapon', '?tab=enchant']],
   },
   still: {

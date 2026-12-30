@@ -5,6 +5,7 @@ import { CHARACTER_LIMIT, CLASSES, PARTY_LIMIT, SUPERIOR, floorOf, levelsShort, 
 import { api } from '../lib/api.js';
 import { cx, number } from '../lib/format.js';
 import { setMe, useMe } from '../lib/me.js';
+import { useSelectHero } from '../lib/useSelectHero.js';
 import { send, tooLowWords, useParty } from '../lib/party.js';
 import { net } from '../net/socket.js';
 import hall from '../assets/rooms/hall.webp';
@@ -83,16 +84,9 @@ function HeroMenu({ me, inTown }) {
   const trigger = useRef(null);
   const c = me.character;
   const signOut = useSignOut();
-  const select = useMutation({
-    mutationFn: (id) => api.post(`/characters/${id}/select`),
-    onSuccess: ({ me: next }) => {
-      setMe(next);
-      net.takeOver();
-      setOpen(false);
-      trigger.current?.focus();
-      toast(`Now playing ${next.character.name}`, 'good');
-    },
-    onError: (e) => toast(e.message, 'bad'),
+  const select = useSelectHero(() => {
+    setOpen(false);
+    trigger.current?.focus();
   });
   useEffect(() => {
     if (!open) return undefined;

@@ -99,6 +99,12 @@ dialog.sheet .shop-dialogue {
 .shop-dialogue p { margin: .55rem 0 1.25rem; font-size: 1.15rem; line-height: 1.35; }
 .shop-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
 .shop-choices > * { flex: 1 1 auto; padding-inline: .75rem; }
+.shop-choices.smith-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.smith-choices .arrow-emblem { width: 1.5em; height: 1.5em; }
+@media (max-width: 40rem) {
+  .shop-choices.smith-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shop-choices.smith-choices > * { padding-inline: .4rem; }
+}
 
 @container shop (width < 57rem) {
   .shop-heading { padding: 0 .75rem; }
