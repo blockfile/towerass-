@@ -9,17 +9,18 @@ const Chart = memo(function Chart() {
     <defs>
       <clipPath id="ll-basin"><circle cx="0" cy="74" r="67" /></clipPath>
       <radialGradient id="ll-land">
-        <stop stopColor="#526267" /><stop offset=".72" stopColor="#344850" /><stop offset="1" stopColor="#1b3141" />
+        <stop stopColor="#658a55" /><stop offset=".72" stopColor="#3a634c" /><stop offset="1" stopColor="#234341" />
       </radialGradient>
     </defs>
     <circle cy="74" r="72" fill="#0a1526" stroke="url(#ll-gold)" strokeWidth="1.4" />
     <circle cy="74" r="69" stroke="#c8a467" strokeWidth="2.4" strokeDasharray=".6 3" fill="none" />
     <g clipPath="url(#ll-basin)">
-      <circle cy="74" r="67" fill="#173244" />
+      <circle cy="74" r="67" fill="#263c46" />
+      <path d="M-72 36 Q-49 38 -46 71L-52 126H-72Z" fill="#226c7a" />
       <rect x={x0} y={z0} width={x1-x0} height={z1-z0} rx={corner} fill="url(#ll-land)" stroke="#a48a64" strokeWidth="2" />
-      <path d="M0 24V125M-46 84H46M-23 111 0 84 23 111M-12 105 20 94M-44 61 0 42 24 34M0 57H40M-36 70H38" stroke="#b39977" strokeWidth="3" opacity=".65" fill="none"/>
-      <path d="M0 25V124M-31 84H31" stroke="#ead199" strokeWidth="1.5" opacity=".58" />
-      <circle cx={FOUNTAIN.x} cy={FOUNTAIN.z} r="15" stroke="#c5a26b" strokeWidth="2" fill="#655451"/>
+      <path d="M0 24V125M-24 84H24M-19 107 0 101 19 107M-52 87 -40 91 -23 94 -20 84M-44 39 -42 59 -28 64 -21 61 0 61M0 57H24M10 84 27 37M0 93 24 98 22 84" stroke="#b39977" strokeWidth="3" opacity=".65" fill="none"/>
+      <path d="M0 25V124M-24 84H24" stroke="#ead199" strokeWidth="1.5" opacity=".58" />
+      <circle cx={FOUNTAIN.x} cy={FOUNTAIN.z} r="7" stroke="#c5a26b" strokeWidth="2" fill="#655451"/>
       <circle cx={FOUNTAIN.x} cy={FOUNTAIN.z} r="9" fill="none" stroke="#c5a26b" strokeDasharray="1 3"/>
       <circle cx={FOUNTAIN.x} cy={FOUNTAIN.z} r="5" fill="#3ea8ac" stroke="#f6d694"/>
       <circle cx={POND.x} cy={POND.z} r={POND.r} fill="#348584" stroke="#6bb2a2"/>

@@ -32,6 +32,16 @@ test('every place, townsperson and arrival spot can be stood at or reached', () 
   for (const n of G.TOWNSFOLK) assert.ok(G.townPath(...start, n.x, n.z + 1).length, n.id);
 });
 
+test('the coast and gaps between the new cottages open onto the square', () => {
+  for (const p of [[-52,81],[-52,86],[-52,102],[52,84],[52,96]]) {
+    assert.ok(G.townFree(...p));
+    const path = G.townPath(G.TOWN_SPAWN.x,G.TOWN_SPAWN.z,...p);
+    assert.ok(near(path.at(-1),p));
+  }
+  for (const tree of G.TREES) assert.ok(!G.townFree(tree.x, tree.z));
+  for (const home of G.HOUSES) assert.ok(!G.townFree(home.x, home.z));
+});
+
 test('ways never lead through anything solid', () => {
   const rng = new G.Rng(5);
   let checked = 0;

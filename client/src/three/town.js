@@ -4,13 +4,16 @@
  * One shadow map for all of it would have to be redrawn whenever a hero moves. So the sun has a large one, drawn once, for
  * everything that never moves, and a small one follows the player for the few heroes whose meshes are in the HERO_SHADOW layer.
  */
+import { compactScene } from '../lib/graphics.js';
 import * as THREE from 'three';
 import { FOUNTAIN, FOUNTAIN_RIM, FURNITURE, TOWN_SITES, HOUSES, LAMP_POSTS, PENNANTS, SWORDS, TOWN_BOUNDS, placeOf } from '@ascension/shared';
 import { Prop, TAU, arch, banner, color, greatsword, shade } from './arenaKit.js';
 import { box, cyl, damp, ico, octa, rough, taper, torus } from './kit.js';
 import { disposeScene, motes } from './sky.js';
 import * as Built from './townBuildings.js';
-import { growGrass, layGround, layHills } from './townGround.js';
+import { settle, coast } from './coast.js';
+import { valley } from './vale.js';
+import { growGrass, layGround } from './townGround.js';
 import { door, hat, lantern } from './townKit.js';
 import { buildPark } from './townPark.js';
 import { HERO_SHADOW, STILL_SHADOW, Yard, castStill } from './townYard.js';
@@ -23,55 +26,15 @@ const P = () => new Prop();
 const SUN = new THREE.Vector3(-0.8, 0.5, 0.46).normalize();
 const EMBER = '#ffa850';
 
-// ---- walls
-
-function townWall(yard) {
-  const b = TOWN_BOUNDS;
-  const out = 1.1;
-  const [x, z0, z1, r] = [b.x1 + out, b.z0 - out, b.z1 + out, b.corner + out];
-  const pts = [];
-  const line = (ax, az, bx, bz) => { const n = Math.round(Math.hypot(bx - ax, bz - az) / 3.6); for (let i = 0; i < n; i++) pts.push([ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n]); };
-  const bend = (cx, cz, from) => { for (let i = 0; i < 7; i++) { const a = from - (i / 7) * (Math.PI / 2); pts.push([cx + Math.sin(a) * r, cz + Math.cos(a) * r]); } };
-  // From the Tower's east side clockwise, seen from above, back to its west side.
-  line(13, z0, x - r, z0);
-  bend(x - r, z0 + r, Math.PI);
-  line(x, z0 + r, x, z1 - r);
-  bend(x - r, z1 - r, Math.PI / 2);
-  line(x - r, z1, -(x - r), z1);
-  bend(-(x - r), z1 - r, 0);
-  line(-x, z1 - r, -x, z0 + r);
-  bend(-(x - r), z0 + r, -Math.PI / 2);
-  line(-(x - r), z0, -13, z0);
-  pts.push([-13, z0]);
-  const stone = '#7d7480';
-  const piece = (l) => {
-    const p = P().add(taper(l + 0.1, l + 0.1, 5.4, 1.5, 2.1), shade(stone, yard.range(0.9, 1.06)), { p: [0, 2.3, 0], ao: 0.4 });
-    p.add(box(l + 0.1, 0.34, 2), shade(stone, 1.2), { p: [0, 5.1, 0], ao: 0.1 });
-    for (const u of [-0.25, 0.25]) p.add(box(l * 0.3, 0.95, 0.6), shade(stone, yard.range(0.95, 1.15)), { p: [u * l, 5.7, -0.6], ao: 0.15 }).add(box(l * 0.34, 0.16, 0.76), shade(stone, 1.3), { p: [u * l, 6.22, -0.6] });
-    for (let i = 0; i < 5; i++) { const y = yard.range(0.4, 4.4); p.add(box(yard.range(0.6, 1.2), 0.42, 0.2), shade(stone, yard.range(0.84, 1.22)), { p: [yard.range(-0.36, 0.36) * l, y, 1.02 - y * 0.055] }); }
-    return p;
-  };
-  for (let i = 1; i < pts.length; i++) {
-    const [[ax, az], [bx, bz]] = [pts[i - 1], pts[i]];
-    const l = Math.hypot(bx - ax, bz - az);
-    if (l > 6) continue; // the gap where the Tower stands
-    const at = [(ax + bx) / 2, 0, (az + bz) / 2];
-    // The passage south is a gatehouse of its own.
-    if (at[2] > 120 && Math.abs(at[0]) < 4) continue;
-    yard.put(piece(l), { at, ry: Math.atan2(bx - ax, bz - az) + Math.PI / 2 });
-    if (i % 4 === 0) yard.put(P().add(taper(1, 1.5, 4.6, 0.5, 1.4, -0.3), shade(stone, 0.88), { p: [0, 2.2, 1.3], ao: 0.35 }), { at: [ax, 0, az], ry: Math.atan2(bx - ax, bz - az) + Math.PI / 2 });
-  }
-
+function arenaGate(yard) {
+  const { z1 } = TOWN_BOUNDS;
+  const stone = '#ac917b';
   const turret = (h, rr, tint, lit = true) => {
     const p = P().add(cyl(rr * 0.92, rr * 1.08, h, 12), shade(stone, 1.02), { p: [0, h / 2 - 0.3, 0], ao: 0.3 }).add(cyl(rr * 1.2, rr * 0.94, 0.8, 12), shade(stone, 1.2), { p: [0, h, 0], ao: 0.2 });
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; const y = yard.range(0.6, h - 1); p.add(box(0.8, 0.44, 0.24), shade(stone, yard.range(0.82, 1.22)), { p: [Math.sin(a) * rr * 1.02, y, Math.cos(a) * rr * 1.02], r: [0, a, 0] }); }
     for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * TAU; p.add(box(0.7, 0.8, 0.4), stone, { p: [Math.sin(a) * rr * 1.08, h + 0.75, Math.cos(a) * rr * 1.08], r: [0, a, 0] }); if (lit && i % 2) p.lit(box(0.34, 1.1, 0.12), EMBER, 1.3, { p: [Math.sin(a) * rr * 0.99, h - 1.7, Math.cos(a) * rr * 0.99], r: [0, a, 0] }); }
     return p.merge(hat(yard, { r: rr * 1.22, h: rr * 2.1, sides: 12, courses: 5, tint }), { at: [0, h + 0.7, 0] });
   };
-  const q = (r - 0.2) * Math.SQRT1_2;
-  for (const [sx, cz, sz] of [[-1, z1 - r, 1], [1, z1 - r, 1], [-1, z0 + r, -1], [1, z0 + r, -1]]) yard.put(turret(8.6, 3, sz > 0 ? '#5f5674' : '#4f5f70'), { at: [sx * (x - r + q), 0, cz + sz * q] });
-
-  // The road south leads to the Arena, marked with Dawn and Dusk banners.
   const south = P().merge(arch(yard, { w: 5.4, h: 4.2, depth: 2.6, pier: 1.5, tint: shade(stone, 1.1), trim: shade(stone, 1.35), style: 'round', course: 0.7 }));
   south.add(box(9.4, 3.6, 2.2), shade(stone, 0.98), { p: [0, 9.3, -0.1], ao: 0.2 }).add(box(9.8, 0.4, 2.7), shade(stone, 1.3), { p: [0, 11.2, 0] });
   for (let i = -2; i <= 2; i++) south.add(box(1.1, 0.9, 0.7), stone, { p: [i * 2.1, 11.8, 0.8] });
@@ -233,7 +196,7 @@ function lights() {
   const sun = new THREE.DirectionalLight('#ffac72', 2.7);
   sun.castShadow = true;
   sun.shadow.camera.layers.set(STILL_SHADOW);
-  fitShadow(sun, new THREE.Box3(new THREE.Vector3(-56, 0, 18), new THREE.Vector3(56, 13, 128)), [4096, 4096]);
+  fitShadow(sun, new THREE.Box3(new THREE.Vector3(-56, 0, 18), new THREE.Vector3(56, 13, 128)), compactScene() ? [2048, 2048] : [4096, 4096]);
   sun.shadow.normalBias = 0.05;
   sun.shadow.bias = -0.0005;
   sun.shadow.radius = 1.6;
@@ -244,7 +207,7 @@ function lights() {
   const near = new THREE.DirectionalLight('#000000', 0);
   near.castShadow = true;
   near.shadow.camera.layers.set(HERO_SHADOW);
-  near.shadow.mapSize.set(1024, 1024);
+  near.shadow.mapSize.setScalar(compactScene() ? 512 : 1024);
   near.shadow.normalBias = 0.02;
   near.shadow.bias = -0.0006;
   near.shadow.radius = 1.4;
@@ -274,10 +237,10 @@ const SPOTS = LAMP_POSTS.map(([x, z]) => [x, z]);
 export function buildTown({ calm = false } = {}) {
   const yard = new Yard(11);
   const ground = layGround(yard);
-  layHills(yard);
-  growGrass(yard, ground);
+  growGrass(yard, ground, compactScene() ? { tufts: 1950, flowers: 380 } : {});
   const smoke = raiseBuildings(yard);
-  townWall(yard);
+  settle(yard);
+  arenaGate(yard);
   fountain(yard);
   furnish(yard);
   const waters = buildPark(yard);
@@ -286,6 +249,8 @@ export function buildTown({ calm = false } = {}) {
   yard.halos.push({ at: [0, 8, 24], size: 13, c: color('#ff9a4a').multiplyScalar(0.2) });
 
   const object = yard.finish();
+  const hills = valley(object, yard.time);
+  const harbour = coast(object, yard.time);
   const tower = buildTower({ inTown: true });
   const greenery = avenue(object, yard.time);
   tower.object.traverse((o) => { if (o.castShadow) castStill(o); });
@@ -298,7 +263,7 @@ export function buildTown({ calm = false } = {}) {
   const light = lights();
   object.add(...light.all);
   const fog = new THREE.Fog('#976d89', 46, 560);
-  const daylight = townLighting(light, tower, fog);
+  const daylight = townLighting(light, tower, fog, object);
   const garden = calm ? null : butterflies();
   if (garden) object.add(garden.mesh);
 
@@ -343,7 +308,6 @@ export function buildTown({ calm = false } = {}) {
       if (frames < 4 && ++frames === 4) for (const o of culled) o.frustumCulled = true;
       if (focus) at.copy(focus);
       else camera.getWorldDirection(at).multiplyScalar(14).add(camera.position).setY(0);
-      greenery(at.x,at.z);
       followShadow();
       // Mirrored like the shader's view position: positive depth in front of the camera.
       if (focus) yard.hero.value.set(at.x, at.y + 1.1, at.z).applyMatrix4(camera.matrixWorldInverse).negate();
@@ -362,7 +326,11 @@ export function buildTown({ calm = false } = {}) {
       const t = calm ? 0 : time;
       if (!calm) flow(t);
       tower.update(t + 40, camera.position.y, Math.atan2(camera.position.x, camera.position.z));
-      daylight(Date.now());
+      const phase = daylight(Date.now());
+      greenery(at.x,at.z,phase);
+      yard.daylight.value = phase.day;
+      hills(phase);
+      harbour(phase);
     },
     dispose: () => { garden?.mesh.dispose(); disposeScene(object); },
   };

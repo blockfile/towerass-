@@ -62,8 +62,8 @@ function flooring(s, room, stone) {
 function shell(s, room) {
   const p = s.all;
   p.add(box(13.65, 0.8, 11.3), '#332639', { p: [0, -0.46, 0] });
-  p.add(box(13.6, 5.2, 0.4), room.wall, { p: [0, 2.6, -5.56], ao: 0.65 });
-  for (const y of [0.32, 1.13, 3.55, 4.9]) p.add(box(13.5, 0.22, 0.26), WOOD, { p: [0, y, -5.26] });
+  p.add(box(13.6, 5.2, 0.4), room.wall, { finish: 'brick', p: [0, 2.6, -5.56], ao: 0.65 });
+  for (const y of [0.32, 1.13, 3.55, 4.9]) p.add(box(13.5, 0.22, 0.26), WOOD, { finish: 'beam', p: [0, y, -5.26] });
   for (const sign of sides) {
     const x = sign * 6.48;
     p.add(box(0.3, 3.6, 11.1), shade(room.wall, 0.75), { p: [x, 1.8, 0], ao: 0.58 });

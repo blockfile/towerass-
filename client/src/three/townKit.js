@@ -28,14 +28,31 @@ export function warp(p, fn) {
   return p;
 }
 
+// A hand-planed beam has four narrow bevels that catch the sun at
+// different angles from the broad faces. Small trim stays inexpensive.
+function timber(w, l, d) {
+  const x = w/2, z = d/2, cut = Math.min(x,z)*.29;
+  const corners = [[x-cut,z],[-x+cut,z],[-x,z-cut],[-x,-z+cut],[-x+cut,-z],[x-cut,-z],[x,-z+cut],[x,z-cut]];
+  const pos = [];
+  for (let i=0; i<8; i++) {
+    const a = corners[i], b = corners[(i+1)%8];
+    const p = (v,y) => [v[0],y*l/2,v[1]];
+    pos.push(...p(a,-1),...p(a,1),...p(b,1), ...p(a,-1),...p(b,1),...p(b,-1));
+    if (i>0 && i<7) pos.push(...p(corners[0],1),...p(b,1),...p(a,1),
+      ...p(corners[0],-1),...p(a,-1),...p(b,-1));
+  }
+  return mesh(pos);
+}
+
 /** Straight piece from a to b, w wide and d deep. */
 export function beam(p, a, b, w, tint, { d = w, end = w, ...o } = {}) {
   const [from, to] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
   const dir = to.clone().sub(from);
   const l = dir.length();
-  const g = end === w ? box(w, l, d) : taper(end, w, l, (d * end) / w, d);
+  const g = end !== w ? taper(end, w, l, (d * end) / w, d)
+    : w >= .19 && l > 1.35 ? timber(w,l,d) : box(w,l,d);
   g.applyMatrix4(new THREE.Matrix4().compose(from.add(to).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(UP, dir.normalize()), new THREE.Vector3(1, 1, 1)));
-  p.add(g, tint, { ao: 0.12, ...o });
+  p.add(g, tint, { finish: Math.abs(dir.y) > .68 ? 'timber' : 'beam', ao: 0.12, ...o });
   return p;
 }
 /** Beams through a list of points. */
@@ -104,7 +121,8 @@ export const slope = ({ w, h, flare = 1.25 }, x) => h * clamp(1 - Math.abs(x) / 
  */
 export function roof(s, { w, h, l, tint, courses = 6, size = 1.5, flare = 1.25, sag = 0.18, thick = 0.15, trim = DARK, ridge, patch, front, only, edge = 0.3 }) {
   const p = P();
-  const dip = (z, k) => -sag * k * (1 - ((2 * z) / l) ** 2);
+  const dip = (z, k) => -sag * k * (1 - ((2 * z) / l) ** 2)
+    + Math.min(.38,w*.042) * (2*z/l)**6 * (1-k)**2;
   const sides = { 1: [w / 2, 0], '-1': front ?? [w / 2, 0] };
   const on = (side, k, z, lift = 0) => {
     const [half, drop] = sides[side];
@@ -124,7 +142,17 @@ export function roof(s, { w, h, l, tint, courses = 6, size = 1.5, flare = 1.25, 
         const lip = thick * s.range(0.95, 1.35);
         const low = [on(side, k0, z0, 0.03), on(side, k0, z1, 0.03), on(side, k1, z1, -0.05), on(side, k1, z0, -0.05)];
         const high = [on(side, k0, z0, lip), on(side, k0, z1, lip), on(side, k1, z1, thick * 0.45), on(side, k1, z0, thick * 0.45)];
-        p.add(hexa(low, high, 2), t, { ao: 0.2, vary: 0.05 });
+        p.add(hexa(low, high, 2), t, { finish: 'slate', ao: 0.23, vary: 0.02 });
+      }
+    }
+    // An under-eave and gold fillet trace a continuous curve even at a
+    // distance. Wooden knee braces are tucked up under the gable ends.
+    if (w >= 4 && l >= 3) {
+      for (const z of [-l/2,l/2]) {
+        const lip = on(side,0,z);
+        const [x,y] = lip;
+        beam(p,[x-side*.14,y-.18,z],[x-side*.78,y-.78,z],.125,trim);
+        p.add(cyl(.085,.032,.38,7),BRASS,{p:[x-side*.15,y-.25,z]});
       }
     }
     // Barge boards along both gables.
@@ -135,9 +163,19 @@ export function roof(s, { w, h, l, tint, courses = 6, size = 1.5, flare = 1.25, 
         const [a, b] = [on(side, i / n - (i ? 0 : 0.03), z, 0.02), on(side, (i + 1) / n, z, 0.02)];
         const drop = ([x, y, q]) => [x, y - edge, q];
         const out = ([x, y, q]) => [x, y, q + end * 0.12];
-        p.add(hexa([drop(a), drop(b), drop(out(b)), drop(out(a))], [a, b, out(b), out(a)]), trim, { ao: 0.1 });
+        p.add(hexa([drop(a), drop(b), drop(out(b)), drop(out(a))], [a, b, out(b), out(a)]), trim, { finish: 'beam', ao: 0.1 });
+        if (w >= 3.8) {
+          const edgePoint = ([x,y]) => [x,y-edge*.61,z+end*.127];
+          beam(p,edgePoint(a),edgePoint(b),.044,'#e2b374',{d:.052});
+        }
       }
     }
+  }
+  if (!only && w >= 4) for (const side of [-1,1]) {
+    const z = side*(l/2+.05);
+    p.add(cyl(.06,.14,.62,8), trim, {p:[0,h+.29,z]})
+      .add(cyl(.145,.135,.05,8), BRASS, {p:[0,h+.55,z]})
+      .add(octa(.12), BRASS, {p:[0,h+.75,z],s:[.89,1.62,.89]});
   }
   for (const [z0, z1] of cuts(s, -l / 2 - 0.08, l / 2 + 0.08, 0.8)) p.add(taper(0.16, 0.5, 0.26, z1 - z0 - 0.03, z1 - z0 - 0.03), shade(ridge ?? shade(tint, 1.25), s.range(0.88, 1.1)), { p: [0, h + 0.1 + dip((z0 + z1) / 2, 1), (z0 + z1) / 2], ao: 0.15 });
   return p;
@@ -163,7 +201,7 @@ export function hat(s, { r, h, sides = 8, courses = 6, tint, flare = 1.35, lean 
     const g = cyl(rad(Math.min(1, b)), rad(a) * 1.07, n[1] - m[1], sides);
     const pos = g.attributes.position;
     for (let v = 0; v < pos.count; v++) if (pos.getY(v) > 0) pos.setXYZ(v, pos.getX(v) + n[0] - m[0], pos.getY(v), pos.getZ(v) + n[2] - m[2]);
-    p.add(g, shade(tint, s.range(0.9, 1.1)), { p: [m[0], (m[1] + n[1]) / 2, m[2]], ao: 0.28, vary: 0.09 });
+    p.add(g, shade(tint, s.range(0.9, 1.1)), { p: [m[0], (m[1] + n[1]) / 2, m[2]], finish: 'slate', ao: 0.28, vary: 0.045 });
   }
   if (tip) p.add(octa(0.2), tip, { p: [lean[0], h + 0.22, lean[1]], s: [1, 2, 1], ao: 0 });
   return p;
@@ -194,7 +232,17 @@ export function canopy(s, { low, high, tints, stripe = 0.95, rows = 3, flare = 1
       if (!valance) continue;
       const [m, o] = [on(u, 0), on(w, 0)].map((e) => e.map((q, x) => q + (x === 1 ? 0 : out[x])));
       const hang = ([x, y, z], q) => [x, y - valance * q, z];
-      p.add(sheet([m, hang(m, 0.55), hang(m.map((q, x) => (q + o[x]) / 2), 1), hang(o, 0.55), o], [-out[0], 0, -out[2]]), shade(tint, 0.9), { ao: 0.12 });
+      const hem = Array.from({length:9},(_,j) => {
+        const t = j*Math.PI/8;
+        return hang(m.map((v,axis) => lerp(v,o[axis],.5-.5*Math.cos(t))), .43+.57*Math.sin(t));
+      });
+      p.add(sheet([m,...hem,o], [-out[0],0,-out[2]]), tint, { ao:.27, vary:.015 });
+      const piping = [];
+      for (let j=1; j<hem.length; j++) {
+        const a=hem[j-1], b=hem[j], up=v=>[v[0],v[1]+.039,v[2]];
+        piping.push(...a,...b,...up(b),...a,...up(b),...up(a));
+      }
+      p.add(mesh(piping).translate(out[0]*.1,0,out[2]*.1), '#ffdb8c',{vary:0});
     }
   }
   return p;
@@ -236,14 +284,32 @@ const facing = (tint, power, h) => (x, y) => mix(tint, '#c2401c', clamp(0.35 + (
  */
 export function pane(p, s, { at, ry = 0, w = 0.8, h = 1.2, frame = DARK, light = WARM, power = s.range(0.95, 1.4), bars = [1, 1], sill = true, pointed = false, shutters, flowers, hood }) {
   const q = P();
-  const tip = w * 0.8;
+  const rounded = !pointed && !hood && w > .55;
+  const tip = rounded ? Math.min(.48,w*.37) : w * 0.8;
   const top = pointed ? [[w / 2, h / 2], [w * 0.36, h / 2 + tip * 0.52], [0, h / 2 + tip], [-w * 0.36, h / 2 + tip * 0.52], [-w / 2, h / 2]] : null;
-  const glass = pointed ? new THREE.ShapeGeometry(new THREE.Shape([[-w / 2, -h / 2], [w / 2, -h / 2], ...top].map(([x, y]) => new THREE.Vector2(x, y)))) : new THREE.PlaneGeometry(w, h, 1, 2);
+  const fan = Array.from({length:11},(_,i) => [w/2*Math.cos(i*Math.PI/10),h/2+tip*Math.sin(i*Math.PI/10)]);
+  const glass = rounded ? new THREE.ShapeGeometry(new THREE.Shape([[-w/2,-h/2],[w/2,-h/2],...fan].map(v=>new THREE.Vector2(...v))))
+    : pointed ? new THREE.ShapeGeometry(new THREE.Shape([[-w / 2, -h / 2], [w / 2, -h / 2], ...top].map(([x, y]) => new THREE.Vector2(x, y)))) : new THREE.PlaneGeometry(w, h, 1, 2);
   if (light) q.glow.push(part(glass, facing(color(light), power, h), { p: [0, 0, 0.1], ao: 0, vary: 0.05 }));
   else q.add(glass, '#454468', { p: [0, 0, 0.1], ao: 0.5 });
   const t = Math.min(0.13, w * 0.16);
   for (const x of [-1, 1]) q.add(facade(t, h + t, 0.26), frame, { p: [x * (w / 2 + t * 0.4), 0, 0.07], ao: 0.1 });
-  if (pointed) rail(q, top.map(([x, y]) => [x * 1.08, y + 0.02, 0.07]), t, frame, { d: 0.26 });
+  if (rounded) {
+    // Recessed semicircular fanlight with a warm metal inner reveal.
+    const rim = (offset,z) => fan.map(([x,y],i) => [x+offset*Math.cos(Math.PI*i/10),y+offset*Math.sin(Math.PI*i/10),z]);
+    for (const [inside,outside,tint] of [[rim(0,.19),rim(t,.18),frame],[rim(-.014,.195),rim(.019,.195),BRASS],[rim(0,.1),rim(0,.19),DARK]]) {
+      const pos=[];
+      for (let i=1;i<fan.length;i++) pos.push(...inside[i-1],...outside[i-1],...outside[i],
+        ...inside[i-1],...outside[i],...inside[i]);
+      q.add(mesh(pos),tint,{ao:.12,vary:.02});
+    }
+    for (const i of [2,5,8]) {
+      const [x,y]=fan[i];
+      const l=Math.hypot(x,y-h/2);
+      q.add(new THREE.PlaneGeometry(.032,l),frame,{p:[x/2,(y+h/2)/2,.129],r:[0,0,-Math.atan2(x,y-h/2)]});
+    }
+    q.add(facade(w+.12,.084,.22),frame,{p:[0,h/2,.07]});
+  } else if (pointed) rail(q, top.map(([x, y]) => [x * 1.08, y + 0.02, 0.07]), t, frame, { d: 0.26 });
   else q.add(facade(w + t * 2.4, t * 1.2, 0.3), frame, { p: [0, h / 2 + t * 0.5, 0.07] });
   const strip = (sx, sy, x, y) => q.add(new THREE.PlaneGeometry(sx, sy), frame, { p: [x, y, 0.13], ao: 0 });
   for (let i = 1; i <= bars[0]; i++) {
@@ -253,7 +319,7 @@ export function pane(p, s, { at, ry = 0, w = 0.8, h = 1.2, frame = DARK, light =
   for (let i = 1; i <= bars[1]; i++) strip(w, 0.06, 0, (i / (bars[1] + 1) - 0.5) * h);
   if (sill) q.add(facade(w + 0.32, 0.12, 0.4), shade(frame, 1.3), { p: [0, -h / 2 - 0.05, 0.1] });
   if (shutters) for (const x of [-1, 1]) {
-    const leaf = P().add(box(w * 0.52, h * 1.02, 0.07), shutters, { p: [x * w * 0.27, 0, 0], ao: 0.2 });
+    const leaf = P().add(box(w * 0.52, h * 1.02, 0.07), shutters, { finish: 'timber', p: [x * w * 0.27, 0, 0], ao: 0.2 });
     for (const y of [-0.3, 0.3]) leaf.add(facade(w * 0.46, 0.09, 0.05), shade(shutters, 0.66), { p: [x * w * 0.27, y * h, 0.05] });
     q.merge(leaf, { at: [x * (w / 2 + t), 0, 0.1], ry: -x * s.range(0.18, 0.5) });
   }
@@ -276,7 +342,7 @@ export function door(p, s, { at, ry = 0, w = 1.6, h = 2.6, tint = '#6b4438', sto
   for (let i = 0; i < n; i++) {
     const [a, b] = [(i / n - 0.5) * w, ((i + 1) / n - 0.5) * w];
     const row = (y) => [[a, y(a), 0.13], [b, y(b), 0.13], [b, y(b), -0.05], [a, y(a), -0.05]];
-    q.add(hexa(row(() => 0), row(top)), shade(tint, s.range(0.8, 1.2)), { p: [0, 0, s.range(-0.015, 0.015)], ao: 0.25 });
+    q.add(hexa(row(() => 0), row(top)), shade(tint, s.range(0.8, 1.2)), { p: [0, 0, s.range(-0.015, 0.015)], finish: 'timber', ao: 0.25 });
   }
   for (const y of [0.55, h * 0.66]) for (const x of leaves > 1 ? [-1, 1] : [0]) q.add(facade(leaves > 1 ? w * 0.42 : w * 0.86, 0.12, 0.06), metal, { p: [x * w * 0.25, y, 0.16] });
   for (const x of leaves > 1 ? [-1, 1] : [1]) q.add(w > 1.4 ? torus(0.12, 0.03, 6) : octa(0.08), BRASS, { p: [x * w * (leaves > 1 ? 0.09 : 0.32), h * 0.42, 0.2], ao: 0 });
@@ -320,10 +386,16 @@ export function lantern(p, at, k = 1, { light = WARM, power = 1.55, metal = IRON
   const [x, y, z] = at;
   const q = P();
   q.add(box(0.04, drop, 0.04), metal, { p: [0, -drop / 2, 0] });
-  q.add(cone(0.3, 0.24, 6), metal, { p: [0, -drop - 0.12, 0], ao: 0 });
-  q.lit(cyl(0.19, 0.13, 0.36, 6), light, power, { p: [0, -drop - 0.42, 0] });
-  for (let i = 0; i < 3; i++) q.add(box(0.035, 0.38, 0.035), metal, { p: [Math.cos(i * 2.094) * 0.18, -drop - 0.42, Math.sin(i * 2.094) * 0.18], ao: 0 });
-  q.add(cyl(0.16, 0.1, 0.1, 6), metal, { p: [0, -drop - 0.64, 0] });
+  const spun = rows => new THREE.LatheGeometry(rows.map(([r,y])=>new THREE.Vector2(r,y-drop)),10);
+  q.add(spun([[.3,-.24],[.28,-.21],[.14,-.14],[.066,-.04],[.045,0]]),metal,{ao:.15});
+  q.add(spun([[.282,-.25],[.3,-.235],[.28,-.211]]),BRASS);
+  q.lit(spun([[.092,-.64],[.176,-.56],[.209,-.41],[.183,-.23]]),light,power);
+  for (let i=0;i<4;i++) {
+    const a=i*TAU/4;
+    const at=(r,y)=>[Math.cos(a)*r,y-drop,Math.sin(a)*r];
+    rail(q,[at(.17,-.23),at(.211,-.42),at(.15,-.58),at(.094,-.65)],.023,metal);
+  }
+  q.add(spun([[.038,-.78],[.08,-.68],[.158,-.6],[.16,-.573]]),BRASS);
   p.merge(q, { at: [x, y, z], k });
   return p;
 }

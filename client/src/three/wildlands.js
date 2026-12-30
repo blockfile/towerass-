@@ -1,3 +1,4 @@
+import { compactScene } from '../lib/graphics.js';
 import * as THREE from 'three';
 import { seeded } from './kit.js';
 import { surface } from './surfaces.js';
@@ -204,13 +205,14 @@ export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
     }
   });
   const layer = (g,list,range,inner) => groveLayer(s.object,g,list,range,clock,focus,inner);
-  const treeline = saver ? 16 : 26;
+  const lightModel = saver || compactScene();
+  const treeline = saver ? 12 : lightModel ? 17 : 26;
   const layers = [
-    ...trees.map((list,i) => layer(treeShape(p,id+i,!saver),list,treeline)),
+    ...trees.map((list,i) => layer(treeShape(p,id+i,!lightModel),list,treeline)),
     ...trees.map((list,i) => layer(treeShape(p,id+i,null),list,saver ? 46 : 59,treeline)),
-    layer(meadowShape(p,'bush',id),bushes,saver ? 20 : 32),
-    layer(meadowShape(p,'grass',id),grasses,saver ? 14 : 24),
-    layer(meadowShape(p,'flowers',id),flowers,saver ? 16 : 26),
+    layer(meadowShape(p,'bush',id,lightModel),bushes,lightModel ? 21 : 32),
+    layer(meadowShape(p,'grass',id,lightModel),grasses,lightModel ? 16 : 24),
+    layer(meadowShape(p,'flowers',id,lightModel),flowers,lightModel ? 19 : 26),
     layer(stoneShape(p,rng),stones,saver ? 24 : 38),
   ];
   s.tick(t => { clock.value = t; });

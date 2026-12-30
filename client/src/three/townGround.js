@@ -1,22 +1,44 @@
-/** The ground of the town: paving, streets, lawns and flower beds, and the hills outside the wall. */
+/** Flagstones, worn trails, meadows and the slopes behind Lastlight. */
 import * as THREE from 'three';
-import { BRIDGE, BROOK, FOUNTAIN, POND, SQUARE, TOWN_BOUNDS, TOWN_SOLIDS } from '@ascension/shared';
+import { BRIDGE, BROOK, FOUNTAIN, POND, TOWN_SOLIDS } from '@ascension/shared';
 import { Prop, TAU, Tris, color, mix, shade } from './arenaKit.js';
-import { box, clamp, cone, ico, lerp, part, rough, smoothstep, taper } from './kit.js';
-import { curve } from './sky.js';
-import { patch } from './townYard.js';
+import { clamp, cone, ico, lerp, rough, smoothstep } from './kit.js';
 
 const wave = (x, z) => 0.5 + 0.3 * Math.sin(x * 0.31 + 2 + Math.sin(z * 0.27 + 1) * 1.6) + 0.2 * Math.sin(z * 0.63 + 4 + Math.sin(x * 0.52) * 1.2);
 
-/** 0..1: how much of a lawn there is: the park, the garden of swords, and what grows between the streets. */
+// Segment widths include the feathered verge. Grass placement and ground
+// colour sample the same distance field so even the side paths stay legible.
+const paths = [
+  [0,23,1.25,49,2.65], [1.25,49,-.8,64,2.2], [-.8,64,0,84,2.3],
+  [-24,84,24,84,2.25], [0,84,0,125,2.15],
+  [1,57,24,57,1.73], [20,57,10,84,1.48], [20,57,27,37,1.33],
+  [0,61,-21,61,1.56], [-21,61,-28,64,1.42], [-28,64,-42,59,1.44],
+  [-42,59,-44.4,47,1.5], [-44.4,47,-44,39,1.54], [-44,39,-28,39,1.25],
+  [-18,61,-12,84,1.73], [-20,84,-23,94,1.72], [-23,94,-40,91,1.65],
+  [-40,91,-52,87,1.46], [-40,91,-43,107,1.19],
+  [0,93,16,96,1.83], [16,96,27,98,1.43], [24,98,22,84,1.45],
+  ...[-1,1].flatMap(s=>[[0,101,s*19,107,1.94],[s*19,107,s*23,94,1.62]]),
+].map(([x,z,b,c,w]) => ({x,z,dx:b-x,dz:c-z,w,inv:1/((b-x)**2+(c-z)**2)}));
+
 function lawn(x, z) {
-  const [u, v] = [x + Math.sin(z * 0.6) * 0.7 + Math.sin(z * 0.23 + 2) * 0.8, z + Math.sin(x * 0.5) * 0.7];
-  return Math.max(
-    patch(u, v, { x0: -70, x1: -5.2, z0: 10, z1: 70.6, round: 4 }),
-    patch(u, v, { x0: 5.2, x1: 70, z0: 10, z1: 69, round: 4 }),
-    smoothstep(wave(x * 0.8 + 40, z * 0.8 + 17), 0.34, 0.5) * smoothstep(Math.hypot(x - SQUARE.x, z - SQUARE.z), SQUARE.r + 0.6, SQUARE.r + 2.6) * smoothstep(z, 62, 68),
-    ...[[-37.6, 82, 3], [38.4, 105, 3.2], [-38.4, 103.6, 3.2], [37.8, 66.4, 2.6]].map(([a, b, r]) => 1 - smoothstep(Math.hypot(u - a, v - b), r - 1, r + 0.6)),
-  );
+  if (Math.abs(x)>54 || z<21 || z>128) return 1;
+  let d = Math.hypot(x-FOUNTAIN.x,z-FOUNTAIN.z)-7.4;
+  for (const p of paths) {
+    const u=x-p.x, v=z-p.z, k=clamp((u*p.dx+v*p.dz)*p.inv,0,1);
+    d=Math.min(d, Math.sqrt((u-p.dx*k)**2+(v-p.dz*k)**2)-p.w);
+  }
+  return smoothstep(d+(wave(x,z)-.5)*1.6,-.65,.77);
+}
+
+// A level walkable plateau. Rise in successive folds beyond the town
+// boundary, except along the west beach where the ground meets the sea.
+export function bank(x,z) {
+  const outside = Math.max(Math.abs(x)-54,Math.abs(z-74)-52,0);
+  const bay = smoothstep(-x,54,60)*(1-smoothstep(Math.abs(z-74),41,74));
+  // Leave the full gate tunnel and its luminous veil clear.
+  const clearGate = smoothstep(Math.hypot(x,z),21,33);
+  const hill = clearGate*smoothstep(outside,0,28)*(10+4*Math.sin(x*.135)+3.7*Math.cos(z*.193));
+  return -.05+lerp(hill,-3,bay);
 }
 
 /** Distance from the middle of the brook. */
@@ -31,9 +53,10 @@ function brookAt(x, z) {
 }
 /** Height of the bare ground: just under the paving, and down into the pond and the brook. */
 function bed(x, z) {
+  if (x>-22 || z<37 || z>62 || x<-56) return bank(x,z);
   const pond = 1 - smoothstep(Math.hypot(x - POND.x, z - POND.z), POND.r - 2.2, POND.r + 0.5);
   const brook = (1 - smoothstep(brookAt(x, z), BROOK.w / 2 - 0.8, BROOK.w / 2 + 0.3)) * 0.75;
-  return -0.05 - 1.1 * Math.max(pond, brook);
+  return bank(x,z) - 1.1 * Math.max(pond, brook);
 }
 
 // ---- what stands on the ground, sorted into cells so that each stone only asks its neighbours
@@ -69,14 +92,9 @@ function shelter(x, z) {
   return k;
 }
 
-const MORTAR = '#4b4348';
-
 export function layGround(yard) {
   const t = new Tris();
-  /** Everything paved so far: a stone is left out where an earlier street already lies. */
-  const paved = [];
-  const covered = (x, z) => paved.some((f) => f(x, z));
-
+  const covered = (x,z) => lawn(x,z)<.57 || x<-48;
   /** One bevelled stone. poly runs either way round. */
   const stone = (poly, tint, { gap = 0.03, drop = 0.03, y = 0, tone = 0.13 } = {}) => {
     const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length;
@@ -115,146 +133,39 @@ export function layGround(yard) {
     }
   };
 
-  /**
-   * A street along a line of points.
-   *   size   [along, across] of one stone
-   *   keep   share of the stones that are still there; `under` is the colour that shows where one is gone
-   */
-  const street = (points, w, { tint, size = [0.8, 0.78], keep = 1, under = MORTAR, border, closed = false, y = 0 } = {}) => {
-    const dense = closed ? points : curve(points.map(([x, z]) => [x, 0, z]), points.length * 12).map((p) => [p[0], p[2]]);
-    const length = [0];
-    for (let i = 1; i < dense.length; i++) length.push(length[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]));
-    const total = length.at(-1);
-    const n = Math.round(total / size[0]);
-    let i = 1;
-    const line = Array.from({ length: n + 1 }, (_, k) => {
-      const at = (k / n) * total;
-      while (i < dense.length - 1 && length[i] < at) i++;
-      const q = (at - length[i - 1]) / (length[i] - length[i - 1] || 1);
-      const [a, b] = [dense[i - 1], dense[i]];
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      return { p: [lerp(a[0], b[0], q), lerp(a[1], b[1], q)], s: [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] };
-    });
-    const off = (e, u) => [e.p[0] + e.s[0] * u, e.p[1] + e.s[1] * u];
-    const across = Math.max(2, Math.round(w / size[1]));
-    for (let k = 0; k < n; k++) {
-      const [a, b] = [line[k], line[k + 1]];
-      // Joints are staggered from row to row; the outer edge wanders a little.
-      const cuts = [-w / 2 - yard.rand() * 0.2];
-      for (let c = 1; c < across; c++) cuts.push((c / across - 0.5) * w + (k % 2 ? 0.25 : -0.25) * size[1] + yard.range(-0.1, 0.1));
-      cuts.push(w / 2 + yard.rand() * 0.2);
-      for (let c = 0; c < across; c++) {
-        const rim = c === 0 || c === across - 1;
-        if (yard.rand() > (rim ? keep * keep : keep)) continue;
-        const poly = [off(a, cuts[c]), off(a, cuts[c + 1]), off(b, cuts[c + 1]), off(b, cuts[c])];
-        const [x, z] = [(poly[0][0] + poly[2][0]) / 2, (poly[0][1] + poly[2][1]) / 2];
-        if (covered(x, z)) continue;
-        stone(poly, rim && border ? border : mix(tint[0], tint[1], wave(x * 1.7, z * 1.7)), { y });
-      }
-    }
-    const reach = (w / 2 + 0.1) ** 2;
-    const [xs, zs] = [0, 1].map((e) => line.map(({ p }) => p[e]));
-    const [x0, x1, z0, z1] = [Math.min(...xs) - w, Math.max(...xs) + w, Math.min(...zs) - w, Math.max(...zs) + w];
-    const lies = (x, z) => {
-      if (x < x0 || x > x1 || z < z0 || z > z1) return false;
-      for (let k = 0; k < line.length; k++) if ((line[k].p[0] - x) ** 2 + (line[k].p[1] - z) ** 2 < reach) return true;
-      return false;
-    };
-    lies.under = under;
-    paved.push(lies);
-  };
 
-  // ---- the square: a compass rose in pale and red stone, its longest ray towards the gate
-  const [pale, plain, dark, clay] = ['#cbbdaa', '#8f847f', '#5b525c', '#94705c'];
-  rings(SQUARE.x, SQUARE.z, FOUNTAIN.r + 0.1, SQUARE.r, 0.84, 1.02, (x, z, r, a) => {
-    if (r > SQUARE.r - 0.9) return pale;
-    if (r > SQUARE.r - 1.8) return clay;
-    if (r > SQUARE.r - 2.6) return dark;
-    const k = (a / TAU) * 8;
-    const from = Math.abs(k - Math.round(k)) * 2; // 0 along a ray, 1 between two
-    const tip = lerp(Math.round(k) % 2 ? 8.8 : 11.6, 5, Math.min(1, from * 1.25));
-    if (r < tip) return k > Math.round(k) ? pale : clay;
-    return r < tip + 0.9 ? dark : mix(plain, dark, 0.12 + 0.45 * wave(x, z));
-  });
-  paved.push((x, z) => Math.hypot(x - SQUARE.x, z - SQUARE.z) < SQUARE.r - 0.1);
-
-  // ---- the forecourt of the gate, and the avenue
-  rings(0, 25, 7.4, 20.6, 0.88, 1.15, (x, z, r) => {
-    if (z < 32.2 && Math.abs(x) < 12.4) return null;
-    if (z < 26 || Math.hypot(x, z) < 25.6) return null;
-    if (r > 19.7 || Math.abs(x) < 0.9) return pale;
-    return r > 18.8 || Math.round(r / 0.88) % 5 === 0 ? clay : mix(plain, dark, 0.4 * wave(x, z));
-  });
-  paved.push((x, z) => z > 25.5 && Math.hypot(x, z - 25) < 20.5);
-  const cols = [-5.4, -4.8, -4, -3.2, -2.4, -1.6, -0.9, 0, 0.9, 1.6, 2.4, 3.2, 4, 4.8, 5.4];
-  for (let z = 45, k = 0; z < 67.6; z += 0.86, k++) {
-    for (let c = 0; c < cols.length - 1; c++) {
-      const shift = (i) => ([0, 1, 6, 7, 8, 13, 14].includes(i) ? 0 : k % 2 ? 0.2 : -0.2);
-      const [a, b] = [cols[c] + shift(c), cols[c + 1] + shift(c + 1)];
-      const mid = [(a + b) / 2, z + 0.43];
-      if (covered(...mid)) continue;
-      const runner = Math.abs(mid[0]) < 0.9;
-      const tint = runner && k % 6 < 2 ? clay : runner || Math.abs(mid[0]) > 4.8 ? pale : mix(plain, dark, 0.55 * wave(mid[0] * 2, mid[1]));
-      stone([[a, z], [b, z], [b, z + 0.86], [a, z + 0.86]], tint);
-    }
+  rings(FOUNTAIN.x, FOUNTAIN.z, FOUNTAIN.r, 6.94, .83, 1.25, (x,z,r) =>
+    r>6.1 ? '#cb9364' : mix('#c8b598','#ead3ad',wave(x,z)));
+  // Broken limestone steps here and there, especially near the gate.
+  for (let i=0; i<500; i++) {
+    const x=yard.range(-27,27), z=yard.range(29,123);
+    if (lawn(x,z)>.16 || Math.hypot(x,z-84)<7.7 || bed(x,z)<-.1) continue;
+    const r=yard.range(.2,.57);
+    stone(Array.from({length:6},(_,j)=>[x+r*Math.cos(j*TAU/6),z+r*.72*Math.sin(j*TAU/6)]),
+      '#e4cba0',{drop:.02,y:-.019});
   }
-  paved.push((x, z) => Math.abs(x) < 5.4 && z > 44 && z < 68);
 
-  // ---- streets
-  const cobble = ['#8d817a', '#6a605f'];
-  const main = { tint: cobble, border: '#ab9d8e' };
-  for (const s of [-1, 1]) {
-    street([[s * 16, 84], [s * 22.4, 84]], 8.6, main);
-    street([[s * 9, 99], [s * 19.4, 109.4]], 6.4, main);
-  }
-  street([[4, 57], [14, 57], [24, 57]], 6.6, main);
-  street([[0, 100], [0, 113], [0, 127]], 8, main);
-  const lane = { tint: ['#7f726a', '#625857'], size: [0.8, 0.74], keep: 0.92, under: '#5a5244' };
-  street([[-12, 73.4], [-22, 73.9], [-35, 74.4], [-41.4, 80], [-41.6, 92], [-41.4, 104], [-37.4, 113.4]], 4.4, lane);
-  street([[12, 73.4], [22, 75.2], [35, 75.7], [40.6, 81], [40.8, 92], [40.6, 104], [37.2, 113.4]], 4.2, lane);
-  street([[40.6, 78], [40.8, 68], [40.6, 58], [39.6, 48.6]], 4, lane);
-  for (const s of [-1, 1]) street([[s * 15.4, 91.4], [s * 25, 92.2], [s * 40.6, 92.4]], 3.5, lane);
-  street([[-30.6, 118.6], [-22, 121.6], [-10, 118.4], [0, 117]], 2.6, { ...lane, keep: 0.75 });
-  street([[30.6, 118.6], [22, 121.6], [10, 118.4], [0, 117]], 2.6, { ...lane, keep: 0.75 });
-
-  // Up to the Still, off the ring of the square.
-  street([[12.6, 92], [18.4, 95.7]], 4.2, main);
-
-  // ---- garden paths; the boards of the deck are laid in townPark.js
-  paved.push((x, z) => {
-    const l = Math.hypot(POND.x, POND.z);
-    const [u, v] = [((x - POND.x) * POND.x + (z - POND.z) * POND.z) / l, ((x - POND.x) * POND.z - (z - POND.z) * POND.x) / l];
-    return u > 7 && u < 11.3 && Math.abs(v) < 2.8;
-  });
-  const path = { tint: ['#b5a284', '#8f8371'], size: [0.78, 0.72], keep: 0.9, under: '#5c6446' };
-  street([[-4.6, 51.6], [-12, 51.4], [-20.6, 52]], 3, path);
-  street([[-15.6, 73.8], [-20.6, 69.4], [-25.4, 62]], 2.4, path);
-  street(Array.from({ length: 73 }, (_, i) => [POND.x + Math.sin((i / 72) * TAU) * 12.3, POND.z + Math.cos((i / 72) * TAU) * 12.3]).filter(([x, z]) => !onBridge(x, z)), 2.3, { ...path, closed: true });
-  street([[4.6, 43.6], [13, 41.6], [22.6, 40]], 2.8, path);
-  rings(29, 39, 2, 4.1, 0.7, 0.9, (x, z, r) => (r > 3.3 ? pale : r > 2.7 ? clay : plain));
-  paved.push((x, z) => Math.hypot(x - 29, z - 39) < 4.1);
-
-  // ---- bare earth and lawns under and between all that
-  const step = 1.25;
-  const [x0, x1, z0, z1] = [-61, 61, 16, 133];
-  const [cols2, rows] = [Math.round((x1 - x0) / step), Math.round((z1 - z0) / step)];
-  const [earth, dust, grass, moss, teal] = ['#6b5d54', '#8a7460', '#5c7f4c', '#44694c', '#7d9a58'].map(color);
+  // Keep the beach and paths smooth, then widen grid spacing into the distance.
+  const inner = yard.compact ? 44 : 56;
+  const outer = yard.compact ? 15 : 20;
+  const axis = (i) => Math.sign(i)*(Math.min(inner,Math.abs(i))*56/inner+Math.max(0,Math.abs(i)-inner)*68/outer);
+  const cols2=2*(inner+outer), rows=cols2;
+  const [earth,dust,grass,moss,teal,sand] = ['#b28a54','#f8d896','#88b745','#57913f','#b4cc56','#fae3ac'].map(color);
   const pts = [];
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols2; i++) {
-    const x = x0 + (i + (yard.rand() - 0.5) * 0.5) * step;
-    const z = z0 + (j + (yard.rand() - 0.5) * 0.5) * step;
-    const g = lawn(x, z);
-    const w = wave(x, z);
-    const c = earth.clone().lerp(dust, w * 0.7).lerp(moss.clone().lerp(grass, smoothstep(w, 0.2, 0.7)).lerp(teal, smoothstep(w, 0.75, 1) * 0.7), g);
-    const street = paved.find((f) => f(x, z));
-    if (street) c.lerp(color(street.under ?? MORTAR), 0.85);
-    const y = bed(x, z);
-    if (y < -0.12) c.lerp(color('#2c4a54'), smoothstep(-y, 0.12, 0.5));
-    c.multiplyScalar(shelter(x, z));
-    pts.push({ p: [x, y - yard.rand() * 0.02, z], c });
+    const x=axis(i-cols2/2)+yard.range(-.14,.14);
+    const z=74+axis(j-rows/2)+yard.range(-.14,.14);
+    const w=wave(x,z);
+    const c=earth.clone().lerp(dust,w*.9)
+      .lerp(moss.clone().lerp(grass,smoothstep(w,.14,.69)).lerp(teal,smoothstep(w,.67,1)*.76),lawn(x,z));
+    const y=bed(x,z);
+    c.lerp(sand,smoothstep(-x+2*w,47,54)*(1-smoothstep(Math.abs(z-74),40,58)));
+    if (y<-.12) c.lerp(color('#398f8c'),smoothstep(-y,.12,1.7));
+    c.multiplyScalar(shelter(x,z));
+    pts.push({p:[x,y-yard.rand()*.012,z],c});
   }
   const put = (a, b, c) => {
-    const k = 0.94 + yard.rand() * 0.12;
+    const k = 0.975 + yard.rand() * 0.05;
     t.tri(a.p, b.p, c.p, a.c.clone().multiplyScalar(k), b.c.clone().multiplyScalar(k), c.c.clone().multiplyScalar(k));
   };
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols2; i++) {
@@ -290,7 +201,7 @@ export function growGrass(yard, { covered }, { tufts = 4800, flowers = 700 } = {
     }
     return null;
   };
-  const tints = ['#6b9150', '#557f4e', '#87a356', '#4f7a58'].map(color);
+  const tints = ['#89b94a', '#729d32', '#a8c846', '#6f9d45'].map(color);
   const blade = (x, z, h, a, lean, c) => {
     const [dx, dz] = [Math.cos(a) * 0.055, Math.sin(a) * 0.055];
     const tip = [x + Math.sin(a) * lean, h - 0.05, z - Math.cos(a) * lean];
@@ -336,71 +247,3 @@ export function growGrass(yard, { covered }, { tufts = 4800, flowers = 700 } = {
   }
   yard.put(heads, { part: 'middle north' });
 }
-
-/** The hill that carries the town: roofs and pines on its slopes, seen over the wall and from the air. */
-export function layHills(yard) {
-  const b = TOWN_BOUNDS;
-  /** Distance outside the town and the foot of the Tower. */
-  const away = (x, z) => {
-    const [dx, dz] = [Math.max(Math.abs(x) - (b.x1 - b.corner), 0), Math.max(b.z0 + b.corner - z, z - (b.z1 - b.corner), 0)];
-    return Math.max(0, Math.min(Math.hypot(dx, dz) - b.corner, Math.hypot(x, z) - 26));
-  };
-  const height = (x, z) => {
-    const d = away(x, z);
-    return -0.45 - smoothstep(d, 7, 70) * 11 + Math.sin(x * 0.045 + 1) * Math.cos(z * 0.05) * 3.6 * smoothstep(d, 12, 70) - smoothstep(Math.hypot(x, z), 170, 420) * 16;
-  };
-  const rings = [];
-  for (let r = 30; r < 640; r += r < 130 ? 8 : r < 200 ? 16 : 48) {
-    rings.push(Array.from({ length: 60 }, (_, k) => {
-      const a = ((k + (rings.length % 2) / 2) / 60) * TAU;
-      const q = r + yard.range(-0.2, 0.2) * (r < 130 ? 8 : 16);
-      const [x, z] = [Math.sin(a) * q, 60 + Math.cos(a) * q];
-      return [x, height(x, z), z];
-    }));
-  }
-  const pos = [];
-  rings.slice(0, -1).forEach((a, j) => {
-    const c = rings[j + 1];
-    for (let k = 0; k < a.length; k++) {
-      const m = (k + 1) % a.length;
-      if (j % 2) pos.push(...a[k], ...c[m], ...a[m], ...a[k], ...c[k], ...c[m]);
-      else pos.push(...a[k], ...c[k], ...a[m], ...a[m], ...c[k], ...c[m]);
-    }
-  });
-  const p = new Prop();
-  p.solid.push(part(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)), (x, y, z) => mix('#77805a', '#5a7a58', 0.5 + 0.5 * Math.sin(x * 0.07) * Math.cos(z * 0.06)), { ao: 0, vary: 0.1 }));
-
-  const roofs = ['#7a4a4c', '#5f5468', '#8a5f4a', '#56605c'];
-  const taken = [];
-  for (let k = 0, tries = 0; k < 70 && tries < 2400; tries++) {
-    const a = yard.range(-2.3, 2.3);
-    const r = yard.range(50, 112);
-    const [x, z] = [Math.sin(a) * r, 62 + Math.cos(a) * r];
-    if (away(x, z) < 8 || taken.some(([u, v]) => Math.hypot(u - x, v - z) < 6.2)) continue;
-    taken.push([x, z]);
-    k++;
-    const q = yard.range(0.9, 1.25);
-    const [w, h, d] = [3.4 * q * yard.range(0.85, 1.2), 3.4 * q * yard.range(0.85, 1.5), 4 * q * yard.range(0.85, 1.2)];
-    const house = new Prop().add(box(w, h + 3, d), yard.pick(['#8a7c84', '#7c7488', '#94837c']), { p: [0, h / 2 - 1.5, 0], ao: 0.3 });
-    house.add(taper(0.08, w * 1.2, w * 0.95, d * 1.14, d * 1.14), yard.pick(roofs), { p: [0, h + w * 0.47, 0], ao: 0.1 }).add(box(0.5 * q, 1.5 * q, 0.5 * q), '#5c5464', { p: [w * 0.28, h + w * 0.7, d * 0.2] });
-    for (const [u, v] of [[-0.25, 0.4], [0.25, 0.4], [-0.25, 0.78], [0.25, 0.78]]) for (const side of [-1, 1]) if (yard.rand() < 0.6) house.lit(box(0.46 * q, 0.6 * q, 0.1), yard.pick(['#ff983c', '#ffb058']), yard.range(0.8, 1.4), { p: [u * w, h * v, (d / 2 + 0.03) * side] });
-    // Along the slope, one gable or the other towards the town.
-    p.merge(house, { at: [x, height(x, z), z], ry: a + yard.pick([0, 1]) * (Math.PI / 2) + yard.range(-0.2, 0.2) });
-  }
-  for (let k = 0, tries = 0; k < 300 && tries < 2600; tries++) {
-    // A third of them stand close to the wall and look over it.
-    const near = k % 3 === 0;
-    const a = yard.rand() * TAU;
-    const r = yard.range(38, near ? 96 : 190);
-    const [x, z] = [Math.sin(a) * r, 62 + Math.cos(a) * r];
-    const d = away(x, z);
-    if (d < 5 || (near && d > 14) || Math.hypot(x + 35, z + 7) < 16 || taken.some(([u, v]) => Math.hypot(u - x, v - z) < 4.5)) continue;
-    k++;
-    const h = yard.range(6, 11.5);
-    const y = height(x, z);
-    p.add(cone(h * 0.26, h * 0.62, 6), yard.pick(['#3f5a48', '#46584a', '#4c6448']), { p: [x, y + h * 0.36, z], r: [0, yard.rand() * 6, 0], ao: 0.45 });
-    p.add(cone(h * 0.19, h * 0.5, 6), '#4e6a50', { p: [x, y + h * 0.66, z], ao: 0.35 }).add(cone(h * 0.11, h * 0.34, 5), '#5a7856', { p: [x, y + h * 0.88, z], ao: 0.3 });
-  }
-  yard.put(p, { part: 'far' });
-}
-

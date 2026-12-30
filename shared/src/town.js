@@ -73,7 +73,7 @@ export const BRIDGE = { x: -44.4, z: 47.3, ry: -0.38, w: 3.2, l: 5.2, h: 0.5 };
 /** Street lamps: [x, z, ry]. */
 export const LAMP_POSTS = [
   // The avenue to the gate, and the ring around the square.
-  ...[-1, 1].flatMap((s) => [43, 51, 59, 67].map((z) => [s * 6.7, z, 0])),
+  ...[-1, 1].flatMap((s) => [45, 62].map((z) => [s * 6.7, z, 0])),
   ...[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5].map((k) => [Math.sin((k * Math.PI) / 4) * 15.4, 84 + Math.cos((k * Math.PI) / 4) * 15.4, (k * Math.PI) / 4]),
   // The Vault, the park, the garden of swords.
   [21.6, 50.8, Math.PI / 2], [21.6, 63.4, Math.PI / 2],
@@ -84,11 +84,15 @@ export const LAMP_POSTS = [
 ];
 
 /** Pennants from lamp to lamp on the four diagonals of the square, so that no shop front hides behind them: [ax, az, bx, bz]. */
-export const PENNANTS = [8, 10, 12, 14].map((i) => [...LAMP_POSTS[i].slice(0, 2), ...LAMP_POSTS[i + 1].slice(0, 2)]);
+export const PENNANTS = [4, 6, 8, 10].map((i) => [...LAMP_POSTS[i].slice(0, 2), ...LAMP_POSTS[i + 1].slice(0, 2)]);
 
 /** Trees: { kind, x, z, k: size, r: trunk }. */
 const tree = (kind, x, z, k = 1) => ({ kind, x, z, k, r: kind === 'willow' ? 0.75 : 0.5 });
 export const TREES = [
+  tree('palm', -51.3, 68, .85), tree('palm', -50.3, 73, 1.19), tree('palm', -47, 74.4, .79),
+  tree('palm', -50, 96, 1.18), tree('palm', -48, 99, .86), tree('palm', -49.5, 108, .95),
+  ...[-1, 1].flatMap((s) => [39, 55, 68].map((z, i) => tree('round', s * 9.4, z, [1.22, .99, 1.32][i]))),
+  tree('round', 17, 105, 1.18), tree('round', -17, 101, 1.23), tree('round', 42, 90, 1.31),
   tree('willow', -41.9, 53.4, 1.05), tree('willow', -24.9, 56, 1), tree('willow', -36.3, 43.6, 0.92),
   tree('blossom', -19.4, 44.6), tree('blossom', -29, 68.4, 0.95), tree('blossom', -49.6, 57.4, 0.9),
   tree('round', -16.4, 62.6), tree('round', -14.6, 38.4, 0.9), tree('round', -24.4, 36, 1.1), tree('round', -33, 34.4), tree('round', -43, 36.4, 1.15), tree('round', -50.4, 40.4),
@@ -99,23 +103,12 @@ export const TREES = [
 
 /** Width along the front and depth of every kind of home. */
 const HOME = { gable: [5.2, 6.6], cottage: [7.4, 5.6], tower: [6.4, 5.6], cross: [7.8, 7], loft: [6, 6.6], twin: [8.4, 5.8] };
-const home = (kind, x, z, ry, row = false) => ({ kind, x, z, ry, w: HOME[kind][0], d: HOME[kind][1], row });
-/** Homes wall to wall along the edge of town, from z0 southwards, their fronts at x. */
-function terrace(kinds, x, z0, ry) {
-  let z = z0;
-  return kinds.map((kind) => {
-    const [w, d] = HOME[kind];
-    z += w + 0.2;
-    return home(kind, x + Math.sign(x) * (d / 2), z - w / 2 - 0.1, ry, true);
-  });
-}
-/** Homes that close the skyline: { kind, x, z, ry, w, d }, their front along ry. A `row` is one solid together. */
+const home = (kind, x, z, ry) => ({ kind, x, z, ry, w: HOME[kind][0], d: HOME[kind][1] });
+/** Individual cottages. Leave long views and walkable gaps down to the shore. */
 export const HOUSES = [
-  ...terrace(['cross', 'gable', 'cottage', 'tower', 'loft', 'gable'], -46.9, 71.5, Math.PI / 2),
-  ...terrace(['loft', 'cross', 'gable', 'twin', 'tower', 'cottage', 'gable', 'loft', 'cross'], 46.9, 48.5, -Math.PI / 2),
-  home('tower', -44.6, 116.6, Math.PI - 0.8), home('cottage', 44.6, 116.6, Math.PI + 0.8),
-  home('loft', -34.4, 122.4, Math.PI, true), home('gable', 34.4, 122.4, Math.PI, true),
-  home('gable', -12.8, 122.6, Math.PI, true), home('tower', 12.8, 122.6, Math.PI, true),
+  home('cottage', -45.5, 114, Math.PI - 0.8), home('tower', 45, 115, Math.PI + 0.8),
+  home('loft', 48.6, 74, -1.65), home('cross', 46, 54, -1.8),
+  home('gable', -33, 120, 2.5), home('loft', 34, 120, -2.8),
   home('loft', -31, 97.6, Math.PI / 2), home('gable', 31, 97.6, -Math.PI / 2),
   home('cottage', 31.4, 69.8, -Math.PI / 2),
 ];
@@ -225,10 +218,7 @@ export const TOWN_SOLIDS = [
   disc(-42, 48.3, 1.1), disc(-42.3, 51, 1.7), disc(-47.4, 46.9, 1.4), disc(-49.4, 46.4, 1.4), disc(-51.4, 45.9, 1.4), disc(-53.4, 45.3, 1.4),
   ...[-1, 1].map((s) => block(BRIDGE.x + s * 1.65 * Math.cos(BRIDGE.ry), BRIDGE.z - s * 1.65 * Math.sin(BRIDGE.ry), 0.3, BRIDGE.l, BRIDGE.ry)),
   // Homes, trees and street furniture.
-  ...HOUSES.filter((h) => !h.row).map((h) => block(h.x, h.z, h.w, h.d, h.ry)),
-  // Rows are one solid each and reach past the edge of town, so that nothing ends up behind them.
-  block(-54.9, 91, 16, 39), block(54.9, 79.3, 16, 62.4),
-  ...[-1, 1].flatMap((s) => [block(s * 34.4, 127, 7, 15.8), block(s * 12.8, 127, 6.6, 15.4)]),
+  ...HOUSES.map((h) => block(h.x, h.z, h.w, h.d, h.ry)),
   ...TREES.map((t) => disc(t.x, t.z, t.r * t.k)),
   ...LAMP_POSTS.map(([x, z]) => disc(x, z, 0.4)),
   ...FURNITURE.map((f) => (f.r ? disc(f.x, f.z, f.r) : block(f.x, f.z, f.w, f.d, f.ry))),

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, MeshStandardMaterial, Vector3 } from 'three';
 import { CLASSES } from '@ascension/shared';
-import { resolveGraphics } from '../src/lib/graphics.js';
+import { FrameBudget, resolveGraphics } from '../src/lib/graphics.js';
 import { skillDemo } from '../src/lib/skillDemo.js';
 import { joint, disposeTree } from '../src/three/kit.js';
 import { fit, portrait, vestments } from '../src/three/atelier.js';
@@ -15,6 +15,22 @@ test('graphics honours a manual choice and uses a lighter preset on phones', () 
   assert.equal(resolveGraphics('Auto', true, undefined, 4), 'Saver');
   assert.equal(resolveGraphics('Auto', true, undefined, 8), 'Balanced');
   assert.equal(resolveGraphics('unknown', false), 'High');
+});
+
+test('adaptive resolution ignores stalls, backs off over several frames and recovers gradually', () => {
+  const budget = new FrameBudget(.875, 1.25);
+  let density = 1.25;
+  const run = (frames, dt) => {
+    for (let i=0; i<frames; i++) density = budget.sample(dt, density);
+    return density;
+  };
+  assert.equal(run(40, .05), 1.25);
+  assert.equal(run(4, 1), 1.25);
+  assert.equal(run(31, .05), 1.125);
+  assert.equal(run(400, .05), .875);
+  assert.equal(run(240, 1/60), .875);
+  assert.equal(run(1600, 1/60), 1.25);
+  assert.equal(run(200, 1/48), 1.25);
 });
 
 test('each starting class can preview three different skills without spending points', () => {

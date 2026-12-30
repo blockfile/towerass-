@@ -3,13 +3,15 @@
  * Every storey is four units high and a hero is about two, so the whole thing stands four hundred units tall.
  * Each region is baked into two meshes (stone and light), which are culled separately while the camera climbs.
  */
+import { cottage } from './hamlet.js';
+import { compactScene } from '../lib/graphics.js';
 import * as THREE from 'three';
 import { Prop, TAU, arch, banner, color, column, crystal, hot, island, mix, shade, skull, stairs, statue } from './arenaKit.js';
 import { bake, box, clamp, cone, cyl, ico, lerp, octa, part, plate, rough, seeded, smoothstep, solidMaterial, taper, torus } from './kit.js';
 import { cloudGeometry, curve, disposeScene, limb, motes, skyDome, starField, taperRadii } from './sky.js';
 import { terraces } from './terraces.js';
 import { groveLayer, treeShape, meadowShape } from './grove.js';
-import { masonry } from './surfaces.js';
+import { clad, masonry } from './surfaces.js';
 import { softDot } from './textures.js';
 
 export const STOREY = 4;
@@ -141,18 +143,19 @@ function stairway(props) {
 
 function hangingGarden(object, ledges, time) {
   const rng = seeded(131);
+  const lightModel = compactScene();
   const focus = { value: new THREE.Vector2() };
   const p = { shade:'#153c42', leaf:'#6caa65', grass:'#6eb186', bloom:'#ff91ab' };
   const flowers = [];
   for (const [x,y,z,r] of ledges) {
     const a = Math.atan2(x,z);
-    for (let i=0; i<10; i++) {
+    for (let i=0; i<(lightModel ? 3 : 10); i++) {
       const u = a+(rng()-.5)*.19, d = Math.hypot(x,z)+r*2;
       flowers.push([d*Math.sin(u),y+.07,d*Math.cos(u),1+rng(),u]);
     }
   }
-  groveLayer(object, treeShape(p,9,false), ledges, 50, time, focus)(0,0);
-  groveLayer(object, meadowShape(p,'flowers',3), flowers, 50, time, focus)(0,0);
+  groveLayer(object, treeShape(p,9,lightModel ? null : false), ledges, 50, time, focus)(0,0);
+  groveLayer(object, meadowShape(p,'flowers',3,lightModel), flowers, 50, time, focus)(0,0);
 }
 
 // ---- the gate
@@ -503,12 +506,7 @@ function land(s) {
   const house = (x, z, ry, k) => {
     const y = height(x, z);
     const [w, h, d] = [3.4 * k * s.range(0.85, 1.2), 3 * k * s.range(0.85, 1.5), 4 * k * s.range(0.85, 1.2)];
-    const q = P().add(box(w, h + 2, d), s.pick(['#8a7c84', '#7c7488', '#94837c']), { p: [0, h / 2 - 1, 0], ao: 0.3 });
-    q.add(taper(0.08, w * 1.2, w * 0.75, d * 1.14, d * 1.14), s.pick(roofs), { p: [0, h + w * 0.37, 0], ao: 0.1 });
-    q.add(box(0.5 * k, 1.5 * k, 0.5 * k), '#5c5464', { p: [w * 0.28, h + w * 0.6, d * 0.2] });
-    for (const [u, v] of [[-0.25, 0.4], [0.25, 0.4], [-0.25, 0.75], [0.25, 0.75]]) for (const side of [-1, 1]) if (s.rand() < 0.62) q.lit(box(0.46 * k, 0.6 * k, 0.1), s.pick(['#ff983c', '#ffb058']), s.range(0.9, 1.5), { p: [u * w, h * v, (d / 2 + 0.03) * side] });
-    if (s.rand() < 0.6) q.lit(box(0.1, 0.6 * k, 0.5 * k), '#ffb060', 1.5, { p: [w / 2 + 0.03, h * 0.5, 0] });
-    p.merge(q, { at: [x, y, z], ry });
+    p.merge(cottage(s, roofs, x, z, w, h, d, k), { at: [x, y, z], ry });
   };
   const taken = [];
   for (let k = 0, tries = 0; k < 74 && tries < 900; tries++) {
@@ -629,14 +627,14 @@ export function buildTower({ inTown = false } = {}) {
   const object = new THREE.Group();
   const limit = { value: 1e6 };
   const time = { value: 0 };
-  const stone = masonry(lockable(solidMaterial({ roughness: 0.86, metalness: 0.04 }), limit, 'grey * vec3(.4, .36, .5)'));
+  const stone = masonry(lockable(solidMaterial({ roughness: 0.86, metalness: 0.04 }), limit, 'grey * vec3(.4, .36, .5)'), null, true);
   // The town's light is softer than the Tower's own.
   if (inTown) stone.color.setScalar(1.3);
   const glow = lockable(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), limit, 'grey * vec3(.045, .04, .07)');
   const cloth = [];
   const place = (p, { cast = true } = {}) => {
     cloth.push(...p.cloth);
-    const m = new THREE.Mesh(bake(p.solid), stone);
+    const m = new THREE.Mesh(clad(bake(p.solid), p.solid), stone);
     m.castShadow = cast;
     m.receiveShadow = true;
     object.add(m);
@@ -710,7 +708,7 @@ export function buildTower({ inTown = false } = {}) {
   const movers = [];
   const mover = (p, fn) => {
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(bake(p.solid), stone));
+    g.add(new THREE.Mesh(clad(bake(p.solid), p.solid), stone));
     if (p.glow.length) g.add(new THREE.Mesh(bake(p.glow), glow));
     g.traverse((o) => { o.frustumCulled = true; });
     object.add(g);
@@ -755,8 +753,10 @@ export function buildTower({ inTown = false } = {}) {
     { n: 80, y: [304, 334], r: [90, 640], size: [24, 56] },
   ];
   const puffs = [];
+  // Keep the lower wisps, thin out the two high cloud banks on phones.
+  const smallSky = compactScene();
   for (const variant of [0, 1]) {
-    const list = layers.flatMap((l) => Array.from({ length: l.n / 2 }, () => ({ a: s.rand() * TAU, r: lerp(l.r[0], l.r[1], Math.sqrt(s.rand())), y: s.range(...l.y), k: s.range(...l.size), ry: s.rand() * 6 })));
+    const list = layers.flatMap((l) => Array.from({ length: smallSky ? Math.ceil(l.n/7) : l.n/2 }, () => ({ a: s.rand() * TAU, r: lerp(l.r[0], l.r[1], Math.sqrt(s.rand())), y: s.range(...l.y), k: s.range(...l.size), ry: s.rand() * 6 })));
     // Keep every cloud clear of the tower and of the camera's path around it.
     for (const c of list) c.r = Math.max(c.r, c.k * 3.6 + 88);
     const mesh = new THREE.InstancedMesh(cloudGeometry(variant * 17 + 4, '#e8b4b0', '#6a5088'), solidMaterial({ roughness: 1, metalness: 0 }), list.length);
@@ -812,7 +812,11 @@ export function buildTower({ inTown = false } = {}) {
     key.position.set(sun[0] * 300, 260, sun[2] * 300);
     key.target.position.set(0, 206, 0);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 4096);
+    const size = compactScene() ? 512 : 1024;
+    key.shadow.mapSize.set(size, 4 * size);
+    // Only static masonry casts into this full-height map.
+    key.shadow.autoUpdate = false;
+    key.shadow.needsUpdate = true;
     key.shadow.normalBias = 0.16;
     key.shadow.bias = -0.0006;
     Object.assign(key.shadow.camera, { left: -44, right: 44, top: 226, bottom: -226, near: 180, far: 480 });

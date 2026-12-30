@@ -11,11 +11,11 @@ const FRUIT = ['#c8463c', '#d98a34', '#8fa04a', '#b8506a', '#e0b04a'];
 /** Barrel, 1.1 high. `open` shows what is in it: a colour, or 'water'. */
 export function barrel(s, { tint = '#7a5342', h = 1.1, r = 0.42, open } = {}) {
   const p = P();
-  const tube = (top, bottom, height) => new THREE.CylinderGeometry(top, bottom, height, 9, 1, true);
-  p.add(tube(r * 1.12, r * 0.9, h / 2), shade(tint, s.range(0.9, 1.1)), { p: [0, h * 0.25, 0], ao: 0.25 }).add(tube(r * 0.9, r * 1.12, h / 2), tint, { p: [0, h * 0.75, 0], ao: 0 });
+  const tube = (top, bottom, height) => new THREE.CylinderGeometry(top, bottom, height, 14, 1, true);
+  p.add(tube(r * 1.12, r * 0.9, h / 2), shade(tint, s.range(0.9, 1.1)), { p: [0, h * 0.25, 0], finish:'timber', ao: 0.25 }).add(tube(r * 0.9, r * 1.12, h / 2), tint, { p: [0, h * 0.75, 0], finish:'timber', ao: 0 });
   for (const [y, k] of [[0.18, 1.05], [0.5, 1.15], [0.82, 1.05]]) p.add(tube(r * k, r * k, 0.08), IRON, { p: [0, y * h, 0], ao: 0 });
   const inside = open === 'water' ? '#4a6a86' : open ? shade(open, 0.6) : shade(tint, 1.25);
-  p.add(new THREE.CircleGeometry(r * 0.9, 9), inside, { p: [0, h - 0.03, 0], r: [-Math.PI / 2, 0, 0], ao: 0 }).add(new THREE.CircleGeometry(r * 0.9, 9), tint, { p: [0, 0.01, 0], r: [Math.PI / 2, 0, 0], ao: 0 });
+  p.add(new THREE.CircleGeometry(r * 0.9, 14), inside, { p: [0, h - 0.03, 0], r: [-Math.PI / 2, 0, 0], ao: 0 }).add(new THREE.CircleGeometry(r * 0.9, 9), tint, { p: [0, 0.01, 0], r: [Math.PI / 2, 0, 0], ao: 0 });
   if (open && open !== 'water') for (let i = 0; i < 6; i++) p.add(octa(0.15), shade(open, s.range(0.85, 1.2)), { p: [Math.cos(i) * r * 0.45, h + 0.06, Math.sin(i * 1.4) * r * 0.45], r: [i, i, 0], ao: 0.2 });
   return p;
 }
@@ -161,9 +161,37 @@ export function cart(s, { load = 'hay' } = {}) {
 /** Stone planter with flowers. Footprint radius 0.85. */
 export function planter(s, { tint = STONE, blossoms = ['#e07a8a', '#e8c070', '#b88ae0'] } = {}) {
   const p = P();
-  p.add(cyl(0.62, 0.76, 0.2, 8), shade(tint, 0.85), { p: [0, 0.1, 0] }).add(cyl(0.84, 0.56, 0.52, 8), tint, { p: [0, 0.44, 0] }).add(cyl(0.94, 0.88, 0.16, 8), shade(tint, 1.18), { p: [0, 0.76, 0] }).add(cyl(0.78, 0.78, 0.06, 8), '#4a3a38', { p: [0, 0.83, 0], ao: 0 });
-  for (let i = 0; i < 6; i++) p.add(rough(ico(0.34), 0.07, i + 2), shade('#54704c', s.range(0.8, 1.15)), { p: [Math.cos(i) * 0.42, 0.98, Math.sin(i) * 0.42], ao: 0.4 });
-  for (let i = 0; i < 11; i++) { const a = i * 2.4; const r = Math.sqrt(i / 11) * 0.72; p.add(octa(s.range(0.1, 0.15)), s.pick(blossoms), { p: [Math.cos(a) * r, 1.24 - r * 0.24 + s.range(-0.04, 0.08), Math.sin(a) * r], r: [s.rand(), s.rand() * 3, 0], ao: 0.2 }); }
+  const profile = [[.63,0],[.68,.07],[.57,.17],[.59,.29],[.72,.49],[.83,.58],[.84,.68],[.9,.7],[.9,.78],[.79,.81],[.74,.7]];
+  p.add(new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),18),tint,{ao:.4,vary:.025});
+  p.add(cyl(.78,.78,.04,16),'#392735',{p:[0,.69,0]});
+  p.add(new THREE.CylinderGeometry(.86,.86,.036,18,1,true),BRASS,{p:[0,.65,0]});
+  // Folded leaves and cups of five petals instead of a solid canopy.
+  const spray = (a,r,y,w,reach,drop) => {
+    const v = (u,h,offset) => [Math.sin(a)*u+Math.cos(a)*offset,h,Math.cos(a)*u-Math.sin(a)*offset];
+    const base=v(r,y,0), left=v(r+reach*.44,y+.11,-w), right=v(r+reach*.44,y+.11,w);
+    const mid=v(r+reach*.5,y+.19,0), tip=v(r+reach,y+drop,0);
+    const points = [base,left,mid,base,mid,right,tip,mid,left,tip,right,mid];
+    return new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));
+  };
+  for (let i=0;i<68;i++) {
+    const u=i/68, a=i*2.4;
+    p.add(spray(a,.5*u,.74+.24*(1-u),.11+.04*Math.sin(a),.49+.15*Math.cos(a),.36-u*.6),
+      i%2 ? '#40815b' : '#70a447',{ao:.48});
+  }
+  for (let i=0;i<14;i++) {
+    const a=i*2.4, r=.68*Math.sqrt(i/14), y=1.38-r*.4+s.range(-.07,.08);
+    const pos = [];
+    for (let j=0;j<5;j++) {
+      const t = j*TAU/5;
+      const at = (q,u,v) => [Math.cos(q)*u,v,Math.sin(q)*u];
+      const l=at(t-.58,.086,.04), b=at(t,.132,.088), right=at(t+.58,.086,.04);
+      pos.push(0,0,0,...right,...b,0,0,0,...b,...l);
+    }
+    const center=[Math.cos(a)*r,y,Math.sin(a)*r];
+    p.add(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(pos,3)),
+      s.pick(blossoms),{p:center,r:[Math.sin(a)*.54,0,-Math.cos(a)*.54],ao:.48});
+    p.add(octa(.048),'#ffe096',{p:[center[0],y+.033,center[2]]});
+  }
   return p;
 }
 

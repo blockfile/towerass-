@@ -1,7 +1,6 @@
 /** The park of the town: pond, brook and bridge, willows and blossom, and the light that plays over the water. */
 import * as THREE from 'three';
 import { BRIDGE, BROOK, FOUNTAIN, FURNITURE, LAMP_POSTS, POND, TREES } from '@ascension/shared';
-import { treeShape } from './grove.js';
 import { Prop, TAU, color, shade } from './arenaKit.js';
 import { box, cone, cyl, ico, lerp, octa, part, plate, rough, smoothstep } from './kit.js';
 import { curve, limb, taperRadii } from './sky.js';
@@ -22,20 +21,6 @@ function leaves(p, geo, tint, o, sway = 0.3) {
 }
 /** Colour that runs from the shaded underside of a crown to its lit top. */
 const crown = (low, high, y0, y1) => { const [a, b] = [color(low), color(high)]; return (x, y) => a.clone().lerp(b, smoothstep(y, y0, y1)); };
-
-function broadleaf(s, { h, bark, low, high }) {
-  const p = P();
-  const form = treeShape({ bark, shade: low, leaf: high }, Math.floor(s.rand()*999), false);
-  const g = form.toNonIndexed();
-  const flex = g.getAttribute('flex');
-  for (let i=0; i<flex.count; i++) flex.setX(i, flex.getX(i)*4.2);
-  g.setAttribute('sway', flex);
-  g.deleteAttribute('flex');
-  g.scale(.78,h/8.25,.78);
-  g.userData.upright = true;
-  p.cloth.push(g);
-  return p;
-}
 
 /** Long strands from a domed crown nearly down to the ground. */
 function willow(s, h = 6.6) {
@@ -106,12 +91,11 @@ function cypress(s, h = 8.6) {
 function plantTrees(yard) {
   const grown = {
     willow: [willow(yard)],
-    blossom: [0, 1].map(() => broadleaf(yard, { h: 6, bark: '#5a4350', low: '#c48fb6', high: '#f4d9ec' })),
-    round: ['#35583f', '#40613f', '#4d6340'].map((low, i) => broadleaf(yard, { h: 6.6 + i * 0.5, low, high: ['#7aa562', '#93aa5a', '#a9aa5c'][i] })),
     cypress: [cypress(yard), cypress(yard, 9.6)],
   };
   TREES.forEach((t, i) => {
     const of = grown[t.kind];
+    if (!of) return; // Deciduous canopies are instanced in terraces.js.
     yard.put(of[i % of.length], { at: [t.x, -0.05, t.z], ry: i * 2.4, k: t.k });
   });
   // Petals under the blossom.
@@ -165,7 +149,10 @@ function hedge(s, d) {
   const p = P();
   const n = Math.round(d / 1.3);
   const tint = crown('#2c5247', '#5d8f68', 0.1, 1.2);
-  for (let i = 0; i < n; i++) p.add(rough(box(1.05, 1.15, d / n + 0.12), 0.09, i + Math.floor(d * 7)), tint, { p: [0, 0.5, ((i + 0.5) / n - 0.5) * d], ao: 0.25, vary: 0.12 });
+  for (let i = 0; i < n; i++) {
+    p.add(rough(ico(.84,1),.09,i+15),tint,
+      {p:[0,.44,((i+.5)/n-.5)*d],s:[.8,s.range(.69,1.05),1.21],ao:.3,vary:.08});
+  }
   return p;
 }
 

@@ -100,7 +100,7 @@ export function forge(s) {
   // Floor and walls: closed at the back and the left, half-height at the right, open in front.
   p.add(box(11.7, 0.14, 10.6), shade(c.stone, 0.55), { p: [0, 0.07, 0], ao: 0 });
   for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) p.add(box(1.56, 0.08, 1.2), shade(c.stone, s.range(0.62, 0.86)), { p: [(i - 3) * 1.63 + (j % 2) * 0.12, 0.15, 4.5 - j * 1.28], ao: 0 });
-  p.add(wall(11, 3.9, 0.55), shade(c.stone, 0.9), { p: [0, 1.95, -4.85] }).add(wall(8.6, 3.9, 0.55), c.stone, { p: [-5.3, 1.95, -0.8], r: [0, HALF, 0] }).add(box(0.55, 1.5, 7.2), c.stone, { p: [5.3, 0.75, -1.4] }).add(box(0.75, 0.16, 7.4), shade(c.stone, 1.25), { p: [5.3, 1.56, -1.4] });
+  p.add(wall(11, 3.9, 0.55), shade(c.stone, 0.9), { p: [0, 1.95, -4.85] }).add(wall(8.6, 3.9, 0.55), c.stone, { finish: 'brick', p: [-5.3, 1.95, -0.8], r: [0, HALF, 0] }).add(box(0.55, 1.5, 7.2), c.stone, { finish: 'brick', p: [5.3, 0.75, -1.4] }).add(box(0.75, 0.16, 7.4), shade(c.stone, 1.25), { p: [5.3, 1.56, -1.4] });
   stones(p, s, { w: 11.1, h: 3.4, d: 9.2, at: [0, 0.1, -0.5], tint: c.stone, n: 34, faces: [2, 3] });
   stones(p, s, { w: 11.1, h: 1.2, d: 7.2, at: [0, 0.1, -1.4], tint: c.stone, n: 8, faces: [1] });
   quoins(p, s, { w: 11.2, h: 3.7, d: 9.7, at: [0, 0, -0.3], tint: shade(c.stone, 1.2), corners: [2, 3] });
@@ -254,7 +254,7 @@ export function market(s) {
 
   p.add(wall(12.8, 10.7, 0.22), shade(c.stone, 0.8), { p: [0, 0.11, 0], r: [-HALF, 0, 0], ao: 0 }).add(box(3, 0.1, 1.2), shade(c.stone, 1.2), { p: [0, 0.24, 4.6] });
   // House: walls, corner posts, a glowing front behind shelves.
-  p.add(wall(10.4, 4.3, 6.4), c.wall, { p: [0, 2.3, -1.9], ao: 0.3 });
+  p.add(wall(10.4, 4.3, 6.4), c.wall, { finish: 'plaster', p: [0, 2.3, -1.9], ao: 0.3 });
   stones(p, s, { w: 10.5, h: 0.9, d: 6.5, at: [0, 0.2, -1.9], tint: c.stone, n: 10, faces: [1, 3, 1, 3, 2] });
   for (const x of [-5.2, -1.45, 1.45, 5.2]) beam(p, [x, 0.2, 1.36], [x, 4.4, 1.36], 0.34, c.wood);
   for (const x of [-5.24, 5.24]) for (const z of [-5.05, -3, -0.9]) beam(p, [x, 0.2, z], [x, 4.4, z], 0.28, c.wood);
@@ -268,7 +268,7 @@ export function market(s) {
   // Awning all the way round, deepest in front.
   p.merge(canopy(s, { low: { w: 13.9, d: 11.9, y: 3.05, z: 0.15 }, high: { w: 10.2, d: 6.4, y: 4.75, z: -1.9 }, tints: stripes, stripe: 0.86, rows: 3, flare: 1.15, valance: 0.42 }));
   for (const x of [-6.2, -2.35, 2.35, 6.2]) {
-    p.add(box(0.5, 0.3, 0.5), c.stone, { p: [x, 0.36, 5.05] });
+    p.add(box(0.5, 0.3, 0.5), c.stone, { finish: 'brick', p: [x, 0.36, 5.05] });
     beam(p, [x, 0.4, 5.05], [x, 3.3, 5.05], 0.24, c.wood);
     beam(p, [x, 2.5, 5.02], [x, 3.55, 3.9], 0.16, c.wood);
   }
@@ -277,7 +277,7 @@ export function market(s) {
 
   // Upper room and the tent on top of it.
   const up = P();
-  up.add(box(8.9, 2.5, 5.6), c.wall, { p: [0, 5.75, -1.9], ao: 0.2 });
+  up.add(box(8.9, 2.5, 5.6), c.wall, { finish: 'plaster', p: [0, 5.75, -1.9], ao: 0.2 });
   for (const z of [0.92, -4.72]) {
     for (const x of [-4.42, -2.2, 2.2, 4.42]) beam(up, [x, 4.5, z], [x, 6.8, z], 0.26, c.wood);
     for (const y of [4.75, 6.72]) beam(up, [-4.5, y, z], [4.5, y, z], 0.24, c.wood);
@@ -347,10 +347,10 @@ export function hall(s) {
   // Nave and aisles.
   const nave = { w: 9.4, h: 6.2, flare: 1.2 };
   const eave = 5.9;
-  p.add(wall(7.3, eave + 0.4 - y0, 7.4), c.board, { p: [0, (eave + 0.4 + y0) / 2, -0.75], ao: 0.25 });
+  p.add(wall(7.3, eave + 0.4 - y0, 7.4), c.board, { finish: 'timber', p: [0, (eave + 0.4 + y0) / 2, -0.75], ao: 0.25 });
   p.add(wall(12, 2.9, 6.6), shade(c.board, 0.92), { p: [0, y0 + 1.45, -1.15], ao: 0.25 });
   for (let i = 0; i < 15; i++) p.add(box(0.1, 5.4, 0.1), shade(c.board, 0.7), { p: [(i - 7) * 0.5, 3.4, 2.98], ao: 0 });
-  for (const x of [-3.65, 3.65]) for (const z of [2.95, -4.45]) p.add(cyl(0.26, 0.3, eave - y0 + 0.2, 8), c.wood, { p: [x, (eave + y0) / 2, z] }).add(cyl(0.36, 0.28, 0.3, 8), c.gold, { p: [x, eave - 0.35, z], ao: 0 }).add(cyl(0.38, 0.42, 0.3, 8), c.stone, { p: [x, y0 + 0.15, z] });
+  for (const x of [-3.65, 3.65]) for (const z of [2.95, -4.45]) p.add(cyl(0.26, 0.3, eave - y0 + 0.2, 8), c.wood, { p: [x, (eave + y0) / 2, z] }).add(cyl(0.36, 0.28, 0.3, 8), c.gold, { p: [x, eave - 0.35, z], ao: 0 }).add(cyl(0.38, 0.42, 0.3, 8), c.stone, { finish: 'brick', p: [x, y0 + 0.15, z] });
   for (const side of [-1, 1]) {
     for (const z of [2.12, -0.05, -2.25, -4.42]) beam(p, [side * 6.02, y0, z], [side * 6.02, 3.7, z], 0.26, c.wood);
     for (const y of [y0 + 0.2, 3.6]) beam(p, [side * 6.02, y, 2.2], [side * 6.02, y, -4.5], 0.2, c.wood);
@@ -384,7 +384,7 @@ export function hall(s) {
   const porch = { w: 5.4, h: 3.1, flare: 1.2 };
   p.merge(roof(s, { ...porch, l: 2.5, tint: c.red, courses: 5, size: 1.2, sag: 0.05, trim: c.wood, ridge: '#5c2a38', edge: 0.4 }), { at: [0, 3.75, 4] });
   for (const x of [-1, 1]) {
-    p.add(cyl(0.2, 0.26, 3.2, 8), '#7a4a38', { p: [x * 2.05, y0 + 1.5, 4.0], ao: 0.15 }).add(cyl(0.3, 0.2, 0.26, 8), c.gold, { p: [x * 2.05, 3.55, 4.0], ao: 0 }).add(cyl(0.27, 0.27, 0.12, 8), c.gold, { p: [x * 2.05, 1.7, 4.0], ao: 0 }).add(cyl(0.34, 0.4, 0.3, 8), c.stone, { p: [x * 2.05, y0 + 0.1, 4.0] });
+    p.add(cyl(0.2, 0.26, 3.2, 8), '#7a4a38', { p: [x * 2.05, y0 + 1.5, 4.0], ao: 0.15 }).add(cyl(0.3, 0.2, 0.26, 8), c.gold, { p: [x * 2.05, 3.55, 4.0], ao: 0 }).add(cyl(0.27, 0.27, 0.12, 8), c.gold, { p: [x * 2.05, 1.7, 4.0], ao: 0 }).add(cyl(0.34, 0.4, 0.3, 8), c.stone, { finish: 'brick', p: [x * 2.05, y0 + 0.1, 4.0] });
     beam(p, [x * 2.05, 3.8, 3], [x * 2.05, 3.8, 5.1], 0.26, c.wood);
     beam(p, [x * 2.05, 3, 4.05], [x * 1.25, 3.75, 4.05], 0.16, c.wood);
   }
@@ -433,7 +433,7 @@ export function vault(s) {
   // Green streaks where the rain runs off the copper.
   for (let i = 0; i < 16; i++) { const a = TAU * (0.14 + 0.72 * (i / 15)); const l = s.range(0.7, 2.4); p.add(taper(s.range(0.2, 0.4), 0.05, l, 0.1, 0.04), mix(c.stone, c.copper, 0.45), { p: [Math.sin(a) * 4.13, 5.6 - l / 2, z0 + Math.cos(a) * 4.13], r: [0, a, 0], ao: 0 }); }
   drum(4.62, 0.3, 5.62, shade(c.stone, 1.15), { ao: 0 });
-  for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; const r = 4.56 * (i % 2 ? 1 : Math.cos(TAU / 24)); p.add(box(0.34, 0.24, 0.3), c.stone, { p: [Math.sin(a) * r, 6.03, z0 + Math.cos(a) * r], r: [0, a, 0], ao: 0.2 }); }
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; const r = 4.56 * (i % 2 ? 1 : Math.cos(TAU / 24)); p.add(box(0.34, 0.24, 0.3), c.stone, { finish: 'brick', p: [Math.sin(a) * r, 6.03, z0 + Math.cos(a) * r], r: [0, a, 0], ao: 0.2 }); }
   drum(4.95, 0.26, 6.12, shade(c.stone, 1.2), { ao: 0.2 });
 
   // Dome of weathered copper, with ribs and a lantern.
@@ -449,13 +449,13 @@ export function vault(s) {
   }
   for (let k = 0; k < 12; k++) { const a = ((k + 0.5) / 12) * TAU; rail(p, dome.map(([y, r]) => [Math.sin(a) * (r + 0.03), y, z0 + Math.cos(a) * (r + 0.03)]), 0.15, c.bright, { ao: 0 }); }
   p.add(cyl(1.35, 1.5, 0.3, 12), shade(c.stone, 1.1), { p: [0, 10.5, z0] }).lit(cyl(0.6, 0.6, 1.05, 8), TEAL, 1.35, { p: [0, 11.15, z0] });
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; p.add(cyl(0.1, 0.12, 1.1, 6), c.stone, { p: [Math.sin(a) * 0.9, 11.2, z0 + Math.cos(a) * 0.9] }); }
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; p.add(cyl(0.1, 0.12, 1.1, 6), c.stone, { finish: 'brick', p: [Math.sin(a) * 0.9, 11.2, z0 + Math.cos(a) * 0.9] }); }
   p.add(cyl(1.2, 1.1, 0.16, 12), shade(c.stone, 1.2), { p: [0, 11.8, z0] });
   p.merge(hat(s, { r: 1.2, h: 1.2, sides: 12, courses: 3, tint: c.copper, flare: 1.25, tip: null }), { at: [0, 11.86, z0] });
   p.add(octa(0.2), BRASS, { p: [0, 13.15, z0], s: [1, 1.8, 1], ao: 0 });
 
   // Portico: back wall, four columns, entablature, copper gable.
-  p.add(wall(8.6, 5, 1.5), c.stone, { p: [0, y0 + 2.5, 2.55], ao: 0.2, vary: 0.04 });
+  p.add(wall(8.6, 5, 1.5), c.stone, { finish: 'brick', p: [0, y0 + 2.5, 2.55], ao: 0.2, vary: 0.04 });
   quoins(p, s, { w: 8.7, h: 4.9, d: 1.6, at: [0, y0, 2.55], tint: c.stone, size: 0.55, corners: [0, 3] });
   for (const x of [-3.75, -2.35, 2.35, 3.75]) {
     p.add(box(0.96, 0.22, 0.96), c.dark, { p: [x, y0 + 0.11, 4.55] }).add(cyl(0.4, 0.46, 0.22, 10), shade(c.stone, 1.1), { p: [x, y0 + 0.32, 4.55] });
@@ -522,7 +522,7 @@ export function inn(s) {
   // Upper floor, pushed out over the street and leaning.
   const up = P();
   for (let i = 0; i < 13; i++) up.add(box(0.24, 0.26, 9.2), shade(c.wood, s.range(0.85, 1.15)), { p: [(i - 6) * 0.93, 3.34, -0.55], ao: 0 });
-  up.add(wall(11.7, 2.6, 8.7), c.wall, { p: [0, 4.75, -0.6], ao: 0.26 });
+  up.add(wall(11.7, 2.6, 8.7), c.wall, { finish: 'plaster', p: [0, 4.75, -0.6], ao: 0.26 });
   frame(up, -5.8, 5.8, 3.48, 6.05, 3.8, 9, { brace: [[0, 1], [8, -1], [3, -1], [5, 1]] });
   frame(up, -5.8, 5.8, 3.48, 6.05, -5, 8, { brace: [[0, 1], [7, -1]] });
   for (const side of [-1, 1]) frame(up, -4.3, 4.3, 3.48, 6.05, -0.6, 6, { ry: side * HALF, x: side * 5.9, brace: [[0, 1], [5, -1]] });
@@ -544,7 +544,7 @@ export function inn(s) {
 
   // The big gable in front, one storey higher.
   const bay = { w: 5.4, h: 3.9, flare: 1.25 };
-  up.add(box(4.2, 2.3, 4.6), c.wall, { p: [-3.25, 6.9, 1.95], ao: 0.2 });
+  up.add(box(4.2, 2.3, 4.6), c.wall, { finish: 'plaster', p: [-3.25, 6.9, 1.95], ao: 0.2 });
   for (let i = 0; i < 6; i++) up.add(box(0.2, 0.24, 0.7), c.wood, { p: [-5.15 + i * 0.76, 5.92, 4.1], ao: 0 });
   up.merge(roof(s, { ...bay, l: 6, tint: c.roof, courses: 6, size: 1.4, sag: 0.16, patch: '#4c3a72', trim: c.wood, ridge: '#8a6cb8', edge: 0.38 }), { at: [-3.25, 7.75, 1.95] });
   gable(up, bay, { at: [-3.25, 7.75, 4.12], wide: 4.2, tint: c.wall });
@@ -557,7 +557,7 @@ export function inn(s) {
   pane(up, s, { at: [-3.25, 9.05, 4.32], w: 0.5, h: 0.62, frame: c.wood, bars: [1, 0], pointed: true, sill: false });
 
   // A dormer, two chimneys.
-  const dormer = P().add(box(1.5, 1.4, 2.2), c.wall, { p: [0, 0.5, -1], ao: 0.2 });
+  const dormer = P().add(box(1.5, 1.4, 2.2), c.wall, { finish: 'plaster', p: [0, 0.5, -1], ao: 0.2 });
   pane(dormer, s, { at: [0, 0.55, 0.12], w: 0.85, h: 0.9, frame: c.wood });
   dormer.merge(roof(s, { w: 2.3, h: 1.35, l: 2.9, tint: c.roof, courses: 3, size: 1.2, sag: 0, trim: c.wood, ridge: '#8a6cb8', edge: 0.24 }), { at: [0, 1.1, -0.9] });
   up.merge(dormer, { at: [1.75, 7.1, 2.7] });
@@ -569,7 +569,7 @@ export function inn(s) {
   // The turret, leaning the other way.
   const tur = P();
   const [tx, tz] = [4.75, 2.75];
-  tur.add(cyl(1.6, 0.5, 1.5, 8), c.wood, { p: [tx, 3.1, tz], ao: 0.3 }).add(cyl(1.6, 1.6, 4.6, 8), c.wall, { p: [tx, 6.1, tz], ao: 0.2 });
+  tur.add(cyl(1.6, 0.5, 1.5, 8), c.wood, { p: [tx, 3.1, tz], ao: 0.3 }).add(cyl(1.6, 1.6, 4.6, 8), c.wall, { finish: 'plaster', p: [tx, 6.1, tz], ao: 0.2 });
   for (const y of [3.9, 5.95, 8.3]) tur.add(cyl(1.7, 1.7, 0.24, 8), c.wood, { p: [tx, y, tz], ao: 0 });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU;
@@ -595,8 +595,8 @@ export function inn(s) {
 
 // ---- houses
 
-const ROOFS = ['#4c6482', '#7a5048', '#5c6e5e', '#8c7448', '#5c5478'];
-const WALLS = ['#c8b294', '#b88e84', '#a4ae98', '#c6a468', '#9ca6ba'];
+const ROOFS = ['#bc5635', '#b54428', '#647a71', '#ce7743', '#a54a37'];
+const WALLS = ['#fff2cb', '#edcda1', '#e1e3bf', '#ffdd98', '#fff0ca'];
 
 /** Timber on one wall: posts, rails and two braces. Faces +Z at z = 0. */
 function timbers(s, w, y0, y1, n, tint) {
@@ -611,11 +611,11 @@ const lean = (p, a, b, from = 2.6) => warp(p, (x, y, z) => { const k = Math.max(
 const BUILD = {
   /** Narrow and tall, gable to the street, each floor further out than the one below. */
   gable(s, c) {
-    const p = P().add(box(4.4, 2.8, 5.6), c.stone, { p: [0, 1.4, -0.3], ao: 0.3 });
+    const p = P().add(box(4.4, 2.8, 5.6), c.stone, { finish: 'brick', p: [0, 1.4, -0.3], ao: 0.3 });
     stones(p, s, { w: 4.45, h: 2.4, d: 5.65, at: [0, 0.1, -0.3], tint: c.stone, n: 18 });
     door(p, s, { at: [-0.95, 0, 2.5], w: 1.25, h: 2.3, tint: c.door });
     pane(p, s, { at: [1.05, 1.6, 2.52], w: 0.95, h: 1, light: c.light(), shutters: c.paint });
-    const up = P().add(box(4.9, 2.5, 6.1), c.wall, { p: [0, 4.05, -0.2], ao: 0.25 });
+    const up = P().add(box(4.9, 2.5, 6.1), c.wall, { finish: 'plaster', p: [0, 4.05, -0.2], ao: 0.25 });
     for (let i = 0; i < 6; i++) up.add(box(0.2, 0.22, 6.5), c.wood, { p: [(i - 2.5) * 0.9, 2.84, -0.15], ao: 0 });
     for (const [z, ry] of [[2.88, 0], [-3.28, Math.PI]]) up.merge(timbers(s, 4.8, 2.95, 5.3, 4, c.wood), { at: [0, 0, z], ry });
     for (const x of [-1.2, 1.2]) pane(up, s, { at: [x, 4.15, 2.9], w: 0.85, h: 1.15, light: c.light(), bars: [1, 2] });
@@ -633,7 +633,7 @@ const BUILD = {
   },
   /** Low walls under one great roof, ridge along the street, with a dormer and a stack at the end. */
   cottage(s, c) {
-    const p = P().add(box(6.6, 2.5, 4.6), c.wall, { p: [0, 1.25, -0.1], ao: 0.3 });
+    const p = P().add(box(6.6, 2.5, 4.6), c.wall, { finish: 'plaster', p: [0, 1.25, -0.1], ao: 0.3 });
     stones(p, s, { w: 6.65, h: 0.7, d: 4.65, at: [0, 0, -0.1], tint: c.stone, n: 18 });
     p.merge(timbers(s, 6.5, 0.8, 2.6, 6, c.wood), { at: [0, 0, 2.24] });
     door(p, s, { at: [0.6, 0, 2.2], w: 1.25, h: 2.2, tint: c.door, stone: null });
@@ -642,7 +642,7 @@ const BUILD = {
     const shape = { w: 6.6, h: 4.2, flare: 1.35 };
     const up = P().merge(roof(s, { ...shape, l: 7.7, tint: c.roof, courses: 6, size: 2.2, sag: 0.42, patch: c.patch, trim: c.wood }), { at: [0, 2.35, -0.1], ry: HALF });
     for (const x of [-1, 1]) gable(up, shape, { at: [x * 3.2, 2.35, -0.1], ry: x * HALF, wide: 4.6, tint: c.wall });
-    const d = P().add(box(1.5, 1.3, 1.8), c.wall, { p: [0, 0.4, -0.8] });
+    const d = P().add(box(1.5, 1.3, 1.8), c.wall, { finish: 'plaster', p: [0, 0.4, -0.8] });
     pane(d, s, { at: [0, 0.45, 0.12], w: 0.9, h: 0.8, light: c.light() });
     d.merge(roof(s, { w: 2.3, h: 1.2, l: 2.5, tint: c.roof, courses: 3, size: 2.2, sag: 0, trim: c.wood, edge: 0.22 }), { at: [0, 0.95, -0.7] });
     up.merge(d, { at: [-0.8, 3.6, 1.6] });
@@ -653,9 +653,9 @@ const BUILD = {
   },
   /** A round house with a tall crooked hat, and a lean-to for the door. */
   tower(s, c) {
-    const p = P().add(cyl(2.25, 2.5, 3, 10), c.stone, { p: [-0.6, 1.5, -0.2], ao: 0.3 });
+    const p = P().add(cyl(2.25, 2.5, 3, 10), c.stone, { finish: 'brick', p: [-0.6, 1.5, -0.2], ao: 0.3 });
     for (let i = 0; i < 16; i++) { const a = s.rand() * TAU; const y = s.range(0.3, 2.7); const r = 2.46 - y * 0.08; p.add(box(0.7, 0.34, 0.2), shade(c.stone, s.range(0.84, 1.2)), { p: [-0.6 + Math.sin(a) * r, y, -0.2 + Math.cos(a) * r], r: [0, a, 0] }); }
-    const up = P().add(cyl(2.55, 2.45, 2.9, 10), c.wall, { p: [-0.6, 4.55, -0.2], ao: 0.25 });
+    const up = P().add(cyl(2.55, 2.45, 2.9, 10), c.wall, { finish: 'plaster', p: [-0.6, 4.55, -0.2], ao: 0.25 });
     for (const y of [3.1, 5.95]) up.add(cyl(2.68, 2.62, 0.24, 10), c.wood, { p: [-0.6, y, -0.2], ao: 0 });
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * TAU;
@@ -665,7 +665,7 @@ const BUILD = {
     }
     up.merge(hat(s, { r: 3.4, h: 5.4, sides: 10, courses: 8, tint: c.roof, flare: 1.45, lean: [0.9, -0.2] }), { at: [-0.6, 5.95, -0.2] });
     p.merge(lean(up, -0.02, 0));
-    p.add(box(2.6, 2.7, 3), c.wall, { p: [1.8, 1.35, 0.9], ao: 0.3 });
+    p.add(box(2.6, 2.7, 3), c.wall, { finish: 'plaster', p: [1.8, 1.35, 0.9], ao: 0.3 });
     p.merge(timbers(s, 2.5, 0.15, 2.7, 2, c.wood), { at: [1.8, 0, 2.42] });
     door(p, s, { at: [1.8, 0, 2.42], w: 1.2, h: 2.2, tint: c.door });
     const annex = { w: 3.9, h: 2.1, flare: 1.2 };
@@ -678,7 +678,7 @@ const BUILD = {
   },
   /** Two wings: one along the street, one with its gable to it. */
   cross(s, c) {
-    const p = P().add(box(7, 3, 4.4), c.wall, { p: [0, 1.5, -1.1], ao: 0.3 }).add(box(3.6, 3, 4.6), c.stone, { p: [-1.5, 1.5, 0.95], ao: 0.3 });
+    const p = P().add(box(7, 3, 4.4), c.wall, { finish: 'plaster', p: [0, 1.5, -1.1], ao: 0.3 }).add(box(3.6, 3, 4.6), c.stone, { finish: 'brick', p: [-1.5, 1.5, 0.95], ao: 0.3 });
     stones(p, s, { w: 3.65, h: 2.6, d: 4.65, at: [-1.5, 0.1, 0.95], tint: c.stone, n: 16, faces: [0, 0, 3, 1] });
     p.merge(timbers(s, 3.1, 0.2, 3, 3, c.wood), { at: [1.9, 0, 1.14] });
     door(p, s, { at: [1.2, 0, 1.12], w: 1.2, h: 2.25, tint: c.door, stone: null });
@@ -688,7 +688,7 @@ const BUILD = {
     const [a, b] = [{ w: 6, h: 3.3, flare: 1.25 }, { w: 5, h: 4.2, flare: 1.25 }];
     const up = P().merge(roof(s, { ...a, l: 8, tint: c.roof, courses: 5, size: 2.2, sag: 0.3, patch: c.patch, trim: c.wood }), { at: [0, 2.7, -1.1], ry: HALF });
     for (const x of [-1, 1]) gable(up, a, { at: [x * 3.4, 2.7, -1.1], ry: x * HALF, wide: 4.4, tint: c.wall });
-    up.add(box(3.9, 1.5, 4.6), c.wall, { p: [-1.5, 3.7, 1.1], ao: 0.2 });
+    up.add(box(3.9, 1.5, 4.6), c.wall, { finish: 'plaster', p: [-1.5, 3.7, 1.1], ao: 0.2 });
     up.merge(roof(s, { ...b, l: 6, tint: c.roof, courses: 5, size: 2.2, sag: 0.12, patch: c.patch, trim: c.wood }), { at: [-1.5, 4.05, 0.9] });
     gable(up, b, { at: [-1.5, 4.05, 3.28], wide: 3.9, tint: c.wall });
     up.merge(timbers(s, 3.8, 3.05, 4.4, 4, c.wood), { at: [-1.5, 0, 3.44] });
@@ -701,7 +701,7 @@ const BUILD = {
   },
   /** Merchant's store: broken-pitched roof, loading doors and a hoist. */
   loft(s, c) {
-    const p = P().add(box(5.2, 3, 5.8), c.stone, { p: [0, 1.5, -0.2], ao: 0.3 });
+    const p = P().add(box(5.2, 3, 5.8), c.stone, { finish: 'brick', p: [0, 1.5, -0.2], ao: 0.3 });
     stones(p, s, { w: 5.25, h: 2.7, d: 5.85, at: [0, 0.1, -0.2], tint: c.stone, n: 16 });
     quoins(p, s, { w: 5.3, h: 2.9, d: 5.9, at: [0, 0, -0.2], tint: shade(c.stone, 1.2), size: 0.58, corners: [0, 3] });
     door(p, s, { at: [0, 0, 2.72], w: 2, h: 2.5, tint: c.door, leaves: 2 });
@@ -718,7 +718,7 @@ const BUILD = {
     }
     const top = { w: 5, h: 1.9, flare: 1.1 };
     up.merge(roof(s, { ...top, l: 7, tint: c.roof, courses: 3, size: 2.2, sag: 0.15, patch: c.patch, trim: c.wood }), { at: [0, 5.2, 0] });
-    for (const z of [2.6, -3.1]) up.add(plate([[-2.75, 2.7], [2.75, 2.7], [2.02, 5.3], [1.6, 5.75], [0, 7], [-1.6, 5.75], [-2.02, 5.3]], 0.3), c.wall, { p: [0, 0, z], ao: 0.18 });
+    for (const z of [2.6, -3.1]) up.add(plate([[-2.75, 2.7], [2.75, 2.7], [2.02, 5.3], [1.6, 5.75], [0, 7], [-1.6, 5.75], [-2.02, 5.3]], 0.3), c.wall, { finish: 'plaster', p: [0, 0, z], ao: 0.18 });
     for (const x of [-1, 1]) beam(up, [x * 2.85, 2.8, 2.82], [x * 2.08, 5.35, 2.82], 0.24, c.wood);
     for (const y of [3, 5.3]) beam(up, [-2.6 + (y > 4 ? 0.5 : 0), y, 2.8], [2.6 - (y > 4 ? 0.5 : 0), y, 2.8], 0.22, c.wood);
     for (let i = 0; i < 4; i++) up.add(box(0.33, 1.7, 0.1), shade(c.door, s.range(0.85, 1.15)), { p: [(i - 1.5) * 0.35, 4.05, 2.8], ao: 0.2 });
@@ -739,7 +739,7 @@ const BUILD = {
     [[-2.15, 4, 3.05, 0.05, c.wall, c.roof, c.door], [1.95, 3.9, 2.4, -0.045, c.wall2, c.roof2, c.paint]].forEach(([x, w, h, tilt, wall, tiles, paint], i) => {
       const y1 = 2.6;
       const y2 = y1 + h;
-      p.add(box(w - 0.3, y1, 5), c.stone, { p: [x, y1 / 2, -0.2], ao: 0.3 });
+      p.add(box(w - 0.3, y1, 5), c.stone, { finish: 'brick', p: [x, y1 / 2, -0.2], ao: 0.3 });
       if (i) p.add(box(0.8, y1, 4.7), shade(c.stone, 0.8), { p: [-0.1, y1 / 2, -0.25] });
       stones(p, s, { w: w - 0.25, h: 2.3, d: 5.05, at: [x, 0.1, -0.2], tint: c.stone, n: 7, faces: [0, i ? 1 : 3] });
       door(p, s, { at: [x + (i ? 0.8 : -0.8), 0, 2.3], w: 1.1, h: 2.15, tint: paint, stone: i ? null : STONE });
@@ -783,9 +783,15 @@ export function house(s, { kind = s.pick(HOUSES), lit = 0.72, roof: tiles = s.pi
  * Returns { object, update(time) }.
  */
 export function chimneySmoke(spots, { puffs = 11, tint = '#7a6e92', wind = [0.5, 0.12] } = {}) {
-  const geo = rough(ico(1), 0.16, 5);
-  geo.computeVertexNormals();
-  const material = solidMaterial({ vertexColors: false, roughness: 1, metalness: 0, transparent: true, opacity: 0.32, depthWrite: false });
+  // Round silhouettes and soft edges keep smoke translucent over a bright sky.
+  const geo = new THREE.SphereGeometry(1, 9, 6);
+  const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: .29, depthWrite: false });
+  material.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying float rim;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nrim=abs((normalMatrix*mat3(instanceMatrix)*normal).z)/max(.001,length(instanceMatrix[0].xyz));');
+    sh.fragmentShader = 'varying float rim;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\ndiffuseColor.a*=smoothstep(.12,.94,rim);');
+  };
   const object = new THREE.InstancedMesh(geo, material, spots.length * puffs);
   object.frustumCulled = false;
   spots.forEach((e, i) => { for (let k = 0; k < puffs; k++) object.setColorAt(i * puffs + k, new THREE.Color(e.tint ?? tint)); });

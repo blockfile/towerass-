@@ -4,9 +4,10 @@
  * Lamp light is baked too: every corner of every stone gets the light of the lamps near it, so dozens of lanterns cost
  * nothing while the game runs. The real lights of the scene are there for the heroes; the baked meshes ignore them.
  */
+import { compactScene } from '../lib/graphics.js';
 import * as THREE from 'three';
-import { octa, seeded, smoothstep } from './kit.js';
-import { masonry } from './surfaces.js';
+import { octa, seeded } from './kit.js';
+import { clad, masonry } from './surfaces.js';
 import { softDot } from './textures.js';
 
 /** Only things in this layer throw a shadow into the still shadow map, and only things in HERO_SHADOW into the moving one. */
@@ -25,7 +26,7 @@ export const DISSOLVE = 'if (whole < 1. && fract(52.9829189 * fract(dot(gl_FragC
  *   fade   [gone, whole]: distances from the camera between which things dissolve, so that no leaf or post fills the view
  *   hero   uniform with the player's place in the view (depth 0 for none): what stands in front of the player dissolves too
  */
-function bakedMaterial(time, { sway = false, fade = null, hero = null, ...o } = {}) {
+function bakedMaterial(time, daylight, { sway = false, fade = null, hero = null, ...o } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02, ...o });
   const chunk = THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0');
   const sun = chunk.indexOf('#if ( NUM_DIR_LIGHTS > 0 )');
@@ -36,12 +37,13 @@ function bakedMaterial(time, { sway = false, fade = null, hero = null, ...o } = 
     RE_Direct( directLight`);
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = time;
+    sh.uniforms.daylight = daylight;
     if (hero) sh.uniforms.uHero = hero;
     sh.vertexShader = `attribute vec3 lamp; varying vec3 vLamp;${sway ? ' attribute float sway; uniform float uTime;' : ''}\n${sh.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
       vLamp = lamp;
       ${sway ? 'transformed.xz += sway * vec2(sin(uTime * 1.1 + position.y * .9 + position.x * .7), cos(uTime * .9 + position.y * .7 + position.z * .8)) * .16;' : ''}`);
-    sh.fragmentShader = `varying vec3 vLamp;${hero ? ' uniform vec3 uHero;' : ''}\n${sh.fragmentShader}`
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLamp;')
+    sh.fragmentShader = `uniform float daylight; varying vec3 vLamp;${hero ? ' uniform vec3 uHero;' : ''}\n${sh.fragmentShader}`
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLamp * (1. - .91*daylight);')
       .replace('#include <lights_fragment_begin>', lights)
       // Leaves and blades are single sheets, lit the same from both sides.
       .replace('#include <normal_fragment_begin>', sway ? 'vec3 normal = normalize(normalize(vNormal) + .4 * viewMatrix[1].xyz);\nvec3 nonPerturbedNormal = normal;' : '#include <normal_fragment_begin>')
@@ -80,8 +82,10 @@ function moved(from, e, to, at) {
 export class Yard {
   constructor(seed) {
     this.rand = seeded(seed);
+    this.compact = compactScene();
     this.object = new THREE.Group();
     this.time = { value: 0 };
+    this.daylight = { value: 0 };
     this.hero = { value: new THREE.Vector3() };
     this.solid = new Map();
     this.glow = new Map();
@@ -103,7 +107,9 @@ export class Yard {
   put(prop, { at = [0, 0, 0], ry = 0, rx = 0, rz = 0, k = 1, part } = {}) {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(k, k, k));
     const [x, z] = [at[0], at[2]];
-    const key = part ?? `${x < -14 ? 'west' : x > 14 ? 'east' : 'middle'} ${z < 70 ? 'north' : 'south'}`;
+    // Narrow street batches let the phone skip buildings behind the hero.
+    const key = part ?? (this.compact ? Math.round(x/23)+','+Math.round(z/24)
+      : `${x < -14 ? 'west' : x > 14 ? 'east' : 'middle'} ${z < 70 ? 'north' : 'south'}`);
     const into = (map, name, list) => {
       if (!list.length) return;
       if (!map.has(name)) map.set(name, []);
@@ -260,7 +266,7 @@ export class Yard {
     geo.setAttribute('spot', new THREE.InstancedBufferAttribute(at, 4));
     geo.setAttribute('tint', new THREE.InstancedBufferAttribute(tint, 3));
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uDot: { value: softDot() }, uTime: this.time },
+      uniforms: { uDot: { value: softDot() }, uTime: this.time, glowGain: { value: 1 } },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `attribute vec4 spot; attribute vec3 tint; uniform float uTime; varying vec2 vUv2; varying vec3 vTint;
         void main(){
@@ -272,21 +278,27 @@ export class Yard {
           vTint = tint * smoothstep(.4 + spot.w * .5, 1.5 + spot.w * 1.7, far) * (1. - smoothstep(60., 260., far) * .6);
           gl_Position = projectionMatrix * mv;
         }`,
-      fragmentShader: 'uniform sampler2D uDot; varying vec2 vUv2; varying vec3 vTint; void main(){ float a = texture2D(uDot, vUv2).a; gl_FragColor = vec4(vTint * a * a, 1.); }',
+      fragmentShader: 'uniform sampler2D uDot; uniform float glowGain; varying vec2 vUv2; varying vec3 vTint; void main(){ float a = texture2D(uDot, vUv2).a; gl_FragColor = vec4(vTint * glowGain * a * a, 1.); }',
     });
+    // The direct phone renderer has no screen-space bloom. Give each
+    // lantern a local soft falloff in the existing instanced pass.
     const mesh = new THREE.Mesh(geo, mat);
+    mesh.onBeforeRender = renderer => { mat.uniforms.glowGain.value = renderer.getRenderTarget() ? 1 : 1.9; };
     mesh.frustumCulled = false;
     mesh.renderOrder = 3;
     this.object.add(mesh);
   }
 
   finish() {
-    const ground = masonry(bakedMaterial(this.time));
-    const stone = masonry(bakedMaterial(this.time, { fade: [0.8, 2.2], hero: this.hero }));
-    const cloth = bakedMaterial(this.time, { sway: true, fade: [2, 5], hero: this.hero, roughness: 0.95, side: THREE.DoubleSide });
+    const ground = masonry(bakedMaterial(this.time, this.daylight), null, false, true);
+    const stone = masonry(bakedMaterial(this.time, this.daylight, { fade: [0.8, 2.2], hero: this.hero }), null, true);
+    const cloth = bakedMaterial(this.time, this.daylight, { sway: true, fade: [2, 5], hero: this.hero, roughness: 0.95, side: THREE.DoubleSide });
     const light = glassMaterial([0.8, 2.2]);
     if (this.floor.length) this.#mesh(this.#fuse(this.floor), ground, { receive: true });
-    for (const [key, list] of this.solid) this.#mesh(this.#fuse(list), stone, { cast: key !== 'far', receive: key !== 'far' });
+    for (const [key, list] of this.solid) {
+      const mesh = this.#mesh(clad(this.#fuse(list),list), stone, { cast: key !== 'far', receive: key !== 'far' });
+      mesh.name = 'Lastlight '+key;
+    }
     for (const [, list] of this.soft) this.#mesh(this.#fuse(list, { sway: true }), cloth, { cast: true, receive: true });
     for (const [, list] of this.glow) this.#mesh(this.#fuse(list, { lit: false }), light);
     this.#flames();
@@ -300,11 +312,4 @@ export class Yard {
 export function castStill(mesh) {
   mesh.castShadow = true;
   mesh.layers.enable(STILL_SHADOW);
-}
-
-/** Smooth 0..1 inside a rounded box, for tinting the ground. */
-export function patch(x, z, { x0, x1, z0, z1, round = 4, soft = 1.6 }) {
-  const dx = Math.max(x0 + round - x, x - (x1 - round), 0);
-  const dz = Math.max(z0 + round - z, z - (z1 - round), 0);
-  return 1 - smoothstep(Math.hypot(dx, dz), round - soft, round);
 }

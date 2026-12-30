@@ -1,7 +1,8 @@
+import { compactScene } from '../lib/graphics.js';
 import * as THREE from 'three';
-import { LAMP_POSTS } from '@ascension/shared';
+import { LAMP_POSTS, TREES } from '@ascension/shared';
 import { groveLayer, meadowShape, treeShape } from './grove.js';
-import { daylightAt } from '../town/daylight.js';
+import { castStill } from './townYard.js';
 import { sunbeams } from './atmosphere.js';
 import { seeded } from './kit.js';
 
@@ -53,12 +54,10 @@ const fern = { shade:'#0c4445', leaf:'#9fc944', grass:'#78b458', bloom:'#fff6d2'
 
 export function avenue(parent, time) {
   const focus = { value: new THREE.Vector2() }, random = seeded(628);
-  const trees = [], flowers = [], bushes = [];
+  const flowers = [], bushes = [];
+  const stands = (kind) => TREES.filter(t => t.kind === kind)
+    .map(t => [t.x,-.11,t.z,t.k*.93,random()*6.28]);
   for (const side of [-1, 1]) {
-    for (const [z,scale] of [[39,1.22],[55,.99],[68,1.32]]) {
-      // Trunks sit behind the lamps, leaving the avenue and gates clear.
-      trees.push([side * 9.4,-.16,z,scale,random()*6.28]);
-    }
     for (let i=0; i<98; i++) {
       const z = 33 + random()*36;
       flowers.push([side*(5.55+random()*3.2),.035,z,.68+random()*.82,random()*6.28]);
@@ -69,12 +68,17 @@ export function avenue(parent, time) {
     const a = j*1.257;
     flowers.push([x+.42*Math.sin(a),.035,z+.42*Math.cos(a),.84+random()*.44,a]);
   }
-  const layers = [[treeShape(blossom,11),trees],[meadowShape(fern,'flowers',19),flowers],
-    [meadowShape(fern,'bush',24),bushes]].map(([g,pts]) => groveLayer(parent,g,pts,67,time,focus));
+  const lightModel = compactScene();
+  const layers = [[treeShape(blossom,11,!lightModel),stands('blossom'),110],
+    [treeShape({bark:'#72513a',shade:'#266445',leaf:'#abcd4e'},37,!lightModel),stands('round'),110],
+    [meadowShape(fern,'flowers',19,lightModel),flowers,lightModel ? 23 : 45],
+    [meadowShape(fern,'bush',24,lightModel),bushes,lightModel ? 42 : 62]]
+    .map(([g,pts,distance]) => groveLayer(parent,g,pts,distance,time,focus));
+  for (const obj of parent.children) if (obj.isInstancedMesh && obj.geometry.userData.wood) castStill(obj);
   const light = sunbeams(parent,time,[[-6,65,5.1],[4,72,7],[3,62,3.9],[-3,51,6.8],[4,38,4.4]],'#ffdda3');
   petals(parent,time,true);
-  return (x,z) => {
-    light.visible = daylightAt(Date.now()).night < .08;
+  return (x,z,phase) => {
+    light.visible = phase.night < .08;
     focus.value.set(x,z);
     for (const show of layers) show(x,z);
   };
@@ -82,6 +86,7 @@ export function avenue(parent, time) {
 
 export function terraces(parent, time, inTown, height) {
   const random = seeded(1291), focus = { value:new THREE.Vector2() };
+  const lightModel = compactScene();
   const canopy = [], bushes = [], flowers = [];
   for (const side of [-1,1]) {
     for (const x of [12.8,15.4,18]) {
@@ -95,13 +100,13 @@ export function terraces(parent, time, inTown, height) {
     }
   }
   for (const [y,r] of [[20.4,20.6],[28.4,19.6],[36.6,18.9]]) {
-    for (let i=0;i<56;i++) {
-      const a = i * Math.PI / 28;
+    for (let i=0;i<(lightModel ? 30 : 56);i++) {
+      const a = i * Math.PI / (lightModel ? 15 : 28);
       bushes.push([Math.sin(a)*r,y,Math.cos(a)*r,1.08+random()*.82,a,.88+random()]);
     }
   }
-  groveLayer(parent,treeShape(blossom,7),canopy,70,time,focus)(0,0);
-  groveLayer(parent,meadowShape(fern,'bush',15),bushes,70,time,focus)(0,0);
-  if (flowers.length) groveLayer(parent,meadowShape(fern,'flowers',29),flowers,70,time,focus)(0,0);
+  groveLayer(parent,treeShape(blossom,7,!lightModel),canopy,70,time,focus)(0,0);
+  groveLayer(parent,meadowShape(fern,'bush',15,lightModel),bushes,70,time,focus)(0,0);
+  if (flowers.length) groveLayer(parent,meadowShape(fern,'flowers',29,lightModel),flowers,70,time,focus)(0,0);
   if (!inTown) petals(parent,time,false);
 }

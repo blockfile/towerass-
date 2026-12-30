@@ -4,6 +4,7 @@
  * people far away or out of sight are posed less often, and only the nearest few throw a real shadow.
  */
 import * as THREE from 'three';
+import { compactScene } from '../lib/graphics.js';
 import { advanceJump } from '../three/travel.js';
 import { loadWeapons, weaponHere } from '../three/forge/load.js';
 import { damp, ease } from '../three/kit.js';
@@ -28,6 +29,7 @@ export class Crowd {
   constructor(root) {
     this.root = root;
     this.wardrobe = new Wardrobe();
+    this.compact = compactScene();
     this.bodies = new Set();
     this.frame = 0;
     this.shadowAt = 0;
@@ -110,7 +112,10 @@ export class Crowd {
       const k = ease(b.grow);
       mesh.scale.set(0.35 + 0.65 * k, Math.max(0.001, k), 0.35 + 0.65 * k);
       b.d = V.set(b.x, b.y + 1, b.z).distanceTo(camera.position);
-      b.seen = view.intersectsSphere(sphere.set(V, 2));
+      // Preserve the aerial map and arrival. At street height a person at
+      // the other end of town covers only a handful of phone pixels.
+      const far = this.compact && camera.position.y < 14 && b.d > 45;
+      b.seen = !far && view.intersectsSphere(sphere.set(V, 2));
       b.due += dt;
       if ((this.frame + b.id) % (b.seen ? everyAt(b.d) : 12) === 0) {
         fig.pose(Math.min(b.due, 0.25), time, b.speed, b.turn, jump);
@@ -119,7 +124,7 @@ export class Crowd {
       if (n < MOST && b.seen && !b.hidden) {
         this.blobs.setMatrixAt(n++, M.compose(V.set(b.x, b.y + 0.025, b.z), Q, S.setScalar(k)));
       }
-      mesh.visible = !b.hidden;
+      mesh.visible = !b.hidden && !far;
     }
     this.blobs.count = n;
     if (n) this.blobs.instanceMatrix.needsUpdate = true;

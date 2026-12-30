@@ -1,6 +1,6 @@
 /**
  * The town's camera: low behind the hero so that the Tower stands over everything, turned by hand, never inside a house.
- * Two other views blend with it: the arrival, down along the Tower, and the map, from above.
+ * Two other views blend with it: the arrival over the bay, and the map, from above.
  */
 import * as THREE from 'three';
 import { TOWN_BOUNDS, townHeight } from '@ascension/shared';
@@ -34,7 +34,10 @@ const gentle = (t) => t * t * t * (t * (6 * t - 15) + 10);
 /** How far a point is outside the walkable ground, whose corners are round. */
 function outside(x, z) {
   const b = TOWN_BOUNDS;
-  const dx = Math.max(b.x0 + b.corner - x, x - b.x1 + b.corner, 0);
+  // No buildings behind the beach. Let the camera follow out over the
+  // water, then ease back in around the two headlands.
+  const reach = 13 * THREE.MathUtils.smoothstep(z,42,57) * (1-THREE.MathUtils.smoothstep(z,100,114));
+  const dx = Math.max(b.x0 - reach + b.corner - x, x - b.x1 + b.corner, 0);
   const dz = Math.max(b.z0 + b.corner - z, z - b.z1 + b.corner, 0);
   return Math.hypot(dx, dz) - b.corner;
 }
@@ -44,8 +47,8 @@ export class TownCamera {
     this.calm = calm;
     this.heading = new TravelHeading();
     this.yaw = 0;
-    this.pitch = 0.07;
-    this.wanted = 9.4;
+    this.pitch = 0.145;
+    this.wanted = 10.4;
     this.dist = this.wanted;
     this.away = this.wanted;
     this.focus = new THREE.Vector3();
@@ -194,19 +197,15 @@ export class TownCamera {
     camera.updateMatrixWorld();
   }
 
-  /** From the top of the Tower down to the hero. Ends exactly where the usual view is, wherever that has got to. */
+  /** From the harbour over the rooftops and down to the hero. Ends exactly where the usual view is, wherever that has got to. */
   descend(dt, target) {
     const s = this.arrival;
     s.t = Math.min(1, s.t + (dt / ARRIVAL) * (s.hurry ? 7 : 1));
     const k = gentle(s.t);
     const { eye } = this;
-    const [a1, r1] = [Math.atan2(eye.x, eye.z), Math.hypot(eye.x, eye.z)];
-    const a = lerp(-1.15, a1, k);
-    const r = lerp(105, r1, k) + Math.sin(k * Math.PI) * 14;
-    const y = lerp(330, eye.y, k);
-    eye.set(Math.sin(a) * r, y, Math.cos(a) * r);
-    // The look stays on the Tower until the town is near.
-    target.set(lerp(0, target.x, k), lerp(292, target.y, k), lerp(0, target.z, k ** 3));
+    const arc = Math.sin(k*Math.PI);
+    eye.set(lerp(-72,eye.x,k), lerp(10,eye.y,k)+arc*18, lerp(96,eye.z,k)+arc*5);
+    target.set(lerp(-41,target.x,1-(1-k)**3), lerp(5,target.y,k), lerp(52,target.z,k*k));
     if (s.t >= 1) this.arrival = null;
   }
 

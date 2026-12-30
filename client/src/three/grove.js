@@ -12,6 +12,7 @@ class Shape {
   rgb = [];
   sway = [];
   faces = [];
+  sprays = [];
   point(x, y, z, c, wind = 0) {
     this.xyz.push(x, y, z);
     this.rgb.push(c.r, c.g, c.b);
@@ -22,6 +23,11 @@ class Shape {
     const g = new THREE.BufferGeometry();
     for (const [name, data, n] of [['position', this.xyz, 3], ['color', this.rgb, 3], ['flex', this.sway, 1]]) {
       g.setAttribute(name, new THREE.Float32BufferAttribute(data, n));
+    }
+    if (this.sprays.length) {
+      const uv = new Float32Array(this.sway.length * 2).fill(-1);
+      for (const start of this.sprays) uv.set([0,0, 1,0, 0,1, 1,1],start*2);
+      g.setAttribute('uv', new THREE.BufferAttribute(uv,2));
     }
     g.setIndex(this.faces);
     return g;
@@ -34,6 +40,19 @@ class Shape {
       y + h * .6, z + reach * .39 * v - side * w * u, tint(color, .9 + side * .23), wind * .47);
     this.point(x + reach * u, y + h, z + reach * v, tint(color, 1.4), wind);
     this.faces.push(i, i+1, i+2, i+1, i+2, i+3);
+  }
+  // Radial sprays stay attached to the crown as the camera orbits it.
+  spray(x,y,z,angle,tilt,width,height,c) {
+    const start = this.sway.length;
+    this.sprays.push(start);
+    const u = Math.sin(angle), w = Math.cos(angle);
+    for (const i of [-1,1]) for (const j of [-1,1]) {
+      const span = width*j, rise = i*height;
+      const lift = rise*Math.sin(tilt) + j*.09;
+      this.point(x+w*span+u*lift, y+rise*Math.cos(tilt), z-u*span+w*lift,
+        tint(c,i===1 ? 1.29 : .76), i===1 ? .135 : .05);
+    }
+    this.faces.push(start,start+1,start+2,start+1,start+3,start+2);
   }
   branch(points, sides, color) {
     const axis = new THREE.Vector3(...points.at(-1)).sub(new THREE.Vector3(...points[0])).normalize();
@@ -58,7 +77,7 @@ class Shape {
 function crown(g, x, y, z, r, h, p, count) {
   // A softly scalloped crown under a spray of leaves. Shadow and sun colours
   // follow the volume of each spray, independent of individual leaf normals.
-  const n = count ? 10 : 6, rings = count ? 6 : 3;
+  const n = count > 12 ? 10 : count ? 8 : 6, rings = count > 12 ? 6 : count ? 4 : 3;
   const local = seeded(Math.floor((x+10)*81+(z+10)*231));
   for (let i = 0; i <= rings; i++) {
     const t = i / rings, first = g.sway.length;
@@ -70,16 +89,22 @@ function crown(g, x, y, z, r, h, p, count) {
       const k = g.point(px, py, pz, c, .052);
       if (i) {
         const next = first + (j+1) % n;
-        g.faces.push(k, next, k-n, next, k-n, next-n);
+        // Skip degenerate triangles at the two poles.
+        if (i < rings) g.faces.push(k, next, k-n);
+        if (i > 1) g.faces.push(next, k-n, next-n);
       }
     }
   }
-  for (let j = 0; j < count; j++) {
-    const a = local()*tau, t = local()*1.84 - .9, w = Math.sqrt(1-t*t)*r;
-    const c = tint(p.shade).lerp(tint(p.leaf), (t+1)*.5).multiplyScalar(.63 + local()*.83);
-    const ox = x + Math.sin(a)*w, oz = z + Math.cos(a)*w;
-    for (let q = -1; q <= 1; q++)
-      g.leaf(ox, y+t*h, oz, a+q*.75, r*.074, (local()-.54)*h*.48, r*(.11+local()*.24), c, .118);
+  // Bands follow the curved canopy, keeping a broken contour even on
+  // the distant model. No sorting or translucent planes between trees.
+  const sprays = count ? count > 12 ? 38 : 19 : 6;
+  for (let j = 0; j < sprays; j++) {
+    const a = j*2.4+local()*.34, t = (j+.5)/sprays * 1.74 - .88;
+    const w = Math.sqrt(1-t*t)*r*(.91+local()*.19);
+    const c = tint(p.shade).lerp(tint(p.leaf), .44+.34*t).multiplyScalar(.93+local()*.48);
+    const scale = count > 12 ? .48 : count ? .62 : .76;
+    g.spray(x+Math.sin(a)*w,y+t*h,z+Math.cos(a)*w,a,(local()-.5)*.58-t,
+      r*scale,h*scale*1.11,c);
   }
 }
 
@@ -89,18 +114,18 @@ export function treeShape(p, seed, fine = true) {
   const bark = p.bark || '#684542';
   const distant = fine === null;
   g.branch([[0,-.45,0,1.08],[0,.38,0,.68],[-.15,1.9,.12,.49],[bend,3.8,0,.41],
-    [bend-.2,5.6,-.31,.3],[.4,7.3,-.72,.16],[.24,9,0,.03]], distant ? 5 : 13, bark);
+    [bend-.2,5.6,-.31,.3],[.4,7.3,-.72,.16],[.24,9,0,.03]], distant ? 5 : fine ? 13 : 8, bark);
   for (let i = 0; !distant && i < 7; i++) {
     const a = i*tau/7, x = Math.sin(a), z = Math.cos(a);
-    g.branch([[0,1.15,0,.37],[x*.62,.28,z*.62,.32],[x*1.6,-.16,z*1.6,.08]], 6, bark);
+    g.branch([[0,1.15,0,.37],[x*.62,.28,z*.62,.32],[x*1.6,-.16,z*1.6,.08]], fine ? 6 : 4, bark);
   }
   for (let i = 0; i < 8; i++) {
     const a = i*2.4 + seed, x = Math.sin(a), z = Math.cos(a);
     const r = (p.pine ? 2.3-i*.25 : 2.05+rng()*1.1) * (i === 7 ? .35 : 1);
     const stem = 3.48+i*.51, y = stem + 1.75 + rng() * .93;
     g.branch([[bend*(1-i*.11),stem,0,.25],[x*r*.53,stem+.74,z*r*.53,.19],
-      [x*r*.9,y-.66,z*r*.9,.115],[x*r,y,z*r,.035]], distant ? 3 : 7, bark);
-    crown(g, x*r, y, z*r, p.pine ? r*.6+.95 : 1.66+rng()*.82, p.pine ? 1.85 : .92+rng()*.62, p, fine ? 53 : distant ? 0 : 10);
+      [x*r*.9,y-.66,z*r*.9,.115],[x*r,y,z*r,.035]], distant ? 3 : fine ? 7 : 4, bark);
+    crown(g, x*r, y, z*r, p.pine ? r*.6+.95 : 1.66+rng()*.82, p.pine ? 1.85 : .92+rng()*.62, p, fine ? 53 : distant ? 0 : 9);
   }
   const geometry = g.geometry();
   geometry.userData.largeTree = fine === true;
@@ -108,12 +133,12 @@ export function treeShape(p, seed, fine = true) {
   return geometry;
 }
 
-export function meadowShape(p, kind, seed) {
+export function meadowShape(p, kind, seed, light = false) {
   const g = new Shape(), rng = seeded(seed);
   if (kind === 'bush') {
-    for (let i = 0; i < 3; i++) crown(g, Math.sin(i*2)*.5, .37+rng()*.19, Math.cos(i*2)*.46, .63, .58, p, 31);
+    for (let i = 0; i < 3; i++) crown(g, Math.sin(i*2)*.5, .37+rng()*.19, Math.cos(i*2)*.46, .63, .58, p, light ? 6 : 31);
   } else {
-    for (let i = 0; i < 27; i++) {
+    for (let i = 0; i < (light ? 11 : 27); i++) {
       const x = rng()-.5, z = rng()-.5, h = .13+rng()*.26;
       const c = tint(p.grass).lerp(tint(p.leaf), rng()*.65).multiplyScalar(.61+1.05*rng());
       g.leaf(x,-.045,z,rng()*tau,.018+rng()*.031,h,h*rng()*.84,c,.083);
@@ -133,12 +158,14 @@ export function meadowShape(p, kind, seed) {
 export function groveLayer(parent, geometry, records, range, clock, focus, inner = 0) {
   if (!records.length) { geometry.dispose(); return () => {}; }
   const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const fans = geometry.attributes.uv ? surface(material, 'fan') : null;
   const bark = geometry.userData.wood ? surface(material,'bark') : null;
   const grain = geometry.userData.rock ? surface(material,'stone') : surface(material,'grass');
-  material.customProgramCacheKey = () => 'grove-' + !!bark + !!geometry.userData.rock;
+  material.customProgramCacheKey = () => 'grove-' + !!bark + !!geometry.userData.rock + !!fans;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,grain);
     if (bark) Object.assign(shader.uniforms,bark);
+    if (fans) Object.assign(shader.uniforms,fans);
     Object.assign(shader.uniforms, { groveTime: clock, heroXZ: focus });
     shader.vertexShader = 'attribute float flex; uniform float groveTime; varying vec3 grovePoint; varying float wood;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', `#include <begin_vertex>
@@ -148,6 +175,8 @@ export function groveLayer(parent, geometry, records, range, clock, focus, inner
       transformed.xz += gust*flex * vec2(sin(wave)+.42*sin(2.3*wave),.54*cos(wave*.73));
       grovePoint = here;
       wood = step(flex,.001);`);
+    if (fans) shader.vertexShader = 'varying vec2 leafCoord;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nleafCoord=uv;');
     shader.fragmentShader = 'uniform vec2 heroXZ; varying vec3 grovePoint; varying float wood; uniform sampler2D barkTex, stoneTex, grassTex; uniform float barkReady, stoneReady, grassReady;\n' + shader.fragmentShader.replace(
       '#include <color_fragment>', `#include <color_fragment>
       vec2 axis = cameraPosition.xz - heroXZ;
@@ -169,11 +198,19 @@ export function groveLayer(parent, geometry, records, range, clock, focus, inner
       float light = sin(dot(grovePoint.xz,vec2(.54,.62))+sin(grovePoint.z*1.23));
       diffuseColor.rgb *= vec3(.81,.86,.96) + vec3(.36,.28,.14)*light;
       diffuseColor.rgb *= .74 + .31*smoothstep(.05,1.54,grovePoint.y);`);
+    if (fans) shader.fragmentShader = 'varying vec2 leafCoord; uniform sampler2D fanTex; uniform float fanReady;\n'+shader.fragmentShader.replace(
+      '#include <color_fragment>', `#include <color_fragment>
+        if (leafCoord.x >= 0.) {
+          vec2 fan=texture2D(fanTex,leafCoord).rg;
+          if(fan.r * fanReady < .41) discard;
+          diffuseColor.rgb *= .53 + fan.g/max(.4,fan.r);
+        }`);
   };
   const mesh = new THREE.InstancedMesh(geometry, material, records.length);
   mesh.castShadow = !!geometry.userData.largeTree;
   mesh.name = 'Wind garden';
-  mesh.frustumCulled = false;
+  // A garden several storeys above the player need not animate in the GPU.
+  mesh.frustumCulled = true;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   parent.add(mesh);
   const tool = new THREE.Object3D();
@@ -196,5 +233,8 @@ export function groveLayer(parent, geometry, records, range, clock, focus, inner
     mesh.instanceMatrix.clearUpdateRanges();
     if (mesh.count) mesh.instanceMatrix.addUpdateRange(0,mesh.count*16);
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.visible = mesh.count > 0;
+    mesh.computeBoundingSphere();
+    mesh.boundingSphere.radius += .65;
   };
 }

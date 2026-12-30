@@ -4,7 +4,11 @@ import { daylightAt } from '../town/daylight.js';
 
 // Fade from the original gold dusk to pale daylight or blue moonlight. The
 // direction stays aligned with the shadows baked into the street geometry.
-export function townLighting(light, tower, fog) {
+export function townLighting(light, tower, fog, town) {
+  const foliage = new Set();
+  town.traverse(mesh => {
+    if (mesh.name === 'Wind garden') foliage.add(mesh.material.color);
+  });
   const sky = tower.sky.material.uniforms;
   const palette = [
     [sky.zenith.value, '#267dc6', '#0c1333'],
@@ -16,12 +20,18 @@ export function townLighting(light, tower, fog) {
     [fog.color, '#b6d6e1', '#3f376c'],
   ].map(([target, day, night]) => [target, target.clone(), new THREE.Color(day), new THREE.Color(night)]);
   return now => {
-    const { day, night } = daylightAt(now);
+    const phase = daylightAt(now);
+    const { day, night } = phase;
+    // Grove shaders bake their leaf lighting to avoid per-pixel lights.
+    // Tint both street trees and the Tower gardens with the changing sky.
+    for (const c of foliage) c.setRGB(.74+.19*day-.62*night, .58+.32*day-.4*night, .72+.16*day-.38*night);
     for (const [target, dusk, noon, moon] of palette) target.copy(dusk).lerp(noon, day).lerp(moon, night);
     light.sun.intensity = 2.7 + day * .38 - night * 1.28;
-    light.sky.intensity = 1.15 + day * .35 - night * .18;
+    light.sky.intensity = 1.15 + day * .14 - night * .18;
+    fog.far = 378 - day * 61;
     sky.glowPower.value = 1.05 - night * .78;
     tower.stars.material.opacity = .6 - .58 * day + .4 * night;
+    return phase;
   };
 }
 

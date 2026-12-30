@@ -13,6 +13,42 @@ export function resolveGraphics(choice, touch, memory, cores) {
   return memory <= 4 || cores <= 4 ? 'Saver' : 'Balanced';
 }
 
+// Snapshot this at scene construction. A resize or thumb press must not
+// regenerate the town, road or actor meshes while someone is walking.
+export function compactScene() {
+  return typeof matchMedia === 'function' && currentGraphics() !== 'High' &&
+    (matchMedia('(pointer: coarse)').matches || currentGraphics() === 'Saver');
+}
+
+// Measure sustained frame time after shader warmup. Change only the 3D
+// buffer. Touch coordinates, labels, map and HUD remain at CSS resolution.
+export class FrameBudget {
+  constructor(min, max) {
+    this.min = min;
+    this.max = max;
+    this.elapsed = this.frames = this.fast = 0;
+    this.warmup = 2;
+  }
+  sample(dt, density) {
+    if (!(dt > 0) || dt > .25) return density;
+    if (this.warmup > 0) {
+      this.warmup -= dt;
+      return density;
+    }
+    this.elapsed += dt;
+    this.frames++;
+    if (this.elapsed < 1.5) return density;
+    const fps = this.frames / this.elapsed;
+    this.elapsed = this.frames = 0;
+    this.fast = fps >= 55 ? this.fast + 1 : 0;
+    if (fps >= 43 && this.fast < 3) return density;
+    this.fast = 0;
+    const next = Math.max(this.min, Math.min(this.max, density + (fps < 43 ? -.125 : .125)));
+    if (next !== density) this.warmup = .65;
+    return next;
+  }
+}
+
 const read = () => {
   try { return localStorage.getItem(KEY); } catch { return null; }
 };

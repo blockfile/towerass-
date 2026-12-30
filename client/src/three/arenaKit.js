@@ -6,11 +6,12 @@
  * gate on the far side (0 = -Z), growing clockwise seen from above, so ry = -angle makes a prop face the centre.
  * Everything drawn inside the disc stays under 0.02 high, so attack warnings always lie on top of it.
  */
+import { compactScene } from '../lib/graphics.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bake, box, clamp, cone, cyl, ico, lerp, octa, part, rough, seeded, smoothstep, solidMaterial, taper, torus } from './kit.js';
 import { cloudGeometry, curve, disposeScene, limb, mist, motes, skyDome, starField, taperRadii } from './sky.js';
-import { masonry } from './surfaces.js';
+import { clad, masonry } from './surfaces.js';
 import { softDot } from './textures.js';
 
 export const R = 12;
@@ -331,7 +332,9 @@ export class Prop {
   cloth = [];
   flames = [];
   add(geo, tint, o) {
-    this.solid.push(part(geo, tint, o));
+    const shape = part(geo, tint, o);
+    if (o?.finish) shape.userData.finish = o.finish;
+    this.solid.push(shape);
     return this;
   }
   lit(geo, tint, power, o) {
@@ -400,7 +403,7 @@ export class Site {
     g.rotation.y = ry;
     g.scale.setScalar(k);
     if (prop.solid.length) {
-      const m = new THREE.Mesh(bake(prop.solid), this.solidMat());
+      const m = new THREE.Mesh(clad(bake(prop.solid), prop.solid), this.solidMat());
       m.castShadow = m.receiveShadow = true;
       g.add(m);
     }
@@ -410,7 +413,7 @@ export class Site {
     return g;
   }
   solidMat() {
-    return (this._solid ??= masonry(solidMaterial({ roughness: 0.82, metalness: 0.05 }), this.viewer));
+    return (this._solid ??= masonry(solidMaterial({ roughness: 0.82, metalness: 0.05 }), this.viewer, true));
   }
   glowMat() {
     return (this._glow ??= new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
@@ -822,7 +825,7 @@ export class Site {
     const sun = new THREE.DirectionalLight(key[0], key[1]);
     sun.position.set(...(key[2] ?? [-3.5, 12, 5])).setLength(30);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(compactScene() ? 1024 : 2048);
     sun.shadow.normalBias = 0.035;
     sun.shadow.bias = -0.0004;
     Object.assign(sun.shadow.camera, { left: -14.5, right: 14.5, top: 14.5, bottom: -14.5, near: 8, far: 52 });
@@ -910,7 +913,7 @@ export class Site {
       this.add(new THREE.Mesh(g, solidMaterial({ side: THREE.DoubleSide, roughness: 1 })));
     }
     if (this.all.solid.length) {
-      const m = new THREE.Mesh(bake(this.all.solid), this.solidMat());
+      const m = new THREE.Mesh(clad(bake(this.all.solid), this.all.solid), this.solidMat());
       m.castShadow = m.receiveShadow = true;
       this.add(m);
     }
