@@ -544,6 +544,29 @@
 .travel-actions { position: absolute; display: flex; gap: 8px; right: max(12px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); pointer-events: auto; z-index: 12; }
 .travel-actions button { touch-action: none; user-select: none; font-size: 14px; min-height: 50px; min-width: 62px; --edge: #edc57f; --face: #172338; }
 .travel-actions button:active { --face: #20635d; }
+/* Walking and combat controls share the screen. The route chooser on
+   repeat runs sits above the actual height of the two hotbar rows. */
+.combat-hud.on-road:not(.uses-touch) {
+  display: grid; align-content: end; justify-items: center; gap: 10px;
+  padding-bottom: max(9px, env(safe-area-inset-bottom));
+}
+.combat-hud.on-road:not(.uses-touch) :is(.hud-directions, .hud-dock) {
+  position: relative; inset: auto; transform: none;
+}
+.combat-hud.on-road:not(.uses-touch):has(.spell-cast:not([hidden])) .hud-directions {
+  visibility: hidden;
+}
+.combat-hud.on-road .travel-actions {
+  right: auto; left: max(12px, env(safe-area-inset-left)); bottom: calc(165px + env(safe-area-inset-bottom));
+}
+.combat-hud.on-road .travel-actions button { min-height: 42px; min-width: 54px; }
+@media (max-width: 560px) {
+  .combat-hud.on-road .travel-actions { bottom: calc(236px + env(safe-area-inset-bottom)); }
+  .combat-hud.uses-touch.on-road .hud-directions {
+    bottom: calc(286px + env(safe-area-inset-bottom)); padding: 4px;
+  }
+  .combat-hud.uses-touch.on-road .hud-directions button { padding: 4px 6px; font-size: 13px; }
+}
 @media (max-width: 700px) {
   .uses-touch .hud-directions { bottom: calc(168px + env(safe-area-inset-bottom)); padding: 6px; }
   .uses-touch .hud-directions > div:first-child { display: none; }
@@ -591,6 +614,11 @@
   .hud-party:has(.hud-allies-large) .hud-hero { row-gap: 2px; padding-block: 4px; }
 }
 @media (min-width: 551px) and (max-height: 520px) {
+  .combat-hud.uses-touch.on-road .hud-route:not(.atlas-ui) .dungeon-map {
+    position: absolute; right: calc(100% + 8px); top: 0; margin: 0;
+    width: min(10vw, 82px); background: var(--ink); border-radius: 8px;
+  }
+  .combat-hud.uses-touch.on-road .hud-directions > div:first-child { display: none; }
   .uses-touch .hud-directions { bottom: max(10px, env(safe-area-inset-bottom)); max-width: calc(100vw - 304px); }
   .uses-touch .hud-directions .slab-btn { padding: 5px 8px; font-size: 14px; }
   .uses-touch .travel-actions { bottom: max(14px, env(safe-area-inset-bottom)); }

@@ -105,7 +105,11 @@ function graph(floorId, roads) {
   return { nodes, edges, paths, main, fields, mini, lanes };
 }
 
-export function patrolPoint(c, t) {
+export function patrolPoint(c, t, member = 0) {
+  if (member) {
+    const theta = member * 2.4 + c.yaw;
+    return { x:c.x + Math.sin(theta) * 4, z:c.z + Math.cos(theta) * 4 };
+  }
   const offset = Math.sin(t * .52 + c.index * 2) * 4.2;
   return { x: c.x + Math.sin(c.yaw) * offset, z: c.z + Math.cos(c.yaw) * offset };
 }

@@ -72,6 +72,10 @@ export function wayEvent(game, e) {
   if (e.k === 'stage') w.regroupAt = e.regroupAt;
   if (e.k === 'votes') w.votes = e.votes;
   if (e.k === 'puzzle') {
+    if (e.puzzle && !w.puzzle) {
+      game.shots.clear();
+      m.dash = m.buffered = m.rollAt = null;
+    }
     w.puzzle = e.puzzle;
     w.gate = w.auto = null;
   }
@@ -96,11 +100,13 @@ export function wayEvent(game, e) {
     w.picks = e.picks;
     w.room = null;
     for (const id of [...game.marks.keys()]) game.unwarn(id);
-    game.shots.clear();
+    game.shots.clear(!!w.lab.atlas);
     for (const r of game.rings.values()) game.dropRing(r);
     game.rings.clear();
-    m.dash = m.buffered = m.rollAt = null;
-    if (!w.lab.atlas) setRoute(game);
+    if (!w.lab.atlas) {
+      m.dash = m.buffered = m.rollAt = null;
+      setRoute(game);
+    }
   }
   if (e.k === 'discovery') {
     w.finds.push(e.find);

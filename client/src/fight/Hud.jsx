@@ -114,7 +114,7 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
     unlockSound();
     if (what === 'dodge') game.input?.hold(what, true);
     if (hold) game.input?.hold(what, true);
-    if (!hold || repeat) game.input?.tap(what, e.timeStamp);
+    game.input?.tap(what, e.timeStamp);
   };
   const up = () => (hold || what === 'dodge') && game.input?.hold(what, false);
   return <button type="button" ref={ref} className={cls} style={style} aria-label={name} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>{inner}</button>;
@@ -160,7 +160,7 @@ function actions(game, me, touch) {
     <Action game={game} what="parry" name="Parry" hint={touch ? null : 'Right'} left={(now) => [m.lockUntil - now, PARRY.recover]} color={SKILL_COLOR.parry} face={picture('parry')} place={at(THUMB.parry)} />
   );
   const dodge = (
-    <Action game={game} what="dodge" name="Dodge" hint={touch ? null : 'Space'} left={(now) => [m.charges ? 0 : m.chargeAt - now, dodgeRecharge(m.stats)]} color={SKILL_COLOR.dodge} face={picture('dodge')} place={at(THUMB.dodge)} foot={touch && <Pips me={me} />} />
+    <Action game={game} what="dodge" name="Dodge" hint={touch ? null : game.travelling ? 'Shift' : 'Space'} left={(now) => [m.charges ? 0 : m.chargeAt - now, dodgeRecharge(m.stats)]} color={SKILL_COLOR.dodge} face={picture('dodge')} place={at(THUMB.dodge)} foot={touch && <Pips me={me} />} />
   );
   return { skills, potions, attack, parry, dodge };
 }
@@ -565,12 +565,12 @@ export default function Hud({ game, leave }) {
   if (!s.me) return null;
   const { me } = s;
   const a = actions(game, me, touch);
-  const pocket = touch || (game.path && game.stage !== 'wave');
+  const pocket = touch || !game.actionsReady;
   /** Nothing can be done: no key may look ready. */
   const idle = me.down || s.offline || me.statuses.some((x) => stopsHero(x.id));
   const items = s.bar && !s.puzzle && !game.over && <ItemBar game={game} bar={s.bar} compact={pocket} idle={idle} boss={ENEMIES[s.boss?.enemyId]} />;
   return (
-    <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', s.boss && 'has-boss', game.onSpan && 'on-span')} data-size={size}>
+    <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', s.boss && 'has-boss', game.onSpan && 'on-span', game.travelling && 'on-road')} data-size={size}>
       <div className={cx('edge is-focus', me.focus && 'is-on')} />
       <div className={cx('edge is-unseen', me.statuses.some((x) => x.id === 'veil') && 'is-on')} />
       <AtFeet game={game} me={me} />
@@ -613,7 +613,7 @@ export default function Hud({ game, leave }) {
       )}
 
       {pocket && items}
-      {game.path && game.stage !== 'wave' ? null : touch ? (
+      {!game.actionsReady ? null : touch ? (
         <div className={cx('pad thumb absolute right-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-10 [&_button]:pointer-events-auto', idle && 'is-idle')}>
           {a.potions}
           {a.skills}

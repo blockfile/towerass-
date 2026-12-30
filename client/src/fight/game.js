@@ -401,13 +401,13 @@ export class Game {
     this.apply(u, [0, 0, 0, yaw, ...rest]);
   }
 
-  add(v) {
+  add(v, patrol) {
     this.units.get(v.id) && this.drop(this.units.get(v.id));
     const hero = v.kind === 'hero';
     // The boss was already built for the rehearsal; the minions there stay in the wings to keep their materials ready.
     const spare = v.boss ? (this.troupe ?? []).findIndex((a) => a.kind === v.enemyId) : -1;
     const reflection = v.mirrorOf && this.units.get(v.mirrorOf)?.view;
-    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(reflection?.classId ?? (hero ? v.classId : v.enemyId), { scale: v.guardian ? 2 : v.miniboss ? MINIBOSS_SCALE : 1, look: reflection?.look ?? v.look, elite: v.crowned, phase: v.id * 1.7 });
+    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : patrol ?? new Actor(reflection?.classId ?? (hero ? v.classId : v.enemyId), { scale: v.guardian ? 2 : v.miniboss ? MINIBOSS_SCALE : 1, look: reflection?.look ?? v.look, elite: v.crowned, phase: v.id * 1.7 });
     actor.object.visible = true;
     const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, ward: v.ward ?? 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: actor.throws, down: false, name: hero ? v.name : reflection ? 'Echo of ' + reflection.name : ENEMIES[v.enemyId].name, override: null };
     // Statuses come with their times. One that runs out is not told.
@@ -622,7 +622,8 @@ export class Game {
         break;
       case 'spawn': {
         if (this.arenaMode && this.units.has(e.unit.id)) break;
-        const s = this.add(e.unit);
+        const s = this.add(e.unit, e.patrol ? this.encounterArt.claim(e.patrol) : undefined);
+        if (e.patrol) break;
         this.vfx.pillar(V.set(s.x, 0, s.z), '#b48cff', { radius: s.radius * 1.3, height: 4, life: 0.8 });
         this.puff(s.x, s.z, '#b48cff', 24, s.radius);
         s.risenAt = e.at;
@@ -1315,6 +1316,9 @@ export class Game {
   get travelling() {
     return this.stage === 'way' && !this.path?.gate?.at && !this.path?.puzzle;
   }
+  get actionsReady() {
+    return !this.path || this.stage === 'wave' || this.travelling;
+  }
 
   /** A key or button went down. `stamp` is the event's own time. */
   press(what, stamp) {
@@ -1329,10 +1333,12 @@ export class Game {
       if (this.travelling && beginJump(m.u.actor)) net.send({ t: 'jump', at: net.now() });
       return;
     }
-    if (this.path && this.stage !== 'wave') return;
+    if (!this.actionsReady) return;
     this.pressed[what] = net.now();
     const at = Math.min(net.now(), net.at(stamp));
-    if (what === 'dodge') this.dodge(at);
+    if (what === 'attack') {
+      if (!m.buffered && !this.unseen.waits(this.input)) this.cast(m.skills[0], at);
+    } else if (what === 'dodge') this.dodge(at);
     else if (what === 'parry') this.parry(at);
     else if (what === 'health' || what === 'mana') {
       if (m.potions[what] < 1) return void this.float(m.u, `No ${what} draughts`, 'note');
@@ -1412,7 +1418,7 @@ export class Game {
 
   cast(id, at, pressed = false, allyId = this.me.allyId, held = false) {
     const m = this.me;
-    if (this.path && this.stage !== 'wave') return false;
+    if (!this.actionsReady) return false;
     if (m.glide && this.input.held.has('dodge') && !m.bound.space.strikes) return false;
     const now = net.now();
     const free = castOffer(m.freeCasts[id], now, held);
@@ -1501,7 +1507,8 @@ export class Game {
       go(m.x + fx * d, m.z + fz * d, 0.2);
     } else if (s.kind === 'leap') go(tx, tz, Math.max(0.15, hit - now));
     else if (s.kind === 'blink') {
-      const prey = this.nearest(tx, tz);
+      const live = this.nearest(tx, tz);
+      const prey = this.path?.atlas ? this.encounterArt.aim(tx, tz, live, s.r) : live;
       if (!prey || Math.hypot(prey.x - m.x, prey.z - m.z) > s.range + 3) return;
       const [fx, fz] = forward(prey.yaw);
       const back = prey.radius + 1;
@@ -1537,7 +1544,11 @@ export class Game {
     return null;
   }
   aimPoint() {
-    return this.pointerPoint() ?? this.nearest(this.me.x, this.me.z);
+    const pointer = this.pointerPoint();
+    if (pointer) return pointer;
+    const { x, z } = this.me;
+    const target = this.nearest(x, z);
+    return this.path?.atlas ? this.encounterArt.aim(x, z, target) : target;
   }
   heroes() {
     return [...this.units.values()].filter(u => u.kind === 'hero' && !u.hostile);

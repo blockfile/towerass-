@@ -9,7 +9,7 @@
  * on it. The first is where they were last seen, the next ones lie around it, wherever the hero really is.
  */
 import { TIRED, UNSEEN, isBehind, yawTo } from '@ascension/shared';
-import { dist } from './measure.js';
+import { dist, localTarget } from './measure.js';
 
 /** Longest way to one spot, and the time spent looking about there, in seconds. */
 const LEG = 1.8;
@@ -81,7 +81,7 @@ export const unseen = {
   },
   /** Whom an enemy can strike at: everyone it sees, or the spot where it searches. Empty only when nobody stands. */
   marks(foe) {
-    const local = h => !foe.home || dist(h, foe.home) < (foe.home.chief ? foe.home.r : 17);
+    const local = h => localTarget(foe, h);
     if (!foe.boss) {
       const bait = this.standing().filter((h) => h.decoy?.until > this.now && local(h.decoy) && dist(foe, h.decoy) <= h.bound.space.reach);
       if (bait.length) return bait.map((h) => h.decoy);

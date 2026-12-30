@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { ENEMIES, MINIBOSS_SCALE, PATTERNS } from '@ascension/shared';
+import { ENEMIES, MINIBOSS_SCALE, PATTERNS, packPoint, patrolPoint } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
 import { rollRewards } from '../src/game/loot.js';
-import { hero, run } from './support/arena.js';
+import { cast, hero, press, run } from './support/arena.js';
 
 function start(floorId, count = 1, opts = {}) {
   const heroes = Array.from({length:count}, (_,i) => ({
@@ -23,6 +23,108 @@ function clear(f, camp) {
   run(f,.1);
   expect(camp.done).toBe(true);
 }
+
+it.each([true, false])('lets heroes shoot, buff and defend between fights (Explore %s)', explore => {
+  const f = start(6,1,{explore, heroes:[hero(0,'archer',{skills:{windstep:1}})]});
+  const h = f.heroes[0];
+  const mana = h.mana;
+  press(f,h,'cast',f.now,{skill:'windstep'});
+  run(f,.4);
+  expect(h.statuses.has('swift')).toBe(true);
+  expect(h.mana).toBeLessThan(mana);
+  const ready = h.ready.windstep;
+  press(f,h,'cast',f.now,{skill:'windstep'});
+  expect(run(f,.15).some(e => e.k === 'deny' && e.why === 'cooldown')).toBe(true);
+  expect(h.ready.windstep).toBe(ready);
+  press(f,h,'cast',f.now,{skill:'twinShot',yaw:0});
+  const shots = run(f,1).find(e => e.k === 'shots');
+  expect(shots.list).toHaveLength(2);
+  expect(f.stage).toBe('way');
+  expect(f.foes).toHaveLength(0);
+  press(f,h,'dodge',f.now,{dx:1});
+  expect(h.charges).toBeLessThan(h.maxCharges);
+});
+
+it('lands the opening arrow on the visible pack before proximity aggro and keeps the same foes on approach', () => {
+  const f = start(6,1,{heroes:[hero(0,'archer',{level:100,attrs:{dex:99}})]});
+  const h = f.heroes[0], p = f.atlas.packs[0];
+  const aim = packPoint(f.lab.atlas,p.lane,0,f.now+.6);
+  expect(Math.hypot(h.x-aim.x,h.z-aim.z)).toBeGreaterThan(12);
+  cast(f,h,h.basic,aim);
+  run(f,.25);
+  expect(f.stage).toBe('way');
+  const events = run(f,.7);
+  expect(events.filter(e=>e.k==='spawn').map(e=>e.patrol)).toEqual(
+    Array.from({length:p.count},(_,i)=>'pack'+p.lane+':'+i));
+  expect(f.stage).toBe('wave');
+  const hit = f.foes.find(o => o.hp < o.maxHp);
+  expect(hit.home).toBe(p);
+  const hp = hit.hp;
+  arrive(f,p);
+  expect(f.foes.filter(o=>o.home===p)).toHaveLength(p.count);
+  expect(f.foes.find(o=>o.id===hit.id).hp).toBe(hp);
+});
+
+it.each(['skyfallVolley','thornSnare','horizonShot','fireball'])('can open against an unaware patrol with %s', skill => {
+  const heroClass = skill === 'fireball' ? 'mage' : 'archer';
+  const f = start(6,1,{heroes:[hero(0,heroClass,{level:100,skills:{[skill]:1},attrs:{dex:99}})]});
+  const h = f.heroes[0];
+  const aim = packPoint(f.lab.atlas,0,0,f.now+.6);
+  cast(f,h,skill,aim);
+  const events = run(f,4);
+  expect(events.some(e=>e.k==='dmg' && e.by===h.id)).toBe(true);
+  expect(f.atlas.packs[0].active).toBe(true);
+  expect(events.filter(e=>e.k==='spawn')).toHaveLength(f.atlas.packs[0].count);
+});
+
+it('lets a long-range group pursue the shooter without targeting an uninvolved scout', () => {
+  const archer = hero(0,'archer',{level:100,skills:{horizonShot:1},attrs:{dex:99}});
+  const f = start(40,2,{heroes:[archer,hero(1,'mage')]});
+  const [h,other] = f.heroes;
+  const pack = f.atlas.packs[0];
+  const d = Math.hypot(h.x-pack.x,h.z-pack.z);
+  f.jump(h,pack.x+(h.x-pack.x)*18/d,pack.z+(h.z-pack.z)*18/d);
+  f.jump(other,h.x,h.z);
+  cast(f,h,'horizonShot',pack);
+  run(f,4);
+  const target = f.foes.find(o=>o.home===pack && o.hp < o.maxHp);
+  expect(target).toBeTruthy();
+  expect(f.marks(target)).toEqual([h]);
+});
+
+it('allows area attacks on patrolling escorts but protects the miniboss entrance', () => {
+  const f = start(6);
+  const c = f.atlas.camps[0];
+  const pos = patrolPoint(c,f.now,1);
+  expect(c.active).toBe(false);
+  const mini = f.atlas.camps.at(-1);
+  expect(f.foesIn({k:'circle',x:mini.x,z:mini.z,r:5})).toHaveLength(0);
+  expect(mini.active).toBe(false);
+  const hits = f.foesIn({k:'circle',...pos,r:1});
+  expect(hits.some(o=>o.home===c && o.enemyId===c.members[1])).toBe(true);
+  expect(f.foes.filter(o=>o.home===c)).toHaveLength(c.members.length);
+});
+
+it('keeps a scout’s spell and projectile across a pack clear and cancels pending attacks at the seal', () => {
+  const f = start(6,2,{heroes:[hero(0,'mage'),hero(1,'archer')]});
+  const [mage,archer] = f.heroes;
+  const p = f.atlas.packs[0];
+  arrive(f,p,archer);
+  cast(f,mage,'fireball',{x:mage.x,z:mage.z+3});
+  cast(f,archer,archer.basic,{x:mage.x,z:mage.z});
+  for (const foe of f.foes) f.kill(foe);
+  run(f,.1);
+  expect(f.stage).toBe('way');
+  expect(mage.casting).toBeTruthy();
+  expect(f.shots.some(s=>s.h===archer)).toBe(true);
+  expect(run(f,.5).some(e=>e.k==='shots' && e.by===mage.id)).toBe(true);
+  cast(f,mage,'fireball');
+  f.startPuzzle();
+  expect(mage.casting).toBeFalsy();
+  expect(f.shots).toHaveLength(0);
+  press(f,archer,'cast',f.now,{skill:archer.basic});
+  expect(f.shots).toHaveLength(0);
+});
 
 it('connects all 99 maps to the seal, climb and real boss without skipping any required encounters', () => {
   for (let id = 1; id <= 99; id++) {

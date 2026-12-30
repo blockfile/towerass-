@@ -1,4 +1,5 @@
 import { spendArrows } from './loadout.js';
+import { contactPatrols } from './journey.js';
 import { beginRage, rageFloor } from './rage.js';
 import { cardSkill, weaponContact, weaponElement, propertyRate, FAVORED_SIZE, SIZE_BONUS, ITEM_TEMPLATES } from '@ascension/shared';
 import { buffCards, spent, interruptedCards, refreshPace } from './cardActions.js';
@@ -225,6 +226,12 @@ export const skills = {
     if (skill.kind === 'dash' || skill.kind === 'leap') this.allow(h, skill.range + 0.4, at);
     if (skill.kind === 'blink') {
       this.allow(h, skill.range + 4, at);
+      if (this.atlas) {
+        const aim = { x:job.tx, z:job.tz };
+        const gap = (p, radius) => dist(aim,p) - radius;
+        const live = this.nearestFoe(aim.x,aim.z);
+        contactPatrols(this, aim, skill.r, (p,r) => gap(p,r) <= skill.r, gap, live ? gap(live,live.radius) : Infinity);
+      }
       job.prey = this.nearestFoe(job.tx, job.tz);
     }
     if (!this.boundBlow(h, job, hit)) {
@@ -294,7 +301,7 @@ export const skills = {
       case 'nova':
         return this.foesIn({ k: 'circle', x: h.x, z: h.z, r: skill.r });
       case 'aid':
-        return skill.r ? this.foesIn({ k: 'circle', x: h.x, z: h.z, r: skill.r }) : [];
+        return skill.r && skill.to.length ? this.foesIn({ k: 'circle', x: h.x, z: h.z, r: skill.r }) : [];
       case 'line':
         if (skill.from) return this.homeward(h, job ?? {}, skill);
         return this.foesIn({ k: 'line', x: h.x, z: h.z, yaw, len: skill.range, w: skill.w });
@@ -312,7 +319,9 @@ export const skills = {
     }
   },
   foesIn(shape) {
-    return this.foes.filter((f) => !f.dead && inShape(shape, f.x, f.z, f.radius + 0.15));
+    const touches = (p, radius) => inShape(shape, p.x, p.z, radius + .15);
+    if (this.atlas) contactPatrols(this, shape, shape.r ?? shape.len + shape.w, touches);
+    return this.foes.filter(f => !f.dead && touches(f, f.radius));
   },
   nearestFoe(x, z) {
     let best = null;
@@ -325,6 +334,10 @@ export const skills = {
   /** A cast hits these enemies at one moment. `share` lowers the damage of side shots. */
   strike(h, foes, job, share = 1) {
     const { skill } = job;
+    if (this.atlas) for (const foe of foes) {
+      const home = foe.home;
+      if (home && !home.chief && dist(h,home) >= 17) home.shooter = h.id;
+    }
     // Roll once per target, before consuming marks, granting mana or triggering on-hit effects.
     if (attackStat(skill) === 'atk') foes = foes.filter(foe => {
       if (foe.dead || this.sleeping(foe) || job.missed?.has(foe.id)) return false;

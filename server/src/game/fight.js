@@ -166,7 +166,7 @@ export class Fight {
       h.landAt = this.now + JUMP_TIME;
       this.emit('jump', { id: h.id, at: this.now });
     } else if (m.t === 'glide.end') h.glideUntil = 0;
-    else if (this.stage === 'way' || (this.lab && this.stage === 'intro')) return;
+    else if (this.shut || (this.lab && this.stage === 'intro')) return;
     else if (m.t === 'dodge') this.dodge(h, m);
     else if (m.t === 'parry') this.parry(h, m);
     else if (m.t === 'cast') this.cast(h, m);
@@ -448,7 +448,8 @@ export class Fight {
     foe.speed *= speedScale;
     if (this.lab) this.applyDiscovery(foe);
     this.foes.push(foe);
-    this.emit('spawn', { unit: this.foeView(foe), at: r3(this.now), wake: r3(foe.inertUntil) });
+    this.emit('spawn', { unit: this.foeView(foe), at: r3(this.now), wake: r3(foe.inertUntil),
+      ...(options.patrol && { patrol: options.patrol }) });
     return foe;
   }
 

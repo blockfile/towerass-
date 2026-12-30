@@ -151,8 +151,7 @@ export const way = {
       }
     }
     if (!stop) {
-      for (const f of this.fields) this.emit('fieldEnd', { id: f.id });
-      this.fields = [];
+      this.clearWayEffects();
       return void this.takeBreath(true);
     }
     this.room = room;
@@ -169,25 +168,34 @@ export const way = {
     this.spawnDiscovery();
     this.waveSize += this.foes.filter(f => f.discovery && !f.dead).length;
   },
-  roomWon() {
-    this.trial = this.trialView = this.terrainView = this.terrain = null;
-    const sign = this.signs[this.picks.length]?.[this.room];
-    if (!this.atlas) this.picks.push(this.room);
+  clearWayEffects() {
     this.shots = [];
-    this.rings = [];
-    this.blows = [];
     this.effects = [];
     for (const f of this.fields) this.emit('fieldEnd', { id: f.id });
     this.fields = [];
     for (const j of this.jars) this.emit('fieldEnd', { id: j.id });
     this.jars = [];
     this.boundEffects = [];
+    for (const h of this.heroes) if (!h.gone) {
+      const cancelled = this.cancelCast(h);
+      if (cancelled) this.tellCancel(h, cancelled);
+    }
+  },
+  roomWon() {
+    this.trial = this.trialView = this.terrainView = this.terrain = null;
+    const sign = this.signs[this.picks.length]?.[this.room];
+    // A dead pack isn't a room transition. Other scouts may be mid-cast.
+    if (this.atlas) this.shots = this.shots.filter(s => s.side === 'hero');
+    else {
+      this.picks.push(this.room);
+      this.clearWayEffects();
+    }
+    this.rings = [];
+    this.blows = [];
     this.emit('open', { picks: [...this.picks] });
     for (const h of this.heroes) if (!h.gone) {
       if (h.down) this.raise(h);
-      const cancelled = this.cancelCast(h);
       if (!this.atlas || this.atlas.roomRelief) this.fillMana(h, RELIEF);
-      if (cancelled) this.tellCancel(h, cancelled);
     }
     if (sign) {
       this.finds.push(sign);

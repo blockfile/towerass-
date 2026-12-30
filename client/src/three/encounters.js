@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MINIBOSS_SCALE, packPoint, patrolPoint } from '@ascension/shared';
+import { ENEMIES, MINIBOSS_SCALE, packPoint, patrolPoint } from '@ascension/shared';
 import { CLEAR, clearing } from './clear.js';
 import { encounterModel } from './encounterProps.js';
 import { clamp, solidMaterial } from './kit.js';
@@ -206,6 +206,7 @@ export function createEncounters(game, Actor) {
   }
 
   function preview(marker, m, now, time) {
+    if (marker.claimed) return;
     const { x,z } = m.index == null ? m : patrolPoint(m, now);
     const pos = marker.group.position;
     const dt = clamp(now - (marker.at ?? now), 0, .1);
@@ -218,7 +219,7 @@ export function createEncounters(game, Actor) {
     }
     marker.group.visible = true;
     if (!marker.actor && Actor && m.enemyId) {
-      marker.actor = new Actor(m.enemyId, { elite: m.kind === 'atlasMini' || !!m.rare, scale:m.kind === 'atlasMini' ? MINIBOSS_SCALE : 1 });
+      marker.actor = new Actor(m.enemyId, { elite: m.kind === 'atlasMini' || !!m.rare || !!m.elite, scale:m.kind === 'atlasMini' ? MINIBOSS_SCALE : 1 });
       root.add(marker.actor.object);
       pos.set(x, 0, z);
     }
@@ -237,12 +238,13 @@ export function createEncounters(game, Actor) {
     if (m.kind === 'atlasCamp') marker.prop.position.y = (actor?.height ?? 1.4) + .44 + .068 * Math.sin(time * 2.1);
   }
 
-  // Only model the nearby groups. Once they notice a hero, the server's
-  // combat units take over at these same positions.
+  // The same actors go from walking their route to reacting to a hit.
   function roaming(key, pack, now, time) {
-    if (pack.active || !game.path?.lab?.atlas?.lanes?.[pack.lane]) return;
+    const camp = pack.kind === 'atlasCamp';
+    if (pack.active || (!camp && !game.path?.lab?.atlas?.lanes?.[pack.lane])) return;
     if (game.me && Math.hypot(game.me.x - pack.x, game.me.z - pack.z) > 32) return;
-    for (let i = 0; i < pack.count; i++) {
+    // The camp leader already has its own marker.
+    for (let i = camp ? 1 : 0; i < (camp ? pack.members?.length : pack.count); i++) {
       const id = key + ':' + i;
       let marker = active.get(id);
       if (!marker) {
@@ -250,8 +252,9 @@ export function createEncounters(game, Actor) {
         active.set(id, marker);
       }
       marker.frame = frame;
-      const point = packPoint(game.path.lab.atlas, pack.lane, i, now);
-      preview(marker, { ...point, enemyId:i % 2 ? pack.other : pack.enemyId, rare:pack.rare && !i }, now, time);
+      const point = camp ? patrolPoint(pack, now, i) : packPoint(game.path.lab.atlas, pack.lane, i, now);
+      const enemyId = camp ? pack.members[i] : i % 2 ? pack.other : pack.enemyId;
+      preview(marker, { ...point, enemyId, rare:pack.rare && !i }, now, time);
     }
   }
 
@@ -276,18 +279,41 @@ export function createEncounters(game, Actor) {
   }
 
   return {
+    claim(key) {
+      const marker = active.get(key);
+      if (!marker) return;
+      const actor = marker.actor;
+      marker.actor = null;
+      marker.claimed = true;
+      return actor;
+    },
+    // Touch and keyboard aim can see the same patrols as mouse players.
+    aim(x, z, best, reach = 24) {
+      let range = best ? Math.hypot(x-best.x,z-best.z) - best.radius : Infinity;
+      for (const { actor, kind } of active.values()) {
+        if (!actor?.object.visible || kind === 'atlasMini') continue;
+        const point = actor.object.position;
+        const radius = ENEMIES[actor.kind].radius;
+        const dx = point.x - x, dz = point.z - z, d = Math.hypot(dx,dz);
+        if (d > reach + radius || d - radius >= range || (d > .01 && game.ground.edge(x,z,dx/d,dz/d,0) < d)) continue;
+        range = d - radius;
+        best = {x:point.x,z:point.z,radius,yaw:actor.object.rotation.y};
+      }
+      return best;
+    },
     update(view, now) {
       frame++;
       const time = game.calm ? 0 : now;
       for (let i = 0; i < (view?.length ?? 0); i++) {
         for (const m of view[i]?.markers ?? []) {
-          const key = i + ':' + m.id;
+          const key = view[i].atlas ? m.id : i + ':' + m.id;
           const kind = m.kind;
           if (kind === 'atlasPack') {
             roaming(key, m, now, time);
             continue;
           }
           if (atlasColors[kind] && (m.done || kind === 'atlasCamp' && m.active)) continue;
+          if (kind === 'atlasCamp') roaming(key, m, now, time);
           let marker = active.get(key);
           if (marker?.kind !== kind || marker.type !== m.type) {
             if (marker) remove(marker);

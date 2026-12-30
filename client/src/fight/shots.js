@@ -109,8 +109,9 @@ export class Shots {
     this.all.delete(id);
     return s;
   }
-  clear() {
-    this.all.clear();
+  clear(keepHeroShots = false) {
+    if (!keepHeroShots) return this.all.clear();
+    for (const [id, shot] of this.all) if (shot.foe) this.all.delete(id);
   }
 
   update(now, dt, camera, vfx) {

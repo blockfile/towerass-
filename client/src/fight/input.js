@@ -50,7 +50,12 @@ export class Input {
       if (this.pointer === 'touch' || !onArena(e)) return;
       e.preventDefault();
       document.activeElement?.blur?.();
-      if (e.button === 0) this.held.add('attack');
+      if (e.button === 0) {
+        this.point(e);
+        this.held.add('attack');
+        // A short click may start and finish between render frames.
+        this.press('attack', e.timeStamp);
+      }
       if (e.button === 2) this.press('parry', e.timeStamp);
     }, o);
     window.addEventListener('mouseup', (e) => e.button === 0 && this.held.delete('attack'), o);
@@ -80,6 +85,7 @@ export class Input {
       else if (!e.repeat) this.held.add(what);
     }
     if (down && e.repeat && DIRECTIONS.includes(what)) return;
+    if (what === 'attack' && down && !e.repeat) this.press(what, e.timeStamp);
     if (HELD.has(what)) return void (down ? this.held.add(what) : this.held.delete(what));
     if (down && !e.repeat) this.press(what, e.timeStamp);
   }

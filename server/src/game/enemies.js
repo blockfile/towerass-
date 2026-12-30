@@ -2,7 +2,7 @@ import { finishRage } from './rage.js';
 import { onBreak } from './cardDamage.js';
 /** What enemies do: choosing a target and an attack, warning, striking, breaking and dying. Methods of Fight. */
 import { BREAK, EFFECT, ENDGAME_FLOOR, GRACE, PATTERNS, forward, inShape, yawTo } from '@ascension/shared';
-import { PAD, dist, lerp, r2, r3, tidyShape } from './measure.js';
+import { PAD, dist, lerp, r2, r3, tidyShape, localTarget } from './measure.js';
 
 const steps = new Map();
 /** Split a pattern into beats: a step and everything that happens `together` with it. */
@@ -136,7 +136,7 @@ export const enemies = {
     if (foe.motion) this.runMotion(foe);
     // A displacement or chain of leaps must not strand a patrol on a
     // neighbouring road. Returning preserves damage and the current phase.
-    if (foe.home && dist(foe.home, foe) > 21) {
+    if (foe.home && dist(foe.home, foe) > (foe.home.shooter != null ? 33 : 21)) {
       this.interrupt(foe);
       foe.x = foe.home.x;
       foe.z = foe.home.z;
@@ -203,7 +203,7 @@ export const enemies = {
   mayAttack(foe) {
     const busy = this.foes.filter(f => f !== foe && !f.boss && !f.dead && (!foe.home || f.home === foe.home) && (f.plan || f.want)).length;
     const party = this.standing();
-    const nearby = foe.home ? party.filter(h => dist(h, foe.home) < 17) : party;
+    const nearby = foe.home ? party.filter(h => localTarget(foe,h)) : party;
     return busy < Math.ceil(nearby.length / 2) + (this.stage === 'wave' && this.floorId > 10 ? 1 : 0);
   },
 

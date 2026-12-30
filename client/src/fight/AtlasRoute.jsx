@@ -170,21 +170,21 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
           {roadProgress}
           <p className="atlas-hint">{task.hint}</p>
         </>}
-      </aside>
-      {hazard && <div className="atlas-alert" role="status">{hazard.label || 'Trap'} · {walking ? 'Jump or run clear' : 'Dodge or move clear'}</div>}
-      {!open && walking && !me.down && <div className="hud-directions atlas-actions">
-        <div>{gate?.by ? 'Gather in ' + Math.max(0, Math.ceil(gate.by - net.now())) + 's' : w.auto != null ? 'Move to stop' :
-          target?.kind === 'atlasExit' ? stairSeal(lab.floorId).name : journal.site}</div>
+      {!open && walking && !me.down && <div className="atlas-actions">
+        {gate?.by ? <div>Gather in {Math.max(0, Math.ceil(gate.by - net.now()))}s</div> :
+          target?.kind === 'atlasExit' && <div>{stairSeal(lab.floorId).name}</div>}
         {atStair ? <span>Waiting for your party</span> : target && (
           <button type="button" aria-pressed={w.auto === target.id} onClick={() => choose(target)} style={{ '--target': ink[icon(target)] }}>
             {to && <svg aria-hidden="true" viewBox="-7 -7 14 14" style={{ transform: 'rotate(' + Math.atan2(to.x - me.x, me.z - to.z) + 'rad)' }}>
               <path d="M0-6 5 5 0 3-5 5Z" fill="currentColor" />
             </svg>}
-            <b>{direction(target)}</b> {meters(target)}
+            <b>{direction(target)} · {meters(target)}</b>
           </button>)}
         {canReturn && <button type="button" onClick={() => travel('atlas.return')}>Take shortcut</button>}
         {regroup && <button type="button" onClick={() => travel('regroup')}>Regroup at stairs</button>}
       </div>}
+      </aside>
+      {hazard && <div className="atlas-alert" role="status">{hazard.label || 'Trap'} · {walking ? 'Jump or run clear' : 'Dodge or move clear'}</div>}
     </>
   );
 }

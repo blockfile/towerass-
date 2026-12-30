@@ -96,6 +96,7 @@ export const stairPuzzle = {
   puzzleView() { return view(this); },
 
   startPuzzle() {
+    this.clearWayEffects();
     this.wait = null;
     this.discoveryView = null;
     const p = this.puzzle = {

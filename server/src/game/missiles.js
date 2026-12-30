@@ -1,4 +1,5 @@
 import { spendArrows } from './loadout.js';
+import { contactPatrols } from './journey.js';
 import { parryBreak } from './cardDamage.js';
 /** Shots of both sides, and the rings that spread from an enemy's slam. Methods of Fight. */
 import { skillAt, GRACE, PARRY, forward, shotYaw } from '@ascension/shared';
@@ -25,7 +26,7 @@ export const missiles = {
         id: this.nextId++, by: h.id, h, job, side: 'hero', x: from.x + fx * 0.5, z: from.z + fz * 0.5, vx: fx * skill.speed, vz: fz * skill.speed, r: skill.size, born, until, fx: skill.fx,
         arrow: i < paid ? arrow : null, share: side && skill.sides ? skill.sides : 1, through: skill.pierce ? new Set() : null,
       };
-      if (this.atlas && this.stage === 'wave') {
+      if (this.atlas && (this.stage === 'way' || this.stage === 'wave')) {
         const reach = this.ground.edge(s.x, s.z, fx, fz, 0);
         if (reach < skill.range) {
           s.until = born + reach / skill.speed;
@@ -68,7 +69,7 @@ export const missiles = {
       // Enemy shots are judged a moment late, like blows, so late answers still count.
       const t = s.side === 'foe' ? this.now - GRACE : this.now;
       if (t < s.born) continue;
-      const elapsed = (s.wall ? Math.min(t, s.until) : t) - s.born;
+      const elapsed = (s.wall || (this.atlas && s.side === 'hero') ? Math.min(t, s.until) : t) - s.born;
       const x = s.x + s.vx * elapsed;
       const z = s.z + s.vz * elapsed;
       if (s.side === 'foe' ? this.shotAtHeroes(s, x, z, t) : this.shotAtFoes(s, x, z)) {
@@ -113,11 +114,18 @@ export const missiles = {
     const lz = z - pz;
     // Closest approach on this tick's stretch of the flight: fast shots must not skip over a small body.
     const along = (f) => Math.min(1, Math.max(0, ((f.x - px) * lx + (f.z - pz) * lz) / (lx * lx + lz * lz || 1)));
-    const touched = this.foes.filter((f) => {
-      if (f.dead || s.through?.has(f.id) || (s.job.skill.bolts && this.sleeping(f))) return false;
+    const touches = (f, radius) => {
       const k = along(f);
-      return Math.hypot(px + lx * k - f.x, pz + lz * k - f.z) <= s.r + f.radius + 0.1;
-    });
+      return Math.hypot(px + lx * k - f.x, pz + lz * k - f.z) <= s.r + radius + 0.1;
+    };
+    const canHit = f => !f.dead && !s.through?.has(f.id) && !(s.job.skill.bolts && this.sleeping(f)) && touches(f, f.radius);
+    const touched = this.foes.filter(canHit);
+    if (this.atlas) {
+      const n = this.foes.length;
+      const limit = s.through ? Infinity : touched.reduce((d,f) => Math.min(d,along(f)), Infinity);
+      contactPatrols(this, {x,z}, Math.hypot(lx,lz) + s.r, touches, s.through ? null : along, limit);
+      for (let i = n; i < this.foes.length; i++) if (canHit(this.foes[i])) touched.push(this.foes[i]);
+    }
     if (!touched.length) return false;
     if (s.job.skill.arrow) s.job.arrowElement = s.arrow;
     if (s.through) {
@@ -127,6 +135,7 @@ export const missiles = {
     }
     const { blast } = s.job.skill;
     const first = touched.reduce((a, b) => (along(b) < along(a) ? b : a));
+    if (blast && this.atlas) contactPatrols(this, {x,z}, blast, (o,r) => Math.hypot(o.x-x, o.z-z) <= blast + r);
     this.strike(s.h, blast ? this.foes.filter((o) => !o.dead && Math.hypot(o.x - x, o.z - z) <= blast + o.radius) : [first], s.job, s.share);
     // The lead bolt picks one target. Later bolts follow it and share the
     // same cast record for damage, marks, card triggers and combo state.

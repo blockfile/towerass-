@@ -44,7 +44,7 @@ export const bound = {
   tickBound() {
     const due = this.boundEffects.filter((e) => e.at <= this.now);
     this.boundEffects = this.boundEffects.filter((e) => e.at > this.now);
-    for (const { h, fn } of due) if (!this.result && !h.down && !h.gone && this.stage !== 'way') fn();
+    for (const { h, fn } of due) if (!this.result && !h.down && !h.gone && !this.shut && !this.puzzle) fn();
   },
 
   boundDodge(h, m, first, at) {

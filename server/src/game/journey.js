@@ -1,4 +1,4 @@
-import { DIFFICULTY_IDS, MINIBOSS_SCALE, PATTERNS, Rng, bossOf, foeStats, packPoint, patrolPoint } from '@ascension/shared';
+import { DIFFICULTY_IDS, ENEMIES, MINIBOSS_SCALE, PATTERNS, Rng, bossOf, foeStats, packPoint, patrolPoint } from '@ascension/shared';
 import { drawDiscovery } from './discoveries.js';
 import { dist, formationX, r2 } from './measure.js';
 
@@ -58,7 +58,9 @@ export function startJourney(f) {
     const yaw = Math.atan2(next.x - point.x, next.z - point.z);
     const job = chief || f.floorId < 6 ? 'patrol' : ['vanguard','ambush','patrol','guard'][(f.floorId + i) % 4];
     const title = { vanguard:'Vanguard', ambush:'Ambush', patrol:'Patrol', guard:'Honor guard' }[job];
-    return { ...point, node, index: i, yaw, chief, job, optional: chief && f.floorId <= 10,
+    const count = chief ? 1 : Math.min(6, 2 + Math.floor(Math.max(f.partyFor, f.heroes.length) / 2) + i % 2);
+    const members = Array.from({length:count}, (_, j) => f.kinds[(i+j) % f.kinds.length]);
+    return { ...point, node, index: i, yaw, chief, job, members, optional: chief && f.floorId <= 10,
       name: chief ? map.foe : title + ' ' + (i + 1), enemyId: f.kinds[i % f.kinds.length],
       active: false, done: false };
   });
@@ -92,6 +94,10 @@ function wakePack(f, c, living) {
     const d = dist(h, p);
     return d < .1 || (d <= radius && f.ground.edge(h.x,h.z,(p.x-h.x)/d,(p.z-h.z)/d) >= d);
   }))) return;
+  engagePack(f, c, positions);
+}
+
+function engagePack(f, c, positions) {
   beginSkirmish(f);
   c.active = true;
   f.atlas.nextView = 0;
@@ -99,6 +105,7 @@ function wakePack(f, c, living) {
   for (const [i, p] of positions.entries()) {
     const rare = !!c.rare && !i;
     const foe = f.spawn(i % 2 ? c.other : c.enemyId, p.x, p.z, .5 + i * .12, rare, {
+      patrol:'pack' + c.lane + ':' + i,
       hpScale:rare ? .65 : .28, minHp:Math.round(hp * (rare ? 3 : 1)),
       atkScale:rare ? .85 : .56, speedScale:rare ? 1.16 : 1,
     });
@@ -109,13 +116,46 @@ function wakePack(f, c, living) {
   f.waveSize += c.count;
 }
 
+// Patrols outside aggro range follow the same paths on both sides. Resolve
+// the first contact against those bodies, then use the normal strike code
+// on the live group. A non-piercing projectile wakes only its first target.
+export function contactPatrols(f, origin, reach, intersects, along, limit = Infinity) {
+  if (!f.atlas || f.puzzle || f.shut || (f.stage !== 'way' && f.stage !== 'wave')) return;
+  let first;
+  function check(positions, enemyAt, engageGroup) {
+    for (let i = 0; i < positions.length; i++) {
+      const p = positions[i];
+      const radius = ENEMIES[enemyAt(i)].radius;
+      if (!intersects(p, radius)) continue;
+      if (!along) return engageGroup();
+      const d = along(p, radius);
+      if (d < limit) {
+        limit = d;
+        first = engageGroup;
+      }
+    }
+  }
+  // Allow for the full patrol stride, formation and body radius.
+  for (const p of f.atlas.packs) {
+    if (p.active || p.done || !near(p,origin,reach + 9)) continue;
+    const points = Array.from({length:p.count}, (_,i) => packPoint(f.lab.atlas,p.lane,i,f.now));
+    check(points, i => i % 2 ? p.other : p.enemyId, () => engagePack(f,p,points));
+  }
+  for (const c of f.atlas.camps) {
+    if (c.active || c.done || c.chief || !near(c,origin,reach + 7)) continue;
+    const points = c.members.map((_,i) => patrolPoint(c,f.now,i));
+    check(points, i => c.members[i], () => engage(f,c,points[0]));
+  }
+  first?.();
+}
+
 function engage(f, c, pos) {
   beginSkirmish(f);
   c.active = true;
   f.atlas.nextView = 0;
   f.atlas.roomRelief = true;
   const heads = Math.max(f.partyFor, f.heroes.length);
-  const count = c.chief ? 1 : Math.min(6, 2 + Math.floor(heads / 2) + c.index % 2);
+  const count = c.members.length;
   const late = Math.max(0, Math.min(1, (f.floorId - 10) / 70));
   // Taper the extra endurance where the difficulty already multiplies HP.
   const deep = Math.max(0, Math.min(1, (f.floorId - 55) / 26));
@@ -124,13 +164,12 @@ function engage(f, c, pos) {
     : (.075 + .10 * late) * .66 / Math.sqrt(count));
   const elite = c.chief || c.job === 'guard' || c.job === 'vanguard';
   for (let i = 0; i < count; i++) {
-    const theta = i * 2.4 + c.yaw;
-    const x = i ? c.x + Math.sin(theta) * 4 : pos.x;
-    const z = i ? c.z + Math.cos(theta) * 4 : pos.z;
-    const enemy = f.kinds[(i + c.index) % f.kinds.length];
+    const { x, z } = i ? patrolPoint(c, f.now, i) : pos;
+    const enemy = c.members[i];
     const crowned = elite && i === 0;
     const hp = f.atlas.bossHP * ratio * (crowned && !c.chief ? 1.4 : 1);
     const fighter = f.spawn(enemy, x, z, c.chief ? 1.8 : .65 + i * .18, crowned, {
+      ...(!c.chief && {patrol:'camp' + c.index + (i ? ':' + i : '')}),
       ...(c.chief && { miniboss:{name:c.name, x:c.x, z:c.z, r:c.r}, scale:MINIBOSS_SCALE }),
       minHp: Math.round(hp), atkScale: c.chief ? 1.03 : .82, speedScale: c.chief ? 1.05 : 1,
     });
@@ -285,7 +324,7 @@ function journeyView(f) {
     const m = { kind: c.chief ? 'atlasMini' : 'atlasCamp', id: c.chief ? 'mini' : 'camp' + c.index,
       node:c.node, x:r2(c.x), z:r2(c.z), r:radius, label:c.name, active:c.active, done:c.done,
       optional:c.optional, enemyId:c.enemyId };
-    if (!c.done && !c.active) Object.assign(m, { index:c.index, yaw:c.yaw });
+    if (!c.done && !c.active) Object.assign(m, { index:c.index, yaw:c.yaw, members:c.members, elite:c.job === 'guard' || c.job === 'vanguard' });
     if (c.active && c.chief) {
       const foe = f.foes.find(enemy => enemy.id === c.foeId);
       m.hp = Math.ceil(100 * foe.hp / foe.maxHp);

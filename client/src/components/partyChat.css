@@ -102,5 +102,8 @@
   body:has(.uses-touch .battle-strip.is-pocket):not(:has(.hud-directions)) .pc-dungeon:has(.pc-bar) {
     bottom: calc(232px + env(safe-area-inset-bottom));
   }
+  body:has(.on-road.uses-touch .travel-actions) .pc-dungeon:has(.pc-bar) {
+    bottom: calc(286px + env(safe-area-inset-bottom));
+  }
 }
 .pc-dungeon:has(.pc-panel) { bottom: max(9px, env(safe-area-inset-bottom)); }

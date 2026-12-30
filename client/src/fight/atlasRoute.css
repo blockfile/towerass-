@@ -74,12 +74,22 @@
 .atlas-ui button:focus-visible, .atlas-stops button:enabled:hover, .atlas-actions button:enabled:hover,
 .atlas-actions button[aria-pressed=true], .atlas-stops button[aria-pressed=true] { outline: 1px solid #fff2c6; color: #fff2c6; }
 .combat-hud .atlas-actions {
-  position: absolute; bottom: max(16px,env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 12;
   display: grid; gap: 5px; justify-items: stretch; text-align: center; color: #ebefff;
-  font-size: 14px; font-weight: 650; line-height: 1.25; padding: 8px 10px; width: max-content; max-width: 50vw;
+  font-size: 14px; font-weight: 650; line-height: 1.25; margin-top: 7px;
 }
 .atlas-actions button { justify-content: center; }
 .atlas-actions b { font-weight: 780; }
+.combat-hud .atlas-ui[data-fighting=true][data-open=false] .atlas-chart,
+.combat-hud .atlas-ui[data-fighting=true][data-open=false] .atlas-hint { display: none; }
+/* Leave the uphill approach visible and clickable for the opening shot. */
+@media (min-width: 1140px) and (min-height: 610px) {
+  .combat-hud:not(.uses-touch) .atlas-ui[data-open=false]:not([data-miniboss=true]) {
+    top: auto; bottom: max(var(--gap), env(safe-area-inset-bottom));
+  }
+  .combat-hud:not(.uses-touch):has(.atlas-ui) .hud-bound {
+    top: calc(var(--top) + 92px); bottom: auto;
+  }
+}
 .atlas-alert {
   position: absolute; z-index: 28; top: var(--top); left: 50%; transform: translateX(-50%);
   text-align: center; padding: 7px 12px; border-radius: 7px; background: #430e22ef;
@@ -90,12 +100,10 @@
   .combat-hud .atlas-ui { width: min(32vw, 132px); padding: 6px 7px; }
   .atlas-toggle > span { font-size: 14px; }
   .combat-hud .atlas-progress { font-size: 12px; }
-  .combat-hud .atlas-actions { padding: 6px; font-size: 13px; }
+  .combat-hud .atlas-actions { font-size: 13px; }
   .atlas-alert { max-width: 36vw; font-size: 13px; }
 }
 @media (max-width: 700px) and (min-height: 521px) {
-  .combat-hud .atlas-actions { max-width: min(68vw, 252px); }
-  .combat-hud.uses-touch .atlas-actions { max-width: calc(100vw - 208px); bottom: calc(168px + env(safe-area-inset-bottom)); }
   .combat-hud .atlas-actions button { padding: 5px; gap: 4px; }
   .combat-hud:has(.atlas-ui) .encounter-panel { left: auto; right: var(--right); top: calc(var(--top) + 294px); }
   .atlas-alert { top: auto; bottom: calc(39dvh + env(safe-area-inset-bottom)); min-width: 50vw; }
@@ -107,10 +115,17 @@
 }
 @media (max-height: 520px) and (min-width: 551px) {
   .combat-hud .atlas-ui { width: 122px; }
-  .combat-hud .atlas-ui[data-fighting=true] .atlas-toggle .atlas-chart { display: none; }
+  .combat-hud .atlas-ui .atlas-toggle .atlas-chart { display: none; }
   .combat-hud .atlas-ui[data-fighting=true] .atlas-toggle > span { min-height: 22px; }
   .combat-hud:has(.atlas-ui) .encounter-panel { right: auto; top: var(--top); }
   .atlas-sheet .atlas-chart { max-width: 66dvh; margin-inline: auto; }
   .atlas-sheet { align-items: start; }
   .atlas-alert { max-width: 32vw; }
+  /* Keep the two potions and the skill arc clear in landscape. */
+  .combat-hud.uses-touch .atlas-ui[data-open=false] {
+    top: var(--top); right: calc(var(--right) + 158px); width: 126px;
+    padding: 5px; font-size: 12px;
+  }
+  .uses-touch .atlas-ui .atlas-actions { margin-top: 3px; }
+  .uses-touch .atlas-actions button { font-size:12px; min-height:32px; padding:4px; }
 }
