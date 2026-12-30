@@ -188,14 +188,12 @@ describe('what protects a hero', () => {
   it('aegis stops as many blows as it is strong: no harm, no hit counted, the usual mercy', () => {
     const { fight, foe, h } = duel();
     fight.give(h, 'aegis', { until: forever, value: 2 });
-    h.reviving = 'h9';
     expect(take(fight, h, foe)).toBe(0);
     expect(h.mercyUntil).toBeCloseTo(fight.now + 0.5);
     fight.hurt(h, 1, foe, fight.now + 0.2);
     expect(h.statuses.get('aegis').value).toBe(1);
     expect(take(fight, h, foe)).toBe(0);
     expect(h.skill.hits).toBe(0);
-    expect(h.reviving).toBe('h9');
     expect(h.tally.taken).toBe(0);
     const events = run(fight, TICK);
     expect(of(events, 'blocked')).toEqual(Array(2).fill({ k: 'blocked', id: 1, by: foe.id }));
@@ -377,14 +375,13 @@ describe('what enemies leave on heroes', () => {
     const { fight, foe } = duel({ classes: ['warrior', 'mage'], floorId: 40 });
     const [h, friend] = fight.heroes;
     fight.fall(friend);
-    h.reviving = friend.characterId;
     fight.inflict(h, { id: 'burn', time: 3, power: 0.1 }, foe);
     const hp = h.hp;
     const events = run(fight, 1.5);
     const dps = 0.1 * plainBlow(h, foe);
     expect(of(events, 'dmg')).toEqual([{ k: 'dmg', id: 1, by: foe.id, n: Math.round(dps), dot: 'burn' }]);
     expect(hp - h.hp).toBeCloseTo(dps, 0);
-    expect(h).toMatchObject({ reviving: friend.characterId, mercyUntil: 0 });
+    expect(h.mercyUntil).toBe(0);
     expect(h.skill.hits).toBe(0);
     h.hp = 1.5;
     run(fight, 1.6);

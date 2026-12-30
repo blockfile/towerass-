@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { canEquip, levelToWear, arrowStock, IMBUEMENTS, ITEM_KEYS, CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, cleanCastRanks, gainJobExp, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, offenseOf, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
+import { cardValues, grantedByUsher, canEquip, levelToWear, arrowStock, IMBUEMENTS, ITEM_KEYS, CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, cleanCastRanks, gainJobExp, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, offenseOf, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { Account, Character, Fight, Item, Listing, Sale, WalletLink } from '../models/index.js';
@@ -35,11 +35,35 @@ function jobProgressOf(c) {
   return { job, ...gainJobExp({ jobLevel, jobExp, job }, 0) };
 }
 
+export function battleItems(c, session = null) {
+  const reserve = (c.itemKeys ?? []).flatMap(k => k?.ids ?? []);
+  const filter = reserve.length ? { $or: [{ equipped: true }, { _id: { $in: reserve } }] } : { equipped: true };
+  return Item.find({ characterId: c._id, ...filter }).session(session).lean();
+}
+
+function setPieces(c, key, owned) {
+  const pieces = key.ids.map(id => owned.get(id));
+  const available = pieces.every(i => i && i.tradeStatus !== 'listed' &&
+    canEquip(CLASSES[c.classId].weapon, i) && levelToWear(i) <= c.level);
+  return available && new Set(pieces.map(i => i.slot)).size === pieces.length ? pieces : null;
+}
+
+// Reserve a slot for a weapon in any valid set. Combat checks the active gear again on each cast.
+function hasUsher(c, items) {
+  if (!items.some(i => i.cards?.includes('usher'))) return false;
+  if (cardValues(items.filter(i => i.equipped)).usher) return true;
+  const owned = new Map(items.map(i => [String(i._id), i]));
+  return ITEM_KEYS.some((_, index) => {
+    const key = c.itemKeys?.[index];
+    return key?.ids?.length && cardValues(setPieces(c, key, owned) ?? []).usher;
+  });
+}
+
 /**
  * What decides a hero's skills, as shared/build.js wants it. A hero from before skills had levels starts like a new one, with
  * every point unspent. A skill the game no longer has is left out, which gives its points back.
  */
-export function buildOf(c) {
+export function buildOf(c, items = []) {
   const { classId, level, progress = {}, skills, slots } = c;
   const { job, jobLevel, jobExp } = jobProgressOf(c);
   const known = Object.entries(skills ?? newSkills(classId)).filter(([id]) => {
@@ -49,16 +73,18 @@ export function buildOf(c) {
   });
   const learned = Object.fromEntries(known);
   if (job) learned[SUPERIOR[job].craft] ??= 1;
+  const grantedSkill = grantedByUsher(learned, hasUsher(c, items));
   return {
     classId, level, progress, jobLevel, jobExp, job,
     attrs: { ...startingAttrs(), ...c.attrs },
     // Keep earned points while the new job budget catches up. Record this before advancing base level.
     legacyPoints: c.legacyPoints ?? (c.jobLevel == null ? skillPoints({ level, progress }) : 0),
-    skills: learned, castRanks: cleanCastRanks(learned, c.castRanks), slots: cleanKeys(classId, learned, slots ?? newSlots(classId)),
+    ...(grantedSkill && { grantedSkill }),
+    skills: learned, castRanks: cleanCastRanks(learned, c.castRanks), slots: cleanKeys(classId, learned, slots ?? newSlots(classId), grantedSkill),
     freeStats: !!c.freeStats, freeSkills: !!c.freeSkills,
     keySets: (c.keySets ?? []).map((set) => {
       if (!set) return set;
-      const keys = cleanKeys(classId, learned, set.slots);
+      const keys = cleanKeys(classId, learned, set.slots, grantedSkill);
       return { ...set, slots: keys, ...(set.castRanks && { castRanks: cleanCastRanks(learned, set.castRanks, keys) }) };
     }),
   };
@@ -76,10 +102,8 @@ export function battleBuild(c, build, items, snapshot = () => ({})) {
     const key = c.itemKeys?.[index];
     if (IMBUEMENTS.includes(key) && c.classId === 'archer') return key;
     if (!key?.ids?.length) return null;
-    const pieces = key.ids.map(id => owned.get(id));
-    const available = pieces.every(i => i && i.tradeStatus !== 'listed' &&
-      canEquip(CLASSES[c.classId].weapon, i) && levelToWear(i) <= c.level);
-    if (!available || new Set(pieces.map(i => i.slot)).size !== pieces.length) return { ...key, missing: true };
+    const pieces = setPieces(c, key, owned);
+    if (!pieces) return { ...key, missing: true };
     const alternate = heroStats({ ...build, items: pieces });
     loadoutPower = Math.max(loadoutPower, powerOf(alternate));
     offense = Math.max(offense, offenseOf(alternate));
@@ -89,11 +113,11 @@ export function battleBuild(c, build, items, snapshot = () => ({})) {
 }
 
 export async function characterView(character) {
-  const build = buildOf(character);
   const [items, unseenSales] = await Promise.all([
     Item.find({ characterId: character._id }).sort({ createdAt: -1, _id: -1 }).lean(),
     Sale.countDocuments({ sellerId: character._id, seen: false }),
   ]);
+  const build = buildOf(character, items);
   const next = expToNext(character.level);
   const arrows = arrowStock(character.arrows);
   return {

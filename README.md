@@ -125,7 +125,7 @@ A cast bar shows the time left until a spell releases. Dodge before release to c
 - The time after the flash shrinks from 0.65 s on floor 1 to 0.33 s on floor 100.
 - A Perfect Dodge or parry restores some HP and raises your damage by 30% for a few seconds. The base window is 270 ms after a flash or 160 ms from dodging through a shot or ring. Passive evasion grants no Perfect Dodge rewards.
 - Parries fill the gold Break bar. A broken boss is helpless and takes 50% more damage.
-- In a party, a fallen hero can be revived by an ally. Pay is for those who take part: whoever only stands by gets nothing.
+- During combat, a party member needs a resurrection skill to bring back a fallen hero. The Last Usher weapon card grants rank 1 Call back to any class when assigned to a skill slot. Pay is for those who take part: whoever only stands by gets nothing.
 - Skills leave **effects** on enemies: frozen, wet, shocked, burning and more. The signs above an enemy, or under a boss's name, show which and for how many seconds.
 - Gold **CRIT** marks a critical hit. A lavender **Echo** shows copied damage. Plain numbers show regular hits.
 
@@ -141,7 +141,7 @@ A cast bar shows the time left until a spell releases. Dodge before release to c
 | Dodge | Space or Shift | Arrows |
 | Skills | 1 to 4, Q, R, C and V | Skill buttons |
 | Potions | Z and X | Potion buttons |
-| Revive | Hold E | Hold the button that appears |
+| Resurrection | Target a fallen ally and cast a resurrection skill | Tap the fallen ally’s party row, then the skill |
 
 ## Wallets
 

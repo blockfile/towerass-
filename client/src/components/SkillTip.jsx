@@ -10,7 +10,7 @@ export function BindingTip({ binding }) {
 /** Render only while inspected. Menu previews and live keys share rank and stat calculations. */
 export default function SkillTip({ id, c, game, hint, free, binding, note }) {
   const m = game?.me;
-  const rank = free?.level ?? m?.levels[id] ?? c?.castRanks?.[id] ?? c?.skills[id];
+  const rank = free?.level ?? m?.levels[id] ?? c?.castRanks?.[id] ?? c?.skills[id] ?? 1;
   const key = free?.id ?? id;
   const { name, kind, level, text, facts } = skillInfo(key, rank, m?.stats ?? c?.stats, {
     swift: m?.u.value('swift'), tempo: m?.u.value('tempo'), free,
@@ -29,6 +29,7 @@ export default function SkillTip({ id, c, game, hint, free, binding, note }) {
       {!!facts.length && <dl>{facts.map(([label, value]) => (
         <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
       ))}</dl>}
+      {(m ?? c)?.grantedSkill === id && <p className="tip-extra">The Last Usher · Rank 1 · Requires the card weapon</p>}
       <BindingTip binding={binding} />
       {c?.castRanks?.[id] && <p className="tip-extra">Casting rank {rank} · Learned {c.skills[id]}</p>}
       {note && <p className="tip-extra">{note}</p>}

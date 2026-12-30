@@ -32,11 +32,11 @@ export function placed(slots, id, i) {
 }
 
 const name = (id) => SKILLS[id].name;
-const stays = (s) => `It stays learned and can go back on a ${s.one} at any time.`;
+const stays = `You can assign it again while it’s available.`;
 /** What becomes of the skills whose key went to another. `verb` is "gives way" or "gave way". */
 export function giveWay(ids, verb, s) {
-  if (ids.length < 2) return ids.length ? `${name(ids[0])} ${verb}. ${stays(s)}` : '';
-  return `${ids.slice(0, -1).map(name).join(', ')} and ${name(ids.at(-1))} ${verb.replace('gives', 'give')}. They stay learned and can go back on a ${s.one} at any time.`;
+  if (ids.length < 2) return ids.length ? `${name(ids[0])} ${verb}. ${stays}` : '';
+  return `${ids.slice(0, -1).map(name).join(', ')} and ${name(ids.at(-1))} ${verb.replace('gives', 'give')}. You can assign them again while they’re available.`;
 }
 
 /**
@@ -47,7 +47,7 @@ export function moved(slots, id, i, s) {
   const from = slots.indexOf(id);
   const other = slots[i];
   const again = `${s.click} a ${s.one} to change it.`;
-  if (i === null) return { at: from, title: `${name(id)} is off the ${s.one}s.`, text: stays(s), struck: [] };
+  if (i === null) return { at: from, title: `${name(id)} is off the ${s.one}s.`, text: stays, struck: [] };
   if (!other || from < 0) return { at: i, title: `${name(id)} is on ${s.at(i)}.`, text: other ? giveWay([other], 'gave way', s) : again, struck: [i] };
   if (from === i) return { at: i, title: `${name(id)} is on ${s.at(i)}.`, text: again, struck: [i] };
   return { at: i, title: `${name(id)} is on ${s.at(i)}, ${name(other)} on ${s.at(from)}.`, text: again, struck: [i, from] };
@@ -83,7 +83,7 @@ export function saying({ slots, ask, held, at, rest, s }) {
   if (held) return { title, text: from < 0 ? 'Let go over the one you want.' : 'Let go over another, or beside them to take it off.' };
   if (from >= 0 && !fresh) return { title, text: s.touch ? 'Tap the one it should go to.' : 'Press or click the key it should go to.' };
   if (from >= 0) return { title, text: s.touch ? `${how} Until then it is on ${s.at(from)}.` : `${how} Enter keeps it on ${s.at(from)}.` };
-  return { title, text: free < 0 ? `${how} The skill on it gives way, but stays learned.` : how };
+  return { title, text: free < 0 ? `${how} The current skill moves to Unassigned.` : how };
 }
 
 /** What a key says to those who cannot see the row. */

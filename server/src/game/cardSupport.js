@@ -1,4 +1,4 @@
-import { reviveReach, secondaryBonus } from '@ascension/shared';
+import { secondaryBonus } from '@ascension/shared';
 import { ready, partyNear } from './cardActions.js';
 import { dist } from './measure.js';
 
@@ -99,7 +99,7 @@ export function incoming(room, h, foe, type) {
   }
   if (now - p.peace >= 2) n += c.pew ?? 0;
   if (h.casting) n += c.paperweight ?? 0;
-  if (h.reviving && room.heroes.some(o => o.down && h.reviving === o.characterId && dist(h,o) <= reviveReach(h))) n += c.velvetRope ?? 0;
+  if (c.velvetRope && room.heroes.some(o => !o.gone && o.down && dist(h, o) <= 4)) n += c.velvetRope;
   if (h.hp < h.stats.hp * .25) n += c.threadbareBear ?? 0;
   if (h.statuses.has('stun')) n += c.groundedCoffin ?? 0;
   if (h.statuses.has('burn')) n += c.coalHog ?? 0;

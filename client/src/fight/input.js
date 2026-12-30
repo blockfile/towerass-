@@ -1,6 +1,6 @@
 /**
  * Keyboard, mouse and touch, turned into held state and presses.
- *   move   [x, z] of length 0..1 in screen directions     attack, revive: held
+ *   move   [x, z] of length 0..1 in screen directions     attack, sprint: held
  *   aim    { x, y } in canvas pixels, or null to aim at the nearest enemy
  *   order  which key each skill of the fight lies on, see keyOrder in keys.js
  *   press(what, timeStamp) is called for dodge, parry, skill1..8 as the fight counts them, health, mana
@@ -11,13 +11,13 @@ import { keyOrder } from './keys.js';
 
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Tab: 'sprint', Space: 'dodge', ShiftLeft: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack', KeyE: 'revive',
+  Tab: 'sprint', Space: 'dodge', ShiftLeft: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack',
   ...Object.fromEntries(SLOT_KEYS.map((key, i) => [(/^[0-9]$/.test(key) ? 'Digit' : 'Key') + key, 'skill' + (i + 1)])),
   ...Object.fromEntries(ITEM_KEYS.map((key, i) => ['Digit' + key, 'item' + i])),
   KeyZ: 'health', KeyX: 'mana',
 };
 const DIRECTIONS = ['up', 'down', 'left', 'right'];
-const HELD = new Set([...DIRECTIONS, 'attack', 'revive', 'sprint']);
+const HELD = new Set([...DIRECTIONS, 'attack', 'sprint']);
 
 export class Input {
   constructor(el, press, travelling) {

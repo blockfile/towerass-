@@ -45,19 +45,18 @@ it('only heroes hurt by the Gatekeeper slam are stunned, and another boss can us
   expect(other.fight.blows[0].step.inflict).toBeUndefined();
 });
 
-it('stun stops movement, skills, items, dodging, parrying and reviving, then restores input', () => {
+it('stun stops movement, skills, items, dodging and parrying, then restores input', () => {
   const { fight, h, boss } = encounter(1, ['warrior', 'mage']);
   const ally = fight.heroes[1];
   fight.fall(ally);
-  h.reviving = ally.characterId;
   h.hp *= 0.75;
   const charges = h.charges;
   fight.inflict(h, boss.def.ailments.slam, boss);
   run(fight, 0.25);
-  for (const t of ['in', 'cast', 'potion', 'dodge', 'parry', 'revive']) {
-    press(fight, h, t, fight.now, { x: 1, skill: basicOf(h), id: 'health', on: true, target: ally.characterId });
+  for (const t of ['in', 'cast', 'potion', 'dodge', 'parry']) {
+    press(fight, h, t, fight.now, { x: 1, skill: basicOf(h), id: 'health' });
   }
-  expect(h).toMatchObject({ charges, x: 0, parryUntil: 0, reviving: null, potions: { health: 2 }, busyUntil: 0 });
+  expect(h).toMatchObject({ charges, x: 0, parryUntil: 0, potions: { health: 2 }, busyUntil: 0 });
   expect(of(run(fight, 0.6), 'deny')).toHaveLength(2);
   expect(heroControlled(h.statuses)).toBe(false);
   press(fight, h, 'dodge');

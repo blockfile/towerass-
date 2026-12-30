@@ -13,7 +13,7 @@ const KEYS = [
   [['Left click'], 'Attack'],
   [['Z', 'X'], 'Potions'],
   [['Right click'], 'Parry'],
-  [['E'], 'Revive an ally'],
+  [['Tab'], 'Sprint while travelling'],
 ];
 
 const FLOOR_MARK = 'polygon(50% 0, 85% 15%, 100% 50%, 85% 85%, 50% 100%, 15% 85%, 0 50%, 15% 15%)';
@@ -79,6 +79,7 @@ function Guide({ open, onClose, onStart, floorId, label }) {
       <ul className="mt-5 grid gap-2">
         <li><strong>Eight skills</strong> can come with you. Choose them on your hero’s page.</li>
         <li><strong>Direct heals and buffs</strong> go to one hero. In a party, select a health bar or Self, or aim at the hero. Songs and fields still reach everyone inside.</li>
+        <li><strong>Resurrection.</strong> Select a fallen ally and cast Call back, High water or rank 10 Anthem of the climb. The Last Usher card lets any class slot rank 1 Call back.</li>
         <li><strong>Ground with soft edges is yours.</strong> Clouds, fires and healing light from your party never hurt you.</li>
         <li><strong>Unseen</strong> means no enemy finds you. They strike where you vanished, so step away. Your next blow is an ambush and shows you again, and so does being hit.</li>
         <li><strong>A song</strong> works while you stand inside the bard’s ring of notes.</li>

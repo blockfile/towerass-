@@ -51,7 +51,7 @@ describe('who is seen', () => {
     expect(fight.foes.every((f) => f.hunt === null)).toBe(true);
   });
 
-  it('when the last one they saw falls, they search for the other; raising a friend gives nobody away', () => {
+  it('when the last one they saw falls, they search for the other; a friend recovering gives nobody away', () => {
     const { fight, h } = awake(duel({ classes: ['assassin', 'warrior'] }), { boss: true });
     const [, friend] = fight.heroes;
     hide(fight, h, 60);
@@ -61,7 +61,7 @@ describe('who is seen', () => {
     expect(fight.foes[0].target).toBe(fight.foes[0].hunt);
     Object.assign(fight.foes[0], { inertUntil: Infinity });
     fight.interrupt(fight.foes[0]);
-    fight.input('h0', { t: 'revive', target: 'h1', on: true });
+    fight.raise(friend);
     run(fight, 2.2);
     expect(friend.down).toBe(false);
     expect(unseen(h)).toBe(true);

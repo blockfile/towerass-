@@ -89,7 +89,7 @@ export default function SkillsTab({ c: hero, look }) {
   const turn = useRef(null); // the key that gets the focus next, or 'ask' for the one the row suggests
 
   const play = (id) => {
-    const group = SKILLS[id].lent ? 'borrowed' : placeOfSkill(id)?.job ? 'job' : 'paths';
+    const group = id === hero.grantedSkill ? 'loadout' : SKILLS[id].lent ? 'borrowed' : placeOfSkill(id)?.job ? 'job' : 'paths';
     selection.current[group] = id;
     setPage(group);
     setShown((s) => ({ id, n: s.n + 1 }));
@@ -156,8 +156,10 @@ export default function SkillsTab({ c: hero, look }) {
   const c = keys.isPending ? { ...hero, slots: keys.variables.slots } : hero;
   const { id } = shown;
   const rest = loose(c);
+  const grant = c.grantedSkill;
+  if (grant && !c.slots.includes(grant)) rest.unshift(grant);
   // The answer to learning a skill comes a moment before the hero who knows it.
-  const asked = ask?.id && !c.skills[ask.id] ? null : ask;
+  const asked = ask?.id && ask.id !== grant && !c.skills[ask.id] ? null : ask;
 
   function askFor(x, more) {
     setAsk({ id: x, ...more });
@@ -226,7 +228,7 @@ export default function SkillsTab({ c: hero, look }) {
       const i = SLOT_KEYS.indexOf(e.key.toUpperCase());
       if (i < 0) return;
       if (asked) onKey(i);
-      else if (c.skills[id] && hasKey(id) && c.slots[i] !== id) put(id, i);
+      else if ((c.skills[id] || id === grant) && hasKey(id) && c.slots[i] !== id) put(id, i);
     };
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
@@ -292,6 +294,12 @@ export default function SkillsTab({ c: hero, look }) {
           )}
           {page === 'loadout' && (
             <div className="grid gap-3">
+              {grant && <button type="button" onClick={() => pick(grant)} className="flex items-center gap-3 rounded-md border border-verdigris/50 bg-verdigris/5 p-3 text-left hover:bg-verdigris/10">
+                <SkillTile id={grant} className="w-12 shrink-0" />
+                <span><strong className="block text-verdigris">The Last Usher · {SKILLS[grant].name} · Rank 1</strong>
+                  {c.slots.includes(grant) ? 'Assigned to ' + spots.at(c.slots.indexOf(grant)) + '.' : 'Choose one of your eight slots.'} Requires the card weapon.
+                </span>
+              </button>}
               <Answer c={c} />
               <KeySets c={c} load={({ slots, castRanks = {} }) => {
                 setAsk(null);

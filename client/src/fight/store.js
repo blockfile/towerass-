@@ -13,10 +13,9 @@ const blank = {
   me: null, // { classId, level, skills, levels, hp, maxHp, mana, maxMana, shield, charges, maxCharges, potions, focus, down, statuses: [{ id, until, v }] }
   allyId: null, // Manual support target, or automatic targeting.
   encounters: [],
-  allies: [], // { id, name, classId, level, hp, maxHp, shield, down, offline, revive, statuses: [id] }
+  allies: [], // { id, name, classId, level, hp, maxHp, shield, down, offline, statuses: [id] }
   songs: [], // { s: skill, by: name, mine, near, until }
   banner: null, // { key, title, sub, tone }
-  reviving: null, // name of the ally in reach
   result: null,
 };
 /** What the fight's HUD shows. Written by Game, read by React. */

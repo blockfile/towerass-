@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANSWER, BREAK, CLASS_IDS, DIFFICULTY_IDS, DODGE, FLOORS, GRACE, ITEM_TEMPLATES, MAX_REWIND, PATTERNS, REVIVE, Rng, SCORE, TICK, difficultyOf, farmingFactor, floorOf, leadOf, moveSpeed, recommendedParty, winPays,
+  ANSWER, BREAK, CLASS_IDS, DIFFICULTY_IDS, DODGE, FLOORS, GRACE, ITEM_TEMPLATES, MAX_REWIND, PATTERNS, ROOM_REVIVE_HP, Rng, SCORE, TICK, difficultyOf, farmingFactor, floorOf, leadOf, moveSpeed, recommendedParty, winPays,
 } from '@ascension/shared';
+import { clientMessage, FIGHT_INPUT } from '../src/net/messages.js';
 import { Fight } from '../src/game/fight.js';
 import { rollRewards } from '../src/game/loot.js';
 import { playFight } from '../scripts/balance.mjs';
@@ -184,20 +185,35 @@ describe('skills', () => {
 });
 
 describe('falling, reviving and leaving', () => {
-  it('an ally can revive a fallen hero; the last one falling loses the fight', () => {
+  it('rejects the retired manual revive action at the network boundary', () => {
+    expect(clientMessage.safeParse({ t: 'revive', target: '0'.repeat(24), on: true }).success).toBe(false);
+    expect(FIGHT_INPUT.has('revive')).toBe(false);
+  });
+
+  it('a nearby ally cannot raise a fallen hero by hand and the last one falling loses the fight', () => {
     const { fight, foe } = duel({ classes: ['warrior', 'mage'] });
     const [a, b] = fight.heroes;
     a.mercyUntil = 0;
     fight.hurt(a, 1000, foe, fight.now);
     expect(a.down).toBe(true);
     fight.input('h1', { t: 'revive', target: 'h0', on: true });
-    const events = run(fight, REVIVE.time + 0.1);
-    expect(events.some((e) => e.k === 'up' && e.id === a.id)).toBe(true);
-    expect(a.hp).toBeCloseTo(a.stats.hp * REVIVE.hp, 0);
-    a.mercyUntil = 0;
-    fight.hurt(a, 1000, foe, fight.now);
+    const events = run(fight, 4);
+    expect(events.some(e => e.k === 'up')).toBe(false);
+    expect(a).toMatchObject({ hp: 0, down: true });
     fight.hurt(b, 1000, foe, fight.now + 1);
     expect(fight.result).toMatchObject({ won: false });
+  });
+
+  it('begins the boss fight with fallen allies back at 40% HP after the party clears the approach', () => {
+    const { fight, h } = duel({ classes: ['warrior', 'archer'] });
+    fight.fall(h);
+    fight.setStage('breath');
+    fight.stageUntil = fight.now;
+    fight.runStage();
+    expect(fight.stage).toBe('boss');
+    expect(h.down).toBe(false);
+    expect(ROOM_REVIVE_HP).toBe(.4);
+    expect(h.hp).toBeCloseTo(h.stats.hp * ROOM_REVIVE_HP);
   });
 
   it('a Cleric survives one killing blow', () => {

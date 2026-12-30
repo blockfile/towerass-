@@ -57,7 +57,7 @@ describe('equipment bindings', () => {
 
   for (const id of BOUND_IDS) it('executes ' + id + ' through its assigned control', () => {
     for (const rarity of ['epic', 'legendary']) {
-      const { fight: f, h, foe } = duel({ classes: ['warrior', 'cleric'] });
+      const { fight: f, h, foe } = duel({ party: id === 'longArm' ? [['cleric', { skills: { callBack: 1 } }], 'warrior'] : ['warrior', 'cleric'] });
       const o = f.heroes[1];
       use(h, id, rarity);
       const key = BOUND[id].key;
@@ -93,11 +93,15 @@ describe('equipment bindings', () => {
         if (id === 'spilledCup') expect(foe.statuses.has('wet')).toBe(true);
         if (id === 'putItDown') expect(h.hp).toBeGreaterThan(0.24 * h.stats.hp);
       } else {
-        o.down = true;
-        o.x = 6;
+        expect(key).toBe('help');
+        f.fall(o);
         press(f, h, 'revive', f.now, { target: o.characterId, on: true });
-        run(f, 3.1);
+        run(f, 3.2);
+        expect(o.down).toBe(true);
+        cast(f, h, 'callBack', o);
+        run(f, 1);
         expect(o.down).toBe(false);
+        expect(o.mercyUntil - o.movedAt).toBeCloseTo(rarity === 'epic' ? 2.5 : 3.5);
       }
       expect(Number.isFinite(h.mana)).toBe(true);
       expect(Number.isFinite(foe.hp)).toBe(true);

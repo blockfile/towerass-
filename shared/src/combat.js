@@ -49,8 +49,8 @@ export const dodgeCharges = (classId) => DODGE.charges + (classId === 'assassin'
 export const PARRY = { window: 0.22, recover: 0.45, free: 0.12, gap: 0.3, poise: 16, perfectPoise: 26 };
 export const FOCUS = { time: 3, bonus: 0.3 };
 export const BREAK = { time: 4, bonus: 0.5, max: 100 };
-export const REVIVE = { time: 2, range: 2.2, hp: 0.4 };
-export const reviveReach = hero => (hero.bound.help?.reach ?? REVIVE.range) + (hero.stats.cards?.wellRope ?? 0);
+/** Fallen heroes rejoin after an encounter or at the boss entrance. */
+export const ROOM_REVIVE_HP = 0.4;
 export const POTION_GAP = 6;
 /** Fractions of maximum HP recovered each second after the last actual HP loss. */
 export const HP_REGEN = { delay: 5, combat: .005, between: .02 };

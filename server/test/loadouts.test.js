@@ -24,6 +24,50 @@ describe('choosing spell ranks and expanding weapons', () => {
   const fight = p => startFight({ characterIds: [p.id], leaderId: p.id, floorId: 1, difficultyId: 'normal' });
   const add = (p, itemId, capacity) => post(p, '/inventory/socket', { itemId, capacity });
 
+  it('grants Call back from a socketed weapon, preserves saved keys and never spends points or learns it', async () => {
+    const p = await mage();
+    const before = (await p.me()).character;
+    const weapon = before.items.find(i => i.slot === 'weapon' && i.equipped);
+    const set = slots => post(p, '/skills/slots', { slots });
+    const slots = [...before.slots, null, 'callBack'];
+    expect((await set(slots)).status).toBe(400);
+    await Item.updateOne({ _id: weapon.id }, { $set: { cards: ['usher'] } });
+    expect((await set(slots)).status).toBe(200);
+    expect((await set([...slots, 'callBack'])).status).toBe(400);
+    expect((await choose(p, 'callBack', 2)).status).toBe(422);
+    expect((await post(p, '/skills/keys', { name: 'Rescue', index: 0 })).status).toBe(200);
+    const current = (await p.me()).character;
+    expect(current).toMatchObject({ slots, grantedSkill: 'callBack', points: before.points });
+    expect(current.skills).toEqual(before.skills);
+    expect(current.keySets[0].slots).toEqual(slots);
+    const setup = await fight(p);
+    const room = new Fight(setup);
+    expect(room.view(p.id).me.levels.callBack).toBe(1);
+    expect(room.view(p.id).me.keys.slice(1)).toEqual(slots);
+    await voidFight(setup.id, 'aborted');
+
+    // A reserve weapon can keep its slot, but only grants the cast when drawn.
+    await boost(p.id, { itemKeys: [{ name: 'Rescue', ids: [weapon.id] }] });
+    await Item.updateOne({ _id: weapon.id }, { $set: { equipped: false } });
+    expect((await p.me()).character.slots).toEqual(slots);
+    const reserve = await fight(p);
+    const swapped = new Fight({ ...reserve, day: undefined });
+    const holder = swapped.heroes[0];
+    expect(holder.keys).toEqual(slots);
+    expect(swapped.usable(holder, 'callBack')).toBe(false);
+    run(swapped, 1.7);
+    swapped.input(p.id, { t: 'item', index: 0 });
+    expect(swapped.usable(holder, 'callBack')).toBe(true);
+    await voidFight(reserve.id, 'aborted');
+
+    await Item.updateOne({ _id: weapon.id }, { $set: { cards: [] } });
+    const removed = (await p.me()).character;
+    expect(removed.grantedSkill).toBeUndefined();
+    expect(removed.slots).toEqual(before.slots);
+    expect(removed.keySets[0].slots).toEqual(before.slots);
+    expect((await set(slots)).status).toBe(400);
+  });
+
   it('keeps learned levels and points, restores saved sets, auto-upgrades max and discards stale ranks', async () => {
     const p = await mage();
     const before = (await p.me()).character;

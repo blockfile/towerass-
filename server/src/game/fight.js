@@ -58,7 +58,7 @@ import { initCards, startRoom } from './cardActions.js';
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  ITEM_TEMPLATES, boundOn, SUPERIOR, SKILLS, answersOf, jobBonus, cleanKeys, ARENA, SIGNS, atlasLab, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
+  ITEM_TEMPLATES, boundOn, SUPERIOR, SKILLS, answersOf, jobBonus, ARENA, SIGNS, atlasLab, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
 } from '@ascension/shared';
 import { bindings, bound } from './bound.js';
 import { way } from './way.js';
@@ -116,8 +116,8 @@ export class Fight {
       potions: { health: 0, mana: 0, ...h.potions }, used: { health: 0, mana: 0 },
       weapon: h.gear?.find(i => ITEM_TEMPLATES[i.templateId]?.slot === 'weapon'),
       bound: bindings(boundOn(h.gear ?? [])),
-      basic: CLASSES[h.classId].basic, skills: h.skills, slots: cleanSlots(h.classId, h.skills, h.slots), mods: modsOf(h.skills, h.gear), beatUntil: 0,
-      keys: cleanKeys(h.classId, h.skills, h.slots), attrs: h.stats.attrs, job: h.job ?? null, jobLevel: h.jobLevel,
+      basic: CLASSES[h.classId].basic, skills: h.skills, mods: modsOf(h.skills, h.gear), beatUntil: 0,
+      attrs: h.stats.attrs, job: h.job ?? null, jobLevel: h.jobLevel,
       answers: answersOf(h.classId, h.job, h.jobLevel ?? 0), answerUntil: 0, answerNext: 0,
       chainOf: h.job && h.skills[SUPERIOR[h.job].chain] ? SKILLS[SUPERIOR[h.job].chain] : null,
       master: h.job ? SUPERIOR[h.job].master : null, chain: null, book: new Map(),
@@ -125,7 +125,7 @@ export class Fight {
       hp: h.stats.hp, hpRegenAt: Infinity, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
       x: formationX(i, heroes.length), z: 5, yaw: Math.PI, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
       charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, givesWay: Infinity, steadyAt: 0, ready: {}, potionAt: 0,
-      lastSeen: null, cover: 0, safe: [], mercyUntil: 0, controlledThrough: 0, controlReadyAt: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true, reviving: null, revived: 0,
+      lastSeen: null, cover: 0, safe: [], mercyUntil: 0, controlledThrough: 0, controlReadyAt: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true,
       tally: { damage: 0, healing: 0, taken: 0 }, skill: { reaction: 0, samples: 0, best: null, perfectDodges: 0, dodges: 0, parries: 0, hits: 0 },
     }));
     for (const h of this.heroes) {
@@ -173,7 +173,6 @@ export class Fight {
     else if (m.t === 'parry') this.parry(h, m);
     else if (m.t === 'cast') this.cast(h, m);
     else if (m.t === 'potion') this.potion(h, m.id);
-    else if (m.t === 'revive') h.reviving = m.on && !h.down ? String(m.target) : null;
   }
 
   step(now) {
@@ -244,7 +243,7 @@ export class Fight {
     this.rings = this.rings.filter((r) => !shown(r.until));
   }
 
-  /** [id, x, z, yaw, hp, shield, mana or break %, UNIT_FLAG bits, revive %] for everyone still in the fight. Statuses are not in it: see `st`. */
+  /** [id, x, z, yaw, hp, shield, mana or break %, UNIT_FLAG bits] for everyone still in the fight. Statuses are not in it: see `st`. */
   snapshot() {
     return [...this.heroes.filter((h) => !h.gone), ...this.foes].map((u) => {
       const foe = !u.characterId;
@@ -254,9 +253,7 @@ export class Fight {
       if (foe && u.brokenUntil > this.now) bits |= UNIT_FLAG.broken;
       if (foe && u.wounded) bits |= UNIT_FLAG.wounded;
       if (!foe && !u.online) bits |= UNIT_FLAG.offline;
-      const row = [u.id, r2(u.x), r2(u.z), r2(u.yaw), Math.ceil(u.hp), Math.round(u.shield ?? 0), foe ? Math.round((u.poise / u.poiseMax) * 100) : u.cards ? Math.floor(u.mana * 100) / 100 : Math.floor(u.mana), bits];
-      if (u.revived) row.push(Math.round(u.revived * 100));
-      return row;
+      return [u.id, r2(u.x), r2(u.z), r2(u.yaw), Math.ceil(u.hp), Math.round(u.shield ?? 0), foe ? Math.round((u.poise / u.poiseMax) * 100) : u.cards ? Math.floor(u.mana * 100) / 100 : Math.floor(u.mana), bits];
     });
   }
 
@@ -280,7 +277,7 @@ export class Fight {
       me: me && {
         // A reconnect can arrive mid-buff. Keep the permanent baseline separate.
         baseAttrs: (me.unbuffed ?? me.stats).attrs, jobBonus: jobBonus(me.classId, me.jobLevel, me.job),
-        id: me.id, bound: me.bound, stats: me.stats, skills: [me.basic, ...me.slots], keys: [me.basic, ...me.keys], freeCasts: this.freeCasts(me), levels: me.skills, mods: me.mods, ready: me.ready, charges: me.charges, maxCharges: me.maxCharges, chargeAt: me.chargeAt,
+        id: me.id, bound: me.bound, stats: me.stats, skills: [me.basic, ...me.slots], keys: [me.basic, ...me.keys], freeCasts: this.freeCasts(me), levels: me.skills, grantedSkill: me.grantedSkill, mods: me.mods, ready: me.ready, charges: me.charges, maxCharges: me.maxCharges, chargeAt: me.chargeAt,
         ...(me.casting && { casting: me.casting.event, busy: r3(me.busyUntil) }),
         bar: barView(me), potions: me.potions, potionAt: me.potionAt, x: r2(me.x), z: r2(me.z),
       },
@@ -294,10 +291,7 @@ export class Fight {
     // Time passed while they were away must not turn into a stored-up sprint.
     h.movedAt = Math.max(h.movedAt, this.now);
     h.steadyAt = this.now + UNSURE;
-    if (!online) {
-      h.reviving = null;
-      this.releaseLinks(h);
-    }
+    if (!online) this.releaseLinks(h);
   }
 
   forfeit(characterId) {

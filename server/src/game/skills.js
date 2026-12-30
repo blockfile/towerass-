@@ -45,6 +45,7 @@ const CHILLED = ['slow', 'stun', 'frozen'];
 export const skills = {
   /** The basic attack and what is in the slots. */
   usable(h, id) {
+    if (id === h.grantedSkill && !h.cards?.usher) return false;
     return id === h.basic || h.slots.includes(id);
   },
 
@@ -53,6 +54,7 @@ export const skills = {
     const casts = {};
     if (h.down || !(h.chain || h.again || h.linkAgain || h.answerUntil > this.now || h.paid?.until > this.now)) return casts;
     for (const id of [h.basic, ...h.slots]) {
+      if (!this.usable(h, id)) continue;
       const { skill, step, answer, again } = this.meant(h, id);
       const paid = h.paid?.n > 0 && this.now <= h.paid.until && (skill.cd || skill.attackPaced) && !skill.paid;
       if (step == null && !answer && !again && !paid) continue;
@@ -132,7 +134,6 @@ export const skills = {
     if (!skill.castTime) this.beginWay(h, skill, job, at);
     if (answer) h.answerUntil = 0;
     if (again && !again.linked) h.again = null;
-    h.reviving = null;
     // What was cut off, or begun a little early, is still owed: nobody gets more done by it.
     const priorBusy = h.busyUntil;
     h.busyUntil = Math.max(at, priorBusy) + dur;

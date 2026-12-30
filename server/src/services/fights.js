@@ -10,22 +10,16 @@ import { log } from '../lib/logger.js';
 import { withTransaction } from '../lib/tx.js';
 import { Character, Fight, Item, RewardGrant } from '../models/index.js';
 import { addCard } from './cards.js';
-import { buildOf, itemView, battleBuild } from './characters.js';
+import { buildOf, itemView, battleBuild, battleItems } from './characters.js';
 import { bagCount, lockCharacter } from './inventory.js';
 
 const seed = () => crypto.randomBytes(4).readUInt32LE();
 const POTION_KINDS = ['health', 'mana'];
 
-function battleItems(c, session = null) {
-  const reserve = (c.itemKeys ?? []).flatMap(k => k?.ids ?? []);
-  const filter = reserve.length ? { $or: [{ equipped: true }, { _id: { $in: reserve } }] } : { equipped: true };
-  return Item.find({ characterId: c._id, ...filter }).session(session).lean();
-}
-
 // The same server-built loadout for dungeons and the arena. Only dungeons
 // reserve consumables or write a result to the character's progression.
 function fighter(c, inventory) {
-  const build = buildOf(c);
+  const build = buildOf(c, inventory);
   const { slots, job, jobLevel } = build;
   const skills = { ...build.skills, ...build.castRanks };
   const snapshot = (pieces, stats) => ({

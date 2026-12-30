@@ -142,7 +142,6 @@ class ArenaSide extends Fight {
 
   damage(h, n, by, type, info) {
     const hit = this.keepOath(h, n, by.id, info.dot);
-    h.reviving = null;
     const interrupt = h.casting && !info.dot && hit > h.shield;
     this.lose(h, hit, by.id, { ...info, deadly: true, type });
     if (interrupt) {

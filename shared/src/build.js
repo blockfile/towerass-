@@ -176,12 +176,20 @@ export function cleanCastRanks(skills, ranks, slots) {
     SKILLS[id]?.castTime && Number.isInteger(n) && n >= 1 && n < skills[id] && (!slots || slots.includes(id))));
 }
 
-/** Only learned active skills of this class, each once, at most SKILL_SLOTS. */
-export function cleanSlots(classId, skills, slots) {
+/** The Last Usher lends one fixed rank. Never write it to a character's learned skills. */
+export const USHER_SKILL = 'callBack';
+export const grantedByUsher = (skills, available) => available && !skills[USHER_SKILL] ? USHER_SKILL : null;
+
+/** The gear grant uses a normal slot and the same skill id as the learned spell. */
+export function cleanSlots(classId, skills, slots, grantedSkill) {
   const { basic } = CLASSES[classId];
   const keys = [];
   for (const id of slots) {
     if (keys.length === SKILL_SLOTS) break;
+    if (id === USHER_SKILL && id === grantedSkill && !keys.includes(id)) {
+      keys.push(id);
+      continue;
+    }
     const at = place[id];
     if (!at || !skills[id] || id === basic || keys.includes(id) || !isActive(id)) continue;
     if (at.lent ? place[SKILLS[id].lent].classId === classId || keys.some((k) => place[k].lent) : at.classId !== classId) continue;
@@ -191,8 +199,8 @@ export function cleanSlots(classId, skills, slots) {
 }
 
 /** The same with every skill on its own key: null where one is empty, nothing after the last skill. */
-export function cleanKeys(classId, skills, slots) {
-  const good = cleanSlots(classId, skills, slots);
+export function cleanKeys(classId, skills, slots, grantedSkill) {
+  const good = cleanSlots(classId, skills, slots, grantedSkill);
   const keys = slots.slice(0, SKILL_SLOTS).map((id, i) => (good.includes(id) && slots.indexOf(id) === i ? id : null));
   while (keys.length && !keys.at(-1)) keys.pop();
   return keys;
@@ -232,7 +240,7 @@ export const roleOf = (classId, skills, job) => SUPERIOR[job]?.role ?? mainPath(
  * `path` is the id of the path to favour. Returns { skills, slots }: the keys stay as they were, except that a skill of
  * this path that is new takes the key of one from the other path when none is free.
  */
-export function spendPoints({ classId, level, progress, skills = newSkills(classId), slots = [], jobLevel, job, legacyPoints }, path = mainPath(classId, skills).id) {
+export function spendPoints({ classId, level, progress, skills = newSkills(classId), slots = [], jobLevel, job, legacyPoints, grantedSkill }, path = mainPath(classId, skills).id) {
   const next = { ...skills };
   if (job) next[SUPERIOR[job].craft] ??= 1;
   const hero = { classId, level, progress, skills: next, jobLevel, job, legacyPoints };
@@ -274,7 +282,7 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
   const priority = id => preferred.includes(id) ? preferred.length - preferred.indexOf(id) : 0;
   const known = all.filter((id) => next[id] && isActive(id) && place[id].path !== null)
     .sort((a, b) => priority(b) - priority(a) || (place[b].path === path) - (place[a].path === path) || next[b] - next[a] || place[b].step - place[a].step);
-  let keys = cleanKeys(classId, next, slots);
+  let keys = cleanKeys(classId, next, slots, grantedSkill);
   for (const id of known) {
     if (keys.includes(id)) continue;
     const filled = onFreeKey(keys, id);

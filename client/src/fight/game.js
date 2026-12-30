@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { BOULDER, MINIBOSS_SCALE, PVP, SPAN } from '@ascension/shared';
 import { frameRoom } from '../three/roomMask.js';
 import {
-  ARENA, BOUND, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, hpRegenRate, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, reviveReach, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, hpRegenRate, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { raisedMonsters } from './raised.js';
 import { climb, frameClimb } from './climb.js';
@@ -287,7 +287,7 @@ export class Game {
     const u = this.units.get(fight.me.id);
     const m = fight.me;
     this.me = {
-      bar: m.bar, mods: m.mods, baseAttrs: m.baseAttrs, jobBonus: m.jobBonus,
+      bar: m.bar, grantedSkill: m.grantedSkill, mods: m.mods, baseAttrs: m.baseAttrs, jobBonus: m.jobBonus,
       u, id: m.id, classId: u.view.classId, attrs: m.stats.attrs, bound: m.bound ?? {}, freeCasts: m.freeCasts ?? {}, stats: m.stats, skills: m.skills, levels: m.levels, ready: { ...m.ready }, waits: {}, charges: m.charges, maxCharges: m.maxCharges, chargeAt: m.chargeAt,
       potions: { ...m.potions }, potionAt: m.potionAt, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, givesWay: Infinity, lockUntil: 0, lastDodge: -9, rollAt: null, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
     };
@@ -370,8 +370,8 @@ export class Game {
   }
 
   /** Everything in a snapshot except the position, which is played back smoothly in update(). */
-  apply(u, [, , , yaw, hp, shield, res, bits, revive = 0]) {
-    Object.assign(u, { hp, shield, res, bits, revive, rawYaw: yaw });
+  apply(u, [, , , yaw, hp, shield, res, bits]) {
+    Object.assign(u, { hp, shield, res, bits, rawYaw: yaw });
     const down = !!(bits & UNIT_FLAG.down);
     if (down !== u.down) {
       u.down = down;
@@ -1159,7 +1159,6 @@ export class Game {
       if (!mine) return;
       if (stopsHero(s)) {
         Object.assign(this.me, { dash: null, glide: null, rollUntil: 0, rollAt: null, buffered: null });
-        this.reviving = null;
       }
       this.float(u, SUFFER[s] ?? STATUSES[s].name, 'ailment', null, statusColor(s));
       sfx.curse();
@@ -1430,6 +1429,10 @@ export class Game {
   cast(id, at, pressed = false, allyId = this.me.allyId, held = false) {
     const m = this.me;
     if (!this.actionsReady) return false;
+    if (id === m.grantedSkill && !m.stats.cards?.usher) {
+      if (pressed) this.float(m.u, 'Equip the weapon with The Last Usher', 'note');
+      return false;
+    }
     if (m.glide && this.input.held.has('dodge') && !m.bound.space.strikes) return false;
     const now = net.now();
     const free = castOffer(m.freeCasts[id], now, held);
@@ -1650,7 +1653,7 @@ export class Game {
       m.z += m.dash.z * m.dash.speed * dt;
     } else {
       m.dash = null;
-      const speed = moveSpeed(m.stats, m.u.value('swift'), m.u.value('slow')) * (now < m.lockUntil ? 0.35 : now < m.busyUntil ? (m.stride ?? 0.5) : 1) * (this.reviving && !m.bound.help ? 0 : 1) * (m.glide ? m.bound.space.pace : 1);
+      const speed = moveSpeed(m.stats, m.u.value('swift'), m.u.value('slow')) * (now < m.lockUntil ? 0.35 : now < m.busyUntil ? (m.stride ?? 0.5) : 1) * (m.glide ? m.bound.space.pace : 1);
       const step = speed * dt * (this.stage === 'way' ? this.path.lab.pace : 1) * (sprint ? SPRINT : 1);
       [m.x, m.z] = this.ground.step(m.x, m.z, ix * step, iz * step);
       going = Math.hypot(ix, iz);
@@ -1682,22 +1685,10 @@ export class Game {
       const fired = repeat && this.cast(m.repeat.id, at, false, null, true);
       if (!fired && this.input.held.has('attack')) this.cast(m.skills[0], at);
     }
-    this.tendAllies();
     if (now - this.sentAt > 0.048) {
       this.sentAt = now;
       net.send({ t: 'in', ...this.where(), ...(sprint && { sprint }), yaw: Math.round(m.yaw * 100) / 100, at: now });
     }
-  }
-
-  tendAllies() {
-    const m = this.me;
-    const fallen = this.heroes().find((u) => u.down && u.id !== m.id && Math.hypot(u.x - m.x, u.z - m.z) < reviveReach(m) - 0.2);
-    const near = fallen?.name ?? null;
-    if (useFight.getState().reviving !== near) useFight.setState({ reviving: near });
-    const want = fallen && this.input.held.has('revive') ? fallen.view.characterId : null;
-    if (want === this.reviving) return;
-    net.send({ t: 'revive', target: want ?? this.reviving, on: !!want });
-    this.reviving = want;
   }
 
   /** Place everyone: this hero where the player put it, the rest between the two snapshots around a moment ago. */
@@ -2001,13 +1992,14 @@ export class Game {
       stage: this.stage, route: this.path && (this.stage === 'way' || this.path.atlas) ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.votes, this.path.finds, Math.floor(now)] : null,
       freeCasts: m.freeCasts,
       me: {
+        lockedSkill: m.stats.cards?.usher ? null : m.grantedSkill,
         id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, levels: m.levels, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,
-        charges: m.charges, maxCharges: m.maxCharges, health: m.potions.health, manaPotions: m.potions.mana, focus: u.has('focus'), down: u.down, revive: u.revive,
+        charges: m.charges, maxCharges: m.maxCharges, health: m.potions.health, manaPotions: m.potions.mana, focus: u.has('focus'), down: u.down,
         recovery: u.bits & UNIT_FLAG.recovering ? hpRegenRate(this.stage) : 0,
         attrs: m.attrs, statuses: this.lasting(u, now),
       },
       songs,
-      allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, distance: m.helps ? Math.ceil(Math.hypot(h.x - m.x, h.z - m.z)) : null, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, linked: h.has('oath') && h.st.get('oath').by === m.id, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
+      allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, distance: m.helps ? Math.ceil(Math.hypot(h.x - m.x, h.z - m.z)) : null, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), linked: h.has('oath') && h.st.get('oath').by === m.id, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
       boss: boss && {
         miniboss: !!boss.view.miniboss, miniRageAt: boss.miniRageAt,
         rageAt: boss.rageAt, countdown: boss.rageAt ? Math.max(0, Math.ceil(boss.rageAt - now)) : 0,

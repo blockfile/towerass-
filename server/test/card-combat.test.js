@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARD_DEFS, cardValues, heroStats, makeItem, skillAt, startingAttrs } from '@ascension/shared';
-import { cast, duel, evenDice, of, run } from './support/arena.js';
+import { incoming } from '../src/game/cardSupport.js';
+import { cast, duel, evenDice, of, press, run } from './support/arena.js';
 
 function loadout(...ids) {
   const groups = new Map();
@@ -124,17 +125,77 @@ describe('monster cards in combat', () => {
     expect(heal()).toBe(60);
   });
 
-  it('allows a longer and faster manual rescue without granting the Long Arm binding', () => {
-    const { fight, h } = arena(equipped(['wellRope', 'usher', 'usher']), 'mage');
-    expect(h.bound.help).toBeUndefined();
+  it('one Usher skill occupies a key, checks the active weapon and shares the cooldown across swaps', () => {
+    const cards = cardValues(loadout('usher', 'usher'));
+    const { fight, h } = arena(['warrior', { slots: [null, 'callBack', 'callBack'], stats: { cards } }], 'mage');
     const ally = fight.heroes[1];
-    Object.assign(ally, { x: h.x + 2.5, down: true, hp: 0, revived: 0 });
-    h.reviving = ally.characterId;
-    run(fight, 1);
+    const revive = () => press(fight, h, 'cast', fight.now, { skill: 'callBack', allyId: ally.id });
+    expect(h.keys).toEqual([null, 'callBack']);
+    expect(h.skills.callBack).toBe(1);
+    expect(fight.view(h.characterId).me.grantedSkill).toBe('callBack');
+    fight.fall(ally);
+    h.itemKeys = [{ name: 'Reserve', ids: ['spare'], gear: [], stats: { ...h.stats, cards: {} } }];
+    const swap = () => press(fight, h, 'item', fight.now, { index: 0 });
+    swap();
+    revive();
+    expect(fight.usable(h, 'callBack')).toBe(false);
+    expect(h.casting).toBeFalsy();
+    run(fight, 5);
     expect(ally.down).toBe(true);
-    expect(ally.revived).toBeCloseTo(1 / 1.6, 1);
-    run(fight, .7);
+    swap();
+    const mana = h.mana;
+    revive();
+    expect(h.casting.job.skill.level).toBe(1);
+    expect(mana - h.mana).toBe(50);
+    run(fight, 5);
     expect(ally.down).toBe(false);
+    const ready = h.ready.callBack;
+    expect(ready).toBeGreaterThan(fight.now);
+    fight.fall(ally);
+    swap();
+    run(fight, 5);
+    swap();
+    h.mana = h.stats.mana;
+    revive();
+    expect(fight.usable(h, 'callBack')).toBe(true);
+    expect(h.ready.callBack).toBe(ready);
+    expect(h.casting).toBeFalsy();
+    expect(fight.view(h.characterId).me.ready.callBack).toBe(ready);
+  });
+
+  it('never overrides a Cleric’s learned rank or automatically adds an unslotted card skill', () => {
+    const { fight, h } = arena(equipped(['usher'], 'cleric', { callBack: 10 }), equipped(['usher']));
+    expect(h.skills.callBack).toBe(10);
+    expect(h.grantedSkill).toBeNull();
+    expect(fight.usable(fight.heroes[1], 'callBack')).toBe(false);
+  });
+
+  it('applies Well rope and both Usher cards to skill resurrection only', () => {
+    const { fight, h } = arena(equipped(['usher', 'usher'], 'cleric', { callBack: 1 }), equipped(['wellRope']));
+    const ally = fight.heroes[1];
+    fight.fall(ally);
+    ally.mana = h.mana = 0;
+    fight.raise(ally);
+    expect(ally.mana).toBe(0);
+    fight.fall(ally);
+    fight.raise(ally, {}, h);
+    expect(h.mana).toBeCloseTo(h.stats.mana * .16);
+    expect(ally.mana).toBeCloseTo(ally.stats.mana * .10);
+  });
+
+  it('Velvet rope protects only near a fallen teammate still in the fight', () => {
+    const { fight, h, foe } = arena(equipped(['velvetRope']), 'mage');
+    const ally = fight.heroes[1];
+    const damage = () => incoming(fight, h, foe, 'melee');
+    expect(damage()).toBe(1);
+    fight.fall(ally);
+    ally.x = h.x + 4;
+    expect(damage()).toBeCloseTo(.92);
+    ally.x += .1;
+    expect(damage()).toBe(1);
+    ally.x = h.x;
+    ally.gone = true;
+    expect(damage()).toBe(1);
   });
 
   it('reduces incoming stun and poison durations and increases outgoing burn damage', () => {

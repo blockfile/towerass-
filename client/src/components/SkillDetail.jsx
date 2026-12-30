@@ -44,9 +44,9 @@ export function SkillHead({ c, id, raised }) {
           {SKILLS[id].kind === 'passive' && <span className="font-bold text-verdigris">Passive</span>}
           {element && <p className="flex items-center gap-1.5 font-bold"><ElementIcon id={element} className="size-5" />{ELEMENTS[element].name}</p>}
           {buff && <span className="flex items-center gap-1 font-bold text-verdigris"><StatusIcon id={buff.id} className="size-5" />{BUFFS[buff.id].party ? 'Party buff' : 'Self buff'}</span>}
-          <p className="text-bone-dim" role="status">{level ? `Level ${level} of ${max}` : 'Not learned'}</p>
+          <p className="text-bone-dim" role="status">{c.grantedSkill === id ? 'The Last Usher · Rank 1' : level ? `Level ${level} of ${max}` : 'Not learned'}</p>
         </div>
-        <Track level={level} max={max} id={id} />
+        {c.grantedSkill !== id && <Track level={level} max={max} id={id} />}
       </div>
     </div>
   );
@@ -222,6 +222,8 @@ function SkillStats({ s, stats, classId }) {
  */
 export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff, onAsk, changingRank, onRank }) {
   const { level, block } = standing(c, id);
+  const granted = id === c.grantedSkill;
+  const cardOnly = granted && placeOfSkill(id).classId !== c.classId;
   const [expanded, setExpanded] = useState(false);
   const preview = { attrs: c.stats.attrs };
   const lookup = (key, rank) => {
@@ -256,7 +258,8 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
         {s.steps && level < s.max && <p className="text-sm text-verdigris">Green numbers show the next rank.</p>}
         {!active && !s.steps && next && <p className="mt-1.5 text-sm text-verdigris">In green: at level {level + 1}.</p>}
       </div>
-      {(active || milestones.length > 0 || from > 0) && !s.steps && (
+      {granted && <p className="text-verdigris">Rank 1 from The Last Usher. Uses one skill slot and no skill points. Switch to the weapon holding this card to cast it.</p>}
+      {!cardOnly && (active || milestones.length > 0 || from > 0) && !s.steps && (
         <>
           <button type="button" className="skill-more" aria-haspopup="dialog" onClick={() => setExpanded(true)}>
             {from > 0 ? 'See level ' + level + ' gains' : active ? 'Rank details' : 'Skill milestones'} <span aria-hidden="true">›</span>
@@ -282,8 +285,8 @@ export default function SkillDetail({ c, id, from, busy, onLearn, onPick, onOff,
           </Dialog>
         </>
       )}
-      {level > 0 && active && placeOfSkill(id).path && <OnKey c={c} id={id} onOff={onOff} onAsk={onAsk} />}
-      {block ? <Missing c={c} id={id} block={block} onPick={onPick} /> : (
+      {(level > 0 || granted) && active && placeOfSkill(id).path && <OnKey c={c} id={id} onOff={onOff} onAsk={onAsk} />}
+      {cardOnly ? null : block ? <Missing c={c} id={id} block={block} onPick={onPick} /> : (
         // Not disabled while it is busy: it would lose the focus, and the next point its place on the keyboard.
         <div className="skill-raise"><Button variant="primary" aria-busy={busy || undefined} onClick={busy ? undefined : onLearn} className="w-full">{level ? `Raise to level ${level + 1}` : s.lent ? 'Borrow for ' + LOAN_PRICE + ' points' : s.way ? 'Choose this way' : 'Learn'}</Button></div>
       )}

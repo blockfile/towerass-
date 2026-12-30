@@ -144,9 +144,10 @@ function actions(game, me, touch) {
     const key = order[i];
     const level = me.levels[id] ?? 1;
     const s = game.skill(id);
-    const costLabel = holding && !free ? s.mana + ' MP/pair' : free?.name;
+    const locked = me.lockedSkill === id;
+    const costLabel = locked ? 'Equip card' : holding && !free ? s.mana + ' MP/pair' : free?.name;
     const left = (now) => [free && free.kind !== 'paid' ? 0 : (m.ready[id] ?? 0) - now, m.waits[id] || s.cd || s.dur];
-    skills[key] = <Action key={id} game={game} skill={id} free={free} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={!free && me.mana < s.mana} foot={costLabel && <span className="free-cast absolute -top-5 rounded bg-dusk-950 px-2 text-xs font-bold whitespace-nowrap text-gold">{costLabel}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
+    skills[key] = <Action key={id} game={game} skill={id} free={free} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={locked || (!free && me.mana < s.mana)} foot={costLabel && <span className="free-cast absolute -top-5 rounded bg-dusk-950 px-2 text-xs font-bold whitespace-nowrap text-gold">{costLabel}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
   });
   // A keyboard shows the keys that are still free; under a thumb they would only be in the way.
   if (!touch) for (const key of order.filter((key) => !skills[key])) skills[key] = <div key={key} className="skill is-empty"><span className="slab" /><span className="hint">{KEYS[key]}</span></div>;
@@ -334,7 +335,7 @@ function Allies({ game, allies, compact, selected }) {
               <b className={a.hp < a.maxHp * 0.35 ? 'text-blood' : 'text-bone'}>{Math.ceil(100 * a.hp / a.maxHp)}%</b>
             </> : slim ? signs(a, large && compact ? 2 : 4, 'size-4') : `Level ${a.level}`}</span>
           </div>
-          <Bar value={a.down ? a.revive : a.hp} max={a.down ? 100 : a.maxHp} shield={a.shield} tone={a.down ? 'rise' : 'hp'} label={a.down ? `Reviving ${a.name}` : `${a.name} HP`} className={slim ? 'mt-0.5 h-2' : 'mt-1 h-2.5'} />
+          <Bar value={a.hp} max={a.maxHp} shield={a.shield} tone="hp" label={`${a.name} HP`} className={slim ? 'mt-0.5 h-2' : 'mt-1 h-2.5'} />
           {(!slim || support) && a.statuses.length > 0 && !a.down && <span className={support ? 'support-status' : 'mt-1 flex gap-1'}>{signs(a, slim ? 2 : 6, slim ? 'size-4' : 'size-[18px]')}</span>}
         </li>
       ))}
@@ -597,7 +598,7 @@ export default function Hud({ game, leave, chatSlot }) {
       {game.me && (!game.path || game.stage === 'wave') && (
         <div className="hud-bound">
           {s.exposure > 0 && <div className="text-gold"><span className="max-sm:sr-only">Enemies take </span>+{s.exposure}% damage</div>}
-          {Object.entries(game.me.bound).map(([key, b]) => <div key={key}>{key === 'space' && !touch ? 'Space' : ({ space: 'Dodge', parry: 'Parry', blow: 'Attack', draught: 'Potion', help: 'Revive' })[key]} · {BOUND[b.id].name}</div>)}
+          {Object.entries(game.me.bound).map(([key, b]) => <div key={key}>{key === 'space' && !touch ? 'Space' : ({ space: 'Dodge', parry: 'Parry', blow: 'Attack', draught: 'Potion', help: 'Resurrection' })[key]} · {BOUND[b.id].name}</div>)}
         </div>
       )}
 
@@ -606,15 +607,8 @@ export default function Hud({ game, leave, chatSlot }) {
       <HudTools arena={s.arena} floor={s.floorId} monsterLevel={s.monsterLevel} difficulty={s.difficultyId} size={size} onSize={changeSize} sound={sound} ping={ping}
         onSound={() => { unlockSound(); setSound(!sound); toggle(!sound); }} onLeave={() => setAsking(true)} />
 
-      {s.reviving && !idle && (
-        <div className="fight-call text-xl font-bold [text-shadow:0_1px_4px_#1b1430]">
-          {touch ? (
-            <button type="button" className="slab slab-btn pointer-events-auto flex min-h-12 items-center gap-2 px-6" onPointerDown={() => game.input?.hold('revive', true)} onPointerUp={() => game.input?.hold('revive', false)} onPointerCancel={() => game.input?.hold('revive', false)}>{game.me.bound.help && <img className="size-8" src={boundArt.longArm} alt="" />}Hold to revive {s.reviving}</button>
-          ) : `Hold E to revive ${s.reviving}`}
-        </div>
-      )}
       {!s.arena && me.down && s.phase === 'live' && s.allies.some((x) => !x.down) && (
-        <p className="fight-call text-2xl font-bold [text-shadow:0_1px_4px_#1b1430]">You are down. An ally can revive you.</p>
+        <p className="fight-call text-2xl font-bold [text-shadow:0_1px_4px_#1b1430]">You’re down. Await resurrection or a clear.</p>
       )}
 
       {pocket && items}

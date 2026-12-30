@@ -1,9 +1,9 @@
 import {
-  ATTRS, CLASSES, FIRST_JOB, JOB_BASE, LOAN_PRICE, SUPERIOR, canPromote, promotionProgress, jobChangeCost, startingAttrs, statPointsLeft, cleanKeys, cleanCastRanks, SKILLS, isActive, learnBlock, newSkills, newSlots, onFreeKey, placeOfSkill, pointsSpent, resetCost, spendPoints,
+  ATTRS, CLASSES, USHER_SKILL, FIRST_JOB, JOB_BASE, LOAN_PRICE, SUPERIOR, canPromote, promotionProgress, jobChangeCost, startingAttrs, statPointsLeft, cleanKeys, cleanCastRanks, SKILLS, isActive, learnBlock, newSkills, newSlots, onFreeKey, placeOfSkill, pointsSpent, resetCost, spendPoints,
 } from '@ascension/shared';
 import { GameError, illegal } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
-import { buildOf } from './characters.js';
+import { battleItems, buildOf } from './characters.js';
 import { lockCharacter, pay } from './inventory.js';
 
 const REFUSAL = {
@@ -18,10 +18,11 @@ const REFUSAL = {
 };
 
 /** Change what a hero has learned: `run(hero, character)` returns { skills, slots, outcome }. */
-const relearn = (characterId, run, duringFight = false) => withTransaction(async (session) => {
+const relearn = (characterId, run, { duringFight = false, proposed = [] } = {}) => withTransaction(async (session) => {
   const c = await lockCharacter(characterId, session);
   if (c.fightId && !duringFight) throw new GameError(409, 'in_fight', 'You can change your build after this fight.');
-  const hero = buildOf(c);
+  const needsGear = !c.skills?.[USHER_SKILL] && (c.slots?.includes(USHER_SKILL) || proposed.includes(USHER_SKILL));
+  const hero = buildOf(c, needsGear ? await battleItems(c, session) : []);
   const { skills = hero.skills, slots = hero.slots, castRanks = hero.castRanks, outcome } = run(hero, c);
   c.skills = skills;
   c.slots = slots;
@@ -44,7 +45,7 @@ export const learn = (characterId, { skillId, from, manual }) => relearn(charact
   const skills = { ...hero.skills, [skillId]: rank };
   const slots = manual || level || at.lent || at.job || !isActive(skillId) ? hero.slots : onFreeKey(hero.slots, skillId);
   return { skills, slots, outcome: { skillId, level: rank, slotted: slots !== hero.slots } };
-}, true);
+}, { duringFight: true });
 
 function checkRank(hero, id, level) {
   if (!SKILLS[id]?.castTime || !hero.skills[id] || !Number.isInteger(level) || level < 1 || level > hero.skills[id]) {
@@ -59,9 +60,9 @@ export const setCastRank = (characterId, { skillId, level }) => relearn(characte
 
 export const setSlots = (characterId, { slots, castRanks }) => relearn(characterId, (hero) => {
   // Unlearned meanwhile, on another page.
-  if (slots.some((id) => placeOfSkill(id)?.classId === hero.classId && !hero.skills[id])) throw new GameError(409, 'changed', 'Your skills have changed. Check them and try again.');
-  const clean = cleanKeys(hero.classId, hero.skills, slots);
-  if (clean.filter(Boolean).length !== slots.filter(Boolean).length) throw new GameError(400, 'bad_slots', 'A slot holds a skill you have learned, and each skill only once.');
+  if (slots.some((id) => placeOfSkill(id)?.classId === hero.classId && !hero.skills[id] && id !== hero.grantedSkill)) throw new GameError(409, 'changed', 'Your skills have changed. Check them and try again.');
+  const clean = cleanKeys(hero.classId, hero.skills, slots, hero.grantedSkill);
+  if (clean.filter(Boolean).length !== slots.filter(Boolean).length) throw new GameError(400, 'bad_slots', 'Each skill must be learned or granted by your gear and can only occupy one slot.');
   // A drag or key swap preserves all ranks. Loading a saved set replaces
   // only the ranks on that set's keys, including a return to automatic max.
   if (castRanks === undefined) return { slots: clean };
@@ -72,7 +73,7 @@ export const setSlots = (characterId, { slots, castRanks }) => relearn(character
   const ranks = { ...hero.castRanks };
   for (const id of clean) if (id) delete ranks[id];
   return { slots: clean, castRanks: { ...ranks, ...castRanks } };
-});
+}, { proposed: slots });
 
 /** Spend every point for someone who does not want to choose. */
 export const suggest = (characterId, { path }) => relearn(characterId, (hero) => {
@@ -130,7 +131,7 @@ export const changeJob = (id, { job, from, price }) => relearn(id, (hero, c) => 
   c.freeSkills = true;
   const skills = Object.fromEntries(Object.entries(hero.skills).filter(([key]) => !placeOfSkill(key).job));
   skills[SUPERIOR[job].craft] = 1;
-  const slots = cleanKeys(hero.classId, skills, hero.slots);
+  const slots = cleanKeys(hero.classId, skills, hero.slots, hero.grantedSkill);
   return { skills, slots, outcome: { job, jobLevel: c.jobLevel } };
 });
 

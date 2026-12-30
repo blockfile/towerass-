@@ -1,5 +1,5 @@
 /**
- * Bound skills: what some pieces of floors 50 to 100 do to a key every hero has. A piece has one by its name (`bound` in
+ * Bound skills: effects of some pieces from floors 50 to 100. A piece has one by its name (`bound` in
  * its row), and only when it was found as Mythical (level 1) or Legendary (level 2). Nothing about it is stored on the item.
  *
  *   key      which key it changes; every slot belongs to one key: see SLOT_KEY
@@ -17,7 +17,7 @@ export const BOUND_KEYS = {
   parry: { id: 'parry', name: 'Parry' },
   blow: { id: 'blow', name: 'your ordinary blow' },
   draught: { id: 'draught', name: 'your draughts' },
-  help: { id: 'help', name: 'helping someone up' },
+  help: { id: 'help', name: 'resurrection skills' },
 };
 export const SLOT_KEY = { boots: 'space', gloves: 'parry', weapon: 'blow', ring: 'blow', necklace: 'draught', helmet: 'help' };
 export const FIRST_BOUND_FLOOR = 50;
@@ -159,12 +159,12 @@ export const BOUND = {
     gain: (n) => `a sip every ${n.gap} s`,
     less: 'Near death one great gulp saves you. A sip does not.',
   },
-  // ---------------------------------------------------------------- helping someone up
+  // ---------------------------------------------------------------- resurrection skills
   longArm: {
-    name: 'Long arm', key: 'help', at: { reach: 7, time: 3 }, more: { reach: 9, time: 2.5 }, party: true,
-    does: (n) => `Help a fallen ally up from ${n.reach} m away, and keep walking meanwhile. It takes ${n.time} s.`,
-    gain: (n) => `from ${n.reach} m, in ${n.time} s`,
-    less: 'Kneeling beside them takes 2 s. Alone in the Tower it does nothing.',
+    name: 'Long arm', key: 'help', at: { mercy: 1 }, more: { mercy: 2 }, party: true,
+    does: (n) => `Allies you revive with a skill stay immune to damage for an extra ${n.mercy} s.`,
+    gain: (n) => `${n.mercy} extra seconds of protection`,
+    less: 'Requires a resurrection skill and a fallen teammate.',
   },
 };
 export const BOUND_IDS = Object.keys(BOUND);

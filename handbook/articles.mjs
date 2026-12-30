@@ -106,7 +106,7 @@ page('controls','Controls','Default keyboard, mouse and touch controls. Your cur
 h('travel','In town and on the road')+table(['Action','Desktop','Touch'],[
  ['Move','WASD or arrow keys','Left stick'],['Walk to a place in town','Click the ground or use the map','Tap the ground or map'],['Look around town','Drag','Drag'],['Map','M','Map button'],['Sprint while travelling','Hold Tab','Sprint'],['Jump while travelling','Space','Jump'],['Talk or enter','E near a door or NPC','Interaction prompt'],['Chat','Enter','Chat button']
 ])+h('combat','In battle')+table(['Action','Default controls'],[
- ['Move and aim','WASD or arrows to move, mouse to aim'],['Basic attack','Left mouse or J'],['Parry','Right mouse, F or K'],['Dodge','Left Shift at any time during play, or Space in combat. Space jumps while travelling.'],['Revive a fallen teammate','Hold E while nearby'],['Eight skill keys','1 · 2 · 3 · 4 · Q · R · C · V'],['Arrow and equipment presets','5 · 6 · 7 · 8 · 9 · 0'],['Health and mana','Z for health, X for mana']
+ ['Move and aim','WASD or arrows to move, mouse to aim'],['Basic attack','Left mouse or J'],['Parry','Right mouse, F or K'],['Dodge','Left Shift at any time during play, or Space in combat. Space jumps while travelling.'],['Eight skill keys','1 · 2 · 3 · 4 · Q · R · C · V'],['Arrow and equipment presets','5 · 6 · 7 · 8 · 9 · 0'],['Health and mana','Z for health, X for mana']
 ])+p('On touch screens use the left stick to move and the buttons on the right to fight. For skill details, hover a skill on desktop or select it on the Hero panel. Hover an ailment to read its effect.')+
 section('route','Following the map','Open the map and select an objective. Steering manually cancels navigation. During a fight, Join fight guides a distant teammate along the road. You still have to respond to hazards.'),{related:['combat','explore']});
 
@@ -179,7 +179,7 @@ section('lobby','Form a group','Open Party, choose a floor and difficulty and de
 section('scale','What scales','Lower-level heroes keep their own stats. Enemy levels follow party level with a floor minimum. In mixed groups the strongest hero also sets a lower bound on enemy durability and damage. Bringing more heroes increases resistance and health. Rewards are rolled separately and participation matters.')+
 section('chat','Speaking during a run','During a dungeon run your latest messages and replies stay visible above the chat button. Press Enter or tap Party chat to type, read longer messages or scroll through earlier ones. Sending returns you to the fight. Only your party sees these messages.',
 'Use Join voice to listen, then unmute and allow microphone access to speak. If access is denied you can still listen. Mute the mic or leave voice when you finish.')+
-section('split','Splitting up',`Scouts can start different fights on the same map. Use Join fight to reach a teammate. To revive a downed ally, stay within ${g.REVIVE.range} metres and hold E for ${g.REVIVE.time} seconds. Watch for attacks while helping. A successful standard revive restores ${Math.round(g.REVIVE.hp*100)}% HP.`),{related:['explore','combat','arena']});
+section('split','Splitting up',`Scouts can start different fights on the same map. Use Join fight to reach a teammate. During battle, select a fallen teammate and cast the Cleric’s Call back, the Wellkeeper’s High water or the Bard’s rank 10 Anthem of the climb. Any class can equip The Last Usher card and assign Call back to one of its eight skill slots. Ordinary heals cannot revive a fallen hero. If nobody can cast a resurrection skill, survivors can finish the encounter to bring fallen teammates back with ${Math.round(g.ROOM_REVIVE_HP*100)}% HP.`),{related:['explore','combat','arena']});
 
 page('arena','PvP arena','Your hero enters with their current stats, equipped gear and learned skills. The Arena is separate from the Tower climb.',
 h('modes','Choose a mode')+table(['Room','Players','Goal'],[
@@ -208,6 +208,10 @@ section('sockets','Open a weapon socket','Inspect the small socket symbols on th
 table(['Sockets','Gold','Materials'],[['1 → 2','250 + 10 per level','12 Ember shards'],['2 → 3','750 + 25 per level','8 Echo resin and 2 Guardian cores']])+
 section('cards','Fit or remove a card',`Choose an open socket and a ${link('cards','card')} for that slot. A weapon holds up to three cards and can have at most two copies of the same card. Helmets, armor, gloves, boots and rings can take one card apiece.`,
 'Removing a card costs one Guardian core and 50 gold plus 5 gold per item level. Remove all cards before listing equipment for sale.')+
+section('usher','How to equip Call back from a card',
+'The Last Usher, the Floor 61 boss, drops the only card that grants a resurrection spell. Socket it in a weapon and equip the weapon or put it in a battle loadout. Open Hero → Skills → Loadout, choose Call back and assign one of your eight slots. It costs no skill points.',
+'Wield the card weapon, select a fallen ally and use Call back. Rank 1 costs 50 mana and has a base cooldown of 75 seconds. Swapping away disables the slot. Switching back keeps the remaining cooldown.',
+'A second copy increases the mana returned on a successful revival from 8% to 16%. It leaves the spell at rank 1. Clerics who have learned Call back keep their chosen cast rank and can cast it with any weapon.')+
 section('enchant','Weapon enchantments',`Use Enchant weapon at the Forge. Compare the target’s ${link('elements','elemental rates')} with the new property before spending. A high rate on one floor may be a resistance on the next.`),
 {related:['cards','gear','market']});
 page('market','Trading','The Market is a player exchange. Clear Floor 1 to start trading.',

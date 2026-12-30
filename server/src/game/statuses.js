@@ -178,7 +178,6 @@ export const statuses = {
       h.controlledThrough = this.now;
       // Leave time to take a step after losing control, even in a volley.
       h.mercyUntil = Math.max(h.mercyUntil, until + 0.15);
-      h.reviving = null;
       h.parryUntil = h.glideUntil = h.extra = h.slack = 0;
       const cancelled = this.cancelCast(h);
       if (cancelled) this.tellCancel(h, cancelled, true);

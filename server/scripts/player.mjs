@@ -47,7 +47,6 @@ export class Player {
     }
     if (this.x === undefined) Object.assign(this, { x: h.x, z: h.z, yaw: h.yaw });
     const prey = fight.nearestFoe(this.x, this.z);
-    const ally = fight.heroes.find((o) => o.down && !o.gone && o !== h);
     if (prey) this.yaw = yawTo(this.x, this.z, prey.x, prey.z);
 
     // Badly hurt and unseen, they keep out of the way until the last moment.
@@ -120,14 +119,9 @@ export class Player {
       this.x += this.dash.x * dt;
       this.z += this.dash.z * dt;
     } else {
-      if (!dir && ally && !fight.blows.some((b) => b.target === h)) {
-        const d = Math.hypot(ally.x - this.x, ally.z - this.z);
-        if (d > 1.4) dir = [(ally.x - this.x) / d, (ally.z - this.z) / d];
-        else if (!h.reviving) this.send('revive', { target: ally.characterId, on: true });
-      }
       if (!dir && low) dir = unit(this.x - prey.x || 0.01, this.z - prey.z);
-      if (!dir && !h.reviving && fight.raidView?.markers.length) dir = this.raidDirection();
-      if (!dir && prey && !h.reviving) {
+      if (!dir && fight.raidView?.markers.length) dir = this.raidDirection();
+      if (!dir && prey) {
         const d = Math.hypot(prey.x - this.x, prey.z - this.z) || 1;
         const want = prey.radius + RANGE[h.classId];
         const [ux, uz] = [(prey.x - this.x) / d, (prey.z - this.z) / d];
@@ -156,7 +150,7 @@ export class Player {
     // Heal, then attack.
     if (h.hp < h.stats.hp * 0.42 && h.potions.health && now >= h.potionAt) this.send('potion', { id: 'health' });
     else if (h.mana < h.stats.mana * 0.15 && h.potions.mana && now >= h.potionAt) this.send('potion', { id: 'mana' });
-    if (h.reviving || now < h.busyUntil || now < this.nextAct || !prey || low) return;
+    if (now < h.busyUntil || now < this.nextAct || !prey || low) return;
     const options = this.tactics.options(this, prey);
     this.nextAct = now + 0.04 + rng.next() * 0.08;
     if (!options.length) return;
@@ -167,7 +161,7 @@ export class Player {
   }
 
   /** Respond only to visible signals, after the same delay as a normal attack.
-   * Existing dodges, avoiding blows and reviving a teammate take priority. */
+   * Existing dodges and avoiding blows take priority. */
   raidDirection() {
     const { fight, h, skill, rng, x, z } = this;
     const markers = fight.raidView.markers.filter(m => {

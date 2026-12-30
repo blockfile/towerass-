@@ -1,12 +1,18 @@
 import {
   EQUIPMENT_SWAP, QUIVER_SWAP, ITEM_TEMPLATES, SIGNS, arrowStock, boundOn, cardValues,
-  huntBonuses, modsOf, withBoon,
+  cleanKeys, cleanSlots, grantedByUsher, huntBonuses, modsOf, withBoon,
 } from '@ascension/shared';
 import { bindings } from './bound.js';
 
 export function initLoadout(h, source) {
   h.entry = { stats: h.stats, look: h.look, gear: source.gear ?? [] };
   h.itemKeys = source.itemKeys ?? [];
+  // Keep the same eight positions across swaps, including when reconnecting.
+  const hasUsher = h.cards?.usher || h.itemKeys.some(k => !k?.missing && k?.stats?.cards?.usher);
+  h.grantedSkill = grantedByUsher(h.skills, hasUsher);
+  h.keys = cleanKeys(h.classId, h.skills, source.slots, h.grantedSkill);
+  h.slots = cleanSlots(h.classId, h.skills, source.slots, h.grantedSkill);
+  if (h.grantedSkill && h.slots.includes(h.grantedSkill)) h.skills = { ...h.skills, [h.grantedSkill]: 1 };
   h.activeSet = null;
   h.gearReady = h.quiverReady = 0;
   h.arrows = arrowStock(source.arrows);
