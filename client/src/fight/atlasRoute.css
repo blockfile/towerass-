@@ -46,9 +46,8 @@
 .atlas-pin:hover { stroke: #ffefcb; }
 .atlas-key { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 14px; justify-content: center; color: #ffbf63; font-size: 12px; }
 .atlas-key span:nth-child(2) { color: #df9dff; }
-.atlas-key span:nth-child(3) { color: #ff8f9a; }
-.atlas-key span:nth-child(4) { color: #ff8e79; }
-.atlas-key span:nth-child(5) { color: #ffe178; }
+.atlas-key span:nth-child(3) { color: #ff8e79; }
+.atlas-key span:nth-child(4) { color: #ffe178; }
 .atlas-roads {
   display: flex; justify-content: space-between; align-items: center; gap: 4px;
   margin-top: 3px; padding: 3px 5px; color: #ffccad; background: #080f1f80;
@@ -89,23 +88,16 @@
     top: calc(var(--top) + 92px); bottom: auto;
   }
 }
-.atlas-alert {
-  position: absolute; z-index: 28; top: var(--top); left: 50%; transform: translateX(-50%);
-  text-align: center; padding: 7px 12px; border-radius: 7px; background: #430e22ef;
-  border: 1px solid #fc838b; color: #ffddba; font: 800 15px/1.2 var(--font-body);
-}
 @media (max-width: 800px), (max-height: 600px) {
   .atlas-hint { display: none; }
   .combat-hud .atlas-ui { width: min(32vw, 132px); padding: 6px 7px; }
   .atlas-toggle > span { font-size: 14px; }
   .combat-hud .atlas-progress { font-size: 12px; }
   .combat-hud .atlas-actions { font-size: 13px; }
-  .atlas-alert { max-width: 36vw; font-size: 13px; }
 }
 @media (max-width: 700px) and (min-height: 521px) {
   .combat-hud .atlas-actions button { padding: 5px; gap: 4px; }
   .combat-hud:has(.atlas-ui) .encounter-panel { left: auto; right: var(--right); top: calc(var(--top) + 294px); }
-  .atlas-alert { top: auto; bottom: calc(39dvh + env(safe-area-inset-bottom)); min-width: 50vw; }
 }
 @media (max-width: 550px) {
   .atlas-sheet { grid-template-columns: 1fr; gap: 8px; }
@@ -119,7 +111,6 @@
   .combat-hud:has(.atlas-ui) .encounter-panel { right: auto; top: var(--top); }
   .atlas-sheet .atlas-chart { max-width: 66dvh; margin-inline: auto; }
   .atlas-sheet { align-items: start; }
-  .atlas-alert { max-width: 32vw; }
   /* Keep the two potions and the skill arc clear in landscape. */
   .combat-hud.uses-touch .atlas-ui[data-open=false] {
     top: var(--top); right: calc(var(--right) + 168px); width: 126px;

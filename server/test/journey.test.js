@@ -311,7 +311,7 @@ it('keeps combat local to each scout and clears split camps independently', () =
   expect(f.foes.every(e => !e.target)).toBe(true);
 });
 
-it('telegraphs a trap before it fires, respects a jump, and never kills a low HP hero', () => {
+it('keeps arming private, reports the impact, respects a jump and spares a low HP hero', () => {
   const f = start(55,2);
   // Clear the pack before testing a travel jump on its plate.
   clear(f, f.atlas.packs[0]);
@@ -322,13 +322,16 @@ it('telegraphs a trap before it fires, respects a jump, and never kills a low HP
   arrive(f,trap,jumping);
   run(f,1.15);
   const cue = f.atlas.view.markers.find(m => m.id === trap.id);
-  expect(cue.fill).toBeGreaterThan(.5);
+  expect(trap.strike).toBeGreaterThan(f.now);
+  expect(Object.keys(cue).sort()).toEqual(['id', 'kind', 'r', 'type', 'x', 'yaw', 'z']);
   standing.hp = 12;
   f.input('h1',{t:'jump'});
   run(f,.45);
   expect(standing.hp).toBe(1);
   expect(jumping.hp).toBe(jumping.stats.hp);
   expect(trap.coolAt).toBeGreaterThan(f.now);
+  const fired = f.atlas.view.markers.find(m => m.id === trap.id);
+  expect(fired.firedAt).toBeCloseTo(trap.coolAt - 6, 2);
 });
 
 it('uses one checkpoint per party, keeping kills, living enemies and inventory across the rally', () => {

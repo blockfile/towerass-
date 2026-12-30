@@ -94,8 +94,8 @@ export const terrain = {
       case 'abyss':
         if (k % 2 === 0) {
           at('flood', 'water', sideOffset(k), -1, Math.max(3.2, 5.4 - k * .42), 'High ground', 4, true);
-          aim('trap', 1.65, 'Trap', 2.2);
-          s.hint = 'Reach high ground. Avoid the submerged trap.';
+          aim('trap', 1.65, '', 2.2);
+          s.hint = 'Reach high ground.';
         } else {
           for (let row = -1; row <= 1; row++) {
             for (let i = -1; i <= 1; i++) at('tide' + row + i, 'water', 4.2 * i, row * 4, 2.4, 'Wave', 2.3 + row * .85);
@@ -137,7 +137,7 @@ export const terrain = {
         const z = (k + this.floorId) % 3 - 1;
         at('truth', 'safe', d * 3, 3 * z, 3.45, 'Refuge', 4);
         at('echo', 'rift', -d * 3, -3 * z, 3.45, 'Echo', 4);
-        s.hint = 'Enter the teal refuge. The violet echo is a trap.';
+        s.hint = 'Enter the teal refuge.';
         if (k % 2) aim('crack', 2.1, 'Fracture', 2);
         break;
       }
@@ -221,9 +221,17 @@ export const terrain = {
     }
     if (s.breakable && players.some(h => near(h, s.breakable))) this.chipTerrain(dt / 1.6);
     if (this.now >= s.next) this.nextTerrain(players);
-    for (const m of s.hazards) if (this.now >= m.until) this.resolveTerrain(m, players);
+    for (const m of s.hazards) if (this.now >= m.until) {
+      this.resolveTerrain(m, players);
+      if (m.kind === 'trap') {
+        s.blowhole = { kind:'atlasTrap', type:'tide', id:m.id, x:m.x, z:m.z, r:m.r, firedAt:r2(this.now) };
+      }
+    }
     s.hazards = s.hazards.filter(m => this.now < m.until);
-    const markers = [s.cache, s.breakable, s.banner, ...(s.portals ?? []), ...s.hazards].filter(Boolean);
+    // A submerged plate is invisible until it erupts. The flood has its own marker.
+    if (s.blowhole && this.now >= s.blowhole.firedAt + 1.25) s.blowhole = null;
+    const markers = [s.cache, s.breakable, s.banner, s.blowhole, ...(s.portals ?? []), ...s.hazards]
+      .filter(m => m && m.kind !== 'trap');
     this.terrainView = markers.length ? { title, hint: s.hint ?? rule, markers } : null;
   },
 };

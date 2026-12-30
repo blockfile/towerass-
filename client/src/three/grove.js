@@ -153,8 +153,27 @@ export function meadowShape(p, kind, seed, light = false) {
   return g.geometry();
 }
 
-// Retain a single draw call per species, uploading a new local window only
-// when the observer crosses a sector. Tiny grass never draws at the horizon.
+// Share one padded view across the local vegetation layers. Refresh only
+// after moving 40 cm, turning two degrees or changing the projection.
+export function groveView() {
+  const position = new THREE.Vector3(), rotation = new THREE.Quaternion();
+  const projection = new THREE.Matrix4(), clip = new THREE.Matrix4();
+  const view = { frustum:new THREE.Frustum(), revision:0 };
+  return camera => {
+    if (view.revision && position.distanceToSquared(camera.position) < .16 &&
+        Math.abs(rotation.dot(camera.quaternion)) > .99985 && projection.equals(camera.projectionMatrix)) return view;
+    camera.updateMatrixWorld();
+    projection.copy(camera.projectionMatrix);
+    position.copy(camera.position);
+    rotation.copy(camera.quaternion);
+    view.frustum.setFromProjectionMatrix(clip.multiplyMatrices(projection,camera.matrixWorldInverse));
+    view.revision++;
+    return view;
+  };
+}
+
+// Keep one draw per species. Nearby records change when crossing a sector.
+// Camera movement only changes which of those records are sent to the GPU.
 export function groveLayer(parent, geometry, records, range, clock, focus, inner = 0) {
   if (!records.length) { geometry.dispose(); return () => {}; }
   const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaToCoverage: true });
@@ -216,28 +235,65 @@ export function groveLayer(parent, geometry, records, range, clock, focus, inner
   mesh.frustumCulled = true;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   parent.add(mesh);
-  const tool = new THREE.Object3D();
-  let prevX, prevZ;
-  return (x,z) => {
+  const tool = new THREE.Object3D(), sphere = new THREE.Sphere();
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  const bounds = geometry.boundingSphere;
+  const extent = bounds.radius + Math.hypot(bounds.center.x, bounds.center.z);
+  const nearby = [], visible = [];
+  let prevX, prevZ, revision;
+  return (x, z, view, shadowsBaked = false) => {
     const cx = Math.round(x/6)*6, cz = Math.round(z/6)*6;
-    if (cx === prevX && cz === prevZ) return;
-    prevX = cx;
-    prevZ = cz;
-    mesh.count = 0;
-    for (const [px,py,pz,r,yaw,sy = r] of records) {
-      const d2 = (px-cx)**2 + (pz-cz)**2;
-      if (d2 > range*range || (inner && d2 <= inner*inner)) continue;
+    // Keep off-camera casters for dynamic shadows. Town only needs them
+    // until its static sunlight map has been drawn.
+    const sight = mesh.castShadow && !shadowsBaked ? null : view;
+    if (sight) mesh.frustumCulled = false;
+    if (cx !== prevX || cz !== prevZ) {
+      prevX = cx;
+      prevZ = cz;
+      nearby.length = 0;
+      for (const record of records) {
+        const d2 = (record[0]-cx)**2 + (record[2]-cz)**2;
+        if (d2 <= range*range && (!inner || d2 > inner*inner)) nearby.push(record);
+      }
+    } else if (revision === sight?.revision) return;
+    revision = sight?.revision;
+    let count = 0, first = Infinity, last = -1;
+    for (const record of nearby) {
+      const [px,py,pz,r,yaw,sy = r] = record;
+      if (sight) {
+        sphere.center.set(px,py+bounds.center.y*sy,pz);
+        // Overscan covers wind, the distance between refreshes and the
+        // camera's offset from the hero, including the overhead view.
+        sphere.radius = extent*Math.max(r,sy) + 1.4 + .045*(range+18);
+        if (!sight.frustum.intersectsSphere(sphere)) continue;
+      }
+      const i = count++;
+      if (visible[i] === record) continue;
+      visible[i] = record;
       tool.position.set(px,py,pz);
       tool.rotation.y = yaw;
       tool.scale.set(r,sy,r);
       tool.updateMatrix();
-      mesh.setMatrixAt(mesh.count++,tool.matrix);
+      mesh.setMatrixAt(i,tool.matrix);
+      first = Math.min(first,i);
+      last = i;
     }
-    mesh.instanceMatrix.clearUpdateRanges();
-    if (mesh.count) mesh.instanceMatrix.addUpdateRange(0,mesh.count*16);
+    visible.length = count;
+    mesh.count = count;
+    mesh.visible = count > 0;
+    if (last < 0) return;
+    // An offscreen mesh may still have a pending upload from a prior tick.
+    // Keep its dirty span until Three consumes it, even if the camera turns.
+    const pending = mesh.instanceMatrix.updateRanges[0];
+    if (pending) {
+      const end = Math.max(pending.start+pending.count,16*(last+1));
+      pending.start = Math.min(pending.start,16*first);
+      pending.count = end-pending.start;
+    } else mesh.instanceMatrix.addUpdateRange(16*first,16*(last-first+1));
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.visible = mesh.count > 0;
-    mesh.computeBoundingSphere();
-    mesh.boundingSphere.radius += .65;
+    if (!sight) {
+      mesh.computeBoundingSphere();
+      mesh.boundingSphere.radius += .65;
+    }
   };
 }

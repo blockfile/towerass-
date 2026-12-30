@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Prop, brazier, TAU } from './arenaKit.js';
 import { bake, box, cone, cyl, ico, octa, plate, taper, torus } from './kit.js';
 import { atlasProp } from './atlasProps.js';
+import { trapParts } from './traps.js';
 
 const stone = '#444360', gold = '#efae51', brass = '#9b5c32', light = '#fff395';
 const flat = [Math.PI / 2, 0, 0];
@@ -105,7 +106,7 @@ function relic(body, floating, kind) {
 }
 
 function build(kind, body, floating) {
-  if (kind.startsWith('trap:') || kind.startsWith('atlas')) return atlasProp(kind, body, floating);
+  if (kind.startsWith('atlas')) return atlasProp(kind, body, floating);
   switch (kind) {
     case 'chest': case 'vault': return treasure(body, kind === 'vault');
     case 'courier': return traveller(body, false, true);
@@ -209,13 +210,14 @@ function build(kind, body, floating) {
 
 /** Bake each rigid piece into one lit mesh and one emissive mesh at most. */
 export function encounterModel(kind, solid, glow) {
-  const body = new Prop(), floating = new Prop();
-  build(kind, body, floating);
+  const trap = kind.startsWith('trap:');
+  const parts = trap ? trapParts(kind.slice(5)) : { body: new Prop(), floating: new Prop() };
+  if (!trap) build(kind, parts.body, parts.floating);
   const group = new THREE.Group();
-  for (const prop of [body, floating]) {
+  for (const [name, prop] of Object.entries(parts)) {
     if (!prop.solid.length && !prop.glow.length) continue;
     const joint = new THREE.Group();
-    joint.name = prop === floating ? 'floating' : 'body';
+    joint.name = name;
     if (prop.solid.length) joint.add(new THREE.Mesh(bake(prop.solid), solid));
     if (prop.glow.length) joint.add(new THREE.Mesh(bake(prop.glow), glow));
     group.add(joint);

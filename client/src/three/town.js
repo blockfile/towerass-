@@ -327,7 +327,7 @@ export function buildTown({ calm = false } = {}) {
       if (!calm) flow(t);
       tower.update(t + 40, camera.position.y, Math.atan2(camera.position.x, camera.position.z));
       const phase = daylight(Date.now());
-      greenery(at.x,at.z,phase);
+      greenery(at.x,at.z,phase,camera,!light.sun.shadow.needsUpdate);
       yard.daylight.value = phase.day;
       hills(phase);
       harbour(phase);

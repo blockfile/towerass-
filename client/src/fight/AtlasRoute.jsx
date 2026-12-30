@@ -8,7 +8,7 @@ import './atlasRoute.css';
 
 const ink = {
   atlasPack: '#ff8e79', rare: '#ffe178',
-  atlasCamp: '#ffbf63', atlasMini: '#df9dff', atlasTrap: '#ff5465',
+  atlasCamp: '#ffbf63', atlasMini: '#df9dff',
   atlasExit: '#6bffdd', atlasCache: '#a7ef82',
 };
 const symbols = {
@@ -17,7 +17,6 @@ const symbols = {
   atlasCamp: 'M0-6 6 0 0 6-6 0Z',
   atlasMini: 'M-6 4-7-4-3 0 0-6 3 0 7-4 6 4Z',
   atlasExit: 'M-6 5V1H-2V-2H2V-5H6V5Z',
-  atlasTrap: 'M0-5 5 4-5 4Z',
   atlasCache: 'M0-7 2-2 7 0 2 2 0 7-2 2-7 0-2-2Z',
 };
 const icon = m => m.rare ? 'rare' : m.kind;
@@ -35,15 +34,9 @@ function Chart({ game, markers, target, choose }) {
   const me = game.me;
   const scale = navigation.span / (choose ? 265 : 162);
   const place = (p, k = 1) => 'translate(' + p.x + ' ' + p.z + ') scale(' + scale * k + ')';
-  // Offset a warning beside a pack pin without moving the walk target.
-  function pin(m) {
-    if (m.kind !== 'atlasTrap') return place(m, icon(m) === 'atlasPack' ? .62 : 1);
-    const overlap = markers.some(p => p.kind !== 'atlasTrap' && !p.done && distance(m,p) < 9 * scale);
-    return place(m, .78) + (overlap ? ' translate(0 -13)' : '');
-  }
-  const layer = m => m.kind === 'atlasTrap' ? 0 : m.kind === 'atlasPack' ? 1 : 2;
-  const pins = markers.filter(m => m.kind !== 'atlasTrap' || m.fill || m.hot || distance(me, m) < 24)
-    .sort((a, b) => layer(a) - layer(b));
+  const pin = m => place(m, icon(m) === 'atlasPack' ? .62 : 1);
+  const pins = markers.filter(m => symbols[m.kind])
+    .sort((a, b) => Number(b.kind === 'atlasPack') - Number(a.kind === 'atlasPack'));
   return (
     <svg className="atlas-chart" viewBox={navigation.viewBox} aria-hidden="true">
       <Roads cells={cells} />
@@ -51,9 +44,9 @@ function Chart({ game, markers, target, choose }) {
         points={navigation.trail(target, me).map(p => p.x + ',' + p.z).join(' ')} />}
       {!markers.some(m => m.kind === 'atlasExit') && <path d={symbols.atlasExit} fill="#b5bdcf" stroke="#111830"
         transform={place({ x: lab.stair.ax, z: lab.stair.az })} />}
-      {pins.map(m => symbols[m.kind] && (
-        <g key={m.id} transform={pin(m)} opacity={m.cool && !m.hot ? .48 : 1}>
-          {(m.active || m.hot || m.fill > 0 || target === m) && <circle r="9" fill="#090f24a3" stroke={m.hot ? '#fff' : ink[icon(m)]} strokeWidth="1.6" />}
+      {pins.map(m => (
+        <g key={m.id} transform={pin(m)}>
+          {(m.active || target === m) && <circle r="9" fill="#090f24a3" stroke={ink[icon(m)]} strokeWidth="1.6" />}
           {m.done ? <path d="M-5 0-2 3 5-4" fill="none" stroke="#88f8dc" strokeWidth="2.6" />
             : <path d={symbols[icon(m)]} fill={ink[icon(m)]} stroke="#1a162b" strokeWidth="1.2" />}
           {choose && atlasDestination(m) && <circle className="atlas-pin" r="13" fill="transparent" onClick={() => choose(m)} />}
@@ -104,7 +97,7 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
   const priority = m => (m.active ? 0 : m.optional || m.kind === 'atlasCache' ? 2 : 1);
   const nearest = goals.slice().sort((a, b) => priority(a) - priority(b) || lengths.get(a) - lengths.get(b))[0];
   const target = goals.find(m => m.id === w.auto) ?? nearest;
-  const stops = markers.filter(m => symbols[m.kind] && m.kind !== 'atlasTrap' &&
+  const stops = markers.filter(m => symbols[m.kind] &&
     (m.kind !== 'atlasPack' || m.rare || m.active || m === target))
     .sort((a,b) => Number(b === target) - Number(a === target));
   const roadProgress = task.roadGoal > 0 && <div className="atlas-roads" data-complete={task.roadKills >= task.roadGoal}>
@@ -116,8 +109,6 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
   const regroup = stair && !atStair && w.regroupAt && net.now() >= w.regroupAt && !w.regrouped;
   const mini = markers.find(m => m.kind === 'atlasMini');
   const canReturn = shortcut && mini && walking && distance(mini, me) <= 5;
-  // Fill represents the 1.6 s warning. Hot marks the impact, too late to dodge.
-  const hazard = markers.find(m => m.kind === 'atlasTrap' && m.fill > 0 && distance(me, m) < m.r + 3);
   const join = !walking && !me.down && target?.active && (w.auto === target.id || lengths.get(target) > 15);
   const choose = m => {
     followAtlas(game, m);
@@ -147,7 +138,7 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
         {open ? <div className="atlas-sheet scroll-thin">
           <div>
             <Chart game={game} markers={markers} target={target} choose={choose} />
-            <div className="atlas-key"><span>◆ Camp</span><span>♛ Miniboss</span><span>▲ Nearby trap</span><span>● Pack</span><span>★ Rare</span><span>● Ally</span></div>
+            <div className="atlas-key"><span>◆ Camp</span><span>♛ Miniboss</span><span>● Pack</span><span>★ Rare</span><span>● Ally</span></div>
             <p className="atlas-guide">Select a destination to follow it. Move to stop. Hold forward in close view to follow bends.
               <br />{touch ? 'Swipe the open right side to look around. Camera is under …' : 'Middle drag to look around · Scroll to zoom · B to switch view'}
               {game.travelling && !touch && <><br />Space to jump · Hold Tab to sprint · Shift to dodge</>}
@@ -188,7 +179,6 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
         {regroup && <button type="button" onClick={() => travel('regroup')}>Regroup at stairs</button>}
       </div>}
       </aside>
-      {hazard && <div className="atlas-alert" role="status">{hazard.label || 'Trap'} · {game.travelling ? 'Jump or run clear' : 'Dodge or move clear'}</div>}
     </>
   );
 }

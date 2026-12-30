@@ -30,7 +30,7 @@ export const REGION_RULES = {
   entrance: ['Hidden cache', 'Trigger the switch and reach the chest before the fight ends.'],
   forest: ['Thorn grove', 'Break the roots to stop poison. Watch the flanks for an ambush.'],
   wastes: ['Shifting dunes', 'Stay in the eye of the storm. The bridge gives way underfoot.'],
-  abyss: ['Rising tide', 'Escape the flood, dodge the waves and avoid submerged traps.'],
+  abyss: ['Rising tide', 'Escape the flood and dodge the waves.'],
   frost: ['Black ice', 'Shatter the ice or slide into a freeze.'],
   celestial: ['Skyfall', 'Use the paired gates to reach a floating platform before gravity surges.'],
   kings: ['Siege', 'Capture a banner while the enemy advances for +10% gold.'],

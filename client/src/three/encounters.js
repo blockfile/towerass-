@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ENEMIES, MINIBOSS_SCALE, packPoint, patrolPoint } from '@ascension/shared';
 import { CLEAR, clearing } from './clear.js';
 import { encounterModel } from './encounterProps.js';
+import { poseTrap } from './traps.js';
 import { rareAura } from './rareAura.js';
 import { clamp, solidMaterial } from './kit.js';
 import { roomMask, roomShader } from './roomMask.js';
@@ -16,8 +17,7 @@ const families = {
 };
 const familyOf = new Map(Object.entries(families).flatMap(([family, kinds]) => kinds.map(k => [k, family])));
 const rim = { seek: '#ffcd54', protect: '#45ffe2', destroy: '#ff68e8', prey: '#ffa449', hazard: '#ff334f' };
-const atlasColors = { atlasCamp: '#ffbf63', atlasMini: '#df9dff', atlasTrap: '#ff5465', atlasExit: '#6bffdd', atlasCache: '#a7ef82' };
-const trapPattern = { press: 11, tide: 1, frost: 4, arc: 9, web: 4, eclipse: 6, fire: 5 };
+const atlasColors = { atlasCamp: '#ffbf63', atlasMini: '#df9dff', atlasExit: '#6bffdd', atlasCache: '#a7ef82' };
 const patrol = kind => kind === 'atlasCamp' || kind === 'atlasMini';
 const ink = {
   poison: '#a8df46', water: '#239cfd', frost: '#9ddaff', sand: '#ff9c43', crack: '#ff680b', bridge: '#e24d18',
@@ -26,7 +26,7 @@ const ink = {
 };
 const effect = {
   water: 1, sand: 2, poison: 3, frost: 4, crack: 5, bridge: 10, gravity: 6, rift: 6, portal: 6,
-  collapse: 5, nova: 7, judgment: 8, trap: 8, ambush: 9,
+  collapse: 5, nova: 7, judgment: 8, ambush: 9,
 };
 const vertexShader = /* glsl */ `
   varying vec3 world;
@@ -93,17 +93,6 @@ const fragmentShader = /* glsl */ `
       float dotted = smoothstep(-.55, .18, cos(a * 31.));
       line *= .22 + .66 * dotted;
       fill = .034 * exp(-abs(d) * 2.);
-    } else if (style == 6) {
-      // The barbs always trace the full hit radius. An inset shadow or
-      // advancing arc forecasts the mechanism even without colour cues.
-      float phase = clamp(elapsed, 0., 1.);
-      float tip = abs(fract(tick * 16.) - .5);
-      line += .84 * inside * step(-.24, d) * step(tip, .45 + 1.8 * d);
-      float swept = pattern == 11 ? max(abs(p.x), abs(p.y)) * 1.4142 : r;
-      float advancing = 1. - smoothstep(.0, .08, abs(swept - phase * radius));
-      fill = .17 + .24 * phase + .17 * decoration + .45 * advancing;
-      if (pattern == 11 && swept < phase * radius) fill += .3;
-      if (elapsed >= 1.) fill = .78;
     } else if (style == 0) {
       // Barbs point into the unsafe side, including outside a shrinking arena.
       float tips = abs(fract(tick * max(8.,floor(radius * 4.))) - .5);
@@ -152,7 +141,7 @@ const fragmentShader = /* glsl */ `
 function field(kind) {
   const family = familyOf.get(kind) ?? 'hazard';
   const atlas = atlasColors[kind];
-  const style = patrol(kind) ? 5 : kind === 'atlasTrap' ? 6 : atlas ? 4
+  const style = patrol(kind) ? 5 : atlas ? 4
     : { hazard: 0, protect: 1, destroy: 2, prey: 3, seek: 4 }[family];
   const uniforms = {
     ...clearing, ...roomMask,
@@ -167,7 +156,7 @@ function field(kind) {
   });
 }
 
-/** One quad per marker. Baked faceted models and their materials live for the fight. */
+/** Share baked meshes and materials across all nearby markers for the fight. */
 export function createEncounters(game, Actor) {
   const root = new THREE.Group();
   game.root.add(root);
@@ -182,10 +171,12 @@ export function createEncounters(game, Actor) {
   function make(kind, type) {
     const group = new THREE.Group();
     group.name = kind;
-    const ring = new THREE.Mesh(quad, field(kind));
-    ring.position.y = .026;
-    ring.renderOrder = 1;
-    group.add(ring);
+    const ring = kind === 'atlasTrap' ? null : new THREE.Mesh(quad, field(kind));
+    if (ring) {
+      ring.position.y = .026;
+      ring.renderOrder = 1;
+      group.add(ring);
+    }
     const theme = ({ 6: 'web', 55: 'mint', 91: 'lens' })[game.path?.lab?.floorId] ?? 'royal';
     const skin = kind === 'atlasTrap' ? 'trap:' + type : kind === 'atlasCache' ? 'chest'
       : kind === 'atlasMini' ? 'atlasMini:' + theme : kind;
@@ -340,6 +331,11 @@ export function createEncounters(game, Actor) {
           }
           marker.frame = frame;
           const { group, ring, prop, floating } = marker;
+          if (kind === 'atlasTrap') {
+            group.position.set(m.x, 0, m.z);
+            poseTrap(prop, m, now, game.calm);
+            continue;
+          }
           const u = ring.material.uniforms;
           // Follow rendered units until the server clears target to lock the strike location.
           const target = m.target != null ? game.units.get(m.target) : null;
@@ -355,23 +351,6 @@ export function createEncounters(game, Actor) {
           ring.scale.setScalar(reach + .3);
           if (kind === 'atlasMini') {
             chief(marker, m, target, time);
-            continue;
-          }
-          if (kind === 'atlasTrap') {
-            const fill = m.hot ? 1 : clamp(m.fill ?? 0, 0, .999);
-            prop.rotation.y = m.yaw ?? 0;
-            prop.scale.set(m.r, 1, m.r);
-            // The first few ticks of cooldown are the impact itself.
-            ring.visible = fill > 0;
-            u.elapsed.value = fill;
-            u.pattern.value = trapPattern[m.type] ?? 8;
-            u.tint.value.set(m.hot ? '#ff542d' : m.type === 'press' ? '#350e25' : '#e64328');
-            floating.visible = !!m.hot || !m.cool;
-            if (m.type === 'press') floating.position.y = m.hot ? -.08 : fill * .94;
-            else {
-              floating.scale.y = m.hot ? 1.32 : .055 + fill * .29;
-              if (m.type === 'eclipse' || m.type === 'tide') floating.rotation.y = fill * 2.1;
-            }
             continue;
           }
           if (prop && m.id === 'nook' && kind !== 'tracks') prop.position.set(1.2, 0, -.15);

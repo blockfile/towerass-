@@ -11,8 +11,7 @@ const threats = {
   kings: ['press', 'spike', 'fire'], unknown: ['eclipse', 'arc', 'frost'],
 };
 const pilots = { 6: 'web', 55: 'press', 91: 'eclipse' };
-const names = { web: 'Silk snare', press: 'Stamping press', tide: 'Blowhole', frost: 'Ice burst',
-  spike: 'Spike plate', fire: 'Flame vent', eclipse: 'Eclipse', arc: 'Arc coil' };
+const TRAP_RESET = 6;
 // Relative encounter HP budget. The named enemies, ground and boss lengths
 // vary considerably. Spend less of the run on patrols ahead of a long boss.
 // Calibrate with server/scripts/journey.mjs, keeping the boss itself unchanged.
@@ -239,13 +238,12 @@ function tickTrap(f, t, living) {
   if (t.strike == null) {
     if (now >= t.coolAt && living.some(h => near(h, t, t.r + 3))) {
       t.strike = now + 1.6;
-      f.atlas.nextView = 0;
     }
     return;
   }
   if (now < t.strike) return;
   t.strike = null;
-  t.coolAt = now + 6;
+  t.coolAt = now + TRAP_RESET;
   f.atlas.nextView = 0;
   for (const h of f.standing()) {
     if (!near(h,t,t.r) || h.landAt > now || h.mercyUntil > now || f.safeAt(h, now)) continue;
@@ -350,13 +348,13 @@ function journeyView(f) {
   }
   if (a.unlocked) markers.push({kind:'atlasExit', id:'exit', label:'Boss stair',
     x:f.lab.stair.ax, z:f.lab.stair.az, r:4, node:f.lab.atlas.main.at(-1)});
-  // Every lane is trapped. Only broadcast nearby plates and warnings.
+  // Only the aftermath is visible. Arming stays private to the simulation.
   const scouts = f.standing().filter(h => h.online);
-  for (const t of a.traps) if (!t.disabled && (t.strike || scouts.some(h => near(h,t,28)))) {
+  for (const t of a.traps) if (!t.disabled && scouts.some(h => near(h,t,28))) {
     const { id, type, x,z,yaw,r } = t;
-    markers.push({kind:'atlasTrap', id, type, x:r2(x), z:r2(z), yaw:r2(yaw), r:r2(r), label:names[type],
-      fill: t.strike == null ? 0 : Math.max(.01,r2(1-(t.strike-now)/1.6)),
-      hot:t.coolAt > now + 5.65, cool:t.coolAt > now});
+    const plate = {kind:'atlasTrap', id, type, x:r2(x), z:r2(z), yaw:r2(yaw), r:r2(r)};
+    if (t.coolAt > now) plate.firedAt = r2(t.coolAt - TRAP_RESET);
+    markers.push(plate);
   }
   const chief = a.camps.at(-1);
   const fields = a.camps.slice(0,-1);
@@ -371,9 +369,9 @@ function journeyView(f) {
   };
   const warning = a.camps.filter(c => c.active).map(c => warnings[c.job]).find(Boolean);
   const fighting = a.packs.some(p => p.active);
-  const hint = warning || (fighting ? (chief.done ? 'Finish the pack to keep moving.' : 'Lure the pack onto a trap, then dodge clear.') : a.unlocked ? 'Gather at the stair to face the boss.' : roadsLeft ?
+  const hint = warning || (fighting ? 'Finish the pack to keep moving.' : a.unlocked ? 'Gather at the stair to face the boss.' : roadsLeft ?
     'Any path counts. Stars mark rare packs.' : chief.done ?
-    'Traps disabled. Clear the remaining patrols.' : 'Lure enemies into traps. Defeat ' + chief.name + ' to disable them.');
+    'Traps disabled. Clear the remaining patrols.' : 'Hunt down ' + chief.name + '.');
   return {atlas:true, title:f.lab.atlas.site, hint, progress, roadKills:a.slain, roadGoal:a.need, checkpoint:!!a.checkpoint && !a.spent,
     shortcut:chief.done ? {x:chief.x, z:chief.z} : null, markers};
 }
@@ -420,7 +418,7 @@ export function tickJourney(f) {
   if (walkers.length) for (const p of a.packs) if (!p.done && !p.active) wakePack(f,p,walkers);
   if (a.cache && living.some(h => near(h,a.cache,2.4))) discover(f,a.cache);
   if (f.now >= a.nextView) {
-    a.nextView = f.now + (a.traps.some(t=>t.strike) ? .1 : .25);
+    a.nextView = f.now + .25;
     a.view = journeyView(f);
   }
 }

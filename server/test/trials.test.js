@@ -212,6 +212,21 @@ it('the falling bridge displacement and paired portals remain inside the room', 
   expect(sky.heroes[0].x).toBeCloseTo(gate.x);
 });
 
+it('hides submerged traps until impact without hiding the flood', () => {
+  const f = room(21);
+  run(f, 1.2);
+  const plate = f.terrain.hazards.find(m => m.kind === 'trap');
+  expect(plate).toBeDefined();
+  expect(f.terrainView.markers.map(m => m.kind)).toEqual(['water']);
+  expect(f.terrainView.hint).not.toMatch(/trap/i);
+  run(f, 2.2);
+  const impact = f.terrainView.markers.find(m => m.kind === 'atlasTrap');
+  expect(impact).toMatchObject({type:'tide', x:plate.x, z:plate.z});
+  expect(impact.firedAt).toBeGreaterThanOrEqual(plate.until);
+  run(f, 1.4);
+  expect(f.terrainView.markers.map(m => m.kind)).toEqual(['water']);
+});
+
 it('submerged traps can be dodged and the true refuge keeps a hero safe', () => {
   for (const floor of [21, 81]) {
     const f = room(floor);

@@ -5,7 +5,7 @@ import { seeded } from './kit.js';
 import { surface } from './surfaces.js';
 import { sunbeams } from './atmosphere.js';
 import { skyDome } from './sky.js';
-import { groveLayer, meadowShape, treeShape } from './grove.js';
+import { groveLayer, groveView, meadowShape, treeShape } from './grove.js';
 
 const regions = {
   // horizon, sky, track, low grass, deep leaves, sunlit leaves, water, blossom, tree spacing
@@ -230,6 +230,7 @@ export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
   });
   const layer = (g,list,range,inner) => groveLayer(s.object,g,list,range,clock,focus,inner);
   const lightModel = saver || compactScene();
+  const visibility = lightModel ? groveView() : null;
   const woodland = region==='forest';
   const far = saver ? 46 : 59;
   const treeline = woodland ? (saver ? 12 : lightModel ? 17 : 26) : far;
@@ -251,6 +252,7 @@ export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
     key.position.copy(offset).add(key.target.position);
     sky.position.copy(camera.position);
     focus.value.set(me.x,me.z);
-    for (const show of layers) show(me.x,me.z);
+    const view = visibility?.(camera);
+    for (const show of layers) show(me.x,me.z,view);
   };
 }

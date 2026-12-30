@@ -1,7 +1,7 @@
 import { compactScene } from '../lib/graphics.js';
 import * as THREE from 'three';
 import { LAMP_POSTS, TREES } from '@ascension/shared';
-import { groveLayer, meadowShape, treeShape } from './grove.js';
+import { groveLayer, groveView, meadowShape, treeShape } from './grove.js';
 import { castStill } from './townYard.js';
 import { sunbeams } from './atmosphere.js';
 import { seeded } from './kit.js';
@@ -77,10 +77,12 @@ export function avenue(parent, time) {
   for (const obj of parent.children) if (obj.isInstancedMesh && obj.geometry.userData.wood) castStill(obj);
   const light = sunbeams(parent,time,[[-6,65,5.1],[4,72,7],[3,62,3.9],[-3,51,6.8],[4,38,4.4]],'#ffdda3');
   petals(parent,time,true);
-  return (x,z,phase) => {
+  const visibility = lightModel ? groveView() : null;
+  return (x,z,phase,camera,shadowsBaked) => {
     light.visible = phase.night < .08;
     focus.value.set(x,z);
-    for (const show of layers) show(x,z);
+    const view = visibility?.(camera);
+    for (const show of layers) show(x,z,view,shadowsBaked);
   };
 }
 
