@@ -105,7 +105,8 @@ li::marker{color:var(--ochre);font-weight:bold}
 small{display:block;font-size:.86rem;color:var(--muted);font-weight:420}
 .report pre{white-space:pre-wrap;font:inherit;margin:0 0 12px}
 figure{margin:22px 0}
-figure img{display:block;width:100%;border-radius:9px}
+figure img,figure video{display:block;width:100%;height:auto;border-radius:9px}
+figure video{background:#101a2c;aspect-ratio:16/9}
 figcaption{font-size:.88rem;margin-top:8px;text-align:center;color:var(--muted)}
 .overflow{overflow:auto;margin-bottom:22px;border:1px solid var(--line);border-radius:9px}
 table{width:100%;border-collapse:collapse;font-size:.95rem;text-align:left;line-height:1.42}

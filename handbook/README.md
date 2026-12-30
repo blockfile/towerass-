@@ -18,7 +18,8 @@ Open http://127.0.0.1:5181/ in a browser. Serve the site at the root of its own 
 - Edit generated references in `catalogue.mjs`. They read the game definitions in `shared/src`. Rebuild and publish alongside game data changes.
 - Navigation, page markup, sitemap generation and link checks live in `build.mjs`. Add new top-level pages to the navigation. The build fails for missing pages, invalid search links, duplicate anchors or missing images.
 - `site.js` handles search, filters and rank previews in the browser. The build copies local art, screenshots and licensed fonts. Only `dist/` is public.
-- The prototype captures in `media/xfirst*.jpg` came from revision `baf034c`. The newer captures came from the connected expeditions release. Check new screenshots for personal details before publishing.
+- The prototype captures in `media/xfirst*.jpg` came from revision `baf034c`. The other `xnow*` and `gemHometown` captures preserve the connected expeditions release for Devlog #1.
+- The Monk selection, fountain, crown, bay and town square screenshots and the silent arrival video came from a local test account on the 31 December build. Use a test account for future captures and check for personal details before publishing. Keep video playback user initiated and use `preload="none"` to limit mobile data use.
 
 ## Publish a release
 

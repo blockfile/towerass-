@@ -6,25 +6,31 @@ const note=(title,text)=>`<div class="note"><strong>${title}</strong> ${text}</d
 const section=(id,title,...paragraphs)=>h(id,title)+p(...paragraphs);
 const btn=(url,text)=>`<a class="action" href="${url}">${text} <span>↗</span></a>`;
 const floor=n=>link('floors/'+n,'Floor '+n);
+const arrival=label=>link('town',label,'#arrival');
+const jobCount=g.CLASS_IDS.reduce((n,id)=>n+g.jobsOf(id).length,0);
+add('Lastlight arrival cinematic','/town/#arrival','Watch the Tower flight over the water to the town square. Skip or replay the entry scene.','Getting started');
+add('Mobile sprint and jump','/controls/#movement','Use the joystick ring to sprint in town and on dungeon roads.','Controls');
+add('FPS and graphics settings','/controls/#performance','Frame limits, adaptive graphics and the ping display.','Controls');
+add('Monk and the skill update','/updates/#skills','December patch notes for all eight classes and their advanced jobs.','The project');
 page('','Project overview','The Ascension is a real-time browser RPG. Explore the project, read the development log and look up the heroes, equipment and 100 floors of the Tower.',`
 <div class="mast"><div class="eyebrow">Project documentation</div><h1>The Ascension</h1>
 <p>A co-op RPG in your browser. Choose a hero, gather your party in Lastlight and climb a tower with a different boss on every floor.</p>
-<div class="actions">${btn('/start/','Start your climb')}<a href="/devlog/">Read Devlog #1 →</a></div></div>
-<div class="facts">${[['100','Tower floors','floors'],['7','Hero classes','classes'],['14','Advanced jobs','progression'],['1–8','Players','party']].map(([num,label,path])=>`<a href="/${path}/"><b>${num}</b><span>${label}</span></a>`).join('')}</div>
+<div class="actions">${btn('/start/','Start your climb')}<a href="/updates/">Latest patch notes →</a></div></div>
+<div class="facts">${[[g.ATLAS.length,'Tower floors','floors'],[g.CLASS_IDS.length,'Hero classes','classes'],[jobCount,'Advanced jobs','progression'],['1–8','Players','party']].map(([num,label,path])=>`<a href="/${path}/"><b>${num}</b><span>${label}</span></a>`).join('')}</div>
 <div class="sectiontitle"><h2>Explore the project</h2><span></span></div>
 <div class="features">${[
   ['classes','hall','Heroes & skills','Compare classes, jobs and skill ranks.'],
   ['floors','road91','Floor atlas','Scout routes, boss weaknesses and loot.'],
   ['forge','forge','The Forge','Plan upgrades, sockets and monster cards.'],
 ].map(([key,image,title,text])=>`<a href="/${key}/"><img src="/media/${image}.${image==='road91'?'jpg':'webp'}" alt=""><div><b>${title} <span>→</span></b>${text}</div></a>`).join('')}</div>
-<div class="sectiontitle"><h2>Inside the Tower</h2><span></span></div>
-<div class="featureStory"><img src="/media/j6fight.jpg" alt="An Archer draws a bow as three enemies close in on Floor 6."><div><div class="eyebrow">Dungeon update</div><h3>Take the long way up</h3><p>Every path has a roaming pack and a trap. Hunt the miniboss to disable the traps. Returning parties can choose a faster route.</p>${link('updates','See what changed →')}</div></div>
+<div class="sectiontitle"><h2>What’s new</h2><span></span></div>
+<div class="featureStory"><img src="/media/lastlight-bay.jpg" alt="A sailboat crossing the bay below the Tower."><div><div class="eyebrow">31 December 2026</div><h3>Flying into Lastlight</h3><p>Follow the camera from the Tower’s crown to the bay and into the square. Meet the Monk and see what changed for your class.</p>${arrival('Watch the arrival →')} · ${link('updates','Patch notes →')}</div></div>
 ${section('vision','What kind of game is this?','Each run starts in Lastlight. Walk to the smith, visit the Market, meet other heroes at the fountain or head straight to the gate. On a run you can read enemy windups, dodge a crossing attack and decide whether to stop for a teammate or push ahead.','A solo hero can enter the Tower. Later encounters favor a group that can split duties between damage, protection and recovery. There are no required class slots. Your build also carries into the separate PvP arena.')}
-<div class="indexlinks">${[['technology','Under the hood','How movement, combat and rewards stay in sync'],['devlog','From the first prototype','Compare the original four heroes with today’s roster'],['testing','Help test the game','Try a run and send a reproducible report'],['account','Before you sign in','Email, wallets and character progress']].map(([k,t,s])=>`<a href="/${k}/"><b>${t} →</b>${s}</a>`).join('')}</div>`,{wide:true});
+<div class="indexlinks">${[['technology','Under the hood','How movement, combat and rewards stay in sync'],['devlog','From the first prototype','See how the original four classes evolved'],['testing','Help test the game','Try a run and send a reproducible report'],['account','Before you sign in','Email, wallets and character progress']].map(([k,t,s])=>`<a href="/${k}/"><b>${t} →</b>${s}</a>`).join('')}</div>`,{wide:true});
 
 page('world','Lastlight and the eight regions','A lantern-lit town sits below a tower that holds a forest, a desert, a drowned court and the remains of the sky.',
   section('lastlight','The town below the gate','From the fountain you can see the stairs to the gate. The shops behind you are where a party prepares for a climb and where it returns to spend what it found. Follow the main road to the Tower or stop in the square to meet other heroes.')+
-  fig('gemHometown','Lastlight’s fountain surrounded by lit buildings.')+
+  fig('town-square','The fountain, trees and market stalls in the center of Lastlight.','The road past the fountain leads to the Tower gate.')+
   section('climb','The first hundred floors',`The first floor opens with a warning. “${esc(g.floorOf(1).lore)}” Each region has its own places and guardians. Read the short lines beneath the floor names for a glimpse of what happened before your party arrived.`)+
   g.ATLAS.map((_,i)=>g.regionOf(i+1)).filter((r,i)=>r.floors[0]===i+1).map(r=>{
     const {id}=r;
@@ -32,19 +38,39 @@ page('world','Lastlight and the eight regions','A lantern-lit town sits below a 
     return h('region-'+id,r.name)+p(esc(r.summary),`${floor(first)} · ${esc(g.floorOf(first).name)} → ${floor(last)} · ${esc(g.floorOf(last).name)}`);
   }).join(''),{related:['town','explore','floors']});
 
-page('devlog','Devlog #1 · The first climb','How The Ascension grew from four playable heroes into a co-op browser RPG with seven classes, eight-player parties and a hundred floors.',
+page('devlog','Devlog #1 · The first climb','A look back at the expedition release, when the original four classes had grown to seven and parties of eight could climb together.',
 section('start','The first version','The earliest build already had the idea that held everything together. You could scroll up the outside of the Tower, see the floors go by and choose who you wanted to be when you went inside. You could bring four friends. There was no town to meet them in yet.')+
-`<div class="pair">${fig('xfirst','Original title screen with a sunset view of the Tower.','The first saved build')}${fig('xnow','Current title screen with the gold crest and Lastlight gate.','The same entrance today')}</div>`+
+`<div class="pair">${fig('xfirst','Original title screen with a sunset view of the Tower.','The first saved build')}${fig('xnow','Title screen with the gold crest and Lastlight gate.','The entrance in the expeditions update')}</div>`+
 section('party','From four heroes to seven','The Warrior, Assassin, Mage and Cleric were the original four. A Bard brought music into the party. The Archer gave players a reason to care about sight lines and arrow types. The Necromancer turned the creatures you just defeated into an army you could take up the stairs.')+
-`<div class="pair">${fig('xfirstClasses','Warrior, Assassin, Mage and Cleric in the original selection screen.','The original four')}${fig('xnowClasses','Seven playable heroes with Warrior selected.','Today’s lineup')}</div>`+
+`<div class="pair">${fig('xfirstClasses','Warrior, Assassin, Mage and Cleric in the original selection screen.','The original four')}${fig('xnowClasses','Seven playable heroes with Warrior selected.','The roster before the Monk')}</div>`+
 section('town','Somewhere to meet','Lastlight gave the party a place to gather between runs. You can now walk through a shop door, speak to a merchant and leave through the same door. The Hero panel opens over the scene, so changing a skill doesn’t send you back through town.')+
-fig('gemHometown','Two Warriors facing the fountain of Lastlight.','Lastlight at night')+
+fig('gemHometown','Two Warriors facing the fountain of Lastlight.','Lastlight before the coastal rebuild')+
+note('Since Devlog #1',`The ${link('classes/monk','Monk')} joined as the eighth class. You can now ${arrival('watch the flight into the rebuilt town')}.`)+
 section('road','The problem with the next room','A different boss on each floor helped, but getting to the fight still felt familiar. Choose a doorway. Clear the room. Do it again. The new routes let scouts get ahead of the group and pull a patrol while someone else checks a cache.','That freedom exposed a problem on Floor 88. The Cistern Giant dashed across a gap and stranded itself on a different path. In a simulated run the party spent the rest of an hour-long test staring at it. We changed charges to stop at the edge. The same test then cleared the floor in 17 minutes and 7 seconds.')+
 fig('road91','A hero on a purple stone causeway between floating platforms.','The new approach on Floor 91')+
 section('next','What we want to learn next','When you finish your first climb, which detour would you take again? Which room made you wish you had a friend with you? Those answers are more useful than a perfect run.')+
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('lastlight','31 December 2026 · Lastlight and the Tower')+
+fig('lastlight-bay','A sailboat off the coast of Lastlight, with the Tower above the palms.')+
+p(`The flight into Lastlight starts at the crown of the Tower again. It drops between the clouds, passes the sailboats and ends behind your hero at the fountain. ${arrival('Watch the arrival or see how to skip it')}.`)+
+list([
+ 'Each of the 100 floors now has scenery tied to its boss and element. The eight regions still group the floors in the atlas. Traps animate when they spring.',
+ 'In town and on the road, hold a direction to bring the camera around behind your hero. On a phone, push the stick past the upper ring to sprint and tap the jumping figure with your right thumb.',
+ `Choose a frame limit in ${link('controls','Settings → Display','#performance')}. On phones, the compact battle HUD leaves more room to see enemies. Party messages fade after five seconds and remain in chat.`,
+ `Choose Male or Female when you create a hero. This affects appearance only. In Hero → Equipment, open View hero to rotate your character and preview skills.`,
+ `To bring back a fallen teammate in combat, you need a ${link('party','resurrection skill','#split')}. A hero wearing The Last Usher card can put Call back on a skill key.`
+])+
+h('skills','31 December 2026 · Monk and class skills')+
+p(`The ${link('classes/monk','Monk')} fights with paired knuckles. Every third successful basic hit and each perfect defense grant a Spirit Sphere. At Job ${g.placeOfSkill('asuraStrike').opens}, you can learn ${link('classes/monk','Asura Strike','#skill-asuraStrike')} once Fury and Throw Spirit Sphere both reach rank 3. The strike spends your remaining mana and all five spheres.`,
+`At Base ${JOB_BASE} and Job ${FIRST_JOB}, a Monk can choose ${link('classes/monk','Champion','#champion')} for damage or ${link('classes/monk','Ironheart','#ironheart')} to tank. Each hero spends one shared pool of skill points across both jobs.`,
+'Some attacks now work as passives. If a key is empty, check Hero → Skills. Learned ranks carry over and a passive works without a key. Each example below shows rank 1. Select a passive to compare ranks and see its requirements.')+
+`<div class="roster">${['anchorDrop','inkCut','rainNeedle','riverStone','brassBand','webBolt','cryptFrost','watchfulEye'].map(id=>{
+  const {classId,job}=g.placeOfSkill(id);
+  const hero=g.CLASSES[classId];
+  return `<a href="${url('classes/'+classId)}#skill-${id}">${art(hero.basic)}<div><small>${esc(hero.name)} · ${esc(g.SUPERIOR[job].name)}</small><b>${esc(g.SKILLS[id].name)}</b><p>${esc(g.skillWords(id,1))}</p></div></a>`;
+}).join('')}</div>`+
 h('expeditions','30 December 2026 · Connected expeditions')+list([
  'Floors 1–99 each have 12–30 roaming packs. Every stretch of road on Explore has a pack and a trap. Minibosses stay in their chambers. Floor 100 keeps the memorial walk.',
  'Meet the shared road kill target and clear the required encounters to open the stairs. Gold stars mark rare packs. Each one cleared grants an extra ember if you win.',
@@ -95,15 +121,17 @@ Can I repeat it?</pre><button id="copy">Copy template</button></div>`+
 section('help','If something goes wrong','If a hero stops following a route, try manual movement, reopen M and select the destination again. For a locked Farm route, check every member’s clear on that floor. A grey skill can mean insufficient mana, a missing target or an unequipped skill.','If your browser reloads mid-run, return promptly with the same hero. A long absence may forfeit the run. Include any error message you see in the report.'),{related:['controls','explore','party']});
 page('start','Your first climb','From a fresh account to the first boss, with a quick checklist for the return trip.',
 section('hero','1. Choose a hero',`Open <a href="${game}">The Ascension</a> and select Begin the climb. Create an email account or sign in with a supported wallet. Choose a class and select Male or Female. Drag the preview to see your hero from every angle. Gender affects appearance only. Name your hero to enter Lastlight. You can keep up to ${g.CHARACTER_LIMIT} characters on an account.`,
-`Warrior is a forgiving starting point if you like to fight up close. Archer gives you space to watch attack warnings. Cleric is a good choice if you like keeping friends alive. ${link('classes','Compare the eight classes')}.`)+
-fig('xnowClasses','Hero selection showing the seven classes and the Warrior’s two paths.')+
-section('town','2. Find the gate','Use the town map or the Tower shortcut. At the gate, choose The Threshold on Normal. Check the boss, the suggested power and your draughts. Enter alone or start a party.')+
+`Warrior is a forgiving starting point if you like to fight up close. Archer gives you space to watch attack warnings. Cleric is a good choice if you like keeping friends alive. ${link('classes','Compare classes and skills')}.`)+
+fig('choose-monk','Choose your class with Monk selected. Tempest fist and Still mountain appear beside the hero.')+
+section('town','2. Find the gate',`Your ${arrival('first flight into Lastlight')} ends beside the fountain. Walk past it toward the glowing arch, or open the map and choose the gate. At the gate, choose The Threshold on Normal. Check the boss, suggested power and your draughts. Enter alone or start a party.`)+
+fig('fountain','A Monk facing the fountain with the glowing Tower gate straight ahead.')+
 section('floor','3. Reach the stair',`Open M, choose a patrol and follow the path. Move out of red warnings and keep attacking between enemy swings. The first miniboss is optional. Defeat enough roaming enemies to fill Road kills, clear the patrol and gather on the stair to start the seal. Follow the instructions beside the puzzle. ${link('floors/1','Preview The Threshold')}.`)+
 section('boss','4. Face the Gatekeeper','Keep moving until you see where the next hit will land. If you have room, step clear and save your dodge. If you stay close, watch for the parry flash. You can retry from the stair when that option appears after a loss.')+
 section('back','5. Spend your rewards','Read the results and compare drops with your worn equipment. Open Hero to equip upgrades, spend stat points and assign skills. Check that the bag has a free space before you climb again.')+btn(game,'Enter Lastlight'),{related:['controls','classes','floors/1']});
 
 page('controls','Controls','Default keyboard, mouse and touch controls. Your current in-game key labels take priority if you rearrange skills.',
 h('travel','In town and on the road')+
+p(`To skip the ${arrival('entry cinematic')}, tap the screen or press any key.`)+
 p('On a phone, choose Full screen in Settings or tap the four corners at the top right during a fight. The game requests landscape when it enters full screen. If your browser keeps the screen upright, enable auto-rotate and turn your phone sideways.')+
 h('performance','Frame rate and graphics')+
 p('In town or at the Tower, open Settings → Display. Choose 30 FPS for battery life, 60 for everyday play, or 90 or 120 on a high refresh screen. No cap follows your browser. The game starts at 60 on touch devices and No cap on desktop. Your choice stays in this browser.')+
@@ -112,6 +140,7 @@ p('Graphics starts on Auto. Choose Saver for fewer effects, Balanced for softer 
 h('interface','HUD and hero previews')+
 p('In Hero → Equipment, select View hero to rotate the model, zoom in with Portrait, see it sprint or preview three skills.')+
 p('Phones start with a smaller HUD. Tap the three dots in a fight to show the full map preview, objectives, EXP, sound and exit controls. Tap the up arrow to return to the smaller view. The map icon opens the full dungeon map in either view. For town and the Tower, choose a HUD style in Settings → Sound &amp; HUD.')+
+h('movement','Movement and camera')+
 p('Sprint and Jump work on dungeon roads, even while your party fights a roaming pack or enters a room ahead of you. Inside an active combat room they pause and Space dodges. On the road use Left Shift to dodge.')+table(['Action','Desktop','Touch'],[
  ['Move','WASD or arrow keys','Left stick'],['Walk to a place in town','Click the ground or use the map','Tap the ground or map'],['Look around town','Drag','Drag'],['Look around a dungeon','Drag with the middle mouse button or hold Alt and drag. Scroll to zoom.','Swipe open space on the right.'],['Switch camera','B or the camera icon','Open the … menu and tap the camera icon.'],['Map','M','Map button'],['Sprint while travelling','Hold Tab','Drag up past the ring toward the double chevron. Teal means sprinting. Steer while extended, pull back inside to walk or lift to stop.'],['Jump while travelling','Space','Tap the round button with the leaping figure on the right. You can jump while sprinting.'],['Talk or enter','E near a door or NPC','Interaction prompt'],['Chat','Enter','Chat button']
 ])+h('combat','In battle')+table(['Action','Default controls'],[
@@ -121,7 +150,13 @@ p('On touch screens use the left stick to move and the buttons on the right to f
 section('route','Following the map','Open the map and select an objective. Steering manually cancels navigation. During a fight, Join fight guides a distant teammate along the road. You still have to respond to hazards.'),{related:['combat','explore']});
 
 page('town','Lastlight & shops','Lastlight is the shared town at the base of the Tower. Use the map to find a building or follow the signs from the fountain.',
-fig('gemHometown','The night market and fountain in Lastlight.')+
+h('arrival','Arriving in Lastlight')+
+`<figure><video controls playsinline preload="none" poster="/media/tower-crown.jpg" width="1280" height="720" aria-label="Flight from the Tower to Lastlight" aria-describedby="flight-caption" src="/media/lastlight-arrival.mp4"></video>
+<figcaption id="flight-caption">The camera descends from the Tower, skims the water beside two sailboats and settles behind your hero at the fountain. <a href="/media/lastlight-arrival.mp4">Open the silent clip</a></figcaption></figure>`+
+p('The 8.4-second flight plays on your first arrival in a fresh tab. Press any key or tap the screen to skip straight to your hero. With reduced motion enabled, you start in the square.',
+'Returning from a shop or reloading the same tab keeps you in control. Use the player above to replay the scene at any time.')+
+section('gate','From the fountain to the gate','Face the fountain and look for the glowing arch beyond it. Follow the road around the water to reach the Tower. If you lose your bearings, open the map with M or tap the map icon and choose the gate.')+
+fig('fountain','The starting view from the town square, facing the fountain and the Tower gate.')+
 section('visit','Walk inside','Approach a door, enter and move close to the shopkeeper. Choose an action in the dialogue. Goodbye closes the conversation. Walk back to the door to leave. Opening Hero lets you check your gear without leaving the scene.')+
 h('places','Who to look for')+table(['Place','Resident','Reason to visit'],[
  ['Gate','Warden Isolde',link('floors','Choose a floor and difficulty')],['Forge','Brannoc',link('forge','Enhance gear, enchant weapons or manage sockets')],['Market','Odile',link('market','Trade with other players')],['Still','Ysolt','Restock health and mana draughts'],['Hall','Teodric',link('party','Organize a party')],['Vault','Maren','Visit the Vault counter'],['Arena','PvP entrance',link('arena','Queue for Golem Guard or join Free-for-all')]
@@ -143,10 +178,10 @@ h('attributes','The six attributes')+table(['Stat','What changes'],[
  ['INT · Intelligence','Magic damage, mana and healing power.'],
  ['DEX · Dexterity','Physical ranged damage, accuracy, shorter casts and cooldowns.'],
  ['LUK · Luck','Critical chance, critical damage and extra time to land a manual Perfect Dodge.']
-])+p(`Training caps at ${g.ATTR_MAX} per stat. The price per rank increases every 25 ranks. At Base 100 a hero has ${g.statPoints(100)} training points. Job bonuses are separate. Preview the totals before applying changes.`)+
+])+p(`Each Base level gives three points through level 45 and six after that. Every tenth level from 40 through 100 adds four more. Training caps at ${g.ATTR_MAX} per stat. The price per rank increases every 25 ranks. At Base 100 a hero has ${g.statPoints(100)} training points. Job bonuses are separate. Preview the totals before applying changes.`)+
 section('skills','Where your points go','Job levels 2 through 69 each award one point. Level 70 awards two. Both trees draw from the same pool. You can spend 70 points before guardian bonuses. Clearing each guardian floor for the first time adds two more.',
  `Guardian floors are ${g.GUARDIAN_FLOORS.map(floor).join(', ')}. Across all eight that is 16 extra points. Your basic attack and starter come with rank one. The first rank of the promotion skill and the first rank in a chosen specialization are also free.`,
- `Borrowed skills open at Job ${g.LOAN_LEVELS.join(' and ')}. A borrowed skill costs ${g.LOAN_PRICE} points. Open Hero → Skills to see the options for your current build.`),{related:['classes','combat','gear']});
+ `At Job ${g.WAY_LEVEL}, you can choose one of two specializations in your advanced job once the required skill reaches rank 5. Borrowed skills open at Job ${g.LOAN_LEVELS.join(' and ')}. A borrowed skill costs ${g.LOAN_PRICE} points. Open Hero → Skills to see the options for your current build.`),{related:['classes','combat','gear']});
 
 page('combat','Combat & recovery','Read the attack before you spend a dodge. Keep an eye on mana, cast time and the next opening.',
 fig('j6fight','An Archer fighting a patrol on Floor 6 with a red warning beneath the hero.')+
@@ -182,7 +217,7 @@ fig('miniboss','The enraged Brood Widow on Floor 6 warns of a Poison attack call
 section('rewards','Minibosses and caches','The miniboss is optional through Floor 10 and required on Floors 11–99. Defeating it shuts down traps, weakens the boss by 4% and awards 25% extra embers on victory. Return to its clearing outside combat for a shortcut to the furthest cleared patrol on the main road.','A cache can bring treasure and recovery or wake another enemy. Clearing all required encounters unlocks the stairs and gives 15% extra gold on victory.')+
 section('recover','Checkpoints and the stair','After a patrol or miniboss falls, a full party wipe in an approach fight can rally the team at the latest checkpoint once. Kills stay credited, living enemies keep their remaining health and used supplies stay spent. The rally does not apply inside the boss arena.',
 'Gather at the stair. If everyone arrives, the seal starts immediately. A strict majority can start a countdown to gather stragglers. Follow the shared puzzle instructions. A group of returning players can vote to skip a repeat seal.')+
-note('Planning a session?','See the '+link('updates','timing tests')+' for measured full and repeat runs with eight heroes.'),{related:['floors','party','updates']});
+note('Planning a session?','See the '+link('updates','timing tests','#benchmark')+' for measured full and repeat runs with eight heroes.'),{related:['floors','party','updates']});
 
 page('party','Party & voice','Climb with up to eight heroes. Use a public listing, share a party code or invite someone you meet in Lastlight.',
 section('lobby','Form a group','Open Party, choose a floor and difficulty and decide whether to list your group. The leader chooses the route. Share the code with friends and have everyone check their gear before marking Ready. A floor or route change resets readiness.','Each hero must meet the level requirement and have a free bag space. A leader can bring a hero to a floor they have not personally unlocked. That visit alone may not advance the guest’s own clear record.')+

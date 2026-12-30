@@ -18,7 +18,7 @@ const profile={
  monk:'Fight up close with paired knuckles. Spirit Spheres build on every third basic hit and each perfect defense. Fury costs five spheres. Asura Strike requires active Fury, five fresh spheres and mana. Its single neutral hit draws on ATK, STR, INT and all remaining mana. It leaves you without natural or basic-hit mana recovery for 10 seconds. Champion specializes in burst damage. Ironheart protects the party.',
  necromancer:'Look for a fallen enemy before using a skill that raises the dead. Summons can keep pressure on enemies while you reposition.'
 };
-page('classes','Classes & skills','Compare the eight starting classes. Pick a hero to inspect individual ranks, skill requirements and both advanced jobs.',
+page('classes','Classes & skills',`Compare ${classes.length} starting classes. Pick a hero to inspect individual ranks, skill requirements and both advanced jobs.`,
 `<div class="roster">${classes.map(([id,c])=>`<a href="/classes/${id}/">${art(c.basic)}<div><b>${c.name}</b><small>${c.role} · ${cap(c.weapon)}</small><p>${esc(c.summary)}</p>${g.jobsOf(id).map(j=>j.name).join(' · ')}</div></a>`).join('')}</div>`,
 {wide:true,related:['progression','combat']});
 for(const [id,c] of classes){

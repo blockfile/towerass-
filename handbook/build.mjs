@@ -102,7 +102,7 @@ for(const [key] of pages){
     ids.add(id);
   }
   anchors.set(path,ids);
-  for(const [,target] of html.matchAll(/(?:href|src)="([/#][^"]*)"/g)){
+  for(const [,target] of html.matchAll(/(?:href|src|poster)="([/#][^"]*)"/g)){
     links.push([path,target.startsWith('#')?path+target:target]);
   }
 }

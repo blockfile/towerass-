@@ -19,11 +19,15 @@ To play a party on one computer, sign in with a second account in a private wind
 
 ## The town and your hero
 
-An account has room for one hero of each class: Warrior, Assassin, Mage, Cleric and Bard. After signing in you stand in Lastlight, the town below the Tower, with everyone else who is online. The game always begins there. Its buildings are the doors to the forge, the market, the Still, the parties and the Vault, and the gate leads into the Tower. The header only holds what a hero has with them everywhere: the party, gear and skills, and the wallet.
+An account holds up to eight heroes. Choose Warrior, Assassin, Mage, Cleric, Bard, Archer, Necromancer or Monk. Male and Female change appearance only. The Monk uses paired knuckles and Spirit Spheres and can promote to Champion or Ironheart. See the [class reference](https://docs.tower-ascension.online/classes/) for skills, ranks and promotion paths.
+
+On the first arrival in a fresh tab, the camera travels down the Tower, across the bay and into Lastlight’s central square. Press any key or tap to skip. Reduced motion skips the flight automatically. [Replay the arrival](https://docs.tower-ascension.online/town/#arrival) in the handbook. From the fountain, follow the road to the gate or use the map to find a shop.
 
 | Action in town | Keyboard and mouse | Touch |
 | --- | --- | --- |
 | Walk | W A S D, arrow keys, or a click on the ground | Left thumb, or a tap on the ground |
+| Sprint | Hold Tab | Push the stick past the top of the ring |
+| Jump | Space | Tap the jumping figure |
 | Look around | Drag | Drag |
 | Use what you stand at | E | The button that appears |
 | Chat | Enter | Speech bubble |
@@ -34,9 +38,9 @@ Select a hero to see who they are, to invite them to a party or to mute them.
 
 Equipment shows separate ATK and M.ATK. Physical hits use ATK and spells use M.ATK. Both can critically hit. Damage over time cannot crit. Healing spells and regeneration use the caster’s healing power (15 + 5 per INT), multiplied by skill rank coefficients and healing bonuses. Attack-based shields use M.ATK for Mages and ATK for other jobs.
 
-Base levels grant three stat points each, plus four more every ten levels from 40 to 100. Spend them under **Hero → Job & stats**. Job levels 2–69 grant one skill point each and level 70 grants two, for a total of 70. Each first clear of a region guardian adds two more, up to 16 bonus points. At base level 35 and job level 30, choose one of your class’s two superior jobs. The first promotion is free. The job cap is 70.
+Base levels 2–45 grant three stat points each. Levels 46–100 grant six each. Every tenth level from 40 through 100 adds four more, for 490 points at Base 100. Spend them under **Hero → Job & stats**. Job levels 2–69 grant one skill point each and level 70 grants two, for a total of 70. Each first clear of a region guardian adds two more, up to 16 bonus points. At Base 40 and Job 40, choose one of your class’s two superior jobs. The first promotion is free. The job cap is 70.
 
-Under **Hero → Skills**, use the First job and Second job tabs to spend shared points in either tree after promotion. Your starting skills, first promotion skill and first rank in a chosen specialization are free. Each superior job has 16 skills, including two mutually exclusive specializations. Sharpshooter and Ranger each have eight passives in the eleven advanced choices. Other promotions have seven. These advanced choices take up to five ranks. A passive works as soon as you learn it and never takes a key. If a former active has become a passive, its ranks carry over and its old key is left open in each saved layout. Equip up to eight skills and save up to three key layouts. At job levels 20 and 50 you can borrow a skill from another class for five points. At job level 40 your superior job offers a choice of two specializations. In a fight, watch for a lit key to offer a follow-up or a free answer.
+Under **Hero → Skills**, use the First job and Second job tabs to spend shared points in either tree after promotion. Your starting skills, first promotion skill and first rank in a chosen specialization are free. Each superior job has two mutually exclusive specializations. A passive works as soon as you learn it and never takes a key. If a former active has become a passive, its ranks carry over and its old key is left open in each saved layout. Equip up to eight skills and save up to three key layouts. At job levels 20 and 50 you can borrow a skill from another class for five points. At Job 50 you can choose a specialization once its prerequisite reaches rank 5. In a fight, watch for a lit key to offer a follow-up or a free answer.
 
 ### Choosing keys and making room
 
@@ -44,7 +48,7 @@ When you learn a skill, press or select one of the eight keys to put it there. O
 
 On phones, switch between **Equipped** and **Bag** under Equipment. Under Job & stats, select a stat name to view its effects, or **Job & promotion** to compare superior jobs. On the Tower screen, **Regions** jumps directly to a group of floors.
 
-On floors with weapons, any job can find and sell all five weapon types. The extra first-clear reward on those floors is a matching weapon of Rare quality or better. Only the matching job can equip a weapon. Swords and daggers roll ATK, staves roll M.ATK, and maces and lutes roll both. New armor and accessories roll attack stats for the finder. Trading gear preserves its rolls.
+You can find and sell weapons for any class. Only the matching class can equip a weapon. Compare swords, daggers, staves, maces, lutes, bows, grimoires and knuckles in the [item catalogue](https://docs.tower-ascension.online/items/). Trading gear preserves its stats.
 
 The bag holds 80 unequipped items, including gear you list on the market. A fight can put you over 80. You keep every drop. Sell or equip enough pieces to leave at least one space before the next fight. Each party member needs a free space.
 
@@ -112,7 +116,7 @@ When you have support skills equipped, click or tap a teammate’s health bar to
 
 Open the character menu in town to adjust **Music** and **Effects** separately. The speaker in combat toggles both. Audio starts after your first input.
 
-Use the **HUD size** button beside the sound control to cycle through Auto, Large and Compact. Your browser remembers the setting. The controls adapt to the space available.
+In **Settings → Display**, choose 30, 60, 90 or 120 FPS or No cap. In combat, open the speedometer to change the limit or see FPS and ping. Phones start with a compact HUD. Tap the three dots to expand it. See [controls and graphics](https://docs.tower-ascension.online/controls/#performance).
 
 In combat you recover 0.6% of maximum mana per second, or 0.8% as a Mage, before bonuses. A successful basic attack restores up to one second of mana from hits. Rapid hits divide that amount over time. Weave attacks between spells to conserve mana, or use a mana draught for 60% of your maximum mana.
 
@@ -132,8 +136,8 @@ A cast bar shows the time left until a spell releases. Dodge before release to c
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
 | Move | W A S D or arrow keys | Left thumb |
-| Sprint while exploring | Hold Tab | Hold Sprint |
-| Jump while exploring | Space | Jump |
+| Sprint while exploring | Hold Tab | Drag up past the ring until it turns teal |
+| Jump while exploring | Space | Tap the round jump icon |
 | Select a support target | Click a party row | Tap a party row |
 | Aim | Mouse | Automatic |
 | Attack | Left button or J | Large button |
