@@ -102,7 +102,7 @@ export default function App() {
               <Route path="/create" element={<Create />} />
             </Route>
             <Route element={<Account />}>
-              <Route path="/fight/:id" element={<Fight />} />
+              <Route path="/fight/:id" element={<Fight chatSlot={setChatSlot} />} />
               <Route path="/arena/:mode" element={<Fight />} />
               <Route element={<Shell wallet={<WalletButton />} />}>
                 <Route path="/town" element={<Suspense fallback={<div className="town"><Cover /></div>}><Town covered={covered} /></Suspense>} />

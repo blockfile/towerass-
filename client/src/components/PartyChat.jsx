@@ -80,13 +80,13 @@ function Channel({ party, online, visible, dungeon, covered, slot }) {
     field.current?.focus({ preventScroll: true });
     setUnread(0);
     setPreview(null);
-  }, [opened]);
+  }, [opened, slot]);
   useLayoutEffect(() => {
     const box = list.current;
     if (!box) return;
     if (box.scrollHeight - box.scrollTop - box.clientHeight < 105 || box.dataset.new) box.scrollTop = box.scrollHeight;
     delete box.dataset.new;
-  }, [opened, last]);
+  }, [opened, last, slot]);
 
   function talk(id) {
     const map = timers.current;
@@ -242,5 +242,5 @@ function Channel({ party, online, visible, dungeon, covered, slot }) {
       </div>
     </>}
   </section>;
-  return !dungeon && !panel && slot ? createPortal(content, slot) : content;
+  return slot && (dungeon || !panel) ? createPortal(content, slot) : content;
 }

@@ -137,11 +137,6 @@
   body:has(.uses-touch .battle-strip.is-pocket):not(:has(.hud-directions)) .pc-dungeon:has(.pc-bar) {
     bottom: calc(232px + env(safe-area-inset-bottom));
   }
-  /* Share a row with Sprint and Jump, keeping the text below the player. */
-  body:has(.combat-hud.on-road.uses-touch .travel-actions) .pc-dungeon:has(.pc-bar) {
-    bottom: calc(234px + env(safe-area-inset-bottom));
-  }
-  body:has(.combat-hud.on-road.uses-touch .travel-actions) .pc-dungeon .pc-bar { margin-left: 130px; }
 }
 @media (orientation: landscape) and (min-width: 701px) {
   body:has(.uses-touch) .pc-feed { width: min(300px, calc(50vw - 172px)); }
@@ -151,8 +146,46 @@
   body:has(.uses-touch .battle-strip.is-pocket):not(:has(.hud-directions)) .pc-dungeon:has(.pc-bar) {
     bottom: max(10px, env(safe-area-inset-bottom));
   }
-  body:has(.uses-touch .battle-strip.is-pocket):not(:has(.hud-directions)) .pc-dungeon .pc-bar {
+  body:has(.uses-touch .battle-strip.is-pocket):not(:has(.hud-directions, .travel-row)) .pc-dungeon .pc-bar {
     margin-left: 162px;
   }
 }
 .pc-dungeon:has(.pc-panel) { bottom: max(9px, env(safe-area-inset-bottom)); }
+
+/* The travel row owns button placement. Its two groups cannot cover each other
+   when text size, device orientation or the unread count changes. */
+.travel-chat-slot .pc-dock { position: static; }
+.travel-chat-slot .pc-bar { font-size: 13px; }
+.travel-chat-slot .pc-bar button { min-width: 40px; min-height: 36px; position: relative; }
+.travel-chat-slot .pc-bar span, .travel-chat-slot .pc-bar kbd { display: none; }
+.travel-chat-slot .pc-bar b { position: absolute; top: -4px; right: -3px; font-size: 10px; padding-inline: 3px; }
+.travel-chat-slot .pc-updates, .travel-chat-slot .pc-panel {
+  position: absolute; left: 0; bottom: calc(100% + 6px);
+}
+.travel-chat-slot .pc-panel {
+  width: min(365px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height: calc(100dvh - var(--travel-bottom) - 68px - env(safe-area-inset-top));
+}
+@media (orientation: portrait) and (max-width: 560px) {
+  .travel-chat-slot .pc-feed { max-width: calc(68vw - 28px); }
+}
+@media (max-width: 359px) {
+  .travel-chat-slot .pc-bar { gap: 0; padding-inline: 2px; }
+}
+@media (orientation: landscape) and (min-width: 480px) {
+  .travel-chat-slot .pc-panel {
+    position: fixed; left: auto; right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: min(365px, calc(100vw - 166px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .travel-chat-slot .pc-updates {
+    position: fixed; left: calc(150px + env(safe-area-inset-left)); bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+}
+@media (orientation: landscape) and (max-height: 355px), (orientation: landscape) and (max-width: 560px) {
+  .travel-chat-slot .pc-updates { left: calc(120px + env(safe-area-inset-left)); }
+  .travel-chat-slot .pc-feed li:last-child { -webkit-line-clamp: 1; }
+}

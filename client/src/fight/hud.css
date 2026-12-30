@@ -556,21 +556,38 @@
 .combat-hud.on-road:not(.uses-touch):has(.spell-cast:not([hidden])) .hud-directions {
   visibility: hidden;
 }
-.combat-hud.on-road .travel-actions {
-  right: auto; left: max(12px, env(safe-area-inset-left)); bottom: calc(165px + env(safe-area-inset-bottom));
+.travel-row {
+  --travel-bottom: calc(165px + env(safe-area-inset-bottom));
+  position: absolute; z-index: 12; bottom: var(--travel-bottom); left: max(12px, env(safe-area-inset-left));
+  display: flex; align-items: center; gap: 10px; pointer-events: none;
 }
-.combat-hud.on-road .travel-actions button { min-height: 42px; min-width: 54px; }
+.travel-row:has(.pc-panel) { z-index: 46; }
+.travel-row .travel-actions { position: static; flex: none; }
+.travel-row .travel-actions button { min-height: 44px; min-width: 54px; }
+.travel-chat-slot:empty { display: none; }
 @media (max-width: 560px) {
-  .combat-hud.on-road .travel-actions { bottom: calc(236px + env(safe-area-inset-bottom)); }
+  .travel-row { --travel-bottom: calc(236px + env(safe-area-inset-bottom)); }
   .combat-hud.uses-touch.on-road .hud-directions {
     bottom: calc(286px + env(safe-area-inset-bottom)); padding: 4px;
   }
   .combat-hud.uses-touch.on-road .hud-directions button { padding: 4px 6px; font-size: 13px; }
 }
+@media (max-width: 359px) {
+  .travel-row { left: max(6px, env(safe-area-inset-left)); gap: 4px; }
+  .travel-row .travel-actions { gap: 4px; }
+  .travel-row .travel-actions button { min-width: 48px; padding-inline: 3px; }
+}
+/* Short landscape screens need room for the health panel above the controls. */
+@media (orientation: landscape) and (max-height: 355px), (orientation: landscape) and (max-width: 560px) {
+  .uses-touch.on-road { --stick-rest: 8px; }
+  .uses-touch.on-road .hud-stick { width: 96px; height: 96px; }
+  .uses-touch.on-road .hud-stick > div { inset: 22px; }
+  .travel-row { --travel-bottom: calc(112px + env(safe-area-inset-bottom)); }
+  .uses-touch.on-road .battle-strip.is-pocket { left: 120px; bottom: max(5px, env(safe-area-inset-bottom)); }
+}
 @media (max-width: 700px) {
   .uses-touch .hud-directions { bottom: calc(168px + env(safe-area-inset-bottom)); padding: 6px; }
   .uses-touch .hud-directions > div:first-child { display: none; }
-  .combat-hud .travel-actions { bottom: calc(56px + env(safe-area-inset-bottom)); }
   .hud-party > ul.hud-support { width: clamp(132px, 37vw, 172px); padding: 4px; }
   .support-range { display: none; }
   .support-status { left: calc(100% + 6px); max-width: 28px; }
@@ -621,7 +638,6 @@
   .combat-hud.uses-touch.on-road .hud-directions > div:first-child { display: none; }
   .uses-touch .hud-directions { bottom: max(10px, env(safe-area-inset-bottom)); max-width: calc(100vw - 304px); }
   .uses-touch .hud-directions .slab-btn { padding: 5px 8px; font-size: 14px; }
-  .uses-touch .travel-actions { bottom: max(14px, env(safe-area-inset-bottom)); }
   .hud-party:has(.hud-allies-large) .worn-row {
     position: absolute; top: calc(100% + 5px); left: 114px; width: 31vw; max-width: none;
   }

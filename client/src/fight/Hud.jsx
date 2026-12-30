@@ -536,7 +536,7 @@ function CastBar({ game, touch }) {
   );
 }
 
-export default function Hud({ game, leave }) {
+export default function Hud({ game, leave, chatSlot }) {
   const s = useFight();
   const touch = useMedia('(hover: none) and (pointer: coarse)');
   const [size, setSize] = useState(readSize);
@@ -588,7 +588,12 @@ export default function Hud({ game, leave }) {
         ? <AtlasRoute game={game} touch={touch} remaining={s.remaining} miniboss={s.boss?.miniboss} />
         : <Route game={game} touch={touch} remaining={s.remaining} />)}
       {!game.over && s.encounters.length > 0 && <EncounterPanel game={game} encounters={s.encounters} />}
-      {touch && game.travelling && !game.over && <TravelActions input={game.input} jump={(e) => game.input.tap('jump', e.timeStamp)} />}
+      {touch && game.travelling && !game.over && (
+        <div className="travel-row">
+          <TravelActions input={game.input} jump={(e) => game.input.tap('jump', e.timeStamp)} />
+          <div className="travel-chat-slot" ref={chatSlot} />
+        </div>
+      )}
       {game.me && (!game.path || game.stage === 'wave') && (
         <div className="hud-bound">
           {s.exposure > 0 && <div className="text-gold"><span className="max-sm:sr-only">Enemies take </span>+{s.exposure}% damage</div>}

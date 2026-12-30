@@ -31,14 +31,14 @@ const PATIENCE = 1500;
 /** True once they are there. The Tower and the party page have asked for them already; if they are still missing, this fight shows symbols. */
 const keyPictures = (c) => Promise.race([loadKeys(c).then(() => true), new Promise((done) => setTimeout(done, PATIENCE, false))]);
 
-export default function Fight() {
+export default function Fight({ chatSlot }) {
   const { id, mode } = useParams();
   if (mode && !PVP_MODES.includes(mode)) return <Navigate to="/arena" replace />;
   // A new fight is a new screen: nothing may leak from the last one.
-  return <Round key={mode ?? id} id={id} mode={mode} />;
+  return <Round key={mode ?? id} id={id} mode={mode} chatSlot={chatSlot} />;
 }
 
-function Round({ id, mode }) {
+function Round({ id, mode, chatSlot }) {
   const navigate = useNavigate();
   const arena = PVP[mode];
   const layer = useRef();
@@ -110,7 +110,7 @@ function Round({ id, mode }) {
         )}
       </div>
       <div ref={layer} className="fight-layer" aria-hidden="true" />
-      {game && phase === 'live' && <Hud game={game} leave={leave} />}
+      {game && phase === 'live' && <Hud game={game} leave={leave} chatSlot={chatSlot} />}
       {arena && game && phase === 'live' && <ArenaHud game={game} leave={leave} />}
       {phase === 'loading' && !problem && arena?.teamSize && <MatchQueue mode={mode} leave={leave} />}
       {phase === 'loading' && !problem && !arena?.teamSize && (
