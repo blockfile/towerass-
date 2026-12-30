@@ -76,7 +76,7 @@ export class Game {
     this.touchHud = window.matchMedia('(hover: none) and (pointer: coarse)');
     this.root = new THREE.Group();
     this.encounters = [];
-    this.encounterArt = createEncounters(this);
+    this.encounterArt = createEncounters(this, Actor);
     this.ground = ARENA;
     this.vfx = new Vfx();
     this.root.add(this.vfx.object);
@@ -576,6 +576,9 @@ export class Game {
       case 'freeCasts':
         if (mine) this.me.freeCasts = e.freeCasts;
         break;
+      case 'journey':
+        this.float(this.me.u, e.message, 'note');
+        break;
       case 'stage':
         this.onStage(e);
         break;
@@ -912,8 +915,8 @@ export class Game {
         if (mine) Object.assign(this.me, { x: u.x, z: u.z });
         break;
       case 'pull':
-        if (mine && e.regrouped && this.path) {
-          this.path.regrouped = true;
+        if (mine && this.path && (this.path.atlas || e.regrouped)) {
+          if (e.regrouped) this.path.regrouped = true;
           this.path.auto = null;
           this.framed = false;
         }
@@ -1750,7 +1753,7 @@ export class Game {
       const boss = this.boss && !this.boss.gone ? this.boss : null;
       const safe = [...this.marks.values()].find((m) => m.s?.k === 'safe');
       // Whoever has just arrived is shown first.
-      const news = this.onSpan ? [] : (boss ? [boss] : foes).filter((f) => net.now() < (f.wakeAt ?? 0) + 0.8);
+      const news = this.onSpan ? [] : (boss ? [boss] : foes).filter((f) => net.now() < (f.wakeAt ?? 0) + 0.8 && (!this.path?.atlas || Math.hypot(f.x - me.x, f.z - me.z) < 14));
       const middle = (k) => news.reduce((a, f) => a + f[k], 0) / news.length;
       const to = safe ? null : (boss ?? (news.length ? { x: middle('x'), z: middle('z') } : this.stage === 'intro' && !this.path ? HALL : null));
       // The first picture of a fight is in its place at once. After that all goes softly, also when a boss leaps across the arena.
@@ -1936,7 +1939,7 @@ export class Game {
       exposure: !this.arenaMode && (this.stage === 'wave' || this.stage === 'boss') ? Math.round((exposure(now - this.walked) - 1) * 100) : 0,
       encounters: this.encounters, puzzle: this.path?.puzzle ?? null,
       remaining: this.stage === 'wave' ? this.foes().length : 0,
-      stage: this.stage, route: this.path && this.stage === 'way' ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.votes, this.path.finds, Math.floor(now)] : null,
+      stage: this.stage, route: this.path && (this.stage === 'way' || this.path.atlas) ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.votes, this.path.finds, Math.floor(now)] : null,
       freeCasts: m.freeCasts,
       me: {
         id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, levels: m.levels, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,

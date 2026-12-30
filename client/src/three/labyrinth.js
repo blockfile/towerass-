@@ -4,6 +4,7 @@ import { bridgeDeck, entranceSeal, landscape, realms } from './expeditionArt.js'
 import { box, cyl, octa, torus } from './kit.js';
 import { STAIR } from './stair.js';
 import { WAY, regionOf } from '@ascension/shared';
+import { buildAtlas } from './atlasLandscape.js';
 
 export const LOOKS = {
   entrance: { stone: '#7a7280', accent: '#978a92', wall: '#5c5566', bed: 'courses', deep: '#171127' },
@@ -17,6 +18,7 @@ export const LOOKS = {
 };
 const off = (c, x, z) => { const [dx, dz] = [c.bx - c.ax, c.bz - c.az]; const l = dx * dx + dz * dz; const t = l ? Math.max(0, Math.min(1, ((x - c.ax) * dx + (z - c.az) * dz) / l)) : 0; return Math.sqrt((x - c.ax - dx * t) ** 2 + (z - c.az - dz * t) ** 2) - c.r; };
 export function buildLab(lab, floorId, look, signs, taken) {
+  if (lab.atlas) return buildAtlas(lab, floorId, look, regionOf(floorId).id, buildStair);
   const s = new Site(floorId + 500);
   const all = [...new Set([...lab.legs.flat(), ...lab.stops.flat().flatMap((r) => [r.cell, ...r.in, ...r.out])])];
   const rooms = all.filter(c => c.k !== 'lane');

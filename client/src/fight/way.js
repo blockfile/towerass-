@@ -1,4 +1,5 @@
-import { ARENA, compass, ground, labyrinth, openCells } from '@ascension/shared';
+import { ARENA, atlasLab, compass, ground, labyrinth, openCells } from '@ascension/shared';
+import { atlasNavigation, atlasWalk } from './atlasNavigation.js';
 import { buildLab, LOOKS } from '../three/labyrinth.js';
 import { finishClimb } from './climb.js';
 import { frameRoom } from '../three/roomMask.js';
@@ -27,9 +28,10 @@ export function leaveWay(game, reveal = false) {
 
 export function loadWay(game, floor, view) {
   if (!view || !['intro', 'way', 'wave'].includes(game.stage)) return;
-  const lab = labyrinth(floor.id, view.day);
-  const share = 1 / Math.max(1, view.signs.filter(Boolean).length);
-  game.path = { ...view, share, lab, ...buildLab(lab, floor.id, LOOKS[floor.region], view.signs, view.jars) };
+  const lab = view.atlas ? atlasLab(floor.id, view.day) : labyrinth(floor.id, view.day);
+  const { signs = [], jars = [] } = view;
+  const share = 1 / Math.max(1, signs.filter(Boolean).length);
+  game.path = { picks: [], finds: [], ...view, signs, jars, share, lab, ...buildLab(lab, floor.id, LOOKS[floor.region], signs, jars) };
   game.root.add(game.path.site.object);
   game.framed = false;
   setRoute(game);
@@ -40,6 +42,14 @@ function setRoute(game) {
   const { picks, lab, gates, room } = w;
   const i = picks.length;
   const cells = openCells(lab, picks);
+  if (lab.atlas) {
+    w.navigation = atlasNavigation(lab, cells);
+    w.map = cells;
+    w.auto = null;
+    game.ground = ground(cells);
+    frameRoom(game.ground);
+    return;
+  }
   w.goals = lab.stops[i]?.map((r) => r.cell) ?? [lab.stair];
   w.routes = w.goals.map((goal) => compass(cells, [goal]));
   // Keep exact graph coordinates. Network markers are rounded for drawing.
@@ -58,6 +68,7 @@ export function wayEvent(game, e) {
   const w = game.path;
   if (!w) return;
   const m = game.me;
+  if (w.lab.atlas && e.id === m.id && (e.k === 'down' || e.k === 'pull')) w.auto = null;
   if (e.k === 'stage') w.regroupAt = e.regroupAt;
   if (e.k === 'votes') w.votes = e.votes;
   if (e.k === 'puzzle') {
@@ -66,6 +77,8 @@ export function wayEvent(game, e) {
   }
   if (e.k === 'gate') w.gate = e.room == null ? null : e;
   if (e.k === 'go' && w.gate) w.gate.list = e.list;
+  // Atlas battles take place on the existing roads. Allies can stay apart.
+  if (w.lab.atlas && e.k === 'stage' && e.stage === 'wave') return;
   if (e.k === 'stage' && (e.stage === 'wave' || e.stage === 'breath')) {
     const jump = w.gate?.list?.find(([id]) => m.id === id);
     if (jump) {
@@ -87,7 +100,7 @@ export function wayEvent(game, e) {
     for (const r of game.rings.values()) game.dropRing(r);
     game.rings.clear();
     m.dash = m.buffered = m.rollAt = null;
-    setRoute(game);
+    if (!w.lab.atlas) setRoute(game);
   }
   if (e.k === 'discovery') {
     w.finds.push(e.find);
@@ -122,6 +135,7 @@ export function followLandmark(game, markers) {
 export function walk(game, ix, iz) {
   const w = game.path;
   const m = game.me;
+  if (w?.navigation && (game.stage === 'way' || game.stage === 'wave')) return atlasWalk(game, ix, iz);
   if (!w || game.stage !== 'way') return [ix, iz];
   if (ix || iz) w.auto = null;
   const site = typeof w.auto === 'string' && w.lab.sites[Number(w.auto.slice(4))];

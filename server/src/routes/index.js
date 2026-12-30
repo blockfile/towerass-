@@ -138,7 +138,7 @@ export function apiRoutes(live) {
   change('/skills/suggest', z.object({ path: z.string().max(40) }), suggest);
   change('/skills/reset', z.object({ price: z.number().int().min(0) }), reset);
 
-  r.post('/fights', body(z.object({ stair: z.string().regex(/^[a-f0-9]{24}$/).optional(), floorId: z.number().int().min(1).max(TOP_FLOOR), difficultyId: z.enum(DIFFICULTY_IDS) })), async (req, res) => {
+  r.post('/fights', body(z.object({ quick: z.boolean().optional(), stair: z.string().regex(/^[a-f0-9]{24}$/).optional(), floorId: z.number().int().min(1).max(TOP_FLOOR), difficultyId: z.enum(DIFFICULTY_IDS) })), async (req, res) => {
     res.status(201).json({ fight: { id: await live.startSolo(req.characterId, req.input) } });
   });
   r.get('/fights/:id', idParam, async (req, res) => res.json(await getFight(req.characterId, req.params.id)));

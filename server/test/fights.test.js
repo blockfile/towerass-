@@ -33,6 +33,19 @@ const fill = (p, n) => Item.insertMany(Array.from({ length: n }, () => ({ ...rin
 const bagSize = (p) => Item.countDocuments({ characterId: p.id, equipped: false });
 
 describe('settlement', () => {
+  it('checks every hero for a real clear before farming and rolls back a rejected launch', async () => {
+    const a = await s.player({ progress: { 1:1 } });
+    const b = await s.player({ progress: { allFloorsUnlocked:true } });
+    const party = { characterIds:[a.id,b.id], leaderId:a.id, floorId:1, difficultyId:'normal' };
+    await expect(startFight({...party, quick:true})).rejects.toMatchObject({ code:'first_visit' });
+    const full = await startFight(party);
+    expect(full.explore).toBe(true);
+    await voidFight(full.id, 'aborted');
+    const short = await startFight({...party, characterIds:[a.id], quick:true});
+    expect(short.explore).toBe(false);
+    await voidFight(short.id, 'aborted');
+  });
+
   it('keeps full access on the granted hero without marking skipped floors or party members as cleared', async () => {
     const progress = { 1: 1, allFloorsUnlocked: true };
     const a = await s.player({ level: 100, progress });

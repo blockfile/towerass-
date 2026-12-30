@@ -85,12 +85,14 @@ export const unseen = {
       const bait = this.standing().filter((h) => h.decoy?.until > this.now && dist(foe, h.decoy) <= h.bound.space.reach);
       if (bait.length) return bait.map((h) => h.decoy);
     }
-    const seen = this.seenHeroes();
+    const local = h => !foe.home || dist(h, foe.home) < 17;
+    const seen = this.seenHeroes().filter(local);
     if (seen.length) {
       foe.hunt = null;
       return seen;
     }
-    const lost = this.standing();
+    const lost = this.standing().filter(local);
+    if (!lost.length) foe.hunt = null;
     return lost.length ? [this.searchFor(foe, lost)] : [];
   },
   searchFor(foe, lost) {
@@ -107,7 +109,7 @@ export const unseen = {
     if (target.decoy && this.now < target.until) return target;
     if (target.characterId ? !(target.down || target.gone) : !this.seenHeroes().length) return target;
     foe.hunt = null;
-    return this.pickTarget(foe) ?? target;
+    return this.pickTarget(foe, foe.home ? this.marks(foe) : this.seenHeroes()) ?? target;
   },
   /** It has struck. If it sees nobody, it looks about before it goes on. */
   lookAbout(foe) {

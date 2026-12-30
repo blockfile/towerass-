@@ -64,7 +64,7 @@ export async function heroSummary(characterId) {
  * Claim every hero, set their potions aside and record the fight, all or nothing.
  * `leaderId` is the hero who asks, and whose progress must allow the floor. The level it needs, everyone must have.
  */
-export async function startFight({ characterIds, leaderId, floorId, difficultyId, stair }) {
+export async function startFight({ characterIds, leaderId, floorId, difficultyId, stair, quick = false }) {
   if (characterIds.length > PARTY_LIMIT) throw new GameError(409, 'party_full', 'That party is full.');
   const _id = new mongoose.Types.ObjectId();
   return withTransaction(async (session) => {
@@ -108,8 +108,12 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
       members.push({ ...base, potions, arrows, seed: seed() });
     }
     if (low.length) throw othersTooLow(low, floorId, difficultyId);
+    if (quick && !stair && heroes.some(h => !h.floorCleared)) {
+      throw new GameError(409, 'first_visit', 'Everyone must clear this floor before taking the farming route.');
+    }
+    const explore = !stair && floorId < 100 && !quick;
     const [fight] = await Fight.create([{ _id, floorId, difficultyId, day, from, seed: seed(), members }], { session });
-    return { id: String(_id), floorId, difficultyId, day, from, seed: fight.seed, heroes };
+    return { id: String(_id), floorId, difficultyId, day, from, seed: fight.seed, heroes, explore };
   });
 }
 

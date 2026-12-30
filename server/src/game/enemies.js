@@ -113,6 +113,7 @@ export const enemies = {
     this.rememberFallen(foe);
     if (this.stage !== 'wave') return;
     this.killed += 1;
+    if (this.atlas) return;
     if (this.trial) this.trialKill(foe);
     else if (this.foes.every((f) => f.dead)) this.takeBreath();
   },
@@ -127,6 +128,16 @@ export const enemies = {
     if (this.now > foe.poisedAt + 3) foe.poise = Math.max(0, foe.poise - 2.5 * dt);
     if (foe.brokenUntil > this.now || this.held(foe)) return;
     if (foe.motion) this.runMotion(foe);
+    // A displacement or chain of leaps must not strand a patrol on a
+    // neighbouring road. Returning preserves damage and the current phase.
+    if (foe.home && dist(foe.home, foe) > 21) {
+      this.interrupt(foe);
+      foe.x = foe.home.x;
+      foe.z = foe.home.z;
+      foe.restUntil = this.now + 1;
+      this.emit('blink', { id:foe.id, x:r2(foe.x), z:r2(foe.z), yaw:r2(foe.yaw) });
+      return;
+    }
     if (foe.plan) return void this.runPlan(foe, dt);
     if (this.now < foe.restUntil) foe.restUntil += this.drag(foe) * dt;
     const afraid = foe.statuses.has('frightened');
@@ -134,11 +145,12 @@ export const enemies = {
 
     if (this.trial && this.trialMove(foe, dt)) return;
     const marks = this.marks(foe);
-    const taunter = this.standing().find((h) => h.statuses.has('taunt'));
+    const taunter = this.standing().find(h => h.statuses.has('taunt') && (!foe.home || marks.includes(h)));
     if (taunter) foe.target = taunter;
     else if (!marks.includes(foe.target)) foe.target = foe.hunt ?? this.pickTarget(foe, marks);
     const t = foe.target;
     if (!t) {
+      if (foe.home && dist(foe, foe.home) > 1) this.walk(foe, foe.home, 1, foe.speed, dt);
       foe.want = null;
       return;
     }
@@ -168,9 +180,10 @@ export const enemies = {
     if (!from) return;
     const gap = dist(from, foe) || 1;
     let [vx, vz] = [(foe.x - from.x) / gap, (foe.z - from.z) / gap];
-    const x = foe.x - this.ground.x, z = foe.z - this.ground.z;
+    const center = foe.home ?? this.ground;
+    const x = foe.x - center.x, z = foe.z - center.z;
     const out = Math.hypot(x, z);
-    if (out > this.ground.reach - 2 && (vx * x + vz * z) / out > 0.3) {
+    if (out > (foe.home?.r ?? this.ground.reach) - 2 && (vx * x + vz * z) / out > 0.3) {
       const [tx, tz] = [z / out, -x / out];
       const way = Math.abs(vx * tx + vz * tz) > 0.15 ? Math.sign(vx * tx + vz * tz) : foe.side;
       [vx, vz] = [tx * way, tz * way];
@@ -182,8 +195,10 @@ export const enemies = {
 
   /** Only so many lesser enemies attack at once, so a lone hero can always answer them. */
   mayAttack(foe) {
-    const busy = this.foes.filter((f) => f !== foe && !f.boss && !f.dead && (f.plan || f.want)).length;
-    return busy < Math.ceil(this.standing().length / 2) + (this.stage === 'wave' && this.floorId > 10 ? 1 : 0);
+    const busy = this.foes.filter(f => f !== foe && !f.boss && !f.dead && (!foe.home || f.home === foe.home) && (f.plan || f.want)).length;
+    const party = this.standing();
+    const nearby = foe.home ? party.filter(h => dist(h, foe.home) < 17) : party;
+    return busy < Math.ceil(nearby.length / 2) + (this.stage === 'wave' && this.floorId > 10 ? 1 : 0);
   },
 
   /** One of the heroes it sees, the near ones more often. */
@@ -319,7 +334,7 @@ export const enemies = {
     if (foe.boss) step = attune(step, foe.def.property);
     const targets = this.marks(foe);
     if (!targets.length) return void this.rest(foe);
-    const main = targets.includes(foe.target) || foe.target?.statuses?.has('taunt') ? foe.target : rng.pick(targets);
+    const main = targets.includes(foe.target) || (!foe.home && foe.target?.statuses?.has('taunt')) ? foe.target : rng.pick(targets);
     const t0 = this.now;
     const flash = t0 + Math.max(0.12 + this.late, rng.range(...step.hold) / (foe.tempo ?? 1));
     const hit = flash + foe.lead;
@@ -331,7 +346,7 @@ export const enemies = {
     const astray = blind ? foe.plan.astray : 0;
 
     if (step.move === 'blink') {
-      const [fx, fz] = forward(main.yaw + rng.range(-0.7, 0.7));
+      const [fx, fz] = forward((main.yaw ?? foe.yaw) + rng.range(-0.7, 0.7));
       const back = foe.radius + 1.5;
       [foe.x, foe.z] = this.ground.place(main.x - fx * back, main.z - fz * back);
       foe.yaw = yawTo(foe.x, foe.z, main.x, main.z);
@@ -380,8 +395,9 @@ export const enemies = {
     }
     if (step.from === 'random') {
       const a = rng.range(0, Math.PI * 2);
-      const d = Math.sqrt(rng.next()) * (this.ground.reach - 1);
-      return void add({ ...step.shape, x: this.ground.x + Math.sin(a) * d, z: this.ground.z + Math.cos(a) * d }, { locked: true });
+      const center = foe.home ?? this.ground;
+      const d = Math.sqrt(rng.next()) * ((foe.home?.r ?? this.ground.reach) - 1);
+      return void add({ ...step.shape, x: center.x + Math.sin(a) * d, z: center.z + Math.cos(a) * d }, { locked: true });
     }
     if (step.from === 'target') {
       // Thrown at everyone, unless the enemy has to carry the blow there itself.
@@ -417,6 +433,8 @@ export const enemies = {
     }
     if (b.step.move === 'dash') {
       const [fx, fz] = forward(shape.yaw);
+      // Limit the actual strike and the displayed charge to the same wall.
+      if (foe.home) shape.len = Math.min(shape.len, this.ground.edge(foe.x, foe.z, fx, fz));
       const [x1, z1] = this.ground.place(foe.x + fx * shape.len, foe.z + fz * shape.len, Math.min(1.2, foe.radius));
       foe.motion = { x0: foe.x, z0: foe.z, x1, z1, a: b.hit - 0.1, b: b.hit + 0.08 };
       b.go = [x1, z1, foe.motion.a, foe.motion.b];
@@ -478,7 +496,7 @@ export const enemies = {
       const from = b.shape ?? foe;
       // Whoever dodged the slam has also cleared the ring it sends out.
       const r0 = (b.shape?.r ?? 1) * 0.6;
-      const reach = step.wave.reach ?? this.ground.reach + Math.hypot(from.x - this.ground.x, from.z - this.ground.z);
+      const reach = step.wave.reach ?? (foe.home ? 24 : this.ground.reach + Math.hypot(from.x - this.ground.x, from.z - this.ground.z));
       const ring = { id: this.nextId++, foe, x: from.x, z: from.z, r0, speed: step.wave.speed, width: step.wave.width, born: b.hit, until: b.hit + (reach - r0) / step.wave.speed, dmg: step.wave.dmg, inflict: step.inflict, done: new Set(b.answered) };
       this.rings.push(ring);
       this.events.push(this.ringView(ring));

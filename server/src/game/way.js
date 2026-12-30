@@ -47,7 +47,7 @@ export const way = {
   },
   goOn() {
     this.ground = ground(openCells(this.lab, this.picks));
-    this.regroupAt = this.picks.length === this.lab.need ? r3(this.now + 15) : null;
+    this.regroupAt = this.picks.length === this.lab.need && (!this.atlas || this.atlas.unlocked) ? r3(this.now + 15) : null;
     this.setStage('way');
     this.wait = null;
     this.votes = null;
@@ -72,6 +72,7 @@ export const way = {
     this.walked += dt;
     if (this.puzzle) return this.tickPuzzle();
     if (this.shut) return void (this.now >= this.shut.at && this.enter(this.shut));
+    if (this.atlas && !this.atlas.unlocked) return;
     const here = this.standing().filter((h) => h.online);
     if (!here.length) return;
     this.lab.jars.forEach((j, i) => {
@@ -95,8 +96,8 @@ export const way = {
     }
     if (best?.n === here.length) return void this.close(best.room);
     // Whoever is late is brought along; if everybody leaves the room again, the count ends. Long idling counts as being late.
-    const idle = this.now >= this.idleAt - WAIT;
-    if ((best && best.n >= here.length / 2) || idle) {
+    const idle = !this.atlas && this.now >= this.idleAt - WAIT;
+    if ((best && (this.atlas ? best.n > here.length / 2 : best.n >= here.length / 2)) || idle) {
       const room = best?.room ?? 0;
       if (this.wait?.room !== room) {
         this.wait = { room, by: r3(this.now + WAIT) };
@@ -109,6 +110,7 @@ export const way = {
   },
 
   close(room) {
+    if (this.atlas && (!this.atlas.unlocked || this.stage !== 'way')) return;
     this.wait = null;
     const stop = this.lab.stops[this.picks.length]?.[room];
     if (!stop && !this.sealOpen) {
@@ -170,7 +172,7 @@ export const way = {
   roomWon() {
     this.trial = this.trialView = this.terrainView = this.terrain = null;
     const sign = this.signs[this.picks.length]?.[this.room];
-    this.picks.push(this.room);
+    if (!this.atlas) this.picks.push(this.room);
     this.shots = [];
     this.rings = [];
     this.blows = [];
@@ -201,6 +203,6 @@ export const way = {
   },
   /** For somebody who joins now. The labyrinth itself is not sent: it follows from floor and day. */
   wayView(me) {
-    return this.lab && { regroupAt: me?.regrouped ? null : this.regroupAt, puzzle: this.puzzleView(), votes: this.votes, day: this.lab.day, picks: [...this.picks], finds: [...this.finds], signs: this.signs, jars: this.foundJars, room: this.stage === 'wave' ? this.room : null, gate: this.shut ?? this.wait };
+    return this.lab && { ...(this.atlas && { atlas: true }), regroupAt: me?.regrouped ? null : this.regroupAt, puzzle: this.puzzleView(), votes: this.votes, day: this.lab.day, picks: [...this.picks], finds: [...this.finds], signs: this.signs, jars: this.foundJars, room: this.stage === 'wave' ? this.room : null, gate: this.shut ?? this.wait };
   },
 };

@@ -19,6 +19,7 @@ import { useMedia } from '../lib/hooks.js';
 import { boundArt } from '../art/bound.js';
 import TravelActions from '../components/TravelActions.jsx';
 import Route from './Route.jsx';
+import AtlasRoute from './AtlasRoute.jsx';
 import { net } from '../net/socket.js';
 import { ARC } from './keys.js';
 import { setSound, soundOn, unlockSound } from './sound.js';
@@ -582,7 +583,9 @@ export default function Hud({ game, leave }) {
         <Songs songs={s.songs} compact={touch} className="grid gap-1.5" />
       </div>
       <Signs />
-      {!s.arena && <Route game={game} touch={touch} remaining={s.remaining} />}
+      {!s.arena && (game.path?.navigation
+        ? <AtlasRoute game={game} touch={touch} remaining={s.remaining} />
+        : <Route game={game} touch={touch} remaining={s.remaining} />)}
       {!game.over && s.encounters.length > 0 && <EncounterPanel game={game} encounters={s.encounters} />}
       {touch && game.travelling && !game.over && <TravelActions input={game.input} jump={(e) => game.input.tap('jump', e.timeStamp)} />}
       {game.me && (!game.path || game.stage === 'wave') && (

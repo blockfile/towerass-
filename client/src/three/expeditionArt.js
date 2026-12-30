@@ -71,12 +71,13 @@ export function entranceSeal(s, region, radius) {
   }
 }
 
-function depths(s, look, realm, x0, x1, z0, z1) {
+export function depths(s, look, realm, x0, x1, z0, z1) {
   // World-space ripples stay continuous around every fork. One opaque plane,
   // no reflection buffers, transparent layers or lights per bridge.
   const clock = { value: 0 };
   const mat = new THREE.ShaderMaterial({
     uniforms: { clock, deep: { value: new THREE.Color(look.deep) },
+      terrain: { value: ({ wastes: 1, frost: 2, celestial: 3, unknown: 3, kings: 4 })[look.region] ?? 0 },
       water: { value: new THREE.Color(realm.water) }, crest: { value: new THREE.Color(realm.glint) } },
     vertexShader: `
       varying vec2 point;
@@ -88,13 +89,40 @@ function depths(s, look, realm, x0, x1, z0, z1) {
       varying vec2 point;
       uniform vec3 deep, water, crest;
       uniform float clock;
+      uniform int terrain;
+      float rand2(vec2 cell) {
+        vec3 v = fract(vec3(cell.xyx) * vec3(.1031, .11369, .13787));
+        v += dot(v, v.yzx + 19.19);
+        return fract((v.x + v.y) * v.z);
+      }
       void main() {
         float t = clock * .42;
         vec2 p = point * vec2(.72, 1.6);
         float wave = sin(p.x + sin(p.y * .5 + t)) + cos(p.y + sin(p.x * .8 - t));
         float light = .5 + .25 * (sin(p.x * .4 + wave + t) + cos(p.y * .17 - t));
         float gleam = smoothstep(.88, .98, sin(3. * p.y + wave * 2. - t));
-        gl_FragColor = vec4(mix(deep, water, .14 + light * .77) + crest * gleam * pow(light, 6.) * .54, 1.);
+        vec3 base = mix(deep, water, .14 + light * .77) + crest * gleam * pow(light, 6.) * .54;
+        if (terrain == 1) {
+          // Slow magma crust and hot seams.
+          float vein = abs(wave + .5 * sin(dot(p, vec2(.39, .18)) + t));
+          base = mix(deep, water, .25 + .52 * light) + crest * (.38 + light * .41) * exp(-vein * 12.);
+        } else if (terrain == 2) {
+          float facet = rand2(floor(point * .54 + wave * .031));
+          base = mix(deep,water, .36 + facet * .72) + crest * .14 * smoothstep(.78, 1., light);
+        } else if (terrain == 3) {
+          // A shifting star field in the void beneath floating islands.
+          vec2 q = point * 1.17;
+          float spark = rand2(floor(q));
+          float dotSize = .028 + .052 * spark;
+          float star = smoothstep(.59,1.,spark) * (1. - smoothstep(.0,dotSize,length(fract(q) - .5)));
+          base = mix(deep,water,.28 + .55 * light) + crest * (star * (1.4 + .36 * sin(t * 6. + spark * 37.)) + .11 * pow(light, 6.));
+        } else if (terrain == 4) {
+          // The red stone vaults descend in repeated terraces.
+          vec2 tile = vec2(.75,.52) * point;
+          float crossbeam = min(abs(fract(tile.x) - .5), abs(fract(tile.y) - .5));
+          base = mix(deep, water, .24 + .43 * rand2(floor(tile + .5))) + crest * (.14 * light + .11) * (1. - smoothstep(.02,.064,crossbeam));
+        }
+        gl_FragColor = vec4(base, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -129,7 +157,7 @@ function watchtower(s, look, realm, tall) {
   return p;
 }
 
-function landmark(s, id, look, realm, alternate) {
+export function landmark(s, id, look, realm, alternate) {
   const p = new Prop(), { lamp, trim } = realm;
   switch (id) {
     case 'entrance':

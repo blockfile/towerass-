@@ -14,6 +14,9 @@ const families = {
 };
 const familyOf = new Map(Object.entries(families).flatMap(([family, kinds]) => kinds.map(k => [k, family])));
 const rim = { seek: '#ffcd54', protect: '#45ffe2', destroy: '#ff68e8', prey: '#ffa449', hazard: '#ff334f' };
+const atlasColors = { atlasCamp: '#ffbf63', atlasMini: '#df9dff', atlasTrap: '#ff5465', atlasExit: '#6bffdd', atlasCache: '#a7ef82' };
+const trapPattern = { press: 11, tide: 1, frost: 4, arc: 9, web: 4, eclipse: 6, fire: 5 };
+const patrol = kind => kind === 'atlasCamp' || kind === 'atlasMini';
 const ink = {
   poison: '#a8df46', water: '#239cfd', frost: '#9ddaff', sand: '#ff9c43', crack: '#ff680b', bridge: '#e24d18',
   gravity: '#8462ff', rift: '#dd52fb', ambush: '#e14e84', collapse: '#991b5e', judgment: '#f04237', nova: '#ff6aaf',
@@ -82,7 +85,24 @@ const fragmentShader = /* glsl */ `
     float decoration = textureAt(r,a);
     float pulse = .5 + .5 * sin(time * 2.6);
     float fill = .09 + .16 * decoration + .14 * exp(-abs(d) * 4.);
-    if (style == 0) {
+    if (style == 5) {
+      // The patrol boundary is a quiet broken line. Its interior remains
+      // legible under friendly abilities and hostile attack warnings.
+      float dotted = smoothstep(-.55, .18, cos(a * 31.));
+      line *= .22 + .66 * dotted;
+      fill = .034 * exp(-abs(d) * 2.);
+    } else if (style == 6) {
+      // The barbs always trace the full hit radius. An inset shadow or
+      // advancing arc forecasts the mechanism even without colour cues.
+      float phase = clamp(elapsed, 0., 1.);
+      float tip = abs(fract(tick * 16.) - .5);
+      line += .84 * inside * step(-.24, d) * step(tip, .45 + 1.8 * d);
+      float swept = pattern == 11 ? max(abs(p.x), abs(p.y)) * 1.4142 : r;
+      float advancing = 1. - smoothstep(.0, .08, abs(swept - phase * radius));
+      fill = .17 + .24 * phase + .17 * decoration + .45 * advancing;
+      if (pattern == 11 && swept < phase * radius) fill += .3;
+      if (elapsed >= 1.) fill = .78;
+    } else if (style == 0) {
       // Barbs point into the unsafe side, including outside a shrinking arena.
       float tips = abs(fract(tick * max(8.,floor(radius * 4.))) - .5);
       line += .76 * inside * step(-.34,d) * step(tips, .44 + 1.25 * d);
@@ -129,11 +149,14 @@ const fragmentShader = /* glsl */ `
 
 function field(kind) {
   const family = familyOf.get(kind) ?? 'hazard';
+  const atlas = atlasColors[kind];
+  const style = patrol(kind) ? 5 : kind === 'atlasTrap' ? 6 : atlas ? 4
+    : { hazard: 0, protect: 1, destroy: 2, prey: 3, seek: 4 }[family];
   const uniforms = {
     ...clearing, ...roomMask,
     radius: { value: 1 }, time: { value: 0 }, elapsed: { value: -1 }, outside: { value: false },
-    tint: { value: new THREE.Color(ink[kind] ?? rim[family]) }, edge: { value: new THREE.Color(rim[family]) },
-    style: { value: { hazard: 0, protect: 1, destroy: 2, prey: 3, seek: 4 }[family] },
+    tint: { value: new THREE.Color(atlas ?? ink[kind] ?? rim[family]) }, edge: { value: new THREE.Color(atlas ?? rim[family]) },
+    style: { value: style },
     pattern: { value: effect[kind] ?? 0 },
   };
   return new THREE.ShaderMaterial({
@@ -143,7 +166,7 @@ function field(kind) {
 }
 
 /** One quad per marker. Baked faceted models and their materials live for the fight. */
-export function createEncounters(game) {
+export function createEncounters(game, Actor) {
   const root = new THREE.Group();
   game.root.add(root);
   const quad = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
@@ -153,22 +176,84 @@ export function createEncounters(game) {
   const active = new Map();
   let frame = 0;
 
-  function make(kind) {
+  function make(kind, type) {
     const group = new THREE.Group();
     group.name = kind;
     const ring = new THREE.Mesh(quad, field(kind));
     ring.position.y = .026;
     ring.renderOrder = 1;
     group.add(ring);
-    if (!models.has(kind)) models.set(kind, encounterModel(kind, solid, glow));
-    const prop = models.get(kind)?.clone();
+    const theme = ({ 6: 'web', 55: 'mint', 91: 'lens' })[game.path?.lab?.floorId] ?? 'royal';
+    const skin = kind === 'atlasTrap' ? 'trap:' + type : kind === 'atlasCache' ? 'chest'
+      : kind === 'atlasMini' ? 'atlasMini:' + theme : kind;
+    if (!models.has(skin)) models.set(skin, encounterModel(skin, solid, glow));
+    const prop = models.get(skin)?.clone();
     if (prop) group.add(prop);
     root.add(group);
-    return { kind, group, ring, prop, floating: prop?.getObjectByName('floating') };
+    return { kind, type, group, ring, prop, body: prop?.getObjectByName('body'), floating: prop?.getObjectByName('floating') };
+  }
+  function retirePreview(marker) {
+    if (!marker.actor) return;
+    marker.actor.object.removeFromParent();
+    marker.actor.dispose();
+    marker.actor = null;
   }
   function remove(marker) {
     marker.group.removeFromParent();
     marker.ring.material.dispose();
+    retirePreview(marker);
+  }
+
+  function preview(marker, m, now, time) {
+    const x = m.px ?? m.x, z = m.pz ?? m.z;
+    const pos = marker.group.position;
+    const dt = clamp(now - (marker.at ?? now), 0, .1);
+    marker.at = now;
+    if (game.me && Math.hypot(game.me.x - x, game.me.z - z) > 36) {
+      marker.group.visible = false;
+      if (marker.actor) marker.actor.object.visible = false;
+      pos.set(x, 0, z);
+      return;
+    }
+    marker.group.visible = true;
+    if (!marker.actor && Actor && m.enemyId) {
+      marker.actor = new Actor(m.enemyId, { elite: m.kind === 'atlasMini' });
+      root.add(marker.actor.object);
+      pos.set(x, 0, z);
+    }
+    const dx = x - pos.x, dz = z - pos.z;
+    const approach = Math.hypot(dx, dz) > 2 ? 1 : 1 - Math.exp(-dt * 16);
+    pos.x += dx * approach;
+    pos.z += dz * approach;
+    const actor = marker.actor;
+    if (actor) {
+      actor.object.visible = true;
+      actor.object.position.copy(pos);
+      if (Math.hypot(dx, dz) > .013) actor.object.rotation.y = Math.atan2(dx, dz);
+      actor.running = game.calm ? 0 : Math.min(1, Math.hypot(dx, dz) * 4.4);
+      actor.update(dt, time, now);
+    }
+    if (m.kind === 'atlasCamp') marker.prop.position.y = (actor?.height ?? 1.4) + .44 + .068 * Math.sin(time * 2.1);
+  }
+
+  function chief(marker, m, target, time) {
+    // Once alerted, the real fighter replaces the scout. Never show an
+    // aggro perimeter or a second body around a fighting or fallen chief.
+    marker.ring.visible = !m.active;
+    if (m.active) {
+      retirePreview(marker);
+      marker.group.visible = !!target && !target.gone && !target.down;
+      if (!marker.group.visible) return;
+      marker.group.position.set(target.x, 0, target.z);
+    }
+    const actor = m.active ? target.actor : marker.actor;
+    const radius = clamp((actor?.radius ?? .55) + .45, .88, 1.45);
+    const urgent = m.hp != null && m.hp <= 50;
+    marker.body.scale.set(radius, 1, radius);
+    marker.body.rotation.y = time * (urgent ? .89 : .31);
+    const y = (actor?.height ?? 1.3) + (actor?.object?.position?.y ?? 0);
+    marker.floating.position.set(0, y + (m.active ? .034 : .23) + .057 * Math.sin(time * (urgent ? 4 : 2)), .38);
+    marker.floating.scale.set(radius, 1, 1);
   }
 
   return {
@@ -179,10 +264,11 @@ export function createEncounters(game) {
         for (const m of view[i]?.markers ?? []) {
           const key = i + ':' + m.id;
           const kind = m.kind;
+          if (atlasColors[kind] && (m.done || kind === 'atlasCamp' && m.active)) continue;
           let marker = active.get(key);
-          if (marker?.kind !== kind) {
+          if (marker?.kind !== kind || marker.type !== m.type) {
             if (marker) remove(marker);
-            marker = make(kind);
+            marker = make(kind, m.type);
             active.set(key, marker);
           }
           marker.frame = frame;
@@ -191,7 +277,8 @@ export function createEncounters(game) {
           // Follow rendered units until the server clears target to lock the strike location.
           const target = m.target != null ? game.units.get(m.target) : null;
           const x = target?.x ?? m.x, z = target?.z ?? m.z;
-          group.position.set(x, 0, z);
+          if (patrol(kind) && !m.active) preview(marker, m, now, time);
+          else group.position.set(x, 0, z);
           u.time.value = time;
           u.radius.value = m.r;
           u.outside.value = !!m.outer;
@@ -199,6 +286,27 @@ export function createEncounters(game) {
           u.elapsed.value = progress == null ? -1 : clamp(progress, 0, 1);
           const reach = m.outer ? game.ground.reach + Math.hypot(x - game.ground.x, z - game.ground.z) : m.r;
           ring.scale.setScalar(reach + .3);
+          if (kind === 'atlasMini') {
+            chief(marker, m, target, time);
+            continue;
+          }
+          if (kind === 'atlasTrap') {
+            const fill = m.hot ? 1 : clamp(m.fill ?? 0, 0, .999);
+            prop.rotation.y = m.yaw ?? 0;
+            prop.scale.set(m.r, 1, m.r);
+            // The first few ticks of cooldown are the impact itself.
+            ring.visible = fill > 0;
+            u.elapsed.value = fill;
+            u.pattern.value = trapPattern[m.type] ?? 8;
+            u.tint.value.set(m.hot ? '#ff542d' : m.type === 'press' ? '#350e25' : '#e64328');
+            floating.visible = !!m.hot || !m.cool;
+            if (m.type === 'press') floating.position.y = m.hot ? -.08 : fill * .94;
+            else {
+              floating.scale.y = m.hot ? 1.32 : .055 + fill * .29;
+              if (m.type === 'eclipse' || m.type === 'tide') floating.rotation.y = fill * 2.1;
+            }
+            continue;
+          }
           if (prop && m.id === 'nook' && kind !== 'tracks') prop.position.set(1.2, 0, -.15);
           if (kind === 'shell' && prop && !game.calm) {
             // The warning stays at the server's impact point. Only the shell flies.

@@ -1,0 +1,45 @@
+.route-choice { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:.83rem; min-width:0; }
+.route-choice > div:first-child { min-width:0; }
+.route-choice strong { color:#ffdb97; }
+.route-choice small { display:block; font-size:.76rem; color:#c1cee2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.route-choice [role=group] { display:flex; background:#081427; border:1px solid #657793; border-radius:7px; padding:2px; }
+.route-choice button { padding:6px 9px; color:#c8d8ed; font-weight:700; white-space:nowrap; border-radius:4px; }
+.route-choice button[aria-pressed=true] { background:linear-gradient(#2a5a65,#17414e); box-shadow:inset 0 0 0 1px #75d3cb; color:#adfff1; }
+.route-choice button:disabled:not([aria-pressed=true]) { color:#96a7c3; font-size:.75rem; }
+.route-choice button:enabled { cursor:pointer; }
+.route-choice button:enabled:hover { color:#ffe1ad; }
+.route-choice button:focus-visible { outline:2px solid #ffdb97; outline-offset:-1px; }
+
+/* Leave space for the route selector and ready check on laptop displays. */
+@media (min-width:62rem) and (max-height:61rem) {
+  .party-room:has(.route-choice) { grid-template-columns:minmax(0,1fr) clamp(24rem,35vw,29rem); }
+  .party-plan:has(.route-choice) { padding-block:.65rem; gap:.35rem; line-height:1.27; }
+  .party-plan:has(.route-choice) .plan-header { padding-bottom:.28rem; }
+  .party-plan:has(.route-choice) .plan-stats { padding-block:.28rem; }
+  .party-plan:has(.route-choice) .plan-enemies { padding:.55rem .75rem; }
+  .party-plan:has(.route-choice) .monster-link { font-size:.81rem; row-gap:.12rem; }
+  .party-plan:has(.route-choice) .plan-boss :is(p,ul) { margin-top:.18rem; }
+  .party-plan:has(.route-choice) .company { --company-face:2rem; margin-top:.42rem; padding-top:.42rem; }
+  .party-plan:has(.route-choice) .company :is(h2,p) { font-size:.805rem; margin-bottom:.28rem; }
+  .party-plan:has(.route-choice) .plan-actions { gap:.3rem; }
+}
+
+/* On phones, keep both route options and the ready button together.
+   The full bestiary remains available below the controls. */
+@media (max-width:61.99rem), (max-height:47rem) {
+  .party-plan:has(.route-choice) .plan-enemies { order:1; }
+  .party-plan:has(.route-choice) .plan-actions { margin-top:0; }
+}
+@media (pointer:coarse), (max-width:40rem) {
+  .route-choice button { min-height:36px; padding-inline:11px; }
+}
+@media (max-width:40rem) and (max-height:49rem) {
+  .fd:has(.route-choice) .fd-way { min-height:3.5rem; }
+  .fd:has(.route-choice) .fd-choice { padding-top:.4rem; gap:.35rem; }
+  .fd-choice:has(.route-choice) .fd-points { order:1; }
+  .fd-choice:has(.route-choice) .fd-power { column-gap:.4rem; }
+  .fd-choice:has(.route-choice) .fd-power dl > div { display:grid; gap:.15rem; }
+  .fd-choice:has(.route-choice) .fd-power dt { font-size:.625rem; letter-spacing:.035em; }
+  .fd-choice:has(.route-choice) .fd-power dd { font-size:1rem; }
+  .fd-choice:has(.route-choice) .fd-verdict { font-size:.8rem; }
+}

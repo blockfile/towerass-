@@ -19,7 +19,7 @@ const caught = {
   hidden: ['', 'Defeat the keeper for a chance at its necklace.'],
 };
 
-function draw(floor, beforeFight, rng) {
+export function drawDiscovery(floor, beforeFight, rng) {
   if (floor <= 2) return 'chest';
   if (beforeFight) {
     if (VARIANT_HUNTS[floor] && rng.chance(VARIANT_CHANCE)) return 'variant';
@@ -45,7 +45,7 @@ export const discoveries = {
     if (!jar) return;
     // No change to normal rooms' enemy and attack rolls for parties that skip it.
     const rng = new Rng(this.rng.state ^ 0x2a72a9df);
-    const kind = draw(this.floorId, jar.leg < this.lab.need, rng);
+    const kind = drawDiscovery(this.floorId, jar.leg < this.lab.need, rng);
     const lane = this.lab.legs[jar.leg].find(c => c.k === 'lane' && c.bx === jar.x && c.bz === jar.z);
     this.discovery = { jar, kind, lane, at: { x: jar.x, z: jar.z }, held: 0, accepted: false };
   },
@@ -108,7 +108,7 @@ export const discoveries = {
     if (foe.boss && this.finds.includes('shrine')) foe.atk *= 1.1;
   },
 
-  spawnDiscovery() {
+  spawnDiscovery(at = this.ground) {
     const d = this.discovery;
     if (!d?.pending) return;
     d.pending = false;
@@ -116,7 +116,7 @@ export const discoveries = {
     const keeper = kind === 'hidden' && SECRET_KEEPERS[this.floorId];
     const visitor = kind === 'variant' && VARIANT_HUNTS[this.floorId];
     const enemy = keeper?.base ?? visitor?.base ?? (kind === 'mimic' ? 'footlocker' : this.kinds[0]);
-    const { x, z } = this.ground;
+    const { x, z } = at;
     const foe = this.spawn(enemy, x, z, 1.1, false, {
       hpScale: keeper ? 3.8 : kind === 'hunter' ? 2.2 : 1.5,
       speedScale: kind === 'hunter' ? 1.35 : 1.1,

@@ -152,13 +152,14 @@ describe('forming a party', () => {
     expect(parties[0].members[0].look).toBeUndefined();
   });
 
+  const refused = async (who, t, data, reason) => {
+    who.c.send(t, data);
+    expect(await who.c.next('error')).toMatchObject({ code: reason, re: t });
+  };
+
   it('refuses what is not allowed', async () => {
     const { team, code } = await s.party(2);
     const [lead, mate] = team;
-    const refused = async (who, t, data, reason) => {
-      who.c.send(t, data);
-      expect(await who.c.next('error')).toMatchObject({ code: reason, re: t });
-    };
     const entry = { floorId: 1, difficultyId: 'normal' };
     await refused(mate, 'party.set', { floorId: 1 }, 'not_leader');
     await refused(mate, 'party.start', {}, 'not_leader');
@@ -173,6 +174,18 @@ describe('forming a party', () => {
     await other.p.solo();
     await refused(other, 'party.join', { code }, 'in_fight');
     await refused(other, 'party.create', entry, 'in_fight');
+  });
+
+  it('requires previous clears and resets readiness when the leader switches routes', async () => {
+    const { team: first } = await s.party(2, { heroes: [{ progress: { 1: 1 } }, {}] });
+    await refused(first[0], 'party.set', { quick:true }, 'first_visit');
+    const { team } = await s.party(2, { heroes: [{ progress: { 1: 1 } }, { progress: { 1: 2 } }] });
+    const [lead, mate] = team;
+    await refused(mate, 'party.set', { quick:true }, 'not_leader');
+    lead.c.send('party.set', { quick:true });
+    const { party } = await lead.c.next('party', m => m.party.quick);
+    expect(party.canFarm).toBe(true);
+    expect(party.members.every(m => !m.ready)).toBe(true);
   });
 
   it('clears ready flags when the floor changes and needs everyone ready to start', async () => {

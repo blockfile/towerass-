@@ -37,3 +37,5 @@ export * from './cards.js';
 export * from './cardSkills.js';
 export * from './pvp.js';
 export * from './voice.js';
+export * from './atlasData.js';
+export * from './atlas.js';

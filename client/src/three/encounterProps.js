@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Prop, brazier, TAU } from './arenaKit.js';
 import { bake, box, cone, cyl, ico, octa, plate, taper, torus } from './kit.js';
+import { atlasProp } from './atlasProps.js';
 
 const stone = '#444360', gold = '#efae51', brass = '#9b5c32', light = '#fff395';
 const flat = [Math.PI / 2, 0, 0];
@@ -104,6 +105,7 @@ function relic(body, floating, kind) {
 }
 
 function build(kind, body, floating) {
+  if (kind.startsWith('trap:') || kind.startsWith('atlas')) return atlasProp(kind, body, floating);
   switch (kind) {
     case 'chest': case 'vault': return treasure(body, kind === 'vault');
     case 'courier': return traveller(body, false, true);

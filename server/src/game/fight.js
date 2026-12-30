@@ -2,6 +2,7 @@ import { stairPuzzle } from './stairPuzzle.js';
 import { trials } from './trials.js';
 import { terrain } from './terrain.js';
 import { raid } from './raid.js';
+import { returnFromHunt, startJourney, tickJourney } from './journey.js';
 import { discoveries } from './discoveries.js';
 import { tickExpedition } from './expedition.js';
 import { initLoadout, barView, useItem } from './loadout.js';
@@ -56,7 +57,7 @@ import { initCards, startRoom } from './cardActions.js';
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  ITEM_TEMPLATES, boundOn, SUPERIOR, SKILLS, answersOf, jobBonus, cleanKeys, ARENA, SIGNS, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
+  ITEM_TEMPLATES, boundOn, SUPERIOR, SKILLS, answersOf, jobBonus, cleanKeys, ARENA, SIGNS, atlasLab, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, cleanSlots, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
 } from '@ascension/shared';
 import { bindings, bound } from './bound.js';
 import { way } from './way.js';
@@ -80,7 +81,7 @@ const UNNOTICED = 0.15;
 const UNSURE = 2;
 
 export class Fight {
-  constructor({ floorId, difficultyId, heroes, seed, day, from }) {
+  constructor({ floorId, difficultyId, heroes, seed, day, from, explore = false }) {
     this.floorId = floorId;
     this.difficultyId = difficultyId;
     this.floor = floorOf(floorId);
@@ -136,9 +137,10 @@ export class Fight {
     this.encounterKey = '[]';
     this.sealsBroken = 0;
     this.partyFor = recommendedParty(floorId);
-    this.lab = !this.fromStair && day != null ? labyrinth(floorId, day) : null;
+    this.lab = !this.fromStair && day != null ? (explore && floorId < 100 ? atlasLab : labyrinth)(floorId, day) : null;
     this.replaySeal = heroes.every(h => h.floorCleared === true);
     if (this.lab) this.startWay();
+    if (this.lab?.atlas) startJourney(this);
     this.setStage('intro', INTRO);
   }
 
@@ -156,6 +158,7 @@ export class Fight {
       return;
     }
     if (m.t === 'item' || m.t === 'quiver') return useItem(this, h, m);
+    if (m.t === 'atlas.return') return returnFromHunt(this, h);
     if (m.t === 'regroup') return this.regroup(h);
     if (m.t === 'in') this.move(h, m);
     else if (m.t === 'jump') {
@@ -176,8 +179,9 @@ export class Fight {
     this.now = now;
     if (!this.result && dt > 0) {
       this.runStage();
+      if (this.atlas && (this.stage === 'way' || this.stage === 'wave')) tickJourney(this);
       if (this.stage === 'way') this.runWay(dt);
-      if (this.lab && !this.result) {
+      if (this.lab && !this.result && !this.atlas) {
         if (!this.puzzle) this.tickDiscoveries(dt);
         tickExpedition(this, dt);
         if (this.stage === 'wave') this.tickTrial(dt);
@@ -246,13 +250,13 @@ export class Fight {
 
   encounters() {
     if (this.result) return [];
-    return [this.trialView, this.terrainView, this.expeditionView, this.discoveryView, this.raidView].filter(Boolean);
+    return [this.atlas?.view, this.trialView, this.terrainView, this.expeditionView, this.discoveryView, this.raidView].filter(Boolean);
   }
 
   view(characterId) {
     const me = this.hero(characterId);
     return {
-      floorId: this.floorId, monsterLevel: this.scale.level, difficultyId: this.difficultyId, stage: this.stage, until: this.stageUntil, walked: r3(this.walked),
+      floorId: this.floorId, monsterLevel: this.scale.level, difficultyId: this.difficultyId, stage: this.stage, until: this.stageUntil, walked: r3(this.exposureAt ?? this.walked),
       way: this.wayView(me), encounters: this.encounters(),
       units: [...this.heroes.filter((h) => !h.gone).map((h) => this.heroView(h)), ...this.foes.map((f) => this.foeView(f))],
       u: this.snapshot(),
@@ -314,9 +318,11 @@ export class Fight {
   setStage(stage, lasts) {
     startRoom(this, stage);
     this.stage = stage;
+    if (this.atlas && (stage === 'wave' || stage === 'boss')) this.exposureAt = this.now;
+    if (this.atlas && stage !== 'wave' && stage !== 'way') this.atlas.view = null;
     this.moveSummons(stage, stage === 'boss' ? BOSS_INTRO : 0);
     this.stageUntil = lasts === undefined ? null : r3(this.now + lasts);
-    this.emit('stage', { stage, ...(this.regroupAt && stage === 'way' && { regroupAt: this.regroupAt }), until: this.stageUntil, walked: r3(this.walked) });
+    this.emit('stage', { stage, ...(this.regroupAt && stage === 'way' && { regroupAt: this.regroupAt }), until: this.stageUntil, walked: r3(this.exposureAt ?? this.walked) });
   }
 
   progress() {
@@ -328,6 +334,10 @@ export class Fight {
     const wave = this.waveSize ? WAVE_SHARE * (Math.min(1, this.killed / this.waveSize)) : 0;
     if (this.fromStair) return boss ? r3((1 - WAVE_SHARE) * (1 - remaining / boss.maxHp)) : 0;
     if (this.lab && !boss) {
+      if (this.atlas) {
+        const required = this.atlas.camps.filter(c => !c.optional);
+        return r3(WAVE_SHARE * required.filter(c => c.done).length / required.length);
+      }
       if (!this.lab.need) return this.stage === 'breath' ? WAVE_SHARE : 0;
       return r3((WAVE_SHARE * this.picks.length + (this.stage === 'wave' ? wave : 0)) / this.lab.need);
     }
@@ -418,7 +428,7 @@ export class Fight {
     const { hpScale = 1, speedScale = 1, atkScale = 1, mirrorOf, singer } = options;
     if (mirrorOf) foe.mirrorOf = mirrorOf;
     if (singer) foe.singer = true;
-    foe.hp = foe.maxHp = Math.max(1, Math.round(foe.hp * hpScale));
+    foe.hp = foe.maxHp = Math.max(1, options.minHp ?? 0, Math.round(foe.hp * hpScale));
     foe.atk *= atkScale;
     foe.speed *= speedScale;
     if (this.lab) this.applyDiscovery(foe);

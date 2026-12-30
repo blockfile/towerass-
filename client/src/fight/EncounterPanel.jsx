@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { followLandmark } from './way.js';
 import './encounterPanel.css';
 
-const bad = new Set(['crack', 'danger', 'shell', 'frost', 'poison', 'ambush', 'judgment', 'nova', 'rift', 'trap', 'bridge', 'gravity']);
+const bad = new Set(['crack', 'danger', 'shell', 'frost', 'poison', 'ambush', 'judgment', 'nova', 'rift', 'trap', 'bridge', 'gravity', 'atlasTrap']);
 // Use the live scene camera even while React and the network are idle.
 function Label({ game, marker }) {
   const ref = useRef();
@@ -30,9 +30,12 @@ function Label({ game, marker }) {
 
 export default function EncounterPanel({ game, encounters }) {
   const markers = encounters.flatMap(e => e.markers);
+  const tasks = encounters.filter(e => !e.atlas);
   // Art already carries the shapes of repeated tiles. Place one caption on a breaking span.
   const captions = markers.filter((m, i) => {
-    if (!m.label) return false;
+    if (!m.label || m.done) return false;
+    if (m.kind === 'atlasTrap') return !m.cool && Math.hypot(game.me.x - m.x, game.me.z - m.z) < m.r + 8;
+    if (m.kind === 'atlasMini' || m.kind === 'atlasCamp') return !m.active;
     if (m.kind === 'portal' && markers.some(p => p.kind === 'platform' && Math.hypot(p.x - m.x, p.z - m.z) < p.r)) return false;
     return !['water', 'bridge', 'nova', 'mirror', 'crack'].includes(m.kind) ||
       markers.findIndex(other => other.kind === m.kind) === i;
@@ -43,8 +46,8 @@ export default function EncounterPanel({ game, encounters }) {
       <div aria-hidden="true" className="encounter-markers">
         {captions.map(m => <Label key={m.id} game={game} marker={m} />)}
       </div>
-      <aside className={'encounter-panel at-' + game.stage} aria-label="Current objectives">
-        {encounters.map((e, i) => (
+      {tasks.length > 0 && <aside className={'encounter-panel at-' + game.stage} aria-label="Current objectives">
+        {tasks.map((e, i) => (
           <div key={e.title} className="encounter-task" data-secondary={i > 0 || undefined} data-expedition={e.optional || undefined}>
             {e.optional && <small>Optional · Explore</small>}
             <strong>{e.title}</strong>
@@ -57,7 +60,7 @@ export default function EncounterPanel({ game, encounters }) {
             </div>}
           </div>
         ))}
-      </aside>
+      </aside>}
     </>
   );
 }

@@ -7,6 +7,7 @@ import {
   SPRINT, dodgeRecharge, reviveReach, evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, pressureBonus, statFactor, statsOf,
 } from '@ascension/shared';
 import { onPerfect } from './techniques.js';
+import { rally } from './journey.js';
 import { PAD, dist, lerp, mod, r2, r3 } from './measure.js';
 
 /** Seconds in which nothing can hurt a hero again after a blow. */
@@ -400,6 +401,6 @@ export const heroes = {
   },
 
   checkLost() {
-    if (!this.standing().length) this.finish(false);
+    if (!this.standing().length && !rally(this)) this.finish(false);
   },
 };

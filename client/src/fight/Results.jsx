@@ -189,6 +189,7 @@ export default function Results({ fightId, result: r, allies }) {
   const way = block === 'level' && wayTo(me.character, levelFor(above, 'normal'));
   const retry = !r.won && r.reachedBoss && fightId;
   const again = { floorId: r.floorId, difficultyId: r.difficultyId };
+  const farm = r.won && r.floorId < TOP_FLOOR && r.progressed && r.part !== 0;
   const other = way && placeName(way.place) !== placeName(again) && way.place;
   const levels = r.after.level - r.before.level;
   const things = { gold: r.gold, ...Object.fromEntries(Object.entries(r.materials).filter(([, n]) => n > 0)) };
@@ -295,7 +296,7 @@ export default function Results({ fightId, result: r, allies }) {
                 {retry && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ ...again, stair: retry })}>Retry boss</Button>}
                 {next && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ floorId: next, difficultyId: 'normal' })}>Climb to floor {next}</Button>}
                 {other && <Button variant="primary" size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate({ floorId: other.floorId, difficultyId: other.difficultyId })}>Fight on {placeName(other)}</Button>}
-                <Button variant={next || other || retry ? 'quiet' : 'primary'} size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate(again)}>{r.won ? 'Fight again' : retry ? 'Restart floor' : 'Try again'}</Button>
+                <Button variant={next || other || retry ? 'quiet' : 'primary'} size="lg" busy={start.isPending} disabled={full} onClick={() => start.mutate(farm ? { ...again, quick: true } : again)}>{farm ? 'Farm this floor' : r.won ? 'Fight again' : retry ? 'Restart floor' : 'Try again'}</Button>
               </>
             )}
             {r.items.length > 0 && <Button size="lg" to="/hero">Equip loot</Button>}

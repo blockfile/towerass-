@@ -25,6 +25,13 @@ export const missiles = {
         id: this.nextId++, by: h.id, h, job, side: 'hero', x: from.x + fx * 0.5, z: from.z + fz * 0.5, vx: fx * skill.speed, vz: fz * skill.speed, r: skill.size, born, until, fx: skill.fx,
         arrow: i < paid ? arrow : null, share: side && skill.sides ? skill.sides : 1, through: skill.pierce ? new Set() : null,
       };
+      if (this.atlas && this.stage === 'wave') {
+        const reach = this.ground.edge(s.x, s.z, fx, fz, 0);
+        if (reach < skill.range) {
+          s.until = born + reach / skill.speed;
+          s.wall = true;
+        }
+      }
       this.shots.push(s);
       list.push([s.id, r2(s.x), r2(s.z), r2(s.vx), r2(s.vz)]);
     }
@@ -61,12 +68,16 @@ export const missiles = {
       // Enemy shots are judged a moment late, like blows, so late answers still count.
       const t = s.side === 'foe' ? this.now - GRACE : this.now;
       if (t < s.born) continue;
-      const x = s.x + s.vx * (t - s.born);
-      const z = s.z + s.vz * (t - s.born);
+      const elapsed = (s.wall ? Math.min(t, s.until) : t) - s.born;
+      const x = s.x + s.vx * elapsed;
+      const z = s.z + s.vz * elapsed;
       if (s.side === 'foe' ? this.shotAtHeroes(s, x, z, t) : this.shotAtFoes(s, x, z)) {
         gone.add(s);
         this.emit('gone', { id: s.id, x: r2(x), z: r2(z), ...(s.job?.skill.blast && { blast: s.job.skill.blast }) });
-      } else if (t >= s.until) gone.add(s);
+      } else if (t >= s.until) {
+        gone.add(s);
+        if (s.wall) this.emit('gone', { id:s.id, x:r2(x), z:r2(z) });
+      }
       if (this.result) return;
     }
     if (gone.size) this.shots = this.shots.filter((s) => !gone.has(s));

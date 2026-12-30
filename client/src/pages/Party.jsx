@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { CLASSES, DIFFICULTIES, PRESSURE_PEAK, PRESSURE_START, SUPERIOR, difficultyOf, dungeonScale, entryBlock, floorOf, foeStats, highestFor, isUnlocked, levelFor, levelsShort, partyAttackBonus, recommendedParty, winPays, withinReach } from '@ascension/shared';
+import RouteChoice from '../components/RouteChoice.jsx';
 import BossCard, { Company } from '../components/BossCard.jsx';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { floorOptions } from '../components/FloorPicker.jsx';
@@ -344,9 +345,11 @@ function InParty({ me, party, online, chatSlot }) {
           <div><dt>Boss HP</dt><dd className="text-gold">{number(boss.hp)}</dd></div>
           <div><dt>Suggested party</dt><dd className={cx(count < size && 'text-gold')}>{size} {size === 1 ? 'hero' : 'heroes'}</dd></div>
         </dl>
+        <RouteChoice floor={party.floorId} quick={!!party.quick} allowed={party.canFarm}
+          party change={leading && online ? quick => send('party.set', { quick }) : null} />
         <div className="plan-enemies">
           <BossCard floorId={party.floorId} className="plan-boss" label={<span className="plan-caption">Floor boss · Lv. {boss.level}</span>} />
-          <Company floorId={party.floorId} />
+          <Company floorId={party.floorId} quick={party.quick} />
         </div>
         <p className="plan-scale">
           <Glyph id="party" className="size-5 shrink-0 text-gold" />

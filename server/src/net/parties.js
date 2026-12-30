@@ -35,7 +35,8 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
   const ids = (p) => p.members.map((m) => m.characterId);
   const memberOf = (p, id) => p.members.find((m) => m.characterId === id);
   const publicMember = ({ characterId, name, classId, level, job, jobLevel, role, power, loadoutPower, offense, look, bagFull, ready, online }) => ({ characterId, name, classId, level, job, jobLevel, role, power, loadoutPower, offense, look, bagFull, ready, online });
-  const view = (p) => ({ code: p.code, leaderId: p.leaderId, floorId: p.floorId, difficultyId: p.difficultyId, open: p.open, fighting: !!p.fightId,
+  const canFarm = p => p.floorId < 100 && p.members.every(m => m.progress?.[p.floorId] > 0);
+  const view = (p) => ({ code: p.code, quick: !!p.quick, canFarm: canFarm(p), leaderId: p.leaderId, floorId: p.floorId, difficultyId: p.difficultyId, open: p.open, fighting: !!p.fightId,
     members: p.members.map(m => m.voice ? { ...publicMember(m), voice: m.voice } : publicMember(m)) });
   const tell = (p) => gateway.broadcast(ids(p), { t: 'party', party: view(p) });
   const unready = (p) => p.members.forEach((m) => (m.ready = false));
@@ -70,7 +71,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
 
   /** Somewhere else: whoever was ready thinks again, and so does everyone who still has an invitation. */
   function move(p, floorId, difficultyId) {
-    Object.assign(p, { floorId, difficultyId });
+    Object.assign(p, { floorId, difficultyId, quick: false });
     unready(p);
     for (const i of invitations) if (i.code === p.code && i.until > now()) ask(i, p);
   }
@@ -85,6 +86,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
   function add(p, hero) {
     const m = { ...hero, ready: false, online: gateway.isOnline(hero.characterId), timer: null, turn: 0 };
     p.members.push(m);
+    if (p.quick && !canFarm(p)) { p.quick = false; unready(p); }
     partyOf.set(m.characterId, p);
     if (!m.online) expire(p, m);
     onChange(m.characterId);
@@ -238,6 +240,11 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
         checkEntry(hero, floorId, difficultyId);
         move(p, floorId, difficultyId);
       }
+      if (change.quick != null && !!p.quick !== change.quick) {
+        if (change.quick && !canFarm(p)) throw refuse('first_visit', 'Everyone must clear the floor first.');
+        p.quick = change.quick;
+        unready(p);
+      }
       if (change.open !== undefined) p.open = change.open;
       tell(p);
     },
@@ -262,7 +269,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
       if (busy) throw refuse('in_fight', `${busy.name} is still in a fight.`);
       p.starting = true;
       try {
-        p.fightId = await launch({ ...(stair && { stair }), characterIds: ids(p), leaderId: id, floorId: p.floorId, difficultyId: p.difficultyId });
+        p.fightId = await launch({ ...(stair && { stair }), ...(p.quick && !stair && { quick: true }), characterIds: ids(p), leaderId: id, floorId: p.floorId, difficultyId: p.difficultyId });
       } finally {
         p.starting = false;
       }

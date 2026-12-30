@@ -72,7 +72,7 @@ function nearest(c, x, z) {
  * Ground out of cells. `x, z` is its middle and `reach` its size when it is a single room.
  *   place(x, z, pad)            the nearest place where a body of radius `pad` can stand
  *   step(x, z, dx, dz, pad)     walk that far, along walls and never through them
- *   edge(x, z, fx, fz, more)    for one room only: how far it is straight ahead to its wall (and `more` behind it)
+ *   edge(x, z, fx, fz, more)    first wall along a unit ray, with optional padding behind the wall
  */
 export function ground(cells) {
   const place = (x, z, pad = BODY) => {
@@ -95,7 +95,12 @@ export function ground(cells) {
   };
   const [c] = cells;
   const long = hyp(c.bx - c.ax, c.bz - c.az);
-  const edge = (x, z, fx, fz, more = 0) => {
+  const edge = cells.length === 1 ? cellEdge(c, long) : connectedEdge(cells);
+  return { cells, x: (c.ax + c.bx) / 2, z: (c.az + c.bz) / 2, reach: c.r + long / 2, place, step, edge };
+}
+
+function cellEdge(c, long) {
+  return (x, z, fx, fz, more = 0) => {
     const r = c.r + more;
     const round = (px, pz) => {
       const [ox, oz] = [x - px, z - pz];
@@ -116,7 +121,33 @@ export function ground(cells) {
     }
     return Math.max(round(c.ax, c.az), round(c.bx, c.bz), wall);
   };
-  return { cells, x: (c.ax + c.bx) / 2, z: (c.az + c.bz) / 2, reach: c.r + long / 2, place, step, edge };
+}
+
+// A ray intersects each capsule in one interval. Extend through intervals
+// containing the current tip until none can take it farther. A gap ends the
+// shot even when a second road lines up perfectly behind that wall.
+function connectedEdge(cells) {
+  const parts = cells.map(c => ({
+    c, edge: cellEdge(c, hyp(c.bx - c.ax, c.bz - c.az)),
+    x0: Math.min(c.ax, c.bx) - c.r, x1: Math.max(c.ax, c.bx) + c.r,
+    z0: Math.min(c.az, c.bz) - c.r, z1: Math.max(c.az, c.bz) + c.r,
+  }));
+  return (x, z, fx, fz, more = 0) => {
+    let end = 0;
+    for (let pass = 0; pass < parts.length; pass++) {
+      const tip = end, u = x + fx * tip, v = z + fz * tip;
+      for (const part of parts) {
+        if (u < part.x0 - more - 1e-8 || u > part.x1 + more + 1e-8 ||
+            v < part.z0 - more - 1e-8 || v > part.z1 + more + 1e-8) continue;
+        const [px, pz] = nearest(part.c, u, v);
+        if ((u - px) ** 2 + (v - pz) ** 2 > (part.c.r + more) ** 2 + 1e-8) continue;
+        end = Math.max(end, part.edge(x, z, fx, fz, more));
+        if (end >= 32) return 32;
+      }
+      if (end <= tip + 1e-8) break;
+    }
+    return end;
+  };
 }
 export const ARENA = ground([{ ax: 0, az: 0, bx: 0, bz: 0, r: ARENA_RADIUS, k: 'room' }]);
 

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { DIFFICULTIES, FINE_FLOOR, FLOORS, POTIONS, POTIONS_PER_RUN, RAID_NAMES, TOP_FLOOR, difficultyOf, difficultyHealth, dungeonScale, entryBlock, floorOf, foeStats, hardestFor, isUnlocked, levelFor, levelsShort, nextUncleared, recommendedParty, recommendedPower, regionOf, winPays } from '@ascension/shared';
+import RouteChoice from '../components/RouteChoice.jsx';
 import BossCard, { Company, PartySize } from '../components/BossCard.jsx';
 import BagRoom, { isFull } from '../components/BagRoom.jsx';
 import { PartyStrip } from '../components/Shell.jsx';
@@ -119,7 +120,7 @@ function bossFor(floorId, difficultyId, members) {
   return foeStats(floorOf(floorId).boss, floorId, difficultyId, members.length, dungeonScale(floorId, members));
 }
 
-function EncounterPreview({ floorId, difficultyId, hero, party }) {
+function EncounterPreview({ floorId, difficultyId, hero, party, quick }) {
   const groups = [['Solo', [hero]]];
   if (party?.members.length > 1) groups.push([`Party of ${party.members.length}`, party.members]);
   return (
@@ -133,13 +134,15 @@ function EncounterPreview({ floorId, difficultyId, hero, party }) {
         })}</tbody>
       </table>
       <p className="mb-4 text-sm text-bone-dim">Enemies scale up to your level or the party average. Upper bosses gain HP against teams with exceptional attack power. Each hero keeps their own stats. Loot comes from floor {floorId}.</p>
-      <Company floorId={floorId} className="mb-5" />
+      <Company quick={quick} floorId={floorId} className="mb-5" />
       <PartySize floorId={floorId} />
     </>
   );
 }
 
 function FloorDetail({ me, floorId, wide, depart, onPreview, previewing }) {
+  const [farmFloor, setFarmFloor] = useState(null);
+  const quick = farmFloor === floorId;
   const c = me.character;
   const go = useNavigate();
   const { state } = useLocation();
@@ -231,7 +234,7 @@ function FloorDetail({ me, floorId, wide, depart, onPreview, previewing }) {
               </span>
             </button>
             <Dialog open={company} onClose={() => setCompany(false)} title="Enemies & party" actions={<Button onClick={() => setCompany(false)}>Close</Button>}>
-              <EncounterPreview floorId={floorId} difficultyId={difficultyId} hero={c} party={party} />
+              <EncounterPreview quick={quick} floorId={floorId} difficultyId={difficultyId} hero={c} party={party} />
             </Dialog>
           </div>
         </div>
@@ -276,10 +279,11 @@ function FloorDetail({ me, floorId, wide, depart, onPreview, previewing }) {
             </div>
           ) : (
             <div className="grid gap-2">
+              <RouteChoice floor={floorId} quick={quick} allowed={c.progress[floorId] > 0} change={v => setFarmFloor(v ? floorId : null)} />
               <UnspentPoints c={c} compact className="fd-points text-sm" />
               <BagRoom c={c} className="lg:text-sm" />
               <div className="grid grid-cols-2 items-center gap-3">
-                <Button variant={boss.pressure ? 'quiet' : 'primary'} size="lg" className="fd-go px-2 whitespace-nowrap max-sm:text-base" busy={enter.isPending} disabled={isFull(c)} onClick={() => guide.before(() => enter.mutate({ floorId, difficultyId }), 'Enter alone')}><Glyph id="str" className="size-5" />Enter alone</Button>
+                <Button variant={boss.pressure ? 'quiet' : 'primary'} size="lg" className="fd-go px-2 whitespace-nowrap max-sm:text-base" busy={enter.isPending} disabled={isFull(c)} onClick={() => guide.before(() => enter.mutate({ floorId, difficultyId, quick }), 'Enter alone')}><Glyph id="str" className="size-5" />Enter alone</Button>
                 {party && !leading ? (
                   <p className="text-sm text-balance text-bone-dim">Your party leader chooses where the party goes.</p>
                 ) : (

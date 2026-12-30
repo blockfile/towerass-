@@ -506,7 +506,7 @@ export const skills = {
     // Echoes start from raw damage. A final card proc is already based on damage dealt.
     const rate = final ? 100 : damageRate(this, h, foe, e ?? PERIODIC[dot]);
     const taken = (1 - (foe.ward ?? 0)) * (1 - mitigation(foe.armor * (1 - ignore), h.level));
-    const raw = Math.max(1, Math.round(final ? amount : amount * exposure(this.now - this.walked) * taken * allDamage(this, h, foe) * (rate / 100)));
+    const raw = Math.max(1, Math.round(final ? amount : amount * exposure(this.now - (this.exposureAt ?? this.walked)) * taken * allDamage(this, h, foe) * (rate / 100)));
     const n = floor ? Math.min(raw, Math.max(0, foe.hp - floor)) : raw;
     h.tally.damage += Math.min(n, foe.hp);
     foe.hp -= n;
