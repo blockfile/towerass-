@@ -7,7 +7,8 @@ import { buffCards, spent, interruptedCards, refreshPace } from './cardActions.j
 import { contact, allDamage, cardHit, extraHit, buildBreak } from './cardDamage.js';
 import { shieldGiven } from './cardSupport.js';
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { BUFFS, skillBuff, BREAK, exposure, SKILLS, TAKES, supportPower, healingPower, basicMana, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, resolveAid, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
+import { releaseSpirit, onSpiritHit } from './spirit.js';
+import { spiritBlock, BUFFS, skillBuff, BREAK, exposure, SKILLS, TAKES, supportPower, healingPower, basicMana, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, resolveAid, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { extraBreak, extraDamage, onContact, onSongStart } from './techniques.js';
 import { linkCast } from './sequences.js';
 import { dist, mod, r2, r3 } from './measure.js';
@@ -56,7 +57,7 @@ export const skills = {
     for (const id of [h.basic, ...h.slots]) {
       if (!this.usable(h, id)) continue;
       const { skill, step, answer, again } = this.meant(h, id);
-      const paid = h.paid?.n > 0 && this.now <= h.paid.until && (skill.cd || skill.attackPaced) && !skill.paid;
+      const paid = h.paid?.n > 0 && this.now <= h.paid.until && (skill.cd || skill.attackPaced) && !skill.paid && skill.id !== 'asuraStrike';
       if (step == null && !answer && !again && !paid) continue;
       const [kind, until] = step != null ? ['chain', h.chain.until] : answer ? ['answer', h.answerUntil]
         : again ? ['repeat', again.until] : ['paid', h.paid.until];
@@ -95,12 +96,21 @@ export const skills = {
     if (!this.usable(h, m.skill)) return void this.emit('deny', { id: h.id, what: m.skill, why: 'locked', ready: 0 });
     const { skill: original, free, step, answer, run, again } = this.meant(h, m.skill, at, m.held);
     if (h.cards) refreshPace(this, h);
-    const skill = cardSkill(original, h.cards, h.stats.cardPace);
+    let skill = cardSkill(original, h.cards, h.stats.cardPace);
+    if (h.classId === 'monk') {
+      const gate = h.statuses.has('openGate');
+      const reason = spiritBlock(skill.id, this.value(h, 'spiritOrbs'), h.statuses.has('fury'), gate, h.mana);
+      if (reason) return void no(reason);
+      if (skill.id === 'asuraStrike') {
+        if (!(h.skills.fury >= 3 && h.skills.throwSphere >= 3)) return void no('locked');
+        if (gate) skill = { ...skill, wind: 0, dur: skill.dur - skill.wind };
+      }
+    }
     const available = skill.id === h.basic ? h.busyUntil : Math.min(h.busyUntil, h.givesWay);
     if (h.casting || at < available - 0.08) return void no('busy');
     if (skill.mirror && !(h.mirror && at <= h.mirror.at + skill.mirror.time)) return void no('nothing');
     if (!free && at < (h.ready[skill.id] ?? 0) - 0.08) return void no('cooldown');
-    const paid = !free && h.paid?.n > 0 && at <= h.paid.until && (skill.cd || skill.attackPaced) && !skill.paid ? h.paid : null;
+    const paid = !free && h.paid?.n > 0 && at <= h.paid.until && (skill.cd || skill.attackPaced) && !skill.paid && skill.id !== 'asuraStrike' ? h.paid : null;
     if (!free && !paid && h.mana < skill.mana) return void no('mana');
     const from = this.posAt(h, at);
     const { yaw } = m;
@@ -126,6 +136,11 @@ export const skills = {
     const { wind, dur } = spellTiming(skill, h.stats, swift);
     const hit = at + wind;
     if (landsTooSoon(skill, hit, this.foes.filter((f) => !f.dead).map((f) => (f.boss || f.miniboss ? f.rageAt ?? f.inertUntil : 0)))) return void no('asleep');
+    if (skill.id === 'asuraStrike') {
+      const gap = f => Math.hypot(f.x - tx, f.z - tz);
+      job.duel = this.under(job).filter(f => !f.dead && !this.sleeping(f)).sort((a, b) => gap(a) - gap(b))[0];
+      if (!job.duel) return void no('Move into melee range');
+    }
     this.prepare(h, job);
 
     job.cost = free || paid ? 0 : skill.mana;
@@ -196,6 +211,12 @@ export const skills = {
     for (const h of this.heroes) {
       const cast = h.casting;
       if (!cast || this.now < cast.hit) continue;
+      if (!cast.released && cast.job.duel && (cast.job.duel.dead || this.sleeping(cast.job.duel)
+          || !this.under(cast.job).includes(cast.job.duel)
+          || spiritBlock('asuraStrike', this.value(h, 'spiritOrbs'), h.statuses.has('fury'), !cast.job.skill.wind, h.mana))) {
+        this.tellCancel(h, this.cancelCast(h), true);
+        continue;
+      }
       if (this.now >= cast.end) h.casting = null;
       if (cast.released || h.down || h.gone) continue;
       cast.released = true;
@@ -216,6 +237,7 @@ export const skills = {
   },
 
   launch(h, skill, job, hit, at) {
+    if (h.classId === 'monk') job.skill = skill = releaseSpirit(this, h, skill);
     if (this.stage === 'boss') this.rememberRaidSkill(h, skill);
     if (this.trial) this.strikeMarker(h, skill, job);
     if (h.cards) spent(this, h, job);
@@ -267,7 +289,7 @@ export const skills = {
     const { skill } = job;
     if (first && (skill.kind === 'aid' || skill.kind === 'song')) linkCast(this, job);
     if (skill.kind === 'aid') for (const f of this.under(job)) this.afflict(h, f, skill.to, true, { run: job.run, skill });
-    else if (!skill.jar) this.strike(h, this.under(job), job);
+    else if (!skill.jar) this.strike(h, job.duel ? [job.duel] : this.under(job), job);
     if (skill.fever && first && !this.result) this.spreadFever(skill, job);
     if (this.result) return;
     if (!job.saved && skill.kind !== 'field' && skill.kind !== 'song') {
@@ -341,7 +363,7 @@ export const skills = {
       if (home && !home.chief && dist(h,home) >= 17) home.shooter = h.id;
     }
     // Roll once per target, before consuming marks, granting mana or triggering on-hit effects.
-    if (attackStat(skill) === 'atk') foes = foes.filter(foe => {
+    if (skill.id !== 'asuraStrike' && attackStat(skill) === 'atk') foes = foes.filter(foe => {
       if (foe.dead || this.sleeping(foe) || job.missed?.has(foe.id)) return false;
       if (job.struck.has(foe.id)) return true;
       const chance = missChance(h.attrs, foe.evasion);
@@ -359,6 +381,7 @@ export const skills = {
     const hit = foes.filter((f) => this.strikeFoe(h, f, job, share));
     this.reached(h, hit, job);
     if (!hit.length) return;
+    if (!before && h.classId === 'monk') onSpiritHit(this, h, skill.id);
     if (skill.id === 'soulBolt' && h.classId === 'necromancer' && this.now >= (h.harvestAt ?? 0)
         && hit.some(f => f.statuses.has('cursed'))) {
       this.fillMana(h, .01);
@@ -376,7 +399,7 @@ export const skills = {
         if (!job.cost || this.now < (h.nextShotRefund ?? 0)) mana = 0;
         else h.nextShotRefund = this.now + skill.gainEvery;
       }
-      h.mana = Math.min(h.stats.mana, h.mana + mana);
+      if (!h.statuses.has('drained')) h.mana = Math.min(h.stats.mana, h.mana + mana);
       for (const a of skill.aid) if (a.onHit) this.aid(h, a, this.receivers(a, job), { skill });
     }
     if (skill.mendOnHit) this.heal(h, h.stats.hp * skill.mendOnHit, h);
@@ -410,7 +433,9 @@ export const skills = {
     if (poison && !(job.poison?.dps >= poison.dps)) job.poison = { ...poison, from: foe };
     // Each target takes one full hit per spread. Extra projectiles still crit and apply their effects.
     const overlap = fresh ? 1 : skill.repeatPower ?? 1;
-    this.hit(h, foe, power * part * overlap * (1 + (x >= 1 ? 0 : mark)), skill, {
+    const falcon = job.falcon ?? 0;
+    job.falcon = 0;
+    this.hit(h, foe, (power * part * overlap + falcon) * (1 + (x >= 1 ? 0 : mark)), skill, {
       ...met, job, x: x >= 1 ? Math.min(POT, x + mark + (job.sequenceBonus ?? 0)) : x, sneak: fresh || skill.kind !== 'field' ? met.sneak : 0,
     });
     if (fresh) {
@@ -498,7 +523,7 @@ export const skills = {
     const broken = foe.brokenUntil > this.now;
     const sure = critical || (critIf && !wrong && (critIf === 'any' || (broken && [critIf].flat().includes('broken'))));
     const bonus = h.cards && cardHit(this, h, foe, skill, job, sneak, e);
-    const crit = sneak > 0 || sure || this.rng.chance((bonus?.chance ?? h.stats.crit) / 100 + this.value(h, 'keen'));
+    const crit = skill.id !== 'asuraStrike' && (sneak > 0 || sure || this.rng.chance((bonus?.chance ?? h.stats.crit) / 100 + this.value(h, 'keen') + this.value(h, 'fury')));
     const stats = crit && bonus ? { ...h.stats, critDmg: bonus.crit } : h.stats;
     let n = attackOf(stats, skill, crit) * power * (x + sneak) * this.force(h, foe) * this.rng.range(0.95, 1.05);
     if (skill.kind === 'shot' && attackStat(skill) === 'atk') n *= 1 + mod(h, 'ranged');

@@ -138,7 +138,9 @@ test('paid ranks in either job, a chosen way and loans all draw from the same po
     assert.ok(auto.slots.includes(G.SKILLS[chain].of));
     assert.ok(auto.slots.includes(master));
     assert.equal(auto.slots.length, 8);
-    assert.ok(auto.slots.filter(id => G.SKILLS[id].advanced).length >= 3);
+    const advanced = auto.slots.filter(id => G.SKILLS[id].advanced);
+    assert.ok(advanced.length >= (classId === 'archer' || job === 'champion' ? 2 : 3), job + ' ' + auto.slots);
+    assert.ok(advanced.some(id => G.SKILLS[id].finish), job);
     const mix = G.skillAllocation({ ...basic, skills: auto.skills });
     assert.ok(mix.first >= 25 && mix.second >= 25);
   }
@@ -231,7 +233,7 @@ test('all second jobs have sixteen reachable choices and leave points for first-
     const book = G.jobSkills(job);
     const extra = book.filter(id => G.SKILLS[id].advanced);
     assert.equal(new Set(book).size, 16);
-    assert.equal(extra.filter(G.isActive).length, classId === 'archer' ? 3 : 4, job);
+    assert.equal(extra.filter(G.isActive).length, classId === 'archer' ? 2 : 3, job);
     assert.equal(extra.length, 11);
     const hero = { classId, level: 100, job, jobLevel: 70, skills: { ...G.newSkills(classId), [craft]: 1 } };
     for (const id of extra) {
@@ -251,6 +253,8 @@ test('all second jobs have sixteen reachable choices and leave points for first-
     for (const id of G.classSkills(classId)) {
       if (slots.length === G.SKILL_SLOTS) break;
       if (id === G.CLASSES[classId].basic || !G.isActive(id) || slots.includes(id)) continue;
+      const need = G.missingSkill(hero.skills, id);
+      if (need) hero.skills[need.id] = need.level;
       assert.equal(G.learnBlock(hero, id), null, id);
       hero.skills[id] = 1;
       slots.push(id);

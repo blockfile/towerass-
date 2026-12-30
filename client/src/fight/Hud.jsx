@@ -1,3 +1,4 @@
+import { spiritBlock } from '@ascension/shared';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Finial } from '../components/Nameplate.jsx';
 import ItemBar from './ItemBar.jsx';
@@ -149,9 +150,10 @@ function actions(game, me, touch) {
     const level = me.levels[id] ?? 1;
     const s = game.skill(id);
     const locked = me.lockedSkill === id;
+    const blocked = me.classId === 'monk' && spiritBlock(id, me.spheres, me.fury, me.gate, me.mana);
     const costLabel = locked ? 'Equip card' : holding && !free ? s.mana + ' MP/pair' : free?.name;
     const left = (now) => [free && free.kind !== 'paid' ? 0 : (m.ready[id] ?? 0) - now, m.waits[id] || s.cd || s.dur];
-    skills[key] = <Action key={id} game={game} skill={id} free={free} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}`} hint={touch ? null : KEYS[key]} left={left} short={locked || (!free && me.mana < s.mana)} foot={costLabel && <span className="free-cast absolute -top-5 rounded bg-dusk-950 px-2 text-xs font-bold whitespace-nowrap text-gold">{costLabel}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
+    skills[key] = <Action key={id} game={game} skill={id} free={free} what={`skill${i + 1}`} name={`${s.name}, level ${level}: ${skillWords(id, level)}${blocked ? ` · ${blocked}` : ''}`} hint={touch ? null : KEYS[key]} left={left} short={locked || !!blocked || (!free && me.mana < s.mana)} foot={costLabel && <span className="free-cast absolute -top-5 rounded bg-dusk-950 px-2 text-xs font-bold whitespace-nowrap text-gold">{costLabel}</span>} color={SKILL_COLOR[id]} face={picture(id)} place={at(THUMB.skills[key])} />;
   });
   // A keyboard shows the keys that are still free; under a thumb they would only be in the way.
   if (!touch) for (const key of order.filter((key) => !skills[key])) skills[key] = <div key={key} className="skill is-empty"><span className="slab" /><span className="hint">{KEYS[key]}</span></div>;
@@ -424,7 +426,12 @@ function Me({ me, hero }) {
       <div className="min-w-0 grow">
         <HoverTip as="div" className="hero-name" showOnPress tabIndex={0} tip={tip}>
           <strong className="truncate">{me.name}</strong>
-          <span className="hero-class">{SUPERIOR[hero?.u.view.look?.job]?.name ?? CLASSES[me.classId].name}</span>
+          {me.classId === 'monk'
+            ? <span className="spirit-meter" data-fury={me.fury} aria-label={me.spheres + ' of 5 Spirit Spheres'}>
+                {Array.from({ length: 5 }, (_, i) => <i key={i} data-lit={me.spheres > i} />)}
+                {me.drained ? 'Drain' : me.fury ? me.gate ? 'Gate' : 'Fury' : ''}
+              </span>
+            : <span className="hero-class">{SUPERIOR[hero?.u.view.look?.job]?.name ?? CLASSES[me.classId].name}</span>}
           {me.shield > 0 && <span className="hero-shield" aria-label={number(me.shield) + ' shield'}><Sign id="shield" className="size-4" />+{number(me.shield)}</span>}
         </HoverTip>
         <div className={cx('hud-vital', me.recovery > 0 && 'is-recovering')}><b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18 2 10 1 6l3-4h4l2 2 2-2h4l3 4-1 4Z" /></svg><span>HP</span></b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label={me.recovery ? `Your HP, recovering ${me.recovery * 100}% per second` : "Your HP"} className="grow" /></div>

@@ -78,7 +78,7 @@ export const heroes = {
       h.trail.push({ at: this.now, x: h.x, z: h.z });
     }
     if (h.charges < h.maxCharges && this.now >= h.chargeAt) this.recharge(h);
-    this.fillMana(h, manaRegen(h.classId) * (1 + this.value(h, 'flow') + mod(h, 'regenMana') + regen) * dt);
+    if (!h.statuses.has('drained')) this.fillMana(h, manaRegen(h.classId) * (1 + this.value(h, 'flow') + mod(h, 'regenMana') + regen) * dt);
   },
   recharge(h) {
     h.charges += 1;

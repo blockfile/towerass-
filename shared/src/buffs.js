@@ -5,6 +5,8 @@ function buff(skill, name, attrs, time, desc, party = false) {
 }
 
 export const BUFFS = {
+  stillFlame: buff('fury', 'Still flame', ['str','int'], 12, 'Increases melee damage and mental focus.'),
+  mountainWind: buff('stoneStance', 'Mountain wind', ['vit'], 10, 'Increases party HP and defense.', true),
   marrowWard: buff('boneMantle', 'Marrow ward', ['int', 'vit'], 10, 'Improves spell damage, maximum HP and defense.'),
   ghostChoir: buff('wakeBell', 'Ghost choir', ['luk'], 14, 'Improves critical hits and widens the Perfect Dodge window.', true),
   hawkFocus: buff('longDraw', 'Hawk focus', ['dex', 'agi'], 9, 'Improves bow damage, accuracy and attack speed.'),

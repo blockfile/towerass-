@@ -14,9 +14,10 @@ import { levitateBook, necromancerChest, necromancerClips, necromancerHood, necr
 import { player } from './lute.js';
 import { dress, lamp, lights, lookFrom, shade, tones } from './monsters/common.js';
 
-const SKIN = { necromancer: '#c3d9c2', warrior: '#d99c78', assassin: '#c98d6b', mage: '#e0b494', cleric: '#a8704f', bard: '#d39a72', archer: '#c18555' };
+const SKIN = { monk: '#c27d55', necromancer: '#c3d9c2', warrior: '#d99c78', assassin: '#c98d6b', mage: '#e0b494', cleric: '#a8704f', bard: '#d39a72', archer: '#c18555' };
 
 const PALETTE = {
+  monk: { cloth: '#ee7031', cloth2: '#672135', leather: '#483345', plate: { entrance: '#bc7235', forest: '#bc922e' } },
   necromancer: { cloth: '#48406b', cloth2: '#191931', leather: '#423042', plate: { entrance: '#476169', forest: '#496258' } },
   warrior: { cloth: '#8d3a44', cloth2: '#5f2a38', leather: '#5a4034', plate: { entrance: '#8d97a9', forest: '#7e9880' } },
   assassin: { cloth: '#31556a', cloth2: '#213a4d', leather: '#4a3a40', plate: { entrance: '#5d6377', forest: '#5a7360' } },
@@ -86,6 +87,8 @@ const mounts = (j, { r = 0.19, top = 0.36, wide = 0.33, tall = 0.56, girth = 0.2
 
 /** One of the heroes. Bosses that wear a hero's shape pass a palette and adornments. */
 const REGALIA = {
+  champion: ['#bf3634', '#51203b', '#ffca57', 'rays'],
+  ironheart: ['#27838b', '#1d324c', '#ffe5aa', 'tower'],
   lich: ['#204956', '#101c36'],
   harbinger: ['#6b355f', '#2d1c47'],
   sharpshooter: ['#305491', '#142444', '#ffe197', 'falcon'],
@@ -254,6 +257,15 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   }
 
   const chestParts = {
+    monk: () => [
+      form([[.04,.155,.12],[.19,.223,.151],[.34,.257,.16],[.45,.245,.148],[.524,.102,.102]], c.cloth, { n: 22 }),
+      form([[.09,.2,.145],[.164,.224,.165]], c.cloth2, { n: 20 }),
+      part(plate([[-.18,.19],[-.09,.24],[.16,-.13],[.095,-.19]],.022), c.cloth2, { p:[0,.29,.151] }),
+      ...Array.from({length:11}, (_,i) => {
+        const u=(i-5)/5;
+        return oval(i===5 ? '#ffdb78' : '#56283d', [u*.207,.332+u*u*.119,.205-u*u*.098],[.024,.025,.026]);
+      }),
+    ],
     necromancer: () => necromancerChest(c, trim, plateColor),
     warrior: () => [
       form([[-.035,.172,.123],[.125,.176,.125],[.224,.213,.152],[.356,.264,.175],[.426,.25,.155],[.498,.127,.112]],plateColor,{n:14}),
@@ -383,6 +395,9 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
           colors ? (i%2 ? colors[2] : c.cloth) : i%2 ? '#be2637' : '#e74346',{n:10});
       }),
     );
+  } else if (classId === 'monk') {
+    headParts.push(oval(c.cloth2,[0,.14,0],[.236,.049,.21]),
+      part(octa(.046),trim,{p:[0,.14,.209],s:[.85,1,.55]}));
   } else if (classId === 'archer') {
     headParts.push(
       form([[.244,.211,.198,-.017],[.324,.211,.191,-.03],[.398,.151,.168,-.068],[.465,.083,.091,-.112],[.494,.008,.012,-.148]],c.cloth,{n:14}),
@@ -457,7 +472,7 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   bindGarments(rig, solid, garments);
 
   // --- weapons
-  const type = { necromancer: 'grimoire', warrior: 'sword', assassin: 'dagger', mage: 'staff', cleric: 'mace', bard: 'lute', archer: 'bow' }[classId];
+  const type = { monk: 'knuckles', necromancer: 'grimoire', warrior: 'sword', assassin: 'dagger', mage: 'staff', cleric: 'mace', bard: 'lute', archer: 'bow' }[classId];
   // The lute hangs on its strap; the hands come to it.
   if (bard) j.lute = joint(j.chest, -0.1, 0.07, 0.28);
   const main = buildWeapon(bard ? j.lute : j.handR, type, weapon, bard || necromancer ? solid : metal, type === 'bow' && !stowed);
@@ -471,7 +486,7 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   }
   if (classId === 'archer') main.rotation.set(0, -1.42, 0);
   const weapons = [main];
-  if (classId === 'assassin') {
+  if (classId === 'assassin' || classId === 'monk') {
     const off = buildWeapon(j.handL, type, { ...weapon, side: 'L' }, metal);
     off.position.set(0, -0.05, 0.02);
     off.rotation.x = Math.PI / 2;
@@ -667,6 +682,7 @@ export function buildPriest({ palette, adorn } = {}) {
 // Rotations [x, y, z] per joint. `body` in clips is a position offset instead.
 
 const STANCES = {
+  monk: { chest:[.09,.36,0], head:[-.06,-.31,0], armR:[-.61,.1,-.39], foreR:[-1.77,0,.58], armL:[-.83,0,.29], foreL:[-1.44,0,-.4], legL:[-.24,.19,.08], legR:[.17,-.29,-.11] },
   necromancer: necromancerStance,
   archer: { chest: [0, .26, 0], head: [0, -.23, 0], armR: [-.45, 0, -.38], foreR: [-.82, 0, 0], handR: [1.25, .55, .25], armL: [-.28, 0, .24], foreL: [-1, 0, -.35], legL: [-.11, .28, .08], legR: [.08, -.14, -.14] },
   warrior: { chest: [0.06, -0.28, 0], head: [0, 0.24, 0], armR: [-0.55, 0, -0.2], foreR: [-0.75, 0, 0], armL: [-0.6, 0.15, 0.2], foreL: [-1.05, 0, 0], legR: [0.08, 0, -0.12], shinR: [0.14, 0, 0], legL: [-0.23, 0, 0.15], shinL: [0.26, 0, 0], handR: [-0.45, 0, 0] },
@@ -848,6 +864,20 @@ const rally = { ...shout, keys: { ...shout.keys,
   handR: [[0.18, -0.2, 0, 0], [0.34, 1.5, 0, 0], [0.68, 1.45, 0, 0]],
 } };
 const CLIPS = {
+  monk: {
+    attack: { dur:.42, at:.12, keys:{
+      chest:[[.06,.03,.56,0],[.13,.16,-.44,0],[.24,.16,-.35,0]],
+      armR:[[.06,-.37,0,-.49],[.13,-1.52,.12,-.08],[.23,-1.42,.13,-.09]],
+      foreR:[[.06,-1.96,0,.69],[.13,-.08,0,.14],[.23,-.25,0,.14]],
+      armL:[[.14,-.42,0,.36]], foreL:[[.14,-2.16,0,-.7]],
+    } },
+    heavy: { dur:.67, at:.3, keys:{
+      chest:[[.22,-.23,.9,-.14],[.3,.28,-.63,.11],[.43,.23,-.52,.06]],
+      armR:[[.22,.67,0,-.64],[.3,-1.8,0,-.11],[.44,-1.67,0,-.14]],
+      foreR:[[.22,-1.58,0,.5],[.3,-.08,0,.02],[.44,-.11,0,.08]],
+      armL:[[.22,-1.29,0,.13],[.3,.16,0,.54]], foreL:[[.22,-.4,0,-.21],[.3,-1.78,0,-.5]],
+    } },
+  },
   necromancer: necromancerClips,
   archer: {
     draw: { dur: .46, at: .18, keys: {

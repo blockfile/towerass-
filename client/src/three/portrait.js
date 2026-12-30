@@ -26,7 +26,7 @@ export function getStudio() {
 }
 
 /** Where the face is, as a share of height, and how much of the body to show. */
-const FRAME = { warrior: [0.86, 0.62], assassin: [0.86, 0.6], mage: [0.8, 0.78], necromancer: [0.82, 0.87], cleric: [0.87, 0.62], bard: [0.86, 0.72], archer: [0.86, 0.7], hollow: [0.87, 0.62] };
+const FRAME = { monk: [.87, .61], warrior: [0.86, 0.62], assassin: [0.86, 0.6], mage: [0.8, 0.78], necromancer: [0.82, 0.87], cleric: [0.87, 0.62], bard: [0.86, 0.72], archer: [0.86, 0.7], hollow: [0.87, 0.62] };
 
 /** Match the live preview to the still portrait, including wide and flying foes. */
 export function frameActor(actor, camera, { onDais = false } = {}) {

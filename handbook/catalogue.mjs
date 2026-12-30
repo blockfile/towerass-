@@ -15,9 +15,10 @@ const profile={
  cleric:'Watch the party list as closely as the boss. Pick a teammate before casting a direct heal, and keep enough mana to recover from a heavy hit.',
  bard:'Move with the group so allies can stay inside your songs. Position yourself before starting an area effect.',
  archer:'Keep space between you and the target. Check the active quiver when a boss resists an element, and watch mana when repeating shots.',
+ monk:'Fight up close with paired knuckles. Spirit Spheres build on every third basic hit and each perfect defense. Fury costs five spheres. Asura Strike requires active Fury, five fresh spheres and mana. Its single neutral hit draws on ATK, STR, INT and all remaining mana. It leaves you without natural or basic-hit mana recovery for 10 seconds. Champion specializes in burst damage. Ironheart protects the party.',
  necromancer:'Look for a fallen enemy before using a skill that raises the dead. Summons can keep pressure on enemies while you reposition.'
 };
-page('classes','Classes & skills','Compare the seven starting classes. Pick a hero to inspect individual ranks, skill requirements and both advanced jobs.',
+page('classes','Classes & skills','Compare the eight starting classes. Pick a hero to inspect individual ranks, skill requirements and both advanced jobs.',
 `<div class="roster">${classes.map(([id,c])=>`<a href="/classes/${id}/">${art(c.basic)}<div><b>${c.name}</b><small>${c.role} · ${cap(c.weapon)}</small><p>${esc(c.summary)}</p>${g.jobsOf(id).map(j=>j.name).join(' · ')}</div></a>`).join('')}</div>`,
 {wide:true,related:['progression','combat']});
 for(const [id,c] of classes){
@@ -31,14 +32,14 @@ for(const [id,c] of classes){
     const level=loc?.opens?'Job '+loc.opens:'';
     const max=s.max||1;
     const ranks=Array.from({length:max},(_,i)=>i+1);
-    const need=loc?.needs;
+    const requirements=[loc?.needs,loc?.also].filter(Boolean);
     add(s.name,url(key)+'#skill-'+sid,`${c.name} · ${kind} ${level} · ${g.skillWords(sid,1)}`,'Skills');
     return `<details id="skill-${sid}"><summary>${art(sid)}<b>${esc(s.name)}</b><span>${kind} ${level?'· '+level:''}</span></summary><div class="skillbody">
-    ${need?`<small>Requires ${skillLink(need.id,id)} at rank ${need.level}.</small>`:''}
+    ${requirements.map(need=>`<small>Requires ${skillLink(need.id,id)} at rank ${need.level}.</small>`).join(' ')}
     ${max>1?`<label>Rank <select data-rank>${ranks.map(r=>`<option>${r}</option>`).join('')}</select></label>`:''}
     ${ranks.map(r=>{
       const a=g.skillAt(sid,r);
-      const cost=passive?'':`<div class="metrics">${a.mana||0} mana · ${a.attackPaced||basic?'Attack speed':a.cd?a.cd+' s cooldown':'No cooldown'}${a.wind?' · '+a.wind+' s windup':''}</div>`;
+      const cost=passive?'':`<div class="metrics">${sid==='asuraStrike'?'All remaining':a.mana||0} mana · ${a.attackPaced||basic?'Attack speed':a.cd?a.cd+' s cooldown':'No cooldown'}${a.wind?' · '+a.wind+' s windup':''}</div>`;
       return `<div data-level="${r}" ${r>1?'hidden':''}><p>${esc(g.skillWords(sid,r))}</p>${cost}</div>`;
     }).join('')}</div></details>`;
   }

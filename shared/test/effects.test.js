@@ -123,7 +123,7 @@ test('every skill with a reach reaches further with every level, at the same rat
       const share = G.skillAt(s.id, 4)[k] / s[k];
       assert.ok(share > 1.08 && share < 1.14, `${s.id} ${k} ${share}`);
       const all = G.skillAt(s.id, s.max)[k] / s[k];
-      assert.ok(all > (s.lent || s.advanced ? 1.12 : 1.3) && (s.kind === 'song' || all < 1.9), `${s.id} ${k} ${all}`);
+      assert.ok(all > (s.max === 5 ? 1.12 : 1.3) && (s.kind === 'song' || all < 1.9), `${s.id} ${k} ${all}`);
     }
   }
 });

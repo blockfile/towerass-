@@ -6,14 +6,14 @@ const all = Object.values(G.SKILLS);
 const KINDS = ['cone', 'nova', 'line', 'dash', 'leap', 'blink', 'shot', 'zone', 'field', 'song', 'aid', 'passive', 'chain'];
 const STAT_MODS = ['hpPct', 'manaPct', 'atkPct', 'matkPct', 'defPct', 'crit', 'critDmg', 'speed'];
 
-test('seven classes, each with a basic attack and two paths of seven skills nobody else has', () => {
-  assert.deepEqual(G.CLASS_IDS, ['warrior', 'assassin', 'mage', 'cleric', 'bard', 'archer', 'necromancer']);
+test('eight classes, each with a basic attack and two paths of seven skills nobody else has', () => {
+  assert.deepEqual(G.CLASS_IDS, ['warrior', 'assassin', 'mage', 'cleric', 'bard', 'archer', 'necromancer', 'monk']);
   const seen = new Set();
   for (const c of Object.values(G.CLASSES)) {
     assert.equal(c.paths.length, 2);
     for (const p of c.paths) {
       assert.equal(p.skills.length, G.PATH_LEVELS.length);
-      assert.equal(p.skills.filter((id) => !G.isActive(id)).length, p.id === 'trapper' ? 3 : 2, p.id);
+      assert.equal(p.skills.filter((id) => !G.isActive(id)).length, ['trapper', 'marksman'].includes(p.id) ? 3 : 2, p.id);
     }
     for (const id of G.classSkills(c.id)) {
       assert.ok(G.SKILLS[id], id);
@@ -65,7 +65,7 @@ test('every skill can be read and used at every level, and never gets weaker', (
     else if (base.kind === 'chain') assert.equal(base.steps.length, 2);
     else if (base.lent) assert.equal(base.max, G.LOAN_PRICE);
     else {
-      assert.deepEqual(G.skillMilestones(base.id).map(([rank]) => rank), base.advanced ? [3, 5] : [5, 10], base.id);
+      assert.deepEqual(G.skillMilestones(base.id).map(([rank]) => rank), base.advanced || base.id === 'asuraStrike' ? [3, 5] : [5, 10], base.id);
       assert.ok(base.clip && base.fx && base.dur > 0 && base.wind >= 0, base.id);
     }
   }

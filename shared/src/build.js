@@ -27,6 +27,14 @@ for (const c of Object.values(CLASSES)) {
     place[id] = { classId: c.id, path: p.id, step: i, opens: PATH_LEVELS[i], needs: before ? { id: before, level: NEEDS[i] } : null };
   });
 }
+// Fury builds on sphere control. Require both trained ranks even for a restored save.
+place.fury.needs = { id: 'throwSphere', level: 3 };
+place.asuraStrike.needs = { id: 'fury', level: 3 };
+place.asuraStrike.also = place.fury.needs;
+export function missingSkill(skills, id) {
+  const at = place[id];
+  return [at?.needs, at?.also].find(req => req && (skills[req.id] ?? 0) < req.level);
+}
 for (const [job, j] of Object.entries(SUPERIOR)) {
   const row = (id, opens, needs = null) => { place[id] = { classId: j.classId, path: j.path, job, step: 9, opens, needs }; };
   row(j.craft, FIRST_JOB + 1);
@@ -160,7 +168,7 @@ export function learnBlock(hero, id) {
   if (at.job && at.job !== job) return 'job';
   if ((skills[id] ?? 0) >= SKILLS[id].max) return 'max';
   if ((jobLevel ?? level) < at.opens) return 'level';
-  if (at.needs && (skills[at.needs.id] ?? 0) < at.needs.level) return 'needs';
+  if (missingSkill(skills, id)) return 'needs';
   if (at.lent && borrowed(skills).length >= LOAN_LEVELS.filter((l) => l <= jobLevel).length) return 'loans';
   if (SKILLS[id].way && !skills[id] && wayOf(hero)) return 'way';
   if (pointsLeft(hero) < learnCost(hero, id)) return 'points';
@@ -253,11 +261,12 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
     // Reserve enough for the first-job prerequisite before spreading ranks
     // across a larger tree. The player still makes the exclusive way choice.
     const rank = next[id] ?? 0;
+    if (path === 'tempestFist' && jobLevel >= 10 && (id === 'throwSphere' || id === 'fury') && rank < 3) return 13;
     if (promotion?.path === path && rank < 5) {
       if (id === chainRoot && jobLevel >= place[promotion.chain].opens) return 12;
       if (id === promotion.craft && jobLevel >= place[promotion.master].opens) return 11;
     }
-    const weight = SKILLS[id].advanced ? .94 : at.job ? 1.4 : at.path === null ? 0.35 : (at.path === path ? 1 : 0.4) * (isActive(id) ? 1 : 0.6) * (1 + at.step * 0.03);
+    const weight = SKILLS[id].advanced ? .94 : at.job ? 1.4 : at.path === null ? 0.35 : (at.path === path ? 1 : 0.4) * (isActive(id) ? 1 : 0.67) * (1 + at.step * 0.03);
     return !rank && at.path === path ? 9 : weight / (rank + 1);
   };
   for (let left = pointsLeft(hero); left > 0; left--) {
@@ -270,6 +279,7 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
   // and job abilities first so the two trees can work together.
   // Include the actions the build's passives depend on, especially sustained songs.
   const signature = {
+    champion: ['fury', 'asuraStrike'], ironheart: ['stoneStance'],
     lich: ['raiseDead'], harbinger: ['raiseDead'],
     warsinger: ['hearthsong', 'hymnOfValor'], gravesinger: ['dirgeOfDoubt'],
     duskwalker: ['smokeVeil'], sharpshooter: ['longDraw'], ranger: ['windstep'],
@@ -279,6 +289,7 @@ export function spendPoints({ classId, level, progress, skills = newSkills(class
     promotion.master, wayOf(hero), ...all.filter(id => SKILLS[id].finish), ...(signature[job] ?? []),
     ...all.filter(id => SKILLS[id].advanced && isActive(id) && !SKILLS[id].finish)
       .sort((a, b) => Number(!!SKILLS[b].power) - Number(!!SKILLS[a].power)).slice(0, 2)] : [];
+  if (path === 'tempestFist') preferred.unshift('gatherSpirit', 'fury', 'asuraStrike', 'risingPalm');
   const priority = id => preferred.includes(id) ? preferred.length - preferred.indexOf(id) : 0;
   const known = all.filter((id) => next[id] && isActive(id) && place[id].path !== null)
     .sort((a, b) => priority(b) - priority(a) || (place[b].path === path) - (place[a].path === path) || next[b] - next[a] || place[b].step - place[a].step);

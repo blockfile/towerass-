@@ -1,3 +1,4 @@
+import { missingSkill } from '@ascension/shared';
 import { CLASSES, ELEMENTS, SUPERIOR, PATH_LEVELS, SKILL_SLOTS, SKILLS, canPromote, isActive, learnBlock, mainPath, placeOfSkill, skillAllocation } from '@ascension/shared';
 import { SLOT_KEYS, cx } from '../lib/format.js';
 import { ElementIcon, Glyph, SKILL_COLOR, SkillIcon } from './icons.jsx';
@@ -70,7 +71,8 @@ function Status({ c, id, level, block }) {
     );
   }
   if (!block) return <span className="font-bold text-ember">Learn now</span>;
-  const { opens, needs } = placeOfSkill(id);
+  const { opens } = placeOfSkill(id);
+  const needs = missingSkill(c.skills, id);
   if (block === 'way') return <span className="text-dusk-300">Other way chosen</span>;
   if (block === 'loans') return <span className="text-dusk-300">Loan limit reached</span>;
   if (block === 'level') return <span className="text-dusk-300">Job {opens}</span>;
@@ -108,8 +110,9 @@ export function Node({ c, id, selected, raised, onPick, grab }) {
 
 /** Whether the line to a skill is lit: nothing but a point stands between the hero and it. */
 const reached = (c, id) => {
-  const { opens, needs } = placeOfSkill(id);
-  return (c.jobLevel ?? c.level) >= opens && (!needs || (c.skills[needs.id] ?? 0) >= needs.level);
+  const { opens } = placeOfSkill(id);
+  const needs = missingSkill(c.skills, id);
+  return (c.jobLevel ?? c.level) >= opens && !needs;
 };
 
 /**

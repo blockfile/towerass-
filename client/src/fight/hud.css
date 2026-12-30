@@ -719,3 +719,13 @@
 .combat-stats td:last-child { font-weight: 700; }
 .combat-stats .is-buffed { background: #7db5ee1a; }
 .combat-stats .is-buffed td:nth-child(4) { font-weight: 700; color: #a9cdff; }
+
+.hud-hero .hero-name .spirit-meter { display:inline-flex;align-items:center;gap:3px;font-size:.7rem;font-weight:700;color:#98ebfd;flex:none }
+.spirit-meter i { width:.55rem;height:.55rem;border:1px solid #b0ccda88;border-radius:50%;background:#112336 }
+.spirit-meter i[data-lit=true] { background:radial-gradient(circle at 35% 30%,white,currentColor 65%);box-shadow:0 0 5px currentColor }
+.hud-hero .hero-name .spirit-meter[data-fury=true] { color:#ffb451 }
+@media (max-width: 660px), (max-height: 510px) {
+  .hud-hero .hero-name .spirit-meter { gap:2px;font-size:9px;letter-spacing:0 }
+  .hud-hero .hero-name:has(.spirit-meter) { gap:3px }
+  .spirit-meter i { width:7px;height:7px }
+}

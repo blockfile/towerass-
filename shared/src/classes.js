@@ -116,6 +116,21 @@ export const CLASSES = {
     ],
     passive: { id: 'soulHarvest', name: 'Soul harvest', desc: 'Your basic attacks restore 1% of maximum mana on hitting a cursed enemy, once every 2 s.' },
   },
+  monk: {
+    id: 'monk', name: 'Monk', role: 'Burst damage or tank',
+    summary: 'Fight with paired knuckles. Build Spirit Spheres, enter Fury and turn your remaining mana into a single decisive punch.',
+    weapon: 'knuckles',
+    base: { hp: 122, mana: 82, atk: 16, def: 10, crit: 7, critDmg: 152, speed: 104 },
+    growth: { hp: 15.4, mana: 3.8, atk: 2.98, def: 1.7 },
+    basic: 'palmStrike', starter: 'gatherSpirit',
+    paths: [
+      { id: 'tempestFist', name: 'Tempest fist', role: 'Damage', desc: 'Build momentum with your fists. STR strengthens punches and INT deepens the mana reserve for Asura.',
+        skills: ['gatherSpirit', 'throwSphere', 'ironFists', 'fury', 'risingPalm', 'deepBreath', 'asuraStrike'] },
+      { id: 'stillMountain', name: 'Still mountain', role: 'Tank', desc: 'Guard the front, turn attacks aside and draw enemies off your allies.',
+        skills: ['tigerStep', 'stoneStance', 'rootedFeet', 'bellPalm', 'lotusWard', 'quietMind', 'diamondBody'] },
+    ],
+    passive: { id: 'discipline', name: 'Discipline', desc: 'Every third basic attack that lands and each perfect dodge or parry grants a Spirit Sphere. Hold up to five for 60 s.' },
+  },
 };
 
 // Cosmetic only. Older heroes have no selection and keep their original model.

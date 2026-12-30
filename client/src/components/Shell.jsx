@@ -19,7 +19,7 @@ import { GraphicsSettings, HudSettings, PerformanceSettings, useExplorationHud }
 import Experience from './Experience.jsx';
 import { Button, Dialog, Loading, Money, Slab, toast } from './ui.jsx';
 
-const WEAPON = { warrior: 'en.sword', assassin: 'en.daggers', mage: 'en.staff', cleric: 'en.mace', bard: 'en.lute', archer: 'en.bow', necromancer: 'en.grimoire' };
+const WEAPON = { monk: 'en.knuckles', warrior: 'en.sword', assassin: 'en.daggers', mage: 'en.staff', cleric: 'en.mace', bard: 'en.lute', archer: 'en.bow', necromancer: 'en.grimoire' };
 const COMPACT_GOLD_AT = 100_000;
 
 export const ClassIcon = ({ id, className = 'size-7' }) => <ItemIcon item={{ templateId: WEAPON[id], rarity: 'common' }} className={className} style={{ color: 'var(--color-bone)' }} />;

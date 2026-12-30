@@ -206,7 +206,7 @@ function choir(f, s) {
 
 const REFLECTIONS = {
   warrior: ['snap', 'ram'], assassin: ['ambush', 'rend'], mage: ['cinder', 'glob'], cleric: ['ripple', 'sap'],
-  bard: ['burr', 'dust'], archer: ['stream', 'venom'], necromancer: ['spores', 'reap'],
+  bard: ['burr', 'dust'], archer: ['stream', 'venom'], necromancer: ['spores', 'reap'], monk: ['reap', 'dust'],
 };
 
 function mirror(f, s) {

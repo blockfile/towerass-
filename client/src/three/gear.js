@@ -88,6 +88,7 @@ export function edgeLight(weapon, material) {
 /** Weapon with its grip at the origin, pointing along +Y. `gear.side`: 'L' for the dagger in the left hand. */
 export function buildWeapon(parent, type, gear, solid, draw = false) {
   const g = joint(parent);
+  if (type === 'knuckles') gear = { rarity: 'common', region: 'entrance', ...gear, id: gear?.id || 'en.knuckles' };
   if (type === 'grimoire') gear = { rarity: 'common', region: 'entrance', ...gear, id: gear?.id || 'en.grimoire' };
   const metal = METAL[gear.region];
   const trim = TRIM[gear.rarity];

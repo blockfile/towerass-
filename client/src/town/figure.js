@@ -21,6 +21,7 @@ const IDENTITY = new THREE.Matrix4();
 
 /** Nobody walks through town with a drawn sword: weapons go on the back or the belt. */
 function stow({ joints: j }, classId) {
+  if (classId === 'monk') return;
   const held = (joint) => joint.children.find((o) => o.isGroup && !Object.values(j).includes(o));
   const put = (parent, o, p, r) => {
     parent.add(o);
@@ -186,6 +187,7 @@ export class Wardrobe {
 const AT_EASE = {
   warrior: { chest: [-0.03, -0.05, 0], head: [0.03, 0.03, 0], armR: [0.02, 0, -0.2], foreR: [-0.3, 0, 0.1], armL: [0.05, 0, 0.2], foreL: [-0.26, 0, -0.1], legR: [0.03, -0.15, -0.09], legL: [-0.06, 0.15, 0.09], shinL: [0.06, 0, 0] },
   assassin: { hips: [0, 0.18, 0.04], chest: [0.06, -0.12, -0.05], head: [0, -0.06, 0], armR: [0.12, 0, -0.32], foreR: [-0.85, 0, 0.55], armL: [0.08, 0, 0.14], foreL: [-0.3, 0, 0], legR: [0.02, -0.1, -0.12], legL: [-0.14, 0.2, 0.06], shinL: [0.2, 0, 0] },
+  monk: { chest:[.01,.12,0], head:[0,-.1,0], armR:[-.13,0,-.22], foreR:[-.55,0,.28], armL:[-.12,0,.24], foreL:[-.62,0,-.25] },
   necromancer: { chest: [.035,.14,-.03], head: [.083,-.15,.02], armR: [-.34,0,-.28], foreR: [-.9,0,.63], armL: [-.15,0,.27], foreL: [-.36,0,-.12], legR: [.065,0,-.046], legL: [-.083,0,.052] },
   mage: { chest: [-0.02, 0.06, 0], head: [0.04, -0.04, 0], armR: [-0.42, 0, 0.02], foreR: [-1.2, 0, 0.62], armL: [-0.42, 0, -0.02], foreL: [-1.15, 0, -0.62], legR: [0.03, 0, -0.03], legL: [-0.03, 0, 0.03] },
   cleric: { chest: [0, -0.04, 0], head: [0.05, 0.03, 0], armR: [-0.3, 0, 0.02], foreR: [-0.95, 0, 0.6], armL: [-0.3, 0, -0.02], foreL: [-0.9, 0, -0.6], legR: [0.04, 0, -0.03], legL: [-0.05, 0, 0.03] },

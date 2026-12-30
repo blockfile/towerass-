@@ -4,11 +4,12 @@
  *   - shows everyone else a moment in the past, between two snapshots,
  *   - plays warnings, blows and shots on the shared clock, so what flashes on screen is what the server judges.
  */
+import { spiritArt } from './spiritArt.js';
 import * as THREE from 'three';
 import { BOULDER, MINIBOSS_SCALE, PVP, SPAN, canTravel } from '@ascension/shared';
 import { frameRoom } from '../three/roomMask.js';
 import {
-  ARENA, BOUND, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, hpRegenRate, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, spiritBlock, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, hpRegenRate, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { raisedMonsters } from './raised.js';
 import { climb, frameClimb } from './climb.js';
@@ -81,6 +82,7 @@ export class Game {
     this.encounters = [];
     this.encounterArt = createEncounters(this, Actor);
     this.ground = ARENA;
+    this.spirits = spiritArt(this.root);
     this.vfx = new Vfx();
     this.root.add(this.vfx.object);
     this.vfx.calm = calm;
@@ -242,6 +244,7 @@ export class Game {
     for (const a of this.troupe ?? []) a.dispose();
     for (const p of this.props ?? []) p.dispose();
     this.encounterArt.dispose();
+    this.spirits.dispose();
     this.vfx.dispose();
     this.shots.dispose();
     this.bossEffects.dispose();
@@ -804,6 +807,16 @@ export class Game {
       case 'parry':
         if (!mine) u?.actor.play('parry');
         break;
+      case 'falcon': {
+        const target = this.units.get(e.target);
+        if (target) {
+          const at = target.actor.at(.55);
+          if (!this.calm && u) this.spirits.swoop(at, Math.atan2(at.x-u.actor.object.position.x,at.z-u.actor.object.position.z));
+          for (const dx of [-1, 1]) this.vfx.streak(at.clone().add(new THREE.Vector3(dx * 1.2, 2.5, .6)), at, '#fff1a6', { width: .19, life: .35, power: 1.6 });
+          if (mine) this.float(target, 'Falcon', 'note');
+        }
+        break;
+      }
       case 'miss':
         if (u && e.by === this.me?.id) this.float(u, 'MISS', 'miss');
         break;
@@ -1215,6 +1228,7 @@ export class Game {
       m.busyUntil = e.busy ?? m.busyUntil;
       if (e.why === 'mana') this.float(m.u, 'Not enough mana', 'note');
       else if (e.why === 'target') this.float(m.u, 'Check ally and range', 'note');
+      else if (e.what === 'asuraStrike' && e.why.includes(' ')) this.float(m.u, e.why, 'note');
       else if (e.why === 'alone') this.float(m.u, 'Nobody to help here', 'note');
     }
   }
@@ -1450,7 +1464,7 @@ export class Game {
     const now = net.now();
     const free = castOffer(m.freeCasts[id], now, held);
     const original = free ? skillOf(m, free.id, free.level ?? m.levels[id] ?? 1) : this.skill(id);
-    const s = free?.kind === 'answer' ? { ...original, castTime: false, wind: free.wind, dur: free.dur }
+    let s = free?.kind === 'answer' ? { ...original, castTime: false, wind: free.wind, dur: free.dur }
       : free?.kind === 'repeat' ? original.again ?? original : original;
     const skips = free && free.kind !== 'paid';
     const basic = id === m.skills[0];
@@ -1459,6 +1473,15 @@ export class Game {
     const ready = skips ? 0 : m.ready[id] ?? 0;
     // One that is still cooling when the hero is free is not waited for: that would cost blows.
     if (ready > Math.max(now, m.busyUntil) + SOON) return false;
+    if (m.classId === 'monk') {
+      const gate = m.u.has('openGate');
+      const reason = spiritBlock(s.id, m.u.value('spiritOrbs'), m.u.has('fury'), gate, m.mana);
+      if (reason) {
+        if (pressed) this.float(m.u, reason, 'note');
+        return false;
+      }
+      if (gate && s.id === 'asuraStrike') s = { ...s, wind: 0, dur: s.dur - s.wind };
+    }
     if (!free && m.mana < s.mana) {
       if (pressed) this.float(m.u, 'Not enough mana', 'note');
       return false;
@@ -1634,6 +1657,7 @@ export class Game {
     this.bossEffects.update(this.marks, this.rings, now, this.calm);
     keepClear([...this.marks.values(), ...this.rings.values()].flatMap((m) => m.mark ?? []));
     this.auras.update(now, dt, this.units);
+    this.spirits.update(this.units, dt, time, this.calm);
     this.unseen.update(now, dt, time, size);
     for (const u of this.units.values()) for (const [tone, sum] of Object.entries(u.sums)) if (sum.n && now - sum.since > 0.85) this.pour(u, tone, sum);
     // A clean parry stops the animation, not the clock, for an instant.
@@ -1995,7 +2019,7 @@ export class Game {
    */
   lasting(u, now) {
     const songs = [...this.auras.songs.values()].filter((o) => now < o.until).sort((a, b) => b.until - a.until);
-    const list = STATUS_ORDER.filter((id) => u.has(id)).map((id) => {
+    const list = STATUS_ORDER.filter((id) => id !== 'spiritOrbs' && u.has(id)).map((id) => {
       const { until, span, v, raised } = u.st.get(id);
       if (raised) return { id, until, span, v, raised };
       if (until !== null) return { id, until, span, v, by: u.st.get(id).by };
@@ -2038,6 +2062,7 @@ export class Game {
         lockedSkill: m.stats.cards?.usher ? null : m.grantedSkill,
         id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, levels: m.levels, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,
         charges: m.charges, maxCharges: m.maxCharges, health: m.potions.health, manaPotions: m.potions.mana, focus: u.has('focus'), down: u.down,
+        ...(m.classId === 'monk' && { spheres: u.value('spiritOrbs'), fury: u.has('fury'), gate: u.has('openGate'), drained: u.has('drained') }),
         recovery: u.bits & UNIT_FLAG.recovering ? hpRegenRate(this.stage) : 0,
         attrs: m.attrs, statuses: this.lasting(u, now),
       },

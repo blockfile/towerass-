@@ -1,3 +1,4 @@
+import { missingSkill } from '@ascension/shared';
 import { Fragment, useState } from 'react';
 import {
   BUFFS, skillBuff, cardSkill, CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
@@ -113,7 +114,8 @@ function Upgrade({ id, level, from = 0, lookup }) {
 
 /** What stands between this hero and the next level of the skill, and what to do about it. */
 function Missing({ c, id, block, onPick }) {
-  const { opens, needs } = placeOfSkill(id);
+  const { opens } = placeOfSkill(id);
+  const needs = missingSkill(c.skills, id);
   const has = needs && (c.skills[needs.id] ?? 0);
   if (block === 'max') return <p className="text-gold">This is as good as it gets.</p>;
   if (block === 'way') return <p className="text-bone-dim">Reset skills to choose this way.</p>;
@@ -195,7 +197,7 @@ function SkillStats({ s, stats, classId }) {
     <div className="mt-2 grid gap-2 text-sm text-bone-dim">
       {(!s.step || s.delay > 0 || s.castTime) && (
         <dl className="skill-costs">
-          {!s.step && <div><dt>{s.attackPaced ? 'Mana per pair' : 'Mana'}</dt><dd>{s.mana || 'Free'}</dd></div>}
+          {!s.step && <div><dt>{s.attackPaced ? 'Mana per pair' : 'Mana'}</dt><dd>{s.id === 'asuraStrike' ? 'All remaining' : s.mana || 'Free'}</dd></div>}
           {s.castTime && <div><dt>Cast time</dt><dd>{seconds(s.castSeconds)}</dd></div>}
           {s.channel && <div><dt>Channel</dt><dd>{Number(channelDuration(s).toFixed(2))} s</dd></div>}
           {s.delay > 0 && <div><dt>Impact delay</dt><dd>{s.delay} s</dd></div>}

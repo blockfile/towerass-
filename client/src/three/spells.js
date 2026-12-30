@@ -132,6 +132,14 @@ export const FX = {
     hit: (v, t, c) => { cut(v, c, 1.1); splash(v, c, 12, { gravity: -0.5, drag: 3, life: 0.7, size: 0.06 }); } },
 
   // ================================================================ weight
+  asura: { color: '#fff0b2', spark: '#ff7847',
+    cast(v, c) {
+      const p = flat(c.a);
+      v.ring(p, '#ff7935', { to: c.s.r, life: .38, width: .23, power: 1.65 });
+      v.ring(p, '#fff2bb', { to: c.s.r * .7, life: .32, width: .09, delay: .09 });
+      v.crack(c.at, c.s.r * .66, { life: 1.3 });
+      v.rubble(c.at, 10, 2.4);
+    } },
   impact: { color: '#ffe2bd', spark: '#ffab6a',
     cast: (v, c) => { v.streak(c.at, c.a, '#ffe2bd', { width: c.s.w * 0.45, life: 0.36, power: 1 }); v.puff(high(c.at, 0.2), '#8d8198', { n: 3, r: 0.5, spread: 0.3, life: 0.6, opacity: 0.5 }); },
     hit: (v, t, c) => { v.flare(c.at, c.color, 2.4 * c.big); v.ring(c.at, c.color, { to: 1.1 * c.big, life: 0.24, vertical: true, width: 0.16 }); v.rubble(t.object.position, 5, t.radius); splash(v, c, 26, { speed: 6 }); } },

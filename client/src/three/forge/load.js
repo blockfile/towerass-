@@ -2,9 +2,9 @@
 import { ITEM_TEMPLATES } from '@ascension/shared';
 import { variantKey } from '../../art/variant.js';
 
-const files = import.meta.glob(['./floors/*.js', './bows.js', './grimoires.js']);
+const files = import.meta.glob(['./floors/*.js', './bows.js', './grimoires.js', './knuckles.js']);
 const ready = new Map();
-const collections = { bow: './bows.js', grimoire: './grimoires.js' };
+const collections = { knuckles: './knuckles.js', bow: './bows.js', grimoire: './grimoires.js' };
 const fileOf = (id) => collections[ITEM_TEMPLATES[id]?.weapon] ?? `./floors/f${ITEM_TEMPLATES[id]?.floor}.js`;
 
 // The first Common weapons of a region still use the models in ../weapons.js.

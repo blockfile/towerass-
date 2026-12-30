@@ -66,10 +66,10 @@ test('every boss leaves one relic, on its own floor, with a power somebody can u
   }
 });
 
-test('all 700 floor drops, 100 boss relics and two exclusive keeper necklaces are named', () => {
+test('all 750 floor drops, 100 boss relics and two exclusive keeper necklaces are named', () => {
   assert.deepEqual(open, []);
-  assert.equal(rows.length, 700);
-  assert.equal(pieces.length, 802);
+  assert.equal(rows.length, 750);
+  assert.equal(pieces.length, 852);
   const exclusive = pieces.filter(t => t.keeper);
   assert.deepEqual(exclusive.map(t => t.floor), [60, 98]);
   for (const t of exclusive) {
@@ -181,7 +181,7 @@ test('the level a find needs rises with it, and wearableLevel is its other side'
 test('weapons roll the same attack stats and powers regardless of who picks them up', () => {
   for (const weapon of G.WEAPON_KINDS) {
     const owner = G.weaponClass(weapon).id;
-    const types = { sword: ['atk'], daggers: ['atk'], staff: ['matk'], mace: ['atk', 'matk'], lute: ['atk', 'matk'], bow: ['atk'], grimoire: ['matk'] }[weapon];
+    const types = { sword: ['atk'], daggers: ['atk'], staff: ['matk'], mace: ['atk', 'matk'], lute: ['atk', 'matk'], bow: ['atk'], grimoire: ['matk'], knuckles: ['atk'] }[weapon];
     for (let seed = 0; seed < 100; seed++) {
       const roll = classId => G.rollItem(new G.Rng(seed), { classId, templateId: 'en.' + weapon, level: 70, rarity: 'legendary' });
       const item = roll(owner);

@@ -5,7 +5,7 @@ import { BLOW, basicOf, duel, evenDice, of, press, run, throwBlow, until } from 
 // Pressing a skill in the middle of a basic blow: it begins as soon as the blow has landed, and nobody gets more done.
 
 /** One strong skill of each class that needs nothing but an enemy. */
-const SKILL = { warrior: 'rend', assassin: 'rupture', mage: 'icelance', cleric: 'radiance', bard: 'dissonance', archer: 'broadhead', necromancer: 'boneLance' };
+const SKILL = { warrior: 'rend', assassin: 'rupture', mage: 'icelance', cleric: 'radiance', bard: 'dissonance', archer: 'pinningShot', monk: 'risingPalm', necromancer: 'boneLance' };
 const ready = (classId) => {
   const d = duel({ party: [[classId, { skills: { [SKILL[classId]]: 1 } }]], dice: evenDice });
   d.h.mana = d.h.stats.mana = 1e6;

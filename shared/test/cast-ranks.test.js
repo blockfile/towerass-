@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CLASSES, SKILLS, castReduction, channelDuration, cleanCastRanks, heroStats, makeItem, placeOfSkill, skillAt, spellTiming, startingAttrs } from '../src/index.js';
 
-test('every prepared spell grows steadily through its last rank across all six classes', () => {
+test('preparation scales with rank for all classes, with a faster release for trained Asura', () => {
   const classes = new Set();
   for (const s of Object.values(SKILLS).filter(s => s.castTime)) {
     const first = skillAt(s.id);
@@ -10,7 +10,8 @@ test('every prepared spell grows steadily through its last rank across all six c
     classes.add(placeOfSkill(s.lent ?? s.id).classId);
     for (let rank = 2; rank <= s.max; rank++) {
       const skill = skillAt(s.id, rank);
-      assert.ok(skill.wind > skillAt(s.id, rank - 1).wind, s.id + ' rank ' + rank);
+      const previous = skillAt(s.id, rank - 1).wind;
+      assert.ok(s.id === 'asuraStrike' ? skill.wind < previous : skill.wind > previous, s.id + ' rank ' + rank);
       assert.ok(skill.dur > skill.wind);
       if (s.lent) assert.equal(skill.wind, skillAt(s.lent, rank).wind);
       const normal = spellTiming(skill, { speed: 100 });

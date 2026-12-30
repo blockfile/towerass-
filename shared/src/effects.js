@@ -7,6 +7,7 @@
  * but for ice on ice: that never does much.
  */
 export const ELEMENTS = {
+  neutral: { name: 'Neutral', color: '#ffe5ad' },
   blade: { name: 'Blade', color: '#e8ecf4' },
   blunt: { name: 'Blunt', color: '#e6b98a' },
   water: { name: 'Water', color: '#5aceff' },

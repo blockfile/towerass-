@@ -4,6 +4,7 @@
  * A player with `combos` also sees what effects make of a skill, theirs and their allies': they set up, wait a
  * moment for a combo, leave it to the greatest blow and keep the wrong element back. Everyone else plays as if there were no combos.
  */
+import { spiritBlock } from '@ascension/shared';
 import { CLASSES, STATUSES, TAKES, UNSEEN, WEAK, WRAITH, raisedPower, healingPower, forward, spellTiming, inShape, isBehind, isStrong, meet, skillAt, skillOf } from '@ascension/shared';
 
 /** Damage per second of an ordinary hero as a multiple of attack. */
@@ -51,8 +52,10 @@ export class Tactics {
     for (const key of this.known) {
       const { skill, free } = fight.meant(h, key.id);
       if (!free && (fight.now < (h.ready[skill.id] ?? 0) || h.mana < skill.mana)) continue;
+      const charges = fight.value(h, 'spiritOrbs');
+      if (h.classId === 'monk' && spiritBlock(skill.id, charges, h.statuses.has('fury'), h.statuses.has('openGate'), h.mana)) continue;
       const aim = this.aim(skill, prey);
-      const help = this.help(skill, me, aim);
+      const help = this.help(skill, me, aim) + (skill.spheres && charges < 5 ? Math.min(skill.spheres, 5 - charges) * 1.25 : 0);
       const harm = this.inReach(skill, me, prey) ? this.harm(skill, me, aim, prey) : 0;
       if (skill.kind !== 'aid' && skill.kind !== 'song' && !harm && !(skill.kind === 'nova' && help)) continue;
       // Whoever keeps others standing does not spend the last mana on damage.
@@ -290,6 +293,9 @@ export class Tactics {
         return time * s.value * dps * 0.7;
       case 'tempo':
         return time * s.value * dps * 0.6;
+      case 'falconPact':
+        return time * s.value * dps * .33;
+      case 'fury':
       case 'keen':
         return time * Math.min(s.value, 1 - o.stats.crit / 100) * dps * (o.stats.critDmg / 100 - 1);
       case 'flow':

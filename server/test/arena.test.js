@@ -206,6 +206,13 @@ describe('public PvP rooms', () => {
         ally.x = h.x + 1;
         ally.hp /= 2;
         tick(r, 2.1);
+        if (job.classId === 'monk') {
+          h.side.give(h, 'spiritOrbs', { value: 5, until: 20, h });
+          if (skill === 'asuraStrike') {
+            h.side.give(h, 'fury', { value: .15, until: 20, h });
+            Object.assign(h.skills, { throwSphere: 3, fury: 3 });
+          }
+        }
         if (skill === 'giveBack') {
           h.dodgePaid = false;
           h.lastDodge = r.now;

@@ -71,8 +71,8 @@ export function tunic(color) {
 }
 
 const sides = [-1, 1];
-const hairColors = { mage: '#d9ceef', cleric: '#4f2f37', bard: '#963e2b', warrior: '#743e24', archer: '#ad522a', assassin: '#302441' };
-const irisColors = { mage: '#985bea', cleric: '#218377', bard: '#68a342', warrior: '#537ca4', archer: '#27a57c', assassin: '#d8523b' };
+const hairColors = { monk: '#462436', mage: '#d9ceef', cleric: '#4f2f37', bard: '#963e2b', warrior: '#743e24', archer: '#ad522a', assassin: '#302441' };
+const irisColors = { monk: '#db692b', mage: '#985bea', cleric: '#218377', bard: '#68a342', warrior: '#537ca4', archer: '#27a57c', assassin: '#d8523b' };
 
 // Swept lash lines follow the cheek surface instead of sitting on flat decals.
 function lash(d, color, points, widths) {

@@ -30,6 +30,7 @@
 import { CLASSES } from './classes.js';
 import { PER_POINT } from './jobs.js';
 import { NECROMANCY } from './necromancy.js';
+import { MONK } from './monk.js';
 import { ARCHERY } from './archery.js';
 import { haste } from './combat.js';
 import { reactionsOf, reacts } from './effects.js';
@@ -40,6 +41,12 @@ import { WAY_ROWS, LOANS, LOAN_PRICE, lent } from './weave.js';
 import { UNSEEN } from './unseen.js';
 
 export const STATUSES = {
+  stormCharge: { name: 'Storm charge', bad: false, desc: 'Fire and ice spells deal more damage.' },
+  falconPact: { name: 'Falcon pact', bad: false, desc: 'A falcon strikes with every third arrow hit.' },
+  spiritOrbs: { name: 'Spirit Spheres', bad: false, desc: 'Up to five charges for Monk techniques. Gain one on every third successful basic attack or perfect defense.' },
+  fury: { name: 'Fury', bad: false, desc: 'Enables Asura Strike and raises critical chance.' },
+  drained: { name: 'Exhausted', bad: false, desc: 'Natural and basic attack mana recovery are suspended. Draughts and ally support still work.' },
+  openGate: { name: 'Open gate', bad: false, desc: 'Asura Strike needs four spheres and releases instantly while Fury is active.' },
   wraith: { name: 'Raised', bad: false, desc: 'Fallen monsters fight for you. Each attacks a nearby enemy every 1.2 s.' },
   ...Object.fromEntries(Object.entries(BUFFS).map(([id, { name, desc }]) => [id, { name, desc, bad: false }])),
   burn: { name: 'Burn', bad: true, desc: 'Takes fire damage every second.' },
@@ -102,6 +109,7 @@ const LAST_STEP = 0.02;
 
 const list = [
   ...ARCHERY,
+  ...MONK,
   ...NECROMANCY,
   // ================================================================ Warrior
   { id: 'strike', name: 'Strike', text: 'A wide swing for {power%} blade damage, {r} m far. Hits restore up to {gain} mana per second.', element: 'blade', kind: 'cone', r: 3, arc: 2.2, wind: 0.13, dur: 0.46, power: 1, poise: 1.6, gain: 5, clip: 'attack', fx: 'slash',
@@ -129,7 +137,7 @@ const list = [
     five: ['Works on enemies below 45% HP.', (s) => { s.execute.below = 0.45; }], ten: ['Killing with it makes it ready again.', (s) => { s.resetOnKill = true; }] },
   { id: 'battleTrance', name: 'Battle trance', text: 'Deal {aid.0.grant.0.value%} more damage and move {aid.0.grant.1.value%} faster for {aid.0.grant.0.time} s. The cry frightens enemies within {r} m for {to.0.time} s.', kind: 'aid', r: 4.5, wind: 0.05, dur: 0.3, mana: 20, cd: 22, to: [{ id: 'frightened', time: 2.5 }], aid: [{ who: 'self', grant: [{ id: 'might', time: 8, value: 0.18, up: 0.012 }, { id: 'swift', time: 8, value: 0.1 }] }], clip: 'shout', fx: 'fury',
     five: ['Lasts 11 s.', (s) => { for (const g of s.aid[0].grant) g.time = 11; }], ten: ['One chosen teammate deals 10% more damage too.', (s) => { s.aid.push({ who: 'ally', r: 9, others: true, grant: [{ id: 'might', time: 11, value: 0.1 }] }); }] },
-  { id: 'noQuarter', name: 'No quarter', text: '{mods.vsBroken%} more damage to broken enemies.', kind: 'passive', mods: { vsBroken: 0.08 } },
+  { id: 'noQuarter', name: 'No quarter', text: '{mods.vsBroken%} more damage to broken enemies. Hitting a broken foe grants {mods.shatterRush%} speed for 3 s, once every 6 s.', kind: 'passive', mods: { vsBroken: 0.08, shatterRush: .02 } },
   { id: 'skysplitter', name: 'Skysplitter', text: 'A wave of force flies {range} m ahead, {w} m wide, for {power%} blade damage and leaves enemies taking {to.0.value%} more damage for {to.0.time} s.', element: 'blade', kind: 'line', range: 12, w: 2.6, wind: 0.4, dur: 0.8, power: 7.6, poise: 16, mana: 52, cd: 24, to: [{ id: 'sunder', time: 6, value: 0.1, up: 0.005 }], clip: 'heavy', fx: 'skysplit',
     five: ['The wave is wider still.', (s) => { s.w *= 1.22; }], ten: ['Always a critical hit on a broken enemy.', (s) => { s.critIf = 'broken'; }] },
 
@@ -141,7 +149,7 @@ const list = [
     five: ['The poison lasts 9 s.', (s) => { s.to[0].time = 9; }], ten: ['Untouchable while dashing.', (s) => { s.iframes = 0.35; }] },
   { id: 'numbingDart', name: 'Numbing dart', text: 'A dart for {power%} poison damage, {range} m far. Its target deals {to.0.value%} less damage for {to.0.time} s.', element: 'poison', kind: 'shot', n: 1, spread: 0, speed: 22, range: 12, size: 0.3, wind: 0.1, dur: 0.36, power: 1.25, poise: 3, mana: 14, cd: 8, to: [{ id: 'weaken', time: 6, value: 0.14, up: 0.004 }], clip: 'cast', fx: 'dart',
     five: ['Also slows by 20%.', (s) => { s.to.push({ id: 'slow', time: 6, value: 0.2 }); }], ten: ['Goes through everything in its way.', (s) => { s.pierce = true; }] },
-  { id: 'toxicology', name: 'Toxicology', text: 'Poison, burning and bleeding do {mods.dot%} more damage.', kind: 'passive', mods: { dot: 0.08 } },
+  { id: 'toxicology', name: 'Toxicology', text: 'Poison, burning and bleeding do {mods.dot%} more damage. A hit on a poisoned foe takes {mods.toxinStep} s off Venom blade every 5 s.', kind: 'passive', mods: { dot: 0.08, toxinStep: .24 } },
   { id: 'venomCloud', name: 'Venom cloud', text: 'A cloud {r} m around the aim point stays for {time} s. Enemies in it take {power%} poison damage per second and are poisoned.', element: 'poison', kind: 'field', range: 10, r: 3, time: 6, every: 0.5, wind: 0.15, dur: 0.4, power: 0.42, poise: 2, mana: 24, cd: 13, to: [{ id: 'poison', time: 3, power: 0.3 }], clip: 'cast', fx: 'venomCloud',
     five: ['The cloud is larger still.', (s) => { s.r *= 1.12; }], ten: ['Enemies in it take 8% more damage.', (s) => { s.to.push({ id: 'sunder', time: 1.5, value: 0.08 }); }] },
   { id: 'rupture', name: 'Rupture', text: 'A cut, {r} m far, for {power%} blade damage that makes all remaining poison, burning and bleeding do its damage at once, plus {rupture%}. The wound itself then bleeds for {to.0.power%} per second over {to.0.time} s.', element: 'blade', kind: 'cone', r: 3, arc: 1.8, wind: 0.14, dur: 0.45, power: 2.2, rupture: 0.2, poise: 6, mana: 22, cd: 10, per: { rupture: 0.03 }, to: [{ id: 'bleed', time: 5, power: 0.1 }], clip: 'heavy', fx: 'rupture',
@@ -190,7 +198,7 @@ const list = [
     five: ['Goes through everything in its way.', (s) => { s.pierce = true; }], ten: ['Slows by 20% for 3 s.', (s) => { s.to.push({ id: 'slow', time: 3, value: 0.2 }); }] },
   { id: 'spellweave', name: 'Spellweave', text: 'For {aid.0.grant.0.time} s the skills of one hero within {aid.0.r} m are ready again {aid.0.grant.0.value%} sooner.', kind: 'aid', wind: 0.15, dur: 0.45, mana: 28, cd: 26, aid: [{ who: 'ally', r: 14, grant: [{ id: 'tempo', time: 10, value: 0.14, up: 0.004 }] }], clip: 'castBig', fx: 'weave',
     five: ['Mana comes back 60% faster too.', (s) => { s.aid[0].grant.push({ id: 'flow', time: 10, value: 0.6 }); }], ten: ['Lasts 14 s.', (s) => { for (const g of s.aid[0].grant) g.time = 14; }] },
-  { id: 'coldSnap', name: 'Cold snap', text: '{mods.vsSlow%} more damage to slowed, frozen or stunned enemies.', kind: 'passive', mods: { vsSlow: 0.04 } },
+  { id: 'coldSnap', name: 'Cold snap', text: '{mods.vsSlow%} more damage to slowed, frozen or stunned enemies. Hitting a frozen foe restores {mods.iceFlow%} mana every 5 s.', kind: 'passive', mods: { vsSlow: 0.04, iceFlow: .008 } },
   { id: 'blizzard', name: 'Blizzard', text: 'A snowstorm rages within {r} m of the aim point for {time} s: {power%} ice damage per second, and enemies in it are wet and {to.0.value%} slower.', element: 'ice', kind: 'field', range: 13, r: 5, time: 7, every: 0.5, castTime: true, wind: 1, dur: 1.2, power: 1.35, poise: 3, mana: 68, cd: 30, to: [{ id: 'slow', time: 1.5, value: 0.3 }, { id: 'wet', time: 3 }], clip: 'castBig', fx: 'blizzard',
     five: ['A wider storm still.', (s) => { s.r *= 1.06; }], ten: ['Allies inside take 15% less damage.', (s) => { s.aid.push({ who: 'allies', grant: [{ id: 'guard', time: 1.2, value: 0.15 }] }); }] },
 
@@ -215,7 +223,7 @@ const list = [
     five: ['Reaches further still.', (s) => { s.r *= 1.06; s.aid[0].r *= 1.1; }], ten: ['Enemies deal 6% less damage for 4 s.', (s) => { s.to.push({ id: 'weaken', time: 4, value: 0.06 }); }] },
   { id: 'blessing', name: 'Blessing', text: 'One hero within {aid.0.r} m deals {aid.0.grant.0.value%} more damage for {aid.0.grant.0.time} s. Their weapon uses Light when stronger. Enemies within {r} m cannot bear it and are frightened for {to.0.time} s.', kind: 'aid', r: 4.5, wind: 0.12, dur: 0.4, mana: 22, cd: 16, to: [{ id: 'frightened', time: 2 }], aid: [{ who: 'ally', r: 16, grant: [{ id: 'might', time: 12, value: 0.1, up: 0.004 }, { id: 'consecrated', time: 12 }] }], clip: 'castBig', fx: 'bless',
     five: ['They also move and act 8% faster.', (s) => { s.aid[0].grant.push({ id: 'swift', time: 12, value: 0.08 }); }], ten: ['Lasts 18 s.', (s) => { for (const g of s.aid[0].grant) g.time = 18; }] },
-  { id: 'devotion', name: 'Devotion', text: '{mods.hpPct%} more HP, defense, ATK and M.ATK.', kind: 'passive', mods: { hpPct: 0.02, defPct: 0.02, atkPct: 0.02 } },
+  { id: 'devotion', name: 'Devotion', text: '{mods.hpPct%} more HP, defense, ATK and M.ATK. A perfect parry takes {mods.sacredPulse} s off Aegis and Purify.', kind: 'passive', mods: { hpPct: 0.02, defPct: 0.02, atkPct: 0.02, sacredPulse: .22 } },
   { id: 'aegis', name: 'Aegis', text: 'The next blow against the ally you point at does no damage. Waits for {aid.0.grant.0.time} s.', kind: 'aid', wind: 0.1, dur: 0.35, mana: 20, cd: 28, per: { cd: -0.2 }, aid: [{ who: 'ally', r: 16, grant: [{ id: 'aegis', time: 4, value: 1 }] }], clip: 'guard', fx: 'aegis',
     five: ['Stops two blows.', (s) => { s.aid[0].grant[0].value = 2; }], ten: ['Stops three blows.', (s) => { s.aid[0].grant[0].value = 3; }] },
   { id: 'judgement', name: 'Judgement', text: 'A blade of light strikes within {r} m of the aim point for {power%} damage {delay} s after release. Enemies deal {to.0.value%} less damage and are cursed for {to.0.time} s.', element: 'light', kind: 'zone', range: 11, r: 2.8, castTime: true, wind: 0.4, delay: 0.3, dur: 0.65, power: 3.6, poise: 11, mana: 32, cd: 12, to: [{ id: 'weaken', time: 6, value: 0.1, up: 0.003 }, { id: 'cursed', time: 6, value: 0.3 }], clip: 'castBig', fx: 'judgement',
@@ -228,7 +236,7 @@ const list = [
   { id: 'chord', name: 'Struck chord', text: 'A ringing note for {power%} sound damage, {range} m far. Hits restore up to {gain} mana per second.', element: 'sound', kind: 'shot', n: 1, spread: 0, speed: 18, range: 9.5, size: 0.36, wind: 0.12, dur: 0.42, power: 1, poise: 1.4, gain: 4, clip: 'strum', fx: 'note',
     five: ['Hits restore up to 6 mana per second.', (s) => { s.gain = 6; }], ten: ['Two notes instead of one, each a little softer.', (s) => { s.n = 2; s.spread = 0.16; s.power *= 0.6; }] },
   // Hymns
-  { id: 'hymnOfValor', name: 'Hymn of valor', text: 'A song that follows you for {time} s. Allies within {r} m deal {aid.0.grant.0.value%} more damage. Their hits bypass half of elemental resistance.', kind: 'song', r: 9, time: 20, wind: 0.1, dur: 0.3, mana: 16, cd: 2, aid: [{ who: 'allies', grant: [{ id: 'might', time: 1.4, value: 0.11, up: 0.004 }] }], clip: 'strum', fx: 'songValor',
+  { id: 'hymnOfValor', name: 'Hymn of valor', text: 'A song that follows you for {time} s. Allies within {r} m deal {aid.0.grant.0.value%} more damage. Their hits bypass half of elemental resistance.', kind: 'song', r: 9, time: 20, wind: 0.1, dur: 0.3, mana: 16, cd: 2, aid: [{ who: 'allies', grant: [{ id: 'might', time: 1.4, value: 0.14, up: 0.008 }] }], clip: 'strum', fx: 'songValor',
     five: ['It also raises critical chance by 6%.', (s) => { s.aid[0].grant.push({ id: 'keen', time: 1.4, value: 0.06 }); }], ten: ['Heard twice as far away.', (s) => { s.r *= 2; }] },
   { id: 'quickstep', name: 'Quickstep', text: 'A song that follows you for {time} s. Allies within {r} m move and act {aid.0.grant.0.value%} faster.', kind: 'song', r: 9, time: 20, wind: 0.1, dur: 0.3, mana: 16, cd: 2, aid: [{ who: 'allies', grant: [{ id: 'swift', time: 1.4, value: 0.12, up: 0.002 }] }], clip: 'strum', fx: 'songSwift',
     five: ['Their skills are ready again 8% sooner.', (s) => { s.aid[0].grant.push({ id: 'tempo', time: 1.4, value: 0.08 }); }], ten: ['Heard twice as far away.', (s) => { s.r *= 2; }] },
@@ -237,7 +245,7 @@ const list = [
     five: ['They take 6% less damage.', (s) => { s.aid[0].grant.push({ id: 'guard', time: 1.4, value: 0.06 }); }], ten: ['Heard twice as far away.', (s) => { s.r *= 2; }] },
   { id: 'crescendo', name: 'Crescendo', text: 'End your song. Nearby allies keep its effect for {keepSong} s. One hero within {aid.0.r} m gains a shield worth {aid.0.shield.power%} attack. You can start another song at once. The last chord frightens enemies within {r} m for {to.0.time} s.', kind: 'aid', r: 4.5, wind: 0.2, dur: 0.5, keepSong: 10, mana: 24, cd: 20, per: { keepSong: 0.4 }, to: [{ id: 'frightened', time: 2.5 }], aid: [{ who: 'ally', r: 12, shield: { power: 0.28, time: 8 } }], clip: 'strumBig', fx: 'crescendo',
     five: ['It also heals them for 15% of your healing power.', (s) => { s.aid[0].heal = { power: 0.15 }; }], ten: ['Critical chance rises by 15% for 8 s.', (s) => { s.aid[0].grant = [{ id: 'keen', time: 8, value: 0.15 }]; }] },
-  { id: 'onTheBeat', name: 'On the beat', text: 'For 6 s after a perfect dodge or parry your songs are {mods.beat%} stronger.', kind: 'passive', mods: { beat: 0.07 } },
+  { id: 'onTheBeat', name: 'On the beat', text: 'For 6 s after a perfect dodge or parry your songs are {mods.beat%} stronger. Switching songs takes {mods.reprise} s off Crescendo every 5 s.', kind: 'passive', mods: { beat: 0.07, reprise: .16 } },
   { id: 'anthem', name: 'Anthem of the climb', text: 'For {aid.0.grant.0.time} s one hero deals {aid.0.grant.0.value%} more damage, moves {aid.0.grant.1.value%} faster and has skills ready {aid.0.grant.2.value%} sooner.', kind: 'aid', wind: 0.35, dur: 0.8, mana: 50, cd: 48, aid: [{ who: 'ally', r: 24, grant: [{ id: 'might', time: 10, value: 0.2, up: 0.005 }, { id: 'swift', time: 10, value: 0.12 }, { id: 'tempo', time: 10, value: 0.2 }] }], clip: 'strumBig', fx: 'anthem',
     five: ['Lasts {aid.0.grant.0.time} s.', (s) => { for (const g of s.aid[0].grant) g.time = 13; }], ten: ['If fallen, the chosen hero rises with 25% HP first.', (s) => { s.aid.push({ who: 'ally', r: 24, raise: { hp: 0.25, n: 1 } }); }] },
   // Dirges
@@ -300,6 +308,7 @@ export const SKILLS = Object.fromEntries([...list, ...SUPERIOR_ROWS, ...WAY_ROWS
 // Preparation at the last native rank, in seconds. Keep the first rank's
 // release, the recovery after release and the interval between pulses separate.
 const maxCast = {
+  asuraStrike: 1,
   raiseDead: 1.4, soulSiphon: 1.7, phantomHost: 4, graveMist: 1.6, deathKnell: 3,
   soulPyre: 2.2, blackProcession: 4.5, lastJudgment: 4, starlessSky: 3, graveTide: 2.5,
   fireball: 3, cinderfield: 2, starfall: 4, blizzard: 4.5, cataclysm: 5,
@@ -318,6 +327,9 @@ for (const [id, change] of Object.entries(LOANS)) {
   if (change) change(mine);
   SKILLS[lent(id)] = { ...mine, id: lent(id), lent: id, max: LOAN_PRICE };
 }
+// Preserve the standalone borrowed shot and all ten already-paid native ranks.
+SKILLS.broadhead = { ...BASE, id: 'broadhead', name: 'Barbed fletching', kind: 'passive', max: 10,
+  mods: { broadhead: .035 }, text: 'From 6 m or farther, Quick arrow and Twin shot cause bleeding for {mods.broadhead%} damage per second for 4 s. Once every 5 s.' };
 for (const s of SUPERIOR_ROWS) if (s.kind === 'chain') {
   const [a, b] = s.steps.map((id) => SKILLS[id].name);
   SKILLS[s.id].text = 'After ' + SKILLS[s.of].name + ', press the same key twice to cast ' + a + ' and ' + b + ' for free.';

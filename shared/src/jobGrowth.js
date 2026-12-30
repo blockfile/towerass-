@@ -3,6 +3,18 @@ import { SUPERIOR } from './superior.js';
 // Each listed Job level grants one point in that stat. The first 24 stay with
 // the class. Only the last 20 change when switching superior jobs.
 const levels = {
+  monk: {
+    str: [2, 6, 11, 15, 20, 25, 31, 38], int: [3, 10, 16, 23, 30, 40],
+    vit: [5, 13, 21, 28, 36], agi: [8, 18, 33], dex: [26, 35],
+  },
+  champion: {
+    str: [41, 44, 47, 50, 55, 58, 64, 70], int: [42, 45, 49, 53, 59, 62, 67],
+    dex: [52, 61, 68], agi: [56, 65],
+  },
+  ironheart: {
+    vit: [41, 44, 47, 50, 53, 55, 58, 61, 64, 67, 70],
+    str: [42, 52, 56, 62, 68], int: [45, 59], dex: [49, 65],
+  },
   warrior: {
     vit: [2, 6, 11, 13, 18, 23, 26, 30, 35, 40],
     str: [3, 10, 15, 20, 28, 31, 38],

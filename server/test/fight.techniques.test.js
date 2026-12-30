@@ -1,3 +1,4 @@
+import { onPerfect, onSongStart } from '../src/game/techniques.js';
 import { describe, expect, it } from 'vitest';
 import { SKILLS, SUPERIOR, isActive, jobSkills, pointsLeft, skillAt, skillOf, skillWords, spendPoints } from '@ascension/shared';
 import { duel, evenDice, of, press, run } from './support/arena.js';
@@ -207,8 +208,8 @@ describe('trained skills without hotkeys', () => {
     state('cursed');
     copy.state('cursed');
     foe.poise = 0;
-    copy.hit('palmSeal');
-    hit('palmSeal');
+    copy.hit('mountainFall');
+    hit('mountainFall');
     expect(foe.poise / copy.foe.poise).toBeCloseTo(1.3);
   });
 
@@ -238,5 +239,91 @@ describe('trained skills without hotkeys', () => {
     fight.reward(h, 'parry', true);
     expect(h.ready.emptyChair).toBe(13);
     expect(h.ready.requiem).toBe(10);
+  });
+});
+
+describe('promotion techniques', () => {
+  it('migrates the former attack of every promotion without moving other keys or losing ranks', () => {
+    const moves = ['armorPunch', 'webBolt', 'anchorDrop', 'blackLunge', 'thornStitch', 'inkCut', 'rainNeedle', 'meltwater', 'riverStone', 'palmSeal', 'brassBand', 'lowVespers', 'cryptFrost', 'tombSeal'];
+    for (const id of moves) {
+      const job = Object.keys(SUPERIOR).find(j => jobSkills(j).includes(id));
+      const { classId, craft } = SUPERIOR[job];
+      const old = { classId, job, level:100, jobLevel:70, skills:{ [id]:5, [craft]:1 }, slots:[id,craft], keySets:[{ slots:[id,craft] }] };
+      const next = buildOf(old);
+      expect(next.skills[id],id).toBe(5);
+      expect(next.slots,id).toEqual([null,craft]);
+      expect(next.keySets[0].slots,id).toEqual([null,craft]);
+      expect(pointsLeft(next)).toEqual(pointsLeft(old));
+    }
+  });
+  it('lets a Sharpshooter trade keys for distance bleeds, a falcon and a charged opener', () => {
+    const { h, foe, fight, hit, state } = practice('sharpshooter', ['broadhead','armorPunch']);
+    h.z = -3;
+    hit('twinShot');
+    expect(foe.statuses.has('bleed')).toBe(false);
+    h.z = -9;
+    hit('quickArrow');
+    expect(foe.statuses.has('bleed')).toBe(true);
+    state('falconPact',h);
+    const first = hit('quickArrow');
+    hit('quickArrow');
+    expect(hit('quickArrow')).toBeGreaterThan(first);
+    hit('longDraw');
+    expect(fight.value(foe,'sunder')).toBeCloseTo(.08);
+  });
+  it('works through traps and rewards switching magic elements', () => {
+    const r = practice('ranger',['webBolt']);
+    r.hit('thornSnare');
+    expect(r.foe.statuses.has('rooted')).toBe(true);
+    const m = practice('stormcaller',['rainNeedle']);
+    m.hit('arcLightning');
+    expect(m.foe.statuses.has('wet')).toBe(true);
+    expect(m.fight.value(m.h,'stormCharge')).toBe(.25);
+    const w = practice('winterwright',['meltwater']);
+    w.state('wet');
+    w.hit('icelance');
+    expect(w.h.shield).toBeGreaterThan(0);
+  });
+  it('makes Venom, Reaver and the two curse promotions play differently', () => {
+    const p = practice('plaguewright',['thornStitch']);
+    p.state('poison');
+    p.hit('venomBlade');
+    expect(p.foe.statuses.has('bleed')).toBe(true);
+    const r = practice('reaver',['blackLunge']);
+    r.state('bleed');
+    const healthy = r.hit('strike');
+    r.foe.hp = r.foe.maxHp * .4;
+    expect(r.hit('strike')).toBeGreaterThan(healthy);
+    for (const [job,trait,effect] of [['lich','cryptFrost','slow'],['harbinger','tombSeal','weaken']]) {
+      const n = practice(job,[trait]);
+      n.state('cursed');
+      n.hit('soulBolt');
+      expect(n.foe.statuses.has(effect),job).toBe(true);
+    }
+  });
+  it('rewards perfect defenses, switching songs and protecting wounded allies', () => {
+    const a = practice('holdfast',['anchorDrop']);
+    onPerfect(a.fight,a.h,'parry');
+    expect(a.foe.statuses.has('weaken')).toBe(true);
+    const d = practice('duskwalker',['inkCut']);
+    onPerfect(d.fight,d.h,'dodge');
+    expect(d.fight.value(d.h,'keen')).toBeCloseTo(.17);
+    const b = practice('warsinger',['brassBand']);
+    onSongStart(b.fight,b.h,false);
+    expect(b.h.shield).toBeFalsy();
+    onSongStart(b.fight,b.h,true);
+    expect(b.h.shield).toBeGreaterThan(0);
+    const g = practice('gravesinger',['lowVespers']);
+    g.h.ready.lastVerse = 50;
+    g.state('silenced');
+    g.hit('chord');
+    expect(g.h.ready.lastVerse).toBe(49);
+    const c = practice('wellkeeper',['riverStone']);
+    c.h.hp = 500;
+    c.hit('radiance');
+    expect(c.h.hp).toBeGreaterThan(500);
+    const t = practice('dawnhammer',['palmSeal']);
+    t.hit('mountainFall');
+    expect(t.foe.statuses.has('silenced')).toBe(true);
   });
 });

@@ -129,7 +129,7 @@ export const BOUND = {
     less: 'In reach your own hands are quicker, and stronger against one enemy.',
   },
   finishingTouch: {
-    name: 'Finishing touch', key: 'blow', at: { gap: 6, elements: { warrior: 'blade', assassin: 'blade', mage: 'arcane', necromancer: 'shadow', cleric: 'light', bard: 'sound' } }, more: { gap: 4 },
+    name: 'Finishing touch', key: 'blow', at: { gap: 6, elements: { monk: 'blunt', warrior: 'blade', assassin: 'blade', mage: 'arcane', necromancer: 'shadow', cleric: 'light', bard: 'sound' } }, more: { gap: 4 },
     does: (n) => `Once in ${n.gap} s an ordinary blow meets the effects on an enemy like a skill, and sets off the combo.`,
     gain: (n) => `once in ${n.gap} s`,
     less: 'It uses the effect up. Wait with it when a great skill is nearly ready.',

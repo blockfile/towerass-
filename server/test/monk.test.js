@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { asuraPower, learnBlock, skillAt, spiritBlock } from '@ascension/shared';
+import { duel, evenDice, of, press, run } from './support/arena.js';
+
+const skills = { gatherSpirit: 10, throwSphere: 3, fury: 3, risingPalm: 5, asuraStrike: 5, zen: 5, skySequence: 5 };
+function temple(foes = 2) {
+  const { fight, h, foe } = duel({ party: [['monk', { skills, job: 'champion', level: 99, jobLevel: 70 }]], foes, dice: evenDice });
+  const play = (skill, seconds = .7) => {
+    press(fight, h, 'cast', fight.now, { skill, tx: 0, tz: 0 });
+    return run(fight, seconds);
+  };
+  const count = () => fight.value(h, 'spiritOrbs');
+  const give = (value = 5, time = 15) => {
+    fight.give(h, 'spiritOrbs', { value, until: fight.now + 60, h });
+    fight.give(h, 'fury', { value: .18, until: fight.now + time, h });
+  };
+  return { fight, h, foe, play, give, count };
+}
+
+describe('Monk spirit economy', () => {
+  it('requires both trained skills and limits the finisher to five ranks', () => {
+    const hero = { classId:'monk', jobLevel:40, level:50 };
+    for (const [throwSphere, fury] of [[2,3],[3,2]]) {
+      expect(learnBlock({ ...hero, skills:{ throwSphere, fury } }, 'asuraStrike')).toBe('needs');
+    }
+    expect(learnBlock({ ...hero, skills:{ throwSphere:3, fury:3 } }, 'asuraStrike')).toBeNull();
+    expect(skillAt('asuraStrike',10)).toMatchObject({ level:5, wind:1, element:'neutral' });
+    expect(spiritBlock('asuraStrike',5,true,false,0)).toBeTruthy();
+    expect(spiritBlock('asuraStrike',4,true,false,100)).toBeTruthy();
+  });
+
+  it('gains once per landed basic swing, spends for Throw, and refills after Fury', () => {
+    const { play, count, fight, h } = temple();
+    expect(of(play('throwSphere'), 'deny')).toHaveLength(1);
+    fight.accuracy = evenDice;
+    for (let i=0;i<3;i++) expect(of(play('palmStrike', 1.4), 'dmg').length).toBeGreaterThan(0);
+    expect(count()).toBe(1);
+    play('gatherSpirit');
+    expect(count()).toBe(5);
+    play('throwSphere');
+    expect(count()).toBe(4);
+    expect(of(play('fury'), 'deny')).toHaveLength(1);
+    play('risingPalm');
+    expect(count()).toBe(5);
+    play('fury');
+    expect(count()).toBe(0);
+    expect(fight.value(h,'fury')).toBeGreaterThan(0);
+    play('zen');
+    expect(count()).toBe(5);
+  });
+
+  it('keeps resources on interruption and never redirects a lost target', () => {
+    const { play, give, h, fight, foe, count } = temple();
+    give();
+    play('asuraStrike',.2);
+    expect(h.casting).toBeTruthy();
+    fight.cancelCast(h);
+    expect(count()).toBe(5);
+    expect(h.ready.asuraStrike).toBe(0);
+    play('asuraStrike',.2);
+    foe.x = 15;
+    expect(of(run(fight,1.6),'dmg',{s:'asuraStrike'})).toHaveLength(0);
+    expect(count()).toBe(5);
+    expect(h.statuses.has('drained')).toBe(false);
+  });
+
+  it('rechecks Fury on release and cannot skip requirements with paid casts', () => {
+    const { play, give, h, count } = temple();
+    h.paid = { n:2, value:.2, until:100 };
+    expect(of(play('asuraStrike'),'deny')).toHaveLength(1);
+    give(5,.15);
+    expect(of(play('asuraStrike',1.7),'dmg',{s:'asuraStrike'})).toHaveLength(0);
+    expect(count()).toBe(5);
+    expect(h.paid.n).toBe(2);
+  });
+
+  it('hits one enemy, empties mana, ends Fury and blocks natural and basic recovery for ten seconds', () => {
+    const { play, give, fight, h, count } = temple();
+    give();
+    const hits = of(play('asuraStrike',2),'dmg',{s:'asuraStrike'});
+    expect(hits).toHaveLength(1);
+    expect(h.statuses.has('fury')).toBe(false);
+    expect(count()).toBe(0);
+    play('palmStrike');
+    expect(h.mana).toBe(0);
+    run(fight,9);
+    expect(h.mana).toBeGreaterThan(0);
+  });
+
+  it('can release in the short four-sphere window after a successful Champion chain', () => {
+    const { play, give, fight, h, count } = temple();
+    give(3);
+    for (let i=0;i<3;i++) play('risingPalm');
+    expect(count()).toBe(4);
+    expect(h.statuses.has('openGate')).toBe(true);
+    const events = play('asuraStrike',.16);
+    expect(of(events,'dmg',{s:'asuraStrike'})).toHaveLength(1);
+    expect(fight.value(h,'spiritOrbs')).toBe(0);
+  });
+
+  it('values both mental and physical investment and the actual mana remaining', () => {
+    const damage = (atk, str, int, mana) => {
+      const { play, give, h } = temple(1);
+      give();
+      h.stats = { ...h.stats, atk };
+      h.attrs = { ...h.attrs, str, int };
+      h.mana = mana;
+      return of(play('asuraStrike',2),'dmg',{s:'asuraStrike'})[0].n;
+    };
+    const low = damage(200,1,1,70);
+    for (const args of [[350,1,1,70],[200,80,1,70],[200,1,80,70],[200,1,1,300]]) expect(damage(...args)).toBeGreaterThan(low);
+    expect(asuraPower(1,450,50,99)).toBeLessThan(2);
+  });
+});

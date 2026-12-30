@@ -61,6 +61,7 @@ const SWORD = [['M21.5 2.5L20.5 7 10.5 17 7 13.5 17 3.5z'], ['M21.5 2.5L8.7 15.2
 
 /** One line per path: related colours, neighbours easy to tell apart. A skill that mainly gives one status shares its colour. */
 export const SKILL_COLOR = {
+  monk: '#ffab54', palmStrike: '#ffb450',
   necromancer: '#83ffed', soulBolt: '#7ce6ff',
   raiseDead: '#7affe2', boneLance: '#e5e4b8', soulKeeper: '#8ed7fc', boneMantle: '#b2fff2',
   soulSiphon: '#95d5ff', deadLetters: '#c6bcfe', phantomHost: '#44f5c8',
@@ -212,6 +213,8 @@ const CLAW = [['M4 2l5 8 .5 11L6 14z'], ['M10 1.5l5 8.5v12l-3.5-8z'], ['M16 3l4.
 
 /** Job skills carry the emblem of a related skill. The tint distinguishes the new cast on the keys. */
 const emblem = {
+  zen: 'gatherSpirit', unboundSoul: 'fury', ironBreath: 'deepBreath', mountainHeart: 'diamondBody',
+  spiritSpring: 'quietMind', crashingTide: 'risingPalm', bronzeSkin: 'rootedFeet', resoundingBell: 'bellPalm',
   soulPyre: 'fireball', blackProcession: 'phantomHost', plagueBearer: 'graveMist', lastJudgment: 'deathKnell',
   spiritWalk: 'soulBolt', deathless: 'boneMantle', nightTerrors: 'evilEye', undertaker: 'lastRites',
   falconBolt: 'broadhead', horizonShot: 'longDraw', adderNest: 'viperShot', wildHunt: 'skyfallVolley',
@@ -237,7 +240,9 @@ for (const [id, s] of Object.entries(SKILLS)) {
 }
 
 // A matching crest on the skill, equipped key and timed status.
+const falconCrest = ['#ffcf62','M1 4L10 7L16 13L21 7L31 4L27 12L21 14L24 17L20 18L16 28L12 18L7 17L11 14L5 12Z','M13 6L17 4L21 8L18 8L16 11ZM3 6L9 8L14 14ZM29 6L22 8L18 14Z'];
 const BUFF_ART = {
+  falconBolt: falconCrest, falconPact: falconCrest,
   marrowWard: ['#88efde', 'M16 2 28 7 26 20 16 30 6 20 4 7ZM16 6 8 10 10 19 16 25 22 19 24 10Z', 'M16 8 20 12 16 22 12 12ZM5 8 15 3 14 6 8 9Z'],
   ghostChoir: ['#e5b3ff', 'M6 25 10 20 11 10 16 5 21 10 22 20 26 25 18 23 16 29 14 23ZM12 12 13 17 15 18 15 14ZM20 12 17 14 17 18 19 17Z', 'M3 9 9 5 6 14 7 20 3 17ZM29 9 23 5 26 14 25 20 29 17Z'],
   hawkFocus: ['#67eac5', 'M2 9L12 11L16 16L20 11L30 9L25 16L20 17L16 24L12 17L7 16ZM16 3L20 7L16 12L12 7Z', 'M5 11L13 13L16 18ZM27 11L19 13L16 18Z'],
@@ -319,6 +324,7 @@ const PLATE = 'M7 .5h10L23.5 7v10L17 23.5H7L.5 17V7z';
 const ELEMENT = {
   water: 'M12 1C9 6 4 11 4 15a8 8 0 1 0 16 0c0-4-5-9-8-14ZM7 14l2 3 4 2c-4 1-6-1-6-5Z',
   earth: 'M1 20 9 4l4 8 3-6 7 14ZM9 10l-3 6 3-2 3 2Z',
+  neutral: 'M12 2L22 12 12 22 2 12zM12 7L7 12l5 5 5-5z',
   blade: SWORD.map(([d]) => d).join(''),
   blunt: 'M3 1.5h18l2 3v5l-2 3h-6.7V23H9.7V12.5H3l-2-3v-5z',
   fire: `${FLAME}M12 11l-3 4.5 1.5 4.5h3l1.5-4.5z`,
@@ -344,6 +350,11 @@ export function ElementIcon({ id, className = 'size-5', title }) {
 }
 
 const ITEM = {
+  knuckles: [
+    ['M2 5l3-2 3 1 3-2 3 2 3-1 4 2 1 7-4 8-12 1-4-9z'],
+    ['M4 6h3v5H4zm4-1h3v6H8zm5 0h3v6h-3zm4 1h3v5h-3z','d'],
+    ['M6 17l6-5 6 5-6 2z','l'],
+  ],
   grimoire: [
     ['M5 2h15l1 1v15H6c-1.5 0-1.5 2 0 2h15v2H5l-2-2V4z'],
     ['M6 2h2v16H6l-1 .5V3zM6 18h14v2H6l-1-1z','l'],

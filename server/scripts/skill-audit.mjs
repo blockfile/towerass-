@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { SKILLS, modsOf, placeOfSkill, skillAt, skillOf, skillWords, startingAttrs, targetedAid } from '@ascension/shared';
-import { cast, duel, evenDice, of, run } from '../test/support/arena.js';
+import { cast, duel, evenDice, of, press, run } from '../test/support/arena.js';
 
 const tested = new Set();
 const samples = [];
@@ -38,9 +38,16 @@ function exercise(base, rank) {
   if (skill.jar) skills.lent_earthshaker = 1;
   const stats = { atk: 800, matk: 800, mana: 2000, crit: 0, critDmg: 150, attrs: startingAttrs() };
   const { fight, h, foe } = duel({
-    party: [[caster, { level: 100, jobLevel: 70, job, skills, slots: Object.keys(skills), stats }], ['warrior', { level: 100 }]],
+    party: [[caster, { level: 100, jobLevel: 70, job, skills, slots: Object.keys(skills), stats }], ['warrior', { level: 100 }], ...(skill.links > 1 ? ['cleric'] : [])],
     dice: evenDice,
   });
+  if (['throwSphere', 'fury', 'asuraStrike'].includes(id)) {
+    fight.give(h, 'spiritOrbs', { value: 5, until: fight.now + 60, h });
+    if (id === 'asuraStrike') {
+      Object.assign(h.skills, { throwSphere: 3, fury: 3 });
+      fight.give(h, 'fury', { value: .18, until: fight.now + 15, h });
+    }
+  }
   assert.equal(h.stats.atk, stats.atk, id);
   assert.equal(h.stats.matk, stats.matk, id);
   h.hp = Math.floor(h.stats.hp * 0.65);
@@ -63,7 +70,10 @@ function exercise(base, rank) {
     if (s.dare) fight.reward(ally, 'parry', true);
     if (s.again || s.jar) {
       const follow = s.jar ? 'lent_earthshaker' : key;
-      cast(fight, h, follow, foe);
+      if (s.links > 1) {
+        const other = fight.heroes[2];
+        press(fight, h, 'cast', fight.now, { skill: follow, allyId: other.id, tx: other.x, tz: other.z });
+      } else cast(fight, h, follow, foe);
       const next = run(fight, 1);
       assert.equal(of(next, 'cast')[0]?.s, follow, id);
       events.push(...next);

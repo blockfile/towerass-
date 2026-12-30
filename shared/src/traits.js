@@ -27,7 +27,7 @@ const rings = {
   f40: ['mage', 'vsSlow', 'matk'],
   ce2: ['cleric', 'buffTime', 'mana'],
   ce: ['necromancer', 'cooldown', 'mana'],
-  f45: ['warrior', 'cooldown', 'atk'],
+  f45: ['monk', 'cooldown', 'atk'],
   f48: ['archer', 'speed', 'atk'],
   f50: ['cleric', 'cooldown', 'matk'],
   ki2: ['bard', 'buffTime', 'mana'],
@@ -36,7 +36,7 @@ const rings = {
   f57: ['archer', 'critDmg', 'crit'],
   f59: ['assassin', 'dot', 'atk'],
   f62: ['mage', 'castSpeed', 'matk'],
-  f64: ['warrior', 'perfectHaste', 'def'],
+  f64: ['monk', 'perfectHaste', 'def'],
   f66: ['archer', 'vsBroken', 'speed'],
   f68: ['bard', 'songRange', 'mana'],
   f70: ['mage', 'regenMana', 'matk'],
@@ -58,6 +58,7 @@ const rings = {
 };
 
 const training = {
+  monk: ['mana', 'atk', 'speed', 'hp', 'def', 'cdr'],
   assassin: ['crit', 'critDmg', 'speed', 'atk', 'hp', 'def'],
   warrior: ['atk', 'def', 'hp', 'speed', 'crit', 'critDmg'],
   archer: ['atk', 'speed', 'crit', 'critDmg', 'mana', 'hp'],
@@ -67,6 +68,7 @@ const training = {
   bard: ['speed', 'mana', 'matk', 'hp', 'def', 'atk'],
 };
 const weapons = {
+  knuckles: ['monk', { atk: 'poise', crit: 'perfectMana', speed: 'regenMana' }],
   sword: ['warrior', { atk: 'poise', crit: 'vsBroken', speed: 'riposte' }],
   daggers: ['assassin', { atk: 'dot', crit: 'critDmg', speed: 'cooldown' }],
   grimoire: ['necromancer', { atk: 'matkPct', crit: 'castSpeed', speed: 'vsStatus' }],

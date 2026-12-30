@@ -8,10 +8,12 @@
  */
 import { FIRST_JOB } from './jobs.js';
 import { DEATH_WAYS } from './necromancy.js';
+import { MONK_WAYS } from './monk.js';
 import { ARCHER_WAYS } from './archery.js';
 
 export const WAY_ROWS = [
   ...ARCHER_WAYS,
+  ...MONK_WAYS,
   ...DEATH_WAYS,
   // ---- Holdfast
   { id: 'bedrock', way: true, stats: ['vit', 'dex'], name: 'Bedrock', text: 'For {stands.time} s you stand. The next blow in that time, also a red one, does {stands.keep%} of its damage, and the ground gives it back: {stands.answer.power%} blunt damage within {stands.answer.r} m. If no blow comes, half of the wait is given back.', kind: 'aid', wind: 0, dur: 0.2, mana: 12, cd: 9, aid: [{ who: 'self' }], stands: { time: 0.8, keep: 0.45, answer: { element: 'blunt', kind: 'nova', r: 4.4, power: 4.2, poise: 14, fx: 'quake' } }, clip: 'guard', fx: 'ward',
@@ -61,6 +63,8 @@ export const WAY_ROWS = [
     five: ['The shout silences for 2.5 s.', (s) => { s.again.to.push({ id: 'silenced', time: 2.5 }); }], ten: ['Enemies who hear it deal 15% less damage.', (s) => { s.note.weaken = 0.15; }] },
 ];
 export const WAYS = {
+  champion: [['spiritSpring', 'gatherSpirit'], ['crashingTide', 'risingPalm']],
+  ironheart: [['bronzeSkin', 'stoneStance'], ['resoundingBell', 'bellPalm']],
   lich: [['spiritWalk', 'boneLance'], ['deathless', 'boneMantle']],
   harbinger: [['nightTerrors', 'graspingHands'], ['undertaker', 'graveMist']],
   sharpshooter: [['silentFlight', 'broadhead'], ['heartSeeker', 'longDraw']],
@@ -79,6 +83,7 @@ export const WAYS = {
 export const WAY_LEVEL = FIRST_JOB + 10;
 /** What may be learned from another class, and what is different about the lent form. Always as strong as level 5, without its gifts. */
 export const LOANS = {
+  tigerStep: null, bellPalm: null, lotusWard: null,
   boneLance: null, evilEye: null, graspingHands: null,
   twinShot: null, broadhead: null, pinningShot: null,
   shieldBash: null, rend: null, earthshaker: null,

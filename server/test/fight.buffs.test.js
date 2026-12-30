@@ -58,6 +58,7 @@ describe('temporary class attributes', () => {
       all[4].x = 40;
       all[6].down = true;
       all[7].online = false;
+      if (b.skill === 'fury') fight.give(h,'spiritOrbs',{ value:5, until:fight.now+30, h });
       const bonus = skillBuff(skillAt(b.skill, SKILLS[b.skill].max));
       const events = b.skill === 'steadyGrip'
         ? Array.from({ length: 3 }, () => use(fight, h, 'quickArrow')).flat()

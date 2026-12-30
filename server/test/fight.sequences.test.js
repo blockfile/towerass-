@@ -18,9 +18,9 @@ function practice(job, slots, extra = {}, foes = 1) {
 }
 
 it('a same-key chain can extend into six real casts across both jobs', () => {
-  const slots = ['judgement', 'palmSeal', 'pilgrimFlurry', 'mountainFall'];
+  const slots = ['judgement', 'radiance', 'pilgrimFlurry', 'mountainFall'];
   const { fight, play, h } = practice('dawnhammer', slots, { judgement: 5, hammerAndDawn: 2 });
-  const skills = [...Array(3).fill('judgement'), 'palmSeal', 'pilgrimFlurry', 'mountainFall'];
+  const skills = [...Array(3).fill('judgement'), 'radiance', 'pilgrimFlurry', 'mountainFall'];
   const events = skills.flatMap((id, index) => play(id, index === 0 ? 1.3 : 1));
   expect(of(events, 'cast').map(x => x.s)).toEqual(['judgement', 'hammerfall', 'dawnstroke', ...slots.slice(1)]);
   expect(of(events, 'sequence', { effect: 'finish' })).toMatchObject([{ s: 'mountainFall', count: 6 }]);
@@ -50,8 +50,8 @@ it('one payoff covers a whole flurry without granting extra links per hit or ene
 });
 
 it('real elemental reactions can extend a sequence, defensive casts spend it early', () => {
-  const { play, h } = practice('stormcaller', ['rainNeedle', 'fork', 'starfall', 'staticMantle']);
-  play('rainNeedle');
+  const { play, h } = practice('stormcaller', ['frostNova', 'fork', 'starfall', 'staticMantle']);
+  play('frostNova');
   expect(of(play('fork'), 'sequence')).toMatchObject([{ effect: 'link', count: 2 }]);
   expect(of(play('starfall', 1.25), 'sequence')).toMatchObject([{ effect: 'link', count: 3 }]);
   expect(of(play('staticMantle'), 'sequence')).toMatchObject([{ effect: 'shelter', count: 4 }]);
@@ -60,15 +60,15 @@ it('real elemental reactions can extend a sequence, defensive casts spend it ear
 });
 
 it('misses, repeated attacks, cancelled casts, expiry and falling cannot carry a chain', () => {
-  const { fight, h, play } = practice('stormcaller', ['rainNeedle', 'fork', 'sunLance', 'staticMantle']);
+  const { fight, h, play } = practice('stormcaller', ['frostNova', 'fork', 'sunLance', 'staticMantle']);
   play('fork', 1, 9);
   expect(h.sequence).toBeFalsy();
-  play('rainNeedle');
+  play('frostNova');
   play('sunLance', .12);
   fight.cancelCast(h, fight.now);
-  expect([...h.sequence.keys]).toEqual(['rainNeedle']);
-  h.ready.rainNeedle = 0;
-  play('rainNeedle');
+  expect([...h.sequence.keys]).toEqual(['frostNova']);
+  h.ready.frostNova = 0;
+  play('frostNova');
   expect(h.sequence.keys.size).toBe(1);
   run(fight, 3);
   expect(h.sequence).toBeNull();
@@ -82,8 +82,12 @@ it('misses, repeated attacks, cancelled casts, expiry and falling cannot carry a
 for (const j of Object.values(SUPERIOR)) {
   it(j.name + ' has a working independent starter, link and finisher', () => {
     const attacks = jobSkills(j.id).filter(id => SKILLS[id].advanced && SKILLS[id].power);
-    expect(attacks).toHaveLength(j.classId === 'archer' ? 2 : 3);
-    if (j.classId === 'archer') attacks.unshift(j.craft);
+    expect(attacks).toHaveLength(j.classId === 'archer' ? 1 : 2);
+    // Each promotion now chains from a base technique, leaving a hotkey free.
+    const start = { monk:'risingPalm', warrior:'rend', necromancer:'evilEye', assassin:'venomBlade',
+      mage:'frostNova', cleric:'radiance', bard:'dissonance', archer:'pinningShot' };
+    if (j.classId === 'archer') attacks.unshift('splitVolley');
+    attacks.unshift(start[j.classId]);
     const { play, h } = practice(j.id, attacks);
     const events = attacks.flatMap(id => play(id, SKILLS[id].channel ? 2.1 : 1.2));
     expect(of(events, 'sequence', { effect: 'finish' })).toMatchObject([{ s: attacks[2], count: 3 }]);

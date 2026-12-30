@@ -33,7 +33,7 @@ import { advanceJump, travelPose } from './travel.js';
 import { buildHero, clipOf, poseHumanoid, windupOf } from './humanoid.js';
 import { damp, disposeTree, ease } from './kit.js';
 
-export const CLASS_MODELS = ['warrior', 'assassin', 'mage', 'cleric', 'bard', 'archer', 'necromancer'];
+export const CLASS_MODELS = ['warrior', 'assassin', 'mage', 'cleric', 'bard', 'archer', 'necromancer', 'monk'];
 /** No boss may hide the arena behind itself. */
 const TALLEST = 4.7;
 const WIDEST = 2.4;

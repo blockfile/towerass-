@@ -21,7 +21,7 @@ import i from './floors-90-100.js';
 
 /** { [floorId]: rows } */
 export const LOOT_ROWS = { ...a, ...b, ...c, ...d, ...e, ...f, ...g, ...h, ...i };
-export const WEAPON_KINDS = ['sword', 'daggers', 'staff', 'mace', 'lute', 'bow', 'grimoire'];
+export const WEAPON_KINDS = ['sword', 'daggers', 'staff', 'mace', 'lute', 'bow', 'grimoire', 'knuckles'];
 
 /** Two of these in turn share the odd floors with the weapons. */
 const ROUND = ['gloves', 'ring', 'necklace', 'artifact', 'boots', 'helmet', 'armor'];

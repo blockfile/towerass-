@@ -9,11 +9,13 @@
  *   readies skills that are ready again at once    back: the hero returns to where the chain began
  */
 import { DEATH_JOBS } from './necromancy.js';
+import { MONK_JOBS } from './monk.js';
 import { ARCHER_JOBS } from './archery.js';
 
 const again = (...ids) => (s) => { s.readies = ids; };
 export const SUPERIOR_ROWS = [
   ...ARCHER_JOBS,
+  ...MONK_JOBS,
   ...DEATH_JOBS,
   // ================================================================ Holdfast (warrior, Bulwark)
   { id: 'aftershocks', kind: 'chain', name: 'Aftershocks', of: 'earthshaker', steps: ['aftershock', 'groundbreak'] },
@@ -121,6 +123,7 @@ export const SUPERIOR_ROWS = [
 
 /** What a perfect dodge or parry opens from job level 10 on: this old skill, free, and as `change` makes it. */
 export const CLASS_ANSWER = {
+  monk: { skill: 'gatherSpirit', text: 'Gather spirit is free and immediately fills all five spheres.', change: s => { s.spheres = 5; } },
   necromancer: { skill: 'raiseDead', text: 'Raise dead is free and calls your monsters instantly.', change: s => { s.castTime = false; s.wind = .02; s.dur = .34; } },
   archer: { skill: 'twinShot', text: 'Twin shot is free and both arrows strike critically.', change: s => { s.critIf = 'any'; } },
   warrior: { skill: 'shieldBash', text: 'Shield bash is free and fills twice as much of the Break bar.', change: (s) => { s.poise *= 2; } },
@@ -131,6 +134,10 @@ export const CLASS_ANSWER = {
 };
 /** `home`: the skill of the path that "Choose for me" leaves off the keys once the masterpiece is learned. */
 export const SUPERIOR = {
+  champion: { classId: 'monk', path: 'tempestFist', name: 'Champion', role: 'Damage', stats: ['str', 'int'], chain: 'skySequence', craft: 'zen', master: 'unboundSoul', home: 'gatherSpirit',
+    answer: { skill: 'risingPalm', text: 'Rising palm is free and deals double Break damage.', change: s => { s.poise *= 2; } } },
+  ironheart: { classId: 'monk', path: 'stillMountain', name: 'Ironheart', role: 'Tank', stats: ['vit', 'str'], chain: 'gateSequence', craft: 'ironBreath', master: 'mountainHeart', home: 'stoneStance',
+    answer: { skill: 'tigerStep', text: 'Tiger step is free and protects you for half a second.', change: s => { s.iframes = .5; } } },
   lich: { classId: 'necromancer', path: 'revenants', name: 'Lich', role: 'Damage', stats: ['int', 'dex'], chain: 'osseousChain', craft: 'soulPyre', master: 'blackProcession', home: 'boneMantle',
     answer: { skill: 'boneLance', text: 'Bone lance is free and deals twice the Break damage.', change: s => { s.poise *= 2; } } },
   harbinger: { classId: 'necromancer', path: 'hexes', name: 'Harbinger', role: 'Weakener', stats: ['int', 'vit'], chain: 'malison', craft: 'plagueBearer', master: 'lastJudgment', home: 'wakeBell',

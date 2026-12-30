@@ -11,7 +11,7 @@ describe('what a hero can cast', () => {
     const { me } = fight.view('h0');
     expect(me.skills).toEqual(['strike', 'rend', 'shieldBash']);
     expect(me.levels).toEqual({ strike: 1, shieldBash: 4, rend: 2, whirlwind: 1, noQuarter: 3, riposte: 2 });
-    expect(me.mods).toEqual({ vsBroken: SKILLS.noQuarter.mods.vsBroken * 3, riposte: SKILLS.riposte.mods.riposte * 2 });
+    expect(me.mods).toEqual({ shatterRush: .06, vsBroken: SKILLS.noQuarter.mods.vsBroken * 3, riposte: SKILLS.riposte.mods.riposte * 2 });
   });
 
   it('counts the skills on the keys in their order and leaves empty keys out', () => {
@@ -77,12 +77,19 @@ describe('what a hero can cast', () => {
 describe('every skill', () => {
   for (const classId of CLASS_IDS) {
     it(`of the ${CLASSES[classId].name} works at levels 1, 5 and 10`, () => {
-      for (const id of classSkills(classId).filter(isActive)) for (const level of [1, 5, 10]) {
+      for (const id of classSkills(classId).filter(isActive)) for (const level of new Set([1, 5, SKILLS[id].max])) {
         const party = [[classId, { level: 60, skills: { [id]: level } }], 'warrior', 'mage'];
         const { fight, h } = duel({ party, foes: 3 });
         fight.heroes[1].hp *= 0.3;
         if (id === 'callBack') fight.fall(fight.heroes[2]);
         const skill = skillAt(id, level);
+        if (classId === 'monk') {
+          fight.give(h, 'spiritOrbs', { value: 5, until: 20, h });
+          if (id === 'asuraStrike') {
+            fight.give(h, 'fury', { value: .15, until: 20, h });
+            Object.assign(h.skills, { throwSphere: 3, fury: 3 });
+          }
+        }
         cast(fight, h, id, targetedAid(skill) ? fight.heroes[id === 'callBack' ? 2 : 1] : undefined);
         const events = run(fight, 9);
         expect(of(events, 'cast')[0], id).toMatchObject({ id: 1, s: id, l: level });
@@ -94,7 +101,7 @@ describe('every skill', () => {
 
   it('is built from parts the engine knows', () => {
     const known = {
-      skill: 'id name text kind element r arc w range n spread speed size blast bolts castTime channel wind dur delay time every hits power poise mana cd gain gainEvery to aid clip fx max level mods pierce sides repeatPower iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent emblem advanced opens requires bridge finish arrow attackPaced links linkWindow',
+      skill: 'id spheres name text kind element r arc w range n spread speed size blast bolts castTime channel wind dur delay time every hits power poise mana cd gain gainEvery to aid clip fx max level mods pierce sides repeatPower iframes mendOnHit execute critIf rupture keep spreadTo resetOnKill freshDodges leaves leavesTime lingers keepSong of steps step stats ends master fever back readies way stands again price paid freeLow jar jars mirror grows trail len word wordHeal wordSoon thread hand home dare rest note lent emblem advanced opens requires bridge finish arrow attackPaced links linkWindow',
       aid: 'who r others onHit everyHit heal shield grant mana cleanse raise', heal: 'power self low regen', shield: 'power hpPct ownHpPct time self', raise: 'hp n mercy up', status: 'id time value power lesser',
     };
     const check = (what, o, id) => expect(Object.keys(o).filter((k) => !known[what].split(' ').includes(k)), `${id} ${what}`).toEqual([]);

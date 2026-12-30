@@ -53,9 +53,10 @@ test('all added equipment and relics have a painter on their floor', async () =>
 test('each forged weapon builds in hand, including both daggers and the parts used by skills', async () => {
   const forge = await recipes(new URL('../src/three/forge/floors/', import.meta.url));
   const { default: bows } = await import('../src/three/forge/bows.js');
+  const { default: knuckles } = await import('../src/three/forge/knuckles.js');
   const { default: books } = await import('../src/three/forge/grimoires.js');
-  for (const [id, recipe] of Object.entries({ ...bows, ...books })) forge.set(id, recipe);
-  const expected = pieces.filter((t) => t.weapon && (['bow', 'grimoire'].includes(t.weapon) || !/^[a-z]{2}\./.test(t.id)));
+  for (const [id, recipe] of Object.entries({ ...bows, ...books, ...knuckles })) forge.set(id, recipe);
+  const expected = pieces.filter((t) => t.weapon && (['bow', 'grimoire', 'knuckles'].includes(t.weapon) || !/^[a-z]{2}\./.test(t.id)));
   assert.deepEqual([...forge.keys()].sort(), expected.map((t) => t.id).sort());
   for (const t of expected) checkWeapon(t, forge.get(t.id));
 });
@@ -70,7 +71,7 @@ test('every rarity keeps its weapon within the hand budget and supports its skil
 
 function checkWeapon({ id: template, weapon }, recipe, rarity) {
   const id = variantKey(template, rarity) ?? template;
-  for (const side of weapon === 'daggers' ? ['R', 'L'] : ['R']) {
+  for (const side of ['daggers', 'knuckles'].includes(weapon) ? ['R', 'L'] : ['R']) {
     const made = forgeForHand(template, recipe, { side, trim: '#e9a640' });
     assert.ok(made.body && triangles(made) <= 900, id);
     for (const mesh of [made.body, made.strings, made.light, made.orb?.geometry].filter(Boolean)) {

@@ -51,7 +51,7 @@ export const NECROMANCY = [
     { to: [curse(6)], ten: ['The curse lasts 9 s.', s => { s.to[0].time = 9; }] }),
   zone('graspingHands', 'Grasping hands', 'Hands rise from the soil within {r} m. Deal {power%} arcane damage and root enemies for {to.0.time} s.', 1.8, 18, 10,
     { element: 'arcane', to: [root(2.1)], fx: 'grip', ten: ['Root for 3 s.', s => { s.to[0].time = 3; }] }),
-  passive('graveChill', 'Grave chill', { vsStatus: .016 }, 'Deal {mods.vsStatus%} more damage to afflicted enemies.'),
+  passive('graveChill', 'Grave chill', { vsStatus: .016, grimHarvest: .005 }, 'Deal {mods.vsStatus%} more damage to afflicted enemies. Soul bolt on a cursed foe restores {mods.grimHarvest%} HP once every 5 s.'),
   { id: 'wakeBell', name: 'Wake bell', kind: 'aid', mana: 23, cd: 21, wind: .2, dur: .56, clip: 'cast', fx: 'bless',
     text: 'Choose an ally within {aid.0.r} m or yourself. Reduce damage taken by {aid.0.grant.0.value%} for {aid.0.grant.0.time} s.',
     aid: [{ who: 'ally', r: 11, grant: [shroud(6, .14)] }], five: ['Protection lasts 2 s longer.', s => { s.aid[0].grant[0].time += 2; }],
