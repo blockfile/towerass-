@@ -29,6 +29,17 @@
 .encounter-task[data-secondary] strong { color:#9eebdc; font-size:14px; }
 .encounter-task b { display: block; color: #8ef1df; font-variant-numeric:tabular-nums; }
 .encounter-task span { display: block; margin-top: 3px; }
+.encounter-task[data-expedition] {
+  border-color: #4e908b; border-left-color: #75fadb;
+  background: radial-gradient(ellipse at top left,#23505a,#0b192cf5 86%);
+}
+.encounter-task[data-expedition] small { display:block; text-transform:uppercase; letter-spacing:.12em; color:#8afde4; font:800 .78em var(--font-body); }
+.expedition-actions { display:flex; gap:4px; margin-top:5px; pointer-events:auto; }
+.expedition-actions button {
+  min-height:32px; flex:1; padding:3px; color:#b4fff1; font-weight:700; line-height:1.1;
+  background:linear-gradient(#21505d,#132e40); border:1px solid #519491; border-radius:5px;
+}
+.expedition-actions button:hover, .expedition-actions button:focus-visible, .expedition-actions button[aria-pressed=true] { color:#fff4be; border-color:#ffce80; }
 .gate-objective { display:block; font-size:.85em; line-height:1.15; margin-bottom:3px; color:#e2ecfa; }
 .combat-hud:has(.encounter-panel) .hud-bound { top:auto; bottom: calc(13vh + 62px); }
 @media(max-width:1000px), (max-height:620px) {
@@ -42,7 +53,8 @@
     right: var(--right); top: calc(var(--top) + 171px); width: min(44vw, 182px);
     font-size:11px; line-height:1.22;
   }
-  .encounter-panel.at-way { top: calc(var(--top) + 290px); }
+  .encounter-panel.at-way { top: calc(var(--top) + 106px); left:var(--left); width:min(44vw, 184px); }
+  .combat-hud:not(.uses-touch):has(.battle-strip) .hud-directions { bottom:calc(65px + env(safe-area-inset-bottom)); }
   .encounter-panel.at-boss { top: calc(var(--top) + 227px); }
   .encounter-task[data-secondary] strong { display:none; }
   .encounter-task span { margin-top:1px; }

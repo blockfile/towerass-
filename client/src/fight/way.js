@@ -42,6 +42,9 @@ function setRoute(game) {
   const cells = openCells(lab, picks);
   w.goals = lab.stops[i]?.map((r) => r.cell) ?? [lab.stair];
   w.routes = w.goals.map((goal) => compass(cells, [goal]));
+  // Keep exact graph coordinates. Network markers are rounded for drawing.
+  w.detours = lab.sites.map(p => p.leg === i && room == null
+    ? compass(cells, [{ ax: p.x, az: p.z }]) : null);
   w.map = cells;
   w.auto = null;
   game.ground = ground(room == null ? cells : [w.goals[room]]);
@@ -88,6 +91,9 @@ export function wayEvent(game, e) {
   }
   if (e.k === 'discovery') {
     w.finds.push(e.find);
+    if (['beacons', 'vigil', 'salvage', 'resonance'].includes(e.find)) {
+      game.puff(m.x, m.z, '#68ffdb', 20, .7);
+    }
     game.float(m.u, e.message ?? e.find, 'note');
   }
   if (e.k === 'find') {
@@ -103,12 +109,25 @@ export function wayEvent(game, e) {
   }
 }
 
+export function followLandmark(game, markers) {
+  const w = game.path;
+  if (!w || game.stage !== 'way' || w.gate?.at) return;
+  const distance = m => w.detours[m.site]?.(game.me.x, game.me.z)?.left ?? Infinity;
+  const near = markers.reduce((a, b) => distance(a) <= distance(b) ? a : b);
+  if (!Number.isFinite(distance(near))) return;
+  game.input?.releaseMovement();
+  w.auto = 'site' + near.site;
+}
+
 export function walk(game, ix, iz) {
   const w = game.path;
   const m = game.me;
   if (!w || game.stage !== 'way') return [ix, iz];
   if (ix || iz) w.auto = null;
-  const next = w.routes[w.auto]?.(m.x, m.z);
+  const site = typeof w.auto === 'string' && w.lab.sites[Number(w.auto.slice(4))];
+  if (site && (Math.hypot(site.x - m.x, site.z - m.z) <= .85 ||
+      !game.encounters.some(e => e.optional && e.markers.some(p => p.id === w.auto)))) w.auto = null;
+  const next = site && w.auto ? w.detours[Number(w.auto.slice(4))]?.(m.x, m.z) : w.routes[w.auto]?.(m.x, m.z);
   if (next && !w.gate?.at) {
     const x = next.x - m.x, z = next.z - m.z;
     const d = Math.max(Math.hypot(x, z), 0.25);

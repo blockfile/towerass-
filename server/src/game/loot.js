@@ -51,13 +51,15 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
   const purse = signs.includes('purse') ? share : 0;
   const jars = Math.max(0, signs.filter(id => id === 'jar').length - Number(signs.includes('merchant')));
   const bonuses = {
-    puzzle: PUZZLE_GOLD / 100, cache: .15, vault: .35, rescue: .10, defense: .10, banner: .10,
+    courier: .12, snare: .1, battery: .15,
+    puzzle: PUZZLE_GOLD / 100, cache: .15, vault: .35, rescue: .10, defense: .10, banner: .10, resonance: .15,
     treasure: .20, shrine: .25, mimic: .30, hunter: .40, variant: .25, hidden: .40,
   };
   const extra = Object.entries(bonuses).reduce((sum, [key, value]) => sum + (signs.includes(key) ? value : 0), 0);
   out.gold += Math.round(out.gold * (purse * SIGNS.purse.gold + jars * JAR.gold + extra));
   const embers = ['vault', 'shrine', 'merchant'].filter(key => signs.includes(key)).length * .5;
   add('ember', Math.round(out.materials.ember * (purse * SIGNS.purse.ember + embers)));
+  if (signs.includes('salvage')) add('ember', Math.max(1, Math.round(out.materials.ember * .25)));
 
   // A relic comes in place of an ordinary find.
   const found = rollFind(rng, difficultyId);

@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Vector3 } from 'three';
+import { followLandmark } from './way.js';
 import './encounterPanel.css';
 
-const bad = new Set(['crack', 'danger', 'frost', 'poison', 'ambush', 'judgment', 'nova', 'rift', 'trap', 'bridge', 'gravity']);
+const bad = new Set(['crack', 'danger', 'shell', 'frost', 'poison', 'ambush', 'judgment', 'nova', 'rift', 'trap', 'bridge', 'gravity']);
 // Use the live scene camera even while React and the network are idle.
 function Label({ game, marker }) {
   const ref = useRef();
@@ -44,10 +45,16 @@ export default function EncounterPanel({ game, encounters }) {
       </div>
       <aside className={'encounter-panel at-' + game.stage} aria-label="Current objectives">
         {encounters.map((e, i) => (
-          <div key={e.title} className="encounter-task" data-secondary={i > 0 || undefined}>
+          <div key={e.title} className="encounter-task" data-secondary={i > 0 || undefined} data-expedition={e.optional || undefined}>
+            {e.optional && <small>Optional · Explore</small>}
             <strong>{e.title}</strong>
             {e.progress && <b>{e.progress}</b>}
             <span>{e.hint}</span>
+            {e.optional && <div className="expedition-actions">
+              {e.chooseSite ? e.markers.map(m =>
+                <button key={m.id} type="button" aria-pressed={game.path?.auto === m.id} onClick={() => followLandmark(game, [m])}>{m.label}</button>)
+                : <button type="button" onClick={() => followLandmark(game, e.markers)}>Go to nearest</button>}
+            </div>}
           </div>
         ))}
       </aside>

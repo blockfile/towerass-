@@ -8,13 +8,21 @@ export const OBJECTIVES = {
   rush: { name: 'Boss rush', hint: 'Duel the champions in succession. Each one is faster.' },
   vault: { name: 'Forbidden vault', hint: 'Hold the vault between blasts for +35% gold and +50% embers. Clear the guards to leave.' },
   seals: { name: 'Seal destruction', hint: 'Shoot the seals or stand on them. Each one cuts boss HP by 2%.' },
+  escort: { name: 'The last courier', hint: 'Stay in the courier’s circle to lead them to safety for +12% gold, or defeat the guards.' },
+  snare: { name: 'Turn the tables', hint: 'Lure enemies into the trap to break their guard for +10% gold. Defeat the pack to leave.' },
+  battery: { name: 'Friendly fire', hint: 'Bait a shell onto the cannon seal, then dodge. Silence it for +15% gold or defeat its crew.' },
 };
 
 const cycle = ['hunt', 'defend', 'seals', 'survive', 'rescue', 'rush', 'clear'];
 export function objectiveAt(floor, stop, lane, fork) {
   // Teach the basic route first. A vault is always a choice, never compulsory.
-  if (floor === 1) return 'clear';
+  if (floor === 1) return stop === 0 ? 'clear' : lane ? 'escort' : 'hunt';
   if (fork && floor > 3 && (floor + stop) % 3 === 0 && lane === (floor % 2)) return 'vault';
+  // Keep the first encounter legible. Beyond it one approach offers a tactical
+  // alternative. Which side carries it changes between stops.
+  if (stop && lane === (fork ? (floor + stop) % 2 : 0)) {
+    return ['escort', 'snare', 'battery'][(floor + stop) % 3];
+  }
   const slot = (floor + Math.floor(floor / 7) + stop * 2 + lane) % cycle.length;
   return cycle[slot];
 }

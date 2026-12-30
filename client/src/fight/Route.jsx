@@ -8,15 +8,19 @@ const color = { purse: '#ffce68', heart: '#ff96ac', sword: '#9bd8ff', crown: '#d
 function DungeonMap({ game, pair, leg }) {
   const { x, z, id, yaw } = game.me;
   const { goals, map: cells, lab, jars, auto } = game.path;
-  const nook = game.encounters.flatMap(e => e.markers).find(m => m.id === 'nook' || m.id === 'glint');
+  const markers = game.encounters.flatMap(e => e.markers);
+  const nook = markers.find(m => m.id === 'nook' || m.id === 'glint');
+  const sites = markers.filter(m => m.site != null);
   const hidden = nook?.id === 'glint';
   const jar = lab.jars[0];
   const map = hidden ? cells.filter(c => c.bx !== jar.x || c.bz !== jar.z) : cells;
-  const frame = nook ? [...goals, { ax: nook.x, bx: nook.x, az: nook.z, bz: nook.z }] : goals;
+  const frame = [...goals, ...[...sites, nook].filter(Boolean).map(p => ({ ax: p.x, bx: p.x, az: p.z, bz: p.z }))];
   const { cx, cz, span, scale } = mapFrame(x, z, frame);
   return (
     <svg viewBox={[cx - span / 2, cz - span / 2, span, span].join(' ')} className="dungeon-map" aria-label="Passages, treasure and party">
-      {map.map((c, k) => <line key={k} x1={c.ax} y1={c.az} x2={c.bx} y2={c.bz} stroke="#526487" strokeWidth={2 * c.r} strokeLinecap="round" />)}
+      {['edge','bed'].map(layer => <g key={layer} strokeLinecap="round" stroke={layer === 'edge' ? '#889bb0' : '#405675'}>
+        {map.map((c, k) => <line key={k} x1={c.ax} y1={c.az} x2={c.bx} y2={c.bz} strokeWidth={2 * c.r + (layer === 'edge' ? .72 * scale : 0)} />)}
+      </g>)}
       {map.map((c, k) => <line key={k} x1={c.ax} y1={c.az} x2={c.bx} y2={c.bz} stroke="#a4c2dc" strokeWidth={.65 * scale} strokeDasharray={1.2 * scale} />)}
       {goals.map((c, k) => (
         <g key={k} transform={`translate(${(c.ax + c.bx) / 2} ${(c.az + c.bz) / 2}) scale(${scale})`} fill={color[pair?.[k]] ?? '#f7d681'}>
@@ -27,6 +31,10 @@ function DungeonMap({ game, pair, leg }) {
       ))}
       {lab.jars.map((j, k) => !hidden && j.leg <= leg && !jars.includes(k) && <circle key={k} cx={j.x} cy={j.z} r={1.25 * scale} fill="#7ff0e0" />)}
       {nook && <path transform={`translate(${nook.x} ${nook.z}) scale(${scale})`} d="M0-3 1-1 3 0 1 1 0 3-1 1-3 0-1-1Z" fill="#ffdc86" stroke="#382243" strokeWidth=".5" />}
+      {sites.map(m => <g key={m.id} transform={`translate(${m.x} ${m.z}) scale(${scale})`}>
+        <circle r="2.4" fill={m.id === auto ? '#dbfff8' : '#0f2531'} stroke="#60efcd" strokeWidth=".6" />
+        <path d="M0-1.55 1.45 0 0 1.55-1.45 0Z" fill={m.id === auto ? '#103840' : '#7fffec'} />
+      </g>)}
       {game.heroes().map(h => h.id !== id && <circle key={h.id} cx={h.x} cy={h.z} r={1.8 * scale} stroke="#171328" strokeWidth=".6" fill="#85c4ff" />)}
       <g transform={`translate(${x} ${z}) scale(${scale}) rotate(${180 - yaw * 180 / Math.PI})`}>
         <circle r="4" fill="#123240" stroke="#7af2e1" strokeWidth=".5" />

@@ -3,6 +3,7 @@ import { trials } from './trials.js';
 import { terrain } from './terrain.js';
 import { raid } from './raid.js';
 import { discoveries } from './discoveries.js';
+import { tickExpedition } from './expedition.js';
 import { initLoadout, barView, useItem } from './loadout.js';
 import { initCards, startRoom } from './cardActions.js';
 /**
@@ -178,6 +179,7 @@ export class Fight {
       if (this.stage === 'way') this.runWay(dt);
       if (this.lab && !this.result) {
         if (!this.puzzle) this.tickDiscoveries(dt);
+        tickExpedition(this, dt);
         if (this.stage === 'wave') this.tickTrial(dt);
       }
       if (this.stage === 'boss') this.tickRaid(dt);
@@ -244,7 +246,7 @@ export class Fight {
 
   encounters() {
     if (this.result) return [];
-    return [this.trialView, this.terrainView, this.discoveryView, this.raidView].filter(Boolean);
+    return [this.trialView, this.terrainView, this.expeditionView, this.discoveryView, this.raidView].filter(Boolean);
   }
 
   view(characterId) {

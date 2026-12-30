@@ -75,6 +75,10 @@ At the forge every try up to +4 works. After that a try can fail, and its chance
 
 In town and dungeon passages, hold **Tab** to sprint at 1.55× speed and press **Space** to jump. You can sprint while following a route. Jumping keeps the same collision rules as walking. In enemy rooms, Space returns to dodge.
 
+Teal diamonds on the dungeon map mark optional stops. Use **Go to nearest** or walk there yourself. The gold room and stair controls still take you along the main route. Floors 2–99 change their optional challenge with the daily map at midnight UTC. A run keeps the map it started with.
+
+At a pair of shrines, gather a majority of the active party at one blessing. At linked crystals, split up and hold both at once. Solo heroes can tune them in sequence. Gold and ember bonuses pay out on victory. A weakened boss starts the fight with less HP. Retrying from the stairs skips these bonuses.
+
 The 100 floors use daily layouts that change at midnight UTC. Walk with the movement controls or select a route to follow it. Moving manually cancels automatic walking. A party takes one route together. Once half the online heroes gather at a gate, the others have eight seconds to join before they are brought along.
 
 - A purse gives extra gold and embers. A crown adds an elite enemy for a chance at an extra item and more job EXP. These rewards and the 10% extra gold per jar require a victory.

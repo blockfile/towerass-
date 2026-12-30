@@ -8,8 +8,8 @@ import { roomMask, roomShader } from './roomMask.js';
 // edge even on a blue tide or a green pool, while a refuge has a double rim.
 const families = {
   seek: ['switch', 'chest', 'vault', 'merchant', 'shrine', 'secret', 'brazier', 'star', 'choir', 'tracks', 'spoor', 'keeper'],
-  protect: ['crystal', 'captive', 'portal', 'platform', 'banner', 'flame', 'torch', 'safe'],
-  destroy: ['root', 'seal', 'ice'],
+  protect: ['crystal', 'captive', 'courier', 'snare', 'portal', 'platform', 'banner', 'flame', 'torch', 'safe'],
+  destroy: ['root', 'seal', 'ice', 'cannon'],
   prey: ['hunt', 'elite', 'hunter', 'variant', 'hidden', 'mimic', 'mirror'],
 };
 const familyOf = new Map(Object.entries(families).flatMap(([family, kinds]) => kinds.map(k => [k, family])));
@@ -200,6 +200,14 @@ export function createEncounters(game) {
           const reach = m.outer ? game.ground.reach + Math.hypot(x - game.ground.x, z - game.ground.z) : m.r;
           ring.scale.setScalar(reach + .3);
           if (prop && m.id === 'nook' && kind !== 'tracks') prop.position.set(1.2, 0, -.15);
+          if (kind === 'shell' && prop && !game.calm) {
+            // The warning stays at the server's impact point. Only the shell flies.
+            const gun = view[i].markers.find(other => other.kind === 'cannon');
+            if (gun) {
+              const left = 1 - u.elapsed.value;
+              prop.position.set((gun.x - x) * left, 1.48 * left + 13 * left * (1 - left), (gun.z - z) * left);
+            }
+          }
           if (floating) {
             floating.position.y = (m.kind === 'platform' ? .14 : .064) * Math.sin(time * 2.6);
             if (m.kind === 'crystal') floating.rotation.y = time * .83;

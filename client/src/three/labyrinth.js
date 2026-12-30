@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { PAVING, Prop, Site, arch, banner, brazier, column, mix, shade } from './arenaKit.js';
+import { INLAY, PAVING, Prop, Site, arch, banner, brazier, column, mix, shade } from './arenaKit.js';
+import { bridgeDeck, entranceSeal, landscape, realms } from './expeditionArt.js';
 import { box, cyl, octa, torus } from './kit.js';
 import { STAIR } from './stair.js';
-import { WAY } from '@ascension/shared';
+import { WAY, regionOf } from '@ascension/shared';
 
 export const LOOKS = {
   entrance: { stone: '#7a7280', accent: '#978a92', wall: '#5c5566', bed: 'courses', deep: '#171127' },
@@ -18,39 +19,63 @@ const off = (c, x, z) => { const [dx, dz] = [c.bx - c.ax, c.bz - c.az]; const l 
 export function buildLab(lab, floorId, look, signs, taken) {
   const s = new Site(floorId + 500);
   const all = [...new Set([...lab.legs.flat(), ...lab.stops.flat().flatMap((r) => [r.cell, ...r.in, ...r.out])])];
-  const rooms = all.filter((c) => c.k === 'room' || c.k === 'stair' || c.k === 'nook');
+  const rooms = all.filter(c => c.k !== 'lane');
+  const region = regionOf(floorId).id;
+  const realm = realms[region];
   const rock = (x, z, but) => { let d = 99; for (const c of all) if (c !== but) d = Math.min(d, off(c, x, z)); return d; };
-  const shift = (from, x, z) => { const p = s.ground.pos; for (let i = from; i < p.length; i += 3) { p[i] += x; p[i + 2] += z; } };
-  // One bed of flagstones under all passages and halls; its ragged rim lies under the walls.
+  // The backdrop covers the entire walk, including the longest daily route.
   const [x0, x1] = [Math.min(...all.map((c) => Math.min(c.ax, c.bx) - c.r)) - 1, Math.max(...all.map((c) => Math.max(c.ax, c.bx) + c.r)) + 1];
   const [z0, z1] = [lab.stair.az - lab.stair.r - 1, WAY.z + 1];
-  for (let z = z0; z < z1; z += 1.06) for (let x = x0 + s.rand(); x < x1;) {
-    const w = s.range(1.1, 2.1);
-    const d = rock(x + w / 2, z + 0.5);
-    if (d < 0.55 && !rooms.some((r) => off(r, x + w / 2, z + 0.5) < -0.2)) {
-      const k = s.range(0.68, 0.92);
-      const y = -0.01 - s.rand() * 0.02;
-      s.ground.face([[x + 0.03, z + 0.03], [x + w - 0.03, z + 0.03], [x + w - 0.03, z + 1.03], [x + 0.03, z + 1.03]], y, () => shade(look.stone, k));
-      s.ground.face([[x, z], [x + w, z], [x + w, z + 1.06], [x, z + 1.06]], -0.09, () => shade(look.stone, 0.3));
-    }
-    x += w;
-  }
-  for (const r of rooms) for (const [cx, cz] of r.ax === r.bx ? [[r.ax, r.az]] : [[(r.ax + r.bx) / 2, (r.az + r.bz) / 2]]) {
+  all.filter(c => c.k === 'lane').forEach((c, i) => bridgeDeck(s, c, look, region, i));
+  for (const r of rooms) {
     const from = s.ground.pos.length;
-    const R = r.r + Math.abs(r.bx - r.ax) / 2;
-    s.pave(PAVING[r.k === 'stair' ? 'rings' : r.ax === r.bx ? look.bed : 'courses'](s.rand, {}), { tint: (x, z, i) => (i % 5 ? look.stone : mix(look.stone, look.accent, 0.4)), r: R, skip: 0 });
-    shift(from, cx, cz);
+    const half = Math.abs(r.bx - r.ax) / 2;
+    const pattern = r.k === 'room' ? (half && look.bed === 'rings' ? 'herring' : look.bed) : r === lab.start ? look.bed : 'rings';
+    s.pave(PAVING[pattern](s.rand, {}), { tint: (x, z, i) => (i % 5 ? look.stone : mix(look.stone, look.accent, .45)), r: r.r });
+    if (r === lab.start || r.k === 'stair') {
+      entranceSeal(s, region, r.r);
+    } else if (r.k === 'hall') {
+      s.inlay(INLAY.compass(s, 6, r.r - 1.65), { tint: realm.trim, missing: 0 });
+    } else if (r.k === 'room') {
+      const motif = ['star', 'rings', 'rose'][(floorId + rooms.indexOf(r)) % 3];
+      const design = motif === 'rings' ? INLAY.rings(s, [r.r - 1.5, r.r - 1.1])
+        : motif === 'rose' ? INLAY.rose(s, 6, r.r - 1.2) : INLAY.star(s, 7, 2, r.r - 1.25);
+      s.inlay(design, { tint: mix(look.stone, realm.trim, .58), strength: .85, width: .74 });
+    }
+    // Stretch only the middle of long galleries, preserving their round ends.
+    const p = s.ground.pos;
+    for (let i = from; i < p.length; i += 3) {
+      p[i] += (r.ax + r.bx) / 2 + half * THREE.MathUtils.clamp(p[i] / (r.r * .45), -1, 1);
+      p[i + 2] += r.az;
+    }
   }
-  // A wall is as high as the rock behind it is deep, divided by 1.6: so none ever hides the ground behind it.
-  const block = (x, z, ry) => {
+  // Low rails reveal the chasm and the next island. Only enclosed chambers
+  // get tall buttresses, with clearance for the camera on the near edge.
+  let stone = 0;
+  const block = (c, x, z, ry) => {
+    const rot = [0, ry, 0];
+    const bridge = c.k === 'lane' || c.k === 'hall';
+    const pier = ++stone % 4 === 0;
+    s.all.add(box(1.34, 2.84, .82), shade(look.wall, .58), { p: [x, -1.4, z], r: rot, ao: .56 });
+    if (bridge) {
+      s.all.add(box(1.32, .28, .84), look.wall, { p: [x, .135, z], r: rot });
+      s.all.add(box(1.32, .085, .7), mix(look.accent, realm.trim, .51), { p: [x, .315, z], r: rot });
+      if (pier) {
+        s.all.add(box(.62, 1.25, .88), look.wall, { p: [x, .22, z], r: rot });
+        s.all.add(box(.7, .12, .94), realm.trim, { p: [x, .875, z], r: rot });
+        s.all.lit(octa(.18), realm.lamp, 1.32, { p: [x, 1.06, z], s: [1, 1.4, 1] });
+      }
+      return;
+    }
     let deep = 0.4;
-    while (deep < 5 && rock(x, z - deep) > 0) deep += 0.3;
-    const top = Math.max(0.6, Math.min(3, (deep - 0.4) / 1.6)) * s.range(0.88, 1.08);
-    for (let y = 0; y < top; y += 0.62) s.all.add(box(1.28, Math.min(0.6, top - y + 0.12), 0.85 * s.range(0.9, 1.1)), shade(look.wall, s.range(0.8, 1.15)), { p: [x, y + 0.3, z], r: [0, ry + s.range(-0.04, 0.04), 0], ao: 0.3 });
-    s.all.add(box(1.34, 3, 0.8), shade(look.wall, 0.5), { p: [x, -1.52, z], r: [0, ry, 0], ao: 0.6 });
+    while (deep < 5 && rock(x, z - deep) > 0) deep += .3;
+    const courses = Math.max(1, Math.floor((deep - .3) * (pier ? 1 : .6)));
+    for (let i = 0; i < courses; i++) s.all.add(box(1.28, .58, pier ? 1.02 : .82), shade(look.wall, s.range(.88, 1.16)), { p: [x, i * .6 + .3, z], r: rot, ao: .3 });
+    s.all.add(box(1.35, .14, pier ? 1.15 : .9), pier ? realm.trim : look.stone, { p: [x, courses * .6, z], r: rot });
+    if (pier && courses >= 3) s.all.lit(octa(.25), realm.lamp, 1.44, { p: [x, courses * .6 + .4, z], s: [1, 2, 1] });
   };
   const open = (x, z) => Math.abs(x - lab.stair.ax) < 2.6 && z < lab.stair.az - lab.stair.r + 1.2;
-  const put = (c, x, z, ry) => { if (rock(x, z, c) > 0.25 && !open(x, z)) block(x, z, ry); };
+  const put = (c, x, z, ry) => { if (rock(x, z, c) > .25 && !open(x, z)) block(c, x, z, ry); };
   for (const c of all) {
     const long = Math.sqrt((c.bx - c.ax) ** 2 + (c.bz - c.az) ** 2);
     const R = c.r + 0.5;
@@ -108,27 +133,30 @@ export function buildLab(lab, floorId, look, signs, taken) {
   })));
   lab.jars.forEach((j, i) => s.mover(new Prop().add(cyl(0.42, 0.3, 0.9, 8), '#b98a5a', { p: [0, 0.5, 0] }).add(cyl(0.26, 0.4, 0.28, 8), '#d9ab74', { p: [0, 1.06, 0] }).lit(cyl(0.2, 0.2, 0.06, 8), '#7ff0e0', 2, { p: [0, 1.22, 0] }), { at: [j.x, 0, j.z], k: 1.3 }, (o) => { o.visible = !taken.includes(i); }));
   // Landmarks stand on the rock, where one looks but never walks.
-  for (const m of lab.marks) s.put(new Prop().add(cyl(0.6, 0.8, 1.2, 6), look.wall, { p: [0, 0.6, 0] }).add(cyl(0.4, 0.5, 1.2, 6), look.accent, { p: [0, 1.7, 0] }).lit(cyl(0.05, 0.3, 0.7, 5), '#8fd0ff', 1.8, { p: [0, 2.7, 0] }), { at: [m.x, 0, m.z] });
-  buildStair(s, lab.stair, look);
-  const deep = new THREE.Mesh(new THREE.PlaneGeometry(200, 300).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: look.deep, roughness: 1 }));
-  deep.position.set(0, -2.6, -140);
-  s.add(deep);
+  for (const m of lab.marks) {
+    if (m.bay != null) continue; // Memorials have their own interactive props.
+    s.put(new Prop().add(cyl(.6, .8, 1.2, 6), look.wall, { p: [0, .6, 0] })
+      .add(cyl(.4, .5, 1.2, 6), look.accent, { p: [0, 1.7, 0] })
+      .lit(cyl(.05, .3, .7, 5), realm.lamp, 1.8, { p: [0, 2.7, 0] }), { at: [m.x, 0, m.z] });
+  }
+  buildStair(s, lab.stair, look, realm);
+  landscape(s, region, look, lab, rock, x0, x1, z0, z1);
   return { site: s.finish(), gates };
 }
 
 /** A gold-edged runner leads through a sunlit arch. The stair and the climb use the same measurements. */
-function buildStair(s, t, look) {
+function buildStair(s, t, look, realm) {
   const { n, rise, run } = STAIR;
   const x = t.ax, z = t.az - t.r;
   const top = n * rise, door = z - n * run - 0.8;
-  const gold = '#ffbd60';
+  const gold = realm.lamp;
   const trim = mix(look.accent, gold, 0.45);
   for (let i = 0; i < n; i++) {
     const y = (i + 1) * rise;
     const at = z - (i + 0.5) * run;
     s.all.add(box(5.5, y + 0.5, run + 0.01), shade(look.stone, 0.82), { p: [x, (y - 0.5) / 2, at], ao: 0.3 });
     s.all.add(box(5.45, 0.09, run + 0.08), look.accent, { p: [x, y - 0.045, at] });
-    s.all.add(box(3.55, rise + 0.04, run + 0.1), '#9d3548', { p: [x, y - rise / 2, at], ao: 0.1 });
+    s.all.add(box(3.55, rise + 0.04, run + 0.1), realm.cloth, { p: [x, y - rise / 2, at], ao: 0.1 });
     for (const side of [-1, 1]) {
       s.all.lit(box(0.062, rise + 0.05, run + 0.115), gold, 0.85, { p: [x + side * 1.61, y - rise / 2, at] });
       s.all.add(box(0.64, 0.52, run - 0.015), look.wall, { p: [x + side * 2.52, y + 0.16, at] });
@@ -140,7 +168,7 @@ function buildStair(s, t, look) {
   s.all.add(box(32, 14, 1), shade(look.wall, 0.46), { p: [x, 3.5, door - 1.6] });
   for (const side of [-1, 1]) {
     const bx = x + side * 4.7;
-    s.put(banner(s, { w: 1.8, h: 5.2, tint: '#922f47', emblem: gold, bar: trim }), { at: [bx, 6.6, door - 0.55] });
+    s.put(banner(s, { w: 1.8, h: 5.2, tint: realm.cloth, emblem: gold, bar: trim }), { at: [bx, 6.6, door - 0.55] });
     s.put(column(s, { h: 8, r: 0.72, tint: look.wall, band: trim }), { at: [x + side * 6.6, 0, door] });
     s.all.add(box(3.1, 0.35, 1.1), look.wall, { p: [bx, 0.1, door - 0.5] });
   }

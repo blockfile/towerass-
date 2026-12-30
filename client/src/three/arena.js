@@ -2,11 +2,13 @@
 import { regionOf } from '@ascension/shared';
 import { Site } from './arenaKit.js';
 import { BUILDERS } from './arenaRegions.js';
+import { bossStandards } from './expeditionArt.js';
 
-export function buildArena(floorId) {
+export function buildArena(floorId, dungeon = true) {
   const floor = Math.min(100, Math.max(1, Math.round(floorId) || 1));
   const region = regionOf(floor);
   const site = new Site(floor);
   BUILDERS[region.id](site, floor, floor - region.floors[0]);
+  if (dungeon) bossStandards(site, floor, region.id);
   return site.finish();
 }

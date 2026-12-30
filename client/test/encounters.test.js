@@ -45,6 +45,20 @@ test('the dangerous exterior reaches the far edge while the safe radius tracks t
   assert.equal(uniforms.elapsed.value, 1);
 });
 
+test('artillery arcs from the cannon while the landing warning stays in place', t => {
+  const { paint, layer } = room(t);
+  const gun = { id: 'gun', kind: 'cannon', x: 4, z: 1, r: 1.7 };
+  const shot = { id: 'shell', kind: 'shell', x: -2, z: -1, r: 2.8, start: 1, until: 3 };
+  paint([gun, shot], 2);
+  const impact = layer.children[1];
+  assert.deepEqual(impact.position.toArray(), [-2, 0, -1]);
+  const ball = impact.children[1];
+  assert.equal(ball.position.x, 3);
+  assert.ok(ball.position.y > 3);
+  paint([gun, shot], 3);
+  assert.equal(ball.position.length(), 0);
+});
+
 test('a brazier becomes a refuge and cleanup frees the shared resources exactly once', () => {
   const game = { root: new Group(), units: new Map(), ground: ARENA };
   const effects = createEncounters(game);
@@ -82,7 +96,7 @@ test('a brazier becomes a refuge and cleanup frees the shared resources exactly 
 
 test('all modeled objectives are bounded, and a merchant stays beside the jar after pickup', (t) => {
   const { paint, layer } = room(t);
-  const props = 'crystal seal captive banner brazier flame root chest merchant shrine portal platform star switch ice vault tracks spoor keeper secret'.split(' ');
+  const props = 'crystal seal captive courier snare cannon shell banner brazier flame root chest merchant shrine portal platform star switch ice vault tracks spoor keeper secret'.split(' ');
   const markers = props.map(kind => ({ id: kind === 'merchant' ? 'nook' : kind, kind, r: 1.7, x: 0, z: 0, fill: .75 }));
   paint(markers);
   for (const group of layer.children) {

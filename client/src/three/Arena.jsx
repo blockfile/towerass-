@@ -9,7 +9,7 @@ import { buildSpan } from './shatteredSpan.js';
  *   <Arena floorId={1..100} />
  */
 export default function Arena({ floorId, game }) {
-  const arena = useMemo(() => game?.onSpan ? buildSpan() : buildArena(floorId), [floorId, game?.onSpan]);
+  const arena = useMemo(() => game?.onSpan ? buildSpan() : buildArena(floorId, !game?.arenaMode), [floorId, game?.onSpan, game?.arenaMode]);
   useEffect(() => () => arena.dispose(), [arena]);
   // Drifting air and water slow right down for people who ask for less motion.
   const pace = useMemo(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1), []);

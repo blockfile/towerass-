@@ -11,6 +11,27 @@ const on = (g, x, z, pad = BODY - 1e-6) => { const [a, b] = g.place(x, z, pad); 
 
 test('every floor of every day is sound', () => each((lab, f) => assert.deepEqual(flaws(lab), [], `floor ${f}`)));
 
+test('optional sites are reachable from either preceding gate and lead back to the main route', () => {
+  const names = new Set();
+  each((lab, floor) => {
+    names.add(lab.crossing);
+    assert.equal(lab.sites.length, floor === 100 ? 8 : 2);
+    const { leg } = lab.sites[0];
+    for (const picks of choices(lab)) {
+      const cells = openCells(lab, picks.slice(0, leg));
+      const entry = leg ? lab.stops[leg - 1][picks[leg - 1]].cell : lab.start;
+      const ahead = compass(cells, [lab.stops[leg]?.[picks[leg]].cell ?? lab.stair]);
+      for (const p of lab.sites) {
+        assert.equal(p.leg, leg);
+        const toSite = compass(cells, [{ ax: p.x, az: p.z }]);
+        assert.ok(Number.isFinite(toSite(entry.bx, entry.bz)?.left), `floor ${floor}`);
+        assert.ok(Number.isFinite(ahead(p.x, p.z)?.left), `floor ${floor}`);
+      }
+    }
+  });
+  assert.equal(names.size, 10);
+});
+
 test('the same floor and day give the same labyrinth, another day another one', () => {
   for (const f of [1, 5, 17, 60, 100]) {
     assert.deepEqual(labyrinth(f, DAY), labyrinth(f, DAY));

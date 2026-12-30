@@ -21,6 +21,7 @@
  */
 import { ARENA_RADIUS, BODY } from './combat.js';
 import { Rng } from './rng.js';
+import { crossing, crossingFor } from './crossings.js';
 
 /** Many times faster than Math.hypot. `place` keeps Math.hypot: with the arena as its only cell it must give what clampToArena gave, to the last digit. */
 const hyp = (a, b) => Math.sqrt(a * a + b * b);
@@ -198,7 +199,8 @@ function draw(floorId, rng) {
   const R = WAY.room + (floorId > 40 ? 1 : 0);
   const row = rowOf(floorId);
   const { hall, gap, pitch, lane: half } = WAY;
-  const lab = { row, need: fightsOn(floorId), pace: row === 'M' ? 1 : WAY.pace, legs: [[]], stops: [], jars: [], marks: [] };
+  const lab = { row, need: fightsOn(floorId), pace: row === 'M' ? 1 : WAY.pace, legs: [[]], stops: [], jars: [], marks: [], sites: [] };
+  const site = ([x, u]) => lab.sites.push({ x, u, leg: lab.legs.length - 1 });
   const leg = () => lab.legs.at(-1);
   // Where the way stands: its last point, and the height above which the rock is still whole.
   let p = [0, hall];
@@ -215,11 +217,11 @@ function draw(floorId, rng) {
 
   const pieces = {
     R() {
-      const long = rng.chance(0.5);
-      const r = long ? R - 1 : R;
-      const l = long ? 7 : 0;
+      const shape = (floorId + lab.stops.length + rng.int(0, 1)) % 4;
+      const r = [R, R - 1, R - 1.5, R + .7][shape];
+      const l = [0, 7, 10, 0][shape];
       const side = p[0] > 3 ? -1 : p[0] < -3 ? 1 : turn;
-      const x = aside(long ? 4 : 7);
+      const x = aside(l ? 4 : 7);
       const u = top + gap + r;
       const cell = { ax: x, au: u, bx: x + side * l, bu: u, r, k: 'room' };
       lab.stops.push([{ cell, in: [lane(p, [x, u])], out: [] }]);
@@ -234,15 +236,17 @@ function draw(floorId, rng) {
       // One room may lie higher than the other: then one prize is near and one far.
       const lift = rng.pick([0, 0, 4.5]);
       const high = rng.pick([-1, 1]);
+      const gallery = (floorId + lab.stops.length) % 3 === 0;
       const dx = R + 3.4;
       const low = h + (bent ? half + gap + R : hall + R + 1.5);
       const join = low + lift + R + gap + half + (square ? 0 : 2);
       lab.stops.push([-1, 1].map((s) => {
         const at = [x + s * dx, low + (s === high ? lift : 0)];
+        const far = gallery ? [at[0] + s * 6, at[1]] : at;
         return {
-          cell: disc(...at, R, 'room'),
+          cell: { ...disc(...at, gallery ? R - 1 : R, 'room'), bx: far[0] },
           in: bent ? lanes([x, h], [at[0], h], at) : [lane([x, h], at)],
-          out: square ? lanes(at, [at[0], join], [x, join]) : [lane(at, [x, join])],
+          out: square || gallery ? lanes(far, [far[0], join], [x, join]) : [lane(at, [x, join])],
         };
       }));
       lab.marks.push({ x, u: (low + join) / 2 - 2, r: 1.6, leg: lab.legs.length - 1 });
@@ -250,6 +254,22 @@ function draw(floorId, rng) {
       [p, top] = [[x, join], join + half];
     },
     T() {
+      if (floorId % 9 !== 0) {
+        const entry = [aside(5), top + gap + 4];
+        const { paths, sites, jar, at, plaza, end } = crossing(floorId, rng, entry);
+        lab.crossing = crossingFor(floorId).name;
+        leg().push(lane(p, entry), ...paths.flatMap(path => lanes(...path)));
+        if (plaza) leg().push(disc(...plaza, 5.3, 'hall'));
+        for (const spot of sites) {
+          leg().push(disc(...spot, 3.65, 'hall'));
+          site(spot);
+        }
+        leg().push(lane(at, jar), disc(...jar, WAY.nook, 'nook'));
+        lab.jars.push({ x: jar[0], u: jar[1], leg: lab.legs.length - 1 });
+        [p, top] = [end, Math.max(jar[1], end[1]) + 4];
+        return;
+      }
+      lab.crossing = 'The labyrinth';
       const t = rng.pick(TANGLES);
       const flip = rng.chance(0.5) ? 1 : -1;
       const x0 = aside(5) - flip * t.i * pitch;
@@ -265,11 +285,14 @@ function draw(floorId, rng) {
       leg().push(lane(at(c, s), end), disc(...end, WAY.nook, 'nook'));
       lab.jars.push({ x: end[0], u: end[1], leg: lab.legs.length - 1 });
       const [a, b] = t.up[0];
+      site(at(a, 1));
+      site(at(b, 1));
       lab.marks.push({ x: (at(a, 0)[0] + at(Math.min(b, a + 1), 0)[0]) / 2, u: u0 + pitch / 2, r: 1.4, leg: lab.legs.length - 1 });
       [p, top] = [at(t.o, 2), u0 + 2 * pitch + half];
     },
     /** Floor 100: nobody is left. One winding way with eight bays, one for each region climbed. */
     M() {
+      lab.crossing = 'The last vigil';
       const side = turn;
       const line = Array.from({ length: 17 }, (_, i) => [side * Math.sin((i / 16) * Math.PI * 2) * 8, top + gap + i * 4.2]);
       leg().push(...lanes(p, ...line));
@@ -277,6 +300,7 @@ function draw(floorId, rng) {
         const [x, u] = line[i * 2 + 1];
         const s = i % 2 ? -1 : 1;
         leg().push(lane([x, u], [x + s * 5, u]));
+        site([x + s * 5, u]);
         lab.marks.push({ x: x + s * 5, u, r: 1.4, leg: 0, bay: i });
       }
       [p, top] = [line[16], line[16][1] + half];
@@ -302,7 +326,7 @@ function settle(lab) {
     return Object.assign(c, { az: z(au), bz: z(bu) });
   };
   lab.legs.flat().forEach(cell);
-  for (const o of [...lab.jars, ...lab.marks]) {
+  for (const o of [...lab.jars, ...lab.marks, ...lab.sites]) {
     o.z = z(o.u);
     delete o.u;
   }
@@ -364,6 +388,7 @@ export function flaws(lab) {
   }));
   for (const c of all) if (c.k === 'lane' && c.bz > c.az + 1e-6) out.push('a passage down the screen');
   for (const picks of choices(lab)) {
+    if (compass(openCells(lab, picks), [lab.stair])(lab.start.ax, lab.start.az)?.left >= 260) out.push('route too long');
     for (let n = 0; n <= lab.stops.length; n++) {
       const cells = openCells(lab, picks.slice(0, n));
       const goals = n < lab.stops.length ? lab.stops[n].map((r) => r.cell) : [lab.stair];

@@ -27,8 +27,8 @@ function treasure(body, vault) {
 }
 
 /** The peddler has a tall pack, a rolled blanket, and a lantern. The captive wears a short hood and manacles. */
-function traveller(body, trades) {
-  const fabric = trades ? '#19867b' : '#645b8b';
+function traveller(body, trades, courier = false) {
+  const fabric = courier ? '#286698' : trades ? '#19867b' : '#645b8b';
   body.add(taper(.44, .69, .88, .43, .59), fabric, { p: [0, .69, 0] });
   body.add(taper(.55, .6, .095, .52, .53), brass, { p: [0, .7, 0] });
   body.add(ico(.43, 1), fabric, { p: [0, 1.38, -.04] });
@@ -40,7 +40,12 @@ function traveller(body, trades) {
     body.add(cyl(.16, .16, .14), trades ? gold : stone, { p: [side * .38, .73, .26], r: [-.6, 0, 0] });
     body.lit(box(.07, .11, .03), light, 1.6, { p: [side * .12, 1.39, .37] });
   }
-  if (trades) {
+  if (courier) {
+    body.add(box(.65, .47, .21), brass, { p: [0, .78, .38] });
+    body.add(box(.57, .31, .045), '#ffe7ad', { p: [0, .85, .51] });
+    body.add(cyl(.082, .082, .05, 8), '#ce3939', { p: [0, .84, .55], r: flat });
+    body.add(octa(.26), gold, { p: [.3, 1.81, 0], s: [.32, 1.4, .28], r: [0, 0, -.43] });
+  } else if (trades) {
     body.add(box(.99, 1.21, .41), brass, { p: [0, 1, -.39] });
     body.add(cyl(.17, .17, 1.15, 8), '#bf4d3a', { p: [0, 1.66, -.39], r: [0, 0, Math.PI / 2] });
     body.add(cyl(.14, .62, .37, 8), '#df7330', { p: [0, 1.79, 0] });
@@ -101,6 +106,33 @@ function relic(body, floating, kind) {
 function build(kind, body, floating) {
   switch (kind) {
     case 'chest': case 'vault': return treasure(body, kind === 'vault');
+    case 'courier': return traveller(body, false, true);
+    case 'snare':
+      base(body, .83, '#48eed8');
+      for (let i = 0; i < 10; i++) {
+        const a = TAU * i / 10;
+        body.add(cone(.14, .34, 4), gold, { p: [.74 * Math.sin(a), .31, .74 * Math.cos(a)], r: [-.35, a, 0] });
+      }
+      body.lit(torus(.38, .044, 4), '#9affef', 1.35, { p: [0, .22, 0], r: flat });
+      break;
+    case 'cannon': {
+      base(body, .92, '#ff9670');
+      for (const side of sides) {
+        const p = [side * .52, .63, 0];
+        body.add(cyl(.49, .49, .2, 10), brass, { p, r: [0, 0, Math.PI / 2] });
+        body.add(cyl(.25, .25, .25, 8), gold, { p, r: [0, 0, Math.PI / 2] });
+      }
+      const r = [.43, 0, 0];
+      body.add(cyl(.42, .51, 1.23, 10), '#393246', { p: [0, .97, .04], r });
+      body.add(cyl(.52, .52, .21, 10), gold, { p: [0, 1.48, .27], r });
+      body.add(cyl(.39, .39, .12, 10), '#140f22', { p: [0, 1.57, .31], r });
+      body.lit(torus(.28, .036, 10), '#ff6947', 1.5, { p: [0, 1.64, .34], r: [Math.PI / 2 + .43, 0, 0] });
+      break;
+    }
+    case 'shell':
+      body.add(ico(.32, 1), '#4b2334', { p: [0, .31, 0] });
+      body.lit(torus(.32, .044, 10), '#ff753c', 2.1, { p: [0, .31, 0], r: flat });
+      break;
     case 'merchant': case 'captive': return traveller(body, kind === 'merchant');
     case 'root': case 'ice': return growth(body, kind === 'ice');
     case 'seal': case 'shrine': case 'star': case 'crystal': return relic(body, floating, kind);

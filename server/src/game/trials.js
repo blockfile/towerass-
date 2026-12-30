@@ -41,6 +41,17 @@ export const trials = {
     } else if (id === 'vault') {
       t.points.push(this.point('treasure', 'vault', 0, 0, 2, 'Open'));
       t.pulse = this.now + 4;
+    } else if (id === 'escort') {
+      const offset = sign => [sign * Math.sin(far) * g.reach * .62, sign * Math.cos(far) * g.reach * .62];
+      t.start = this.point('guide', 'courier', ...offset(-1), 2.3, 'Escort');
+      t.points.push({ ...t.start }, this.point('escape', 'portal', ...offset(1), 1.45, 'Exit'));
+      t.escorted = 0;
+    } else if (id === 'snare') {
+      t.points.push(this.point('snare', 'snare', 0, 0, 3.2, 'Lure here'));
+      t.required = Math.min(2, count);
+    } else if (id === 'battery') {
+      t.points.push(this.point('gun', 'cannon', Math.cos(far) * 4, -Math.sin(far) * 4, 1.7, 'Bait here'));
+      t.nextShot = this.now + 2;
     }
     this.startTerrain();
     this.spawnBatch();
@@ -139,6 +150,43 @@ export const trials = {
     const players = this.standing().filter(h => h.online);
     const foes = this.foes.filter(f => !f.discovery && !f.dead);
     const held = m => players.filter(h => inside(h, m)).length;
+    if (t.id === 'escort') {
+      const [guide, exit] = t.points;
+      if (held(guide)) {
+        t.escorted = Math.min(1, t.escorted + dt / 7);
+        guide.x = r2(t.start.x + (exit.x - t.start.x) * t.escorted);
+        guide.z = r2(t.start.z + (exit.z - t.start.z) * t.escorted);
+        if (t.escorted >= 1) {
+          this.findBonus('courier', 'Courier safe · +12% gold');
+          return this.completeTrial();
+        }
+      }
+    } else if (t.id === 'snare' && t.points.length) {
+      t.required = Math.min(t.required, foes.length);
+      const n = foes.filter(f => inside(f, t.points[0]) && !this.sleeping(f)).length;
+      t.points[0].label = n + '/' + t.required + ' inside';
+      if (n && n >= t.required) {
+        for (const foe of foes) this.addPoise(foe, foe.poiseMax, players[0]);
+        this.findBonus('snare', 'Trap sprung · +10% gold');
+        t.points = [];
+      }
+    } else if (t.id === 'battery' && t.points.length) {
+      const [seal, shell] = t.points;
+      if (shell && this.now >= shell.until) {
+        for (const h of players) if (inside(h, shell)) this.terrainHit(h, .12);
+        if (inside(seal, shell)) {
+          this.findBonus('battery', 'Cannon silenced · +15% gold');
+          t.points = [];
+        } else {
+          t.points.pop();
+          t.nextShot = this.now + 2.5;
+        }
+      } else if (!shell && players.length && this.now >= t.nextShot) {
+        const target = players.reduce((a, b) => dist(a, seal) < dist(b, seal) ? a : b);
+        t.points.push({ id: 'shell', kind: 'shell', x: r2(target.x), z: r2(target.z), r: 2.8,
+          start: this.now, until: this.now + 1.8, label: 'Shell' });
+      }
+    }
     if (t.id === 'survive') {
       if (t.more && this.now >= t.next) this.spawnBatch();
       if (this.now >= t.until) return this.completeTrial();
@@ -204,6 +252,8 @@ export const trials = {
     const t = this.trial, objective = OBJECTIVES[t.id];
     const markers = t.points.map(({ fill, ...m }) => fill ? { ...m, fill: r2(fill), label: fraction(fill) } : m);
     const view = { title: objective.name, hint: objective.hint, markers };
+    if (t.id === 'escort') view.progress = fraction(t.escorted);
+    if ((t.id === 'battery' || t.id === 'snare') && !markers.length) view.hint = 'Bonus secured. Defeat the remaining enemies.';
     if (t.mark && !t.mark.dead) {
       const hunt = t.id === 'hunt';
       markers.push({ id: 'champion', kind: hunt ? 'hunt' : 'elite', target: t.mark.id, x: Math.round(t.mark.x), z: Math.round(t.mark.z), r: 1.35, label: hunt ? 'Quarry' : 'Champion' });

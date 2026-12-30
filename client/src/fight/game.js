@@ -1530,7 +1530,7 @@ export class Game {
       this.follow(now, dt);
       if (climbing) climb(this, now);
     }
-    this.path?.site.update(time, camera);
+    this.path?.site.update(this.calm ? time * .2 : time, camera);
     this.encounterArt.update(this.encounters, now);
     this.updateMarks(now, time);
     this.shots.update(now, dt, camera, this.vfx);
@@ -1772,7 +1772,7 @@ export class Game {
       // from the same rendered snapshots as their 3D markers.
       if (this.stage === 'wave' || boss) {
         for (const e of this.encounters) for (const m of e.markers) {
-          if (m.outer || !['brazier','flame','star','choir','mirror','captive','crystal','seal','safe','platform','banner','vault','hunt'].includes(m.kind)) continue;
+          if (m.outer || !['brazier','flame','star','choir','mirror','captive','courier','snare','cannon','crystal','seal','safe','platform','banner','vault','hunt'].includes(m.kind)) continue;
           const p = this.units.get(m.target) ?? m;
           show.push([p.x, p.z, Math.min(m.r, 2.2)]);
         }
@@ -1783,7 +1783,9 @@ export class Game {
       // Close by when the whole fight is close by: 1 as soon as one enemy is 10 units away. A narrow screen has no room for that.
       const reach = Math.max(0, ...foes.map((f) => Math.hypot(f.x - me.x, f.z - me.z))) || 10;
       const near = sideways && !show.length ? lerp(0.85, 1, Math.min(1, Math.max(0, (reach - 4) / 6))) : far / back;
-      this.near = at(this.near, this.onSpan ? 1.23 : near, show.length ? 3 : 0.7);
+      const exploring = this.path && (this.stage === 'way' || this.stage === 'intro');
+      const travel = sideways ? 1.21 : 1.1;
+      this.near = at(this.near, this.onSpan ? 1.23 : exploring ? travel : near, show.length ? 3 : 0.7);
       this.focus.x = at(this.focus.x, tx + shift.x, 5);
       this.focus.z = at(this.focus.z, tz + shift.z, 5);
       this.framed ||= dt > 0;
