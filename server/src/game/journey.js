@@ -1,4 +1,4 @@
-import { DIFFICULTY_IDS, ENEMIES, MINIBOSS_SCALE, PATTERNS, Rng, bossOf, foeStats, packPoint, patrolPoint } from '@ascension/shared';
+import { DIFFICULTY_IDS, ENEMIES, MINIBOSS_SCALE, PATTERNS, Rng, bossOf, foeStats, packPoint, patrolPoint, rollRareTraits } from '@ascension/shared';
 import { drawDiscovery } from './discoveries.js';
 import { dist, formationX, r2 } from './measure.js';
 
@@ -41,6 +41,7 @@ function roadPacks(f) {
   rng.pick(trail).rare = true;
   if (f.floorId >= 6 && side.length) rng.pick(side).rare = true;
   if (f.floorId >= 76) rng.pick(packs.filter(p => !p.rare)).rare = true;
+  for (const p of packs) if (p.rare) p.traits = rollRareTraits(f.floorId, f.rareDice);
   // Any route contributes. Even on a map with shortcuts the main road alone
   // always has enough enemies, and strays on a branch never block the stair.
   const need = Math.ceil(.7 * trail.reduce((n, p) => n + p.count, 0));
@@ -104,9 +105,13 @@ function engagePack(f, c, positions) {
   const hp = f.atlas.bossHP * (approach[f.floorId] ?? 1) * (f.floorId <= 5 ? .006 : .011);
   for (const [i, p] of positions.entries()) {
     const rare = !!c.rare && !i;
+    // Budget a 30% defense against one half of a mixed party's damage.
+    // The other half gets a quicker kill by exploiting the open defense.
+    const endurance = rare && (c.traits.includes('armored') || c.traits.includes('arcaneShield')) ? .85 : 1;
     const foe = f.spawn(i % 2 ? c.other : c.enemyId, p.x, p.z, .5 + i * .12, rare, {
       patrol:'pack' + c.lane + ':' + i,
-      hpScale:rare ? .65 : .28, minHp:Math.round(hp * (rare ? 3 : 1)),
+      traits:rare ? c.traits : undefined,
+      hpScale:rare ? .65 * endurance : .28, minHp:Math.round(hp * (rare ? 3 * endurance : 1)),
       atkScale:rare ? .85 : .56, speedScale:rare ? 1.16 : 1,
     });
     foe.home = c;
@@ -336,7 +341,7 @@ function journeyView(f) {
     const { lane, count, enemyId, other, active } = p;
     const rare = !!p.rare;
     markers.push({ kind:'atlasPack', id:'pack' + lane, x:r2(p.x), z:r2(p.z), lane, count, enemyId, other,
-      rare, active, optional:a.slain >= a.need || !p.main, label:rare ? 'Rare pack' : 'Roaming pack',
+      rare, traits:p.traits, active, optional:a.slain >= a.need || !p.main, label:rare ? 'Rare pack' : 'Roaming pack',
       target:active && rare ? p.foeId : undefined });
   }
   if (a.cache) {

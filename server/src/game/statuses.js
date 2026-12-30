@@ -229,7 +229,9 @@ export const statuses = {
     if (seconds < 1e-3) return;
     st.paid = until;
     const amount = st.dps * seconds;
-    if (!u.characterId) this.wound(u, st.h, st.cardTick ? amount : amount * this.force(st.h, u), { dot: id, final: st.cardTick });
+    if (!u.characterId) this.wound(u, st.h, st.cardTick ? amount : amount * this.force(st.h, u), {
+      dot:id, final:st.cardTick, stat:u.def.traits && st.origin ? attackStat({id:st.origin}) : undefined,
+    });
     else if (STATUSES[id].bad) {
       const harm = this.keepOath(u, amount * tickFactor(u, id), st.by, id);
       this.lose(u, harm, st.by, { dot: id });

@@ -68,6 +68,6 @@ export const necromancy = {
     bond.next = Math.max(this.now - TICK, bond.next ?? this.now) + interval;
     const damage = attackOf(h.stats, SKILLS.raiseDead) * bond.value * (1 + mod(h, 'wraithPower'))
       * raisedPower(count) / count * (target.statuses.has('cursed') ? 1 + WRAITH.cursedBonus : 1) * this.force(h, target);
-    this.wound(target, h, damage, { s: 'raiseDead', e: 'shadow', summon: bond.raised[index].id });
+    this.wound(target, h, damage, { s: 'raiseDead', e: 'shadow', stat:'matk', summon: bond.raised[index].id });
   },
 };

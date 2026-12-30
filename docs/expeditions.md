@@ -5,6 +5,8 @@ On Floors 1–99, **Explore** starts a connected map. Press **M** or click the m
 - Each walkway has a moving pack of 2–5 enemies and a timed trap. Packs appear as red dots. Press **M** to follow a pack or select a destination. Auto-walk stops when a pack engages. You can draw enemies onto a plate and dodge its strike.
 - The party needs road kills equal to 70% of the main path’s roaming enemies, rounded up. Kills on side paths count too. Finish any active fight before taking the stairs. Roaming enemies can drop their regular cards on victory. Road packs grant no checkpoint or room mana refill.
 - Gold stars mark rare packs. There is one on the main path, a second on a side path from Floor 6 and a third from Floor 76. A cleared rare pack adds one ember per hero on victory.
+- Only the leader of a starred pack and the eight named rare variants receive traits. A separate seeded stream rolls one trait on Floors 1–30, two on 31–70 and three on 71–99. The map preview, live fight and reconnect snapshot share the roll.
+- Elemental traits scale the existing matchup. Armored and Arcane Shield exclude each other. A leader with either defense gets 85% of its usual HP budget to account for the damage reduction against a mixed party. Vampiric and Regenerating exclude each other and can restore at most 15% of max HP over the fight.
 - Clear the patrols in any order. Watch for ambushes, bodyguards and crowned leaders. The miniboss is optional on 1–10 and required from 11–99.
 - Minibosses stay in their own chambers. Nearby heroes see a nameplate, health and Break meters and timed elemental warnings. At half health, the miniboss enrages and attacks faster without healing. A defeated miniboss shuts off the traps, weakens the boss by 4%, and adds 25% embers on victory. When out of combat, stand within five metres of its clearing to take the shortcut to the furthest cleared patrol on the main road, or to the entrance if you hunted it first.
 - Clearing the required encounters opens the stair and adds 15% gold on victory. The optional cache can contain either supplies and treasure, or another enemy.
@@ -28,26 +30,26 @@ Both routes use the same seed per floor and a skilled party of eight with progre
 
 ### Eight-player benchmark on 30 December 2026
 
-Across 76 simulations, all 38 Farm runs cleared in 4:56–8:49. All 19 Normal expeditions cleared in 15:18–17:34. Of 19 Legendary expeditions, 16 cleared in 16:08–19:54. The other three parties wiped at the boss. The party defeated 69–119 roaming enemies per expedition. No run timed out. This is one lineup and seed per floor. Times marked "wipe" show the time until defeat.
+Across 76 simulations, all 38 Farm runs cleared in 4:56–8:49. All 19 Normal expeditions cleared in 15:06–17:44. Of 19 Legendary expeditions, 18 cleared in 17:02–21:43. Five exceeded 20 minutes and the party on Floor 85 wiped before the boss. The party defeated 69–119 roaming enemies per successful expedition. No run timed out. This is one lineup and seed per floor. Times marked "wipe" show the time until defeat.
 
 | Floor | Explore Normal | Explore Legendary | Farm Normal | Farm Legendary |
 | --- | ---: | ---: | ---: | ---: |
-| 81 | 15:18 | 18:09 | 5:39 | 7:23 |
-| 82 | 16:48 | 18:32 | 6:28 | 8:03 |
-| 83 | 16:11 | 18:36 | 6:16 | 8:10 |
-| 84 | 16:38 | 18:38 | 5:30 | 8:03 |
-| 85 | 17:34 | 19:54 | 6:14 | 7:52 |
-| 86 | 16:38 | 19:34 | 5:23 | 6:39 |
-| 87 | 17:04 | 17:54 | 6:01 | 7:42 |
-| 88 | 17:19 | 17:28 wipe | 5:28 | 7:55 |
-| 89 | 16:04 | 18:26 | 6:19 | 8:01 |
-| 90 | 16:36 | 17:54 | 6:48 | 8:49 |
-| 91 | 16:26 | 19:17 | 5:48 | 7:28 |
-| 92 | 16:49 | 15:55 wipe | 6:32 | 8:17 |
-| 93 | 17:11 | 19:54 | 6:47 | 8:11 |
-| 94 | 16:52 | 18:53 | 5:27 | 7:02 |
-| 95 | 17:17 | 19:01 | 6:02 | 7:44 |
-| 96 | 15:21 | 16:56 | 5:09 | 7:11 |
-| 97 | 17:26 | 19:51 | 5:57 | 7:38 |
-| 98 | 16:16 | 19:48 wipe | 5:26 | 7:19 |
-| 99 | 15:23 | 16:08 | 4:56 | 6:20 |
+| 81 | 15:36 | 18:10 | 5:39 | 7:23 |
+| 82 | 17:35 | 18:51 | 6:28 | 8:03 |
+| 83 | 17:15 | 20:28 | 6:16 | 8:10 |
+| 84 | 17:26 | 18:14 | 5:30 | 8:03 |
+| 85 | 17:44 | 1:53 wipe | 6:14 | 7:52 |
+| 86 | 16:45 | 18:23 | 5:23 | 6:39 |
+| 87 | 16:32 | 19:01 | 6:01 | 7:42 |
+| 88 | 16:48 | 19:24 | 5:28 | 7:55 |
+| 89 | 16:40 | 21:43 | 6:19 | 8:01 |
+| 90 | 16:12 | 17:23 | 6:48 | 8:49 |
+| 91 | 16:49 | 19:00 | 5:48 | 7:28 |
+| 92 | 17:21 | 21:39 | 6:32 | 8:17 |
+| 93 | 17:43 | 20:06 | 6:47 | 8:11 |
+| 94 | 16:09 | 18:15 | 5:27 | 7:02 |
+| 95 | 17:19 | 19:46 | 6:02 | 7:44 |
+| 96 | 15:58 | 17:02 | 5:09 | 7:11 |
+| 97 | 16:15 | 19:12 | 5:57 | 7:38 |
+| 98 | 16:24 | 21:02 | 5:26 | 7:19 |
+| 99 | 15:06 | 17:49 | 4:56 | 6:20 |

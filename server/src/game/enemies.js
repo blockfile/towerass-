@@ -3,6 +3,7 @@ import { onBreak } from './cardDamage.js';
 /** What enemies do: choosing a target and an attack, warning, striking, breaking and dying. Methods of Fight. */
 import { BREAK, EFFECT, ENDGAME_FLOOR, GRACE, PATTERNS, forward, inShape, yawTo } from '@ascension/shared';
 import { PAD, dist, lerp, r2, r3, tidyShape, localTarget } from './measure.js';
+import { tickRare } from './rare.js';
 
 const steps = new Map();
 /** Split a pattern into beats: a step and everything that happens `together` with it. */
@@ -131,6 +132,7 @@ export const enemies = {
     if (foe.rageAt && !foe.enraged && this.now >= foe.rageAt) finishRage(this, foe);
     this.tickStatuses(foe);
     if (foe.dead || foe.singer || this.now < foe.inertUntil || this.now < foe.rageAt) return;
+    if (foe.def.traits) tickRare(this, foe);
     if (this.now > foe.poisedAt + 3) foe.poise = Math.max(0, foe.poise - 2.5 * dt);
     if (foe.brokenUntil > this.now || this.held(foe)) return;
     if (foe.motion) this.runMotion(foe);
@@ -499,7 +501,7 @@ export const enemies = {
     const curse = foe.statuses.get('cursed');
     if (!curse || this.now < foe.bittenAt + EFFECT.cursed) return;
     foe.bittenAt = this.now;
-    this.wound(foe, curse.h, curse.value * (curse.attack ?? curse.h.stats.atk) * this.force(curse.h, foe), { dot: 'cursed' });
+    this.wound(foe, curse.h, curse.value * (curse.attack ?? curse.h.stats.atk) * this.force(curse.h, foe), { dot: 'cursed', stat:'matk' });
   },
 
   release(b) {

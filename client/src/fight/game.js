@@ -420,6 +420,7 @@ export class Game {
     this.root.add(actor.object);
     if (hero && v.classId === 'necromancer') u.summons = raisedMonsters(this.root, u, Actor);
     if (v.guardian) u.name = v.name;
+    if (v.rareName) u.name = v.rareName;
     if (this.arenaMode) {
       u.hostile = v.team !== this.team;
       if (v.guardian) {
@@ -498,7 +499,7 @@ export class Game {
     if (u.kind === 'foe' && !u.view.guardian) {
       const level = document.createElement('span');
       level.className = u.view.crowned ? 'enemy-level is-elite' : 'enemy-level';
-      level.textContent = `${u.view.crowned ? '♛ Elite · ' : ''}Lv. ${u.view.level}`;
+      level.textContent = `${u.view.crowned && !u.view.traits ? '♛ Elite · ' : ''}Lv. ${u.view.level}`;
       el.append(level);
       signs = document.createElement('em');
       el.append(signs);
@@ -714,6 +715,16 @@ export class Game {
         this.puff(e.x, e.z, '#7c5bd6', 26, u.radius);
         Object.assign(u, { x: e.x, z: e.z, yaw: e.yaw });
         u.override = { x0: e.x, z0: e.z, x1: e.x, z1: e.z, a: 0, b: net.now(), hop: 0 };
+        break;
+      case 'berserk':
+        if (!u || u.gone || u.view.berserk) break;
+        u.view.berserk = true;
+        if (this.inChamber(u)) {
+          u.actor.flash('#ff704d', .9);
+          this.vfx.ring(u.actor.at(0).setY(.06), '#ff704d', { to:3.4, life:.6, width:.1 });
+          this.float(u, 'Berserk', 'hurt');
+          this.monsterSound(u, 'Attack');
+        }
         break;
       case 'miniRage':
         if (!u || u.gone || u.miniRageAt) break;
@@ -1135,7 +1146,7 @@ export class Game {
       });
       if (own) sfx.heal();
     }
-    if (mine || by === this.me.u) this.gather(u, 'heal', e.n);
+    if (mine || by === this.me.u || u.view.traits) this.gather(u, 'heal', e.n);
   }
 
   onStatus({ s, until, v = 0, by, raised }, u, mine) {

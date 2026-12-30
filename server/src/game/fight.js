@@ -3,6 +3,7 @@ import { trials } from './trials.js';
 import { terrain } from './terrain.js';
 import { raid } from './raid.js';
 import { returnFromHunt, startJourney, tickJourney } from './journey.js';
+import { prepareRare } from './rare.js';
 import { discoveries } from './discoveries.js';
 import { tickExpedition } from './expedition.js';
 import { initLoadout, barView, useItem } from './loadout.js';
@@ -88,6 +89,7 @@ export class Fight {
     this.rng = new Rng(seed);
     // Accuracy rolls do not advance the enemy and damage dice.
     this.accuracy = new Rng(seed ^ 0x53da02e1);
+    this.rareDice = new Rng(seed ^ 0x77da6b10);
     this.now = 0;
     /** How far this step lies in the past, when the room catches up: no warning may flash before it can be seen. */
     this.late = 0;
@@ -447,6 +449,7 @@ export class Fight {
     foe.atk *= atkScale;
     foe.speed *= speedScale;
     if (this.lab) this.applyDiscovery(foe);
+    if (options.traits) prepareRare(foe, options.traits, options.rareName);
     this.foes.push(foe);
     this.emit('spawn', { unit: this.foeView(foe), at: r3(this.now), wake: r3(foe.inertUntil),
       ...(options.patrol && { patrol: options.patrol }) });
@@ -510,6 +513,7 @@ export class Fight {
   }
   foeView(f) {
     return { id: f.id, kind: 'foe', ...(f.mirrorOf && { mirrorOf: f.mirrorOf }), ...(f.singer && { singer: true }), enemyId: f.enemyId, level: f.level, crowned: f.crowned, boss: f.boss,
+      ...(f.def.traits && { traits:f.def.traits, rareName:f.def.name, berserk:!!f.berserk }),
       ...(f.miniboss && { miniboss:f.miniboss, wake:f.inertUntil, miniRageAt:f.miniRageAt }),
       ...(f.rageAt && { rageAt: f.rageAt }), ...(f.pressure && { pressure: f.pressure, wake: f.inertUntil }), maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
   }

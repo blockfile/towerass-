@@ -1,5 +1,6 @@
 import { spendArrows } from './loadout.js';
 import { contactPatrols } from './journey.js';
+import { frostRetaliation, rareDefense } from './rare.js';
 import { beginRage, rageFloor } from './rage.js';
 import { cardSkill, weaponContact, weaponElement, propertyRate, FAVORED_SIZE, SIZE_BONUS, ITEM_TEMPLATES } from '@ascension/shared';
 import { buffCards, spent, interruptedCards, refreshPace } from './cardActions.js';
@@ -508,16 +509,21 @@ export const skills = {
     if (h.weapon && weaponContact(skill, h.basic) && FAVORED_SIZE[ITEM_TEMPLATES[h.weapon.templateId].weapon] === foe.def.size) n *= 1 + SIZE_BONUS / 100;
     if (bonus) n *= bonus.multiplier;
     const ignore = bonus ? bonus.ignore + (crit ? bonus.critIgnore : 0) : 0;
-    const dealt = this.wound(foe, h, n, { ignore, crit, s, e, up: combo && isStrong(combo), low: wrong, a: sneak });
+    const stat = foe.def.traits && attackStat(skill);
+    const dealt = this.wound(foe, h, n, { ignore, crit, s, e, stat, up: combo && isStrong(combo), low: wrong, a: sneak });
+    if (dealt && foe.frostReady && skill.kind !== 'field') frostRetaliation(this, foe, h);
     if (bonus) extraHit(this, h, foe, job, sneak, dealt);
     const echo = this.value(h, 'echo');
-    if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s, e, echo: true });
+    if (echo && s !== h.basic && !foe.dead && !this.result) this.wound(foe, h, n * echo, { s, e, stat, echo: true });
   },
-  wound(foe, h, amount, { crit, echo, dot, s, e, up, low, c, a, summon, ignore = 0, final = false }) {
+  wound(foe, h, amount, { crit, echo, dot, s, e, stat, up, low, c, a, summon, ignore = 0, final = false }) {
     if (foe.dead || (foe.rageAt && !foe.enraged)) return 0;
     const floor = rageFloor(this, foe);
     // Echoes start from raw damage. A final card proc is already based on damage dealt.
     const rate = final ? 100 : damageRate(this, h, foe, e ?? PERIODIC[dot]);
+    // Enchantments change the element, never the attack stat. A final
+    // follow-up already includes the defenses applied to the original hit.
+    if (!final && foe.def.traits) amount *= rareDefense(foe, stat ?? attackStat({ id:s, element:s ? undefined : PERIODIC[dot] ?? e }));
     const taken = (1 - (foe.ward ?? 0)) * (1 - mitigation(foe.armor * (1 - ignore), h.level));
     const raw = Math.max(1, Math.round(final ? amount : amount * exposure(this.now - (this.exposureAt ?? this.walked)) * taken * allDamage(this, h, foe) * (rate / 100)));
     const n = floor ? Math.min(raw, Math.max(0, foe.hp - floor)) : raw;

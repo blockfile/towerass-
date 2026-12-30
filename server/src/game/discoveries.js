@@ -1,4 +1,4 @@
-import { KEEPER_CHANCE, Rng, SECRET_KEEPERS, VARIANT_CHANCE, VARIANT_HUNTS } from '@ascension/shared';
+import { KEEPER_CHANCE, Rng, SECRET_KEEPERS, VARIANT_CHANCE, VARIANT_HUNTS, rollRareTraits } from '@ascension/shared';
 import { r2 } from './measure.js';
 
 const HOLD = 1.5;
@@ -118,6 +118,7 @@ export const discoveries = {
     const enemy = keeper?.base ?? visitor?.base ?? (kind === 'mimic' ? 'footlocker' : this.kinds[0]);
     const { x, z } = at;
     const foe = this.spawn(enemy, x, z, 1.1, false, {
+      ...(visitor && { traits:rollRareTraits(this.floorId,this.rareDice), rareName:visitor.name }),
       hpScale: keeper ? 3.8 : kind === 'hunter' ? 2.2 : 1.5,
       speedScale: kind === 'hunter' ? 1.35 : 1.1,
       atkScale: keeper ? 1.15 : 1,
@@ -130,7 +131,8 @@ export const discoveries = {
     foe.poiseMax *= keeper ? 2.5 : 1.5;
     const [fallback, hint] = caught[kind];
     const title = keeper?.name ?? visitor?.name ?? fallback;
-    this.discoveryView = { title, hint, markers: [{ id: 'visitor', kind, x, z, r: foe.radius + .55, target: foe.id, label: title }] };
+    this.discoveryView = { title, hint, markers: [{ id: 'visitor', kind, x, z, r: foe.radius + .55, target: foe.id, label: title,
+      ...(visitor && { traits:foe.def.traits, enemyId:enemy }) }] };
   },
 
   endDiscovery(foe) {

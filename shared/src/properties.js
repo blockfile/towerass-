@@ -1,3 +1,5 @@
+import { RARE_TRAITS } from './rareTraits.js';
+
 // Each property has four tiers. Columns run from strong resistance to strong weakness.
 // Values are percentages of damage taken, including the base 100%.
 const rows = [
@@ -28,7 +30,12 @@ export const monsterRank = (foe, crowned = false) => foe.rank === 'boss' ? 'Boss
 
 export function propertyRate(foe, element) {
   const grade = PROPERTIES[foe?.property]?.[element];
-  return grade ? rows[foe.propertyLevel - 1][2 + grade] : 100;
+  const base = grade ? rows[foe.propertyLevel - 1][2 + grade] : 100;
+  if (foe?.traits && element) for (const id of foe.traits) {
+    const trait = RARE_TRAITS[id];
+    if (trait.resist === element) return Math.round(base * trait.factor);
+  }
+  return base;
 }
 
 export const IMBUEMENTS = ['fire', 'ice', 'lightning', 'water', 'earth', 'light', 'shadow', 'poison', 'arcane'];

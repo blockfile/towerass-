@@ -3,6 +3,7 @@ import { ATLAS, stairSeal } from '@ascension/shared';
 import { Glyph } from '../components/icons.jsx';
 import { net } from '../net/socket.js';
 import { atlasDestination, followAtlas } from './atlasNavigation.js';
+import RareBadge from './RareBadge.jsx';
 import './atlasRoute.css';
 
 const ink = {
@@ -159,7 +160,9 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
               <button type="button" key={m.id} onClick={() => choose(m)} style={{ '--target': ink[icon(m)] }}
                 disabled={m.done || me.down} aria-pressed={m.id === w.auto}>
                 <svg viewBox="-8 -8 16 16" aria-hidden="true"><path d={symbols[icon(m)]} fill="currentColor" /></svg>
-                <span>{title(m)}{m.kind === 'atlasPack' && !m.active && ' ×' + m.count}{m.rare && <small>+1 ember on victory</small>}{m.hp != null && ' · ' + m.hp + '%'}{m.kind === 'atlasMini' && <small>{m.optional ? 'Optional' : 'Required'} · +25% embers on victory</small>}</span>
+                <span>{title(m)}{m.kind === 'atlasPack' && !m.active && ' ×' + m.count}
+                  {m.traits && <RareBadge marker={m} compact />}
+                  {m.rare && <small>+1 ember on victory</small>}{m.hp != null && ' · ' + m.hp + '%'}{m.kind === 'atlasMini' && <small>{m.optional ? 'Optional' : 'Required'} · +25% embers on victory</small>}</span>
                 <b>{m.done ? 'Cleared' : m.id === w.auto ? 'Stop' : m.active ? 'Join' : meters(m)}</b>
               </button>)}
             {checkpoint && <small>Checkpoint ready</small>}

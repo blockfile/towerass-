@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ENEMIES, MINIBOSS_SCALE, packPoint, patrolPoint } from '@ascension/shared';
 import { CLEAR, clearing } from './clear.js';
 import { encounterModel } from './encounterProps.js';
+import { rareAura } from './rareAura.js';
 import { clamp, solidMaterial } from './kit.js';
 import { roomMask, roomShader } from './roomMask.js';
 
@@ -175,6 +176,7 @@ export function createEncounters(game, Actor) {
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const models = new Map();
   const active = new Map();
+  const auras = new Map();
   let frame = 0;
 
   function make(kind, type) {
@@ -239,6 +241,21 @@ export function createEncounters(game, Actor) {
   }
 
   // The same actors go from walking their route to reacting to a hit.
+  function showRare(key, m, now, time) {
+    const atlas = game.path?.lab?.atlas;
+    const unit = m.target != null ? game.units.get(m.target) : null;
+    if (unit ? unit.gone || unit.down : m.active || !atlas?.lanes?.[m.lane]) return;
+    const point = unit ?? packPoint(atlas, m.lane, 0, now);
+    if (game.me && Math.hypot(game.me.x - point.x, game.me.z - point.z) > 32) return;
+    let aura = auras.get(key);
+    if (!aura) {
+      aura = rareAura(root, m.traits, ENEMIES[m.enemyId].radius);
+      auras.set(key, aura);
+    }
+    aura.frame = frame;
+    aura.update(point, time, unit?.view?.berserk);
+  }
+
   function roaming(key, pack, now, time) {
     const camp = pack.kind === 'atlasCamp';
     if (pack.active || (!camp && !game.path?.lab?.atlas?.lanes?.[pack.lane])) return;
@@ -308,6 +325,7 @@ export function createEncounters(game, Actor) {
         for (const m of view[i]?.markers ?? []) {
           const key = view[i].atlas ? m.id : i + ':' + m.id;
           const kind = m.kind;
+          if (m.traits) showRare(key, m, now, time);
           if (kind === 'atlasPack') {
             roaming(key, m, now, time);
             continue;
@@ -380,11 +398,17 @@ export function createEncounters(game, Actor) {
         remove(marker);
         active.delete(key);
       }
+      for (const [key, aura] of auras) if (aura.frame !== frame) {
+        aura.dispose();
+        auras.delete(key);
+      }
     },
     dispose() {
       root.removeFromParent();
       for (const marker of active.values()) remove(marker);
       active.clear();
+      for (const aura of auras.values()) aura.dispose();
+      auras.clear();
       for (const model of models.values()) model?.traverse(o => o.geometry?.dispose());
       models.clear();
       quad.dispose();

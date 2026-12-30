@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Vector3 } from 'three';
 import { packPoint } from '@ascension/shared';
 import { followLandmark } from './way.js';
+import RareBadge from './RareBadge.jsx';
 import './encounterPanel.css';
 
 const bad = new Set(['crack', 'danger', 'shell', 'frost', 'poison', 'ambush', 'judgment', 'nova', 'rift', 'trap', 'bridge', 'gravity', 'atlasTrap']);
@@ -14,9 +15,9 @@ function Label({ game, marker }) {
       const el = ref.current;
       if (!el || !game.camera) return;
       const m = marker;
-      const target = m.target != null && game.units.get(m.target);
+      const target = m.target != null ? game.units.get(m.target) : null;
       const pack = m.kind === 'atlasPack';
-      if (pack && (!game.path?.lab?.atlas || (m.active && (!target || target.gone || target.down)))) {
+      if ((pack && !game.path?.lab?.atlas) || (m.traits && (m.active || m.target != null) && (!target || target.gone || target.down))) {
         el.hidden = true;
         return;
       }
@@ -24,14 +25,18 @@ function Label({ game, marker }) {
       const p = game.project(v.set(point.x, .08, point.z + (pack ? 1.4 : Math.min(1.7, m.r * .65))));
       el.hidden = v.z > 1 || v.z < -1 || p.y < 0 || p.y > game.size.height;
       el.style.transform = 'translate3d(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px,0) translateX(-50%)';
+      if (m.traits) {
+        el.dataset.raging = String(!!target?.view?.berserk);
+        return;
+      }
       const left = m.until - now;
       el.lastChild.textContent = left > 0 && left <= 9 ? ' ' + Math.ceil(left) + 's' : '';
     };
     game.watchers.add(follow);
     return () => game.watchers.delete(follow);
   }, [game, marker]);
-  return <span className="encounter-label" data-rare={marker.rare || undefined} hidden ref={ref} data-danger={bad.has(marker.kind) || (marker.kind === 'water' && !marker.outer) || undefined}>
-    {marker.rare ? '★ Rare' : marker.label}<b />
+  return <span className="encounter-label" aria-hidden={!marker.traits} data-rare={marker.traits ? true : undefined} hidden ref={ref} data-danger={bad.has(marker.kind) || (marker.kind === 'water' && !marker.outer) || undefined}>
+    {marker.traits ? <RareBadge marker={marker} /> : <>{marker.rare ? '★ Rare' : marker.label}<b /></>}
   </span>;
 }
 
@@ -51,7 +56,7 @@ export default function EncounterPanel({ game, encounters }) {
   return (
     <>
       {encounters.some(e => e.darkness) && <div className="night-veil" />}
-      <div aria-hidden="true" className="encounter-markers">
+      <div className="encounter-markers">
         {captions.map(m => <Label key={m.id} game={game} marker={m} />)}
       </div>
       {tasks.length > 0 && <aside className={'encounter-panel at-' + game.stage} aria-label="Current objectives">

@@ -1,4 +1,4 @@
-export function articles({g,esc,link,table,fig,h,art,page,game,svg}) {
+export function articles({g,esc,link,url,table,fig,h,art,page,add,game,svg}) {
 const {MAX_LEVEL,JOB_MAX,JOB_BASE,FIRST_JOB}=g;
 const list=(rows,ordered=false)=>{const tag=ordered?'ol':'ul';return `<${tag}>${rows.map(x=>`<li>${x}</li>`).join('')}</${tag}>`};
 const p=(...xs)=>xs.map(x=>`<p>${x}</p>`).join('');
@@ -48,6 +48,7 @@ page('updates','Patch notes','Changes to the live game, grouped by what players 
 h('expeditions','30 December 2026 · Connected expeditions')+list([
  'Floors 1–99 each have 12–30 roaming packs. Every stretch of road on Explore has a pack and a trap. Minibosses stay in their chambers. Floor 100 keeps the memorial walk.',
  'Meet the shared road kill target and clear the required encounters to open the stairs. Gold stars mark rare packs. Each one cleared grants an extra ember if you win.',
+ 'Rare leaders and named variants can carry up to three traits. Hover over their icons or hold them on a touchscreen to check their effects and elemental matchups.',
  'Miniboss chambers now have a boss entrance, health and Break bars, elemental attack warnings and battle music. Watch for the roar at half health.',
  'Use M to choose a destination or join a distant fight. A single rally can bring the party back after a wipe on the approach.',
  'The Farm route opens once everyone has cleared the floor. Changing the party route clears ready checks.',
@@ -55,8 +56,8 @@ h('expeditions','30 December 2026 · Connected expeditions')+list([
  'Party text and opt-in voice work in the lobby and during the climb. The Forge shows the arrow shop to every hero. Forging materials come from Tower clears and player trade.'
 ])+h('benchmark','How long does a run take?')+
 p('We simulated a geared party of eight on every floor from 81 through 99. The party sprinted, visited the full set of objectives on Explore and skipped the repeat stair puzzle. The times below cover wins. They exclude loading and player discussion.')+
-table(['Route','Difficulty','Wins','Time range'],[['Explore','Normal','19 / 19','15:18–17:34'],['Explore','Legendary','16 / 19','16:08–19:54'],['Farm','Normal','19 / 19','4:56–6:48'],['Farm','Legendary','19 / 19','6:20–8:49']])+
-p('There was one simulated attempt per floor, difficulty and route. The Legendary Explore party fell at bosses 88, 92 and 98. Your results depend on aim, equipment, teamwork and route choice.')+
+table(['Route','Difficulty','Wins','Time range'],[['Explore','Normal','19 / 19','15:06–17:44'],['Explore','Legendary','18 / 19','17:02–21:43'],['Farm','Normal','19 / 19','4:56–6:48'],['Farm','Legendary','19 / 19','6:20–8:49']])+
+p('There was one simulated attempt per floor, difficulty and route. On Legendary Explore the party fell before the boss on Floor 85 and spent over 20 minutes on five other floors. Your results depend on the rare traits you encounter, aim, equipment, teamwork and route choice.')+
 h('arena','29–30 December 2026 · Parties and encounters')+list([
  'The Necromancer can raise fallen enemies and promote to Lich or Harbinger. Holdfast can redirect damage from multiple teammates.',
  'A cooperative stair seal precedes each boss. Late-fight rage, elemental attacks and ailments add new reasons to change equipment.',
@@ -145,6 +146,7 @@ section('cast','Skills and interrupted casts','Learn a skill, then assign it to 
 section('support','Healing and recovery','Select a teammate in the party list or aim at them before a direct heal or buff. Choose Self to target yourself. Songs and fields can cover multiple teammates. Healing power starts at 15 plus 5 per point of the caster’s INT, before the skill’s coefficient and bonuses.',
 `Natural HP recovery starts ${g.HP_REGEN.delay} seconds after the last HP loss. Recover ${g.HP_REGEN.combat*100}% per second in combat and ${g.HP_REGEN.between*100}% between encounters. A run allows up to ${g.POTIONS_PER_RUN} health and ${g.POTIONS_PER_RUN} mana draughts, limited by your own stock. Health restores 40% and mana restores 60% before modifiers. The base draught gap is ${g.POTION_GAP} seconds.`),{related:['elements','party','classes']});
 
+for (const trait of Object.values(g.RARE_TRAITS)) add(trait.name,url('explore')+'#rare-traits',trait.desc,'Rare monster traits');
 page('explore','Dungeon routes','Each expedition from Floor 1 through 99 has a connected layout. The Summit keeps its memorial walk.',
 h('routes','Explore or Farm')+table(['Route','When available','What to expect'],[
  ['Explore','First visit or repeat','Roaming packs, rare leaders, traps, patrols, a cache, a miniboss, a stair seal and a boss.'],
@@ -156,6 +158,12 @@ section('scout','Pick a route','Red dots mark roaming packs and gold stars mark 
 section('packs','Clear the roads','Every walkway has a trap and a pack of two to five enemies. The Road kills counter is shared by your whole party. The target is 70% of the number of roaming enemies on the main path, rounded up. Side paths count too. Clear active fights and the required camps before taking the stairs.',
 'You can fire, cast spells and buff allies while travelling. Aim ahead of a moving patrol or place a damaging field in its path. The first hit alerts the group. If you fire into empty space, you still spend mana and any elemental arrows you use. Enter the miniboss chamber to challenge its guardian.',
 'Each floor has a rare pack on the main path. From Floor 6, a second one guards a side path. From Floor 76, look for a third. Kill the entire pack for one extra ember per hero on victory. Trap placements change daily.')+
+section('rare-traits','Rare monster traits',
+'Look for a gold star beside the leader’s name. Each colored icon matches a light orbiting the monster. Hover over the badge or press and hold it to see the full effects. You can also inspect a rare pack’s icons on the expanded map before approaching.',
+'Starred pack leaders and named rare variants roll one trait on Floors 1–30, two on 31–70 and three on 71–99. Everyone in the party sees the same roll, even after reconnecting. Escorts, minibosses and floor bosses keep their usual abilities.',
+'The elemental percentages already include Flameborn and Frostbound. A monster that normally takes 150% from Fire will take 90% with Flameborn. Armored and Arcane Shield apply separately. A Fire arrow still counts as a physical attack.')+
+table(['Trait','Effect'],Object.values(g.RARE_TRAITS).map(t=>[esc(t.name),esc(t.desc)]))+
+note('Limits','A rare can have either Armored or Arcane Shield. Vampiric and Regenerating also exclude each other. A monster can recover up to '+(g.RARE_HEAL_CAP * 100)+'% of its maximum HP in total from its trait.')+
 fig('roadfight','An Archer faces a three-enemy pack beside a silk snare on the first bridge of Floor 6.')+
 section('miniboss','Read the miniboss','Inside the chamber, watch the bar below the miniboss’s name. It shows health, Break progress and the next attack. Read the element and the parry or dodge cue before the strike lands. When the miniboss reaches half health, it roars, glows and attacks faster. Its HP stays where it is.','If your party splits up, the boss camera and music follow the heroes in the room. Open the map to join them. Defeating the miniboss returns you to the expedition.')+
 fig('miniboss','The enraged Brood Widow on Floor 6 warns of a Poison attack called Crushing leap. The Dodge prompt appears below the Break bar.')+

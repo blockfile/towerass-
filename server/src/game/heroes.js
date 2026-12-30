@@ -8,6 +8,7 @@ import {
 } from '@ascension/shared';
 import { onPerfect } from './techniques.js';
 import { rally } from './journey.js';
+import { rareHitHero } from './rare.js';
 import { PAD, dist, lerp, mod, r2, r3 } from './measure.js';
 
 /** Seconds in which nothing can hurt a hero again after a blow. */
@@ -330,7 +331,9 @@ export const heroes = {
     h.skill.hits += 1;
     const exposed = n > h.shield;
     const breaksCast = h.casting && exposed;
+    const before = h.hp;
     this.lose(h, n, foe.id, { deadly: true, type, ...(foe.boss && { school: foe.def.property }) });
+    if (foe.def?.traits) rareHitHero(this, foe, h, before - Math.max(0,h.hp));
     // Only an enemy hit through the shield can break concentration. Damage over time and shared losses bypass hurt().
     if (breaksCast && (h.hp >= 1 || h.graceLeft)) {
       const cancelled = this.cancelCast(h, at);
