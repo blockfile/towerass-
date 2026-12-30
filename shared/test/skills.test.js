@@ -51,7 +51,8 @@ test('every skill can be read and used at every level, and never gets weaker', (
       }
       for (const x of s.to) assert.ok(G.STATUSES[x.id].bad, `${base.id} harms enemies with ${x.id}`);
       for (const a of s.aid) {
-        assert.ok(['self', 'ally', 'allies'].includes(a.who), base.id);
+        assert.ok(['self', 'ally', 'allies', 'party'].includes(a.who), base.id);
+        if (a.who === 'party') assert.equal(base.id, 'lanceBolt');
         for (const x of a.grant ?? []) assert.ok(!G.STATUSES[x.id].bad, `${base.id} helps with ${x.id}`);
       }
       if (prev) {

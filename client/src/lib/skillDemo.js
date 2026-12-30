@@ -1,4 +1,5 @@
-import { BUFFS, buffLabel, cardSkill, skillBuff, CLASSES, LOAN_PRICE, SKILLS, STATUSES, skillAt, spellTiming, targetedAid } from '@ascension/shared';
+import { buffInfo } from './inspect.js';
+import { buffLabel, cardSkill, skillBuff, CLASSES, LOAN_PRICE, SKILLS, STATUSES, skillAt, spellTiming, targetedAid } from '@ascension/shared';
 
 // Show the circumstance that activates a trait. These examples are illustrative,
 // never applied to the player's build or sent to the fight simulation.
@@ -7,7 +8,7 @@ const triggers = {
   lastEmber: ['Release Asura Strike', 'Recover HP', 'asuraStrike'],
   watchfulEye: ['Perfect parry with five spheres', 'Shield', 'parry'],
   broadhead: ['Quick arrow at 6 m', 'Bleed', 'quickArrow'],
-  armorPunch: ['Charged arrow', 'Sunder', 'longDraw'],
+  armorPunch: ['Pinning shot', 'Sunder', 'pinningShot'],
   webBolt: ['Trap hit', 'Root', 'thornSnare'],
   anchorDrop: ['Perfect parry', 'Weaken', 'earthshaker'],
   blackLunge: ['Bleeding below half HP', 'Damage', 'rend'],
@@ -24,7 +25,7 @@ const triggers = {
   wraithPower: ['Raise a monster', 'Stronger summon attacks', 'raiseDead'],
   viperShot: ['Quick arrow', 'Poison', 'quickArrow'],
   hailLine: ['Third arrow', 'Shorter cooldowns', 'quickArrow'],
-  stillBreath: ['Charged shot', 'Mana restored', 'longDraw'],
+  stillBreath: ['Pinning shot', 'Mana restored', 'pinningShot'],
   whistleBolt: ['Shoot from 9 m+', 'More damage', 'quickArrow'],
   siltShot: ['Shoot a rooted foe', 'Blind', 'quickArrow'],
   foxFire: ['Trap a poisoned foe', 'More damage', 'thornSnare'],
@@ -127,9 +128,10 @@ export function skillDemo(c, id) {
     if (s.kind === 'shot' && s.castTime) cue = s.arrow ? 'Charge a shot' : 'Cast at a foe';
     if (s.channel) cue = 'Channel over a spot';
     if (s.trail) cue = 'Cast and move';
-    const buff = skillBuff(s);
-    const party = buff && BUFFS[buff.id].party;
-    const result = buff ? (party ? 'Party ' : 'Self ') + buffLabel(buff.id, buff.value) : outcome(s, target);
+    const buff = buffInfo(s);
+    const party = !!buff?.party;
+    if (party && !buff.attribute) cue = 'Cast for your party';
+    const result = buff?.attribute ? (party ? 'Party ' : 'Self ') + buffLabel(buff.id, buff.value) : outcome(s, target);
     return { s, target, cue, result, buff, party, wind: spellTiming(s, c.stats).wind };
   };
   if (id === 'steadyGrip') {

@@ -33,7 +33,7 @@ export function onContact(fight, h, foe, job) {
   }
   if (m.broadhead && ['quickArrow', 'twinShot'].includes(s.id) && dist(h, foe) >= 6 && ready(h, 'broadhead', now, 5))
     apply('bleed', 4, 0, m.broadhead);
-  if (m.armorPunch && first && s.arrow && s.castTime) apply('sunder', 4, m.armorPunch);
+  if (m.armorPunch && first && (s.id === 'pinningShot' || s.id === 'horizonShot')) apply('sunder', 4, m.armorPunch);
   if (m.webBolt && s.kind === 'field' && ready(h, 'webBolt', now, 7)) apply('rooted', m.webBolt);
   if (m.shatterRush && foe.brokenUntil > now && ready(h, 'shatterRush', now, 6)) swift(fight, h, m.shatterRush);
   if (has('poison')) {
@@ -69,7 +69,7 @@ export function onContact(fight, h, foe, job) {
       if (!h.arrowCount && ready(h, 'hailLine', now, 3)) fight.makeReady(h, ['longDraw', 'horizonShot'], m.hailLine);
     }
   }
-  if (m.stillBreath && first && s.arrow && s.castTime) fight.fillMana(h, m.stillBreath);
+  if (m.stillBreath && first && (s.id === 'pinningShot' || s.id === 'horizonShot')) fight.fillMana(h, m.stillBreath);
   if (m.siltShot && s.arrow && has('rooted') && ready(h, 'siltShot', now, 6)) {
     fight.grant(foe, { id: 'blinded', time: m.siltShot }, h, { skill: s });
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BUFFS, SKILLS, CLASS_IDS, jobBonus, attackRate, classSkills, cooldownSeconds, healingPower, placeOfSkill,
+  BUFFS, SKILLS, CLASS_IDS, evasion, moveSpeed, jobBonus, attackRate, classSkills, cooldownSeconds, healingPower, placeOfSkill,
   learnBlock, newSkills, pointsLeft, skillAt, skillBuff, skillOf, spellTiming, startingAttrs, targetedAid, withBoon,
 } from '@ascension/shared';
 import { buildOf } from '../src/services/characters.js';
@@ -41,12 +41,53 @@ describe('temporary class attributes', () => {
     });
   }
 
-  it('a cancelled Long draw and invalid party target grant no bonus', () => {
-    const { fight, h } = duel({ party: [hero('hawkFocus'), hero('astralLink')] });
-    cast(fight, h, 'longDraw');
-    expect(fight.cancelCast(h)).toBeTruthy();
+  it('an invalid party target grants no bonus', () => {
+    const { fight } = duel({ party: [hero('hawkFocus'), hero('astralLink')] });
     cast(fight, fight.heroes[1], 'spellweave', { x: 7, z: 9 });
     expect(of(run(fight, 1), 'stats')).toHaveLength(0);
+  });
+
+  const shooter = ['archer', {
+    level: 95, jobLevel: 70, job: 'sharpshooter', attrs: startingAttrs(), skills: { longDraw: 10, lanceBolt: 5, horizonShot: 10 },
+    slots: [null, null, 'horizonShot', 'lanceBolt', 'longDraw'],
+  }];
+  it('Concentration and Wind Walker cast without targets, attacks or ammunition costs', () => {
+    const { fight, h } = duel({ party: [shooter, 'mage', 'warrior', 'cleric'], dice: evenDice });
+    const [, far, down, offline] = fight.heroes;
+    far.x = 40;
+    down.down = true;
+    offline.online = false;
+    Object.assign(h, { quiver: 'fire', arrows: { fire: 10 } });
+    const { dex, agi } = h.attrs;
+    const first = use(fight, h, 'longDraw');
+    expect(h.attrs).toMatchObject({ dex: dex + 14, agi: agi + 14 });
+    expect(far.statuses.has('hawkFocus')).toBe(false);
+    const both = first.concat(use(fight, h, 'lanceBolt'));
+    expect(of(both, 'deny')).toHaveLength(0);
+    expect(of(both, 'dmg')).toHaveLength(0);
+    expect(h.arrows.fire).toBe(10);
+    expect(fight.heroes.map(o => o.statuses.has('windWalker'))).toEqual([true, true, false, false]);
+    const wind = far.statuses.get('windWalker').value;
+    expect(moveSpeed(far.stats, 0, 0, wind)).toBeCloseTo(moveSpeed(far.stats) * 1.2);
+    expect(moveSpeed(far.stats, .3, 0, wind)).toBe(moveSpeed(far.stats, .3));
+    expect(evasion(far.attrs, wind)).toBeCloseTo(evasion(far.attrs) + .05);
+    run(fight, 9);
+    expect(h.statuses.has('hawkFocus')).toBe(false);
+    expect(far.statuses.has('windWalker')).toBe(false);
+  });
+
+  it('Beyond the horizon spends one arrow and checks the finish threshold per pierced target', () => {
+    const { fight, h, foe } = duel({ party: [shooter], foes: 2, dice: evenDice });
+    Object.assign(h, { quiver: 'fire', arrows: { fire: 10 } });
+    // Give both targets the same elemental resistance to isolate the HP threshold.
+    const low = Object.assign(fight.foes[1], { x: 0, z: 2, hp: 2e8, def: foe.def });
+    foe.hp = 2.5e8;
+    cast(fight, h, 'horizonShot');
+    expect(h.casting).toBeTruthy();
+    const hits = of(run(fight, 4), 'dmg', { s: 'horizonShot' });
+    expect(hits.map(e => e.id)).toEqual([foe.id, low.id]);
+    expect(hits[1].n / hits[0].n).toBeCloseTo(1.25, 2);
+    expect(h.arrows.fire).toBe(9);
   });
 
   for (const [id, b] of Object.entries(BUFFS)) {

@@ -1714,7 +1714,7 @@ export class Game {
       m.z += m.dash.z * m.dash.speed * dt;
     } else {
       m.dash = null;
-      const speed = moveSpeed(m.stats, m.u.value('swift'), m.u.value('slow')) * (now < m.lockUntil ? 0.35 : now < m.busyUntil ? (m.stride ?? 0.5) : 1) * (m.glide ? m.bound.space.pace : 1);
+      const speed = moveSpeed(m.stats, m.u.value('swift'), m.u.value('slow'), m.u.value('windWalker')) * (now < m.lockUntil ? 0.35 : now < m.busyUntil ? (m.stride ?? 0.5) : 1) * (m.glide ? m.bound.space.pace : 1);
       const step = speed * elapsed * (road ? this.path.lab.pace : 1) * (sprint ? SPRINT : 1);
       [m.x, m.z] = this.ground.step(m.x, m.z, ix * step, iz * step);
       going = Math.hypot(ix, iz);

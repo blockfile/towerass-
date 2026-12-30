@@ -1,11 +1,12 @@
 import { missingSkill } from '@ascension/shared';
 import { Fragment, useState } from 'react';
 import {
-  BUFFS, skillBuff, cardSkill, CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
+  cardSkill, CHAIN_TIME, ELEMENTS, GUARDIAN_FLOORS, HEALING, healingPower, usesHealingPower, HELP_SHARE, JOB_MAX, LOAN_PRICE, PER_POINT, SKILLS,
   STATS, attackStat, spellBonus, channelDuration, helpStatsOf, isActive, placeOfSkill, skillAt, skillMilestones, skillOf,
   skillText, raisedLimit, targetedAid, spellTiming, cooldownSeconds, statFactor, statsOf, supportStat,
 } from '@ascension/shared';
 import { cx } from '../lib/format.js';
+import { buffInfo } from '../lib/inspect.js';
 import { compare, gains } from '../lib/skillFacts.js';
 import { ElementIcon, Glyph, SKILL_COLOR, StatusIcon } from './icons.jsx';
 import SkillArea, { hasArea } from './SkillArea.jsx';
@@ -35,7 +36,7 @@ function Track({ level, max, id }) {
 export function SkillHead({ c, id, raised }) {
   const level = c.skills[id] ?? 0;
   const { name, max, element } = SKILLS[id];
-  const buff = skillBuff(skillAt(id, c.castRanks?.[id] ?? (level || 1)));
+  const buff = buffInfo(skillAt(id, c.castRanks?.[id] ?? (level || 1)));
   return (
     <div className="skill-head">
       <SkillTile key={`${id} ${raised}`} id={id} eager className={raised ? 'is-raised' : 'is-new'} />
@@ -44,7 +45,7 @@ export function SkillHead({ c, id, raised }) {
         <div className="mt-1 flex flex-wrap items-center gap-x-3">
           {SKILLS[id].kind === 'passive' && <span className="font-bold text-verdigris">Passive</span>}
           {element && <p className="flex items-center gap-1.5 font-bold"><ElementIcon id={element} className="size-5" />{ELEMENTS[element].name}</p>}
-          {buff && <span className="flex items-center gap-1 font-bold text-verdigris"><StatusIcon id={buff.id} className="size-5" />{BUFFS[buff.id].party ? 'Party buff' : 'Self buff'}</span>}
+          {buff && <span className="flex items-center gap-1 font-bold text-verdigris"><StatusIcon id={buff.id} className="size-5" />{buff.party ? 'Party buff' : 'Self buff'}</span>}
           <p className="text-bone-dim" role="status">{c.grantedSkill === id ? 'The Last Usher · Rank 1' : level ? `Level ${level} of ${max}` : 'Not learned'}</p>
         </div>
         {c.grantedSkill !== id && <Track level={level} max={max} id={id} />}

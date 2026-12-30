@@ -11,6 +11,7 @@ const jobCount=g.CLASS_IDS.reduce((n,id)=>n+g.jobsOf(id).length,0);
 add('Lastlight arrival cinematic','/town/#arrival','Watch the Tower flight over the water to the town square. Skip or replay the entry scene.','Getting started');
 add('Mobile sprint and jump','/controls/#movement','Use the joystick ring to sprint in town and on dungeon roads.','Controls');
 add('FPS and graphics settings','/controls/#performance','Frame limits, adaptive graphics and the ping display.','Controls');
+add('Archer and Sharpshooter','/updates/#archer','Long draw becomes Improve Concentration. Siege arrow becomes Wind Walker. Beyond the horizon can finish wounded enemies.','The project');
 add('Monk and the skill update','/updates/#skills','December patch notes for all eight classes and their advanced jobs.','The project');
 page('','Project overview','The Ascension is a real-time browser RPG. Explore the project, read the development log and look up the heroes, equipment and 100 floors of the Tower.',`
 <div class="mast"><div class="eyebrow">Project documentation</div><h1>The Ascension</h1>
@@ -52,6 +53,14 @@ section('next','What we want to learn next','When you finish your first climb, w
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('archer','31 December 2026 · Archer and Sharpshooter')+
+p('Your ranks and saved keys carry over. Both new buffs work without a target and spend mana without using arrows.')+
+list([
+ `Long draw becomes ${link('classes/archer','Improve Concentration','#skill-longDraw')}. At rank 10, you gain 14 DEX and 14 AGI for 9 seconds.`,
+ `Siege arrow becomes ${link('classes/archer','Wind Walker','#skill-lanceBolt')}. At rank 5, you and your active teammates gain 20% movement speed and 5 percentage points of evasion for about 8.6 seconds. Boss attacks ignore evasion. If Swift is active, the stronger speed boost applies.`,
+ `${link('classes/archer','Beyond the horizon','#skill-horizonShot')} keeps its charged, piercing shot and takes over Siege arrow’s finishing role. Each enemy below 25% HP takes 25% more damage from the shot. Its base cooldown is now 24 seconds.`,
+ 'Bodkin point and Steady breath now work with Pinning shot and Beyond the horizon. Arrow rhythm shortens the wait for Improve Concentration and Beyond the horizon.'
+])+
 h('lastlight','31 December 2026 · Lastlight and the Tower')+
 fig('lastlight-bay','A sailboat off the coast of Lastlight, with the Tower above the palms.')+
 p(`The flight into Lastlight starts at the crown of the Tower again. It drops between the clouds, passes the sailboats and ends behind your hero at the fountain. ${arrival('Watch the arrival or see how to skip it')}.`)+

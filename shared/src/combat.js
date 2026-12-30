@@ -38,7 +38,8 @@ export const ANSWER = { perfect: 0.27, heal: 0.025 };
 /** `iframes` covers what has no flash (shots and rings); evading one within `near` seconds of the press is perfect too. */
 export const DODGE = { time: 0.32, distance: 4.2, iframes: 0.3, near: 0.16, charges: 2, recharge: 1.8, gap: 0.38 };
 /** Chance to evade an ordinary hit without spending a charge or earning a dodge reward. */
-export const evasion = (attrs) => Math.min(0.1, 0.001 * Math.max(0, attrs?.agi ?? 0));
+export const windEvasion = (wind = 0) => wind / 4;
+export const evasion = (attrs, wind = 0) => Math.min(0.1, 0.001 * Math.max(0, attrs?.agi ?? 0)) + windEvasion(wind);
 /** Extra seconds for a manual Perfect Dodge, both after a flash and before a shot or ring. */
 export const perfectBonus = (attrs, cards) => Math.min(0.03, 0.0003 * Math.max(0, attrs?.luk ?? 0) + (cards?.lampMoth ?? 0) / 1000);
 export const dodgeRecharge = stats => DODGE.recharge * (1 - .002 * (stats.attrs?.agi ?? 0))
@@ -75,7 +76,7 @@ export const partyAttackBonus = (count) => Math.max(0, Math.min(count, PARTY_LIM
 export const haste = (stats, swift = 0) => Math.min(1.9, Math.min(1.6, 0.6 + 0.4 * (stats.speed / 100)) * (1 + swift));
 /** A basic blow gives way to a skill this long after it began: its last hit has landed and was seen. What is left of it is added to the skill. */
 export const givesWay = (basic, wind) => wind + (basic.hits - 1) * basic.every + 0.05;
-export const moveSpeed = (stats, swift = 0, slow = 0) => 5.3 * haste(stats, swift) * (1 - slow) * (1 + (stats.cardPace?.move ?? stats.cards?.lostSandal ?? 0) / 100);
+export const moveSpeed = (stats, swift = 0, slow = 0, wind = 0) => 5.3 * haste(stats, Math.max(swift, wind)) * (1 - slow) * (1 + (stats.cardPace?.move ?? stats.cards?.lostSandal ?? 0) / 100);
 
 /** A full circle has no duplicate final projectile. */
 export function shotYaw(yaw, shots, i, wave = 0) {

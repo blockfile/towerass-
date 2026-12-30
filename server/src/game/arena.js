@@ -15,7 +15,7 @@ function target(h) {
     brokenUntil: 0, poise: 0, poiseMax: 1, bittenAt: -9,
     get x() { return h.x; }, get z() { return h.z; }, get yaw() { return h.yaw; },
     get hp() { return h.hp; }, get maxHp() { return h.stats.hp; },
-    get evasion() { return evasion(h.attrs); }, get dead() { return h.down || h.gone; },
+    get evasion() { return evasion(h.attrs, h.statuses.get('windWalker')?.value); }, get dead() { return h.down || h.gone; },
   };
 }
 

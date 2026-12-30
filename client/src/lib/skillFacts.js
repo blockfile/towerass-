@@ -1,4 +1,4 @@
-import { BUFFS, skillBuff, STATUSES, skillAt, skillMilestones, skillReach } from '@ascension/shared';
+import { BUFFS, windEvasion, skillBuff, STATUSES, skillAt, skillMilestones, skillReach } from '@ascension/shared';
 
 const fine = (n) => Math.round(n * (n < 10 ? 10 : 1)) / (n < 10 ? 10 : 1);
 const pct = (n) => `${fine(n * 100)}%`;
@@ -29,7 +29,10 @@ function facts(id, level, lookup) {
       // A song lasts as long as it is sung; anything else has an end to add up to, as in the text of the skill.
       if (s.kind === 'song') put(`${STATUSES[g.id].name} per second`, g.power, pct);
       else put(`${STATUSES[g.id].name} in all`, g.power && g.power * g.time, pct);
-      if (g.id === 'oath') put('Damage redirected', g.value, pct);
+      if (g.id === 'windWalker') {
+        put('Movement speed', g.value, pct);
+        put('Evasion', windEvasion(g.value), pct);
+      } else if (g.id === 'oath') put('Damage redirected', g.value, pct);
       else put(g.id === 'veil' ? 'Ambush adds' : STATUSES[g.id].name, g.id !== 'aegis' && g.value, pct);
     }
     if (s.kind !== 'song') for (const { time } of [shield, ...grant].filter(Boolean)) put('Lasts', time, secs);

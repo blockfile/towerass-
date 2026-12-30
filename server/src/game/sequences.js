@@ -19,10 +19,15 @@ export function linkCast(fight, job) {
     h.sequence = null;
     const aid = skill.aid[0];
     for (const target of fight.receivers(aid, job)) {
-      if (aid.heal) fight.fillMana(target, .014 * depth);
+      if (aid.who === 'party') {
+        if (target.charges < target.maxCharges) {
+          target.charges++;
+          fight.emit('ready', { id: target.id, ready: {}, charges: target.charges });
+        }
+      } else if (aid.heal) fight.fillMana(target, .014 * depth);
       else fight.shield(target, aid.shield.power * supportPower(h) * (1 + .12 * depth), aid.shield.time);
     }
-    emit(aid.heal ? 'restore' : 'shelter');
+    emit(aid.shield ? 'shelter' : 'restore');
     return;
   }
 

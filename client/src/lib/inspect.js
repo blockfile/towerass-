@@ -1,7 +1,15 @@
-import { BUFFS, raisedPower, buffLabel, cardSkill, skillBuff, ELEMENTS, LOAN_PRICE, healingPower, usesHealingPower, targetedAid, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
+import { BUFFS, windEvasion, raisedPower, buffLabel, cardSkill, skillBuff, ELEMENTS, LOAN_PRICE, healingPower, usesHealingPower, targetedAid, cooldownSeconds, POTIONS, SKILLS, STATUSES, channelDuration, skillOf, skillText, spellTiming } from '@ascension/shared';
 
 const round = (n) => Math.round(n * 100) / 100;
 const percent = (v) => round(v * 100) + '%';
+
+// Attribute bonuses and party-wide status grants share a badge in the skill tree and HUD.
+export function buffInfo(skill) {
+  const buff = skillBuff(skill);
+  if (buff) return { ...buff, party: BUFFS[buff.id].party, attribute: true };
+  const grant = skill.aid?.find(a => a.who === 'party')?.grant?.[0];
+  return grant ? { ...grant, party: true } : null;
+}
 
 /** Use the same scaled values as the selected skill, including live haste and cooldown buffs. */
 export function skillInfo(id, rank, stats, { swift = 0, tempo = 0, free } = {}) {
@@ -24,8 +32,8 @@ export function skillInfo(id, rank, stats, { swift = 0, tempo = 0, free } = {}) 
       facts.push(['Cast', Math.round(wind * 1000) / 1000 + 's']);
     }
     const target = targetedAid(skill);
-    const buff = skillBuff(skill);
-    if (buff) facts.push(['Buff', BUFFS[buff.id].party ? 'Entire party' : 'Self']);
+    const buff = buffInfo(skill);
+    if (buff) facts.push(['Buff', buff.party ? 'Entire party' : 'Self']);
     if (skill.links) facts.push(['Links', free?.linked ? `${free.linked.length} / ${free.limit}` : skill.links]);
     else if (target) facts.push(['Target', target.enemy ? 'Ally or foe' : target.others ? 'Teammate' : 'One hero']);
     if (stats?.attrs && usesHealingPower(skill)) facts.push(['Healing power', healingPower(stats.attrs)]);
@@ -66,6 +74,7 @@ export function statusText(id, v, foe = false, count = 1) {
     case 'regen': return 'Restores ' + round(v) + ' HP per second.';
     case 'aegis': return 'Blocks the next ' + (v === 1 ? 'hit.' : v + ' hits.');
     case 'focus': case 'might': case 'verve': return 'Increases damage by ' + percent(v) + '.';
+    case 'windWalker': return 'Movement speed +' + percent(v) + '. Automatic evasion +' + percent(windEvasion(v)) + ' against ordinary attacks. Boss attacks bypass it.';
     case 'swift': return 'Increases movement and attack speed by ' + percent(v) + '.';
     case 'keen': return 'Increases critical chance by ' + percent(v) + '.';
     case 'sway': return 'Increases Break damage by ' + percent(v) + '.';

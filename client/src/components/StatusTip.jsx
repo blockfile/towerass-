@@ -16,7 +16,7 @@ export default function StatusTip({ game, id, v, until, song, raised, by, foe, s
   }, [game, until]);
   const status = STATUSES[id];
   const buff = BUFFS[id];
-  const kind = status?.bad ? 'Ailment' : buff?.party ? 'Party buff' : buff ? 'Self buff' : 'Buff';
+  const kind = status?.bad ? 'Ailment' : (buff?.party || status?.party) ? 'Party buff' : buff ? 'Self buff' : 'Buff';
   return (
     <section style={{ '--accent': statusColor(id) }}>
       <header>

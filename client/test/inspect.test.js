@@ -74,6 +74,10 @@ test('Twin shot shows its ASPD interval and responds to live haste', () => {
 
 test('buff tooltips identify the target and show flat attributes at the selected rank', () => {
   const self = skillInfo('longDraw', 10);
+  const wind = skillInfo('lanceBolt', 5);
+  assert.equal(Object.fromEntries(wind.facts).Buff, 'Entire party');
+  assert.match(wind.text, /20% movement speed and \+5% evasion/);
+  assert.match(statusText('windWalker', .2), /\+5%.*Boss attacks bypass/);
   const party = skillInfo('windstep', 1);
   assert.equal(Object.fromEntries(self.facts).Buff, 'Self');
   assert.equal(Object.fromEntries(party.facts).Buff, 'Entire party');

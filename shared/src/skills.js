@@ -32,7 +32,7 @@ import { PER_POINT } from './jobs.js';
 import { NECROMANCY } from './necromancy.js';
 import { MONK } from './monk.js';
 import { ARCHERY } from './archery.js';
-import { haste } from './combat.js';
+import { haste, windEvasion } from './combat.js';
 import { reactionsOf, reacts } from './effects.js';
 import { BUFFS, buffLabel, skillBuff } from './buffs.js';
 import { ADVANCED } from './advanced.js';
@@ -42,6 +42,7 @@ import { UNSEEN } from './unseen.js';
 
 export const STATUSES = {
   stormCharge: { name: 'Storm charge', bad: false, desc: 'Fire and ice spells deal more damage.' },
+  windWalker: { name: 'Wind Walker', party: true, bad: false, desc: 'Move faster and evade more ordinary attacks. Boss attacks bypass automatic evasion.' },
   falconPact: { name: 'Falcon pact', bad: false, desc: 'A falcon strikes with every third arrow hit.' },
   spiritOrbs: { name: 'Spirit Spheres', bad: false, desc: 'Up to five charges for Monk techniques. Gain one on every third successful basic attack or perfect defense.' },
   fury: { name: 'Fury', bad: false, desc: 'Enables Asura Strike and raises critical chance.' },
@@ -313,8 +314,8 @@ const maxCast = {
   soulPyre: 2.2, blackProcession: 4.5, lastJudgment: 4, starlessSky: 3, graveTide: 2.5,
   fireball: 3, cinderfield: 2, starfall: 4, blizzard: 4.5, cataclysm: 5,
   cloudburst: 3, skyAnswers: 4, midwinter: 4.5, fork: .55, sunLance: 3, winterBreath: .6, fallingShelf: 3,
-  longDraw: 1.2, skyfallVolley: 1.8, briarMaze: .9, horizonShot: 3, wildHunt: 1.5,
-  lanceBolt: .95, blackthorn: .7,
+  skyfallVolley: 1.8, briarMaze: .9, horizonShot: 3, wildHunt: 1.5,
+  blackthorn: .7,
   judgement: 1.5, daybreak: 3, callBack: .9, fountain: .7, hallowedRain: 2,
   requiem: 3, lastVerse: 3.5, paleFire: .8, funeralBell: 1.8,
   commonFever: .95, wick: .75, skysplitter: .9,
@@ -468,7 +469,7 @@ function round(o) {
 }
 
 /** `total` is what a status does over its whole time, `onBoss` how long being unseen lasts with a boss there. */
-const read = (o, k) => (k === 'total' ? o.power * o.time : k === 'onBoss' ? o.time * UNSEEN.boss : o?.[k]);
+const read = (o, k) => (k === 'windEvasion' ? windEvasion(o.value) : k === 'total' ? o.power * o.time : k === 'onBoss' ? o.time * UNSEEN.boss : o?.[k]);
 /** Where a text wants a number of the skill: {path} or {path%}. */
 const PLACE = /\{([\w.]+)(%?)\}/g;
 const valueOf = (s, path, pct) => {
@@ -504,7 +505,7 @@ export function skillText(id, level = 1, lookup = skillAt) {
     if (later && later.value !== buff.value) bonus.next = buffLabel(buff.id, later.value);
     const effect = id === 'steadyGrip' ? 'Every third Quick arrow fires a second arrow and gives you'
       : party ? 'You and the entire active party gain' : 'You gain';
-    words.push(' ' + name + ' · ' + effect + ' ', bonus, ' for ' + buff.time + ' s.');
+    words.push(' ' + (name === now.name ? '' : name + ' · ') + effect + ' ', bonus, ' for ' + buff.time + ' s.');
   }
   return words;
 }

@@ -87,7 +87,7 @@ describe('trained skills without hotkeys', () => {
     h.z = -9;
     expect(hit('quickArrow') / near).toBeCloseTo(1.1);
     h.mana = 0;
-    hit('longDraw', fight.foes);
+    hit('horizonShot', fight.foes);
     expect(h.mana).toBe(5);
   });
 
@@ -268,7 +268,7 @@ describe('promotion techniques', () => {
     const first = hit('quickArrow');
     hit('quickArrow');
     expect(hit('quickArrow')).toBeGreaterThan(first);
-    hit('longDraw');
+    hit('pinningShot');
     expect(fight.value(foe,'sunder')).toBeCloseTo(.08);
   });
   it('works through traps and rewards switching magic elements', () => {

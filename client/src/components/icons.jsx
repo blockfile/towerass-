@@ -241,7 +241,9 @@ for (const [id, s] of Object.entries(SKILLS)) {
 
 // A matching crest on the skill, equipped key and timed status.
 const falconCrest = ['#ffcf62','M1 4L10 7L16 13L21 7L31 4L27 12L21 14L24 17L20 18L16 28L12 18L7 17L11 14L5 12Z','M13 6L17 4L21 8L18 8L16 11ZM3 6L9 8L14 14ZM29 6L22 8L18 14Z'];
+const windCrest = ['#71eaff', 'M2 10H18C22 10 23 4 19 4Q16 4 16 7H13C13 -1 26 0 25 7Q24 13 18 13H5ZM2 15H25Q28 15 28 12H31Q31 18 25 18H6ZM6 20H19C28 20 25 33 17 30Q13 29 14 25H17C17 30 24 24 19 23H10Z', 'M1 10H14L6 11ZM2 15H23L7 16ZM6 20H18L10 21Z'];
 const BUFF_ART = {
+  lanceBolt: windCrest, windWalker: windCrest,
   falconBolt: falconCrest, falconPact: falconCrest,
   marrowWard: ['#88efde', 'M16 2 28 7 26 20 16 30 6 20 4 7ZM16 6 8 10 10 19 16 25 22 19 24 10Z', 'M16 8 20 12 16 22 12 12ZM5 8 15 3 14 6 8 9Z'],
   ghostChoir: ['#e5b3ff', 'M6 25 10 20 11 10 16 5 21 10 22 20 26 25 18 23 16 29 14 23ZM12 12 13 17 15 18 15 14ZM20 12 17 14 17 18 19 17Z', 'M3 9 9 5 6 14 7 20 3 17ZM29 9 23 5 26 14 25 20 29 17Z'],
@@ -259,6 +261,7 @@ const BUFF_ART = {
   heartBeat: ['#ff87ad', 'M16 28Q0 16 5 8Q10 2 16 9Q22 2 27 8Q32 16 16 28Z', 'M3 16H11L14 10L18 19L21 14H29V16H22L18 24L14 15L12 18H3Z'],
   tuningCall: ['#74dbff', 'M8 3H12V16Q16 20 20 16V3H24V17Q24 21 18 22V29H14V22Q8 21 8 17Z', 'M3 7H6V15H3ZM26 7H29V15H26ZM14 6L16 3L18 6L16 12Z'],
 };
+BUFF_ART.longDraw = BUFF_ART.hawkFocus;
 for (const [id, [tint]] of Object.entries(BUFF_ART)) SKILL_COLOR[id] = tint;
 
 /** Any hero skill. Unknown ids (enemy moves) fall back to a claw mark. */

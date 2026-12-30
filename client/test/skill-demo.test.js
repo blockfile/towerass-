@@ -141,11 +141,15 @@ test('Hammerfall uses a cone sweep even though it shares a dash palette', () => 
   assert.equal(radii[0], s.r);
 });
 
-test('integrated bonuses preserve the original cast and target in examples', () => {
-  const c = hero('archer', { longDraw: 10, windstep: 10, steadyGrip: 5 });
+test('Archer buffs preview their actual recipients without firing arrows', () => {
+  const c = hero('archer', { longDraw: 10, windstep: 10, steadyGrip: 5, lanceBolt: 5 });
   const [own] = skillDemo(c, 'longDraw');
   const [party] = skillDemo(c, 'windstep');
-  assert.equal(own.target, 'enemy');
+  const [wind] = skillDemo(c, 'lanceBolt');
+  assert.equal(wind.target, 'self');
+  assert.equal(wind.party, true);
+  assert.equal(wind.result, 'Wind Walker');
+  assert.equal(own.target, 'self');
   assert.equal(own.result, 'Self +14 DEX / AGI');
   assert.equal(party.target, 'self');
   assert.equal(party.party, true);

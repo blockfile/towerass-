@@ -17,6 +17,17 @@ function practice(job, slots, extra = {}, foes = 1) {
   return { fight, h, foe, play };
 }
 
+it('a linked Wind Walker can return a spent dodge charge', () => {
+  const { fight, h, play } = practice('sharpshooter', ['pinningShot', 'splitVolley', 'lanceBolt']);
+  play('pinningShot');
+  play('splitVolley');
+  h.charges = 0;
+  h.chargeAt = fight.now + 20;
+  expect(of(play('lanceBolt'), 'sequence')).toMatchObject([{ effect: 'restore', count: 3 }]);
+  expect(h.charges).toBe(1);
+  expect(h.sequence).toBeNull();
+});
+
 it('a same-key chain can extend into six real casts across both jobs', () => {
   const slots = ['judgement', 'radiance', 'pilgrimFlurry', 'mountainFall'];
   const { fight, play, h } = practice('dawnhammer', slots, { judgement: 5, hammerAndDawn: 2 });
@@ -82,6 +93,8 @@ it('misses, repeated attacks, cancelled casts, expiry and falling cannot carry a
 for (const j of Object.values(SUPERIOR)) {
   it(j.name + ' has a working independent starter, link and finisher', () => {
     const attacks = jobSkills(j.id).filter(id => SKILLS[id].advanced && SKILLS[id].power);
+    // The Sharpshooter finishes with the piercing master shot. Wind Walker now supports the party.
+    if (j.id === 'sharpshooter') attacks.push(j.master);
     expect(attacks).toHaveLength(j.classId === 'archer' ? 1 : 2);
     // Each promotion now chains from a base technique, leaving a hotkey free.
     const start = { monk:'risingPalm', warrior:'rend', necromancer:'evilEye', assassin:'venomBlade',

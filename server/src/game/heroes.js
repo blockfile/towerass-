@@ -64,7 +64,7 @@ export const heroes = {
     if (h.statuses.has('wraith') && !h.down) this.tendWraith(h);
     const regen = h.cards ? tickCards(this, h, dt) : 0;
     const slow = this.value(h, 'slow');
-    const speed = moveSpeed(h.stats, this.value(h, 'swift'), slow);
+    const speed = moveSpeed(h.stats, this.value(h, 'swift'), slow, this.value(h, 'windWalker'));
     if (speed < h.speed) Object.assign(h, { fast: this.now < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed, fastUntil: this.now + PATIENCE });
     h.speed = speed;
     if (heroControlled(h.statuses)) {
@@ -315,7 +315,7 @@ export const heroes = {
       if (Math.hypot(p.x - foe.miniboss.x, p.z - foe.miniboss.z) > foe.miniboss.r) return;
     }
     if (h.down || h.gone || at < h.mercyUntil) return;
-    const chance = foe.boss ? 0 : evasion(h.attrs);
+    const chance = foe.boss ? 0 : evasion(h.attrs, this.value(h, 'windWalker'));
     if (chance > 0 && this.rng.chance(chance)) return void this.emit('evade', { id: h.id, passive: true });
     h.mercyUntil = at + MERCY;
     this.reveal(h);

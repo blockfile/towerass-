@@ -129,7 +129,7 @@ describe('every skill', () => {
         check('aid', a, id);
         for (const part of ['heal', 'shield', 'raise']) if (a[part]) check(part, a[part], id);
         a.grant?.forEach((x) => check('status', x, id));
-        if (a.who !== 'self' && s.kind !== 'zone' && s.kind !== 'field' && s.kind !== 'song') expect(a.r, `${id} says how far its help reaches`).toBeGreaterThan(0);
+        if (a.who !== 'self' && a.who !== 'party' && s.kind !== 'zone' && s.kind !== 'field' && s.kind !== 'song') expect(a.r, `${id} says how far its help reaches`).toBeGreaterThan(0);
       }
     }
   });

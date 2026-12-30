@@ -67,7 +67,7 @@ it('a boss and a regular enemy evade independently within one attack', () => {
 });
 
 it.each([
-  ['warrior', 'strike', 99], ['archer', 'quickArrow', 99], ['archer', 'longDraw', 100],
+  ['warrior', 'strike', 99], ['archer', 'quickArrow', 99], ['archer', 'pinningShot', 100],
   ['mage', 'arcaneBolt', 1], ['mage', 'fireball', 1], ['cleric', 'smite', 1], ['bard', 'chord', 1],
 ])('%s bypasses the evasion roll with %s at %i DEX', (classId, id, dex) => {
   const { fight, h } = arena(classId, dex, { [id]: 1 });
@@ -78,7 +78,7 @@ it.each([
 });
 
 it('DEX speeds preparation for every timed cast, including a physical bow shot', () => {
-  expect(attackStat(SKILLS.longDraw)).toBe('atk');
+  expect(attackStat(SKILLS.horizonShot)).toBe('atk');
   for (const s of Object.values(SKILLS).filter(s => s.castTime)) {
     const timing = dex => spellTiming(s, { speed: 100, attrs: { dex } });
     expect(timing(50).wind, s.id).toBeCloseTo(timing(0).wind * 2 / 3);

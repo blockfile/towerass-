@@ -9,7 +9,7 @@ export const BUFFS = {
   mountainWind: buff('stoneStance', 'Mountain wind', ['vit'], 10, 'Increases party HP and defense.', true),
   marrowWard: buff('boneMantle', 'Marrow ward', ['int', 'vit'], 10, 'Improves spell damage, maximum HP and defense.'),
   ghostChoir: buff('wakeBell', 'Ghost choir', ['luk'], 14, 'Improves critical hits and widens the Perfect Dodge window.', true),
-  hawkFocus: buff('longDraw', 'Hawk focus', ['dex', 'agi'], 9, 'Improves bow damage, accuracy and attack speed.'),
+  hawkFocus: buff('longDraw', 'Improve Concentration', ['dex', 'agi'], 9, 'Improves bow damage, accuracy and attack speed.'),
   trailWind: buff('windstep', 'Trail wind', ['agi'], 10, 'Increases attack speed, movement and evasion.', true),
   quiverRhythm: buff('steadyGrip', 'Quiver rhythm', ['luk'], 6, 'Every third Quick arrow fires a second arrow and renews this bonus.'),
   ironRoots: buff('ironResolve', 'Iron roots', ['vit', 'str'], 11, 'Raises maximum HP, defense and melee damage.'),
