@@ -625,6 +625,19 @@ export function eyes(rig, head, [x, y, z], { r = 0.06, look = 'round', color = '
     const lid = rig.joint(head, one ? 0 : s * x, y, z);
     lid.userData.eye = r;
     rig.shine(lid, [lit(plate(outline(0.95), 0.03), color, { ...place(0.018), p: [0, 0, 0.018] })]);
+    if (look === 'round' || look === 'wide') {
+      const angle = [tilt, one ? 0 : s * turn, 0];
+      const at = (x, y, z) => {
+        const pt = new THREE.Vector3(x, y, z).applyEuler(new THREE.Euler(...angle));
+        return [pt.x, pt.y, pt.z + .018];
+      };
+      rig.put(lid, [part(new THREE.CircleGeometry(r, 6), '#191829', {
+        p: at(0,0,.017), r: angle, s: [.46,.61,1], ao: 0, vary: 0,
+      })]);
+      rig.shine(lid, [lit(new THREE.PlaneGeometry(.32*r,.32*r), '#fffae5', {
+        p: at(-.14*r,.23*r,.019), r: angle,
+      })]);
+    }
     lids.push(lid);
   }
   return (a) => {

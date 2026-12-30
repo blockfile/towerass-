@@ -137,7 +137,7 @@
 }
 
 /* Keep what moves on layers of its own: folding a layer back into the page costs a stutter */
-.fight .bar > *, .skill .shade { will-change: transform; }
+.fight .bar > * { will-change: transform; }
 
 /* Small bars over lesser enemies and allies */
 .fight-bar {
@@ -182,7 +182,7 @@
 
 /*
  * The keys. A ready one is in full colour with a bright edge. One that is not is drained and dim, and says why:
- *   cooling          a shade that sinks as it comes back, and the seconds left
+ *   cooling          a shade that sweeps away as it comes back, and the seconds left
  *   not enough mana  the colour of mana, and a drop
  *   none left        grey glass and a red 0
  *   nothing can be done (is-idle)   the whole row is grey
@@ -227,7 +227,10 @@
 .skill .flask { position: relative; width: 86%; height: 86%; }
 .skill .shade,
 .skill .glint { position: absolute; inset: 2px; clip-path: var(--stone); }
-.skill .shade { background: rgb(8 13 26 / 0.76); border-top: 2px solid #f6c879cf; transform: scaleY(0); transform-origin: bottom; }
+.skill .shade {
+  background: conic-gradient(#06121bd1 0 max(0%, var(--cooldown, 0%) - 1%),
+    #a9fbe4 var(--cooldown, 0%), transparent var(--cooldown, 0%) 100%);
+}
 .skill .glint { background: #fff6e0; opacity: 0; }
 .skill .left {
   position: absolute;

@@ -1,0 +1,196 @@
+/* Ink washes, fine leaf borders and a cool inlay shared by menus and play.
+   The controls still use their original safe areas, focus rings and touch targets. */
+:root {
+  --wash: linear-gradient(112deg,#102828eb,#102124ec 64%,#101e24df);
+  --leaf: #98f6d8;
+  --rice: #fff5d8;
+  --reed: #ebd697a6;
+  --frame-depth: inset 0 1px #c0fbe812,0 8px 24px #030e1845;
+  --gilt: linear-gradient(115deg,#8c9474,#f7e3a9 46%,#a0b69c);
+  --enamel: linear-gradient(115deg,#193732,#172932 56%,#21303a);
+  --silver-rim: linear-gradient(135deg,#b7dcd5,#708d8b);
+  --gold-rim: linear-gradient(135deg,#ffffdb,#e8b463);
+  --jade-rim: linear-gradient(135deg,#b5ffe9,#68d8bb);
+}
+body .game-panel .panel-frame {
+  background: linear-gradient(120deg,#102729f5,#0b1a21ef 72%,#0d2423ee),var(--mural) center/cover;
+  box-shadow: 0 1rem 4rem #04090ad1;
+}
+body .game-panel .panel-heading {
+  background: linear-gradient(120deg,#24453d,#172d30dd 55%,#182835e6),var(--mural) center/cover;
+}
+body .game-panel .page-tabs [aria-selected=true] {
+  color:var(--leaf); background:linear-gradient(0deg,#50ffbc1a,transparent);
+  text-shadow:0 1px 5px #0007;
+}
+body .slab.slab-action {
+  --top:#254445; --bottom:#1a3036;
+  --shine:#99ebd2; --ink:#fff6d9;
+  border-radius:6px; text-shadow:0 1px 2px #0005;
+  box-shadow:0 2px 6px #02091652;
+}
+body .slab.slab-action.btn-primary {
+  --ink:#202519; --top:#fff1b6; --bottom:#edc277; text-shadow:none;
+}
+body .slab.slab-action.btn-party { --top:#216457; --bottom:#104339; }
+body .slab.slab-action.btn-danger { --top:#963b3e; --bottom:#6d2631; }
+body .slab.slab-action::before {
+  border-radius:5px;
+  background:linear-gradient(165deg,var(--top),var(--bottom));
+  box-shadow:inset 0 1px #fff3;
+}
+body .slab.slab-action .action-trim { display:none; }
+body :is(.party-hall form.slab-panel,.party-hall .open-parties.scroll-thin,.arena-hall .arena-copy,
+    .hero-workspace .hero-panel,.hero-workspace .skill-board,.fight-over .report-card) {
+  --face: var(--wash);
+  background-color:#102329;
+}
+body .tower-map :is(.tower-directory,.fd,.fl-sheet).slab {
+  --line: 1px;
+  --face: radial-gradient(ellipse at top left,#37655759,transparent 54%),linear-gradient(122deg,#14292cee,#0a171df7);
+  background:#0a1e21b8;
+  box-shadow: 0 6px 22px #05141c69;
+}
+.tower-map .tower-rim { border-image:var(--gilding) 64 / 50px; box-shadow:none; }
+.tower-map .tower-rim svg { display:none; }
+body .tower-map .fd :is(.fd-foot,.fd-footer,.fd-base) { background:var(--wash); }
+body .tower-map .fd-header #floor-name:focus { outline:none; }
+body .tower-map .fd-way.is-locked { background:#141f287d; border-color:#a2bcbd50; }
+body .tower-map .fd-way[aria-pressed=true] { box-shadow:inset 0 0 14px #efc47145; }
+body .tower-map .floor-dial { background:var(--wash); border-color:var(--reed); }
+body .tower-map .floor-dial > button:nth-child(2) { background:#3f706641; }
+
+/* Outdoors the horizon stays visible through the margins. */
+body :is(.town-hud,.field-tray,.shop-hud,.combat-hud,.pvp-hud) {
+  --plate:var(--wash);
+  --foil:var(--gilt);
+  --light:#ffe6ae;
+  --rim:var(--reed);
+}
+body .field-profile::before, body .town-hud .field-profile::before,
+body .combat-hud .hud-hero:not(.is-critical) {
+  background:linear-gradient(106deg,#0b2425ed,#0b2024da 66%,#102124b8);
+  border:1px solid #c7e9d241;
+  border-left-color:#cae7b9bd;
+  border-radius: 4px 20px 4px 20px;
+  box-shadow: 0 4px 12px #031c2145;
+}
+body .town-hud .field-profile::before, body .field-tray .field-profile::before { border-radius: 30px 12px 4px 32px; }
+body .field-name strong, body .combat-hud .hero-name strong {
+  color:var(--rice); font-family:var(--font-display); font-weight:700;
+}
+body .combat-hud .hero-name .hero-class { color:var(--leaf); }
+body .town-hud .town-step { background:var(--wash); }
+body .town-hud .town-step.is-lit {
+  background: linear-gradient(110deg,#102c2c 12%,#102423bf 51%,#101d2559),linear-gradient(transparent 50%,#0b1f26ed),url('./assets/lastlight.webp') 67% 29%/cover;
+  box-shadow:0 3px 12px #0004;
+}
+body .town-hud .town-tools, body .shop-hud :is(.shop-map,.shop-heading),
+body .combat-hud :is(.hud-tool-row,.hud-directions,.hud-route,.battle-strip,.hud-floor),
+body .pvp-hud :is(.span-radar,.pvp-summary), body .field-tools .field-gold {
+  background:var(--wash);
+  border:1px solid #b8e7da55;
+  border-radius: 12px 4px;
+  box-shadow:0 4px 12px #031c214a;
+}
+body .combat-hud :is(.hud-directions,.hud-route)[data-open=true] { background:#10232a; }
+body .combat-hud .hud-tools .hud-floor { border:none; }
+body .combat-hud .atlas-toggle .atlas-chart {
+  background:radial-gradient(circle at 40% 40%,#395b50,#102827);
+  border:1px solid #a2d8bf50;
+  box-shadow:inset 0 0 12px #0a1416b8;
+}
+body .town-hud .town-routes::before, body .town-hud .field-actions::before,
+body .field-tray .field-actions::before, body .combat-hud .hud-keys::before {
+  inset:0;
+  border:1px solid #f3e4b244;
+  border-radius:20px 5px;
+  background:linear-gradient(#13292abb,#081416f2);
+  box-shadow:0 5px 18px #0003;
+}
+body .town-hud .town-routes::after { display:none; }
+body :is(.town-hud,.field-tray) .field-action .field-sign,
+body .town-hud .town-routes button[data-stop] .town-medal {
+  border:1px solid transparent; background:none; box-shadow:none;
+  color:var(--rice); --inlay:var(--leaf);
+}
+body .town-hud .town-routes button[data-stop] .town-medal::before { display:none; }
+body .town-hud .town-routes button[data-stop].is-gate .town-medal,
+body .town-hud .town-routes button[data-stop].is-walking .town-medal,
+body :is(.town-hud,.field-tray) .field-action[aria-current=page] .field-sign {
+  background:radial-gradient(circle,#399577ab,#24696026 72%);
+  border-color:#aae4bb7a; color:#ffedae; --inlay:#fff3c2;
+}
+body :is(.town-hud,.field-tray) .field-action .field-sign b { background:#ffe7a3; color:#182c25; }
+body .town-hud .town-routes button[data-stop=arena] .town-medal,
+body :is(.town-hud,.field-tray) [data-action=arena] .field-sign { --inlay:#ff9881; }
+body :is(.town-hud,.field-tray) .field-action:is(:hover,:focus-visible) .field-sign,
+body .town-hud .town-routes button[data-stop]:is(:hover,:focus-visible) .town-medal {
+  color:var(--leaf); --inlay:var(--rice);
+  background:#89f7ca26; border-color:#ace4b0a3;
+}
+
+/* At full size ten hearts give quick 10% landmarks. The continuous fill,
+   exact text, shield layer, recovery indicator and meter semantics remain. */
+body .combat-hud .hud-vital .bar, body .field-vitals > span {
+  clip-path:none; border-radius:4px; box-shadow:none; background:#01121257;
+}
+body .combat-hud .hud-vital .bar::after { display:none; }
+body .combat-hud .hud-vital .bar > i:first-child { background:#db4044 !important; }
+body .combat-hud .hud-vital + .hud-vital .bar > i:first-child { background:#137891 !important; }
+body .field-vitals .field-hp { background:#bc353c; }
+body .field-vitals .field-mp { background:#157791; }
+@container vitals (min-width: 247px) {
+  .combat-hud .hud-hero .hero-name + .hud-vital { --space-for-value: 6.2em; }
+  .combat-hud .hud-hero .hero-name + .hud-vital b { left:-5px; }
+  .combat-hud .hud-hero .hero-name + .hud-vital b :is(svg,span) { display:none; }
+  .combat-hud .hud-hero .hero-name + .hud-vital .bar > i:first-child { opacity:0; }
+  .combat-hud .hud-hero .hero-name + .hud-vital .bar::before {
+    content:''; position:absolute; inset:1px var(--space-for-value) 1px 3px;
+    background:linear-gradient(90deg,#ff6460 var(--filled),#796160 var(--filled));
+    mask:url('./art/vital-heart.svg') 0 50% / 10% 100% repeat-x;
+  }
+}
+@media(min-width: 600px) {
+  body .town-hud .field-vitals .field-hp { background:#01121257; }
+  body .town-hud .field-hp b::before, body .town-hud .field-vitals .field-hp::before { display:none; }
+  body .town-hud .field-hp b {
+    height:100%;
+    width:70%; color:transparent; text-shadow:none;
+    background:#ff6361; mask:url('./art/vital-heart.svg') 0 50% / 10% 100% repeat-x;
+  }
+}
+body .combat-hud .boss-plate:not(.is-enraged,.is-mini)::before {
+  background:linear-gradient(90deg,transparent,#0a1b1dbd 22% 78%,transparent);
+}
+body .combat-hud .boss-title { color:var(--rice); text-shadow:0 2px 4px #091e23; }
+body .combat-hud .boss-plate .boss-track .boss-health { border-radius:1rem; clip-path:none; }
+body .combat-hud .boss-plate .boss-track .boss-health > i:first-child {
+  background:linear-gradient(90deg,#ae2832,#fc695d) !important;
+}
+
+/* The circular visual sits inside each existing keyboard / touch target. */
+body .combat-hud .skill::before,
+body .combat-hud .skill :is(.slab,.slab-fill,.glint,.shade),
+body .combat-hud .skill .slab::before,
+body .combat-hud .skill .slab::after,
+body .hero-workspace .skill-tile:not(.is-passive),
+body .hero-workspace .skill-tile:not(.is-passive)::before,
+body .hero-workspace .skill-tile:not(.is-passive) .slab-fill {
+  clip-path:none; border-radius:50%;
+}
+body .combat-hud .skill .slab { overflow:hidden; }
+body .combat-hud .hud-keys .skill:not(.is-empty,.is-short,[data-cooling]) .slab,
+body .hero-workspace .skill-node[aria-pressed=true] .skill-tile {
+  --edge:color-mix(in srgb,var(--tint) 46%,#ffecc5);
+  box-shadow:0 0 0 1px #0a1c25,inset 0 0 8px var(--tint);
+}
+body .combat-hud .hud-keys .skill .hint {
+  border-radius: 7px 2px; border-color:#d0d3a7ad;
+  background:#0e2124; color:var(--rice); box-shadow:none;
+}
+body .combat-hud .hud-keys .skill:is([data-down],:focus-visible,:hover) .hint { background:var(--leaf); color:#102120; }
+body .combat-hud .hud-keys .skill.is-empty { opacity:.48; }
+body .combat-hud .hud-keys .skill.is-empty .slab { background:#abdbc852; }
+body .combat-hud .hud-keys .skill.is-empty .slab::before { background:#122429; }
+body .combat-hud .hud-pot::before,body .combat-hud .hud-defense::after { box-shadow:0 0 0 3px #13272b; }

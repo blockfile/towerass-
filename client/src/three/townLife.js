@@ -7,13 +7,13 @@ import { daylightAt } from '../town/daylight.js';
 export function townLighting(light, tower, fog) {
   const sky = tower.sky.material.uniforms;
   const palette = [
-    [sky.zenith.value, '#477cca', '#0c1333'],
-    [sky.mid.value, '#85b2db', '#23244f'],
-    [sky.horizon.value, '#ffdeac', '#a45572'],
+    [sky.zenith.value, '#267dc6', '#0c1333'],
+    [sky.mid.value, '#66c4e7', '#23244f'],
+    [sky.horizon.value, '#ffebb9', '#a45572'],
     [sky.glow.value, '#ffecb5', '#977fff'],
     [light.sun.color, '#ffdfb8', '#919ee2'],
     [light.sky.color, '#c2dfff', '#a5a3f2'],
-    [fog.color, '#acacc3', '#3f376c'],
+    [fog.color, '#b6d6e1', '#3f376c'],
   ].map(([target, day, night]) => [target, target.clone(), new THREE.Color(day), new THREE.Color(night)]);
   return now => {
     const { day, night } = daylightAt(now);

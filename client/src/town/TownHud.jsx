@@ -15,7 +15,8 @@ import Chat from './Chat.jsx';
 import Compass from './Compass.jsx';
 import { daylightAt } from './daylight.js';
 import './lastlight.css';
-import { SignArt, TownArt, TownCrest } from './TownArt.jsx';
+import Waymark from '../components/Waymark.jsx';
+import { TownArt, TownCrest } from './TownArt.jsx';
 import { DOORS } from './doors.js';
 import { Invitation, People, PlayerCard } from './People.jsx';
 import { Controls, Gestures, Places, SIGN, STOP_LABEL, firstTime, seen, soldWords } from './Panels.jsx';
@@ -138,7 +139,7 @@ function Destinations({ town, sales }) {
         return (
           <button key={id} type="button" data-stop={id} aria-current={id === destination ? 'true' : undefined} className={cx(id === 'gate' && 'is-gate', id === destination && 'is-walking')} onClick={() => town.goTo(id)}
             aria-label={'Walk to ' + inSentence(place.name) + (sold ? ', ' + soldWords(sales) : '')}>
-            <span className="town-medal"><SignArt id={id} /></span>
+            <span className="town-medal"><Waymark id={id} className="town-enamel" /></span>
             <span>{STOP_LABEL[id]}</span>
             <span className="door-hint" aria-hidden="true"><b>{place.name}</b>{place.does}</span>
             {sold && <span className="town-sale">{sales}</span>}

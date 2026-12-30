@@ -11,6 +11,7 @@ import './theme.css';
 import App from './App.jsx';
 import './frames.css';
 import './controls.css';
+import './horizon.css';
 import { queryClient } from './lib/me.js';
 import { beginAt } from './town/doors.js';
 

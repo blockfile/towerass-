@@ -12,6 +12,7 @@ import { Decals } from './decals.js';
 import { cone, ease, ico, lerp, octa, plate } from './kit.js';
 import { AFTER_HERO, Swarm } from './swarm.js';
 import { softDot } from './textures.js';
+import { brushPool } from './brush.js';
 import { Signs } from './vfxAilments.js';
 
 const MAX = 1400;
@@ -136,7 +137,8 @@ export class Vfx {
     /** Light that wide flares have thrown lately; `calm` asks for less of it. */
     this.glare = 0;
     this.calm = false;
-    this.swarms = [this.pillars, this.flares, this.alarms, this.spears, this.gems, this.rocks, this.notes, this.kites, this.swords, this.domes, this.fires];
+    this.brushes = brushPool(this.object);
+    this.swarms = [this.brushes, this.pillars, this.flares, this.alarms, this.spears, this.gems, this.rocks, this.notes, this.kites, this.swords, this.domes, this.fires];
 
     this.light = new THREE.PointLight('#fff', 0, 9, 1.6);
     this.object.add(this.light);

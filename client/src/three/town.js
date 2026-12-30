@@ -14,6 +14,7 @@ import { growGrass, layGround, layHills } from './townGround.js';
 import { door, hat, lantern } from './townKit.js';
 import { buildPark } from './townPark.js';
 import { HERO_SHADOW, STILL_SHADOW, Yard, castStill } from './townYard.js';
+import { avenue } from './terraces.js';
 import { buildTower } from './tower.js';
 import { butterflies, townLighting } from './townLife.js';
 
@@ -107,7 +108,7 @@ function fountain(yard) {
       .add(octa(.22), '#efc478', { p: [x*3.5,1.14,z*3.5], s:[1,1.3,1], ao:0 });
   }
   p.add(cyl(3.2, 3.2, 0.1, 16), '#3a4a5c', { p: [0, 0.12, 0], ao: 0 });
-  p.add(cyl(0.5, 0.9, 1.1, 8), shade(stone, 0.95), { p: [0, 0.7, 0] }).add(cyl(0.34, 0.48, 0.4, 8), stone, { p: [0, 1.4, 0] });
+  p.add(cyl(0.5, 0.9, 1.1, 32), shade(stone, 0.95), { p: [0, 0.7, 0] }).add(cyl(0.34, 0.48, 0.4, 32), stone, { p: [0, 1.4, 0] });
   p.add(cyl(1.62, 0.5, 0.52, 48), shade(stone, 1.05), { p: [0, 1.72, 0], ao: 0.45 }).add(torus(1.52, 0.11, 48), shade(stone, 1.3), { p: [0, 2, 0], r: [Math.PI / 2, 0, 0], ao: 0 });
   for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; p.add(torus(0.62, 0.045, 28, Math.PI), '#d0a056', { p: [0, 2.3, 0], r: [0, a, 0], ao: 0 }).add(cyl(0.05, 0.07, 0.6, 5), '#d0a056', { p: [Math.cos(a) * 0.62, 2.05, -Math.sin(a) * 0.62], ao: 0 }); }
   yard.put(p, { at: [FOUNTAIN.x, 0, FOUNTAIN.z] });
@@ -286,6 +287,7 @@ export function buildTown({ calm = false } = {}) {
 
   const object = yard.finish();
   const tower = buildTower({ inTown: true });
+  const greenery = avenue(object, yard.time);
   tower.object.traverse((o) => { if (o.castShadow) castStill(o); });
   object.add(tower.object, smoke.object, ...waters);
   const { ember, falls } = emberAndFalls(yard.time);
@@ -295,7 +297,7 @@ export function buildTown({ calm = false } = {}) {
   object.add(flies.object, sparks.object);
   const light = lights();
   object.add(...light.all);
-  const fog = new THREE.Fog('#5f3c5c', 60, 950);
+  const fog = new THREE.Fog('#976d89', 46, 560);
   const daylight = townLighting(light, tower, fog);
   const garden = calm ? null : butterflies();
   if (garden) object.add(garden.mesh);
@@ -341,6 +343,7 @@ export function buildTown({ calm = false } = {}) {
       if (frames < 4 && ++frames === 4) for (const o of culled) o.frustumCulled = true;
       if (focus) at.copy(focus);
       else camera.getWorldDirection(at).multiplyScalar(14).add(camera.position).setY(0);
+      greenery(at.x,at.z);
       followShadow();
       // Mirrored like the shader's view position: positive depth in front of the camera.
       if (focus) yard.hero.value.set(at.x, at.y + 1.1, at.z).applyMatrix4(camera.matrixWorldInverse).negate();

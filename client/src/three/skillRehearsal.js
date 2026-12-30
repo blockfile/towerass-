@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Actor } from './actor.js';
+import { brushCast } from './brush.js';
 import { castFx, FALL, strikeWith } from './spells.js';
 import { Vfx } from './vfx.js';
 import { raisedMonsters } from '../fight/raised.js';
@@ -165,6 +166,7 @@ export class SkillRehearsal {
           ctx.a = recipient;
           ctx.at = ctx.spot;
         }
+        brushCast(v, { ...ctx, i });
         if (kind === 'zone' || kind === 'leap') {
           fx.land(v, { ...ctx, i });
           if (s.jar) v.spikes(ctx.spot, fx.color, { n: s.len ? 9 : 1, height: 1.25, life: 1.3 });

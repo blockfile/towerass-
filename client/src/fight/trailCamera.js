@@ -30,6 +30,7 @@ export class TrailCamera {
 
   turn(dx, dy, width) {
     if (!this.close) this.switchView();
+    this.bearing = this.lane = null;
     this.angle -= dx * 5.6 / Math.max(540, width);
     this.pitch = clamp(this.pitch + dy * .004, .04, 1.1);
     this.yaw = this.angle;
@@ -47,6 +48,7 @@ export class TrailCamera {
     const trail = path?.follow ? path.lab : null;
     if (trail !== this.trail) {
       this.trail = trail;
+      this.bearing = this.lane = this.roads = null;
       this.angle = trail ? entryAngle(trail) : 0;
       this.close = !!trail;
       this.danger = 0;
@@ -61,8 +63,8 @@ export class TrailCamera {
       game.framed = false;
     }
     if (!follow) return false;
-    if (path?.auto != null && performance.now() > (this.manualUntil || 0)) {
-      const diff = me.yaw + Math.PI - this.angle;
+    if ((path?.auto != null || this.bearing != null) && performance.now() > (this.manualUntil || 0)) {
+      const diff = (this.bearing ?? me.yaw + Math.PI) - this.angle;
       this.angle += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-3.2 * dt));
       this.yaw = this.angle;
     }

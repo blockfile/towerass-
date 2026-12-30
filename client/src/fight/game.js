@@ -12,6 +12,7 @@ import {
 } from '@ascension/shared';
 import { raisedMonsters } from './raised.js';
 import { climb, frameClimb } from './climb.js';
+import { followBends } from './bends.js';
 import { TrailCamera } from './trailCamera.js';
 import { keyOrder } from './keys.js';
 import { movementTime, nextReport, remotePosition } from './movement.js';
@@ -1677,7 +1678,9 @@ export class Game {
     }
     if (m.glide && !ix && !iz) [ix, iz] = [m.glide.dx, m.glide.dz];
     const road = this.travelling;
-    if (this.view.close && road && (ix || iz) && !m.dash && now >= m.busyUntil && !this.input.held.has('attack')) m.yaw = Math.atan2(ix, iz);
+    const free = road && !m.dash && !m.glide && now >= m.busyUntil && !this.input.held.has('attack');
+    [ix, iz] = followBends(this, ix, iz, free);
+    if (this.view.close && free && (ix || iz)) m.yaw = Math.atan2(ix, iz);
     const sprint = road && (this.input.held.has('sprint') || this.input.held.has('stickSprint'));
     let going = 0;
     if (m.dash && now < m.dash.until) {

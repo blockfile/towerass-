@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { net } from '../net/socket.js';
 import { FALL, castFx, fxOf } from '../three/spells.js';
+import { brushCast } from '../three/brush.js';
 import { COMBO_FX } from '../three/vfxCombos.js';
 import { GRAND, richness } from '../three/vfxGrand.js';
 import { sfx } from './sound.js';
@@ -59,6 +60,7 @@ export function showCast(game, u, s, e) {
     times((i) => {
       show(() => {
         vfx.dimly(i ? 0.7 : 1, i ? 0.6 : 1, () => fx.land(vfx, context(i)));
+        brushCast(vfx, context(i));
         grand(context(i));
       });
       if (own && (!s.channel || !i)) game.jolt(Math.min(0.6, s.r * 0.08));
@@ -88,6 +90,7 @@ export function showCast(game, u, s, e) {
       (s.kind === 'leap' ? fx.land : fx.cast)?.(vfx, visual);
       // Enemy effects still radiate from the caster.
       if (s.kind === 'aid' && s.r) vfx.ring(a.at(0).setY(0.08), '#c9c4ff', { to: s.r, life: 0.6, width: 0.1, power: 1.2 });
+      brushCast(vfx, visual);
       grand(visual);
     });
     if (!swing || i) sfx.skill(s, own, i);

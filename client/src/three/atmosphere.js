@@ -42,6 +42,7 @@ export function sunbeams(parent, clock, anchors, color) {
   anchors.forEach(([x,z,w],i) => mesh.setMatrixAt(i,matrix.makeScale(w,1,1).setPosition(x,-.16,z)));
   mesh.frustumCulled = false;
   parent.add(mesh);
+  return mesh;
 }
 
 // Outside the collision boundary, rings of rolling terrain slope down into a

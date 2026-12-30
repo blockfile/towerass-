@@ -4,6 +4,7 @@
  * How to make one: README.md.
  */
 import { ENEMIES, floorOf } from '@ascension/shared';
+import { paintCreature } from './paint.js';
 
 const FILES = import.meta.glob('./f*.js');
 const bodies = new Map();
@@ -17,7 +18,7 @@ async function fetchFloor(floorId) {
   const ids = [boss, ...minions];
   const missing = ids.filter((id) => typeof made[id] !== 'function');
   if (missing.length) throw new Error(`Floor ${floorId} is missing models for ${missing.join(', ')}`);
-  for (const id of ids) bodies.set(id, made[id]);
+  for (const id of ids) bodies.set(id, () => paintCreature(made[id](), ENEMIES[id]));
 }
 
 /** Settles when every enemy of the floor can be drawn. After a failure the next call tries again. */

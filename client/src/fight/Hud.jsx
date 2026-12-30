@@ -70,7 +70,7 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
       const share = rest > 0 ? Math.round(Math.min(1, rest / total) * 500) / 500 : 0;
       const words = rest > 0.95 ? String(Math.ceil(rest)) : rest > 0.05 && total > 1.5 ? rest.toFixed(1) : '';
       const down = hold ? !!game.input?.held.has(what) : Math.abs(now - game.pressed[what]) < PRESS;
-      if (share !== w.share) shade.current.style.transform = `scaleY(${share})`;
+      if (share !== w.share) shade.current.style.setProperty('--cooldown', share * 100 + '%');
       if (rest > 0 !== w.rest > 0) el.toggleAttribute('data-cooling', rest > 0);
       if (down !== w.down) el.toggleAttribute(hold ? 'data-held' : 'data-down', down);
       if (text.current.textContent !== words) text.current.textContent = words;
@@ -181,7 +181,7 @@ export function KeysRehearsal({ skills }) {
         <div key={i} {...look}>
           <span className="slab"><Drawing id={skills[i] ?? skills[0]} art eager className="slab-fill" /></span>
           {!skills[i] && <Flask id={i % 2 ? 'health' : 'mana'} art eager className="flask" />}
-          <span className="shade" style={{ transform: 'scaleY(0.5)' }} />
+          <span className="shade" style={{ '--cooldown': '50%' }} />
           <span className="left">0.123456789</span>
           <ManaDrop />
           <span className="count">0</span>

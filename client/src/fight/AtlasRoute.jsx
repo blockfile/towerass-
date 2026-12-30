@@ -148,7 +148,7 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
           <div>
             <Chart game={game} markers={markers} target={target} choose={choose} />
             <div className="atlas-key"><span>◆ Camp</span><span>♛ Miniboss</span><span>▲ Nearby trap</span><span>● Pack</span><span>★ Rare</span><span>● Ally</span></div>
-            <p className="atlas-guide">Select a destination to follow it. Move to stop.
+            <p className="atlas-guide">Select a destination to follow it. Move to stop. Hold forward in close view to follow bends.
               <br />{touch ? 'Swipe the open right side to look around. Camera is under …' : 'Middle drag to look around · Scroll to zoom · B to switch view'}
               {game.travelling && !touch && <><br />Space to jump · Hold Tab to sprint · Shift to dodge</>}
             </p>

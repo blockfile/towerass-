@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192" fill="none">
+  <defs>
+    <g id="corner">
+      <path d="M4 54V20Q4 4 20 4H54" stroke="#ffeab2" stroke-width="2.6"/>
+      <path d="M4 35Q5 13 19 10Q9 24 4 35M9 12Q18 4 34 4L17 8Z" fill="#edce87"/>
+      <path d="M13 13Q23 10 27 13Q21 17 13 13M13 13Q10 21 13 27Q17 23 13 13" fill="#95e7c6"/>
+      <path d="m3 5 2-3 2 3-2 3Z" fill="#fff7d8"/>
+      <circle cx="4" cy="45" r="2" fill="#ffeda8"/><circle cx="45" cy="4" r="2" fill="#ffeda8"/>
+    </g>
+  </defs>
+  <rect x="4" y="4" width="184" height="184" rx="15" stroke="#e5d6a2" stroke-width="2" stroke-opacity=".64"/>
+  <use href="#corner"/><use href="#corner" transform="translate(192) scale(-1 1)"/>
+  <use href="#corner" transform="translate(0 192) scale(1 -1)"/><use href="#corner" transform="translate(192 192) scale(-1)"/>
+</svg>
