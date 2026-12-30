@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INVENTORY_LIMIT, PARTY_LIMIT, Rng, rollItem } from '@ascension/shared';
+import { INVENTORY_LIMIT, PARTY_LIMIT, Rng, VOICE_SAMPLES, VOICE_SENDER_BYTES, rollItem } from '@ascension/shared';
 import { Fight, Item, RewardGrant } from '../src/models/index.js';
 import { createParties } from '../src/net/parties.js';
 import { LateFight } from './support/fakeFight.js';
@@ -30,6 +30,75 @@ const create = async ({ c }, options) => {
   c.send('party.create', { floorId: 1, difficultyId: 'normal', ...options });
   return (await c.next('party', (m) => m.party)).party;
 };
+
+describe('party communication', () => {
+  it('delivers cleaned messages inside the party, rejects outsiders, stale rooms, links and spam', async () => {
+    const { team: [a, b], code } = await s.party(2);
+    const stranger = await single(s);
+    stranger.c.send('party.say', { code, text: 'hi' });
+    expect((await stranger.c.next('error')).code).toBe('no_party');
+    a.c.send('party.say', { code: '00000', text: 'old room' });
+    expect((await a.c.next('error')).code).toBe('party_changed');
+    a.c.send('party.say', { code, text: 'https://example.com' });
+    expect((await a.c.next('error')).code).toBe('no_links');
+    a.c.send('party.say', { code, characterId: b.id, name: 'False', text: '  pick\n  left  ' });
+    expect(await b.c.next('party.say')).toMatchObject({ characterId: a.id, name: a.p.name, text: 'pick left' });
+    expect(stranger.c.inbox.some(m => m.t === 'party.say')).toBe(false);
+    for (let i = 0; i < 5; i++) a.c.send('party.say', { code, text: 'hello' });
+    expect((await a.c.next('error')).code).toBe('slow_down');
+  });
+
+  it('relays each speaker to all other members of a full party and requires opt-in again after disconnect', async () => {
+    const { team, code } = await s.party(PARTY_LIMIT);
+    const [first, second] = team;
+    for (const { c } of team) c.send('party.voice', { code, mode: 'mic' });
+    await first.c.next('party', m => m.party?.members.length === PARTY_LIMIT && m.party.members.every(x => x.voice === 'mic'));
+    const audio = Buffer.alloc(VOICE_SAMPLES, 45);
+    for (const { c } of team) c.ws.send(audio);
+    await Promise.all(team.map(async ({ c, id }) => {
+      const peers = new Set(team.map(m => m.id).filter(x => x !== id));
+      for (let i = 1; i < PARTY_LIMIT; i++) {
+        const { frame } = await c.next('voice');
+        expect(peers.delete(frame.subarray(0, VOICE_SENDER_BYTES).toString('hex'))).toBe(true);
+      }
+    }));
+    second.c.ws.close();
+    await first.c.next('party', m => m.party.members[1]?.online === false);
+    const back = await second.p.connect();
+    const state = await back.next('party', m => m.party);
+    expect(state.party.members[1].voice).toBeUndefined();
+    first.c.ws.send(audio);
+    first.c.send('party.say', { code, text: 'welcome back' });
+    await back.next('party.say');
+    expect(back.inbox.some(m => m.t === 'voice')).toBe(false);
+  });
+
+  it('keeps party voice and text during a fight and stops relaying on kick', async () => {
+    const { team: [a, b, c], code } = await s.party(3);
+    const audio = Buffer.alloc(VOICE_SAMPLES, 42);
+    b.c.send('party.voice', { code, mode: 'listen' });
+    a.c.send('party.voice', { code, mode: 'mic' });
+    await a.c.next('party', m => m.party.members[1].voice === 'listen' && m.party.members[0].voice === 'mic');
+    b.c.ws.send(audio);
+    a.c.send('party.start');
+    const { fightId } = await a.c.next('fight.go');
+    for (const p of [a, b, c]) p.c.send('fight.join', { fightId });
+    await b.c.next('f');
+    a.c.ws.send(audio);
+    const { frame } = await b.c.next('voice');
+    expect(frame.subarray(0, VOICE_SENDER_BYTES).toString('hex')).toBe(a.id);
+    expect(frame.subarray(VOICE_SENDER_BYTES)).toEqual(audio);
+    a.c.send('party.say', { code, text: 'hold the gate' });
+    expect((await c.c.next('party.say')).text).toBe('hold the gate');
+    expect([a, c].every(p => p.c.inbox.every(m => m.t !== 'voice'))).toBe(true);
+    a.c.send('party.kick', { characterId: b.id });
+    await b.c.next('party', m => !m.party);
+    a.c.ws.send(audio);
+    b.c.send('party.voice', { code, mode: 'mic' });
+    expect((await b.c.next('error', m => m.re === 'party.voice')).code).toBe('no_party');
+    expect(b.c.inbox.some(m => m.t === 'voice')).toBe(false);
+  });
+});
 
 describe('forming a party', () => {
   it('releases a deleted leader’s spot and passes leadership on immediately', async () => {

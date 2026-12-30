@@ -1,4 +1,5 @@
 import { WebSocketServer } from 'ws';
+import { VOICE_SAMPLES } from '@ascension/shared';
 import { bucket } from '../lib/bucket.js';
 import { GameError } from '../lib/errors.js';
 import { log } from '../lib/logger.js';
@@ -25,7 +26,7 @@ function cookie(header, name) {
  * WebSocket endpoint. Knows who is connected and moves messages; it has no game rules.
  *   onOpen(characterId), onClose(characterId), onMessage(characterId, message) -> may return a promise or throw GameError
  */
-export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [], trustProxy = false, heartbeat = 15_000, budget = { perSecond: 60, burst: 120 } }) {
+export function createGateway({ onOpen, onClose, onMessage, onVoice, allowedOrigins = [], trustProxy = false, heartbeat = 15_000, budget = { perSecond: 60, burst: 120 } }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD, perMessageDeflate: false });
   /** characterId -> connection */
   const online = new Map();
@@ -92,6 +93,17 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
   function receive(conn, data, isBinary) {
     // A replaced or dropped socket may still have messages in flight.
     if (online.get(conn.characterId) !== conn) return;
+    // Audio has a separate, bounded allowance so a conversation never spends
+    // movement or skill inputs. Excess frames are too late to be useful.
+    if (isBinary && data.length === VOICE_SAMPLES && onVoice) {
+      conn.audio ??= bucket(28, 10);
+      if (conn.audio.take()) onVoice(conn.characterId, data);
+      else if (!conn.budget.take()) {
+        disconnect(conn);
+        conn.ws.close(CLOSE.flooding, 'Too many messages');
+      }
+      return;
+    }
     let raw = null;
     try {
       if (!isBinary) raw = JSON.parse(data);
@@ -125,7 +137,7 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
   }
 
   /** False when the message was skipped or the socket is gone. */
-  function writeText(conn, text, droppable) {
+  function writeFrame(conn, data, droppable) {
     const { ws } = conn;
     if (ws.readyState !== ws.OPEN) return false;
     if (ws.bufferedAmount > BACKLOG_DROP) {
@@ -134,10 +146,10 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
       return false;
     }
     if (droppable && ws.bufferedAmount > BACKLOG_SKIP) return false;
-    ws.send(text);
+    ws.send(data);
     return true;
   }
-  const write = (conn, message) => writeText(conn, JSON.stringify(message), false);
+  const write = (conn, message) => writeFrame(conn, JSON.stringify(message), false);
 
   function dropAccount(accountId, [code, reason]) {
     for (const conn of [...online.values()]) {
@@ -173,6 +185,10 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
       const conn = online.get(characterId);
       if (conn) write(conn, message);
     },
+    sendVoice(characterId, frame) {
+      const conn = online.get(characterId);
+      if (conn && conn.ws.bufferedAmount < 8192) writeFrame(conn, frame, true);
+    },
     /** To whichever hero of the account is connected. */
     sendAccount(accountId, message) {
       for (const conn of online.values()) if (conn.accountId === accountId) write(conn, message);
@@ -185,7 +201,7 @@ export function createGateway({ onOpen, onClose, onMessage, allowedOrigins = [],
       const text = JSON.stringify(message);
       return characterIds.filter((id) => {
         const conn = online.get(id);
-        return !conn || !writeText(conn, text, droppable);
+        return !conn || !writeFrame(conn, text, droppable);
       });
     },
     /** Close every socket of an account, for example when it selects another hero. */

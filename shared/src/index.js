@@ -36,3 +36,4 @@ export * from './bound.js';
 export * from './cards.js';
 export * from './cardSkills.js';
 export * from './pvp.js';
+export * from './voice.js';

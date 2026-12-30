@@ -13,7 +13,7 @@ import { Glyph, SkillIcon, Spire } from '../components/icons.jsx';
 import { Button, Select, Slab, toast } from '../components/ui.jsx';
 import { cx, number } from '../lib/format.js';
 import { useKeysAhead } from '../fight/keys.js';
-import { useTitle } from '../lib/hooks.js';
+import { useMedia, useTitle } from '../lib/hooks.js';
 import { useMe } from '../lib/me.js';
 import { PARTY_LIMIT, send, tooLow, tooLowWords, useParty } from '../lib/party.js';
 import { placeName, wayTo } from '../lib/tower.js';
@@ -251,7 +251,8 @@ function Formation({ party }) {
   );
 }
 
-function InParty({ me, party, online }) {
+function InParty({ me, party, online, chatSlot }) {
+  const compact = useMedia('(width < 62rem)');
   const c = me.character;
   const guide = useGuide(c, party.floorId);
   const [showPlan, setShowPlan] = useState(false);
@@ -292,6 +293,7 @@ function InParty({ me, party, online }) {
           Floor {party.floorId} · {leading ? 'Fight setup' : 'Ready check'}
         </button>
       </div>
+      {compact && <div className="party-chat-slot" ref={chatSlot} />}
       <section id="party-team" aria-labelledby="party-title" className="party-team">
         <header className="party-head">
           <span className="party-crest"><Glyph id="party" className="size-7" /></span>
@@ -299,6 +301,7 @@ function InParty({ me, party, online }) {
             <h1 id="party-title">{leading ? 'Your party' : `${host?.name}’s party`}</h1>
             <p className={cx('party-access', party.open && 'is-open')}>{party.open ? 'Public party' : 'Invite only'}<span className="ready-summary"> · {ready} ready</span></p>
           </div>
+          {!compact && <div className="party-chat-slot" ref={chatSlot} />}
           <Code code={party.code} />
         </header>
         {!online && <Offline />}
@@ -391,12 +394,12 @@ function InParty({ me, party, online }) {
   );
 }
 
-export default function Party() {
+export default function Party({ chatSlot }) {
   useTitle('Party');
   const { data: me } = useMe();
   useKeysAhead(me.character);
   const { party, list, online, error } = useParty();
   // Every other error is already shown as a toast by the connection itself.
   const replaced = error?.code === 'replaced' ? error.message : null;
-  return party ? <InParty me={me} party={party} online={online} /> : <Lobby me={me} online={online} list={list} replaced={replaced} />;
+  return party ? <InParty me={me} party={party} online={online} chatSlot={chatSlot} /> : <Lobby me={me} online={online} list={list} replaced={replaced} />;
 }

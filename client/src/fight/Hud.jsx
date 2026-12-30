@@ -575,7 +575,7 @@ export default function Hud({ game, leave }) {
       {touch && <CastBar game={game} touch />}
       {s.boss && <Boss game={game} boss={s.boss} compact={touch} />}
 
-      <div className="hud-party">
+      <div className="hud-party" data-grouped={s.allies.length > 0 || undefined}>
         <Me me={me} hero={game.me} />
         <Statuses game={game} me={me} className="is-small max-w-full" />
         {s.allies.length > 0 && <Allies game={game} selected={s.allyId} allies={s.allies} compact={touch || game.onSpan} />}

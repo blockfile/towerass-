@@ -35,6 +35,7 @@ function connect() {
   clearTimeout(retry);
   if (!wanted || socket) return;
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.binaryType = 'arraybuffer';
   socket = ws;
   ws.onopen = () => {
     tries = 0;
@@ -42,12 +43,15 @@ function connect() {
     emit('open');
   };
   ws.onmessage = (e) => {
+    if (socket !== ws) return;
+    if (e.data instanceof ArrayBuffer) return emit('voice', e.data);
     const m = JSON.parse(e.data);
     if (m.t === 'party') setParty({ party: m.party, error: null });
     else if (m.t === 'party.list') setParty({ list: m.parties });
     else if (m.t === 'error') {
-      if (m.re?.startsWith('party')) setParty({ error: { code: m.code, message: m.message } });
-      if (!listeners.get('error')?.size || m.re?.startsWith('party')) toast(m.message, 'bad');
+      const chat = m.re === 'party.say' || m.re === 'party.voice';
+      if (!chat && m.re?.startsWith('party')) setParty({ error: { code: m.code, message: m.message } });
+      if (!chat && (!listeners.get('error')?.size || m.re?.startsWith('party'))) toast(m.message, 'bad');
     }
     emit(m.t, m);
   };
@@ -127,6 +131,9 @@ function stopClock() {
 }
 
 export const net = {
+  sendVoice(frame) {
+    if (socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 4096) socket.send(frame);
+  },
   send(message) {
     if (socket?.readyState !== WebSocket.OPEN) return false;
     socket.send(JSON.stringify(message));
@@ -143,6 +150,7 @@ export const net = {
   /** Round trip in milliseconds, best of the recent samples. */
   ping: () => (samples.length ? Math.round(Math.min(...samples.map((s) => s.rtt))) : null),
   online: () => socket?.readyState === WebSocket.OPEN,
+  inParty: code => party.party?.code === code,
   aside: () => aside,
   /** For when the player chose this window: a fight opened or a hero picked here. The other window then steps aside. */
   takeOver() {

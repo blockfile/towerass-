@@ -75,6 +75,10 @@ At the forge every try up to +4 works. After that a try can fail, and its chance
 
 In town and dungeon passages, hold **Tab** to sprint at 1.55× speed and press **Space** to jump. You can sprint while following a route. Jumping keeps the same collision rules as walking. In enemy rooms, Space returns to dodge.
 
+**Party chat** follows your group from the party room into the dungeon. Press **Enter** to type, **Enter** again to send, or **Esc** to close. Only current members receive messages. The current tab keeps the last 60 messages in memory until you leave the party or reload.
+
+Choose **Voice → Join voice** to listen. Choose **Unmute** to enable your microphone over HTTPS or localhost. **Mute mic** releases the microphone. Under **Members**, you can silence another hero's text and voice. Leaving the party, leaving the party and dungeon screens, or disconnecting ends voice. The game server relays live audio over the game connection without recording it.
+
 Teal diamonds on the dungeon map mark optional stops. Use **Go to nearest** or walk there yourself. The gold room and stair controls still take you along the main route. Floors 2–99 change their optional challenge with the daily map at midnight UTC. A run keeps the map it started with.
 
 At a pair of shrines, gather a majority of the active party at one blessing. At linked crystals, split up and hold both at once. Solo heroes can tune them in sequence. Gold and ember bonuses pay out on victory. A weakened boss starts the fight with less HP. Retrying from the stairs skips these bonuses.

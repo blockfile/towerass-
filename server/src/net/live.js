@@ -19,6 +19,7 @@ export function createLive({ Fight, roll, rooms: roomSettings, town: townSetting
     trustProxy: !!config.trustProxy,
     ...gatewaySettings,
     onOpen: (id) => parties.connected(id),
+    onVoice: (id, data) => parties.voice(id, data),
     onClose: (id) => {
       parties.disconnected(id);
       rooms.disconnected(id);

@@ -34,6 +34,9 @@ export class Input {
     window.addEventListener('keydown', (e) => this.key(e, true), o);
     window.addEventListener('keyup', (e) => this.key(e, false), o);
     window.addEventListener('blur', () => this.clear(), o);
+    document.addEventListener('focusin', e => {
+      if (e.target.closest?.('[data-party-chat]')) this.clear();
+    }, o);
     document.addEventListener('visibilitychange', () => document.hidden && this.clear(), o);
     // The keys lie over the arena and take the mouse only to say what they do. A click on one is meant for the arena.
     const root = el.closest('.fight');

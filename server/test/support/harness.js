@@ -84,7 +84,7 @@ export async function serve(options = {}) {
       gone: () => until(() => c.closed, 'close'),
       forget: () => inbox.splice(0),
     };
-    ws.on('message', (m) => inbox.push(JSON.parse(m)));
+    ws.on('message', (m, binary) => inbox.push(binary ? { t: 'voice', frame: m } : JSON.parse(m)));
     ws.on('close', (code) => (c.closed = code));
     clients.add(ws);
     await new Promise((resolve, reject) => {

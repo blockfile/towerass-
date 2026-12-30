@@ -54,6 +54,10 @@
     font-size:11px; line-height:1.22;
   }
   .encounter-panel.at-way { top: calc(var(--top) + 106px); left:var(--left); width:min(44vw, 184px); }
+  /* Party health fills the left column. Put objectives under the route map. */
+  .hud-party[data-grouped] ~ .encounter-panel.at-way {
+    left: auto; right: var(--right); top: calc(var(--top) + 268px);
+  }
   .combat-hud:not(.uses-touch):has(.battle-strip) .hud-directions { bottom:calc(65px + env(safe-area-inset-bottom)); }
   .encounter-panel.at-boss { top: calc(var(--top) + 227px); }
   .encounter-task[data-secondary] strong { display:none; }

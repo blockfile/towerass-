@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { DIFFICULTY_IDS, PARTY_LIMIT, entryBlock, highestFor, levelsShort } from '@ascension/shared';
+import { DIFFICULTY_IDS, PARTY_LIMIT, VOICE_SAMPLES, VOICE_SENDER_BYTES, entryBlock, highestFor, levelsShort } from '@ascension/shared';
+import { chatText } from './chat.js';
 import { bucket } from '../lib/bucket.js';
 import { checkEntry, youTooLow } from '../lib/entry.js';
 import { GameError } from '../lib/errors.js';
@@ -34,7 +35,8 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
   const ids = (p) => p.members.map((m) => m.characterId);
   const memberOf = (p, id) => p.members.find((m) => m.characterId === id);
   const publicMember = ({ characterId, name, classId, level, job, jobLevel, role, power, loadoutPower, offense, look, bagFull, ready, online }) => ({ characterId, name, classId, level, job, jobLevel, role, power, loadoutPower, offense, look, bagFull, ready, online });
-  const view = (p) => ({ code: p.code, leaderId: p.leaderId, floorId: p.floorId, difficultyId: p.difficultyId, open: p.open, fighting: !!p.fightId, members: p.members.map(publicMember) });
+  const view = (p) => ({ code: p.code, leaderId: p.leaderId, floorId: p.floorId, difficultyId: p.difficultyId, open: p.open, fighting: !!p.fightId,
+    members: p.members.map(m => m.voice ? { ...publicMember(m), voice: m.voice } : publicMember(m)) });
   const tell = (p) => gateway.broadcast(ids(p), { t: 'party', party: view(p) });
   const unready = (p) => p.members.forEach((m) => (m.ready = false));
 
@@ -46,6 +48,11 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
   function led(id) {
     const p = mine(id);
     if (p.leaderId !== id) throw new GameError(403, 'not_leader', 'Only the party leader can do that.');
+    return p;
+  }
+  function channel(id, code) {
+    const p = mine(id);
+    if (p.code !== code || !memberOf(p, id).online) throw refuse('party_changed', 'Your party changed. Open chat again.');
     return p;
   }
   function still(p) {
@@ -163,6 +170,22 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
   }
 
   const handlers = {
+    'party.say'(id, { code, text }) {
+      const p = channel(id, code);
+      const m = memberOf(p, id);
+      const clean = chatText(text);
+      m.speech ??= bucket(.8, 5, now);
+      if (!m.speech.take()) throw new GameError(429, 'slow_down', 'You are writing too fast. Wait a few seconds.');
+      gateway.broadcast(ids(p), { t: 'party.say', code, characterId: id, name: m.name, text: clean });
+    },
+    'party.voice'(id, { code, mode }) {
+      const p = channel(id, code);
+      const m = memberOf(p, id);
+      const voice = mode === 'off' ? null : mode;
+      if (m.voice === voice) return;
+      m.voice = voice;
+      tell(p);
+    },
     async 'party.create'(id, { floorId, difficultyId, open }) {
       free(id);
       const hero = await load(id);
@@ -267,6 +290,19 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
 
   return {
     handle: (id, message) => handlers[message.t](id, message),
+    voice(id, data) {
+      const p = partyOf.get(id);
+      if (!p || data.length !== VOICE_SAMPLES) return;
+      const sender = memberOf(p, id);
+      if (!sender.online || sender.voice !== 'mic') return;
+      let frame;
+      for (const m of p.members) {
+        if (m === sender || !m.online || !m.voice) continue;
+        // Never trust a sender ID or destination supplied by the browser.
+        frame ??= Buffer.concat([Buffer.from(id, 'hex'), data], VOICE_SENDER_BYTES + VOICE_SAMPLES);
+        gateway.sendVoice(m.characterId, frame);
+      }
+    },
     invite,
     has: (id) => partyOf.has(id),
     matesOf: (id) => (partyOf.has(id) ? ids(partyOf.get(id)).filter((other) => other !== id) : []),
@@ -289,7 +325,7 @@ export function createParties({ gateway, load, inFight, launch, onChange = () =>
       const p = partyOf.get(id);
       if (!p) return;
       const m = memberOf(p, id);
-      Object.assign(m, { online: false, ready: false });
+      Object.assign(m, { online: false, ready: false, voice: null });
       expire(p, m);
       tell(p);
     },

@@ -1,7 +1,8 @@
-import { Component, Suspense, lazy, useEffect, useLayoutEffect } from 'react';
+import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { Soundscape } from './components/AudioSettings.jsx';
 import Shell from './components/Shell.jsx';
+import PartyChat from './components/PartyChat.jsx';
 import SaleNews from './components/market/SaleNews.jsx';
 import { Button, Loading, Problem, Toasts } from './components/ui.jsx';
 import { useMe } from './lib/me.js';
@@ -76,6 +77,7 @@ function NotFound() {
 
 export default function App() {
   const navigate = useNavigate();
+  const [chatSlot, setChatSlot] = useState(null);
   const { base, panels } = panelLayers(useLocation());
   const { pathname, state } = base;
   const covered = panels.length > 0;
@@ -105,7 +107,7 @@ export default function App() {
               <Route element={<Shell wallet={<WalletButton />} />}>
                 <Route path="/town" element={<Suspense fallback={<div className="town"><Cover /></div>}><Town covered={covered} /></Suspense>} />
                 <Route path="/tower" element={<Tower />} />
-                <Route path="/party" element={<Party />} />
+                <Route path="/party" element={<Party chatSlot={setChatSlot} />} />
                 <Route path="/arena" element={<Arena />} />
                 <Route path="/shop/:place" element={<Shop covered={covered} />} />
                 <Route path="/shop" element={<Navigate to="/shop/market" replace />} />
@@ -128,6 +130,7 @@ export default function App() {
           ))}
         </Suspense>
       </Catch>
+      <PartyChat path={pathname} covered={covered} slot={chatSlot} />
       <SaleNews />
       <Toasts />
     </>

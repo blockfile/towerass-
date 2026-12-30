@@ -43,6 +43,8 @@ export const clientMessage = z.discriminatedUnion('t', [
   msg('party.kick', { characterId: id }),
   msg('party.start', { stair: id.optional() }),
   msg('party.list'),
+  msg('party.say', { code, text: z.string() }),
+  msg('party.voice', { code, mode: z.enum(['listen', 'mic', 'off']) }),
   msg('town.enter', { from: placeId.optional() }),
   msg('town.leave', { via: placeId.optional() }),
   msg('town.go', { x: spot, z: spot, yaw: angle, sprint: z.boolean().optional() }),
