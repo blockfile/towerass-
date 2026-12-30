@@ -332,6 +332,8 @@ function water(time) {
         c += vec3(.1, .16, .17) * foam;
         c += vec3(1., .75, .5) * step(.993, hash(floor(p * 9.) + floor(uTime * 1.6))) * .5 * smoothstep(.1, .5, a - .5);
         gl_FragColor = vec4(c, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
   });

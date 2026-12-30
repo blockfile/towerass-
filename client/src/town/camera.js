@@ -1,11 +1,11 @@
 /**
  * The town's camera: low behind the hero so that the Tower stands over everything, turned by hand, never inside a house.
- * Two other views blend with it: the arrival over the bay, and the map, from above.
+ * Two other views blend with it: the descent from the Tower, and the map, from above.
  */
 import * as THREE from 'three';
 import { TOWN_BOUNDS, townHeight } from '@ascension/shared';
 import { TravelHeading } from '../lib/travelHeading.js';
-import { clamp, damp, lerp } from '../three/kit.js';
+import { clamp, damp } from '../three/kit.js';
 import { besideLamp, firstPennant, firstWall } from './sight.js';
 
 const FOV = 50;
@@ -14,7 +14,30 @@ const NEAREST = 3.2;
 const FARTHEST = 17;
 /** Below the horizon the camera looks up the Tower from the ground, above it down on the hero. */
 const PITCH = [-0.55, 1.15];
-const ARRIVAL = 6;
+const ARRIVAL = 8.4;
+
+// Equally timed camera and subject marks in Lastlight. Follow the crown down
+// the west face, skim past the two skiffs and turn over the roofs into the square.
+const marks = [
+  //     Eye               Look at
+  [-94, 416,  32,         0, 391,   0],
+  [-93, 402,  53,         0, 378,   0],
+  [-92, 346,  79,         0, 302,   0],
+  [-93, 245,  99,         0, 163,   0],
+  [-95, 124, 111,       -15,  19,  24],
+  [-94,  41, 115,       -63,   0,  72],
+  [-90,  10, 109,       -78,   1,  96],
+  [-80,   4,  96,       -62,   2,  79],
+  [-62,  11,  93,       -30,   4,  81],
+  [-40,  17,  96,         0,   3,  89],
+  [-19,  16, 103,         0,   2,  96],
+  [ -5,   9, 107,         0,   2,  97],
+  [  0,   5, 107,         0,   2,  97],
+];
+const flight = new THREE.CatmullRomCurve3(marks.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'catmullrom');
+// Interpolate unit bearings so the distant Tower and nearby boat have equal influence as the camera tilts.
+const bearings = new THREE.CatmullRomCurve3(marks.map(([x, y, z, tx, ty, tz]) =>
+  new THREE.Vector3(tx - x, ty - y, tz - z).normalize()), false, 'catmullrom');
 /** The map shows the whole walkable town with room for labels. */
 const MAP = { x: 0, z: (TOWN_BOUNDS.z0 + TOWN_BOUNDS.z1) / 2 + 2, wide: 62, deep: 58, tilt: 1.08 };
 const EDGE = 2.5;
@@ -83,12 +106,12 @@ export class TownCamera {
     this.away = this.room(A, this.pitch, this.dist);
   }
   arrive() {
-    this.arrival = { t: 0, hurry: false };
+    this.arrival = { t: 0 };
   }
-  /** Is the arrival still playing? The first call after a press ends it. */
+  /** Consume the first press and cut directly to the hero on the next frame. */
   skip() {
-    if (!this.arrival || this.arrival.hurry) return false;
-    this.arrival.hurry = true;
+    if (!this.arrival || this.arrival.t === 1) return false;
+    this.arrival.t = 1;
     return true;
   }
   get arriving() {
@@ -197,16 +220,20 @@ export class TownCamera {
     camera.updateMatrixWorld();
   }
 
-  /** From the harbour over the rooftops and down to the hero. Ends exactly where the usual view is, wherever that has got to. */
+  /** Hand the shot back to the live, collision-checked camera over the last two marks. */
   descend(dt, target) {
     const s = this.arrival;
-    s.t = Math.min(1, s.t + (dt / ARRIVAL) * (s.hurry ? 7 : 1));
-    const k = gentle(s.t);
+    s.t = Math.min(1, s.t + dt / ARRIVAL);
+    if (s.t >= 1) {
+      this.arrival = null;
+      return;
+    }
+    const remaining = (1 - s.t) * (marks.length - 1);
+    const weight = gentle(Math.min(1, remaining / 2));
     const { eye } = this;
-    const arc = Math.sin(k*Math.PI);
-    eye.set(lerp(-72,eye.x,k), lerp(10,eye.y,k)+arc*18, lerp(96,eye.z,k)+arc*5);
-    target.set(lerp(-41,target.x,1-(1-k)**3), lerp(5,target.y,k), lerp(52,target.z,k*k));
-    if (s.t >= 1) this.arrival = null;
+    target.sub(eye).normalize();
+    eye.lerp(flight.getPoint(s.t, B), weight);
+    target.lerp(bearings.getPoint(s.t, B), weight).add(eye);
   }
 
   rise(camera, size) {

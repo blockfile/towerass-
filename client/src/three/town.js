@@ -252,6 +252,12 @@ export function buildTown({ calm = false } = {}) {
   const hills = valley(object, yard.time);
   const harbour = coast(object, yard.time);
   const tower = buildTower({ inTown: true });
+  // Reflect the current time of day in the pond and the fountain at the end of the shot.
+  for (const water of waters) {
+    for (const key of ['zenith', 'mid', 'horizon', 'glow']) {
+      water.material.uniforms[key] = tower.sky.material.uniforms[key];
+    }
+  }
   const greenery = avenue(object, yard.time);
   tower.object.traverse((o) => { if (o.castShadow) castStill(o); });
   object.add(tower.object, smoke.object, ...waters);
@@ -327,6 +333,9 @@ export function buildTown({ calm = false } = {}) {
       if (!calm) flow(t);
       tower.update(t + 40, camera.position.y, Math.atan2(camera.position.x, camera.position.z));
       const phase = daylight(Date.now());
+      // Maintain depth between the ranges as the camera rises above the clouds.
+      fog.far += Math.max(0, camera.position.y - 40);
+      tower.sky.material.uniforms.ground.value.copy(fog.color);
       greenery(at.x,at.z,phase,camera,!light.sun.shadow.needsUpdate);
       yard.daylight.value = phase.day;
       hills(phase);

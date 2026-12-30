@@ -532,7 +532,7 @@ function land(s) {
 }
 
 /** Lesser towers joined to the great one by bridges. */
-function satellites(s) {
+function satellites(s, inTown) {
   const p = P();
   const make = (x, z, h, r, light, linkY, roof) => {
     for (let y = -8; y < h; y += 4) {
@@ -559,6 +559,8 @@ function satellites(s) {
   };
   make(-37, 2, 52, 4.6, '#ffb060', 42, '#54456e');
   make(-33, -17, 70, 4, '#ff983c', 60, '#45506c');
+  // The coastal valley replaces the unfinished pillars beyond the bridges.
+  if (inTown) return p;
   // Others were begun, far off, by people who had seen this one.
   for (const [a, r, h, w] of [[2.5, 165, 74, 8], [3.7, 210, 120, 9], [5.5, 190, 58, 9], [1.3, 240, 96, 10]]) {
     const [x, z] = on(a, r);
@@ -648,7 +650,7 @@ export function buildTower({ inTown = false } = {}) {
     place(p);
     if (p.gardens) hangingGarden(object,p.gardens,time);
   });
-  place(satellites(dice(5)));
+  place(satellites(dice(5), inTown));
   if (!inTown) place(land(dice(21)));
   object.add(...gateLight(time));
   terraces(object, time, inTown, height);

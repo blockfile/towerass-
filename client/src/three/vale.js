@@ -84,10 +84,22 @@ export function valley(parent,time) {
   const rings = [0,.16,.3,.44,.504,.535,.57,.61,.74,.85,.89,.92,.96,1,1.03];
   const positions=[], colors=[], index=[];
   const steps=384;
-  for (let j=0; j<rings.length; j++) for (let i=0; i<steps; i++) {
-    const a = i/steps*TAU, t = rings[j];
+  // Carry the back of the cliffs down into the distant mountain range.
+  // From the Tower the old open rim showed the sky beneath the valley.
+  const rim = rings.length - 1;
+  const slopes = 6;
+  for (let j=0; j<=rim+slopes; j++) for (let i=0; i<steps; i++) {
+    const a = i/steps*TAU, t = rings[Math.min(j,rim)];
     const p = escarpment(a,t);
-    if (j===rings.length-1) { p[0]*=1.18; p[2]=74+(p[2]-74)*1.18; p[1]-=3; }
+    if (j>=rim) {
+      const f = (j-rim)/slopes;
+      const run = 280*f**1.55;
+      p[0] = p[0]*1.18 + run*Math.sin(a);
+      p[2] = 74+(p[2]-74)*1.18 - run*Math.cos(a);
+      const fold = 18*Math.sin(12*a+12*f) + 9*Math.cos(23*a-19*f) + 4*Math.sin(53*a+17*f);
+      const hills = 19 + fold + 9*Math.sin(7*a-6*f);
+      p[1] = (p[1]-3)*(1-sat(4*f)) + hills*sat(4*f) - 30*f**2;
+    }
     positions.push(...p);
     const light = .54+.39*sat(t*1.53)+.09*Math.sin(53*a)-.17*Math.cos(21*a+t*.3)**8;
     colors.push(light,light,light);
