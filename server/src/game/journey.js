@@ -1,4 +1,4 @@
-import { DIFFICULTY_IDS, PATTERNS, Rng, bossOf, foeStats } from '@ascension/shared';
+import { DIFFICULTY_IDS, PATTERNS, Rng, bossOf, foeStats, packPoint, patrolPoint } from '@ascension/shared';
 import { drawDiscovery } from './discoveries.js';
 import { dist, formationX, r2 } from './measure.js';
 
@@ -17,12 +17,32 @@ const names = { web: 'Silk snare', press: 'Stamping press', tide: 'Blowhole', fr
 // vary considerably. Spend less of the run on patrols ahead of a long boss.
 // Calibrate with server/scripts/journey.mjs, keeping the boss itself unchanged.
 const approach = {
-  81:1.22, 82:.83, 83:.84, 84:1.04, 85:.94, 86:1.34, 87:.67, 88:.80, 89:.89, 90:.54,
+  81:1.22, 82:.83, 83:.75, 84:1.04, 85:.94, 86:1.34, 87:.67, 88:.80, 89:.89, 90:.54,
   91:.91, 92:.61, 93:.92, 94:.89, 95:.88, 96:1.30, 97:.73, 98:1, 99:1.11,
 };
 const radius = 7.5;
 const near = (p, q, r) => dist(p, q) <= r;
-const allDone = a => a.camps.every(c => c.done || c.optional);
+const allDone = a => a.slain >= a.need && a.camps.every(c => c.done || c.optional);
+
+function roadPacks(f) {
+  const { main, lanes } = f.lab.atlas;
+  const rng = new Rng(f.rng.state ^ 0x4b1d8c21);
+  const packs = lanes.map(({x,z}, lane) => {
+    const i = rng.int(0, f.kinds.length - 1);
+    const extra = Number(f.floorId > 10) + Number(f.heroes.length >= 5);
+    return { x, z, lane, r:4, main:lane < main.length - 1, active:false, done:false,
+      count:rng.int(2, 3) + extra, enemyId:f.kinds[i], other:f.kinds[(i + 1) % f.kinds.length] };
+  });
+  const trail = packs.filter(p => p.main);
+  const side = packs.filter(p => !p.main);
+  rng.pick(trail).rare = true;
+  if (f.floorId >= 6 && side.length) rng.pick(side).rare = true;
+  if (f.floorId >= 76) rng.pick(packs.filter(p => !p.rare)).rare = true;
+  // Any route contributes. Even on a map with shortcuts the main road alone
+  // always has enough enemies, and strays on a branch never block the stair.
+  const need = Math.ceil(.7 * trail.reduce((n, p) => n + p.count, 0));
+  return { packs, need, slain:0 };
+}
 
 export function startJourney(f) {
   const map = f.lab.atlas;
@@ -44,19 +64,14 @@ export function startJourney(f) {
   const theme = threats[f.floor.region];
   const traps = [...map.traps, { x: miniSite.x + 3.2, z: miniSite.z, yaw: 0 }].map((p, i) => {
     const type = pilots[f.floorId] ?? theme[(f.floorId + i) % theme.length];
-    return { ...p, id: 'trap' + i, type, r: type === 'eclipse' ? 3.6 : 2.7, coolAt: 0, strike: null };
+    return { ...p, id: 'trap' + i, type, r: Math.min(p.r ?? 3.6, type === 'eclipse' ? 3.6 : 2.7), coolAt: 0, strike: null };
   });
   const detours = map.paths.slice(1).flat().filter(i => !main.includes(i) && i !== mini);
   const cache = (detours.length ? detours : main.slice(1, -1).filter(i => !fields.includes(i)))
     .sort((a,b) => dist(nodes[b], miniSite) - dist(nodes[a], miniSite))[0];
   const draw = drawDiscovery(f.floorId, true, new Rng(f.rng.state ^ 0x2a72a9df));
-  f.atlas = { camps, traps, bossHP: boss.hp, checkpoint: null, spent: false, unlocked: false,
+  f.atlas = { ...roadPacks(f), camps, traps, bossHP: boss.hp, checkpoint: null, spent: false, unlocked: false,
     cache: cache == null ? null : { ...nodes[cache], node: cache, draw }, nextView: 0 };
-}
-
-function patrolPoint(c, t) {
-  const offset = Math.sin(t * .52 + c.index * 2) * 4.2;
-  return { x: c.x + Math.sin(c.yaw) * offset, z: c.z + Math.cos(c.yaw) * offset };
 }
 
 function beginSkirmish(f) {
@@ -67,17 +82,42 @@ function beginSkirmish(f) {
   f.killed = f.waveSize = 0;
 }
 
+function wakePack(f, c, living) {
+  if (!living.some(h => near(h, c, 12))) return;
+  const positions = Array.from({length:c.count}, (_,i) => packPoint(f.lab.atlas,c.lane,i,f.now));
+  if (!living.some(h => near(h,c,12) && positions.some(p => {
+    const d = dist(h, p);
+    return d < .1 || (d <= radius && f.ground.edge(h.x,h.z,(p.x-h.x)/d,(p.z-h.z)/d) >= d);
+  }))) return;
+  beginSkirmish(f);
+  c.active = true;
+  f.atlas.nextView = 0;
+  const hp = f.atlas.bossHP * (approach[f.floorId] ?? 1) * (f.floorId <= 5 ? .006 : .011);
+  for (const [i, p] of positions.entries()) {
+    const rare = !!c.rare && !i;
+    const foe = f.spawn(i % 2 ? c.other : c.enemyId, p.x, p.z, .5 + i * .12, rare, {
+      hpScale:rare ? .65 : .28, minHp:Math.round(hp * (rare ? 3 : 1)),
+      atkScale:rare ? .85 : .56, speedScale:rare ? 1.16 : 1,
+    });
+    foe.home = c;
+    foe.cardEligible = true;
+    if (rare) c.foeId = foe.id;
+  }
+  f.waveSize += c.count;
+}
+
 function engage(f, c, pos) {
   beginSkirmish(f);
   c.active = true;
   f.atlas.nextView = 0;
+  f.atlas.roomRelief = true;
   const heads = Math.max(f.partyFor, f.heroes.length);
   const count = c.chief ? 1 : Math.min(6, 2 + Math.floor(heads / 2) + c.index % 2);
   const late = Math.max(0, Math.min(1, (f.floorId - 10) / 70));
   // Taper the extra endurance where the difficulty already multiplies HP.
   const deep = Math.max(0, Math.min(1, (f.floorId - 55) / 26));
   const endurance = (approach[f.floorId] ?? 1) * (1 + deep * (.64 - .10 * DIFFICULTY_IDS.indexOf(f.difficultyId)));
-  const ratio = endurance * (c.chief ? .24 + late * .22 : (.075 + .10 * late) / Math.sqrt(count));
+  const ratio = endurance * (c.chief ? .24 + late * .22 : (.075 + .10 * late) * .66 / Math.sqrt(count));
   const elite = c.chief || c.job === 'guard' || c.job === 'vanguard';
   for (let i = 0; i < count; i++) {
     const theta = i * 2.4 + c.yaw;
@@ -181,7 +221,8 @@ function complete(f,c) {
   c.active = false;
   const a = f.atlas;
   a.nextView = 0;
-  a.checkpoint = c;
+  if (c.lane == null) a.checkpoint = c;
+  if (c.rare) f.findBonus('rarePack' + c.lane, 'Rare pack cleared · +1 ember on victory');
   if (c.chief) {
     f.findBonus('salvage', c.name + ' defeated · Shortcut open · +25% embers on victory');
     for (const t of a.traps) t.disabled = true;
@@ -234,11 +275,10 @@ function journeyView(f) {
   const a = f.atlas;
   const { now } = f;
   const markers = a.camps.map(c => {
-    const p = patrolPoint(c, now);
     const m = { kind: c.chief ? 'atlasMini' : 'atlasCamp', id: c.chief ? 'mini' : 'camp' + c.index,
       node:c.node, x:r2(c.x), z:r2(c.z), r:radius, label:c.name, active:c.active, done:c.done,
       optional:c.optional, enemyId:c.enemyId };
-    if (!c.done && !c.active) Object.assign(m, { px:r2(p.x), pz:r2(p.z) });
+    if (!c.done && !c.active) Object.assign(m, { index:c.index, yaw:c.yaw });
     if (c.active && c.chief) {
       const foe = f.foes.find(enemy => enemy.id === c.foeId);
       m.hp = Math.ceil(100 * foe.hp / foe.maxHp);
@@ -246,32 +286,44 @@ function journeyView(f) {
     }
     return m;
   });
+  for (const p of a.packs) if (!p.done) {
+    const { lane, count, enemyId, other, active } = p;
+    const rare = !!p.rare;
+    markers.push({ kind:'atlasPack', id:'pack' + lane, x:r2(p.x), z:r2(p.z), lane, count, enemyId, other,
+      rare, active, optional:a.slain >= a.need || !p.main, label:rare ? 'Rare pack' : 'Roaming pack',
+      target:active && rare ? p.foeId : undefined });
+  }
   if (a.cache) {
     const { x,z,node } = a.cache;
     markers.push({kind:'atlasCache', id:'cache', x,z,node, r:2.4, label:'Search cache'});
   }
   if (a.unlocked) markers.push({kind:'atlasExit', id:'exit', label:'Boss stair',
     x:f.lab.stair.ax, z:f.lab.stair.az, r:4, node:f.lab.atlas.main.at(-1)});
-  for (const t of a.traps) if (!t.disabled) {
+  // Every lane is trapped. Only broadcast nearby plates and warnings.
+  const scouts = f.standing().filter(h => h.online);
+  for (const t of a.traps) if (!t.disabled && (t.strike || scouts.some(h => near(h,t,28)))) {
     const { id, type, x,z,yaw,r } = t;
-    markers.push({kind:'atlasTrap', id, type, x,z,yaw,r, label:names[type],
+    markers.push({kind:'atlasTrap', id, type, x:r2(x), z:r2(z), yaw:r2(yaw), r:r2(r), label:names[type],
       fill: t.strike == null ? 0 : Math.max(.01,r2(1-(t.strike-now)/1.6)),
       hot:t.coolAt > now + 5.65, cool:t.coolAt > now});
   }
   const chief = a.camps.at(-1);
   const fields = a.camps.slice(0,-1);
   const n = fields.filter(c => c.done).length;
-  const progress = a.unlocked ? 'Boss stair open' : n === fields.length ? 'Hunt ' + chief.name :
-    n + ' / ' + fields.length + ' patrols cleared';
+  const roadsLeft = a.slain < a.need;
+  const progress = a.unlocked ? 'Boss stair open' : n < fields.length ? n + ' / ' + fields.length + ' patrols cleared'
+    : roadsLeft ? 'Clear the roads' : 'Hunt ' + chief.name;
   const warnings = {
     vanguard:'Target the crowned leader to break the patrol’s shield.',
     guard:'The crowned guard is shielded while its escort lives.',
     ambush:'Watch your back for reinforcements.',
   };
   const warning = a.camps.filter(c => c.active).map(c => warnings[c.job]).find(Boolean);
-  const hint = warning || (a.unlocked ? 'Gather at the stair to face the boss.' : chief.done ?
+  const fighting = a.packs.some(p => p.active);
+  const hint = warning || (fighting ? (chief.done ? 'Finish the pack to keep moving.' : 'Lure the pack onto a trap, then dodge clear.') : a.unlocked ? 'Gather at the stair to face the boss.' : roadsLeft ?
+    'Any path counts. Stars mark rare packs.' : chief.done ?
     'Traps disabled. Clear the remaining patrols.' : 'Lure enemies into traps. Defeat ' + chief.name + ' to disable them.');
-  return {atlas:true, title:f.lab.atlas.site, hint, progress, checkpoint:!!a.checkpoint && !a.spent,
+  return {atlas:true, title:f.lab.atlas.site, hint, progress, roadKills:a.slain, roadGoal:a.need, checkpoint:!!a.checkpoint && !a.spent,
     shortcut:chief.done ? {x:chief.x, z:chief.z} : null, markers};
 }
 
@@ -297,12 +349,21 @@ export function tickJourney(f) {
         f.emit('journey', {message:c.name + ' enrages!'});
       }
     }
-    if (!alive.length) f.roomWon();
+    for (const p of a.packs) if (p.active && !alive.some(e => e.home === p)) complete(f,p);
+    if (!alive.length) {
+      f.roomWon();
+      a.roomRelief = false;
+    }
   }
   for (const c of a.camps) if (!c.active && !c.done) {
     const p = patrolPoint(c, f.now);
-    if (living.some(h => near(h,p,radius))) engage(f,c,p);
+    if (living.some(h => near(h,p,radius) && near(h,c,c.r))) engage(f,c,p);
   }
+  // Do not pull a neighbouring pack while in the landing or a battle room.
+  const { main, nodes } = f.lab.atlas;
+  const walkers = living.filter(h => !near(h, nodes[main[0]], 6) && !near(h, nodes[main.at(-1)], 6)
+    && !a.camps.some(c => near(h,c,c.r)));
+  if (walkers.length) for (const p of a.packs) if (!p.done && !p.active) wakePack(f,p,walkers);
   if (a.cache && living.some(h => near(h,a.cache,2.4))) discover(f,a.cache);
   if (f.now >= a.nextView) {
     a.nextView = f.now + (a.traps.some(t=>t.strike) ? .1 : .25);

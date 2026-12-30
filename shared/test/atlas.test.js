@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { atlasLab } from '../src/atlas.js';
+import { atlasLab, packPoint, packRoute } from '../src/atlas.js';
 import { ATLAS } from '../src/atlasData.js';
 import { compass, ground, openCells } from '../src/labyrinth.js';
 
@@ -22,6 +22,28 @@ test('shots cross overlapping cells, stop at the first gap and respect the 32m l
   assert.equal(ground([origin, { ...walk, bx: 55 }]).edge(0, 0, 1, 0), 32);
   const bend = ground([origin, { ...walk, bx: 3, bz: -4 }, { ...end, ax: 3, az: -4, bx: 3, bz: -4 }]);
   assert.equal(bend.edge(0, 0, .6, -.8), 10);
+});
+
+test('every walkway has its own roaming pack outside rooms, with a route from both ends', () => {
+  for (const lab of maps) {
+    const world = ground(openCells(lab, []));
+    const { nodes, lanes, edges, main, mini, fields } = lab.atlas;
+    const rooms = [main[0], main.at(-1), mini, ...fields];
+    assert.equal(lanes.length, edges.length);
+    for (const [i,lane] of lanes.entries()) {
+      const route = packRoute(lab.atlas, world.cells, i);
+      for (const end of edges[i]) {
+        const { x,z } = nodes[end];
+        assert.ok(Math.abs(route(x,z).left - distance(nodes[end],lane)) < .001);
+      }
+      for (let t = 0; t < 18; t += .75) for (let j = 0; j < 5; j++) {
+        const p = packPoint(lab.atlas, i, j, t);
+        const [x, z] = world.place(p.x, p.z, .5);
+        assert.ok(Math.hypot(p.x - x, p.z - z) < .001);
+        assert.ok(rooms.every(k => distance(p, nodes[k]) > nodes[k].r));
+      }
+    }
+  }
 });
 
 test('99 distinct connected maps have ordered camps and a separate miniboss clearing', () => {
@@ -98,18 +120,18 @@ test('daily traps stay on roads and away from heroes, fights and other traps', (
     const lanes = lab.legs[0].filter(c => c.k === 'lane');
     for (let day = DAY; day < DAY + 7; day++) {
       const { traps } = atlasLab(floorId, day).atlas;
-      assert.ok(traps.length >= 2 && traps.length <= 4);
+      assert.equal(traps.length, lanes.length);
       const roads = new Set();
       for (const [i, t] of traps.entries()) {
         assert.ok(Number.isFinite(t.yaw));
-        assert.ok(distance(t, nodes[main[0]]) >= 16);
-        assert.ok(nodes.every(p => distance(t, p) >= p.r + 2.9));
-        assert.ok(traps.slice(i + 1).every(q => distance(t, q) >= 11.9));
+        assert.ok(t.r > 1 && t.r <= 2.65);
+        assert.ok(nodes.every(p => distance(t, p) >= p.r + t.r));
+        assert.ok(traps.slice(i + 1).every(q => distance(t, q) > t.r + q.r));
         const road = lanes.findIndex(({ ax, az, bx, bz }) =>
           Math.hypot(ax - t.x, az - t.z) + Math.hypot(bx - t.x, bz - t.z) < Math.hypot(bx - ax, bz - az) + 1e-6);
-        assert.ok(road >= 0);
+        assert.equal(road, i);
         const lane = lanes[road];
-        assert.equal(t.yaw, Math.atan2(lane.bx - lane.ax, lane.bz - lane.az));
+        assert.ok(Math.abs(t.yaw - Math.atan2(lane.bx - lane.ax, lane.bz - lane.az)) < 1e-9);
         roads.add(road < main.length - 1 ? 'main' : 'detour');
       }
       assert.equal(roads.size, 2);

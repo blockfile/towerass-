@@ -60,7 +60,7 @@ export function Company({ floorId, className, quick = false }) {
   return (
     <section aria-labelledby="company" className={cx('company', className)}>
       <h2 id="company" className="mb-1.5 font-body text-sm font-normal text-bone-dim">{journey ? <>Patrols · {floorId <= 10 ? 'Optional miniboss' : 'Miniboss'} · <b className="text-gold">{journey.foe}</b></> : count ? <>{count} {count === 1 ? 'room' : 'rooms'} · <b className="text-gold">{terrain}</b></> : 'Summit approach · No guard rooms'}</h2>
-      {count > 0 && <p className="mb-2 text-sm leading-tight">{journey ? 'Hunt the miniboss to shut down traps and open a shortcut. Clear patrols to earn a checkpoint.' : tip}</p>}
+      {count > 0 && <p className="mb-2 text-sm leading-tight">{journey ? 'Every path has a pack and a trap. Meet the road kill target and clear patrols. The miniboss disables traps.' : tip}</p>}
       <p className="mb-2 text-sm leading-tight text-bone-dim">Stair puzzle · <b className="text-gold">{stairSeal(floorId).name}</b></p>
       <ul className={cx('grid grid-cols-2 gap-x-3 gap-y-2', minions.length > 2 && 'sm:grid-cols-3')}>
         {minions.map((id) => (

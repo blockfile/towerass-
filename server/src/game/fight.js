@@ -200,6 +200,16 @@ export class Fight {
       this.spreadRings();
       for (const h of this.heroes) if (!h.gone) this.tellFreeCasts(h);
       this.foes = this.foes.filter((f) => !f.dead);
+      // Apply after movement, charges and knockbacks, before publishing positions.
+      for (const foe of this.foes) if (foe.home?.chief) {
+        const { x, z, r } = foe.home;
+        const dx = foe.x - x, dz = foe.z - z;
+        const d = Math.hypot(dx, dz), limit = r - foe.radius;
+        if (d > limit) {
+          foe.x = x + dx * limit / d;
+          foe.z = z + dz * limit / d;
+        }
+      }
       // Keep late joins and live clients on the same server clock. Static markers only travel once.
       const encounters = this.encounters();
       const key = JSON.stringify(encounters);
@@ -336,7 +346,8 @@ export class Fight {
     if (this.lab && !boss) {
       if (this.atlas) {
         const required = this.atlas.camps.filter(c => !c.optional);
-        return r3(WAVE_SHARE * required.filter(c => c.done).length / required.length);
+        const roads = Math.min(1, this.atlas.slain / this.atlas.need);
+        return r3(WAVE_SHARE * (required.filter(c => c.done).length + roads) / (required.length + 1));
       }
       if (!this.lab.need) return this.stage === 'breath' ? WAVE_SHARE : 0;
       return r3((WAVE_SHARE * this.picks.length + (this.stage === 'wave' ? wave : 0)) / this.lab.need);

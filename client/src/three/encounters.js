@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { packPoint, patrolPoint } from '@ascension/shared';
 import { CLEAR, clearing } from './clear.js';
 import { encounterModel } from './encounterProps.js';
 import { clamp, solidMaterial } from './kit.js';
@@ -200,12 +201,12 @@ export function createEncounters(game, Actor) {
   }
   function remove(marker) {
     marker.group.removeFromParent();
-    marker.ring.material.dispose();
+    marker.ring?.material.dispose();
     retirePreview(marker);
   }
 
   function preview(marker, m, now, time) {
-    const x = m.px ?? m.x, z = m.pz ?? m.z;
+    const { x,z } = m.index == null ? m : patrolPoint(m, now);
     const pos = marker.group.position;
     const dt = clamp(now - (marker.at ?? now), 0, .1);
     marker.at = now;
@@ -217,7 +218,7 @@ export function createEncounters(game, Actor) {
     }
     marker.group.visible = true;
     if (!marker.actor && Actor && m.enemyId) {
-      marker.actor = new Actor(m.enemyId, { elite: m.kind === 'atlasMini' });
+      marker.actor = new Actor(m.enemyId, { elite: m.kind === 'atlasMini' || !!m.rare });
       root.add(marker.actor.object);
       pos.set(x, 0, z);
     }
@@ -234,6 +235,24 @@ export function createEncounters(game, Actor) {
       actor.update(dt, time, now);
     }
     if (m.kind === 'atlasCamp') marker.prop.position.y = (actor?.height ?? 1.4) + .44 + .068 * Math.sin(time * 2.1);
+  }
+
+  // Only model the nearby groups. Once they notice a hero, the server's
+  // combat units take over at these same positions.
+  function roaming(key, pack, now, time) {
+    if (pack.active || !game.path?.lab?.atlas?.lanes?.[pack.lane]) return;
+    if (game.me && Math.hypot(game.me.x - pack.x, game.me.z - pack.z) > 32) return;
+    for (let i = 0; i < pack.count; i++) {
+      const id = key + ':' + i;
+      let marker = active.get(id);
+      if (!marker) {
+        marker = { group:new THREE.Group() };
+        active.set(id, marker);
+      }
+      marker.frame = frame;
+      const point = packPoint(game.path.lab.atlas, pack.lane, i, now);
+      preview(marker, { ...point, enemyId:i % 2 ? pack.other : pack.enemyId, rare:pack.rare && !i }, now, time);
+    }
   }
 
   function chief(marker, m, target, time) {
@@ -264,6 +283,10 @@ export function createEncounters(game, Actor) {
         for (const m of view[i]?.markers ?? []) {
           const key = i + ':' + m.id;
           const kind = m.kind;
+          if (kind === 'atlasPack') {
+            roaming(key, m, now, time);
+            continue;
+          }
           if (atlasColors[kind] && (m.done || kind === 'atlasCamp' && m.active)) continue;
           let marker = active.get(key);
           if (marker?.kind !== kind || marker.type !== m.type) {

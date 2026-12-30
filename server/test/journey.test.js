@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { Fight } from '../src/game/fight.js';
+import { rollRewards } from '../src/game/loot.js';
 import { hero, run } from './support/arena.js';
 
 function start(floorId, count = 1, opts = {}) {
@@ -34,6 +35,16 @@ it('connects all 99 maps to the seal, climb and real boss without skipping any r
     expect(f.puzzle).toBeFalsy();
     expect(f.regroupAt).toBeFalsy();
     for (const c of a.camps.slice(0,-1)) clear(f,c);
+    expect(a.unlocked).toBe(false);
+    expect(f.regroupAt).toBeFalsy();
+    expect(a.packs).toHaveLength(f.lab.atlas.edges.length);
+    expect(a.packs.some(p => p.main && p.rare)).toBe(true);
+    expect(a.packs.filter(p => p.rare)).toHaveLength(id < 6 ? 1 : id < 76 ? 2 : 3);
+    for (const p of a.packs.filter(p => p.main)) {
+      if (a.slain >= a.need) break;
+      if (!p.done) clear(f, p);
+    }
+    expect(a.slain).toBeGreaterThanOrEqual(a.need);
     expect(a.unlocked).toBe(id <= 10);
     clear(f,a.camps.at(-1));
     expect(a.traps.every(t => t.disabled)).toBe(true);
@@ -49,6 +60,53 @@ it('connects all 99 maps to the seal, climb and real boss without skipping any r
     expect(f.now - f.exposureAt).toBeLessThan(7);
   }
 },15000);
+
+it('counts split road kills once, pays rare packs only on victory and never respawns them', () => {
+  const f = start(81,2);
+  const a = f.atlas;
+  const first = a.packs.find(p => p.main && p.rare);
+  const second = a.packs.find(p => !p.main && !p.rare);
+  expect(f.foes).toHaveLength(0);
+  arrive(f, first);
+  arrive(f, second, f.heroes[1]);
+  expect(f.foes).toHaveLength(first.count + second.count);
+  const leader = f.foes.find(e => e.id === first.foeId);
+  expect(leader.crowned).toBe(true);
+  expect(leader.maxHp).toBeGreaterThan(f.foes.find(e => !e.crowned).maxHp);
+  f.kill(leader);
+  f.kill(leader);
+  run(f, .1);
+  expect(a.slain).toBe(1);
+  expect(a.view.roadKills).toBe(1);
+  expect(f.finds).toEqual([]);
+  for (const foe of f.foes) f.kill(foe);
+  run(f,.2);
+  expect(a.slain).toBe(first.count + second.count);
+  expect(f.defeated).toHaveLength(a.slain);
+  expect(f.finds).toEqual(['rarePack' + first.lane]);
+  expect(a.checkpoint).toBeNull();
+  arrive(f, first);
+  expect(f.foes).toHaveLength(0);
+  expect(a.view.markers.some(m => m.id === 'pack' + first.lane)).toBe(false);
+  const claim = { floorId:81, difficultyId:'normal', seed:11, won:true, hero:{level:100,classId:'warrior'}, performance:{score:1} };
+  const base = rollRewards(claim);
+  expect(rollRewards({...claim,finds:f.finds}).materials.ember).toBe(base.materials.ember + 1);
+  expect(rollRewards({...claim,finds:f.finds,won:false,progress:.5}).materials).toEqual({});
+});
+
+it('requires entering the miniboss chamber and keeps the chief in it after a push', () => {
+  const f = start(6);
+  const c = f.atlas.camps.at(-1);
+  const edge = { x:c.x + c.r + .1, z:c.z };
+  arrive(f,edge);
+  expect(c.active).toBe(false);
+  arrive(f,c);
+  const foe = f.foes.find(e => e.id === c.foeId);
+  Object.assign(foe, edge);
+  arrive(f,edge);
+  expect(Math.hypot(foe.x - c.x, foe.z - c.z)).toBeLessThanOrEqual(c.r);
+  expect(f.marks(foe)).toEqual([]);
+});
 
 it('keeps combat local to each scout and clears split camps independently', () => {
   const f = start(91,2);
@@ -71,7 +129,10 @@ it('keeps combat local to each scout and clears split camps independently', () =
 
 it('telegraphs a trap before it fires, respects a jump, and never kills a low HP hero', () => {
   const f = start(55,2);
+  // Clear the pack before testing a travel jump on its plate.
+  clear(f, f.atlas.packs[0]);
   const trap = f.atlas.traps[0];
+  trap.strike = null;
   const [standing, jumping] = f.heroes;
   arrive(f,trap,standing);
   arrive(f,trap,jumping);

@@ -77,7 +77,7 @@ function route(n){
   ${edges.map(([i,j])=>`<path d="M${pos(i)}L${pos(j)}"/>`).join('')}
   <polyline points="${main.map(pos).join(' ')}"/>
   ${nodes.map((_,i)=>`<circle cx="${xs[i]}" cy="${ys[i]}" r="${i===mini||i===main[0]||i===main.at(-1)?4:1.6}" fill="${i===mini?'#f59277':i===main[0]?'#4cdaca':i===main.at(-1)?'#ffcc69':'#e7effc'}"/>`).join('')}</svg>
-  <figcaption><b>Entrance</b> · <b>Miniboss</b> · <b>Stairs</b> · The gold line marks the main route. Traps can change.</figcaption></figure>`;
+  <figcaption><b>Entrance</b> · <b>Miniboss</b> · <b>Stairs</b> · The gold line marks the main route. Each of the ${edges.length} walkways has a pack and a trap. Gold stars in the game mark rare packs.</figcaption></figure>`;
 }
 const sources=new Map();
 for(const n of floorNos){

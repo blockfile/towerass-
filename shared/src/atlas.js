@@ -1,5 +1,5 @@
 import { ATLAS } from './atlasData.js';
-import { WAY } from './labyrinth.js';
+import { WAY, compass } from './labyrinth.js';
 import { Rng } from './rng.js';
 
 const PITCH = 20;
@@ -92,27 +92,58 @@ function graph(floorId, roads) {
     fields.push(i);
   }
   fields.sort((a, b) => main.indexOf(a) - main.indexOf(b));
-  return { nodes, edges, paths, main, fields, mini };
+  // One pack on every stretch of road, including short links between rooms.
+  // Use the exposed length rather than the centres so nobody patrols inside a room.
+  const lanes = edges.map(([i,j]) => {
+    const a = nodes[i], b = nodes[j], length = distance(a,b);
+    const span = length - a.r - b.r;
+    return { ...along(a, b, (a.r + span / 2) / length), span,
+      dx:(b.x - a.x) / length, dz:(b.z - a.z) / length };
+  });
+  return { nodes, edges, paths, main, fields, mini, lanes };
 }
 
-function hazards({ nodes, edges, main }, floorId, day) {
+export function patrolPoint(c, t) {
+  const offset = Math.sin(t * .52 + c.index * 2) * 4.2;
+  return { x: c.x + Math.sin(c.yaw) * offset, z: c.z + Math.cos(c.yaw) * offset };
+}
+
+// Both the client and the server follow the same patrol, right up to aggro.
+export function packPoint(atlas, lane, member, now) {
+  const { x, z, dx, dz, span } = atlas.lanes[lane];
+  const travel = Math.min(6.5, span / 2 - .55);
+  const stride = Math.sin(now * (.38 + lane % 3 * .06) + lane * 2.4);
+  const step = travel * (.70 * stride + [0, -.30, .30, -.08, .08][member]);
+  const side = [0, -.75, .75, 1.3, -1.3][member];
+  return { x:x + dx * step + dz * side, z:z + dz * step - dx * side };
+}
+
+// Split only the destination lane for the compass. This keeps pathfinding
+// exact from either direction without adding extra platforms to the scene.
+export function packRoute(atlas, cells, lane) {
+  const { x, z } = atlas.lanes[lane];
+  const i = atlas.nodes.length + lane;
+  const split = cells.slice();
+  split[i] = { ...cells[i], bx:x, bz:z };
+  split.push({ ...cells[i], ax:x, az:z });
+  return compass(split, [{ ax:x, az:z }]);
+}
+
+function hazards({ lanes }, floorId, day) {
   const rng = new Rng(Math.imul(day + 1, 0x9e3779b1) ^ Math.imul(floorId, 0x85ebca6b));
-  const trail = [], other = [];
-  for (const [trailIndex, [i, j]] of edges.entries()) {
-    const a = nodes[i], b = nodes[j];
-    const length = distance(a, b);
-    const space = length - a.r - b.r - 6;
-    if (space < 0 || i === main[0] || j === main.at(-1)) continue;
-    const point = along(a, b, (a.r + 3 + rng.range(.2, .8) * space) / length);
-    if (distance(point, nodes[main[0]]) < 16 || nodes.some(p => distance(point, p) < p.r + 3)) continue;
-    const candidates = trailIndex < main.length - 1 ? trail : other;
-    candidates.push({ ...point, yaw: Math.atan2(b.x - a.x, b.z - a.z) });
+  const traps = [];
+  for (const { x, z, dx, dz, span } of lanes) {
+    // Offset the plate towards either end. At acute forks try the opposite
+    // end or a smaller plate so two warnings never cover the same ground.
+    const r = Math.min(2.65, span / 2 - .15);
+    const offset = (span / 2 - r) * rng.range(.45, .92) * (rng.chance(.5) ? 1 : -1);
+    const options = [offset, -offset, 0].map(t => {
+      const p = { x:x + dx * t, z:z + dz * t };
+      const space = Math.min(...traps.map(q => distance(p,q) - q.r - .3));
+      return { ...p, r:Math.min(r, space), yaw:Math.atan2(dx,dz) };
+    });
+    traps.push(options.sort((a,b) => b.r - a.r)[0]);
   }
-  // Spread traps along the main road and place the last one off the trail.
-  const n = Math.min(trail.length, floorId <= 5 ? 1 : floorId <= 30 ? 2 : 3);
-  const traps = Array.from({ length: n }, (_, i) => trail[Math.floor((i + .5) * trail.length / n)]);
-  const side = other.filter(p => traps.every(q => distance(p, q) >= 12));
-  if (side.length) traps.push(rng.pick(side));
   return traps;
 }
 

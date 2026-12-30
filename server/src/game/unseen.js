@@ -81,11 +81,11 @@ export const unseen = {
   },
   /** Whom an enemy can strike at: everyone it sees, or the spot where it searches. Empty only when nobody stands. */
   marks(foe) {
+    const local = h => !foe.home || dist(h, foe.home) < (foe.home.chief ? foe.home.r : 17);
     if (!foe.boss) {
-      const bait = this.standing().filter((h) => h.decoy?.until > this.now && dist(foe, h.decoy) <= h.bound.space.reach);
+      const bait = this.standing().filter((h) => h.decoy?.until > this.now && local(h.decoy) && dist(foe, h.decoy) <= h.bound.space.reach);
       if (bait.length) return bait.map((h) => h.decoy);
     }
-    const local = h => !foe.home || dist(h, foe.home) < 17;
     const seen = this.seenHeroes().filter(local);
     if (seen.length) {
       foe.hunt = null;

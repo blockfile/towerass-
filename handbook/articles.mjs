@@ -18,7 +18,7 @@ page('','Project overview','The Ascension is a real-time browser RPG. Explore th
   ['forge','forge','The Forge','Plan upgrades, sockets and monster cards.'],
 ].map(([key,image,title,text])=>`<a href="/${key}/"><img src="/media/${image}.${image==='road91'?'jpg':'webp'}" alt=""><div><b>${title} <span>→</span></b>${text}</div></a>`).join('')}</div>
 <div class="sectiontitle"><h2>Inside the Tower</h2><span></span></div>
-<div class="featureStory"><img src="/media/j6fight.jpg" alt="An Archer draws a bow as three enemies close in on Floor 6."><div><div class="eyebrow">Dungeon update</div><h3>Take the long way up</h3><p>Patrols move along connected paths. A detour to the miniboss can disable the floor’s traps. Returning parties can choose a faster route.</p>${link('updates','See what changed →')}</div></div>
+<div class="featureStory"><img src="/media/j6fight.jpg" alt="An Archer draws a bow as three enemies close in on Floor 6."><div><div class="eyebrow">Dungeon update</div><h3>Take the long way up</h3><p>Every path has a roaming pack and a trap. Hunt the miniboss to disable the traps. Returning parties can choose a faster route.</p>${link('updates','See what changed →')}</div></div>
 ${section('vision','What kind of game is this?','Each run starts in Lastlight. Walk to the smith, visit the Market, meet other heroes at the fountain or head straight to the gate. On a run you can read enemy windups, dodge a crossing attack and decide whether to stop for a teammate or push ahead.','A solo hero can enter the Tower. Later encounters favor a group that can split duties between damage, protection and recovery. There are no required class slots. Your build also carries into the separate PvP arena.')}
 <div class="indexlinks">${[['technology','Under the hood','How movement, combat and rewards stay in sync'],['devlog','From the first prototype','Compare the original four heroes with today’s roster'],['testing','Help test the game','Try a run and send a reproducible report'],['account','Before you sign in','Email, wallets and character progress']].map(([k,t,s])=>`<a href="/${k}/"><b>${t} →</b>${s}</a>`).join('')}</div>`,{wide:true});
 
@@ -46,15 +46,16 @@ btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
 h('expeditions','30 December 2026 · Connected expeditions')+list([
- 'Floors 1–99 now have individual road layouts. Patrols, ambushes, active traps and minibosses share the same ground. Floor 100 keeps the memorial walk.',
+ 'Floors 1–99 each have 12–30 roaming packs. Every stretch of road on Explore has a pack and a trap. Minibosses stay in their chambers. Floor 100 keeps the memorial walk.',
+ 'Meet the shared road kill target and clear the required encounters to open the stairs. Gold stars mark rare packs. Each one cleared grants an extra ember if you win.',
  'Use M to choose a destination or join a distant fight. A single rally can bring the party back after a wipe on the approach.',
  'The Farm route opens once everyone has cleared the floor. Changing the party route clears ready checks.',
  'Charges stop at gaps. A displaced miniboss returns with its remaining health. A decoy can now be the target of a blink without stopping the run.',
  'Party text and opt-in voice work in the lobby and during the climb. The Forge shows the arrow shop to every hero. Forging materials come from Tower clears and player trade.'
 ])+h('benchmark','How long does a run take?')+
 p('We simulated a geared party of eight on every floor from 81 through 99. The party sprinted, visited the full set of objectives on Explore and skipped the repeat stair puzzle. The times below cover wins. They exclude loading and player discussion.')+
-table(['Route','Difficulty','Wins','Time range'],[['Explore','Normal','19 / 19','15:31–18:52'],['Explore','Legendary','15 / 19','17:03–19:38'],['Farm','Normal','19 / 19','4:56–6:48'],['Farm','Legendary','19 / 19','6:20–8:49']])+
-p('There was one simulated attempt per floor, difficulty and route. The Legendary Explore party fell at bosses 88, 92, 98 and 99. Your results depend on aim, equipment, teamwork and route choice.')+
+table(['Route','Difficulty','Wins','Time range'],[['Explore','Normal','19 / 19','15:06–18:03'],['Explore','Legendary','16 / 19','17:28–19:55'],['Farm','Normal','19 / 19','4:56–6:48'],['Farm','Legendary','19 / 19','6:20–8:49']])+
+p('There was one simulated attempt per floor, difficulty and route. The Legendary Explore party fell at bosses 88, 92 and 98. Your results depend on aim, equipment, teamwork and route choice.')+
 h('arena','29–30 December 2026 · Parties and encounters')+list([
  'The Necromancer can raise fallen enemies and promote to Lich or Harbinger. Holdfast can redirect damage from multiple teammates.',
  'A cooperative stair seal precedes each boss. Late-fight rage, elemental attacks and ailments add new reasons to change equipment.',
@@ -94,7 +95,7 @@ section('hero','1. Choose a hero',`Open <a href="${game}">The Ascension</a> and 
 `Warrior is a forgiving starting point if you like to fight up close. Archer gives you space to watch attack warnings. Cleric is a good choice if you like keeping friends alive. ${link('classes','Compare the seven classes')}.`)+
 fig('xnowClasses','Hero selection showing the seven classes and the Warrior’s two paths.')+
 section('town','2. Find the gate','Use the town map or the Tower shortcut. At the gate, choose The Threshold on Normal. Check the boss, the suggested power and your draughts. Enter alone or start a party.')+
-section('floor','3. Reach the stair',`Open M, choose a patrol and follow the path. Move out of red warnings and keep attacking between enemy swings. The first miniboss is optional. Clear the patrol and gather on the stair to start the seal. Follow the instructions beside the puzzle. ${link('floors/1','Preview The Threshold')}.`)+
+section('floor','3. Reach the stair',`Open M, choose a patrol and follow the path. Move out of red warnings and keep attacking between enemy swings. The first miniboss is optional. Defeat enough roaming enemies to fill Road kills, clear the patrol and gather on the stair to start the seal. Follow the instructions beside the puzzle. ${link('floors/1','Preview The Threshold')}.`)+
 section('boss','4. Face the Gatekeeper','Keep moving until you see where the next hit will land. If you have room, step clear and save your dodge. If you stay close, watch for the parry flash. You can retry from the stair when that option appears after a loss.')+
 section('back','5. Spend your rewards','Read the results and compare drops with your worn equipment. Open Hero to equip upgrades, spend stat points and assign skills. Check that the bag has a free space before you climb again.')+btn(game,'Enter Lastlight'),{related:['controls','classes','floors/1']});
 
@@ -145,12 +146,15 @@ section('support','Healing and recovery','Select a teammate in the party list or
 
 page('explore','Dungeon routes','Each expedition from Floor 1 through 99 has a connected layout. The Summit keeps its memorial walk.',
 h('routes','Explore or Farm')+table(['Route','When available','What to expect'],[
- ['Explore','First visit or repeat','Patrols, traps, a side cache, a miniboss, a stair seal and a boss.'],
+ ['Explore','First visit or repeat','Roaming packs, rare leaders, traps, patrols, a cache, a miniboss, a stair seal and a boss.'],
  ['Farm','Everyone has a recorded clear on this floor','A shorter route through guard rooms to the same boss.'],
  ['Boss retry','After an eligible loss at the boss','Go directly to the boss without route bonuses.']
-])+fig('j6map','Floor 6 map with patrols, traps, a cache and the optional Brood Widow.')+
-section('scout','Pick a route','The diamonds mark patrols. A crown marks the miniboss. Triangles warn of traps. Select a destination to follow the trail, then move manually to stop. Routes stay recognizable, but trap placements can change each day.',
+])+fig('j6map','Floor 6 map showing the shared road kill target, two gold stars and the optional Brood Widow.')+
+section('scout','Pick a route','Red dots mark roaming packs and gold stars mark rare packs. Diamonds mark camps, a crown marks the miniboss and triangles warn of nearby traps. Select a destination to follow the trail. Auto-walk stops when a pack engages. Move manually to take over.',
 'Some leaders shield their followers. Others draw protection from their escort. Read the map hint and watch for reinforcements. Lure enemies onto a trap and leave its marked area before the strike. Traps can injure enemies. A trap alone cannot take your last HP.')+
+section('packs','Clear the roads','Every walkway has a trap and a pack of two to five enemies. The Road kills counter is shared by your whole party. The target is 70% of the number of roaming enemies on the main path, rounded up. Side paths count too. Clear active fights and the required camps before taking the stairs.',
+'Each floor has a rare pack on the main path. From Floor 6, a second one guards a side path. From Floor 76, look for a third. Kill the entire pack for one extra ember per hero on victory. Trap placements change daily.')+
+fig('roadfight','An Archer faces a three-enemy pack beside a silk snare on the first bridge of Floor 6.')+
 section('rewards','Minibosses and caches','The miniboss is optional through Floor 10 and required on Floors 11–99. Defeating it shuts down traps, weakens the boss by 4% and awards 25% extra embers on victory. Return to its clearing outside combat for a shortcut to the furthest cleared patrol on the main road.','A cache can bring treasure and recovery or wake another enemy. Clearing all required encounters unlocks the stairs and gives 15% extra gold on victory.')+
 section('recover','Checkpoints and the stair','After a patrol or miniboss falls, a full party wipe in an approach fight can rally the team at the latest checkpoint once. Kills stay credited, living enemies keep their remaining health and used supplies stay spent. The rally does not apply inside the boss arena.',
 'Gather at the stair. If everyone arrives, the seal starts immediately. A strict majority can start a countdown to gather stragglers. Follow the shared puzzle instructions. A group of returning players can vote to skip a repeat seal.')+

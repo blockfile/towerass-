@@ -7,7 +7,7 @@
  */
 import {
   DIFFICULTY_IDS, IMBUEMENTS, PARTY_LIMIT, POTIONS_PER_RUN, Rng, SPRINT, TICK,
-  TOP_FLOOR, bossOf, compass, propertyRate,
+  TOP_FLOOR, bossOf, compass, packRoute, propertyRate,
 } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
 import { UPPER } from './balance.mjs';
@@ -27,7 +27,11 @@ function party(floorId, size, i, seed) {
 }
 
 function destination(f) {
-  if (f.atlas) return f.atlas.camps.find(c => !c.done) ?? f.atlas.cache ?? f.lab.stair;
+  if (f.atlas) {
+    const { camps, packs, slain, need, cache } = f.atlas;
+    const road = slain < need ? packs.find(p => p.main && !p.done) : null;
+    return camps.find(c => !c.done) ?? cache ?? road ?? f.lab.stair;
+  }
   const signs = f.signs[f.picks.length] ?? [];
   const pick = ['crown', 'sword', 'heart'].find(s => signs.includes(s));
   return f.ahead()[pick ? signs.indexOf(pick) : 0];
@@ -42,7 +46,7 @@ function navigator(f) {
     let route = routes.get(key);
     if (!route) {
       const cell = target.node == null ? target : { ax: target.x, az: target.z };
-      route = compass(f.ground.cells, [cell]);
+      route = target.lane == null ? compass(f.ground.cells, [cell]) : packRoute(f.lab.atlas, f.ground.cells, target.lane);
       routes.set(key, route);
     }
     const next = route(h.x, h.z);
@@ -66,7 +70,7 @@ export function journey(floorId, difficultyId, size, i = 0, explore = true) {
   if (!!fight.atlas !== explore) throw Error('Unexpected route on floor ' + floorId);
   const players = heroes.map(h => new Player(fight, h.characterId, { ...PLAYERS.skilled, combos: true }, rng));
   const walk = navigator(fight);
-  const time = { travel: 0, patrol: 0, mini: 0, cache: 0, boss: 0 };
+  const time = { travel: 0, road: 0, patrol: 0, mini: 0, cache: 0, boss: 0 };
   let previous, rallied = false;
   for (let tick = 1; !fight.result && tick * TICK <= 3600; tick++) {
     fight.step(tick * TICK);
@@ -88,7 +92,8 @@ export function journey(floorId, difficultyId, size, i = 0, explore = true) {
       }
     } else if (stage === 'wave' || stage === 'boss') {
       const active = stage === 'wave' && atlas?.camps.find(c => c.active);
-      const part = stage === 'boss' ? 'boss' : active?.chief ? 'mini' : atlas && !active ? 'cache' : 'patrol';
+      const part = stage === 'boss' ? 'boss' : active?.chief ? 'mini' : active || !atlas ? 'patrol'
+        : atlas.packs.some(p => p.active) ? 'road' : 'cache';
       time[part] += TICK;
       for (const p of players) {
         // Patrols need no gate. Stragglers keep following the road until
@@ -104,7 +109,7 @@ export function journey(floorId, difficultyId, size, i = 0, explore = true) {
     outcome: fight.result ? (fight.result.won ? 'win' : 'wipe') : 'timeout',
     seconds: Math.round(fight.now), ...stats, rallied,
     cleared: fight.atlas?.camps.filter(c => c.done).length ?? fight.picks.length,
-    ...(explore && { cacheVisited: !fight.atlas.cache }) };
+    ...(explore && { cacheVisited: !fight.atlas.cache, roadKills: fight.atlas.slain, roadGoal: fight.atlas.need }) };
 }
 
 if (process.argv[1]?.endsWith('journey.mjs')) {

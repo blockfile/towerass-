@@ -38,9 +38,18 @@
 }
 .atlas-pin { cursor: pointer; pointer-events: all; }
 .atlas-pin:hover { stroke: #ffefcb; }
-.atlas-key { display: flex; gap: 4px 10px; justify-content: center; flex-wrap: wrap; color: #ffbf63; font-size: 12px; }
+.atlas-key { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 14px; justify-content: center; color: #ffbf63; font-size: 12px; }
 .atlas-key span:nth-child(2) { color: #df9dff; }
 .atlas-key span:nth-child(3) { color: #ff8f9a; }
+.atlas-key span:nth-child(4) { color: #ff8e79; }
+.atlas-key span:nth-child(5) { color: #ffe178; }
+.atlas-roads {
+  display: flex; justify-content: space-between; align-items: center; gap: 4px;
+  margin-top: 3px; padding: 3px 5px; color: #ffccad; background: #080f1f80;
+  border-radius: 4px; font: 680 12px/1.3 var(--font-body); font-variant-numeric: tabular-nums;
+}
+.atlas-roads[data-complete=true] { color: #83f4da; }
+.combat-hud .encounter-label[data-rare] { background: #291809ed; color: #ffe178; border: 1px solid #ffc055; }
 .atlas-key span:last-child { color: #8bc7ff; }
 .atlas-stops { display: grid; gap: 5px; color: #e3eafb; }
 .atlas-stops p:last-of-type { color: #b9cbde; }

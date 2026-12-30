@@ -99,7 +99,7 @@ export const enemies = {
 
   kill(foe) {
     if (foe.dead || this.result) return;
-    // Only the original room spawns get a roll. Summons never do, even if killed in a wave.
+    // Only native enemies from rooms and roaming packs get a roll. Summons never do, even if killed in a wave.
     if (foe.cardEligible) {
       this.defeated.push(foe.enemyId);
       foe.cardEligible = false;
@@ -113,7 +113,13 @@ export const enemies = {
     this.rememberFallen(foe);
     if (this.stage !== 'wave') return;
     this.killed += 1;
-    if (this.atlas) return;
+    if (this.atlas) {
+      if (foe.home?.lane != null) {
+        this.atlas.slain++;
+        this.atlas.nextView = 0;
+      }
+      return;
+    }
     if (this.trial) this.trialKill(foe);
     else if (this.foes.every((f) => f.dead)) this.takeBreath();
   },

@@ -24,6 +24,13 @@ import { useParty } from '../net/socket.js';
 
 const GRADE = { S: 'text-gold', A: 'text-verdigris', B: 'text-bone', C: 'text-bone-dim' };
 
+function findsLabel(finds) {
+  const rare = finds.filter(id => /^rarePack\d+$/.test(id)).length;
+  const labels = finds.filter(id => !/^rarePack\d+$/.test(id)).map(id => id === 'cacheGear' ? 'Puzzle cache' : id);
+  if (rare) labels.push(rare === 1 ? 'Rare pack' : 'Rare packs ×' + rare);
+  return labels.join(' · ');
+}
+
 const Fact = ({ name, children }) => (
   <div className="flex items-center justify-between gap-4 border-b border-dusk-700 py-1.5 last:border-0">
     <dt className="text-bone-dim">{name}</dt>
@@ -248,7 +255,7 @@ export default function Results({ fightId, result: r, allies }) {
                   ))}
                 </Fact>
               )}
-              {r.finds?.length > 0 && <Fact name={r.won ? 'On the way' : 'Finds lost'}>{r.finds.map(k => k === 'cacheGear' ? 'Puzzle cache' : k).join(' · ')}</Fact>}
+              {r.finds?.length > 0 && <Fact name={r.won ? 'On the way' : 'Finds lost'}>{findsLabel(r.finds)}</Fact>}
             </dl>
             {me?.character && !me.fight ? <Experience character={me.character} /> : (
               <Bar value={r.after.exp} max={Number.isFinite(expToNext(r.after.level)) ? expToNext(r.after.level) : 1} tone="exp" label="EXP to the next level" className="mt-3 h-3" />

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Vector3 } from 'three';
+import { packPoint } from '@ascension/shared';
 import { followLandmark } from './way.js';
 import './encounterPanel.css';
 
@@ -14,7 +15,13 @@ function Label({ game, marker }) {
       if (!el || !game.camera) return;
       const m = marker;
       const target = m.target != null && game.units.get(m.target);
-      const p = game.project(v.set(target?.x ?? m.x, .08, (target?.z ?? m.z) + Math.min(1.7, m.r * .65)));
+      const pack = m.kind === 'atlasPack';
+      if (pack && (!game.path?.lab?.atlas || (m.active && (!target || target.gone || target.down)))) {
+        el.hidden = true;
+        return;
+      }
+      const point = target || (pack ? packPoint(game.path.lab.atlas, m.lane, 0, now) : m);
+      const p = game.project(v.set(point.x, .08, point.z + (pack ? 1.4 : Math.min(1.7, m.r * .65))));
       el.hidden = v.z > 1 || v.z < -1 || p.y < 0 || p.y > game.size.height;
       el.style.transform = 'translate3d(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px,0) translateX(-50%)';
       const left = m.until - now;
@@ -23,8 +30,8 @@ function Label({ game, marker }) {
     game.watchers.add(follow);
     return () => game.watchers.delete(follow);
   }, [game, marker]);
-  return <span className="encounter-label" hidden ref={ref} data-danger={bad.has(marker.kind) || (marker.kind === 'water' && !marker.outer) || undefined}>
-    {marker.label}<b />
+  return <span className="encounter-label" data-rare={marker.rare || undefined} hidden ref={ref} data-danger={bad.has(marker.kind) || (marker.kind === 'water' && !marker.outer) || undefined}>
+    {marker.rare ? '★ Rare' : marker.label}<b />
   </span>;
 }
 
@@ -34,6 +41,7 @@ export default function EncounterPanel({ game, encounters }) {
   // Art already carries the shapes of repeated tiles. Place one caption on a breaking span.
   const captions = markers.filter((m, i) => {
     if (!m.label || m.done) return false;
+    if (m.kind === 'atlasPack') return m.rare && Math.hypot(game.me.x - m.x, game.me.z - m.z) < 30;
     if (m.kind === 'atlasTrap') return !m.cool && Math.hypot(game.me.x - m.x, game.me.z - m.z) < m.r + 8;
     if (m.kind === 'atlasMini' || m.kind === 'atlasCamp') return !m.active;
     if (m.kind === 'portal' && markers.some(p => p.kind === 'platform' && Math.hypot(p.x - m.x, p.z - m.z) < p.r)) return false;

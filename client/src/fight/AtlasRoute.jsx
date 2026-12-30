@@ -6,16 +6,20 @@ import { atlasDestination, followAtlas } from './atlasNavigation.js';
 import './atlasRoute.css';
 
 const ink = {
+  atlasPack: '#ff8e79', rare: '#ffe178',
   atlasCamp: '#ffbf63', atlasMini: '#df9dff', atlasTrap: '#ff5465',
   atlasExit: '#6bffdd', atlasCache: '#a7ef82',
 };
 const symbols = {
+  atlasPack: 'M0-5a5 5 0 1 0 0 10a5 5 0 1 0 0-10Z',
+  rare: 'M0-8 2-2.8 7.6-2.5 3.2 1 4.7 6.5 0 3.3-4.7 6.5-3.2 1-7.6-2.5-2-2.8Z',
   atlasCamp: 'M0-6 6 0 0 6-6 0Z',
   atlasMini: 'M-6 4-7-4-3 0 0-6 3 0 7-4 6 4Z',
   atlasExit: 'M-6 5V1H-2V-2H2V-5H6V5Z',
   atlasTrap: 'M0-5 5 4-5 4Z',
   atlasCache: 'M0-7 2-2 7 0 2 2 0 7-2 2-7 0-2-2Z',
 };
+const icon = m => m.rare ? 'rare' : m.kind;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 const Roads = memo(function Roads({ cells }) {
@@ -30,9 +34,15 @@ function Chart({ game, markers, target, choose }) {
   const me = game.me;
   const scale = navigation.span / (choose ? 265 : 162);
   const place = (p, k = 1) => 'translate(' + p.x + ' ' + p.z + ') scale(' + scale * k + ')';
-  // Some miniboss rooms have a trap right under the crown. Keep the
-  // destination legible and tappable, even at the smallest map scale.
-  const pins = markers.slice().sort((a, b) => Number(b.kind === 'atlasTrap') - Number(a.kind === 'atlasTrap'));
+  // Offset a warning beside a pack pin without moving the walk target.
+  function pin(m) {
+    if (m.kind !== 'atlasTrap') return place(m, icon(m) === 'atlasPack' ? .62 : 1);
+    const overlap = markers.some(p => p.kind !== 'atlasTrap' && !p.done && distance(m,p) < 9 * scale);
+    return place(m, .78) + (overlap ? ' translate(0 -13)' : '');
+  }
+  const layer = m => m.kind === 'atlasTrap' ? 0 : m.kind === 'atlasPack' ? 1 : 2;
+  const pins = markers.filter(m => m.kind !== 'atlasTrap' || m.fill || m.hot || distance(me, m) < 24)
+    .sort((a, b) => layer(a) - layer(b));
   return (
     <svg className="atlas-chart" viewBox={navigation.viewBox} aria-hidden="true">
       <Roads cells={cells} />
@@ -41,10 +51,10 @@ function Chart({ game, markers, target, choose }) {
       {!markers.some(m => m.kind === 'atlasExit') && <path d={symbols.atlasExit} fill="#b5bdcf" stroke="#111830"
         transform={place({ x: lab.stair.ax, z: lab.stair.az })} />}
       {pins.map(m => symbols[m.kind] && (
-        <g key={m.id} transform={place(m, m.kind === 'atlasTrap' ? .72 : 1)} opacity={m.cool && !m.hot ? .48 : 1}>
-          {(m.active || m.hot || m.fill > 0 || target === m) && <circle r="9" fill="#090f24a3" stroke={m.hot ? '#fff' : ink[m.kind]} strokeWidth="1.6" />}
+        <g key={m.id} transform={pin(m)} opacity={m.cool && !m.hot ? .48 : 1}>
+          {(m.active || m.hot || m.fill > 0 || target === m) && <circle r="9" fill="#090f24a3" stroke={m.hot ? '#fff' : ink[icon(m)]} strokeWidth="1.6" />}
           {m.done ? <path d="M-5 0-2 3 5-4" fill="none" stroke="#88f8dc" strokeWidth="2.6" />
-            : <path d={symbols[m.kind]} fill={ink[m.kind]} stroke="#1a162b" strokeWidth="1.2" />}
+            : <path d={symbols[icon(m)]} fill={ink[icon(m)]} stroke="#1a162b" strokeWidth="1.2" />}
           {choose && atlasDestination(m) && <circle className="atlas-pin" r="13" fill="transparent" onClick={() => choose(m)} />}
         </g>
       ))}
@@ -93,6 +103,12 @@ export default function AtlasRoute({ game, touch, remaining }) {
   const priority = m => (m.active ? 0 : m.optional || m.kind === 'atlasCache' ? 2 : 1);
   const nearest = goals.slice().sort((a, b) => priority(a) - priority(b) || lengths.get(a) - lengths.get(b))[0];
   const target = goals.find(m => m.id === w.auto) ?? nearest;
+  const stops = markers.filter(m => symbols[m.kind] && m.kind !== 'atlasTrap' &&
+    (m.kind !== 'atlasPack' || m.rare || m.active || m === target))
+    .sort((a,b) => Number(b === target) - Number(a === target));
+  const roadProgress = task.roadGoal > 0 && <div className="atlas-roads" data-complete={task.roadKills >= task.roadGoal}>
+    <span>Road kills</span><b>{task.roadKills >= task.roadGoal ? '✓ ' + task.roadKills : task.roadKills + ' / ' + task.roadGoal}</b>
+  </div>;
   const to = target && navigation.route(target)?.(me.x, me.z);
   const stair = markers.find(m => m.kind === 'atlasExit');
   const atStair = stair && Math.hypot(me.x - lab.stair.ax, me.z - lab.stair.az) <= lab.stair.r - 1.2;
@@ -113,6 +129,12 @@ export default function AtlasRoute({ game, touch, remaining }) {
     setOpen(false);
   };
   const title = m => m.kind === 'atlasMini' ? journal.foe : m.label;
+  const direction = m => {
+    if (w.auto === m.id) return 'Stop';
+    if (m.kind === 'atlasExit') return 'Walk to the boss';
+    if (m.kind === 'atlasPack') return m.rare ? 'Hunt rare pack' : 'Hunt pack';
+    return 'Go to ' + title(m);
+  };
   const meters = m => Number.isFinite(lengths.get(m)) ? Math.ceil(lengths.get(m)) + ' m' : '';
   return (
     <>
@@ -124,19 +146,20 @@ export default function AtlasRoute({ game, touch, remaining }) {
         {open ? <div className="atlas-sheet scroll-thin">
           <div>
             <Chart game={game} markers={markers} target={target} choose={choose} />
-            <div className="atlas-key"><span>◆ Camp</span><span>♛ Miniboss</span><span>▲ Trap</span><span>● Ally</span></div>
+            <div className="atlas-key"><span>◆ Camp</span><span>♛ Miniboss</span><span>▲ Nearby trap</span><span>● Pack</span><span>★ Rare</span><span>● Ally</span></div>
             <p className="atlas-guide">Select a destination to follow it. Move to stop.
               {walking && !touch && <><br />Space to jump · Hold Tab to sprint</>}
             </p>
           </div>
           <div className="atlas-stops">
             <strong>{progress || task.title}</strong>
+            {roadProgress}
             <p>{task.hint}</p>
-            {markers.filter(m => symbols[m.kind] && m.kind !== 'atlasTrap').map(m =>
-              <button type="button" key={m.id} onClick={() => choose(m)} style={{ '--target': ink[m.kind] }}
+            {stops.map(m =>
+              <button type="button" key={m.id} onClick={() => choose(m)} style={{ '--target': ink[icon(m)] }}
                 disabled={m.done || me.down} aria-pressed={m.id === w.auto}>
-                <svg viewBox="-8 -8 16 16" aria-hidden="true"><path d={symbols[m.kind]} fill="currentColor" /></svg>
-                <span>{title(m)}{m.hp != null && ' · ' + m.hp + '%'}{m.kind === 'atlasMini' && <small>{m.optional ? 'Optional' : 'Required'} · +25% embers on victory</small>}</span>
+                <svg viewBox="-8 -8 16 16" aria-hidden="true"><path d={symbols[icon(m)]} fill="currentColor" /></svg>
+                <span>{title(m)}{m.kind === 'atlasPack' && !m.active && ' ×' + m.count}{m.rare && <small>+1 ember on victory</small>}{m.hp != null && ' · ' + m.hp + '%'}{m.kind === 'atlasMini' && <small>{m.optional ? 'Optional' : 'Required'} · +25% embers on victory</small>}</span>
                 <b>{m.done ? 'Cleared' : m.id === w.auto ? 'Stop' : m.active ? 'Join' : meters(m)}</b>
               </button>)}
             {checkpoint && <small>Checkpoint ready</small>}
@@ -144,6 +167,7 @@ export default function AtlasRoute({ game, touch, remaining }) {
         </div> : <>
           {join ? <button className="atlas-join" type="button" onClick={() => choose(target)}>{w.auto === target.id ? 'Stop' : 'Join fight'} · {meters(target)}</button>
             : <strong className="atlas-progress">{walking ? progress : mini?.hp != null ? mini.label + ' · ' + mini.hp + '%' : remaining + (remaining === 1 ? ' enemy' : ' enemies')}</strong>}
+          {roadProgress}
           <p className="atlas-hint">{task.hint}</p>
         </>}
       </aside>
@@ -152,11 +176,11 @@ export default function AtlasRoute({ game, touch, remaining }) {
         <div>{gate?.by ? 'Gather in ' + Math.max(0, Math.ceil(gate.by - net.now())) + 's' : w.auto != null ? 'Move to stop' :
           target?.kind === 'atlasExit' ? stairSeal(lab.floorId).name : journal.site}</div>
         {atStair ? <span>Waiting for your party</span> : target && (
-          <button type="button" aria-pressed={w.auto === target.id} onClick={() => choose(target)} style={{ '--target': ink[target.kind] }}>
+          <button type="button" aria-pressed={w.auto === target.id} onClick={() => choose(target)} style={{ '--target': ink[icon(target)] }}>
             {to && <svg aria-hidden="true" viewBox="-7 -7 14 14" style={{ transform: 'rotate(' + Math.atan2(to.x - me.x, me.z - to.z) + 'rad)' }}>
               <path d="M0-6 5 5 0 3-5 5Z" fill="currentColor" />
             </svg>}
-            <b>{w.auto === target.id ? 'Stop' : target.kind === 'atlasExit' ? 'Walk to the boss' : 'Go to ' + title(target)}</b> {meters(target)}
+            <b>{direction(target)}</b> {meters(target)}
           </button>)}
         {canReturn && <button type="button" onClick={() => travel('atlas.return')}>Take shortcut</button>}
         {regroup && <button type="button" onClick={() => travel('regroup')}>Regroup at stairs</button>}

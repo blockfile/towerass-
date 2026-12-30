@@ -186,7 +186,7 @@ export const way = {
     for (const h of this.heroes) if (!h.gone) {
       if (h.down) this.raise(h);
       const cancelled = this.cancelCast(h);
-      this.fillMana(h, RELIEF);
+      if (!this.atlas || this.atlas.roomRelief) this.fillMana(h, RELIEF);
       if (cancelled) this.tellCancel(h, cancelled);
     }
     if (sign) {

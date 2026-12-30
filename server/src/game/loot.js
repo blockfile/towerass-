@@ -61,6 +61,8 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
   add('ember', Math.round(out.materials.ember * (purse * SIGNS.purse.ember + embers)));
   if (signs.includes('salvage')) add('ember', Math.max(1, Math.round(out.materials.ember * .25)));
 
+  add('ember', signs.filter(id => /^rarePack\d+$/.test(id)).length);
+
   // A relic comes in place of an ordinary find.
   const found = rollFind(rng, difficultyId);
   if (found) drop(found, found === 'relic' ? relicOf(floor.boss) : ordinary());

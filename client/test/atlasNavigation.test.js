@@ -41,6 +41,25 @@ test('the map trail and auto-walk reach the same camps, miniboss, cache and stai
   }
 });
 
+test('packs can be followed, and only a nearby fight interrupts another route', () => {
+  const game = run(6);
+  const { lab } = game.path;
+  const pack = { ...lab.atlas.lanes[0], lane:0, id:'pack0', kind:'atlasPack' };
+  const markers = game.encounters[0].markers;
+  markers.push(pack);
+  followAtlas(game, pack);
+  assert.equal(game.path.auto, pack.id);
+  followAtlas(game, markers[0]);
+  pack.active = true;
+  assert.ok(Math.hypot(...atlasWalk(game, 0, 0)) > .99);
+  game.me = { x:pack.x - 1, z:pack.z };
+  assert.deepEqual(atlasWalk(game, 0, 0), [0, 0]);
+  assert.equal(game.path.auto, null);
+  followAtlas(game, pack);
+  assert.deepEqual(atlasWalk(game, 0, 0), [0, 0]);
+  assert.equal(game.path.auto, null);
+});
+
 test('a hero can join a distant fight, take control back or stop when allies finish the objective', () => {
   const game = run(81);
   const marker = game.encounters[0].markers[0];
