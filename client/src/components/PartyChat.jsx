@@ -18,6 +18,10 @@ function Headset({ mic, muted }) {
   </svg>;
 }
 
+function messageRow(m, heroId) {
+  return <li key={m.id}><b data-mine={m.characterId === heroId}>{m.name}</b> <bdi>{m.text}</bdi></li>;
+}
+
 // Lives outside the page suspense boundary so the same channel follows the
 // party through loading, combat and results, including a retry at the stairs.
 export default function PartyChat({ path, covered, slot }) {
@@ -63,9 +67,9 @@ function Channel({ party, online, visible, dungeon, covered, slot }) {
     setLines(old => [...old.slice(-59), line]);
     if (m.characterId !== heroId && !opened) {
       setUnread(n => n + 1);
-      setPreview(line);
+      if (!dungeon) setPreview(line);
     }
-  }), [code, heroId, opened]);
+  }), [code, heroId, opened, dungeon]);
   useEffect(() => {
     if (!preview) return;
     const timer = setTimeout(() => setPreview(null), 5500);
@@ -188,7 +192,7 @@ function Channel({ party, online, visible, dungeon, covered, slot }) {
             <strong>Party only</strong>
             <span>Plan your route here. Chat follows you into the dungeon.</span>
           </li>}
-          {shown.map(m => <li key={m.id}><b data-mine={m.characterId === heroId}>{m.name}</b> {m.text}</li>)}
+          {shown.map(m => messageRow(m, heroId))}
         </ol>
         <form onSubmit={submit}>
           <input ref={field} value={draft} maxLength={CHAT_LIMIT} placeholder="Message your party" aria-label="Message your party"
@@ -220,7 +224,11 @@ function Channel({ party, online, visible, dungeon, covered, slot }) {
       </footer>
     </div> : <>
       <div className="pc-updates">
-        {preview && !muted[preview.characterId] && <p className="pc-peek"><b>{preview.name}</b> {preview.text}</p>}
+        {dungeon ? (
+          <ol className="pc-feed" role="log" aria-label="Recent party messages" aria-relevant="additions">
+            {shown.slice(-4).map(m => messageRow(m, heroId))}
+          </ol>
+        ) : preview && !muted[preview.characterId] && <p className="pc-peek"><b>{preview.name}</b> {preview.text}</p>}
         {!!speaking.length && <div className="pc-speakers"><i />{speaking.map(m => m.characterId === heroId ? 'You' : m.name).join(', ')}</div>}
       </div>
       <div className="pc-bar">

@@ -49,8 +49,8 @@
 .pc-panel header .pc-close { margin-left: auto; font-size: 23px; color: #fff4e0; }
 .pc-lines, .pc-members { height: min(207px, 33dvh); overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding-block: 7px; }
 .pc-lines li { padding: 4px 3px; overflow-wrap: anywhere; font-weight: 500; }
-.pc-lines b, .pc-peek b { color: var(--pc-gold); margin-right: 4px; font-weight: 800; }
-.pc-lines [data-mine=true] { color: var(--pc-teal); }
+.pc-lines b, .pc-peek b, .pc-feed b { color: var(--pc-gold); margin-right: 4px; font-weight: 800; }
+.pc-lines [data-mine=true], .pc-feed [data-mine=true] { color: var(--pc-teal); }
 .pc-lines .pc-empty { min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 6px; text-align: center; color: #becde1; margin-inline: 14px; }
 .pc-empty svg { color: var(--pc-gold); }
 .pc-empty strong { font: 750 19px var(--font-display); color: #fff2d5; }
@@ -73,6 +73,41 @@
 .pc-dungeon .pc-bar { font-size: 13px; padding: 4px; }
 .pc-dungeon .pc-bar button { padding-inline: 7px; min-height: 30px; }
 .pc-dungeon .pc-panel { max-height: calc(100dvh - 108px); }
+/* Keep the arena clickable through the log and outline the letters on bright floors. */
+.pc-feed, .pc-dungeon .pc-lines {
+  color: #fff; font-weight: 650; overflow-wrap: anywhere;
+  text-shadow: -1px -1px 1px #080c1b, 1px -1px 1px #080c1b, -1px 1px 1px #080c1b,
+    1px 1px 1px #080c1b, 0 1px 4px #020512, 0 1px 8px #020512;
+}
+.pc-feed {
+  width: min(340px, 30vw); margin: 0; padding: 0 2px 3px; list-style: none;
+  pointer-events: none; user-select: none; line-height: 1.35;
+}
+.pc-feed:empty { display: none; }
+.pc-feed li {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; padding-block: 2px;
+}
+.pc-feed li:last-child { -webkit-line-clamp: 5; }
+.pc-dungeon .pc-panel:has(.pc-lines) {
+  background: transparent; box-shadow: none; border: none; padding: 0;
+}
+.pc-dungeon .pc-lines li { font-weight: inherit; }
+.pc-dungeon .pc-panel:has(.pc-lines) :is(header, footer, form, [role=alert]) {
+  padding: 4px 8px; margin: 0; background: #091427d9;
+}
+.pc-dungeon .pc-panel:has(.pc-lines) header { border-radius: 9px 9px 0 0; }
+.pc-dungeon .pc-panel:has(.pc-lines) footer { border-radius: 0 0 9px 9px; }
+@media (max-width: 700px) and (orientation: portrait) {
+  .pc-feed { width: min(295px, 65vw); }
+  .pc-feed li:nth-last-child(n+4) { display: none; }
+}
+@media (max-height: 570px) {
+  .pc-feed { width: min(265px, 36vw); font-size: 13px; }
+  .pc-feed li:nth-last-child(n+3) { display: none; }
+  .pc-feed li:not(:last-child) { -webkit-line-clamp: 1; }
+  .pc-feed li:last-child { -webkit-line-clamp: 3; }
+}
 @media (max-width: 1200px), (max-height: 660px) {
   .pc-dungeon .pc-bar span, .pc-dungeon .pc-bar kbd { display: none; }
   .pc-dungeon .pc-bar button { min-width: 36px; min-height: 35px; }
@@ -102,8 +137,22 @@
   body:has(.uses-touch .battle-strip.is-pocket):not(:has(.hud-directions)) .pc-dungeon:has(.pc-bar) {
     bottom: calc(232px + env(safe-area-inset-bottom));
   }
-  body:has(.on-road.uses-touch .travel-actions) .pc-dungeon:has(.pc-bar) {
-    bottom: calc(286px + env(safe-area-inset-bottom));
+  /* Share a row with Sprint and Jump, keeping the text below the player. */
+  body:has(.combat-hud.on-road.uses-touch .travel-actions) .pc-dungeon:has(.pc-bar) {
+    bottom: calc(234px + env(safe-area-inset-bottom));
+  }
+  body:has(.combat-hud.on-road.uses-touch .travel-actions) .pc-dungeon .pc-bar { margin-left: 130px; }
+}
+@media (orientation: landscape) and (min-width: 701px) {
+  body:has(.uses-touch) .pc-feed { width: min(300px, calc(50vw - 172px)); }
+}
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 520px) {
+  /* Put the buttons beside Loadouts on short screens, clear of the map. */
+  body:has(.uses-touch .battle-strip.is-pocket):not(:has(.hud-directions)) .pc-dungeon:has(.pc-bar) {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  body:has(.uses-touch .battle-strip.is-pocket):not(:has(.hud-directions)) .pc-dungeon .pc-bar {
+    margin-left: 162px;
   }
 }
 .pc-dungeon:has(.pc-panel) { bottom: max(9px, env(safe-area-inset-bottom)); }
