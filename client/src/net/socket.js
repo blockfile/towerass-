@@ -105,6 +105,18 @@ addEventListener('online', () => {
 let offset = 0;
 let samples = [];
 let pace = null;
+let lastPing, lastReply;
+// Outside fights there is no room clock. Use the same WebSocket round
+// trip without starting clock sync or disturbing the combat offset.
+function watchLatency() {
+  const ask = () => {
+    if (!pace && !document.hidden) net.send({ t: 'sync', c: performance.now() });
+  };
+  const off = net.on('open', ask);
+  ask();
+  const timer = setInterval(ask, 4000);
+  return () => { clearInterval(timer); off(); };
+}
 /** Forget the clock and measure it afresh. Room time stands still while a solo fight is paused, so call this on every join. */
 function syncClock(roomNow) {
   samples = [];
@@ -159,11 +171,15 @@ export const net = {
   },
   syncClock,
   stopClock,
+  watchLatency,
+  latency: () => net.online() && performance.now() - lastReply < 12000 ? lastPing : null,
 };
 
 net.on('sync', ({ c, s }) => {
-  if (s === null || !pace) return;
   const t = performance.now();
+  lastPing = Math.round(t - c);
+  lastReply = t;
+  if (s == null || !pace) return;
   const sample = { rtt: t - c, offset: s - (t + c) / 2000 };
   // An answer is wrong by half its way there and back at most, however unsteady the line. If this one and the clock
   // cannot both be right, one of the two times has jumped, and nothing measured before that counts any more.

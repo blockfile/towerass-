@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { detailFor, PARTICLES } from '../lib/frameRate.js';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { floorOf, PVP, PVP_MODES } from '@ascension/shared';
 import { Button } from '../components/ui.jsx';
@@ -20,7 +21,14 @@ import '../fight/fight.css';
 
 /** Runs before the scene's own passes, so everything drawn in a frame belongs to the same moment. */
 function Loop({ game }) {
-  useFrame(({ camera, size, clock }, dt) => game.update(dt, clock.elapsedTime, camera, size), -1);
+  useFrame(({ camera, size, clock }, dt) => {
+    const view = camera.userData;
+    // Reserve room for overlapping spells as soon as a large party meets
+    // the boss, before the first sustained frame-time sample arrives.
+    view.detail = detailFor(view.detail, game.largeParty && game.stage === 'boss', view.adaptive);
+    game.vfx.particleScale = PARTICLES[view.detail];
+    game.update(dt, clock.elapsedTime, camera, size);
+  }, -1);
   // After the picture is finished (the Stage draws at priority 1).
   useFrame(({ gl }) => game.rendered(gl), 2);
   return <primitive object={game.root} />;
@@ -102,7 +110,7 @@ function Round({ id, mode, chatSlot }) {
       <h1 className="sr-only">{arena?.name ?? (phase === 'loading' ? 'Entering the floor' : `Floor ${floorId}: ${floorOf(floorId).name}`)}</h1>
       <div ref={scene} className={`fight-scene absolute inset-0 ${phase === 'live' ? 'is-aiming' : ''}`}>
         {game && shown > 0 && (
-          <Stage camera={{ position: [0, 15.5, 8.6], fov: 40, near: 1, far: 260 }} bloom={0.5}>
+          <Stage monitor="fight" camera={{ position: [0, 15.5, 8.6], fov: 40, near: 1, far: 260 }} bloom={0.5}>
             <Arena floorId={shown} game={game} />
             {arena?.teamSize && <GuardRings game={game} />}
             <Loop game={game} />

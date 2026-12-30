@@ -1,3 +1,4 @@
+import { sceneryDistance } from '../lib/frameRate.js';
 import * as THREE from 'three';
 import { coverage, surface } from './surfaces.js';
 import { seeded } from './kit.js';
@@ -240,20 +241,25 @@ export function groveLayer(parent, geometry, records, range, clock, focus, inner
   const bounds = geometry.boundingSphere;
   const extent = bounds.radius + Math.hypot(bounds.center.x, bounds.center.z);
   const nearby = [], visible = [];
-  let prevX, prevZ, revision;
-  return (x, z, view, shadowsBaked = false) => {
+  let prevX, prevZ, revision, previousDetail;
+  return (x, z, view, shadowsBaked = false, detail = 0) => {
+    // Apply the same boundary to both models so the transition never
+    // leaves a gap, including when the player is standing still.
+    const reach = sceneryDistance(range, detail);
+    const near = sceneryDistance(inner, detail);
     const cx = Math.round(x/6)*6, cz = Math.round(z/6)*6;
     // Keep off-camera casters for dynamic shadows. Town only needs them
     // until its static sunlight map has been drawn.
     const sight = mesh.castShadow && !shadowsBaked ? null : view;
     if (sight) mesh.frustumCulled = false;
-    if (cx !== prevX || cz !== prevZ) {
+    if (cx !== prevX || cz !== prevZ || detail !== previousDetail) {
+      previousDetail = detail;
       prevX = cx;
       prevZ = cz;
       nearby.length = 0;
       for (const record of records) {
         const d2 = (record[0]-cx)**2 + (record[2]-cz)**2;
-        if (d2 <= range*range && (!inner || d2 > inner*inner)) nearby.push(record);
+        if (d2 <= reach*reach && (!near || d2 > near*near)) nearby.push(record);
       }
     } else if (revision === sight?.revision) return;
     revision = sight?.revision;

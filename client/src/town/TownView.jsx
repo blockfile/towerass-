@@ -66,7 +66,7 @@ export default function TownView({ calm, from, onTown }) {
   return (
     <>
       <div ref={scene} className="town-scene absolute inset-0">
-        {now && <Stage camera={{ fov: 50, near: 0.3, far: 3200 }} bloom={0.5} large><Scene {...now} /></Stage>}
+        {now && <Stage monitor="town" camera={{ fov: 50, near: 0.3, far: 3200 }} bloom={0.5} large><Scene {...now} /></Stage>}
       </div>
       <div ref={layer} className="town-layer" aria-hidden="true" />
     </>

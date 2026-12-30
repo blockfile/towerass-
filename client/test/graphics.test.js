@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, MeshStandardMaterial, Vector3 } from 'three';
 import { CLASSES } from '@ascension/shared';
-import { FrameBudget, mobileResolution, resolveGraphics } from '../src/lib/graphics.js';
+import { Vfx } from '../src/three/vfx.js';
+import { detailFor, FRAME_LIMITS, FramePacer, PARTICLES, preferences, sceneryDistance } from '../src/lib/frameRate.js';
+import { FrameBudget, mobileResolution, resolutionRange, resolveGraphics } from '../src/lib/graphics.js';
 import { coverage } from '../src/three/surfaces.js';
 import { skillDemo } from '../src/lib/skillDemo.js';
 import { joint, disposeTree } from '../src/three/kit.js';
@@ -71,7 +73,8 @@ test('adaptive resolution ignores stalls, backs off over several frames and reco
   assert.equal(run(400, .05), .875);
   assert.equal(run(240, 1/60), .875);
   assert.equal(run(1600, 1/60), 1.25);
-  assert.equal(run(200, 1/48), 1.25);
+  assert.equal(run(200, 1/54), 1.25); // In the neutral band.
+  assert.ok(run(200, 1/48) < 1.25);
 });
 
 test('each starting class can preview three different skills without spending points', () => {
@@ -129,4 +132,71 @@ test('garments blend across moving joints and preserve the bind pose', () => {
   u.fromBufferAttribute(position, 0);
   assert.ok(mesh.applyBoneTransform(0, v.copy(u)).distanceTo(u) > .2);
   disposeTree(object);
+});
+
+test('performance settings default by input device and reject malformed saved values', () => {
+  assert.deepEqual(preferences(null, true), { limit: 60, adaptive: true, meter: false });
+  assert.equal(preferences(null, false).limit, 0);
+  assert.equal(preferences({ limit: -1 }, true).limit, 60);
+  const valid = { limit: 0, adaptive: false, meter: true };
+  assert.deepEqual(preferences(valid, true), valid);
+});
+
+test('frame pacing preserves fractional ticks and respects slower displays', () => {
+  for (const hz of [60, 90, 120, 144, 165]) {
+    for (const limit of FRAME_LIMITS) {
+      const clock = new FramePacer();
+      let frames = 0;
+      for (let i = 0; i < hz * 5; i++) if (clock.due(1000 * i / hz, limit)) frames++;
+      const target = Math.min(limit || hz, hz);
+      assert.ok(Math.abs(frames - target * 5) <= 1, `${frames} frames at ${limit} on ${hz} Hz`);
+      assert.equal(clock.target, target);
+    }
+  }
+});
+
+test('an FPS change applies immediately and a stalled frame never creates a burst', () => {
+  const clock = new FramePacer();
+  assert.equal(clock.due(0, 30), true);
+  assert.equal(clock.due(8, 30), false);
+  assert.equal(clock.due(16, 90), true);
+  assert.equal(clock.due(2350, 90), true);
+  assert.equal(clock.due(2355, 90), false);
+  assert.equal(clock.due(2360, 0), true);
+});
+
+test('adaptive quality responds to the effective FPS target and recovers detail', () => {
+  const { min, start, max } = resolutionRange('High', true, 3, 844 * 390);
+  assert.ok(1.5 <= min && min < max);
+  const budget = new FrameBudget(min, max);
+  let density = start;
+  const play = (fps, target) => {
+    for (let i = 0; i < fps * 20; i++) density = budget.sample(1/fps, density, target);
+  };
+  play(30, 30);
+  assert.equal(density, max);
+  assert.equal(budget.pressure, 0);
+  play(60, 120);
+  assert.equal(density, min);
+  assert.equal(budget.pressure, 2);
+  play(120, 120);
+  assert.ok(density > min && density < max); // Gradual recovery after sustained load.
+  play(120, 120);
+  assert.equal(density, max);
+  assert.equal(budget.pressure, 0);
+});
+
+test('large boss groups shed cosmetic effects early and preserve nearby scenery', () => {
+  const emit = detail => {
+    const fx = { particleScale: PARTICLES[detail], alive: 0, dust: Array.from({ length: 100 }, () => []), gain: 1, thrift: 1 };
+    Vfx.prototype.emit.call(fx, { at: new Vector3(), color: '#efdb80', n: 100 });
+    return fx.alive;
+  };
+  assert.equal(emit(detailFor(0, false, true)), 100);
+  assert.equal(emit(detailFor(0, true, true)), 68);
+  assert.equal(emit(detailFor(2, true, true)), 40);
+  assert.equal(emit(detailFor(2, true, false)), 100);
+  assert.ok(sceneryDistance(59, 2) < sceneryDistance(59, 1));
+  assert.equal(sceneryDistance(12, 2), 12);
+  assert.equal(sceneryDistance(0, 2), 0);
 });

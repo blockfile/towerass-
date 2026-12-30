@@ -237,7 +237,12 @@
 .hud-tool-row button + button { position: relative; }
 .hud-tool-row button + button::before { position: absolute; content: ''; inset: 20% auto 20% 0; width: 1px; background: #ddbb804a; }
 .hud-tool-row button:hover, .hud-tool-row button:focus-visible { background: #3e536b88; }
-.hud-tool-row button:last-child:hover { background: #8a3d5e; }
+.hud-tool-row button[aria-label="Leave"]:hover { background: #8a3d5e; }
+@media (max-width: 1350px) {
+  .combat-hud:not(.uses-touch) .hud-tools { width:auto; max-width:none; }
+  .combat-hud:not(.uses-touch) .hud-tool-row button span { display: none; }
+  .combat-hud:not(.uses-touch) .hud-tool-row button { min-width: clamp(28px, 3.8vw, 39px); padding: 0; }
+}
 .hud-tool-row button[aria-pressed=false] { color: #a8b7ca; }
 .hud-tool-row svg { fill: none; width: 19px; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .hud-floor, .hud-bound {

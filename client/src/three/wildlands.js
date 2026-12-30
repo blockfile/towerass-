@@ -282,6 +282,6 @@ export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
     sky.position.copy(camera.position);
     focus.value.set(me.x,me.z);
     const view = visibility?.(camera);
-    for (const show of layers) show(me.x,me.z,view);
+    for (const show of layers) show(me.x,me.z,view,false,camera.userData?.detail);
   };
 }

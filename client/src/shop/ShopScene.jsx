@@ -176,7 +176,7 @@ function Aisle({ character, merchant, player, target, paused, onArrive, onFrame 
 
 export default function ShopScene({ place, ...props }) {
   return (
-    <Stage camera={{ position: [0, 8.4, 11.8], fov: 36 }}>
+    <Stage monitor="shop" camera={{ position: [0, 8.4, 11.8], fov: 36 }}>
       <Interior place={place} />
       <Aisle {...props} />
     </Stage>

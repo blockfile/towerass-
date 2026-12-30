@@ -154,7 +154,7 @@ function Scene({ mode, floor, unlocked, onSelect, tint, entering }) {
  */
 export default function TowerView({ mode, floor = 1, unlocked = FLOORS, onSelect, tint = '#ff6418', entering = false, className = '' }) {
   return (
-    <Stage camera={{ position: [0, 6, 70], fov: FOV, near: 1, far: 3200 }} bloom={0.6} className={className}>
+    <Stage monitor={mode === 'map' && 'tower'} camera={{ position: [0, 6, 70], fov: FOV, near: 1, far: 3200 }} bloom={0.6} className={className}>
       <Scene mode={mode} floor={floor} unlocked={unlocked} onSelect={onSelect} tint={tint} entering={entering} />
     </Stage>
   );

@@ -1,0 +1,30 @@
+.frame-meter {
+  position:absolute; z-index:1; pointer-events:none; user-select:none; white-space:pre;
+  bottom:max(12px,env(safe-area-inset-bottom)); right:max(14px,env(safe-area-inset-right));
+  font:700 12px/1.1 var(--font-body); font-variant-numeric:tabular-nums;
+  background:#061421d9; color:#99f6dd; border:1px solid #75dfbd55;
+  padding:4px 7px; border-radius:7px; text-shadow:0 1px 2px #041426;
+}
+.frame-meter[data-view=town] { bottom:calc(76px + env(safe-area-inset-bottom)); }
+.frame-meter[data-view=tower] { right:50%; translate:50% 0; bottom:calc(98px + env(safe-area-inset-bottom)); }
+@media (width < 64rem) {
+  .tower-map:has(.frame-meter) .tower-layout { padding-top:26px; }
+  .tower-map .frame-meter[data-view=tower] { top:3px; bottom:auto; padding-block:3px; }
+}
+@media (pointer:fine) {
+  .frame-meter[data-view=town] { bottom:112px; }
+}
+@media (pointer:fine) and (min-width:1140px) and (min-height:610px) {
+  .frame-meter[data-view=fight] { right:clamp(186px, 17vw, 240px); }
+}
+@media (pointer:coarse) {
+  .frame-meter { font-size:11px; padding:3px 5px; }
+  .frame-meter:is([data-view=fight],[data-view=shop]) { right:50%; translate:50% 0; }
+  .frame-meter[data-view=town] { right:50%; translate:50% 0; }
+}
+@media (pointer:coarse) and (orientation:portrait) {
+  .frame-meter[data-view=fight] {
+    left:max(10px,env(safe-area-inset-left)); right:auto; translate:none;
+    bottom:calc(5px + env(safe-area-inset-bottom));
+  }
+}

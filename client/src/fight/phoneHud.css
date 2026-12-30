@@ -190,3 +190,16 @@ body .combat-hud.uses-touch .battle-strip .battle-menu {
 .combat-hud.is-minimal .hud-hero { border-radius:14px; padding:5px 8px 7px; }
 .combat-hud.is-minimal .hud-hero .hud-vital .bar { border-radius:5px; overflow:hidden; }
 .combat-hud.is-minimal .hud-hero .hero-name { color:#ffe7b9; }
+
+/* Keep expanded controls touchable inside the same width as the map. */
+.combat-hud.uses-touch:not(.is-minimal) .hud-tool-row {
+  display:grid; grid-template-columns:repeat(4,1fr);
+}
+.combat-hud.uses-touch:not(.is-minimal) .hud-tool-row button { min-height:36px; height:36px; }
+.uses-touch:not(.is-minimal) .hud-tool-row button:nth-child(5)::before { display:none; }
+.uses-touch:not(.is-minimal) .hud-tool-row .hud-details { grid-column:span 2; }
+@media (min-height:521px), (max-width:550px) {
+  .combat-hud.uses-touch:not(.is-minimal) .hud-route:not([data-open=true]):not([data-miniboss=true]) {
+    top:calc(var(--top) + 128px);
+  }
+}

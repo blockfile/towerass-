@@ -15,7 +15,7 @@ import FieldActions from './FieldActions.jsx';
 import './field.css';
 import AudioSettings from './AudioSettings.jsx';
 import FullScreenButton from './FullScreenButton.jsx';
-import { HudSettings, useExplorationHud } from './ExplorationHud.jsx';
+import { GraphicsSettings, HudSettings, PerformanceSettings, useExplorationHud } from './ExplorationHud.jsx';
 import Experience from './Experience.jsx';
 import { Button, Dialog, Loading, Money, Slab, toast } from './ui.jsx';
 
@@ -225,17 +225,30 @@ function FieldTools({ character, wallet, hud }) {
     <div className="field-tools">
       <Money amount={character.gold} compact={character.gold >= COMPACT_GOLD_AT} className="field-gold" />
       {wallet}
-      <button type="button" className="field-settings" aria-label="Settings" aria-haspopup="dialog" title="Settings" onClick={() => setSettings(true)}>
+      <button type="button" className="field-settings" aria-label="Settings" aria-haspopup="dialog" title="Settings" onClick={() => setSettings('display')}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path fill="currentColor" fillRule="evenodd" d="m10 1 4 0 .7 2.8 1.9.8L19 3.2 21.8 6l-1.5 2.5.7 1.8 2 .5v3.4l-2.3.6-.8 1.9 1.3 2.2-2.8 2.7-2.3-1.4-1.6.7L14 23h-4l-.6-2.3-1.9-.9-2.4 1.4-2.6-2.7 1.4-2.3-.8-1.8-2.1-.5v-3.8l2.4-.6.7-1.7-1.3-2.3 2.7-2.7 2.3 1.4 1.7-.7ZM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z" />
           <circle cx="12" cy="12" r="2.5" fill="#66d8cb" />
         </svg>
       </button>
-      {settings && <Dialog open title="Settings" onClose={() => setSettings(false)} className="w-[min(92vw,25rem)]">
-        <FullScreenButton label className="slab slab-btn mb-3 flex w-full items-center justify-center gap-2 py-3" onSelect={() => setSettings(false)} />
-        <AudioSettings />
-        <HudSettings hud={hud} />
-        <Button className="mt-5 w-full" size="sm" onClick={() => setSettings(false)}>Done</Button>
+      {settings && <Dialog open title="Settings" onClose={() => setSettings(false)} className="display-sheet">
+        <div className="settings-pages">
+          <button type="button" aria-pressed={settings === 'display'} onClick={() => setSettings('display')}>Display</button>
+          <button type="button" aria-pressed={settings === 'sound'} onClick={() => setSettings('sound')}>Sound &amp; HUD</button>
+        </div>
+        <Button className="settings-done" size="sm" onClick={() => setSettings(false)}>Done</Button>
+        <div className="settings-content">
+          {settings === 'display' ? <>
+            <PerformanceSettings />
+            <div>
+              <GraphicsSettings />
+              <FullScreenButton label className="slab slab-btn mt-3 flex min-h-10 w-full items-center justify-center gap-2" onSelect={() => setSettings(false)} />
+            </div>
+          </> : <>
+            <AudioSettings />
+            <HudSettings hud={hud} />
+          </>}
+        </div>
       </Dialog>}
     </div>
   );

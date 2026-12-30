@@ -34,16 +34,27 @@ export function compactScene() {
     (matchMedia('(pointer: coarse)').matches || currentGraphics() === 'Saver');
 }
 
-// Measure sustained frame time after shader warmup. Change only the 3D
-// buffer. Touch coordinates, labels, map and HUD remain at CSS resolution.
+// Keep the HUD at native resolution. Even on a very dense display, limit
+// the 3D buffer, then allow a measured reduction under sustained load.
+export function resolutionRange(name, touch, ratio, area) {
+  if (touch) {
+    const range = mobileResolution(name, ratio, area);
+    if (name === 'High') range.min = Math.min(range.min, 1.75);
+    return range;
+  }
+  const max = Math.max(1, Math.min(ratio, PRESETS[name].density));
+  return { min: Math.max(.875, max * .75), start: max, max };
+}
+
 export class FrameBudget {
   constructor(min, max) {
     this.min = min;
     this.max = max;
     this.elapsed = this.frames = this.fast = 0;
     this.warmup = 2;
+    this.pressure = 0;
   }
-  sample(dt, density) {
+  sample(dt, density, target = 60) {
     if (!(dt > 0) || dt > .25) return density;
     if (this.warmup > 0) {
       this.warmup -= dt;
@@ -54,10 +65,14 @@ export class FrameBudget {
     if (this.elapsed < 1.5) return density;
     const fps = this.frames / this.elapsed;
     this.elapsed = this.frames = 0;
-    this.fast = fps >= 55 ? this.fast + 1 : 0;
-    if (fps >= 43 && this.fast < 3) return density;
+    const slow = fps < target * .86;
+    this.fast = fps >= target * .96 ? this.fast + 1 : 0;
+    if (!slow && this.fast < 3) return density;
     this.fast = 0;
-    const next = Math.max(this.min, Math.min(this.max, density + (fps < 43 ? -.125 : .125)));
+    // Restore detail more slowly than we shed it to avoid repeated changes
+    // during bursts of skills. Leave brief hitches alone.
+    this.pressure = Math.min(2, Math.max(0, this.pressure + (slow ? 1 : -1)));
+    const next = Math.max(this.min, Math.min(this.max, density + (slow ? -.125 : .125)));
     if (next !== density) this.warmup = .65;
     return next;
   }

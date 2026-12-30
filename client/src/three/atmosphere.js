@@ -83,12 +83,18 @@ export function highlands(s, id, region, edge, extent = 55) {
   };
   const fog = s.add(new THREE.Mesh(new THREE.PlaneGeometry(extent*2,extent*2).rotateX(-Math.PI/2),mist));
   fog.position.y=summit ? -5.5 : -1.53;
-  s.tick(t => { clock.value=t; });
+  let rays;
+  s.tick((t, camera) => {
+    clock.value = t;
+    const detail = camera?.userData?.detail ?? 0;
+    if (rays) rays.count = [10, 5, 0][detail];
+    fog.visible = detail < 2;
+  });
   if (region !== 'span') {
     const beams = Array.from({length:10}, (_,i) => {
       const a=i*2.4+id;
       return [Math.sin(a)*13,Math.cos(a)*13,3+rng()*5];
     });
-    sunbeams(s.object,clock,beams,peak);
+    rays = sunbeams(s.object,clock,beams,peak);
   }
 }

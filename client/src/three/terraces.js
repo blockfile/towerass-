@@ -82,7 +82,7 @@ export function avenue(parent, time) {
     light.visible = phase.night < .08;
     focus.value.set(x,z);
     const view = visibility?.(camera);
-    for (const show of layers) show(x,z,view,shadowsBaked);
+    for (const show of layers) show(x,z,view,shadowsBaked,camera?.userData?.detail);
   };
 }
 

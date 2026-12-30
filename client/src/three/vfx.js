@@ -104,6 +104,9 @@ export class Vfx {
     this.object = new THREE.Group();
     this.gain = 1;
     this.thrift = 1;
+    // Scales decorative particles once at emission, even for delayed effects.
+    // Rings, alarms, beams, projectiles and ground patterns stay intact.
+    this.particleScale = 1;
     this.timers = [];
 
     this.shards = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), MAX);
@@ -164,7 +167,7 @@ export class Vfx {
 
   /** Throw shards. `dir` biases them; `gravity` pulls them down (negative lets them rise). */
   emit({ at, n = 12, color, power = 2, speed = 3, dir = null, up = 1.5, gravity = 6, life = 0.6, size = 0.05, spread = 0.12, drag = 1.5, inward = false }) {
-    let count = n * this.thrift;
+    let count = n * this.thrift * this.particleScale;
     count = Math.floor(count) + (Math.random() < count % 1 ? 1 : 0);
     col.set(color).multiplyScalar(power * (0.45 + 0.55 * this.gain));
     for (let i = 0; i < count; i++) {
@@ -244,7 +247,7 @@ export class Vfx {
   }
   /** Smoke: soft, dark or coloured, laid over what is behind it. */
   puff(at, color, { n = 5, r = 0.7, spread = 0.5, life = 0.8, rise = 0.7, opacity = 0.7 } = {}) {
-    for (let i = 0; i < Math.ceil(n * Math.max(0.5, this.thrift)); i++) {
+    for (let i = 0; i < Math.ceil(n * Math.max(0.5, this.thrift) * this.particleScale); i++) {
       const size = r * rnd(0.6, 1.2);
       this.air.add('puff', { at: v.set(at.x + rnd(-spread, spread), at.y + rnd(-0.3, 0.4), at.z + rnd(-spread, spread)), reach: size, color, life: life * rnd(0.7, 1.2), face: true, roll: rnd(0, TAU), step: (o, k, dt) => {
         o.p.y += rise * dt * (1 - k);
@@ -309,7 +312,7 @@ export class Vfx {
     }
   }
   rubble(at, n = 9, radius = 1) {
-    for (let i = 0; i < Math.ceil(n * this.thrift); i++) {
+    for (let i = 0; i < Math.ceil(n * this.thrift * this.particleScale); i++) {
       const a = rnd(0, TAU);
       const [x, z] = [at.x + Math.cos(a) * radius * 0.4, at.z + Math.sin(a) * radius * 0.4];
       const [vx, vz, vy, size] = [Math.cos(a) * rnd(0.6, 2.4), Math.sin(a) * rnd(0.6, 2.4), rnd(2.4, 4.8), rnd(0.06, 0.19)];
@@ -324,7 +327,7 @@ export class Vfx {
   /** Glowing pieces thrown out of something that breaks. They tumble, bounce once and shrink away. */
   chunks(at, color, { n = 10, size = 0.14, speed = 3, up = 3, spread = 0.3, life = 0.95, power = 1.05, long = 1.6 } = {}) {
     const start = { x: at.x, y: at.y, z: at.z };
-    for (let i = 0; i < Math.ceil(n * Math.max(0.4, this.thrift)); i++) {
+    for (let i = 0; i < Math.ceil(n * Math.max(0.4, this.thrift) * this.particleScale); i++) {
       const a = rnd(0, TAU);
       const d = spread * Math.sqrt(Math.random());
       const p0 = { x: start.x + Math.sin(a) * d, y: Math.max(0.1, start.y + rnd(-0.6, 0.6) * Math.max(0.3, spread)), z: start.z + Math.cos(a) * d };

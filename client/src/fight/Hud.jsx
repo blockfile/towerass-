@@ -18,6 +18,8 @@ import { cx, number, runTime, SLOT_KEYS as KEYS } from '../lib/format.js';
 import { useMedia, usePhoneScreen } from '../lib/hooks.js';
 import { boundArt } from '../art/bound.js';
 import { JumpButton, Stick } from '../components/TravelActions.jsx';
+import { PerformanceSettings } from '../components/ExplorationHud.jsx';
+import { usePerformance } from '../lib/frameRate.js';
 import FullScreenButton from '../components/FullScreenButton.jsx';
 import Route from './Route.jsx';
 import AtlasRoute from './AtlasRoute.jsx';
@@ -443,8 +445,15 @@ function RunClock() {
 }
 
 function HudTools({ game, minimal, onDetails, arena, floor, monsterLevel, difficulty, size, onSize, sound, onSound, onLeave, ping }) {
+  const [performanceOpen, setPerformanceOpen] = useState(false);
+  const { meter } = usePerformance();
   return (
     <div className="hud-tools">
+      {performanceOpen && <Dialog open title="Performance" onClose={() => setPerformanceOpen(false)}
+        className="display-sheet">
+        <Button className="settings-done" size="sm" onClick={() => setPerformanceOpen(false)}>Done</Button>
+        <PerformanceSettings />
+      </Dialog>}
       <div className="hud-tool-row">
         <FullScreenButton className="hud-full-screen" />
         <button type="button" onClick={() => game.view.switchView()} aria-label="Switch camera view"
@@ -454,6 +463,9 @@ function HudTools({ game, minimal, onDetails, arena, floor, monsterLevel, diffic
         <button type="button" onClick={onSize} aria-label={'HUD size: ' + size} title={'HUD size: ' + size + ' · Click to change'}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6 9h5m-5 3h3m5 3h4" /></svg>
           <span>{size}</span>
+        </button>
+        <button type="button" aria-label="Performance settings" title="Performance settings" aria-haspopup="dialog" onClick={() => setPerformanceOpen(true)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18a10 10 0 1 1 18 0H3ZM12 14l5-6M5 13h1m6-7v1m6 6h1" /><circle cx="12" cy="14" r="1.4" /></svg>
         </button>
         <button type="button" aria-pressed={sound} onClick={onSound} aria-label={sound ? 'Sound on' : 'Sound off'} title={sound ? 'Mute sound' : 'Enable sound'}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path d={sound ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'M16 9l6 6m0-6-6 6'} /></svg>
@@ -470,7 +482,7 @@ function HudTools({ game, minimal, onDetails, arena, floor, monsterLevel, diffic
       </div>
       <div className="hud-floor">
         <RunClock />
-        {ping > 90 && <span className="hud-latency">{ping} ms</span>}
+        {!meter && ping > 90 && <span className="hud-latency">{ping} ms</span>}
         {arena ? <b>Player vs player</b> : <><div className="hud-location"><Glyph id="tower" className="size-4" /> Floor {floor} · Lv. {monsterLevel}</div>
         <b>{difficultyOf(difficulty).name}</b></>}
       </div>

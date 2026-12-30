@@ -928,7 +928,7 @@ export class Site {
       object, background, fog, viewer: this.viewer,
       /** The fog starts beyond the players however far back the camera stands. */
       update: (time, camera) => {
-        for (const fn of ticks) fn(time);
+        for (const fn of ticks) fn(time, camera);
         const back = camera ? Math.max(0, camera.position.y - 10.5) : 0;
         fog.near = clear[0] + back * 1.3;
         fog.far = clear[1] + back * 1.6;

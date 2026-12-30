@@ -117,7 +117,7 @@
     padding: 5px; font-size: 12px;
   }
   .combat-hud.uses-touch .atlas-ui[data-miniboss=true][data-open=false] {
-    top: calc(var(--top) + 49px); right: calc(var(--right) + 123px);
+    top: calc(var(--top) + 80px); right: calc(var(--right) + 123px);
     width: 37px; height: 37px; padding: 0;
   }
   .uses-touch .atlas-ui[data-miniboss=true][data-open=false] .atlas-toggle { height: 100%; }

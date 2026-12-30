@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { usePhoneScreen } from '../lib/hooks.js';
 import { PRESETS, setGraphics, useGraphics } from '../lib/graphics.js';
+import { FRAME_LIMITS, setPerformance, usePerformance } from '../lib/frameRate.js';
 import './exploration.css';
 
 const MODES = {
@@ -46,10 +47,35 @@ export function useExplorationHud(scene) {
   return { mode, change, idle: !!scene && mode === 'Immersive' && idle };
 }
 
-export function HudSettings({ hud }) {
+const RATE_NAMES = { 0: 'Unlimited', 30: 'Battery Saver', 60: 'Balanced', 90: 'Smooth', 120: 'Ultra Smooth' };
+
+export function PerformanceSettings() {
+  const { limit, adaptive, meter } = usePerformance();
+  return <fieldset className="fps-options">
+    <legend>Frame rate <span>{RATE_NAMES[limit]}</span></legend>
+    <div className="fps-options-row">
+      {FRAME_LIMITS.map(rate => <label key={rate}>
+        <input type="radio" className="sr-only" name="fps" checked={limit === rate}
+          value={rate} onChange={() => setPerformance({ limit: rate })} />
+        {rate || '∞'}<small>{rate ? 'FPS' : 'No cap'}</small>
+      </label>)}
+    </div>
+    <p>{limit ? 'Up to ' + limit + ' FPS' : 'Runs as fast as your browser allows'}. Actual FPS depends on your device and screen.</p>
+    <label className="fps-toggle">
+      <input type="checkbox" checked={adaptive} onChange={e => setPerformance({ adaptive: e.target.checked })} />
+      Adaptive graphics
+    </label>
+    <p>Adjusts 3D resolution, distant scenery and particles to keep fights smooth.</p>
+    <label className="fps-toggle">
+      <input type="checkbox" checked={meter} onChange={e => setPerformance({ meter: e.target.checked })} />
+      Show FPS and ping
+    </label>
+  </fieldset>;
+}
+
+export function GraphicsSettings() {
   const { choice, name, preset } = useGraphics();
-  return <>
-  <fieldset className="exploration-options">
+  return <fieldset className="exploration-options">
     <legend>Graphics</legend>
     <div>{['Auto', ...Object.keys(PRESETS)].map(option =>
       <label key={option}>
@@ -58,8 +84,11 @@ export function HudSettings({ hud }) {
       </label>
     )}</div>
     <p aria-live="polite">{choice === 'Auto' && name + ' · '}{preset.description}</p>
-  </fieldset>
-  <fieldset className="exploration-options">
+  </fieldset>;
+}
+
+export function HudSettings({ hud }) {
+  return <fieldset className="exploration-options">
     <legend>Town &amp; Tower HUD</legend>
     <div>{Object.keys(MODES).map(name =>
       <label key={name}>
@@ -68,6 +97,5 @@ export function HudSettings({ hud }) {
       </label>
     )}</div>
     <p aria-live="polite">{MODES[hud.mode]}</p>
-  </fieldset>
-  </>;
+  </fieldset>;
 }
