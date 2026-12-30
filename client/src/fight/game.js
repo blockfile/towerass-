@@ -132,7 +132,7 @@ export class Game {
       net.on('fight.end', ({ result }) => this.end(result)),
       net.on('error', (m) => m.re?.startsWith(arenaMode ? 'arena.' : 'fight') && this.trouble(m)),
       net.on('open', () => this.join()),
-      net.on('close', () => !this.over && useFight.setState(net.aside() ? { problem: 'This hero is being played in another window.' } : { offline: true })),
+      net.on('close', () => !this.over && useFight.setState(net.aside() ? { problem: { message: 'This hero is being played in another window.' } } : { offline: true })),
     ];
     // Whoever opens a fight wants to play it here.
     net.takeOver();
@@ -145,7 +145,10 @@ export class Game {
     // The wandering strongbox can be a mimic from the Sunken Barracks.
     Promise.all([loadFloor(floorId), loadFloor(3)]).then(() => !this.closed && go(), (err) => {
       console.error(err);
-      if (!this.closed) useFight.setState({ problem: 'The enemies of this floor did not load. Check your connection, then reload the page.' });
+      if (!this.closed) useFight.setState({ problem: {
+        message: `Couldn’t load the enemies for Floor ${floorId}. Reload the game to try again.`,
+        reload: true,
+      } });
     });
   }
 
@@ -220,7 +223,7 @@ export class Game {
   }
   trouble(m) {
     if (m.code === 'no_room') return void setTimeout(() => this.join(), 1200);
-    if (!this.over) useFight.setState({ problem: m.message });
+    if (!this.over) useFight.setState({ problem: { message: m.message } });
   }
 
   close() {

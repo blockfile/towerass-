@@ -16,6 +16,8 @@ curl -fsS https://tower-ascension.online/api/health
 
 The release script builds a fresh directory from tracked files, links the server environment, switches `current` and checks both the API and the built HTML. It attempts to restore the previous release if startup fails. Review database compatibility before reverting game code. Old builds under `releases/` are retained for rollback.
 
+Tabs left open during a release may still request an earlier version of a floor or shop. Each build keeps the previous build's retired hashed assets available for seven days, checked at deployment. Hard links require releases on the same filesystem. Keep builds read-only after activation and build into a fresh directory each time. The private `retired-assets.json` tracks when each hash first went out of use.
+
 ## Host setup
 
 - The Git checkout is in `/var/www/tower-ascension/repo`. The live app runs from `/var/www/tower-ascension/current` on Node 24. PM2 saves its process list under `/var/lib/ascension/.pm2` for the `pm2-ascension` systemd service.

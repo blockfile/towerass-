@@ -18,6 +18,9 @@ test -s client/dist/index.html
 node --check server/src/index.js
 ln -s /etc/ascension/server.env server/.env
 previous=$(readlink -f "$base/current" || true)
+if [ -d "$previous/client/dist/assets" ]; then
+  node deploy/retain-assets.mjs "$previous" "$release"
+fi
 activate() {
   ln -s "$1" "$base/.current-$$" || return 1
   mv -Tf "$base/.current-$$" "$base/current" || return 1

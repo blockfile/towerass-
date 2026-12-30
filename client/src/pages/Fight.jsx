@@ -122,10 +122,11 @@ function Round({ id, mode, chatSlot }) {
       )}
       {problem && phase !== 'over' && (
         <div className="absolute inset-0 grid place-content-center gap-6 bg-dusk-950/80 px-6 text-center" role="alert">
-          <p className="max-w-md text-2xl">{problem}</p>
+          <p className="max-w-md text-2xl">{problem.message}</p>
           <div className="flex flex-wrap justify-center gap-3">
             {elsewhere && <Button variant="primary" onClick={net.takeOver}>Play here</Button>}
-            <Button variant={elsewhere ? 'quiet' : 'primary'} to={arena ? '/arena' : '/town'}>{arena ? 'Back to arenas' : 'Back to town'}</Button>
+            {!elsewhere && problem.reload && <Button variant="primary" onClick={() => window.location.reload()}>Reload game</Button>}
+            <Button variant={elsewhere || problem.reload ? 'quiet' : 'primary'} to={arena ? '/arena' : '/town'}>{arena ? 'Back to arenas' : 'Back to town'}</Button>
           </div>
         </div>
       )}

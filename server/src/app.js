@@ -9,7 +9,7 @@ import { errorHandler } from './middleware/index.js';
 import { apiRoutes } from './routes/index.js';
 
 /** App factory: no listening and no database connection, so tests can use it directly. `live` comes from net/live.js. */
-export function createApp({ live }) {
+export function createApp({ live, clientDist = config.clientDist }) {
   const app = express();
   app.disable('x-powered-by');
   if (config.trustProxy) app.set('trust proxy', config.trustProxy);
@@ -25,11 +25,14 @@ export function createApp({ live }) {
     throw new GameError(404, 'not_found', 'Not found.');
   });
   // `npm run build` then `npm start` serves the whole game from one port.
-  if (fs.existsSync(config.clientDist)) {
-    // Everything the build puts into assets/ carries a hash of its content in its name, so it never changes.
-    app.use('/assets', express.static(path.join(config.clientDist, 'assets'), { immutable: true, maxAge: '1y' }));
-    app.use(express.static(config.clientDist, { index: false, maxAge: '1h' }));
-    app.get(/.*/, (_req, res) => res.sendFile(path.join(config.clientDist, 'index.html')));
+  if (fs.existsSync(clientDist)) {
+    // A missing module must never be cached as a successful HTML response.
+    app.use('/assets', express.static(path.join(clientDist, 'assets'), { immutable: true, maxAge: '1y', redirect: false }));
+    app.use('/assets', (_req, res) => res.status(404).set('Cache-Control', 'no-store').end());
+    const page = (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(clientDist, 'index.html'));
+    app.get('/index.html', page);
+    app.use(express.static(clientDist, { index: false, maxAge: '1h' }));
+    app.get(/.*/, page);
   }
   app.use(errorHandler);
   return app;
