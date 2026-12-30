@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import Stage from './Stage.jsx';
-import { SkillRehearsal } from './skillRehearsal.js';
+import { rehearsalCast, SkillRehearsal } from './skillRehearsal.js';
+import { StarDais } from './StarDais.jsx';
+import { classColors } from '../lib/classColors.js';
 
 function HealthBar({ demo, target, color }) {
   const bar = useRef(null);
@@ -35,8 +37,8 @@ function Practice({ classId, look, steps, play, take, report, progress }) {
   const { scene, camera, size, invalidate } = useThree();
 
   useLayoutEffect(() => {
-    const solo = steps.every(step => step.target === 'self');
-    const distance = Math.max(6.25, (solo ? 6.5 : 10.9) * size.height / size.width);
+    const { foe, friend } = rehearsalCast(steps);
+    const distance = Math.max(6.25, (foe || friend ? 11.55 : 6.5) * size.height / size.width);
     camera.position.set(0, 1.14 + distance * .31, distance);
     camera.lookAt(0, 1.14, 0);
     camera.updateProjectionMatrix();
@@ -80,16 +82,7 @@ export default function SkillStage(props) {
       <hemisphereLight args={['#c5d7ff', '#614762', 1.7]} />
       <directionalLight position={[3, 5, 4]} color="#ffd9b0" intensity={3} />
       <directionalLight position={[-4, 3, -4]} color="#5cc8b0" intensity={4} />
-      <mesh position={[0, -.11, 0]} scale={[1, 1, .57]}>
-        <cylinderGeometry args={[3.32, 3.48, .21, 32]} />
-        <meshStandardMaterial color="#394667" flatShading />
-      </mesh>
-      {[2.94, 3.04, 3.29].map((r, i) => (
-        <mesh key={r} rotation={[-Math.PI / 2, 0, 0]} scale={[1, .57, 1]}>
-          <ringGeometry args={[r - (i === 1 ? .036 : .016), r, 32]} />
-          <meshBasicMaterial color={i === 1 ? '#ba925e' : '#869eca'} />
-        </mesh>
-      ))}
+      <group scale={[3.68,1.06,2.1]}><StarDais tint={classColors[props.classId]} /></group>
       <Practice {...props} />
     </Stage>
   );

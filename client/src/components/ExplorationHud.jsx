@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePhoneScreen } from '../lib/hooks.js';
+import { PRESETS, setGraphics, useGraphics } from '../lib/graphics.js';
 import './exploration.css';
 
 const MODES = {
@@ -46,7 +47,19 @@ export function useExplorationHud(scene) {
 }
 
 export function HudSettings({ hud }) {
-  return <fieldset className="exploration-options">
+  const { choice, name, preset } = useGraphics();
+  return <>
+  <fieldset className="exploration-options">
+    <legend>Graphics</legend>
+    <div>{['Auto', ...Object.keys(PRESETS)].map(option =>
+      <label key={option}>
+        <input type="radio" name="graphics" checked={option === choice} value={option} onChange={() => setGraphics(option)} />
+        {option}
+      </label>
+    )}</div>
+    <p aria-live="polite">{choice === 'Auto' && name + ' · '}{preset.description}</p>
+  </fieldset>
+  <fieldset className="exploration-options">
     <legend>Town &amp; Tower HUD</legend>
     <div>{Object.keys(MODES).map(name =>
       <label key={name}>
@@ -55,5 +68,6 @@ export function HudSettings({ hud }) {
       </label>
     )}</div>
     <p aria-live="polite">{MODES[hud.mode]}</p>
-  </fieldset>;
+  </fieldset>
+  </>;
 }

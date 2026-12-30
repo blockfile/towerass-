@@ -1,0 +1,171 @@
+.hero-workspace .gear-sheet .gear-diorama {
+  background: linear-gradient(0deg,#0c1021b8,transparent 42%),url('../assets/rooms/starAbbey.webp') center / 100% 100%;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px #d1a56b99, inset 0 0 24px #081022;
+}
+.gear-sheet > .gear-diorama:first-child::before { display:none; }
+.gear-figure {
+  position:absolute;
+  inset: 0 calc(var(--slot-size) * .61) 1.65rem;
+}
+.showcase-open, .hero-showcase button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:linear-gradient(#283e58,#101c31);
+  color:#fce1a7;
+  border:1px solid #987745;
+  border-radius:8px;
+  box-shadow: inset 0 1px #fff2c233, inset 0 -3px #020a1c80, 0 2px 4px #06081866;
+  cursor:pointer;
+  touch-action:manipulation;
+  transition:background-color .2s, border-color .2s, transform .15s;
+}
+.showcase-open {
+  position:absolute;
+  left:50%;
+  translate:-50%;
+  bottom:0;
+  gap:.38rem;
+  min-height:2.25rem;
+  padding:.3rem .75rem;
+  font-size:.86rem;
+  font-weight:700;
+  white-space:nowrap;
+}
+dialog.hero-showcase {
+  margin:auto;
+  padding:0;
+  border:0;
+  border-radius:18px;
+  overflow:visible;
+  width:min(93vw, 32rem);
+  background:transparent;
+  color:#ffedcb;
+  box-shadow:0 17px 55px #02050cd9;
+}
+.hero-showcase::backdrop { background:#030815c9; backdrop-filter:blur(5px); }
+.showcase-card {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  grid-template-rows:minmax(0,1fr) auto;
+  height:min(91dvh,51rem);
+  border:1px solid #efc077;
+  border-radius:inherit;
+  overflow:hidden;
+  background:#10182e;
+}
+.showcase-card::after {
+  content:''; position:absolute; inset:4px; z-index:4;
+  pointer-events:none; border-radius:14px;
+  border:1px solid #eec38273;
+  box-shadow:0 0 0 3px #100a19b0;
+}
+.hero-showcase .showcase-close {
+  position:absolute; right:12px; top:12px;
+  z-index:5; background:#0b142bd9; border-radius:50%;
+  width:42px; height:42px;
+}
+.showcase-scene, .skill-stage:has(.skill-example) {
+  background:linear-gradient(0deg,#0a1129aa,transparent 40%),url('../assets/rooms/starAbbey.webp') center / 100% 100%;
+}
+.showcase-scene { position:relative; min-height:0; }
+.showcase-scene > [data-graphics] { bottom:1.3rem; }
+.showcase-drag {
+  position:absolute; inset:auto 0 .45rem; pointer-events:none; text-align:center;
+  font-size:.82rem; font-weight:650; color:#dceefc; text-shadow:0 1px 3px #081027;
+}
+.showcase-info {
+  position:relative;
+  padding:.8rem 1.3rem 1.15rem;
+  background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--aura) 19%,transparent),transparent 76%),
+    linear-gradient(#18243f,#0a1022);
+  border-top:1px solid #ad8448;
+  text-align:center;
+  box-shadow:0 -3px #071120cc,0 -4px #ffe1a699;
+}
+.showcase-title span, .showcase-info h3 {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.7rem;
+  font:750 .73rem/1.2 var(--font-body);
+  text-transform:uppercase;
+  letter-spacing:.14em;
+  color:var(--aura);
+}
+.showcase-title span::before,.showcase-title span::after,.showcase-info h3::before,.showcase-info h3::after {
+  content:''; flex:1; height:1px; background:linear-gradient(90deg,transparent,#f9c67b);
+}
+.showcase-title span::after,.showcase-info h3::after { transform:scaleX(-1); }
+.showcase-title h2 {
+  margin:.25rem 0;
+  font:700 clamp(1.5rem,3.9dvh,2.3rem)/1.13 var(--font-display);
+  overflow-wrap:anywhere;
+  text-shadow:0 2px 5px #050718;
+}
+.showcase-info dl { display:flex; align-items:center; justify-content:center; gap:6%; font-size:.88rem; }
+.showcase-info dl div { display:flex; gap:.28rem; }
+.showcase-info dt { color:#c3d1e3; }
+.showcase-info dd { color:#ffcf7b; font-weight:750; }
+.showcase-modes, .showcase-skills { display:grid; gap:.5rem; }
+.showcase-modes { grid-template-columns:repeat(3,minmax(0,1fr)); margin:.72rem 0 .96rem; }
+.showcase-modes button { min-height:2.65rem; font-size:clamp(.78rem,3vw,.95rem); font-weight:750; }
+.showcase-info h3 { color:#ebc386; margin:0 0 .55rem; }
+.showcase-skills { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.showcase-skills button {
+  padding:.45rem .15rem .55rem;
+  font-size:.83rem; font-weight:700; line-height:1.1;
+  gap:.35rem; flex-direction:column;
+  border-color:#536883;
+  background:radial-gradient(ellipse at 50% 0,#384567,#141d33);
+}
+.showcase-icon { width:clamp(2.1rem,5.5dvh,3.2rem); aspect-ratio:1; }
+.hero-showcase button[aria-pressed=true] {
+  border-color:#ffe19a;
+  background:linear-gradient(150deg,#7d522d,#422c26);
+  color:#fff2ce;
+  box-shadow:inset 0 0 0 2px #442918, inset 0 0 14px #ffad2c59;
+}
+.showcase-open:hover, .hero-showcase button:hover { border-color:#fff0b6; color:#fff9e4; }
+.hero-showcase button:active, .showcase-open:active { transform:scale(.96); }
+.hero-showcase .skill-stage { height:100%; margin:0; border-radius:0; }
+.hero-showcase .skill-stage::before { display:none; }
+.hero-showcase .skill-stage > button { top:12px; left:12px; min-height:42px; padding-inline:.7rem; }
+.hero-showcase .skill-caption { min-height:2.4rem; padding-inline:.75rem; }
+@media (max-height:690px), (max-width:375px) {
+  .showcase-info { padding:.6rem .8rem .85rem; }
+  .showcase-modes { margin:.45rem 0 .6rem; }
+  .showcase-title h2 { font-size:1.4rem; }
+  .showcase-skills button { padding:.36rem .15rem; font-size:.75rem; }
+  .showcase-modes button { min-height:2.4rem; }
+}
+@media (min-aspect-ratio: 5/4) and (min-width:520px) {
+  dialog.hero-showcase { width:min(94vw,62rem); }
+  .showcase-card { grid-template-columns:minmax(0,1.35fr) minmax(16rem,1fr); grid-template-rows:1fr; height:min(92dvh,32rem); }
+  .showcase-info {
+    display:flex; flex-direction:column; justify-content:center;
+    border-top:none; border-left:1px solid #d2a160;
+    box-shadow: -4px 0 #0f1827cc,-5px 0 #ffe1a670;
+  }
+  .showcase-title { margin-bottom:.35rem; }
+  .showcase-info h2 { font-size:clamp(1.45rem,3.6vw,2.9rem); }
+  .showcase-modes { margin:1rem 0 1.6rem; }
+  .showcase-skills button { min-height:min(21dvh,7rem); }
+  .hero-showcase .showcase-close { grid-area:1 / 1; }
+  .showcase-scene { grid-area: 1 / 1; }
+}
+@media (orientation:landscape) and (max-height:460px) {
+  .showcase-modes { margin:.46rem 0 .65rem; }
+  .showcase-info { min-height:0; overflow-y:auto; justify-content:safe center; }
+  .showcase-title { margin-bottom:0; }
+  .showcase-info h2 { font-size:1.35rem; }
+  .showcase-info dl { gap:4%; font-size:.8rem; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .hero-showcase[open] .showcase-card { animation:raise-card .29s cubic-bezier(.22,.8,.25,1); }
+  .showcase-scene > * { animation:show-figure .35s ease-out; }
+  @keyframes raise-card { from { opacity:.2; transform:translateY(18px); } }
+  @keyframes show-figure { from { opacity:.2; transform:translateY(8px); } }
+}

@@ -77,7 +77,16 @@ export const FX = {
       const at = flat(c.a);
       seal(v, at, '#57ffd9', 1.55);
       v.ring(at, '#cbb1ff', { to: 1.66, width: .105, life: .57 });
-      lift(v, c.a, '#62ffd5', 28);
+      lift(v, c.a, '#62ffd5', 24);
+      v.ring(at, '#bda1ff', { from: 1.46, to: .22, life: .6, width: .038, power: .84 });
+      v.pillar(at, '#6fe0df', { radius: .49, height: 2.38, life: .48, power: .39, delay: .33 });
+      if (v.thrift < .7) return;
+      for (let i = 0; i < 5; i++) {
+        const a = i * TAU / 5;
+        const p = new THREE.Vector3(at.x + 1.32 * Math.sin(a), .11, at.z + 1.32 * Math.cos(a));
+        v.wisp(p, c.a.at(.62), i % 2 ? '#a383fb' : '#57ffd9',
+          { life: .43 + i * .043, size: .058, arc: .72, trail: .028, power: 1.16 });
+      }
     },
     hit(v, t, c) { v.flare(c.at, c.color, 1.18); splash(v, c, 8, { dir: null, gravity: -.7, drag: 3, life: .44 }); } },
   boneSpear: { color: '#fff1ce', spark: '#79ffdd',

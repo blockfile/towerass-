@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { weaponHere } from '../three/forge/load.js';
 import { SPRINT, TOWN_SPEED } from '@ascension/shared';
+import { characterLight } from '../three/atelier.js';
 import { travelPose } from '../three/travel.js';
 import { buildHero, clipOf, layFeathers, poseHumanoid } from '../three/humanoid.js';
 import { clamp, damp, lerp, smoothstep, solidMaterial } from '../three/kit.js';
@@ -87,6 +88,18 @@ function bakeBody(classId, look, armed) {
     for (let i = 0; i < n; i++) tint.setXYZ(i, tint.getX(i) * color.r, tint.getY(i) * color.g, tint.getZ(i) * color.b);
     g.setAttribute('color', tint);
     g.setAttribute('fab', new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => [metalness, roughness, glows][i % 3]), 3));
+    // The moving fabric already has joint weights. Remap its local joint
+    // numbers into the town skeleton before batching it with the armour.
+    if (mesh.isSkinnedMesh) {
+      const remap = mesh.skeleton.bones.map(joint => bones.indexOf(joint));
+      const { skinIndex, skinWeight } = mesh.geometry.attributes;
+      const jointIds = Uint8Array.from(skinIndex.array, id => remap[id]);
+      const weights = Uint8Array.from(skinWeight.array, w => Math.round(w * 255));
+      for (let i = 0; i < weights.length; i += 4) weights[i + 1] = 255 - weights[i];
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(jointIds, 4));
+      g.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4, true));
+      return g;
+    }
     const bone = bones.indexOf(at);
     g.setAttribute('skinIndex', new THREE.BufferAttribute(Uint8Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : bone)), 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(Uint8Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : 255)), 4, true));
@@ -114,8 +127,9 @@ function bakeBody(classId, look, armed) {
  * Whoever stands between the camera and `mine`, my hero's place in the view, is seen through.
  */
 function bodyMaterial(mine) {
-  const m = solidMaterial();
+  const m = solidMaterial({flatShading:false});
   m.onBeforeCompile = (s) => {
+    characterLight(s);
     s.uniforms.uMine = mine;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 fab;\nvarying vec3 vFab;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFab = fab;');
     s.fragmentShader = s.fragmentShader
@@ -190,8 +204,8 @@ const GAIT = {};
 function gait(j, f, w, run, bank, skip, robed) {
   const s = Math.sin(f);
   const c = Math.cos(f);
-  const reach = lerp(0.4, robed ? 0.56 : 0.82, run);
-  const lift = lerp(0.55, robed ? 1.1 : 1.35, run);
+  const reach = robed ? lerp(.24, .32, run) : lerp(.4, .82, run);
+  const lift = robed ? lerp(.24, .36, run) : lerp(.55, 1.35, run);
   const bent = lerp(0.08, 0.3, run);
   const lean = lerp(0.03, 0.2, run);
   const swing = lerp(0.38, 0.85, run);
@@ -304,6 +318,12 @@ export class Figure {
     this.step = (this.step + (dt * this.pace * TAU) / (1.05 + this.pace * (this.robed ? 0.3 : 0.36))) % TAU;
 
     poseHumanoid(rig, { time: t, clip: this.clip, clipTime: this.clipTime });
+    if (j.hem) {
+      j.hem.rotation.x += .066*w;
+      j.hem.scale.y -= .086*w;
+      j.hem.scale.z += .42*w;
+      j.hem.rotation.z += .056*w*Math.sin(this.step);
+    }
     if (!c) this.idle(j, t, 1 - w);
     if (w > 0) gait(j, this.step, w, smoothstep(this.pace, 2, 6.2), this.bank, c?.free ? c.keys : null, this.robed);
     const wind = w * smoothstep(this.pace, 1, 7);

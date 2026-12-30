@@ -4,11 +4,13 @@
  */
 import * as THREE from 'three';
 import { attach, box, cone, cyl, dodeca, ease, glowMaterial, ico, joint, lightbit, octa, part, plate, solidMaterial, taper, torus } from './kit.js';
+import { bindGarments, leggings, mantle, sleeve } from './skin.js';
 import { EMOTE_CLIPS } from './emotes.js';
 import { METAL, RARITY_COLOR, TRIM, buildShield, buildWeapon, edgeLight } from './gear.js';
 import { brim, halfCape, plume } from './finery.js';
 import { reach } from './reach.js';
-import { levitateBook, necromancerChest, necromancerClips, necromancerHood, necromancerRobe, necromancerStance } from './necromancer.js';
+import { characterLight, cowl, fit, form, glovesOf, oval, portrait, tunic, vestments } from './atelier.js';
+import { levitateBook, necromancerChest, necromancerClips, necromancerHood, necromancerStance } from './necromancer.js';
 import { player } from './lute.js';
 import { dress, lamp, lights, lookFrom, shade, tones } from './monsters/common.js';
 
@@ -59,8 +61,6 @@ function skeleton({ hip = 0.86, shoulder = 0.3, torso = 0.5 } = {}) {
     joints: { body, hips, chest, head, armR: R.upper, foreR: R.fore, handR: R.hand, armL: L.upper, foreL: L.fore, handL: L.hand, legR: legR.thigh, shinR: legR.shin, legL: legL.thigh, shinL: legL.shin },
   };
 }
-
-const eyes = (color, y = 0.17, z = 0.155) => [-1, 1].map((s) => part(box(0.035, 0.05, 0.02), color, { p: [s * 0.065, y, z], ao: 0 }));
 
 function cape(chest, color, dark, solid, { width = 0.46, length = 0.95, y = 0.44 } = {}) {
   const segs = [];
@@ -190,8 +190,9 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   const basePlate = palette ? shade(palette.accent, 0.62) : plateOf(classId, armor.region);
   const plateColor = colors ? new THREE.Color(basePlate).lerp(new THREE.Color(c.cloth), 0.6) : basePlate;
   const trim = palette ? palette.accent : TRIM[armor.rarity];
-  const solid = solidMaterial();
-  const metal = solidMaterial({ metalness: 0.45, roughness: 0.42 });
+  const solid = solidMaterial({ flatShading:false, roughness:.88, metalness:0 });
+  const metal = solidMaterial({ flatShading:false, metalness:.42, roughness:.33 });
+  solid.onBeforeCompile = metal.onBeforeCompile = characterLight;
   const robed = necromancer || classId === 'mage' || classId === 'cleric';
   const bard = classId === 'bard';
   const rig = skeleton({ shoulder: classId === 'warrior' ? 0.33 : 0.285 });
@@ -200,34 +201,29 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   if (colors && !necromancer) regalia(j, colors, metal, glows);
   const rank = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
 
+  const garments = [];
   // --- legs
   const boot = boots.missing ? c.leather : TRIM[boots.rarity];
+  const knight = classId === 'warrior';
   for (const [thigh, shin] of [[j.legR, j.shinR], [j.legL, j.shinL]]) {
-    // The bard wears one leg in each colour.
     const hose = thigh === j.legR ? c.cloth2 : c.cloth;
-    attach(thigh, [
-      part(taper(0.17, 0.13, 0.4, 0.19, 0.15), robed ? c.cloth2 : bard ? hose : c.leather, { p: [0, -0.2, 0] }),
-      ...(bard ? [part(cyl(0.1, 0.13, 0.16, 7), hose === c.cloth ? c.cloth2 : c.cloth, { p: [0, -0.1, 0] })] : []),
-    ], solid);
-    attach(shin, [
-      part(taper(0.13, 0.11, 0.34, 0.15, 0.13), classId === 'warrior' ? plateColor : c.leather, { p: [0, -0.18, 0] }),
-      ...(bard ? [part(taper(0.2, 0.14, 0.11, 0.22, 0.16), c.leather, { p: [0, -0.05, 0] }), part(taper(0.21, 0.2, 0.03, 0.23, 0.22), plateColor, { p: [0, 0.01, 0] })] : []),
-      part(taper(0.13, 0.15, 0.12, 0.15, 0.27, -0.05), boot, { p: [0, -0.36, 0.045] }),
-      part(taper(0.16, 0.14, 0.07, 0.18, 0.16), boot, { p: [0, -0.24, 0] }),
-      ...(classId === 'warrior' ? [part(octa(0.075), plateColor, { p: [0, 0, 0.07], s: [1, 1.2, 0.7] })] : []),
-    ], classId === 'warrior' ? metal : solid);
+    garments.push(leggings(thigh, shin, robed ? c.cloth2 : bard ? hose : c.leather, knight ? plateColor : c.leather));
+    if (bard) fit(thigh, [form([[-.17,.098],[-.113,.118],[-.02,.109]],hose === c.cloth ? c.cloth2 : c.cloth)], solid);
+    fit(shin, [
+      form([[-.421,.073,.128,.048],[-.386,.08,.141,.046],[-.349,.075,.12,.028],[-.295,.062,.068]],boot),
+      form([[-.429,.074,.132,.048],[-.401,.08,.14,.049]],'#261b2b'),
+      form([[-.265,.066],[-.211,.073,.082]],boot),
+      form([[-.12,.083,.097,-.011],[-.083,.089,.1,-.009]],trim),
+      ...(knight ? [oval(plateColor,[0,-.011,.072],[.082,.107,.058]),
+        part(octa(.042),trim,{p:[0,-.011,.12],s:[.6,1.5,.31]})] : []),
+    ],knight ? metal : solid);
   }
 
   // --- hips and torso
-  if (necromancer) necromancerRobe(j.hips, c, trim, solid);
-  else if (robed) {
-    const skirt = [];
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      skirt.push(part(taper(0.13, 0.22, 0.66, 0.03, 0.03), i % 2 ? c.cloth : classId === 'cleric' ? '#d8ccb2' : c.cloth2, { p: [Math.sin(a) * 0.24, -0.32, Math.cos(a) * 0.21], r: [-Math.cos(a) * 0.17, 0, Math.sin(a) * 0.17].map((v, k) => (k === 1 ? a : v)), ao: 0.4 }));
-    }
-    attach(j.hips, [...skirt, part(cyl(0.19, 0.24, 0.16, 8), c.cloth, { p: [0, 0.02, 0], s: [1, 1, 0.85] }), part(cyl(0.205, 0.215, 0.06, 8), trim, { p: [0, 0.07, 0], s: [1, 1, 0.85] })], solid);
-    attach(j.hips, [part(taper(0.15, 0.19, 0.6, 0.02, 0.02), classId === 'cleric' ? c.cloth2 : trim, { p: [0, -0.3, 0.275], r: [-0.16, 0, 0] })], solid);
+  if (robed) {
+    const lining = classId === 'cleric' ? '#f1dcb3' : c.cloth2;
+    const accent = necromancer ? (look.job === 'harbinger' ? '#ef9cdd' : '#54e9ca') : classId === 'cleric' ? c.cloth2 : '#ffe4ab';
+    vestments(j,c.cloth,lining,accent,necromancer ? '#edba64' : trim,garments,metal);
   } else if (bard) {
     attach(j.hips, [
       part(taper(0.32, 0.31, 0.15, 0.23, 0.23), c.cloth2),
@@ -240,11 +236,12 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
       part(taper(0.09, 0.11, 0.13, 0.05, 0.07), c.leather, { p: [0.2, -0.03, -0.06], r: [0, 0, 0.15] }),
     ], solid);
   } else {
-    attach(j.hips, [
-      part(taper(0.33, 0.3, 0.17, 0.23, 0.22), c.leather),
-      part(box(0.37, 0.06, 0.26), trim, { p: [0, 0.07, 0] }),
+    fit(j.hips, [
+      form([[-.089,.176,.143],[.011,.194,.148],[.078,.171,.134]],c.leather,{n:18}),
+      part(cyl(.187,.192,.06,12), trim, { p: [0, 0.07, 0], s:[1,1,.76] }),
       part(octa(0.05), plateColor, { p: [0, 0.07, 0.14] }),
-      part(taper(0.18, 0.13, 0.3, 0.03, 0.02), c.cloth, { p: [0, -0.16, 0.13], r: [-0.08, 0, 0] }),
+      form([[-.327,.001,.001,.2],[-.263,.084,.011,.199],[-.074,.102,.018,.167],[.049,.079,.014,.146]],c.cloth,{n:14}),
+      part(octa(.032),trim,{p:[0,-.223,.21],s:[.78,1.73,.36]}),
       part(taper(0.2, 0.15, 0.34, 0.03, 0.02), c.cloth2, { p: [0, -0.18, -0.13], r: [0.1, 0, 0] }),
       ...(classId === 'warrior' ? [-1, 1].map((s) => part(taper(0.13, 0.16, 0.2, 0.05, 0.04), plateColor, { p: [s * 0.17, -0.1, 0.03], r: [0, 0, s * 0.18] })) : []),
       ...(classId === 'assassin' ? [part(box(0.07, 0.1, 0.05), c.leather, { p: [0.17, -0.02, 0.1] }), part(box(0.06, 0.09, 0.05), c.leather, { p: [-0.18, -0.02, 0.06] })] : []),
@@ -254,17 +251,23 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   const chestParts = {
     necromancer: () => necromancerChest(c, trim, plateColor),
     warrior: () => [
-      part(taper(0.54, 0.36, 0.42, 0.3, 0.25), plateColor, { p: [0, 0.28, 0] }),
-      part(taper(0.4, 0.2, 0.26, 0.06, 0.04), plateColor, { p: [0, 0.33, 0.15] }),
-      part(plate([[-0.05, 0.2], [0.05, 0.2], [0.03, -0.18], [-0.03, -0.18]], 0.03), trim, { p: [0, 0.3, 0.185] }),
-      part(cyl(0.13, 0.17, 0.1, 6), trim, { p: [0, 0.5, 0] }),
+      form([[-.035,.172,.123],[.125,.176,.125],[.224,.213,.152],[.356,.264,.175],[.426,.25,.155],[.498,.127,.112]],plateColor,{n:14}),
+      ...[0,1,2].map(i=>form([[.063*i,.183+i*.014,.14+i*.009],[.063*i+.045,.176+i*.013,.128+i*.009]],plateColor)),
+      form([[.173,.035,.036,.161],[.23,.151,.074,.109],[.33,.237,.118,.074],
+        [.417,.229,.116,.061],[.461,.163,.092,.054]],plateColor,{n:24}),
+      ...[-1,1].flatMap(d=>[0,1,2].map(i=>form([[.224+i*.052,.011,.011,.197,d*.026],
+        [.28+i*.053,.049,.012,.187,d*.112],[.336+i*.039,.013,.006,.148,d*.204]],trim,{n:8}))),
+      part(octa(.066),trim,{p:[0,.322,.204],s:[1.04,1.87,.51]}),
+      part(octa(.042),c.cloth,{p:[0,.323,.229],s:[1.04,1.87,.51]}),
+      form([[.44,.171,.148],[.475,.176,.151],[.507,.133,.127],[.527,.126,.124]],trim,{n:20}),
     ],
     archer: () => [
-      part(taper(.43, .29, .43, .25, .22), c.cloth2, { p: [0, .26, 0] }),
-      part(taper(.48, .35, .23, .29, .28), c.cloth, { p: [0, .37, 0] }),
+      form([[-.041,.17,.124],[.132,.151,.113],[.26,.19,.131],[.45,.192,.123]], c.cloth2),
+      form([[.194,.179,.14],[.276,.21,.154],[.34,.235,.159],[.422,.244,.153],[.468,.18,.123]],c.cloth,{n:20}),
       part(box(.086, .54, .031), c.leather, { p: [0, .26, .146], r: [0, 0, -.73] }),
       part(octa(.069), plateColor, { p: [.064, .34, .17], s: [1, 1.3, .42] }),
-      part(cyl(.16, .22, .12, 8), c.cloth, { p: [0, .49, .015] }),
+      form([[.369,.244,.173],[.41,.267,.185],[.452,.243,.163],[.514,.137,.137],[.539,.145,.146]],c.cloth,{n:22}),
+      form([[.39,.262,.185],[.406,.271,.189]],'#d6953d',{n:22}),
       part(cyl(.105, .08, .61, 8), c.leather, { p: [.13, .34, -.21], r: [0, 0, -.53] }),
       part(cyl(.113, .113, .06, 8), plateColor, { p: [.27, .58, -.21], r: [0, 0, -.53] }),
       ...[-1, 0, 1].flatMap(i => [
@@ -273,27 +276,30 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
       ]),
     ],
     assassin: () => [
-      part(taper(0.42, 0.29, 0.42, 0.23, 0.2), c.cloth2, { p: [0, 0.27, 0] }),
+      tunic(c.cloth2),
       part(plate([[-0.18, 0.2], [0.03, 0.2], [0.16, -0.18], [0.02, -0.18]], 0.03), plateColor, { p: [0, 0.27, 0.12] }),
       part(box(0.07, 0.5, 0.26), trim, { p: [0.02, 0.27, 0], r: [0, 0, 0.62] }),
-      part(cyl(0.17, 0.2, 0.13, 7), c.cloth, { p: [0, 0.49, 0.01], r: [0.12, 0, 0] }),
-      part(cyl(0.19, 0.16, 0.08, 7), c.cloth, { p: [0, 0.43, 0.02], r: [-0.1, 0.4, 0.08] }),
+      form([[.383,.201,.166],[.42,.212,.185],[.459,.187,.159],[.49,.192,.18],[.532,.16,.164],[.56,.131,.142]],c.cloth,{n:22}),
+      form([[.408,.208,.171],[.43,.221,.189],[.457,.212,.17]],c.cloth2,{n:18,r:[.061,0,.081]}),
     ],
     mage: () => [
-      part(taper(0.4, 0.33, 0.42, 0.25, 0.25), c.cloth, { p: [0, 0.27, 0] }),
-      part(plate([[-0.15, 0.2], [0.15, 0.2], [0, -0.16]], 0.03), trim, { p: [0, 0.27, 0.13] }),
-      part(plate([[-0.1, 0.2], [0.1, 0.2], [0, -0.08]], 0.045), c.cloth2, { p: [0, 0.27, 0.13] }),
-      part(cyl(0.24, 0.3, 0.1, 8), c.cloth2, { p: [0, 0.45, 0], s: [1.05, 1, 0.8] }),
-      part(cyl(0.15, 0.25, 0.09, 8), trim, { p: [0, 0.5, 0], s: [1.05, 1, 0.8] }),
+      tunic(c.cloth),
+      part(plate([[-0.15, 0.11], [0.15, 0.11], [0, -0.16]], 0.03), trim, { p: [0, 0.27, 0.13] }),
+      part(plate([[-0.1, 0.11], [0.1, 0.11], [0, -0.08]], 0.045), c.cloth2, { p: [0, 0.27, 0.13] }),
+      form([[.364,.248,.163],[.405,.276,.177],[.45,.265,.17],[.481,.219,.156],[.523,.106,.113]],c.cloth2,{n:24}),
+      form([[.417,.279,.181],[.432,.277,.181]],trim,{n:24}),
+      form([[.464,.253,.164],[.49,.225,.153],[.537,.121,.115]],c.cloth,{n:24}),
+      part(octa(.057),'#ffda77',{p:[0,.408,.191],s:[.78,1.46,.68]}),
+      part(octa(.035),'#4e2a92',{p:[0,.411,.217],s:[.78,1.48,.59]}),
     ],
     cleric: () => [
-      part(taper(0.43, 0.34, 0.42, 0.26, 0.25), c.cloth, { p: [0, 0.27, 0] }),
+      tunic(c.cloth),
       part(plate([[-0.09, 0.22], [0.09, 0.22], [0.08, -0.2], [-0.08, -0.2]], 0.03), c.cloth2, { p: [0, 0.27, 0.14] }),
       part(plate([[-0.02, 0.1], [0.02, 0.1], [0.02, 0.03], [0.07, 0.03], [0.07, -0.01], [0.02, -0.01], [0.02, -0.12], [-0.02, -0.12], [-0.02, -0.01], [-0.07, -0.01], [-0.07, 0.03], [-0.02, 0.03]], 0.03), trim, { p: [0, 0.3, 0.165] }),
-      part(cyl(0.17, 0.27, 0.12, 8), plateColor, { p: [0, 0.47, 0], s: [1.08, 1, 0.8] }),
+      form([[.381,.253,.144],[.422,.268,.159],[.511,.124,.124]],plateColor,{n:14}),
     ],
     bard: () => [
-      part(taper(0.42, 0.3, 0.42, 0.25, 0.22), c.cloth2, { p: [0, 0.27, 0] }),
+      tunic(c.cloth2),
       part(plate([[-0.16, 0.2], [0.16, 0.2], [0.05, -0.2], [-0.05, -0.2]], 0.03), plateColor, { p: [0, 0.27, 0.125] }),
       part(plate([[-0.1, 0.2], [0.1, 0.2], [0.025, -0.16], [-0.025, -0.16]], 0.045), c.cloth, { p: [0, 0.27, 0.125] }),
       ...[0, 1, 2].map((i) => part(octa(0.022), trim, { p: [0, 0.37 - i * 0.1, 0.155] })),
@@ -306,19 +312,22 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
       part(octa(0.05), plateColor, { p: [0.1, 0.44, 0.16] }),
     ],
   };
-  attach(j.chest, chestParts[classId](), classId === 'warrior' ? metal : solid);
+  fit(j.chest, chestParts[classId](), knight ? metal : solid);
   if (rank[armor.rarity] >= 3) glows.push(lightbit(j.chest, octa(0.055), glowMaterial(RARITY_COLOR[armor.rarity], 2.2), [0, 0.36, classId === 'warrior' ? 0.21 : 0.175]));
 
   // --- arms
   const glove = gloves.missing ? c.leather : TRIM[gloves.rarity];
   for (const [side, upper, fore, hand] of [[-1, j.armR, j.foreR, j.handR], [1, j.armL, j.foreL, j.handL]]) {
-    const sleeve = robed ? c.cloth : classId === 'warrior' ? c.leather : c.cloth2;
+    const fabric = robed ? c.cloth : classId === 'warrior' ? c.leather : c.cloth2;
     const big = classId === 'warrior' ? 1 : 0.68;
     const grand = 1 + rank[armor.rarity] * 0.07;
-    attach(upper, [
-      part(taper(0.13, 0.11, 0.28, 0.14, 0.12), sleeve, { p: [0, -0.13, 0] }),
-      ...(necromancer ? [part(taper(.15,.14,.137,.21,.18), plateColor, {p:[side*.041,-.025,0]})]
-        : classId === 'mage' ? [part(cone(0.13, 0.16, 6), c.cloth2, { p: [side * 0.02, 0.02, 0] })]
+    garments.push(sleeve(upper, fore, hand, side, fabric, c.leather));
+    fit(upper, [
+      ...(necromancer ? [oval(plateColor,[side*.025,-.024,0],[.114,.107,.113])]
+        : classId === 'mage' ? [
+          form([[-.074,.118,.122],[-.027,.108,.12],[.028,.102,.111],[.068,.074,.085],[.079,.045,.051]],c.cloth2,{n:16}),
+          form([[-.078,.121,.123],[-.063,.118,.126]],trim,{n:16})
+        ]
         : bard ? [
             part(dodeca(0.125), c.cloth, { p: [side * 0.02, -0.03, 0], s: [1, 1.05, 1] }),
             ...[-0.9, 0, 0.9].map((a) => part(taper(0.03, 0.035, 0.2, 0.03, 0.03), c.cloth2, { p: [side * (0.02 + Math.cos(a) * 0.105), -0.03, Math.sin(a) * 0.105], r: [0, -side * a, 0], ao: 0 })),
@@ -328,68 +337,68 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
           ]
         : classId === 'cleric' ? [part(ico(0.11), plateColor, { p: [side * 0.02, 0.01, 0], s: [1.1, 0.8, 1] })]
           : [
-              part(dodeca(0.155 * big * grand), plateColor, { p: [side * 0.035, 0.02, 0], s: [1.15, 0.8, 1.1] }),
-              part(taper(0.2 * big, 0.25 * big, 0.06, 0.24 * big, 0.28 * big), trim, { p: [side * 0.055, -0.065 * big, 0], r: [0, 0, side * 0.25] }),
+              form([[-.065,.15,.146],[-.016,.171,.166],[.068,.146,.153],[.126,.095,.094],[.148,.021]],plateColor,
+                {s:[big*grand,big*grand,big*grand],p:[side*.031,0,0],r:[0,0,side*.23]}),
+              form([[-.089,.16,.157],[-.06,.169,.166]],trim,{s:[big*grand,big*grand,big*grand],p:[side*.031,0,0],r:[0,0,side*.23]}),
               ...(rank[armor.rarity] >= 2 ? [part(cone(0.045, 0.2, 4), trim, { p: [side * 0.1, 0.16 * big, 0], r: [0, 0, -side * 0.45] })] : []),
             ]),
     ], classId === 'warrior' ? metal : solid);
-    attach(fore, [
-      part(robed ? taper(0.11, 0.2, 0.26, 0.12, 0.2) : taper(0.11, 0.1, 0.26, 0.12, 0.1), robed ? c.cloth : classId === 'warrior' ? plateColor : c.leather, { p: [0, -0.12, 0] }),
-      part(robed ? taper(0.2, 0.2, 0.035, 0.2, 0.2) : taper(0.13, 0.12, 0.08, 0.14, 0.12), trim, { p: [0, robed ? -0.25 : -0.2, 0] }),
-    ], solid);
-    attach(hand, [part(taper(0.09, 0.08, 0.11, 0.11, 0.1), gloves.missing && robed ? skin : glove, { p: [0, -0.03, 0] })], solid);
+    fit(fore, [
+      ...(robed ? [
+        form([[-.229,.103],[-.202,.095],[-.12,.081],[-.052,.078],[.009,.067]],c.cloth,{n:16}),
+        form([[-.247,.11],[-.22,.108]],trim,{n:16}),
+        form([[-.199,.097],[-.19,.095]],'#ffdf91',{n:16}),
+        part(octa(.036),trim,{p:[0,-.184,.093],s:[.7,1.36,.35]})
+      ] : [
+        form([[-.23,.055],[-.17,.065],[-.085,.078],[-.056,.076]],knight ? plateColor : c.leather),
+        ...[-.217,-.075].map(y=>form([[y,y < -.1 ? .061 : .083],[y+.022,y < -.1 ? .063 : .083]],trim))
+      ]),
+    ],knight ? metal : solid);
+    glovesOf(j,hand,side,gloves.missing && robed ? skin : glove,trim,solid);
   }
 
   // --- head
-  const headParts = necromancer ? [] : [
-    part(cyl(0.065, 0.075, 0.1, 6), skin, { p: [0, 0, 0] }),
-    part(taper(0.27, 0.23, 0.26, 0.27, 0.24), skin, { p: [0, 0.17, 0], ao: 0.14 }),
-    part(taper(0.045, 0.055, 0.05, 0.03, 0.05), skin, { p: [0, 0.13, 0.15] }),
-    ...eyes('#241a2e', 0.185, 0.137),
-  ];
+  const headParts = necromancer ? [] : portrait(j,classId,skin,solid,palette && shade(palette.dark,.72), knight && !helmet.missing);
   const helm = TRIM[helmet.rarity];
   const helmPlate = palette ? plateColor : plateOf(classId, helmet.region);
   const crest = rank[helmet.rarity];
-  if (necromancer) headParts.push(...necromancerHood(j, c, look.job, helm, crest, solid, glows));
+  if (necromancer) headParts.push(...necromancerHood(j, c, look.job, helm, crest, solid, glows, metal));
   else if (classId === 'warrior') {
-    if (helmet.missing) headParts.push(part(taper(0.27, 0.31, 0.12, 0.27, 0.31), '#6b3a26', { p: [0, 0.32, -0.01] }), part(taper(0.3, 0.28, 0.2, 0.1, 0.09), '#6b3a26', { p: [0, 0.21, -0.12] }), part(taper(0.2, 0.13, 0.09, 0.06, 0.05), '#6b3a26', { p: [0, 0.055, 0.12] }));
-    else headParts.push(
-      part(taper(0.24, 0.34, 0.16, 0.25, 0.35), helmPlate, { p: [0, 0.33, 0] }),
-      part(taper(0.34, 0.33, 0.2, 0.2, 0.19), helmPlate, { p: [0, 0.18, -0.07] }),
-      ...[-1, 1].map((s) => part(taper(0.05, 0.05, 0.22, 0.2, 0.13), helmPlate, { p: [s * 0.148, 0.15, 0.06] })),
-      part(taper(0.36, 0.36, 0.045, 0.37, 0.37), helm, { p: [0, 0.255, 0] }),
-      part(box(0.035, 0.16, 0.03), helm, { p: [0, 0.2, 0.175] }),
-      ...Array.from({ length: 4 + crest }, (_, i) => part(taper(0.045, 0.06, 0.2 + crest * 0.02, 0.09, 0.11), colors ? (i % 2 ? colors[2] : c.cloth) : i % 2 ? '#c94f3f' : '#a83c3a', { p: [0, 0.45 + Math.sin((i / (3 + crest)) * Math.PI) * 0.06, 0.13 - i * 0.085], r: [-0.25 - i * 0.12, 0, 0] })),
+    if (!helmet.missing) headParts.push(
+      form([[.255,.186,.179],[.314,.179,.174],[.378,.142,.147],[.416,.065,.081],[.419,.02]],helmPlate,{n:16}),
+      oval(helmPlate,[0,.22,-.082],[.178,.165,.147]),
+      ...[-1, 1].map((s) => form([[.032,.016,.016,.106,s*.134],[.121,.027,.08,.065,s*.159],[.273,.05,.11,.024,s*.14]],helmPlate)),
+      form([[.251,.191,.184],[.28,.193,.186]],helm,{n:16}),
+      part(plate([[-.036,.028],[0,-.092],[.036,.028],[0,.058]],.027),helm,{p:[0,.221,.179]}),
+      ...Array.from({ length: 6 }, (_, i) => {
+        const arc = i/5, base = .118 - arc*.239;
+        const tip = .521 + crest*.026 - .215*arc*arc;
+        return form([[.316 - arc*.081,.036,.06,base],[.394-arc*.11,.039,.069,base-.02-arc*.085],
+          [tip-.046,.032,.055,base-.059-arc*.158],[tip,.007,.012,base-.128-arc*.164]],
+          colors ? (i%2 ? colors[2] : c.cloth) : i%2 ? '#be2637' : '#e74346',{n:10});
+      }),
     );
   } else if (classId === 'archer') {
     headParts.push(
-      part(taper(.23, .41, .21, .25, .42), c.cloth, { p: [0, .357, -.018], r: [-.17, 0, 0] }),
-      part(taper(.36, .38, .28, .26, .22), c.cloth2, { p: [0, .16, -.09] }),
-      ...[-1, 1].map(s => part(taper(.067, .085, .26, .2, .15), c.cloth, { p: [s * .16, .16, .04], r: [0, 0, s * .075] })),
-      part(plate([[-.2, .02], [0, -.042], [.2, .02], [0, .08]], .04), c.cloth, { p: [0, .28, .17] }),
-      part(taper(.38, .4, .032, .4, .42), helmet.missing ? c.leather : helmPlate, { p: [0, .29, -.02] }),
+      form([[.244,.211,.198,-.017],[.324,.211,.191,-.03],[.398,.151,.168,-.068],[.465,.083,.091,-.112],[.494,.008,.012,-.148]],c.cloth,{n:14}),
+      oval(c.cloth2,[0,.167,-.092],[.194,.203,.161]),
+      ...cowl(c.cloth),
+      form([[.231,.032,.041,.169],[.258,.166,.113,.096],[.292,.212,.157,.044],[.325,.191,.17,.006]],c.cloth,{n:24}),
+      part(octa(.04),'#fed77c',{p:[0,.271,.21],s:[.74,1.18,.67]}),
+      form([[.276,.218,.207,-.019],[.307,.217,.204,-.019]],helmet.missing ? c.leather : helmPlate,{n:16}),
       part(octa(.055), '#ffcb63', { p: [-.184, .29, .11] }),
       ...(!colors ? [part(octa(.07), '#ffb439', { p: [-.224, .41, .05], s: [.65, 2.38, .45], r: [-.56, 0, .34] })] : []),
     );
   } else if (classId === 'assassin') {
-    headParts.push(part(taper(0.29, 0.26, 0.12, 0.29, 0.27), c.cloth, { p: [0, 0.085, 0.01] }));
-    if (helmet.missing) headParts.push(part(taper(0.25, 0.3, 0.14, 0.24, 0.3), '#2a2330', { p: [0, 0.32, -0.01] }), part(taper(0.3, 0.24, 0.2, 0.09, 0.07), '#2a2330', { p: [0, 0.2, -0.13] }), part(cone(0.05, 0.22, 4), '#2a2330', { p: [0, 0.3, -0.24], r: [-1.9, 0, 0] }));
-    else headParts.push(
-      part(taper(0.2, 0.36, 0.2, 0.2, 0.36, -0.05), c.cloth, { p: [0, 0.35, -0.02] }),
-      part(taper(0.36, 0.36, 0.28, 0.18, 0.2), c.cloth, { p: [0, 0.17, -0.1] }),
-      ...[-1, 1].map((s) => part(taper(0.05, 0.05, 0.27, 0.2, 0.16), c.cloth, { p: [s * 0.16, 0.18, 0.04] })),
+    if (!helmet.missing) headParts.push(
+      form([[.252,.189,.19,-.017],[.334,.175,.172,-.019],[.405,.121,.138,-.063],[.464,.012,.014,-.13]],c.cloth,{n:14}),
+      oval(c.cloth,[0,.189,-.096],[.19,.211,.156]),
+      ...cowl(c.cloth),
       part(cone(0.08, 0.26, 5), c.cloth2, { p: [0, 0.37, -0.2], r: [-1.75, 0, 0] }),
       part(plate([[-0.14, 0.03], [0, -0.05], [0.14, 0.03], [0, 0.07]], 0.03), helm, { p: [0, 0.29, 0.175], r: [-0.12, 0, 0] }),
     );
   } else if (bard) {
-    const hair = palette ? shade(palette.dark, 0.7) : '#7a2f24';
-    headParts.push(
-      part(taper(0.28, 0.31, 0.1, 0.27, 0.31), hair, { p: [0, 0.3, -0.01] }),
-      part(taper(0.31, 0.35, 0.3, 0.12, 0.13), hair, { p: [0, 0.14, -0.13] }),
-      ...[-1, 1].flatMap((s) => [part(taper(0.05, 0.075, 0.2, 0.17, 0.15), hair, { p: [s * 0.155, 0.17, -0.02] }), part(octa(0.055), hair, { p: [s * 0.165, 0.05, -0.02] })]),
-      part(taper(0.12, 0.03, 0.04, 0.03, 0.03), hair, { p: [-0.05, 0.27, 0.145], r: [0, 0, 0.3] }),
-      part(octa(0.024), helm, { p: [0.165, 0.11, 0.075] }),
-    );
+    headParts.push(part(octa(.024),helm,{p:[.165,.11,.075]}));
     if (helmet.missing) headParts.push(
       part(cyl(0.2, 0.17, 0.05, 8), c.cloth2, { p: [-0.02, 0.35, -0.01], r: [0, 0, 0.14] }),
       part(cyl(0.13, 0.25, 0.09, 8), c.cloth, { p: [-0.05, 0.4, -0.03], r: [-0.1, 0, 0.2] }),
@@ -403,25 +412,25 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
       part(octa(0.055), helmPlate, { p: [-0.19, 0.4, 0.06], s: [0.7, 1.1, 1] }),
     );
   } else if (classId === 'mage') {
-    headParts.push(part(taper(0.27, 0.3, 0.1, 0.26, 0.3), '#d8d3e6', { p: [0, 0.31, -0.01] }), part(taper(0.31, 0.27, 0.28, 0.1, 0.08), '#d8d3e6', { p: [0, 0.16, -0.13] }), ...[-1, 1].map((s) => part(taper(0.045, 0.03, 0.26, 0.09, 0.05), '#d8d3e6', { p: [s * 0.15, 0.13, 0.05] })));
     if (!helmet.missing) headParts.push(
-      part(cyl(0.34, 0.4, 0.04, 9), c.cloth2, { p: [0, 0.33, 0], r: [0.08, 0, 0.04] }),
-      part(cyl(0.17, 0.225, 0.2, 7), c.cloth, { p: [0, 0.44, -0.01], r: [-0.05, 0, 0] }),
-      part(cyl(0.235, 0.24, 0.055, 7), helm, { p: [0, 0.375, 0] }),
-      part(cyl(0.09, 0.17, 0.2, 7), c.cloth, { p: [0.01, 0.62, -0.05], r: [-0.3, 0, -0.1] }),
-      part(cone(0.09, 0.3, 6), c.cloth2, { p: [0.05, 0.77, -0.17], r: [-0.95, 0, -0.3] }),
+      part(brim(32,.17,.417,a=>.044*Math.sin(2*a)-.026*Math.cos(a)),c.cloth2,{p:[0,.34,0]}),
+      form([[.332,.244],[.413,.213,.214,-.015],[.558,.144,.156,-.057],[.671,.088,.111,-.118,.01],
+        [.748,.045,.056,-.202,.044],[.767,.002,.002,-.312,.11]],c.cloth,{n:16}),
+      form([[.364,.241],[.398,.231,.233,-.007]],helm,{n:18}),
+      ...[-1,1].map(d=>part(octa(.035),'#f8d39c',{p:[.142*d,.39,.182],s:[.7,1.44,.46]})),
+      part(octa(.069),'#f6c87a',{p:[0,.403,.221],s:[.78,1.36,.54]}),
+      part(octa(.041),'#493799',{p:[0,.409,.25],s:[.78,1.45,.35]}),
     );
   } else {
-    headParts.push(part(taper(0.28, 0.3, 0.1, 0.27, 0.3), '#2e211f', { p: [0, 0.31, -0.01] }), part(taper(0.31, 0.29, 0.22, 0.1, 0.09), '#2e211f', { p: [0, 0.19, -0.13] }));
     if (!helmet.missing) headParts.push(
-      part(taper(0.33, 0.35, 0.3, 0.14, 0.16), c.cloth, { p: [0, 0.19, -0.13] }),
-      part(taper(0.3, 0.35, 0.09, 0.3, 0.34), c.cloth, { p: [0, 0.345, -0.01] }),
+      oval(c.cloth,[0,.188,-.126],[.188,.212,.138]),
+      form([[.307,.181,.177,-.017],[.366,.163,.164,-.029],[.403,.071,.065,-.053]],c.cloth),
       part(plate([[-0.15, 0], [0.15, 0], [0.12, 0.16], [0, 0.26 + crest * 0.02], [-0.12, 0.16]], 0.05), c.cloth, { p: [0, 0.32, 0.13] }),
       part(plate([[-0.155, 0], [0.155, 0], [0.155, 0.045], [-0.155, 0.045]], 0.07), helm, { p: [0, 0.32, 0.13] }),
       part(octa(0.04), helm, { p: [0, 0.44, 0.165] }),
     );
   }
-  attach(j.head, headParts, solid);
+  fit(j.head, headParts, solid);
   const halo = classId === 'cleric' ? lightbit(j.head, torus(0.24, 0.012, 20), lamp('#ffe2a0', 1.7), [0, 0.36, -0.2]) : null;
   if (halo) glows.push(halo);
   if (!necromancer && crest >= 3 && !helmet.missing) glows.push(lightbit(j.head, octa(0.038), glowMaterial(RARITY_COLOR[helmet.rarity], 2.4), bard ? [-0.235, 0.4, 0.06] : [0, classId === 'mage' ? 0.38 : 0.31, classId === 'mage' ? 0.24 : 0.2]));
@@ -435,13 +444,12 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
 
   // --- cloth
   let capeSegs = [];
-  if (classId === 'warrior') capeSegs = cape(j.chest, c.cloth, c.cloth2, solid, { width: 0.42, length: 0.95 });
-  if (classId === 'assassin') {
-    capeSegs = cape(j.chest, c.cloth, c.cloth, solid, { width: 0.12, length: 0.8, y: 0.47 });
-  }
-  if (necromancer) capeSegs = cape(j.chest, c.cloth2, c.cloth, solid, { width: .48, length: 1.14 });
+  if (knight) capeSegs = mantle(garments, j.chest, c.cloth, c.cloth2, trim, .47, 1.05);
+  if (classId === 'assassin') capeSegs = mantle(garments, j.chest, c.cloth, c.cloth2, c.cloth2, .16, .94, .47);
+  if (necromancer) capeSegs = mantle(garments, j.chest, c.cloth2, c.cloth, '#d29a5a', .59, 1.26);
   if (bard) capeSegs = halfCape(j.chest, c.cloth, c.cloth2, solid);
-  if (classId === 'mage' || classId === 'cleric') capeSegs = cape(j.chest, classId === 'mage' ? c.cloth2 : c.cloth2, c.cloth, solid, { width: 0.38, length: 1.02 });
+  if (classId === 'mage' || classId === 'cleric') capeSegs = mantle(garments, j.chest, c.cloth2, c.cloth, trim, .43, 1.08);
+  bindGarments(rig, solid, garments);
 
   // --- weapons
   const type = { necromancer: 'grimoire', warrior: 'sword', assassin: 'dagger', mage: 'staff', cleric: 'mace', bard: 'lute', archer: 'bow' }[classId];
@@ -472,7 +480,7 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   if (palette) glows.push(...[-1, 1].map((e) => lightbit(j.head, octa(0.03), glowMaterial(palette.glow, 3), [e * 0.06, 0.185, 0.15])));
   const tick = adorn?.length ? dress(adorn, mounts(j, { wide: classId === 'warrior' ? 0.4 : 0.31 }), lookFrom(palette, { metal: '#b57a34', cloth: c.cloth, dark: c.cloth2, glow: '#ffd36a' }), solid) : null;
   const built = { ...rig, weapon: main, flourish: (rank[weapon.rarity] ?? 0) / 4, tick, materials: [solid, metal], glows, capeSegs, feathers, orb: main.userData.orb, height: classId === 'mage' && !helmet.missing ? 2.25 : 1.95, stance: STANCES[classId], clips: CLIPS[classId] ?? {} };
-  if (necromancer) return { ...built, height: look.job === 'lich' ? 2.18 : look.job === 'harbinger' ? 2.1 : 1.96, levitate: stowed ? null : levitateBook(j, main, look.job) };
+  if (necromancer) return { ...built, height: look.job === 'lich' ? 2.27 : look.job === 'harbinger' ? 2.1 : 1.96, levitate: stowed ? null : levitateBook(j, main, look.job) };
   return bard ? withLute(built, main.userData.strings) : { ...built, surge: surgeOf(classId, j, { weapons, halo, orb: main.userData.orb, tint: palette?.glow }) };
 }
 
@@ -656,8 +664,8 @@ export function buildPriest({ palette, adorn } = {}) {
 const STANCES = {
   necromancer: necromancerStance,
   archer: { chest: [0, .26, 0], head: [0, -.23, 0], armR: [-.45, 0, -.38], foreR: [-.82, 0, 0], handR: [1.25, .55, .25], armL: [-.28, 0, .24], foreL: [-1, 0, -.35], legL: [-.11, .28, .08], legR: [.08, -.14, -.14] },
-  warrior: { chest: [0.06, -0.28, 0], head: [0, 0.24, 0], armR: [-0.55, 0, -0.2], foreR: [-0.75, 0, 0], armL: [-0.6, 0.15, 0.2], foreL: [-1.05, 0, 0], legR: [0.24, 0, -0.08], shinR: [0.2, 0, 0], legL: [-0.32, 0, 0.08], shinL: [0.3, 0, 0], handR: [-0.45, 0, 0] },
-  assassin: { hips: [0.1, 0, 0], chest: [0.26, 0.2, 0], head: [-0.24, -0.16, 0], armR: [-0.35, 0, -0.42], foreR: [-1.25, 0, 0], armL: [-0.75, 0, 0.35], foreL: [-1.1, 0, 0], legR: [0.38, 0, -0.12], shinR: [0.5, 0, 0], legL: [-0.62, 0, 0.1], shinL: [0.62, 0, 0], handR: [0.2, 0, 0.3], handL: [0.1, 0, -0.3] },
+  warrior: { chest: [0.06, -0.28, 0], head: [0, 0.24, 0], armR: [-0.55, 0, -0.2], foreR: [-0.75, 0, 0], armL: [-0.6, 0.15, 0.2], foreL: [-1.05, 0, 0], legR: [0.08, 0, -0.12], shinR: [0.14, 0, 0], legL: [-0.23, 0, 0.15], shinL: [0.26, 0, 0], handR: [-0.45, 0, 0] },
+  assassin: { hips: [0.1, 0, 0], chest: [0.26, 0.2, 0], head: [-0.24, -0.16, 0], armR: [-0.35, 0, -0.42], foreR: [-1.25, 0, 0], armL: [-0.75, 0, 0.35], foreL: [-1.1, 0, 0], legR: [.083, 0, -.16], shinR: [.21, 0, 0], legL: [-.44, 0, .14], shinL: [.41, 0, 0], handR: [0.2, 0, 0.3], handL: [0.1, 0, -0.3] },
   mage: { chest: [0.02, 0.18, 0], head: [0, -0.12, 0], armR: [-0.55, 0, -0.32], foreR: [-0.75, 0, 0], armL: [-0.45, 0, 0.3], foreL: [-1.15, 0, 0], handR: [1.15, 0, 0.25], legR: [0.1, 0, 0], legL: [-0.12, 0, 0], shinL: [0.1, 0, 0] },
   cleric: { chest: [0.02, -0.16, 0], head: [0, 0.14, 0], armR: [-0.4, 0, -0.24], foreR: [-1.0, 0, 0], armL: [-0.65, 0, 0.14], foreL: [-1.0, 0, 0.15], handR: [-0.4, 0, 0], legR: [0.12, 0, 0], legL: [-0.15, 0, 0], shinL: [0.12, 0, 0] },
   bard: { chest: [0.03, -0.14, 0.02], head: [0.02, 0.16, 0.05], lute: [-0.3, -0.22, -1.12], handR: [-0.5, 0, 0.3], handL: [-0.7, 0, 0], legR: [0.1, 0.1, -0.1], shinR: [0.08, 0, 0], legL: [-0.24, 0, 0.1], shinL: [0.2, 0, 0] },
@@ -958,12 +966,14 @@ export function poseHumanoid(rig, { time, stride = time * 11, clip, clipTime, ti
   const { joints: j, stance } = rig;
   const breath = Math.sin(time * 1.9);
   const step = Math.sin(stride) * moving;
+  const walking = moving > 0 && j.fingersL && clip !== 'death';
+  const lift = Math.cos(stride + .24);
   const c = clip && clipOf(rig, clip);
   for (const [name, node] of Object.entries(j)) {
     const rest = name === 'body' ? ZERO : (stance[name] ?? ZERO);
     let [x, y, z] = c?.keys[name] ? sample(c.keys[name], clipTime, c.dur, rest, c.hold) : rest;
     if (name === 'body') {
-      if (!(c?.hold && clip === 'death')) y += breath * 0.012 + (rig.floats ? rig.floats * (1 + Math.sin(time * 1.3)) : 0) + Math.abs(step) * 0.06 - tired * 0.04;
+      if (!(c?.hold && clip === 'death')) y += breath * 0.012 + (rig.floats ? rig.floats * (1 + Math.sin(time * 1.3)) : 0) + (walking ? moving * (-.019 - .038 * Math.cos(2 * stride)) : Math.abs(step) * .06) - tired * 0.04;
       node.position.set(x, y, z);
       node.rotation.x = 0;
       if (c?.roll) {
@@ -980,9 +990,24 @@ export function poseHumanoid(rig, { time, stride = time * 11, clip, clipTime, ti
       if (name === 'chest') x += breath * 0.025 + tired * 0.28;
       if (name === 'head') x += -breath * 0.02 + tired * 0.1;
       if (name === 'armR' || name === 'armL') z += breath * 0.02 * (name === 'armR' ? -1 : 1);
-      if (name === 'legR') x += step * 0.7;
-      if (name === 'legL') x -= step * 0.7;
-      if (name === 'shinR' || name === 'shinL') x += Math.abs(step) * 0.4;
+      if (walking) {
+        // Blend out the wide fighting stance as the feet take the weight.
+        // The lower leg folds on recovery, while the planted leg stays extended.
+        if (!c?.keys[name] && (name === 'legR' || name === 'legL')) {
+          const side = name === 'legR' ? 1 : -1;
+          x += side * step * (j.hem ? .32 : .74) - moving * (x + .12);
+          y *= 1 - moving;
+          z += (-side * .04 - z) * moving;
+        }
+        if (!c?.keys[name] && (name === 'shinR' || name === 'shinL')) {
+          const recover = Math.max(0, name === 'shinR' ? -lift : lift);
+          x += moving * (.17 + recover * (j.hem ? .33 : .92) - x);
+        }
+      } else if (moving) {
+        if (name === 'legR') x += step * .7;
+        if (name === 'legL') x -= step * .7;
+        if (name === 'shinR' || name === 'shinL') x += Math.abs(step) * .4;
+      }
     }
     node.rotation.set(x, y, z);
   }
@@ -998,12 +1023,51 @@ export function poseHumanoid(rig, { time, stride = time * 11, clip, clipTime, ti
     if (clip === 'draw') shoot(j, rig.weapon, clipTime - c.at, c.at);
     else rig.weapon.userData.draw(0, false);
   }
+  if (j.fingersL && !c) {
+    // Shoulders counter the hips and the gaze stays forward.
+    j.hips.rotation.y += .12 * step;
+    j.chest.rotation.y -= .21 * step;
+    j.head.rotation.y += .09 * step + .059 * Math.sin(time*.86) * (1-moving);
+    j.chest.rotation.z -= .037 * breath;
+    j.armL.rotation.x += .24 * step;
+    j.armR.rotation.x -= .24 * step;
+  }
+  if (j.eyes) {
+    const blink = Math.abs((time + .62) % 4.23 - 2.1);
+    const emphasis = c && !c.hold ? Math.sin(Math.PI * clipTime / c.dur) : 0;
+    const pain = clip === 'hit' ? emphasis : 0;
+    const focus = c?.at ? emphasis : .26 * moving;
+    const open = Math.min(1, blink/.095);
+    j.eyes.scale.y = clip === 'death' ? .055 : .055 + .945 * ease(open) * (1 - .19*focus - .78*pain);
+    j.browL.rotation.z = .32*focus - .63*pain + .036*breath;
+    j.browR.rotation.z = -j.browL.rotation.z + .034*Math.sin(time);
+    j.fringe.rotation.x = -.075*moving + .028*Math.sin(time*2.6) + .039*step;
+    j.fringe.rotation.z = .057*step + .018*breath;
+    if (j.mouth) j.mouth.scale.y = 1 + 2.4*emphasis;
+  }
+  if (j.fingersL) {
+    const open = c?.invoke ? Math.sin(Math.PI * clipTime/c.dur) : 0;
+    j.fingersL.rotation.z = -.86 + .84*open;
+    j.fingersR.rotation.z = .9 - .51*open;
+  }
+  if (j.hem) {
+    j.hem.rotation.x = .013 + moving*.067 + .021*Math.sin(time*2.3);
+    j.hem.rotation.z = step*.062 + breath*.018;
+    j.hem.rotation.y = Math.sin(time*1.46)*.058 - step*.105;
+    j.hem.scale.z = 1 + .29*moving + .13*Math.abs(step);
+    j.hem.scale.y = 1 - .073*moving;
+  }
+  if (j.crown) {
+    const charge = c?.invoke ? Math.sin(Math.PI * clipTime / c.dur) : 0;
+    j.crown.position.y = .54 + .023*Math.sin(time*2.37) + .078*charge;
+    j.crown.rotation.y = .21*Math.sin(time*.72) + .58*charge;
+  }
   rig.levitate?.(time, c, clipTime, clip === 'death');
   rig.surge?.(c?.big ? (clipTime < c.at ? ease(clipTime / c.at) : Math.exp((c.at - clipTime) * 4)) : 0);
   rig.play?.({ time, song: Math.max(song, c?.song ?? 0), struck: c?.strum ? clipTime - c.at : null, loud: c?.strum, free: (name) => !!c?.keys[name], at: (name, rest) => (c?.keys[name] ? sample(c.keys[name], clipTime, c.dur, rest, c.hold) : rest) });
   layFeathers(rig.feathers, (i, n) => Math.sin(time * 2.3 - i * 0.9 - n) * 0.06 - moving * 0.12);
   rig.capeSegs?.forEach((s, i) => {
-    s.rotation.x = (0.1 + i * 0.05 + Math.sin(time * 2.1 - i * 0.8) * 0.06 + moving * 0.5 + (c && !c.hold ? Math.sin((clipTime / c.dur) * Math.PI) * 0.35 : 0)) * (rig.drape ?? 1);
+    s.rotation.x = (0.1 + i * 0.05 + Math.sin(time * 2.1 - i * 0.8) * 0.06 + moving * (.35 - .06*i + .08*Math.sin(time*8 - i)) + (c && !c.hold ? Math.sin((clipTime / c.dur) * Math.PI) * 0.35 : 0)) * (rig.drape ?? 1);
     s.rotation.z = Math.sin(time * 1.3 - i * 0.6) * 0.04;
   });
   if (rig.orb) {

@@ -22,6 +22,7 @@ import { timeLeft, useCancel, useStall } from '../lib/market.js';
 import { useChange, useMe } from '../lib/me.js';
 import { floorForReaction } from '../lib/tower.js';
 import HeroView from '../three/HeroView.jsx';
+import HeroShowcase from '../components/HeroShowcase.jsx';
 import { goodsForGold } from '../shop/shops.js';
 import chest from '../art/field-chest.svg';
 import { classColors } from '../lib/classColors.js';
@@ -87,6 +88,7 @@ function Record({ skill }) {
 }
 
 function Sheet({ c, look, worn, picked, onPick }) {
+  const [viewing, setViewing] = useState(false);
   const fromGear = useMemo(() => {
     const sum = {};
     for (const i of Object.values(worn)) for (const [k, v] of Object.entries(itemStats(i))) sum[k] = (sum[k] ?? 0) + v;
@@ -95,13 +97,20 @@ function Sheet({ c, look, worn, picked, onPick }) {
   const slots = (list) => <div className="z-10 grid content-between gap-2">{list.map((s) => <Slot key={s} slot={s} item={worn[s]} selected={worn[s]?.id === picked} onPick={onPick} />)}</div>;
   return (
     <div style={{ '--aura': classColors[c.classId] }} className="gear-sheet hero-panel scroll-thin grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3.5">
-      <div className="relative mx-auto flex w-full max-w-md justify-between bg-[radial-gradient(55%_60%_at_50%_52%,#38506e_0%,transparent_100%)] [--slot-size:clamp(3.25rem,16vw,4.25rem)] lg:[--slot-size:clamp(4rem,8.75dvh,5rem)]">
+      <div className="gear-diorama relative mx-auto flex w-full max-w-md justify-between [--slot-size:clamp(3.25rem,16vw,4.25rem)] lg:[--slot-size:clamp(4rem,8.75dvh,5rem)]">
         {slots(LEFT)}
-        <div className="absolute inset-x-[calc(var(--slot-size)-0.5rem)] inset-y-0" role="img" aria-label={`${c.name} in current equipment`}>
-          <HeroView classId={c.classId} look={look} />
+        <div className="gear-figure" role="img" aria-label={`${c.name} in current equipment`}>
+          {!viewing && <HeroView classId={c.classId} look={look} />}
         </div>
+        <button type="button" className="showcase-open" aria-haspopup="dialog" onClick={() => setViewing(true)}>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4" />
+          </svg>
+          View hero
+        </button>
         {slots(RIGHT)}
       </div>
+      {viewing && <HeroShowcase c={c} look={look} onClose={() => setViewing(false)} />}
       <BattleLoadouts c={c} />
       <div className="flex items-center justify-between gap-3 border-b border-brass/50 pb-3">
         <div className="min-w-0">

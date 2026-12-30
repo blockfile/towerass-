@@ -26,8 +26,9 @@ export function travelPose(j, phase, sprint, swing) {
     j.head.rotation.x -= 0.16 * sprint;
     j.armR.rotation.x += 0.32 * swing * sprint;
     j.armL.rotation.x -= 0.32 * swing * sprint;
-    j.shinR.rotation.x += Math.max(0, -swing) * 0.52 * sprint;
-    j.shinL.rotation.x += Math.max(0, swing) * 0.52 * sprint;
+    const fold = (j.hem ? .14 : .52) * sprint;
+    j.shinR.rotation.x += Math.max(0, -swing) * fold;
+    j.shinL.rotation.x += Math.max(0, swing) * fold;
   }
   if (!phase) return;
   const height = jumpHeight(phase);

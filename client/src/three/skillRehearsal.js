@@ -14,6 +14,13 @@ const DOT = ['bleed', 'burn', 'poison'];
 const heals = a => a.heal || a.raise || a.grant?.some(g => g.id === 'regen');
 const groupHeal = step => step.s?.aid.some(a => a.who === 'allies' && heals(a));
 
+// A self-cast can still need room for a second figure, e.g. a summon attacking a foe.
+export function rehearsalCast(steps) {
+  const foe = steps.some(step => step.s?.id === 'raiseDead' || step.target === 'enemy');
+  const friend = steps.some(step => step.party || step.target === 'ally' || groupHeal(step));
+  return { foe, friend };
+}
+
 // A local clock keeps the animation, projectiles and captions together even
 // when the browser suspends a frame. It has no socket, inputs or combat state.
 export class SkillRehearsal {
@@ -40,9 +47,7 @@ export class SkillRehearsal {
     this.songUntil = 0;
     this.spirit?.dispose();
     this.spirit = null;
-    const summon = steps.some(step => step.s?.id === 'raiseDead');
-    const foe = summon || steps.some(step => step.target === 'enemy');
-    const friend = steps.some(step => step.party || step.target === 'ally' || groupHeal(step));
+    const { foe, friend } = rehearsalCast(steps);
     const close = steps.some(step => step.reaction || compact(step.s));
     const width = close ? 1.1 : 1.72;
     // Illustrate the direction of HP changes, without predicting real combat values.

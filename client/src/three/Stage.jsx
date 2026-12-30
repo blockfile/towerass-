@@ -5,19 +5,20 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { useGraphics } from '../lib/graphics.js';
 
 /** Renders through bloom. Only colours brighter than 1 glow, which means only glowMaterial() surfaces do. */
-function Post({ strength, radius }) {
+function Post({ strength, radius, samples }) {
   const { gl, scene, camera, size, viewport } = useThree();
   const { composer, bloom } = useMemo(() => {
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples });
     const c = new EffectComposer(gl, target);
     c.addPass(new RenderPass(scene, camera));
     const b = new UnrealBloomPass(new THREE.Vector2(1, 1), strength, radius, 1);
     c.addPass(b);
     c.addPass(new OutputPass());
     return { composer: c, bloom: b };
-  }, [gl, scene, camera]);
+  }, [gl, scene, camera, samples]);
   useEffect(() => {
     bloom.strength = strength;
     bloom.radius = radius;
@@ -26,7 +27,10 @@ function Post({ strength, radius }) {
     composer.setPixelRatio(viewport.dpr);
     composer.setSize(size.width, size.height);
   }, [composer, size, viewport.dpr]);
-  useEffect(() => () => composer.dispose(), [composer]);
+  useEffect(() => () => {
+    for (const pass of composer.passes) pass.dispose();
+    composer.dispose();
+  }, [composer]);
   useFrame((_, dt) => composer.render(dt), 1);
   return null;
 }
@@ -61,17 +65,18 @@ function Patience() {
  *   large    a whole town: its shaders are prepared before the first picture
  */
 export default function Stage({ children, camera, bloom = 0.55, bloomRadius = 0.55, shadows = true, exposure = 1.1, className = '', transparent = false, large = false, ...rest }) {
+  const { name, preset } = useGraphics();
   return (
-    <div className={`absolute inset-0 ${className}`}>
+    <div className={`absolute inset-0 ${className}`} data-graphics={name}>
       <Canvas
-        shadows={shadows ? { type: THREE.PCFShadowMap } : false}
-        dpr={[1, 1.75]}
+        shadows={shadows && preset.shadows ? { type: THREE.PCFShadowMap } : false}
+        dpr={[1, preset.density]}
         camera={{ fov: 40, near: 0.1, far: 400, ...camera }}
-        gl={{ antialias: false, powerPreference: 'high-performance', alpha: transparent, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: exposure }}
+        gl={{ antialias: transparent && preset.shadows, powerPreference: 'high-performance', alpha: transparent, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: exposure }}
         {...rest}
       >
         {children}
-        {!transparent && <Post strength={bloom} radius={bloomRadius} />}
+        {!transparent && preset.bloom && <Post strength={bloom} radius={bloomRadius} samples={preset.samples} />}
         {large && <Patience />}
       </Canvas>
     </div>
