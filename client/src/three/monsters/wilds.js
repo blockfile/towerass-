@@ -1,5 +1,5 @@
 /** Growing and flying things: a mushroom that tolls, a moth that carries its own light, and a boar the forest has claimed. */
-import { cone, cyl, ico, lerp, octa, part, plate, solidMaterial, taper, torus } from '../kit.js';
+import { cone, cyl, ico, lerp, octa, part, plate, solidMaterial, taper, torus } from '../foes/forms.js';
 import { chain, dress, ellipse, grade, limb, lookFrom, mirror, rough, swing, tones, tremble } from './common.js';
 import { FLAT, SIDES, TAU, TINY, along, coat, disc, footfall, gesture, hull, lantern, lit, puppet, turned } from './rig.js';
 

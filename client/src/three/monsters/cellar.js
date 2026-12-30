@@ -1,6 +1,6 @@
 /** What lives in the first halls of the tower: vermin, and things somebody left behind. */
 import * as THREE from 'three';
-import { box, cone, cyl, ico, lerp, octa, part, plate, solidMaterial, taper, torus } from '../kit.js';
+import { box, cone, cyl, ico, lerp, octa, part, plate, solidMaterial, taper, torus } from '../foes/forms.js';
 import { chain, dress, ellipse, grade, limb, lookFrom, mirror, rough, swing, tones, tremble } from './common.js';
 import { FLAT, SIDES, TAU, TINY, along, bendAt, coat, disc, footfall, gesture, hull, lantern, lit, puppet, turned } from './rig.js';
 

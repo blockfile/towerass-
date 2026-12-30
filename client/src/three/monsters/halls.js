@@ -1,6 +1,6 @@
 /** Creatures of the Forgotten Entrance: cold stone, iron and standing water. */
 import * as THREE from 'three';
-import { attach, bake, box, cone, cyl, dodeca, ico, joint, lerp, lightbit, octa, part, plate, solidMaterial, taper, torus } from '../kit.js';
+import { attach, bake, box, cone, cyl, dodeca, ico, joint, lerp, lightbit, octa, part, plate, solidMaterial, taper, torus } from '../foes/forms.js';
 import { dress, grade, lamp, lights, limb, lookFrom, mirror, rough, shade, swing, tones, tremble } from './common.js';
 
 export function bat({ palette, adorn } = {}) {

@@ -38,7 +38,7 @@ export function Bar({ value, max, shield = 0, tone = 'hp', label, showValue = fa
   const guarded = Math.max(0, Math.min(1, shield / (max || 1)));
   const [deep, light] = TONE[tone];
   return (
-    <div className={cx('bar', className)} style={{ '--filled': share * 100 + '%' }} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(value)} aria-valuetext={`${number(value)} of ${number(max)}${shield ? `, shield ${number(shield)}` : ''}`}>
+    <div className={cx('bar', className)} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(value)} aria-valuetext={`${number(value)} of ${number(max)}${shield ? `, shield ${number(shield)}` : ''}`}>
       <i style={{ transform: `scaleX(${share})`, background: `linear-gradient(${light}, ${deep} 65%)` }} />
       {shield > 0 && <i style={{ transform: `scaleX(${guarded})`, background: '#cbe3f6', height: '38%' }} />}
       {showValue && (

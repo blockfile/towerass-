@@ -1,6 +1,6 @@
 /** Great beasts of the upper tower: a dragon, a rearing serpent and an armoured scorpion-beetle. */
 import * as THREE from 'three';
-import { attach, box, cone, cyl, dodeca, ico, joint, lerp, octa, part, plate, solidMaterial, taper } from '../kit.js';
+import { attach, box, cone, cyl, dodeca, ico, joint, lerp, octa, part, plate, solidMaterial, taper } from '../foes/forms.js';
 import { belly, chain, dress, ellipse, grade, lamp, lights, limb, lookFrom, mirror, plant, rough, swing, tones, tremble } from './common.js';
 
 const LIT = '#ffffff';

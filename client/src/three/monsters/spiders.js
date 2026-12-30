@@ -1,6 +1,6 @@
 /** The weaver and, enlarged and crowned, the Mother of Threads. */
 import * as THREE from 'three';
-import { attach, cone, dodeca, ico, joint, lerp, octa, part, plate, solidMaterial, taper, torus } from '../kit.js';
+import { attach, cone, dodeca, ico, joint, lerp, octa, part, plate, solidMaterial, taper, torus } from '../foes/forms.js';
 import { dress, grade, lamp, lights, limb, lookFrom, rough, shade, swing, tones, tremble } from './common.js';
 
 const LIT = '#ffffff';

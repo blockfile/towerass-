@@ -3,9 +3,12 @@
  * on hoppers and statues, the centre on floaters. Measurements in hundredths of a unit,
  * angles in degrees. Each hinge gets a local origin and its own wind-up and follow-through.
  */
+import * as THREE from 'three';
+import { jewel } from './forms.js';
+import { compactScene } from '../../lib/graphics.js';
 import {
   SIDES, TAU, above, box, creature, cyl, eyes, float, fourLegs, hop, ico, limb, lit,
-  manyLegs, march, octa, part, pose, shade, swing, torus, twoLegs,
+  manyLegs, march, part, pose, shade, swing, torus, twoLegs,
 } from './kit.js';
 
 const paints = {
@@ -54,8 +57,8 @@ function motion(rig, gait, paint, fall) {
 
   const wide = gait === 'trot' || gait === 'stride';
   const toe = wide ? 0.17 : 0.12;
-  const shoe = (s) => part(ico(1), shade(paint, 0.72), {
-    p: [0, toe * 0.62, 0.055], s: [toe * 1.12, toe * 0.74, toe * 1.6], r: [0, 0.12 * s, 0],
+  const shoe = (s) => part(ico(toe), shade(paint, 0.72), {
+    p: [0, toe * 0.62, 0.055], s: [1.12, 0.74, 1.6], r: [0, 0.12 * s, 0],
   });
   const feet = { body, shoe, color: paint, shin: shade(paint, 0.82), fall, rear: 0.24, sink: 0.09, leg: [toe, toe * 0.81, toe * 0.76] };
   if (gait === 'stride' || gait === 'run') {
@@ -83,10 +86,12 @@ export function sculpture({ gait, size, legs = 'ink', glow = 'sun', fall }, buil
       flare: gestures.flare, flap: gestures.flap, claw: gestures.claw,
       pair(fn) { for (const s of SIDES) fn(s); },
       oval(c, x, y, z, w, h = w, d = w, rx, ry, rz) {
-        add(ico(1, w + h + d >= 90 ? 1 : 0), c, x, y, z, rx, ry, rz, point(w, h, d));
+        const size = w+h+d;
+        const detail = size >= 84 && !compactScene() ? 2 : size >= 28 ? 1 : 0;
+        add(new THREE.IcosahedronGeometry(1,detail), c, x, y, z, rx, ry, rz, point(w, h, d));
       },
       gem(c, x, y, z, w, h = w, d = w, rx, ry, rz) {
-        add(octa(1), c, x, y, z, rx, ry, rz, point(w, h, d));
+        add(jewel(), c, x, y, z, rx, ry, rz, point(w, h, d));
       },
       box(c, x, y, z, w, h, d, rx, ry, rz) {
         add(box(w / 100, h / 100, d / 100), c, x, y, z, rx, ry, rz);

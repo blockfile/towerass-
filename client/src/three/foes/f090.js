@@ -121,8 +121,8 @@ export const looseEnd = creature((rig) => {
   const thread = line.reduce((list, p, i) => [...list, rig.joint(list[i - 1] ?? floor, ...p.map((n, k) => n - (line[i - 1]?.[k] ?? 0)))], []);
   rig.soft(floor, [part(tube(line, 0.05, { sides: 5, steps: 14 }), shade(YARN, 1.08), { ao: 0 })], along(2, thread, line.map((p) => p[2])));
   // All of it, once nothing holds it together.
-  const tangle = Array.from({ length: 90 }, (_, i) => {
-    const a = i * 0.71;
+  const tangle = Array.from({ length: 68 }, (_, i) => {
+    const a = i * 0.89;
     const w = 0.5 + 0.34 * Math.sin(i * 0.43) + i * 0.003;
     return [Math.sin(a) * w + Math.sin(i * 0.19) * 0.25, 0.05 + (i % 4) * 0.045, Math.cos(a) * w + Math.cos(i * 0.13) * 0.2];
   });
@@ -140,7 +140,7 @@ export const looseEnd = creature((rig) => {
     trail(thread, { sway: [0, 0.22, 0], speed: 2.2, whip: [0, 0.35, 0] }),
     stretch(wheel, { crouch: [0.06, -0.1], death: [-0.9, -0.9] }), pose(wheel, { death: [0, 0, 0, 0, -0.45] }),
     pose(face, { death: [0, 0, 0, 0, 0, -0.4, -1] }), eyes(rig, face, [0.19, 0, 0], { look: 'round', r: 0.12, color: '#fff3c9', socket: '#3a1c22', turn: 0.35, tilt: -0.45 }),
-    remains(rig, [part(tube(tangle, 0.045, { sides: 4, steps: 110 }), (x, y, z) => tangled(0, x + z), { ao: 0.2 })], { from: 0.05, till: 0.7 }),
+    remains(rig, [part(tube(tangle, 0.045, { sides: 4, steps: 76 }), (x, y, z) => tangled(0, x + z), { ao: 0.2 })], { from: 0.05, till: 0.7 }),
   ];
 }, { size: 1, light: 1.1, rough: 0.95, height: 1.4 });
 

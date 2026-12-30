@@ -1,3 +1,4 @@
+import { landmarkShape } from './realmScenery.js';
 import { compactScene } from '../lib/graphics.js';
 import * as THREE from 'three';
 import { seeded } from './kit.js';
@@ -8,19 +9,28 @@ import { groveLayer, meadowShape, treeShape } from './grove.js';
 
 const regions = {
   // horizon, sky, track, low grass, deep leaves, sunlit leaves, water, blossom, tree spacing
-  entrance:  ['#f6e6bb','#62b8ed','#e3bb84','#94ba48','#135c51','#badc51','#49bebe','#ff9671', 6.5],
+  entrance:  ['#f6e6bb','#62b8ed','#c8b591','#ac995f','#135c51','#badc51','#49bebe','#ff9671', 6.5],
   forest:    ['#d2f5df','#409ecd','#d5ae75','#71b743','#125354','#91d346','#229ca7','#b29aff', 5.6],
-  wastes:    ['#ffbd85','#ac667e','#c97c52','#c17635','#79213d','#ff9140','#ec592b','#ffe464', 10],
-  abyss:     ['#88ccd5','#264871','#8e8ca1','#39978e','#142b59','#44dec8','#2476a3','#ff84e0', 9],
-  frost:     ['#d5f4ff','#496cbe','#c6d6ed','#a8cde1','#294779','#befff8','#4b96b5','#6887ff', 7],
-  kings:     ['#ffdfa1','#875999','#d5a370','#b5a341','#732031','#ffbe43','#268c94','#ff5144', 8],
-  celestial: ['#ffe2ec','#9181ec','#eccba7','#9fbcd5','#8f4981','#ffaac0','#74cfe5','#ff8bb8', 7],
-  unknown:   ['#ae9cdd','#312959','#9683b3','#7865a7','#292956','#c179fb','#6a58ac','#62f6ef', 9],
+  wastes:    ['#ffbd85','#ac667e','#c6774f','#87332f','#79213d','#ff9140','#ec592b','#ffe464', 10],
+  abyss:     ['#498aa3','#16295c','#799bb5','#205579','#142b59','#44dec8','#2476a3','#ff84e0', 9],
+  frost:     ['#d5f4ff','#496cbe','#d5e9ff','#86bade','#294779','#befff8','#4b96b5','#6887ff', 7],
+  kings:     ['#f3bd78','#9d4a72','#ae7d5d','#6e3f4a','#732031','#ffbe43','#268c94','#ff5144', 11],
+  celestial: ['#ffe2ec','#9181ec','#eccba7','#9fbcd5','#8f4981','#ffaac0','#74cfe5','#ff8bb8', 10.5],
+  unknown:   ['#6a5596','#190f45','#695a88','#3b285e','#292956','#c179fb','#6a58ac','#62f6ef', 11],
 };
 
-export function biome(id) {
+// The route, weather, and silhouettes vary independently. Larger regions
+// cycle through five different lights as the party climbs.
+const weather = ['#fed4ac','#b9dcff','#ffd3ee','#9a91cd','#ffefa5'];
+export function biome(id, floor = 1) {
   const [haze, sky, sand, grass, shade, leaf, water, bloom, spacing] = regions[id];
-  return { haze, sky, sand, grass, shade, leaf, water, bloom, spacing, pine: id === 'frost' };
+  const weatherId = (floor + Math.floor(floor/5)) % weather.length;
+  const light = weather[weatherId];
+  const tint = (c,k) => '#'+new THREE.Color(c).lerp(new THREE.Color(light),k).getHexString();
+  const meadow = id === 'entrance' || id === 'forest';
+  const paved = ['entrance','kings','celestial'].includes(id);
+  return { region:id, haze:tint(haze,.17), sky:tint(sky,id==='unknown' ? .025 : .085),
+    sand:tint(sand,.09), grass, shade, leaf, water, bloom, spacing, light, meadow, paved };
 }
 
 const ease = value => {
@@ -58,6 +68,9 @@ function earth(p, clock, rng) {
   const maps = { ...surface(mat,'trail'), ...surface(mat,'grass'), ...surface(mat,'trailNormal') };
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,maps);
+    shader.uniforms.courses={value:p.paved ? 1 : 0};
+    shader.uniforms.fissure={value:p.region==='wastes' ? new THREE.Color('#fc4811') :
+      p.region==='unknown' ? new THREE.Color('#50ffd6').multiplyScalar(.34) : new THREE.Color(0)};
     Object.assign(shader.uniforms, { wildTime: clock, pigment: { value: map },
       sand: { value: new THREE.Color(p.sand) }, meadow: { value: new THREE.Color(p.grass) } });
     shader.vertexShader = 'attribute float bank; varying vec3 groundP;\n' + shader.vertexShader.replace(
@@ -65,7 +78,8 @@ function earth(p, clock, rng) {
     shader.fragmentShader = `varying vec3 groundP;
       uniform sampler2D pigment, trailTex, grassTex, trailNormalTex;
       uniform float trailReady, grassReady, trailNormalReady;
-      uniform vec3 sand, meadow;
+      uniform vec3 sand, meadow, fissure;
+      uniform float courses;
       uniform float wildTime;
       float grain(vec2 p) { return texture2D(pigment,p).r; }
       ` + shader.fragmentShader.replace('#include <color_fragment>', `
@@ -80,7 +94,16 @@ function earth(p, clock, rng) {
       vec3 lawn=texture2D(grassTex,q*.47).rgb;
       vec3 pathTint=sand*mix(vec3(1.),clamp(.18+1.52*trailLayer,.25,1.36),trailReady);
       vec3 fieldTint=meadow*mix(vec3(1.),.51+1.31*lawn,grassReady);
+      if (courses>.5) {
+        vec2 block=q*vec2(.69,1.18);
+        block.x+=mod(floor(block.y),2.)*.5;
+        vec2 cell=abs(fract(block)-.5);
+        float mortar=smoothstep(.455,.494,max(cell.x,cell.y)+.027*(brush-.5));
+        pathTint *= .9+.21*grain(floor(block)*.063)-mortar*.35;
+      }
       vec3 bed = mix(pathTint,fieldTint,grass);
+      float cracks=1.-smoothstep(.0,.034,abs(brush+.17*grain(q*.12)-.54));
+      bed+=fissure*cracks*grass*.92;
       bed *= .63 + .58*brush + .27*grain(q*.42);
       bed *= mix(vec3(.34,.45,.63),vec3(1.03,1.01,.93),shade);
       bed *= 1. - .26*smoothstep(0.,4.,groundP.z);
@@ -145,17 +168,17 @@ function stoneShape(p, rng) {
 }
 
 export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
-  const p = biome(region), rng = seeded(id * 413 + 98);
+  const p = biome(region,id), rng = seeded(id * 413 + 98);
   const [x0,x1,z0,z1] = bounds.map((v,i) => Math.floor(v) + (i%2 ? 52 : -52));
   const clock = { value: 0 }, focus = { value: new THREE.Vector2() };
   const sun = [-.57,.74,-.88];
   s.haze(p.haze, 9, saver ? 48 : 65);
-  s.light({ hemi: ['#fff7e4','#cabcd9',1.47], key: ['#fff1be',2.17,sun], rim: ['#dfedff',.68,[5,7,9]] });
+  s.light({ hemi: ['#fff7e4','#cabcd9',1.47], key: [p.light,2.17,sun], rim: ['#dfedff',.68,[5,7,9]] });
   const key = s.object.children.find(o => o.isDirectionalLight && o.castShadow);
   const offset = key.position.clone();
   const sky = s.add(skyDome({ clouds: saver ? null : clock, radius: 115, zenith: p.sky, mid: p.sky, horizon: p.haze, glow: '#fff4c6', sun, glowPower: .88 }));
   terrain(s,p,clock,gap,id,[x0,x1,z0,z1]);
-  if (!saver) {
+  if (!saver && p.meadow) {
     const shafts = [];
     const light = seeded(id+833);
     for (const c of lab.legs[0]) {
@@ -180,8 +203,9 @@ export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
     }
   };
   grid(p.spacing,0,(x,y,z,d,a) => {
-    if (d < 1.96 || landmarks.some(([u,v]) => Math.abs(u-x)<4 && Math.abs(v-z)<4)) return;
-    const r = .6+rng()*.63;
+    const forest=region==='forest';
+    if (d < (forest ? 1.96 : 3.6) || landmarks.some(([u,v]) => Math.abs(u-x)<4 && Math.abs(v-z)<4)) return;
+    const r = Math.min(.6+rng()*.63,forest ? 1.3 : (d-.5)/3.5);
     trees[Number(rng()>.5)].push([x,y-.22,z,r,a,r*(.83+rng()*.48)]);
     for (let dx=-1; dx<=1; dx++) for (let dz=-1; dz<=1; dz++) roots.add(rootKey(x+dx,z+dz));
   });
@@ -193,26 +217,31 @@ export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
       stones.push([x,y-.19,z,r,a,r*(.34+rng()*.77)]);
     }
   });
-  grid(saver ? 1.05 : .69,41,(x,y,z,d,a) => {
+  grid(!p.meadow ? 1.29 : saver ? 1.05 : .69,41,(x,y,z,d,a) => {
     if (d < -.52) {
       if (d > -2.6 && rng() < .29) {
         const r = .036 + rng()**2*.149;
         stones.push([x,y,z,r,a,r*.31]);
       }
-    } else if (d < 4.35 && y > -.31) {
+    } else if (p.meadow && d < 4.35 && y > -.31) {
       const r = (.52 + rng()*.86) * (.6 + .4 * ease(d+.5));
       (rng() < .085 ? flowers : grasses).push([x,y-.016,z,r,a]);
     }
   });
   const layer = (g,list,range,inner) => groveLayer(s.object,g,list,range,clock,focus,inner);
   const lightModel = saver || compactScene();
-  const treeline = saver ? 12 : lightModel ? 17 : 26;
+  const woodland = region==='forest';
+  const far = saver ? 46 : 59;
+  const treeline = woodland ? (saver ? 12 : lightModel ? 17 : 26) : far;
   const layers = [
-    ...trees.map((list,i) => layer(treeShape(p,id+i,!lightModel),list,treeline)),
-    ...trees.map((list,i) => layer(treeShape(p,id+i,null),list,saver ? 46 : 59,treeline)),
-    layer(meadowShape(p,'bush',id,lightModel),bushes,lightModel ? 21 : 32),
-    layer(meadowShape(p,'grass',id,lightModel),grasses,lightModel ? 16 : 24),
-    layer(meadowShape(p,'flowers',id,lightModel),flowers,lightModel ? 19 : 26),
+    ...trees.map((list,i) => layer(landmarkShape(p,id+i,!!i,lightModel),list,treeline)),
+    ...(woodland ? trees.map((list,i) => layer(treeShape(p,id+i,null),list,far,treeline)) : []),
+    layer(p.meadow ? meadowShape(p,'bush',id,lightModel) : landmarkShape(p,id,false,true,true),
+      bushes,lightModel ? 21 : 32),
+    ...(p.meadow ? [
+      layer(meadowShape(p,'grass',id,lightModel),grasses,lightModel ? 16 : 24),
+      layer(meadowShape(p,'flowers',id,lightModel),flowers,lightModel ? 19 : 26),
+    ] : []),
     layer(stoneShape(p,rng),stones,saver ? 24 : 38),
   ];
   s.tick(t => { clock.value = t; });

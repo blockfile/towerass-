@@ -56,9 +56,21 @@ export const broodmother = creature((rig) => {
   const head = rig.joint(body, 0, 0.1, 0.62);
   rig.put(head, [
     part(rough(hull([[-0.24, 0.02, 0.3, 0.26], [0, 0.05, 0.46, 0.38], [0.24, 0, 0.38, 0.3], [0.38, -0.06, 0.2, 0.16]], 9), 0.01, 3), coat(SKIN, PALE, '#ffffff', -0.3, 0.3)),
+    // A curved chitin hood above the eyes and two pairs of smaller ocelli.
+    ...SIDES.flatMap(s => [
+      part(tube([[0,.285,.26],[s*.21,.334,.165],[s*.391,.218,.04],[s*.469,.07,-.07]],
+        t=>.071-.044*t,{sides:7,steps:7}),TEAL),
+      part(ico(.061), '#3a2440', {p:[s*.374,.066,.217]}),
+      part(ico(.048), '#3a2440', {p:[s*.397,.176,.138]}),
+    ]),
+    part(ico(.081),'#d2584b',{p:[0,.289,.29],s:[.82,1.31,.77]}),
     // A cheek for each side, and what she bites the thread off with.
     ...SIDES.map((s) => part(tube([[s * 0.13, -0.18, 0.34], [s * 0.2, -0.34, 0.42], [s * 0.07, -0.44, 0.46]], (t) => 0.075 * (1 - t * 0.75), { sides: 5, steps: 4 }), '#5a3a5e')),
   ]);
+  rig.shine(head, SIDES.flatMap(s => [
+    lit(ico(.027), '#ffcc66', {p:[s*.406,.078,.26]}),
+    lit(ico(.021), '#ffcc66', {p:[s*.425,.187,.171]}),
+  ]));
   rig.shine(head, SIDES.flatMap((s) => [lit(plate([[0, 0.055], [0.05, 0], [0, -0.055], [-0.05, 0]], 0.03), '#ffd45a', { p: [s * 0.1, 0.36, 0.12], r: [-1.2, s * 0.2, 0] }), lit(plate([[0, 0.05], [0.045, 0], [0, -0.05], [-0.045, 0]], 0.03), '#ffd45a', { p: [s * 0.4, 0.2, 0.12], r: [-0.8, s * 1, 0] })]));
 
   // The string, held up where everyone can see it.

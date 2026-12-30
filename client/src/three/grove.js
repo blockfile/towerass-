@@ -161,7 +161,7 @@ export function groveLayer(parent, geometry, records, range, clock, focus, inner
   const fans = geometry.attributes.uv ? surface(material, 'fan') : null;
   const bark = geometry.userData.wood ? surface(material,'bark') : null;
   const grain = geometry.userData.rock ? surface(material,'stone') : surface(material,'grass');
-  material.customProgramCacheKey = () => 'grove-' + !!bark + !!geometry.userData.rock + !!fans;
+  material.customProgramCacheKey = () => 'grove-' + !!bark + !!geometry.userData.rock + !!fans + '-' + !!geometry.userData.floating;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,grain);
     if (bark) Object.assign(shader.uniforms,bark);
@@ -173,6 +173,7 @@ export function groveLayer(parent, geometry, records, range, clock, focus, inner
       float wave = groveTime * 1.56 + dot(here.xz, vec2(.74,.42));
       float gust = .68 + .45*sin(dot(here.xz,vec2(.26,.18))-groveTime*1.32);
       transformed.xz += gust*flex * vec2(sin(wave)+.42*sin(2.3*wave),.54*cos(wave*.73));
+      ${geometry.userData.floating ? 'transformed.y += .36*sin(groveTime*.77+instanceMatrix[3].x*.38);' : ''}
       grovePoint = here;
       wood = step(flex,.001);`);
     if (fans) shader.vertexShader = 'varying vec2 leafCoord;\n'+shader.vertexShader.replace(

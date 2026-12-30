@@ -3,7 +3,7 @@
  * Joints are plain groups. They must not be turned or scaled before finish(), which takes that pose as the resting one.
  */
 import * as THREE from 'three';
-import { bake, ease, joint as group, part } from '../kit.js';
+import { bake, ease, joint as group, part } from '../foes/forms.js';
 import { grade, lamp, limb } from './common.js';
 
 export const TAU = Math.PI * 2;
@@ -62,9 +62,13 @@ export function puppet(solid) {
   function span(A, a, B, b, r0, r1, color, o) {
     const from = A.userData.rest.clone().add(new THREE.Vector3(...a));
     const way = B.userData.rest.clone().add(new THREE.Vector3(...b)).sub(from);
-    const mid = way.lengthSq() / 2;
-    const near = (x, y, z) => (x - from.x) * way.x + (y - from.y) * way.y + (z - from.z) * way.z < mid;
-    skin(limb(from.toArray(), from.clone().add(way).toArray(), r0, r1, color, o), (x, y, z) => [[near(x, y, z) ? A : B, 1]], solid);
+    const lengthSq = way.lengthSq();
+    const shape = limb(from.toArray(), from.clone().add(way).toArray(), r0, r1, color, { ...o, muscle: true });
+    skin(shape, (x, y, z) => {
+      const dot = (x - from.x) * way.x + (y - from.y) * way.y + (z - from.z) * way.z;
+      const t = THREE.MathUtils.clamp(dot / (lengthSq || 1), 0, 1);
+      return t <= .5 ? [[A, 1 - t], [B, t]] : [[B, t], [A, 1 - t]];
+    }, solid);
   }
 
   function finish(reach, size = 1) {
@@ -125,16 +129,22 @@ function wrap(rings) {
   return g;
 }
 /** Body lying along Z. stations: [z, y, half width, half height]; `flat` presses the underside. */
-export const hull = (stations, seg = 8, flat = 1) => wrap(stations.map(([z, y, rx, ry]) => (rx ? Array.from({ length: seg }, (_, k) => {
-  const a = ((k + 0.5) / seg) * Math.PI * 2;
-  const up = Math.cos(a);
-  return [Math.sin(a) * rx, y + up * ry * (up < 0 ? flat : 1), z];
-}) : [[0, y, z]])));
+export function hull(stations, sides = 8, flat = 1) {
+  const seg = Math.max(14, sides);
+  return wrap(stations.map(([z, y, rx, ry]) => (rx ? Array.from({ length: seg }, (_, k) => {
+    const a = ((k + 0.5) / seg) * Math.PI * 2;
+    const up = Math.cos(a);
+    return [Math.sin(a) * rx, y + up * ry * (up < 0 ? flat : 1), z];
+  }) : [[0, y, z]])));
+}
 /** Turned on a lathe around Y. profile: [y, radius]. */
-export const turned = (profile, seg = 9) => wrap(profile.map(([y, r]) => (r ? Array.from({ length: seg }, (_, k) => {
-  const a = (k / seg) * Math.PI * 2;
-  return [Math.sin(a) * r, y, Math.cos(a) * r];
-}) : [[0, y, 0]])));
+export function turned(profile, sides = 9) {
+  const seg = Math.max(14, sides);
+  return wrap(profile.map(([y, r]) => (r ? Array.from({ length: seg }, (_, k) => {
+    const a = (k / seg) * Math.PI * 2;
+    return [Math.sin(a) * r, y, Math.cos(a) * r];
+  }) : [[0, y, 0]])));
+}
 /** Outline of a disc for plate(). */
 export const disc = (r, n = 8, squash = 1) => Array.from({ length: n }, (_, i) => [Math.sin((i / n) * Math.PI * 2) * r, Math.cos((i / n) * Math.PI * 2) * r * squash]);
 /** Fur, feathers or skin in three tones: pale below y0, dark above y1. */

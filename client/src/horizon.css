@@ -130,36 +130,16 @@ body .town-hud .town-routes button[data-stop]:is(:hover,:focus-visible) .town-me
   background:#89f7ca26; border-color:#ace4b0a3;
 }
 
-/* At full size ten hearts give quick 10% landmarks. The continuous fill,
-   exact text, shield layer, recovery indicator and meter semantics remain. */
+/* Keep exact HP, shield and recovery visible across the full width. */
 body .combat-hud .hud-vital .bar, body .field-vitals > span {
-  clip-path:none; border-radius:4px; box-shadow:none; background:#01121257;
+  clip-path:none; border-radius:5px; box-shadow:inset 0 0 0 1px #bbede822;
 }
+body .combat-hud .hud-vital .bar { background:#01121291; }
 body .combat-hud .hud-vital .bar::after { display:none; }
-body .combat-hud .hud-vital .bar > i:first-child { background:#db4044 !important; }
-body .combat-hud .hud-vital + .hud-vital .bar > i:first-child { background:#137891 !important; }
-body .field-vitals .field-hp { background:#bc353c; }
-body .field-vitals .field-mp { background:#157791; }
-@container vitals (min-width: 247px) {
-  .combat-hud .hud-hero .hero-name + .hud-vital { --space-for-value: 6.2em; }
-  .combat-hud .hud-hero .hero-name + .hud-vital b { left:-5px; }
-  .combat-hud .hud-hero .hero-name + .hud-vital b :is(svg,span) { display:none; }
-  .combat-hud .hud-hero .hero-name + .hud-vital .bar > i:first-child { opacity:0; }
-  .combat-hud .hud-hero .hero-name + .hud-vital .bar::before {
-    content:''; position:absolute; inset:1px var(--space-for-value) 1px 3px;
-    background:linear-gradient(90deg,#ff6460 var(--filled),#796160 var(--filled));
-    mask:url('./art/vital-heart.svg') 0 50% / 10% 100% repeat-x;
-  }
-}
-@media(min-width: 600px) {
-  body .town-hud .field-vitals .field-hp { background:#01121257; }
-  body .town-hud .field-hp b::before, body .town-hud .field-vitals .field-hp::before { display:none; }
-  body .town-hud .field-hp b {
-    height:100%;
-    width:70%; color:transparent; text-shadow:none;
-    background:#ff6361; mask:url('./art/vital-heart.svg') 0 50% / 10% 100% repeat-x;
-  }
-}
+body .combat-hud .hud-vital .bar > i:first-child,
+body .town-hud .field-vitals .field-hp { background:linear-gradient(180deg,#ff8b77,#e2464e 31%,#af253e 93%) !important; }
+body .combat-hud .hud-vital + .hud-vital .bar > i:first-child,
+body .town-hud .field-vitals .field-mp { background:linear-gradient(180deg,#67d9ee,#1788b4 31%,#175b92 93%) !important; }
 body .combat-hud .boss-plate:not(.is-enraged,.is-mini)::before {
   background:linear-gradient(90deg,transparent,#0a1b1dbd 22% 78%,transparent);
 }

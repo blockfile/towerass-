@@ -1,6 +1,6 @@
 /** Creatures of the Forest of Echoes: bark, moss, bone and moonlight. */
 import * as THREE from 'three';
-import { attach, box, cone, cyl, dodeca, ico, joint, lerp, octa, part, plate, solidMaterial, taper, torus } from '../kit.js';
+import { attach, box, cone, cyl, dodeca, ico, joint, lerp, octa, part, plate, solidMaterial, taper, torus } from '../foes/forms.js';
 import { chain, dress, grade, lamp, lights, limb, lookFrom, mirror, rough, swing, tones, tremble } from './common.js';
 
 const LIT = '#ffffff';

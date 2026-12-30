@@ -1,6 +1,6 @@
 /** Rulers of the upper tower: a faceless seraph, a reaper, a watching orrery and an armoured king. */
 import * as THREE from 'three';
-import { attach, box, cone, cyl, dodeca, ico, joint, lerp, octa, part, plate, solidMaterial, taper, torus } from '../kit.js';
+import { attach, box, cone, cyl, dodeca, ico, joint, lerp, octa, part, plate, solidMaterial, taper, torus } from '../foes/forms.js';
 import { carry, chain, dress, ellipse, grade, lamp, lights, limb, lookFrom, mirror, plant, rough, swing, tones, tremble } from './common.js';
 
 const LIT = '#ffffff';

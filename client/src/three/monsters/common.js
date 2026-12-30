@@ -15,11 +15,23 @@ export function rough(geo, amount, seed) {
 }
 
 /** Tapered stick from point a to point b. */
-export function limb(a, b, r0, r1, color, { seg = 5, ...o } = {}) {
+export function limb(a, b, r0, r1, color, { seg = 5, muscle = false, ...o } = {}) {
   dir.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const len = dir.length();
   euler.setFromQuaternion(quat.setFromUnitVectors(UP, dir.normalize()));
-  return part(cyl(r1, r0, len, seg), color, { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], r: [euler.x, euler.y, euler.z], ...o });
+  let shape;
+  if (muscle && Math.max(r0, r1) >= .095) {
+    // Extra cross-sections let the skin flex between a pair of moving joints.
+    shape = new THREE.CylinderGeometry(r1, r0, len, Math.max(seg, 6), 3);
+    const pos = shape.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const t = .5 + pos.getY(i) / (len || 1);
+      const scale = .91 + .23 * Math.sin(Math.PI * t) * (1.42 - t);
+      pos.setX(i, pos.getX(i) * scale);
+      pos.setZ(i, pos.getZ(i) * scale);
+    }
+  } else shape = cyl(r1, r0, len, seg);
+  return part(shape, color, { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], r: [euler.x, euler.y, euler.z], ...o });
 }
 /** Several limbs through a list of points, thinning from r0 to r1. */
 export const chain = (pts, r0, r1, color, o) =>

@@ -16,15 +16,16 @@ export const cellarRat = creature((rig) => {
   const head = rig.joint(body, 0, 0.08, 0.4);
   rig.put(head, [
     part(rough(hull([[-0.16, 0, 0.2, 0.2], [0.04, 0.02, 0.29, 0.25], [0.26, -0.03, 0.2, 0.17], [0.5, -0.09, 0.09, 0.08]], 9), 0.008, 4), fur),
-    part(ico(0.085, 0), PINK, { p: [0, -0.07, 0.54] }),
+    ...SIDES.map(s=>part(ico(.123,1),'#e5c5a8',{p:[s*.089,-.093,.408],s:[1,.78,1]})),
+    part(ico(0.085, 1), PINK, { p: [0, -0.07, 0.54] }),
     ...SIDES.flatMap((s) => [-0.12, 0.1].map((a) => part(tube([[s * 0.07, -0.08, 0.44], [s * 0.24, -0.06 + a, 0.52], [s * 0.4, -0.08 + a * 2, 0.5]], 0.014, { sides: 3, steps: 3 }), '#fff1de', { ao: 0 }))),
     part(box(0.1, 0.13, 0.03), '#fff6dc', { p: [0, -0.2, 0.47], r: [0.2, 0, 0], ao: 0 }),
   ]);
   const ears = SIDES.map((s) => {
     const j = rig.joint(head, s * 0.2, 0.17, -0.02);
     rig.put(j, [
-      part(plate(disc(0.25, 9), 0.05), FUR, { p: [s * 0.13, 0.13, 0], r: [-0.6, s * 0.3, 0] }),
-      part(plate(disc(0.19, 9), 0.05), PINK, { p: [s * 0.135, 0.135, 0.025], r: [-0.6, s * 0.3, 0], ao: 0 }),
+      part(ico(.25,2), FUR, { p: [s*.13,.13,0], r: [-.6,s*.3,0], s:[1,1.08,.33] }),
+      part(ico(.19,2), grade('#af5d67',PINK,.03,.29), { p:[s*.15,.16,.053], r:[-.6,s*.3,0], s:[1,1.08,.28], ao:0 }),
     ]);
     return j;
   });
@@ -159,6 +160,14 @@ export const gatekeeper = creature((rig) => {
     part(torus(0.6, 0.07, 10), BRASS, { p: [0, -0.02, 0], r: FLAT, s: [1.1, 0.86, 1] }),
     part(slab([[-0.34, 0.1], [0.34, 0.1], [0.4, -0.52], [0.2, -0.44], [0, -0.6], [-0.2, -0.44], [-0.4, -0.52]], 0.07, 0.02), CLOTH, { p: [0, -0.06, 0.58], r: [-0.16, 0, 0] }),
     part(slab([[-0.34, 0.1], [0.34, 0.1], [0.38, -0.48], [-0.38, -0.48]], 0.07, 0.02), shade(CLOTH, 0.7), { p: [0, -0.06, -0.54], r: [0.16, 0, 0] }),
+    // Crown-shaped gorget and a recessed lock over the breastbone.
+    ...SIDES.flatMap(s=>[
+      part(tube([[s*.57,.38,.34],[s*.33,.18,.56],[0,.11,.64]],.045,{sides:7,steps:6}),BRASS),
+      part(tube([[s*.6,.28,.28],[s*.39,.075,.49],[0,-.055,.61]],.035,{sides:6,steps:5}),shade(BRASS,.73)),
+    ]),
+    part(torus(.142,.033,17),BRASS,{p:[0,.14,.662]}),
+    part(ico(.119,1),'#1a2238',{p:[0,.14,.661],s:[1,1,.46]}),
+    part(plate([[0,.098],[.057,.022],[0,-.085],[-.057,.022]],.04),'#ffca63',{p:[0,.14,.724]}),
     // What the door hangs by.
     ...SIDES.map((s) => part(tube([[s * 0.44, 0.96, -0.4], [s * 0.45, 1.04, 0.1], [s * 0.42, 0.72, 0.62], [s * 0.3, 0.2, 0.68], [s * 0.24, 0, 0.6]], 0.085, { sides: 4, steps: 10, squash: 0.6 }), '#7c4328')),
     ...SIDES.map((s) => part(box(0.26, 0.2, 0.1), BRASS, { p: [s * 0.38, 0.52, 0.71], r: [-0.3, 0, s * 0.15] })),
@@ -168,8 +177,15 @@ export const gatekeeper = creature((rig) => {
   const head = rig.joint(body, 0, 0.86, 0.66);
   rig.put(head, [
     part(turned([[-0.12, 0.3], [0.0, 0.42], [0.42, 0.4], [0.5, 0.5], [0.62, 0.5]], 9), grade(shade(STEEL, 0.55), STEEL, -0.1, 0.5)),
-    ...Array.from({ length: 6 }, (_, i) => { const w = ((i + 0.5) / 6) * TAU; return part(box(0.26, 0.22, 0.15), shade(STEEL, 1.1), { p: [Math.sin(w) * 0.43, 0.7, Math.cos(w) * 0.43], r: [0, w, 0] }); }),
-    part(plate(disc(0.4, 9), 0.03), IRON, { p: [0, 0.635, 0], r: FLAT, ao: 0 }),
+    part(turned([[.53,.485],[.68,.41],[.81,.28],[.89,.13],[.918,0]],16),grade(IRON,STEEL,.5,.91)),
+    part(torus(.485,.044,18),BRASS,{p:[0,.548,0],r:FLAT}),
+    part(slab([[0,.36],[-.125,.55],[0,.86],[.125,.55]],.072,.018),BRASS,{p:[0,0,.49]}),
+    part(octa(.065),'#ff6622',{p:[0,.55,.56],s:[1,1.55,.8]}),
+    ...SIDES.flatMap(s=>[
+      part(tube([[s*.36,.42,.12],[s*.58,.59,.09],[s*.69,.86,-.07],[s*.7,1.06,-.27]],
+        t=>.155*(1-.96*t),{sides:9,steps:9}),grade(BRASS,'#fff4c5',.51,1.07)),
+      part(tube([[s*.035,.33,.446],[s*.24,.414,.372],[s*.43,.42,.16]],.045,{sides:7,steps:6}),shade(BRASS,.85)),
+    ]),
     // The bars it speaks through.
     part(box(0.5, 0.2, 0.1), '#1f1a2c', { p: [0, 0.07, 0.36] }),
     ...[-0.18, -0.06, 0.06, 0.18].map((x) => part(cyl(0.028, 0.028, 0.24, 4), BRASS, { p: [x, 0.07, 0.42] })),
@@ -217,6 +233,8 @@ export const gatekeeper = creature((rig) => {
   const boot = () => [
     part(hull([[-0.26, 0.14, 0.18, 0.14], [0.02, 0.17, 0.22, 0.17], [0.3, 0.12, 0.23, 0.12], [0.46, 0.08, 0.15, 0.08]], 8, 0.7), shade(STEEL, 0.75)),
     part(turned([[0.12, 0.2], [0.4, 0.27], [0.46, 0.27]], 8), STEEL),
+    part(torus(.26,.028,14), BRASS,{p:[0,.43,0],r:FLAT}),
+    part(torus(.21,.025,14), BRASS,{p:[0,.19,0],r:FLAT}),
   ];
   return [
     twoLegs(rig, { body, hip: [0.3, -0.2, 0], foot: [0.4, 0.04], leg: [0.26, 0.22, 0.2], color: IRON, shoe: boot, step: 0.8, lift: 0.26, bob: 0.08, roll: 0.12, bend: [0.08, 0, 0.14], rear: 0.26, push: 0.3, twist: 0.55, sink: 0.3, fall: 'front' }),

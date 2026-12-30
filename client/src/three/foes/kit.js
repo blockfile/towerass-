@@ -17,12 +17,12 @@
  *   time in seconds;  past: 0..1 after the blow has landed;  breath, shake, sway: ready swings (-1..1), sway in step
  */
 import * as THREE from 'three';
-import { ease, ico, lerp, part, plate, solidMaterial } from '../kit.js';
+import { ease, ico, lerp, part, plate, solidMaterial } from './forms.js';
 import { tremble } from '../monsters/common.js';
 import { SIDES, TAU, TINY, along, footfall, gesture, lantern, lit, puppet } from '../monsters/rig.js';
 import { mesh, sheet, tube } from '../shapes.js';
 
-export { box, cone, cyl, dodeca, ico, lerp, octa, part, plate, taper, torus } from '../kit.js';
+export { box, cone, cyl, dodeca, ico, lerp, octa, part, plate, taper, torus } from './forms.js';
 export { belly, chain, ellipse, grade, limb, mirror, rough, shade } from '../monsters/common.js';
 export { FLAT, SIDES, TAU, along, coat, disc, hull, lit, turned } from '../monsters/rig.js';
 export { loft, slab, tube } from '../shapes.js';
@@ -68,7 +68,7 @@ export const creature = (build, { size = 1, light = 1.6, rough = 0.75, metal = 0
         if (!death) return 0;
         feel(a, { ...p, death }, size);
         act();
-        const low = underside(rig, frame) * size;
+        const low = underside(rig, frame, death === 1) * size;
         return death < 1 ? Math.max(0, -low) : -low;
       });
       feel(a, p, size);
@@ -107,9 +107,16 @@ function underside({ joints, layers, hidden }, frame, exact = false) {
   const heights = [];
   let low = Infinity;
   for (const parts of layers.values()) for (const g of parts) {
-    const { position, skinIndex } = g.attributes;
+    const { position, skinIndex, skinWeight } = g.attributes;
     for (let i = 0; i < position.count; i++) if (!hidden.has(skinIndex.getX(i))) {
-      const y = V.fromBufferAttribute(position, i).applyMatrix4(at[skinIndex.getX(i)]).y;
+      // The floor contact must follow the same blend as the visible skin.
+      let y = 0;
+      for (let k = 0; k < 4; k++) {
+        const weight = skinWeight.getComponent(i, k);
+        if (!weight) continue;
+        const transform = at[skinIndex.getComponent(i, k)];
+        y += weight * V.fromBufferAttribute(position, i).applyMatrix4(transform).y;
+      }
       if (exact) low = Math.min(low, y);
       else heights.push(y);
     }
@@ -610,8 +617,8 @@ export function swarm(rig, n, parts, { at: [y, r], speed = 1.4, face = true, thi
  */
 export function eyes(rig, head, [x, y, z], { r = 0.06, look = 'round', color = '#ffd45a', socket = '#2a2034', turn = 0.3, tilt = -0.1, one = false } = {}) {
   const shapes = {
-    round: Array.from({ length: 6 }, (_, i) => [Math.sin((i / 6) * TAU) * 0.9, Math.cos((i / 6) * TAU) * 0.9]),
-    wide: Array.from({ length: 7 }, (_, i) => [Math.sin((i / 7) * TAU) * 1.1, Math.cos((i / 7) * TAU) * 1.1]),
+    round: Array.from({ length: 14 }, (_, i) => [Math.sin((i / 14) * TAU) * 0.94, Math.cos((i / 14) * TAU) * 1.04]),
+    wide: Array.from({ length: 16 }, (_, i) => [Math.sin((i / 16) * TAU) * 1.16, Math.cos((i / 16) * TAU) * 1.07]),
     slit: [[-1, 0.1], [0, 0.42], [1, 0.1], [0, -0.32]],
     angry: [[-1, -0.05], [-0.7, 0.2], [1, 0.75], [0.9, -0.25], [0, -0.6]],
     sad: [[-1, 0.55], [0.9, 0.15], [0.9, -0.25], [0, -0.6], [-0.9, -0.2]],
@@ -619,7 +626,7 @@ export function eyes(rig, head, [x, y, z], { r = 0.06, look = 'round', color = '
   const lids = [];
   for (const s of one ? [1] : SIDES) {
     // The shapes have their inner corner on the left.
-    const outline = (k) => shapes[look].map(([u, v]) => [(look === 'angry' ? -u : u) * r * k * s, v * r * k]);
+    const outline = (k) => shapes[look].map(([u, v]) => [u * r * k * s, v * r * k]);
     const place = (dz) => ({ p: [one ? 0 : s * x, y, z + dz], r: [tilt, one ? 0 : s * turn, 0], ao: 0 });
     rig.put(head, [part(plate(outline(1.5), 0.03), socket, place(0))]);
     const lid = rig.joint(head, one ? 0 : s * x, y, z);
@@ -631,12 +638,12 @@ export function eyes(rig, head, [x, y, z], { r = 0.06, look = 'round', color = '
         const pt = new THREE.Vector3(x, y, z).applyEuler(new THREE.Euler(...angle));
         return [pt.x, pt.y, pt.z + .018];
       };
-      rig.put(lid, [part(new THREE.CircleGeometry(r, 6), '#191829', {
-        p: at(0,0,.017), r: angle, s: [.46,.61,1], ao: 0, vary: 0,
+      rig.put(lid, [part(new THREE.CircleGeometry(r, 14), '#191829', {
+        p: at(0,0,.017), r: angle, s: [.54,.72,1], ao: 0, vary: 0,
       })]);
-      rig.shine(lid, [lit(new THREE.PlaneGeometry(.32*r,.32*r), '#fffae5', {
-        p: at(-.14*r,.23*r,.019), r: angle,
-      })]);
+      rig.shine(lid, [lit(new THREE.CircleGeometry(.205*r, 8), '#fffae5', {
+        p: at(-.19*r,.31*r,.019), r: angle,
+      }), lit(new THREE.CircleGeometry(.094*r, 6),color,{p:at(.17*r,-.32*r,.019), r:angle})]);
     }
     lids.push(lid);
   }

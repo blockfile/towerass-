@@ -39,9 +39,16 @@ export const rimefang = creature((rig) => {
   const mask = coat('#a9b5de', '#efeef6', SNOW, -0.2, 0.32);
   rig.put(head, [
     part(hull([[-0.46, 0.02, 0.26, 0.26], [-0.2, 0.08, 0.5, 0.38], [0.14, 0.06, 0.48, 0.32], [0.46, -0.01, 0.31, 0.21], [0.76, -0.04, 0.2, 0.15], [0.86, -0.04, 0.1, 0.09]], 9, 0.6), mask),
-    part(octa(0.11), '#2c2440', { p: [0, 0.03, 0.87], s: [1.3, 0.9, 0.8], ao: 0 }),
-    // Round ears, black inside.
-    ...SIDES.flatMap((s) => [part(plate(disc(0.24, 9), 0.1), SNOW, { p: [s * 0.4, 0.38, -0.22], r: [-0.55, s * 0.35, -s * 0.5], ao: 0 }), part(plate(disc(0.15, 8), 0.12), '#5a4a78', { p: [s * 0.4, 0.385, -0.21], r: [-0.55, s * 0.35, -s * 0.5], ao: 0 })]),
+    part(ico(.123, 1), '#2c2440', { p: [0,.019,.85], s: [1.3,.84,.96], ao: 0 }),
+    ...SIDES.flatMap(s => [
+      part(ico(.034), '#141327', { p: [s*.065,.021,.944], s: [1,.61,.6] }),
+      part(ico(.216), SNOW, { p: [s*.38,.37,-.21], s: [.94,1.12,.63], r: [-.41,s*.33,-s*.43] }),
+      part(ico(.148), '#76658c', { p: [s*.411,.415,-.134], s: [.94,1.09,.45], r: [-.41,s*.33,-s*.43] }),
+      // Swept cheeks frame the eyes without hiding them behind the muzzle.
+      ...[0,1,2].map(i=>part(tube([
+        [s*.31,.07-i*.084,.28], [s*.49,.1-i*.11,.06], [s*(.66-i*.044),.2-i*.17,-.2],
+      ],t=>.112*(1-t)+.007,{sides:6,steps:4}),i===1 ? '#b6d9ef' : SNOW)),
+    ]),
     // The lips are drawn up over them. They would not fit under any lip.
     ...SIDES.map((s) => part(ico(0.15, 0), '#e9ebf8', { p: [s * 0.2, -0.1, 0.58], s: [1, 0.9, 1.3], ao: 0 })),
     part(hull([[-0.1, -0.15, 0.3, 0.04], [0.5, -0.17, 0.2, 0.04], [0.78, -0.15, 0.08, 0.03]], 6), '#6d2747', { ao: 0 }),
@@ -125,7 +132,7 @@ export const rimefang = creature((rig) => {
         j.rotation.x += 0.12 + (off && k === 1 ? Math.sin(a.death * 50) * 0.05 * (1 - a.death) : 0);
       }
     },
-    eyes(rig, head, [0.27, 0.27, 0.16], { look: 'angry', r: 0.13, color: '#ffb052', socket: '#2c2440', turn: 0.5, tilt: -0.9 }),
+    eyes(rig, head, [.245, .177, .365], { look: 'angry', r: .127, color: '#ffb052', socket: '#2c2440', turn: .62, tilt: -.54 }),
     // The cold comes out of the floor in a ring round it.
     onGround(rig, spray(rig, Array.from({ length: 18 }, (_, i) => {
       const w = (i / 18) * TAU;
