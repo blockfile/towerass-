@@ -58,7 +58,7 @@ import { initCards, startRoom } from './cardActions.js';
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  ITEM_TEMPLATES, boundOn, SUPERIOR, SKILLS, answersOf, jobBonus, ARENA, SIGNS, atlasLab, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
+  ITEM_TEMPLATES, canTravel, boundOn, SUPERIOR, SKILLS, answersOf, jobBonus, ARENA, SIGNS, atlasLab, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
 } from '@ascension/shared';
 import { bindings, bound } from './bound.js';
 import { way } from './way.js';
@@ -164,7 +164,7 @@ export class Fight {
     if (m.t === 'regroup') return this.regroup(h);
     if (m.t === 'in') this.move(h, m);
     else if (m.t === 'jump') {
-      if (this.stage !== 'way' || this.shut || h.down || this.now < h.landAt) return;
+      if (this.shut || h.down || this.now < h.landAt || !canTravel(this.stage, this.lab, h, this.atlas?.camps)) return;
       h.landAt = this.now + JUMP_TIME;
       this.emit('jump', { id: h.id, at: this.now });
     } else if (m.t === 'glide.end') h.glideUntil = 0;

@@ -10,6 +10,18 @@ const HALL = 3.8;
 const FIELD = 10.5;
 const MINI = 11.5;
 
+// A single patrol wakes the entire party's wave. Only a hero inside an
+// active chamber loses road movement. Use the map radius, not aggro range.
+export function canTravel(stage, lab, hero, camps) {
+  if (stage === 'way') return true;
+  if (stage !== 'wave' || !lab?.atlas || !hero) return false;
+  return !camps?.some(c => {
+    if (!c.active || c.node == null) return false;
+    const room = lab.atlas.nodes[c.node];
+    return room && Math.hypot(hero.x - room.x, hero.z - room.z) <= room.r;
+  });
+}
+
 // Add elbows where the sketch pinches down to a few steps. The stair always
 // climbs north, even on maps which wind back toward their entrance.
 const bends = {

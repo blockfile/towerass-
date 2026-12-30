@@ -858,7 +858,13 @@ export class Town {
     const dt = Math.min(rawDt, 0.05);
     const { me } = this;
 
-    const speed = this.live ? this.steer(dt) : 0;
+    // Advance low-frame-rate phones in small collision-checked steps.
+    let speed = 0;
+    if (this.live) {
+      const elapsed = Math.min(rawDt, .125);
+      const steps = Math.max(1, Math.ceil(elapsed / .05));
+      for (let i = 0; i < steps && this.live; i++) speed = this.steer(elapsed / steps);
+    }
     if (this.live && me.body.jumpTime != null) this.landOnSeat();
     const settle = Math.exp(-9 * dt);
     me.ox *= settle;

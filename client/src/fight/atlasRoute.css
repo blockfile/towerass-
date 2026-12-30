@@ -122,8 +122,17 @@
   .atlas-alert { max-width: 32vw; }
   /* Keep the two potions and the skill arc clear in landscape. */
   .combat-hud.uses-touch .atlas-ui[data-open=false] {
-    top: var(--top); right: calc(var(--right) + 158px); width: 126px;
+    top: var(--top); right: calc(var(--right) + 168px); width: 126px;
     padding: 5px; font-size: 12px;
+  }
+  .combat-hud.uses-touch .atlas-ui[data-miniboss=true][data-open=false] {
+    top: calc(var(--top) + 49px); right: calc(var(--right) + 123px);
+    width: 37px; height: 37px; padding: 0;
+  }
+  .uses-touch .atlas-ui[data-miniboss=true][data-open=false] .atlas-toggle { height: 100%; }
+  .uses-touch .atlas-ui[data-miniboss=true][data-open=false] .atlas-toggle > span { font-size: 0; gap: 0; }
+  .uses-touch:has(.atlas-ui[data-miniboss=true]) .hud-floor {
+    max-width: 117px; padding-inline: 2px; flex-wrap: wrap; justify-content: center;
   }
   .uses-touch .atlas-ui .atlas-actions { margin-top: 3px; }
   .uses-touch .atlas-actions button { font-size:12px; min-height:32px; padding:4px; }

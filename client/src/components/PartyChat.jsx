@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CHAT_LIMIT } from '@ascension/shared';
+import { CHAT_PREVIEW_MS, useChatPreviews } from '../lib/chatPreview.js';
 import { useMe } from '../lib/me.js';
 import { net, useParty } from '../net/socket.js';
 import { partyVoice } from '../net/partyVoice.js';
@@ -60,21 +61,17 @@ function Channel({ party, online, visible, dungeon, covered, slot }) {
   const speaking = members.filter(m => talking.includes(m.characterId) && !muted[m.characterId] && m.voice === 'mic');
   const shown = lines.filter(l => !muted[l.characterId]);
   const last = shown.at(-1)?.id;
+  const recent = useChatPreviews(shown);
 
   useEffect(() => net.on('party.say', m => {
     if (m.code !== code || isMuted(m.characterId)) return;
-    const line = { ...m, id: ++sequence.current };
+    const line = { ...m, id: ++sequence.current, previewUntil: performance.now() + CHAT_PREVIEW_MS };
     setLines(old => [...old.slice(-59), line]);
     if (m.characterId !== heroId && !opened) {
       setUnread(n => n + 1);
       if (!dungeon) setPreview(line);
     }
   }), [code, heroId, opened, dungeon]);
-  useEffect(() => {
-    if (!preview) return;
-    const timer = setTimeout(() => setPreview(null), 5500);
-    return () => clearTimeout(timer);
-  }, [preview]);
   useLayoutEffect(() => {
     if (!opened) return;
     field.current?.focus({ preventScroll: true });
@@ -226,9 +223,9 @@ function Channel({ party, online, visible, dungeon, covered, slot }) {
       <div className="pc-updates">
         {dungeon ? (
           <ol className="pc-feed" role="log" aria-label="Recent party messages" aria-relevant="additions">
-            {shown.slice(-4).map(m => messageRow(m, heroId))}
+            {recent.slice(-4).map(m => messageRow(m, heroId))}
           </ol>
-        ) : preview && !muted[preview.characterId] && <p className="pc-peek"><b>{preview.name}</b> {preview.text}</p>}
+        ) : preview && recent.includes(preview) && <p className="pc-peek"><b>{preview.name}</b> {preview.text}</p>}
         {!!speaking.length && <div className="pc-speakers"><i />{speaking.map(m => m.characterId === heroId ? 'You' : m.name).join(', ')}</div>}
       </div>
       <div className="pc-bar">

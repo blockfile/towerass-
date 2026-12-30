@@ -185,7 +185,7 @@
     position: fixed; left: calc(150px + env(safe-area-inset-left)); bottom: calc(60px + env(safe-area-inset-bottom));
   }
 }
-@media (orientation: landscape) and (max-height: 355px), (orientation: landscape) and (max-width: 560px) {
+@media (orientation: landscape) and (max-height: 379px), (orientation: landscape) and (max-width: 560px) {
   .travel-chat-slot .pc-updates { left: calc(120px + env(safe-area-inset-left)); }
   .travel-chat-slot .pc-feed li:last-child { -webkit-line-clamp: 1; }
 }

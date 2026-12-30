@@ -4,7 +4,8 @@ import { Link, Navigate, useLocation } from 'react-router';
 import { shortAddress } from '@ascension/shared';
 import crest from '../art/gate-crest.svg';
 import { Field } from '../components/Field.jsx';
-import { Button, toast } from '../components/ui.jsx';
+import { Button } from '../components/ui.jsx';
+import FullScreenButton from '../components/FullScreenButton.jsx';
 import { api } from '../lib/api.js';
 import { useTitle } from '../lib/hooks.js';
 import { setMe, useMe } from '../lib/me.js';
@@ -16,8 +17,6 @@ import './enter.css';
 
 const paths = {
   back: 'M21 12H3m7-7-7 7 7 7',
-  expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
-  shrink: 'M9 3v6H3m12-6v6h6m0 6h-6v6M3 15h6v6',
   mail: 'M3 5h18v14H3z M3 6l9 7 9-7',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
   show: 'M2 12Q12-2 22 12Q12 26 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -31,30 +30,12 @@ function Icon({ name }) {
 
 function GateBar() {
   const world = useQuery({ queryKey: ['world'], queryFn: () => api.get('/world'), refetchInterval: 30_000, retry: false });
-  const [full, setFull] = useState(!!document.fullscreenElement);
-  useEffect(() => {
-    const sync = () => setFull(!!document.fullscreenElement);
-    document.addEventListener('fullscreenchange', sync);
-    return () => document.removeEventListener('fullscreenchange', sync);
-  }, []);
-  const toggleFull = async () => {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
-    } catch {
-      toast('Full screen is unavailable in this browser.');
-    }
-  };
   const status = world.isError || world.isPaused ? 'Server unavailable' : world.isPending ? 'Connecting' : 'Server online';
   return (
     <header className="gate-bar">
       <Link to="/" aria-label="Back to home"><Icon name="back" />Back</Link>
       <span role="status" className="gate-status" data-state={world.isPaused ? 'error' : world.status}>{status}</span>
-      {document.fullscreenEnabled && (
-        <button type="button" className="gate-screen" onClick={toggleFull} title={full ? 'Exit full screen' : 'Full screen'} aria-label={full ? 'Exit full screen' : 'Full screen'}>
-          <Icon name={full ? 'shrink' : 'expand'} />
-        </button>
-      )}
+      <FullScreenButton className="gate-screen" />
     </header>
   );
 }

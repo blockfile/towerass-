@@ -14,6 +14,7 @@ import canDraw from '../town/canDraw.js';
 import FieldActions from './FieldActions.jsx';
 import './field.css';
 import AudioSettings from './AudioSettings.jsx';
+import FullScreenButton from './FullScreenButton.jsx';
 import { HudSettings, useExplorationHud } from './ExplorationHud.jsx';
 import Experience from './Experience.jsx';
 import { Button, Dialog, Loading, Money, Slab, toast } from './ui.jsx';
@@ -231,6 +232,7 @@ function FieldTools({ character, wallet, hud }) {
         </svg>
       </button>
       {settings && <Dialog open title="Settings" onClose={() => setSettings(false)} className="w-[min(92vw,25rem)]">
+        <FullScreenButton label className="slab slab-btn mb-3 flex w-full items-center justify-center gap-2 py-3" onSelect={() => setSettings(false)} />
         <AudioSettings />
         <HudSettings hud={hud} />
         <Button className="mt-5 w-full" size="sm" onClick={() => setSettings(false)}>Done</Button>

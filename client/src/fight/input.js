@@ -11,7 +11,7 @@ import { keyOrder } from './keys.js';
 
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Tab: 'sprint', Space: 'dodge', ShiftLeft: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack',
+  Tab: 'sprint', Space: 'dodge', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack',
   ...Object.fromEntries(SLOT_KEYS.map((key, i) => [(/^[0-9]$/.test(key) ? 'Digit' : 'Key') + key, 'skill' + (i + 1)])),
   ...Object.fromEntries(ITEM_KEYS.map((key, i) => ['Digit' + key, 'item' + i])),
   KeyZ: 'health', KeyX: 'mana',

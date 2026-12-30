@@ -49,7 +49,7 @@
 .uses-touch .battle-strip.is-pocket { left: 50%; translate: -50% 0; }
 .uses-touch .is-pocket .battle-menu { left: 50%; translate: -50% 0; }
 @media (orientation: landscape) and (pointer: coarse) {
-  .uses-touch .battle-strip.is-pocket { left: 150px; translate: none; }
+  .uses-touch .battle-strip.is-pocket { left: calc(150px + env(safe-area-inset-left)); translate: none; }
   .uses-touch:has(.hud-directions) { --stick-rest: 68px; }
   .uses-touch:has(.hud-directions) .battle-strip.is-pocket { left: 8px; }
   .uses-touch:has(.hud-directions) .is-pocket .battle-menu { left: 0; translate: none; }

@@ -544,6 +544,19 @@
 .travel-actions { position: absolute; display: flex; gap: 8px; right: max(12px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); pointer-events: auto; z-index: 12; }
 .travel-actions button { touch-action: none; user-select: none; font-size: 14px; min-height: 50px; min-width: 62px; --edge: #edc57f; --face: #172338; }
 .travel-actions button:active { --face: #20635d; }
+.travel-limit {
+  position: absolute; left: 0; bottom: 100%; padding: 2px 6px; border-radius: 4px;
+  background: #0a1125e8; font-size: 12px; color: #ffe8bc; white-space: nowrap;
+}
+.travel-actions button:disabled { opacity: .65; }
+.uses-touch .hud-tools { width: min(160px, 44vw); max-width: none; }
+.uses-touch .hud-tool-row { width: 100%; }
+.uses-touch .hud-tool-row button { min-width: 0; flex: 1; padding: 0; }
+.uses-touch .hud-tool-row button span { display: none; }
+.uses-touch .hud-floor { margin-left: auto; }
+@media (max-width: 550px) {
+  .uses-touch .hud-party { width: min(56vw, calc(100vw - var(--left) - var(--right) - min(160px, 44vw) - 6px)); }
+}
 /* Walking and combat controls share the screen. The route chooser on
    repeat runs sits above the actual height of the two hotbar rows. */
 .combat-hud.on-road:not(.uses-touch) {
@@ -577,13 +590,58 @@
   .travel-row .travel-actions { gap: 4px; }
   .travel-row .travel-actions button { min-width: 48px; padding-inline: 3px; }
 }
-/* Short landscape screens need room for the health panel above the controls. */
-@media (orientation: landscape) and (max-height: 355px), (orientation: landscape) and (max-width: 560px) {
+/* Reserve the left side for health, travel and the stick even with a full party. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .uses-touch { --party-width: clamp(164px, 24vw, 248px); }
+  .uses-touch .hud-party { width: var(--party-width); grid-template-columns: minmax(0, 1fr); }
+  .combat-hud.uses-touch .boss-plate {
+    left: calc(var(--left) + var(--party-width) + 6px); right: calc(var(--right) + 166px);
+    width: auto; max-width: 44vw; margin-inline: auto; transform: none;
+  }
+  .uses-touch.has-boss .hud-party .worn-row { top: 80px; left: calc(100% + 6px); }
+  .uses-touch .hud-party > .hud-allies {
+    width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px;
+  }
+  .uses-touch .hud-party li > div:first-of-type { font-size: 12px; gap: 2px; }
+  .uses-touch .hud-party li .bar { height: 5px; }
+  .uses-touch .hud-party .support-status { display: none; }
+  .uses-touch .hud-party .support-controls { grid-column: auto; order: 1; justify-content: center; }
+  .uses-touch .support-controls span { display: none; }
+  .uses-touch .support-controls button { min-height: 24px; font-size: 11px; }
+  .uses-touch .hud-party .support-ally { padding: 2px; }
+  .uses-touch .hud-party .support-ally b { display: none; }
+  .uses-touch .hud-party .worn-row {
+    position: absolute; top: 0; left: calc(100% + 6px); max-width: 23vw;
+  }
+  .uses-touch.on-road .travel-limit {
+    inset: 0 auto 0 0; width: 116px; display: grid; place-items: center;
+    background: var(--plate); border: 1px solid var(--rim); border-radius: 8px;
+  }
+  .uses-touch.on-road .travel-actions button:disabled { visibility: hidden; }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  .uses-touch .hud-party[data-grouped] .hud-hero { row-gap: 2px; padding-block: 4px; }
+  .uses-touch .hud-party[data-grouped] .exp-caption { display: none; }
+}
+@media (orientation: landscape) and (max-height: 379px) {
+  .uses-touch.has-boss .hud-party:has(.hud-allies-large) .worn-row { left: 224px; }
+  .uses-touch .boss-title h2 { font-size: 15px; }
+  .uses-touch .boss-title { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .uses-touch.on-road .hud-party > .hud-allies-large {
+    width: 220px; max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px; padding: 2px;
+  }
+  .uses-touch.on-road .hud-allies-large .support-ally { padding: 1px 2px; }
+  .uses-touch.on-road .hud-allies-large .support-controls { grid-column: span 2; gap: 4px; }
+  .uses-touch.on-road .hud-allies-large .support-controls button { flex: 1; }
+  .uses-touch.on-road .hud-party:has(.hud-allies-large) .exp-combat { display: none; }
+}
+@media (orientation: landscape) and (max-height: 379px), (orientation: landscape) and (max-width: 560px) {
   .uses-touch.on-road { --stick-rest: 8px; }
   .uses-touch.on-road .hud-stick { width: 96px; height: 96px; }
   .uses-touch.on-road .hud-stick > div { inset: 22px; }
   .travel-row { --travel-bottom: calc(112px + env(safe-area-inset-bottom)); }
-  .uses-touch.on-road .battle-strip.is-pocket { left: 120px; bottom: max(5px, env(safe-area-inset-bottom)); }
+  .uses-touch.on-road .battle-strip.is-pocket { left: calc(120px + env(safe-area-inset-left)); bottom: max(5px, env(safe-area-inset-bottom)); }
 }
 @media (max-width: 700px) {
   .uses-touch .hud-directions { bottom: calc(168px + env(safe-area-inset-bottom)); padding: 6px; }
@@ -625,6 +683,7 @@
   .uses-touch:has(.hud-allies-large) .hud-stick { width: 96px; height: 96px; }
   .uses-touch:has(.hud-allies-large) .hud-stick > div { inset: 22px; }
   .uses-touch:has(.hud-allies-large) { --stick-rest: 8px; }
+  .uses-touch:has(.hud-allies-large) .travel-row { --travel-bottom: calc(112px + env(safe-area-inset-bottom)); }
 }
 @media (max-height: 355px) and (min-width: 551px) {
   .hud-party:has(.hud-allies-large) .exp-caption { display: none; }
@@ -638,7 +697,7 @@
   .combat-hud.uses-touch.on-road .hud-directions > div:first-child { display: none; }
   .uses-touch .hud-directions { bottom: max(10px, env(safe-area-inset-bottom)); max-width: calc(100vw - 304px); }
   .uses-touch .hud-directions .slab-btn { padding: 5px 8px; font-size: 14px; }
-  .hud-party:has(.hud-allies-large) .worn-row {
+  .combat-hud:not(.uses-touch) .hud-party:has(.hud-allies-large) .worn-row {
     position: absolute; top: calc(100% + 5px); left: 114px; width: 31vw; max-width: none;
   }
   .hud-party .worn-row .worn-top svg { width: 18px; height: 18px; }

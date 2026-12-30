@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ENEMIES, MINIBOSS_SCALE, PATTERNS, packPoint, patrolPoint } from '@ascension/shared';
+import { ENEMIES, MINIBOSS_SCALE, PATTERNS, SPRINT, packPoint, patrolPoint } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
 import { rollRewards } from '../src/game/loot.js';
 import { cast, hero, press, run } from './support/arena.js';
@@ -262,6 +262,34 @@ it('requires entering the miniboss chamber and keeps the chief in it after a pus
   arrive(f,edge);
   expect(Math.hypot(foe.x - c.x, foe.z - c.z)).toBeLessThanOrEqual(c.r);
   expect(f.marks(foe)).toEqual([]);
+});
+
+it('keeps road sprint and jump available to a teammate outside an active chamber', () => {
+  const f = start(91, 2);
+  const [inside, outside] = f.heroes;
+  arrive(f, f.atlas.camps[0], inside);
+  expect(f.stage).toBe('wave');
+  for (const h of f.heroes) {
+    press(f, h, 'jump');
+    h.movedAt = f.now - .08;
+    h.slack = 0;
+    const z = h.z;
+    press(f, h, 'in', f.now, { z: z - 4, sprint: true });
+    const pace = h === inside ? 1 : f.lab.pace * SPRINT;
+    expect(z - h.z).toBeCloseTo(h.speed * .08 * 1.08 * pace);
+  }
+  expect(inside.landAt > f.now).toBe(false);
+  expect(outside.landAt).toBeGreaterThan(f.now);
+});
+
+it('allows jumping while fighting a roaming pack on the road', () => {
+  const f = start(55);
+  arrive(f, f.atlas.packs[0]);
+  expect(f.stage).toBe('wave');
+  const [h] = f.heroes;
+  press(f, h, 'jump');
+  expect(h.landAt).toBeGreaterThan(f.now);
+  expect(h.safe).toHaveLength(0);
 });
 
 it('keeps combat local to each scout and clears split camps independently', () => {

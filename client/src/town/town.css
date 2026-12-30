@@ -481,7 +481,7 @@
 .town-chat:not(.is-open) .town-lines li { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .is-wide .town-chat:not(.is-open) li:nth-last-child(n + 6), .is-compact .town-chat:not(.is-open) li:nth-last-child(n + 4) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 .town-chat:not(.is-open) .town-lines button { pointer-events: none; }
-.town-chat:not(.is-open) .town-lines li { animation: town-fade 16s linear both; }
+.town-chat:not(.is-open) .town-lines li { animation: town-fade 5s linear both; }
 .town-chat:not(.is-open) .town-lines li > span, .town-note {
   padding: 0.1rem 0.5rem;
   background: #101624e6;

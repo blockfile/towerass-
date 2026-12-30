@@ -18,6 +18,7 @@ import { cx, number, runTime, SLOT_KEYS as KEYS } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
 import { boundArt } from '../art/bound.js';
 import TravelActions from '../components/TravelActions.jsx';
+import FullScreenButton from '../components/FullScreenButton.jsx';
 import Route from './Route.jsx';
 import AtlasRoute from './AtlasRoute.jsx';
 import { net } from '../net/socket.js';
@@ -319,7 +320,7 @@ function Allies({ game, allies, compact, selected }) {
     </HoverTip>
   ));
   return (
-    <ul aria-label="Party health" data-support={support ? '' : undefined} className={cx('grid', support && 'hud-support', large ? 'hud-allies-large w-52 gap-1' : compact ? 'w-36 gap-1.5' : 'w-52 gap-2.5')}>
+    <ul aria-label="Party health" data-support={support ? '' : undefined} className={cx('grid hud-allies', support && 'hud-support', large ? 'hud-allies-large w-52 gap-1' : compact ? 'w-36 gap-1.5' : 'w-52 gap-2.5')}>
       {support && <li className="support-controls">
         <span>Target</span>
         <button type="button" aria-pressed={selected == null} title="Clear selection and aim at a hero" onClick={(e) => pick(e, null)}>Aim</button>
@@ -344,7 +345,7 @@ function Allies({ game, allies, compact, selected }) {
 }
 
 /** The left thumb: a stick that appears where it lands, within `area`. `left` and `rest` are where it waits, from the left and the bottom edge. */
-export function Stick({ game, area = 'inset-y-0 left-0 w-1/2', left = 14, rest = '30px' }) {
+export function Stick({ game, area = 'inset-y-0 left-0 w-1/2', left = 'max(14px, env(safe-area-inset-left))', rest = '30px' }) {
   const [at, setAt] = useState(null);
   const knob = useRef();
   const move = (e) => {
@@ -471,8 +472,9 @@ function HudTools({ arena, floor, monsterLevel, difficulty, size, onSize, sound,
   return (
     <div className="hud-tools">
       <div className="hud-tool-row">
+        <FullScreenButton className="hud-full-screen" />
         <button type="button" onClick={onSize} aria-label={'HUD size: ' + size} title={'HUD size: ' + size + ' · Click to change'}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M8 9h8v6H8z" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6 9h5m-5 3h3m5 3h4" /></svg>
           <span>{size}</span>
         </button>
         <button type="button" aria-pressed={sound} onClick={onSound} aria-label={sound ? 'Sound on' : 'Sound off'} title={sound ? 'Mute sound' : 'Enable sound'}>
@@ -571,7 +573,7 @@ export default function Hud({ game, leave, chatSlot }) {
   const idle = me.down || s.offline || me.statuses.some((x) => stopsHero(x.id));
   const items = s.bar && !s.puzzle && !game.over && <ItemBar game={game} bar={s.bar} compact={pocket} idle={idle} boss={ENEMIES[s.boss?.enemyId]} />;
   return (
-    <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', s.boss && 'has-boss', game.onSpan && 'on-span', game.travelling && 'on-road')} data-size={size}>
+    <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', s.boss && 'has-boss', game.onSpan && 'on-span', game.onApproach && 'on-road')} data-size={size}>
       <div className={cx('edge is-focus', me.focus && 'is-on')} />
       <div className={cx('edge is-unseen', me.statuses.some((x) => x.id === 'veil') && 'is-on')} />
       <AtFeet game={game} me={me} />
@@ -589,16 +591,16 @@ export default function Hud({ game, leave, chatSlot }) {
         ? <AtlasRoute game={game} touch={touch} remaining={s.remaining} miniboss={s.boss?.miniboss} />
         : <Route game={game} touch={touch} remaining={s.remaining} />)}
       {!game.over && s.encounters.length > 0 && <EncounterPanel game={game} encounters={s.encounters} />}
-      {touch && game.travelling && !game.over && (
+      {touch && game.onApproach && !game.over && (
         <div className="travel-row">
-          <TravelActions input={game.input} jump={(e) => game.input.tap('jump', e.timeStamp)} />
+          <TravelActions input={game.input} inRoom={!game.travelling} jump={(e) => game.input.tap('jump', e.timeStamp)} />
           <div className="travel-chat-slot" ref={chatSlot} />
         </div>
       )}
       {game.me && (!game.path || game.stage === 'wave') && (
         <div className="hud-bound">
           {s.exposure > 0 && <div className="text-gold"><span className="max-sm:sr-only">Enemies take </span>+{s.exposure}% damage</div>}
-          {Object.entries(game.me.bound).map(([key, b]) => <div key={key}>{key === 'space' && !touch ? 'Space' : ({ space: 'Dodge', parry: 'Parry', blow: 'Attack', draught: 'Potion', help: 'Resurrection' })[key]} · {BOUND[b.id].name}</div>)}
+          {Object.entries(game.me.bound).map(([key, b]) => <div key={key}>{key === 'space' && !touch ? (game.travelling ? 'Shift' : 'Space') : ({ space: 'Dodge', parry: 'Parry', blow: 'Attack', draught: 'Potion', help: 'Resurrection' })[key]} · {BOUND[b.id].name}</div>)}
         </div>
       )}
 

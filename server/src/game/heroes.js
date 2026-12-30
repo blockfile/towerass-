@@ -4,7 +4,7 @@ import { healingFactor, healCards, incoming, cardDefense, damaged } from './card
 /** What heroes do and suffer apart from their skills: moving, answering blows, potions, wounds, falling. Methods of Fight. */
 import {
   ANSWER_TIME, ANSWER_GAP, CHAIN_TIME, SOONER, ANSWER, DODGE, FOCUS, HP_REGEN, hpRegenRate, manaRegen, MAX_REWIND, PARRY, POTIONS, POTION_GAP, ROOM_REVIVE_HP,
-  SPRINT, dodgeRecharge, evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, pressureBonus, statFactor, statsOf,
+  SPRINT, canTravel, dodgeRecharge, evasion, heroControlled, inShape, mitigation, moveSpeed, perfectBonus, pressureBonus, statFactor, statsOf,
 } from '@ascension/shared';
 import { onPerfect } from './techniques.js';
 import { rally } from './journey.js';
@@ -92,7 +92,9 @@ export const heroes = {
   move(h, m) {
     if (h.down || this.shut?.climb != null || m.at < h.jumpedAt) return;
     const at = Math.max(h.movedAt, this.timeOf(m.at));
-    const speed = (at < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed) * (this.stage === 'way' ? this.lab.pace * (m.sprint && !this.shut ? SPRINT : 1) : at < h.glideUntil ? h.bound.space.pace : 1);
+    const road = canTravel(this.stage, this.lab, h, this.atlas?.camps);
+    const pace = road ? this.lab.pace * (m.sprint && !this.shut ? SPRINT : 1) : at < h.glideUntil ? h.bound.space.pace : 1;
+    const speed = (at < h.fastUntil ? Math.max(h.fast, h.speed) : h.speed) * pace;
     h.slack = Math.min(speed * 0.4, h.slack + speed * 1.08 * (at - h.movedAt));
     if (at > h.extraUntil) h.extra = 0;
     const [tx, tz] = this.ground.place(m.x, m.z);

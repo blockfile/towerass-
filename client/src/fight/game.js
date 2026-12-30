@@ -5,7 +5,7 @@
  *   - plays warnings, blows and shots on the shared clock, so what flashes on screen is what the server judges.
  */
 import * as THREE from 'three';
-import { BOULDER, MINIBOSS_SCALE, PVP, SPAN } from '@ascension/shared';
+import { BOULDER, MINIBOSS_SCALE, PVP, SPAN, canTravel } from '@ascension/shared';
 import { frameRoom } from '../three/roomMask.js';
 import {
   ARENA, BOUND, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, hpRegenRate, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
@@ -13,6 +13,7 @@ import {
 import { raisedMonsters } from './raised.js';
 import { climb, frameClimb } from './climb.js';
 import { keyOrder } from './keys.js';
+import { movementTime, nextReport, remotePosition } from './movement.js';
 import { leaveWay, loadWay, walk, wayEvent } from './way.js';
 import { beginJump, jumpHeight } from '../three/travel.js';
 import { Actor } from '../three/actor.js';
@@ -804,7 +805,7 @@ export class Game {
         if (u && e.by === this.me?.id) this.float(u, 'MISS', 'miss');
         break;
       case 'jump':
-        if (!mine && u && this.travelling) beginJump(u.actor, net.now() - e.at);
+        if (!mine && u && this.onApproach) beginJump(u.actor, net.now() - e.at);
         break;
       case 'evade':
         if (!u) break;
@@ -990,8 +991,9 @@ export class Game {
   onStage({ stage, walked = 0 }) {
     this.walked = walked;
     if (stage === 'breath' && stage !== this.stage) doorSound('stairs');
-    if (this.stage === 'way' && stage !== 'way') this.endTravel();
+    const wasApproach = this.onApproach;
     this.stage = stage;
+    if (wasApproach && !this.onApproach) this.endTravel();
     if (stage === 'won' || stage === 'lost') {
       for (const id of [...this.marks.keys()]) this.unwarn(id);
       this.shots.clear();
@@ -1326,8 +1328,12 @@ export class Game {
 
   // ================================================================ what the player does
 
+  get onApproach() {
+    return (this.stage === 'way' || (this.stage === 'wave' && !!this.path?.navigation))
+      && !this.path?.gate?.at && !this.path?.puzzle;
+  }
   get travelling() {
-    return this.stage === 'way' && !this.path?.gate?.at && !this.path?.puzzle;
+    return this.onApproach && canTravel(this.stage, this.path?.lab, this.me, this.encounters.find(e => e.atlas)?.markers);
   }
   get actionsReady() {
     return !this.path || this.stage === 'wave' || this.travelling;
@@ -1593,7 +1599,7 @@ export class Game {
     }
     if (this.me) {
       const climbing = this.path?.gate?.climb != null && this.path.gate.list;
-      if (this.input && !climbing && !this.path?.puzzle) this.steer(dt, now);
+      if (this.input && !climbing && !this.path?.puzzle) this.steer(dt, now, movementTime(rawDt));
       this.follow(now, dt);
       if (climbing) climb(this, now);
     }
@@ -1627,7 +1633,7 @@ export class Game {
     for (const w of this.watchers) w(now);
   }
 
-  steer(dt, now) {
+  steer(dt, now, elapsed) {
     const m = this.me;
     m.down = m.u.down;
     if (m.charges < m.maxCharges && now >= m.chargeAt) {
@@ -1649,7 +1655,8 @@ export class Game {
       net.send({ t: 'glide.end' });
     }
     if (m.glide && !ix && !iz) [ix, iz] = [m.glide.dx, m.glide.dz];
-    const sprint = this.travelling && this.input.held.has('sprint');
+    const road = this.travelling;
+    const sprint = road && this.input.held.has('sprint');
     let going = 0;
     if (m.dash && now < m.dash.until) {
       m.x += m.dash.x * m.dash.speed * dt;
@@ -1657,7 +1664,7 @@ export class Game {
     } else {
       m.dash = null;
       const speed = moveSpeed(m.stats, m.u.value('swift'), m.u.value('slow')) * (now < m.lockUntil ? 0.35 : now < m.busyUntil ? (m.stride ?? 0.5) : 1) * (m.glide ? m.bound.space.pace : 1);
-      const step = speed * dt * (this.stage === 'way' ? this.path.lab.pace : 1) * (sprint ? SPRINT : 1);
+      const step = speed * elapsed * (road ? this.path.lab.pace : 1) * (sprint ? SPRINT : 1);
       [m.x, m.z] = this.ground.step(m.x, m.z, ix * step, iz * step);
       going = Math.hypot(ix, iz);
       for (const f of this.foes()) {
@@ -1688,8 +1695,9 @@ export class Game {
       const fired = repeat && this.cast(m.repeat.id, at, false, null, true);
       if (!fired && this.input.held.has('attack')) this.cast(m.skills[0], at);
     }
-    if (now - this.sentAt > 0.048) {
-      this.sentAt = now;
+    const report = nextReport(this.sentAt, now);
+    if (report !== this.sentAt) {
+      this.sentAt = report;
       net.send({ t: 'in', ...this.where(), ...(sprint && { sprint }), yaw: Math.round(m.yaw * 100) / 100, at: now });
     }
   }
@@ -1725,14 +1733,17 @@ export class Game {
           } else {
             if (v && then > v.b) u.override = null;
             if (u.override) Object.assign(u, { x: v.x1, z: v.z1 });
-            else Object.assign(u, { x: lerp(ra[1], rb[1], k), z: lerp(ra[2], rb[2], k) });
+            else if (u.kind !== 'hero' || u === m.u || u.down || v || !remotePosition(this.frames, i, u.id, k, u)) {
+              u.x = lerp(ra[1], rb[1], k);
+              u.z = lerp(ra[2], rb[2], k);
+            }
             o.position.y = 0;
           }
           const yaw = now < (u.rollUntil ?? 0) ? u.rollYaw : turnTo(ra[3], rb[3], k);
           u.yaw = turnTo(u.yaw, yaw, 1 - Math.exp(-20 * dt));
           const speed = Math.hypot(u.x - px, u.z - pz) / Math.max(dt, 0.001);
           u.pace = damp(u.pace ?? 0, speed, 12, dt);
-          u.actor.sprinting = this.travelling && u.pace > u.view.speed * this.path.lab.pace * 1.18;
+          u.actor.sprinting = this.onApproach && u.pace > u.view.speed * this.path.lab.pace * (u.actor.sprinting ? 1.12 : 1.28);
           u.actor.running = u.pace > 0.6 && !u.override ? Math.min(1, u.pace / 3) : 0;
         }
       }
@@ -1992,7 +2003,7 @@ export class Game {
       exposure: !this.arenaMode && (this.stage === 'wave' || this.stage === 'boss') ? Math.round((exposure(now - this.walked) - 1) * 100) : 0,
       encounters: this.encounters, puzzle: this.path?.puzzle ?? null,
       remaining: this.stage === 'wave' ? this.foes().length : 0,
-      stage: this.stage, route: this.path && (this.stage === 'way' || this.path.atlas) ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.votes, this.path.finds, Math.floor(now)] : null,
+      travelling: this.travelling, stage: this.stage, route: this.path && (this.stage === 'way' || this.path.atlas) ? [Math.round(m.x * 2), Math.round(m.z * 2), this.path.auto, this.path.gate, this.path.votes, this.path.finds, Math.floor(now)] : null,
       freeCasts: m.freeCasts,
       me: {
         lockedSkill: m.stats.cards?.usher ? null : m.grantedSkill,

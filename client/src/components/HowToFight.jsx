@@ -7,7 +7,8 @@ import { Button, Dialog } from './ui.jsx';
 
 const KEYS = [
   [['W', 'A', 'S', 'D'], 'Move'],
-  [['Space'], 'Dodge'],
+  [['Shift'], 'Dodge'],
+  [['Space'], 'Jump on roads, dodge in rooms'],
   [['Mouse'], 'Aim'],
   [SLOT_KEYS, 'Skills'],
   [['Left click'], 'Attack'],

@@ -149,7 +149,7 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
             <Chart game={game} markers={markers} target={target} choose={choose} />
             <div className="atlas-key"><span>◆ Camp</span><span>♛ Miniboss</span><span>▲ Nearby trap</span><span>● Pack</span><span>★ Rare</span><span>● Ally</span></div>
             <p className="atlas-guide">Select a destination to follow it. Move to stop.
-              {walking && !touch && <><br />Space to jump · Hold Tab to sprint</>}
+              {game.travelling && !touch && <><br />Space to jump · Hold Tab to sprint · Shift to dodge</>}
             </p>
           </div>
           <div className="atlas-stops">
@@ -187,7 +187,7 @@ export default function AtlasRoute({ game, touch, remaining, miniboss }) {
         {regroup && <button type="button" onClick={() => travel('regroup')}>Regroup at stairs</button>}
       </div>}
       </aside>
-      {hazard && <div className="atlas-alert" role="status">{hazard.label || 'Trap'} · {walking ? 'Jump or run clear' : 'Dodge or move clear'}</div>}
+      {hazard && <div className="atlas-alert" role="status">{hazard.label || 'Trap'} · {game.travelling ? 'Jump or run clear' : 'Dodge or move clear'}</div>}
     </>
   );
 }

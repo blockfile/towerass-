@@ -3,6 +3,7 @@ import { CHAT_LIMIT } from '@ascension/shared';
 import { Glyph } from '../components/icons.jsx';
 import { Button } from '../components/ui.jsx';
 import { cx } from '../lib/format.js';
+import { useChatPreviews } from '../lib/chatPreview.js';
 import { net } from '../net/socket.js';
 import { Close, Key } from './parts.jsx';
 import { useMuted, useTown } from './store.js';
@@ -25,6 +26,7 @@ export default function Chat({ town, open, onOpen, onClose, onPick, compact, hid
   const sent = useRef('');
   const wasOpen = useRef(false);
   const shown = lines.filter((l) => !muted[l.characterId]);
+  const recent = useChatPreviews(shown);
   const last = shown.at(-1)?.key;
 
   useEffect(() => {
@@ -71,7 +73,7 @@ export default function Chat({ town, open, onOpen, onClose, onPick, compact, hid
         </header>
       )}
       <ol ref={list} role="log" aria-live="polite" aria-label="Messages" tabIndex={open ? 0 : -1} className="town-lines scroll-thin">
-        {shown.map((l) => (
+        {(open ? shown : recent).map((l) => (
           <li key={l.key}>
             {l.note ? <span className="text-bone-dim italic">{l.note}</span> : (
               <span>

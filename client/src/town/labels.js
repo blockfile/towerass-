@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 import { clamp } from '../three/kit.js';
 import { firstWall } from './sight.js';
+import { CHAT_PREVIEW_MS } from '../lib/chatPreview.js';
 import './labels.css';
 
-const SPEECH = 6000;
 const PARTY = '<svg viewBox="0 0 24 24"><path d="M8.5 2l3.4 2.2v4.1l-1.7 2.4 5 2.5v8.3H1.8v-8.3l5-2.5-1.7-2.4V4.2z"/><path d="M16 4l3 2v3.4l-1.4 1.9 4.9 2.2v8h-5.6v-9.2l-3-1.6V6z" opacity=".75"/></svg>';
 /** Fully readable up to `near`, a little fainter towards `far`, and not there beyond it: a name is legible or absent. */
 const REACH = { hero: { near: 20, far: 42 }, folk: { near: 16, far: 30 }, me: { near: 99, far: 100 }, place: { near: 34, far: 62 } };
@@ -99,7 +99,7 @@ export class Labels {
   say(t, text) {
     const el = make('p', 'town-say', text);
     t.says.append(el);
-    t.lines.push({ el, until: performance.now() + SPEECH });
+    t.lines.push({ el, until: performance.now() + CHAT_PREVIEW_MS });
     while (t.lines.length > 2) t.lines.shift().el.remove();
     t.w = 0;
     this.sortAt = 0;

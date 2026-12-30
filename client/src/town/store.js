@@ -1,5 +1,6 @@
 /** What the town's screen shows. The engine (world.js) writes it, React reads it. */
 import { create } from 'zustand';
+import { CHAT_PREVIEW_MS } from '../lib/chatPreview.js';
 
 const FRESH = {
   /** Loading the scene, joining the town, live, then entering a building. */
@@ -35,7 +36,7 @@ export const useTown = create(() => FRESH);
 export const resetTown = () => useTown.setState(FRESH, true);
 
 let next = 1;
-export const addChat = (line) => useTown.setState((s) => ({ chat: [...s.chat, { key: next++, ...line }].slice(-60) }));
+export const addChat = (line) => useTown.setState((s) => ({ chat: [...s.chat, { key: next++, ...line, previewUntil: performance.now() + CHAT_PREVIEW_MS }].slice(-60) }));
 
 // ---- muting: kept in this browser, by hero
 
