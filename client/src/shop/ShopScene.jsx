@@ -111,13 +111,13 @@ function Aisle({ character, merchant, player, target, paused, onArrive, onFrame 
   useLayoutEffect(() => {
     const crowd = new Crowd(group.current);
     const now = { now: true, grown: true };
-    const look = { ...lookOf(character.items), job: character.job };
+    const look = { ...lookOf(character.items), job: character.job, gender: character.gender };
     const hero = crowd.add({ ...player.current, classId: character.classId, look }, now);
     const keeper = crowd.add({ classId: merchant.model, look: DRESS[merchant.id], armed: false, x: 0, z: NPC_Z }, now);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) keeper.fig.play('wave');
     actors.current = { crowd, hero, keeper };
     return () => crowd.dispose();
-  }, [character.classId, character.items, character.job, merchant, player]);
+  }, [character.classId, character.items, character.job, character.gender, merchant, player]);
 
   useFrame(({ camera, size, clock }, delta) => {
     const { crowd, hero, keeper } = actors.current;

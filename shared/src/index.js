@@ -9,6 +9,7 @@ export { WRAITH, raisedLimit, raisedPower } from './necromancy.js';
 export * from './buffs.js';
 export * from './build.js';
 export * from './classes.js';
+export * from './floorDesigns.js';
 export * from './foes.js';
 export * from './properties.js';
 export * from './rareTraits.js';

@@ -8,7 +8,7 @@ import { ensureCollections, startEmbedded } from '../src/db/connect.js';
 import { log } from '../src/lib/logger.js';
 import { Character, Item, RewardGrant } from '../src/models/index.js';
 import { createLive } from '../src/net/live.js';
-import { heroSummary, settleFight, startFight, voidFight } from '../src/services/fights.js';
+import { arenaHero, heroSummary, settleFight, startFight, voidFight } from '../src/services/fights.js';
 import { Fight } from '../src/game/fight.js';
 import { FakeFight } from './support/fakeFight.js';
 
@@ -236,6 +236,22 @@ describe('accounts and heroes', () => {
     expect(replies.map((r) => [r.status, r.body.error?.code])).toEqual(replies.map(() => [400, 'invalid']));
     expect(logged).not.toHaveBeenCalled();
     logged.mockRestore();
+  });
+
+  it('preserves gender through account, party and arena views, including legacy heroes', async () => {
+    const { agent, me } = await player('archer');
+    expect(me.character.gender).toBeUndefined();
+    const create = gender => agent.post('/api/characters').send({ name: 'A'+unique(), classId:'archer', gender });
+    await create('invalid').expect(400);
+    for (const gender of ['male','female']) {
+      const c = (await create(gender).expect(201)).body.me.character;
+      const saved = (await agent.get('/api/me')).body;
+      expect(saved.character.gender).toBe(gender);
+      expect(saved.characters.find(h => h.id === c.id).gender).toBe(gender);
+      expect((await heroSummary(c.id)).look.gender).toBe(gender);
+      expect((await arenaHero(c.id)).look.gender).toBe(gender);
+      expect(c.stats).toEqual(me.character.stats);
+    }
   });
 
   it('creates heroes with starter gear, unique names and a limit', async () => {

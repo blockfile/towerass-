@@ -607,8 +607,8 @@ export default function Hud({ game, leave, chatSlot }) {
   const pocket = touch || !game.actionsReady;
   /** Nothing can be done: no key may look ready. */
   const idle = me.down || s.offline || me.statuses.some((x) => stopsHero(x.id));
-  const canSwitch = s.bar && (s.bar.keys.some(Boolean) || (me.classId === 'archer' && (s.bar.quiver || Object.values(s.bar.arrows ?? {}).some(Boolean))));
-  const items = (!minimal || canSwitch) && s.bar && !s.puzzle && !game.over && <ItemBar game={game} bar={s.bar} compact={pocket} idle={idle} boss={ENEMIES[s.boss?.enemyId]} />;
+  const canSwitch = s.bar && (s.bar.keys.some(k => k?.gear && !k.missing) || (me.classId === 'archer' && (s.bar.quiver || Object.values(s.bar.arrows ?? {}).some(Boolean))));
+  const items = canSwitch && !s.puzzle && !game.over && <ItemBar game={game} bar={s.bar} compact={pocket} touch={touch} idle={idle} boss={ENEMIES[s.boss?.enemyId]} />;
   return (
     <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', minimal && 'is-minimal', s.boss && 'has-boss', game.onSpan && 'on-span', game.onApproach && 'on-road')} data-size={size}>
       <div className={cx('edge is-focus', me.focus && 'is-on')} />

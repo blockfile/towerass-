@@ -197,6 +197,11 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   const bard = classId === 'bard';
   const rig = skeleton({ shoulder: classId === 'warrior' ? 0.33 : 0.285 });
   const j = rig.joints;
+  // Keep the same joints, weapon reach and collision capsule on both rigs.
+  if (look.gender === 'female') {
+    j.chest.scale.x = .93;
+    j.head.scale.x = 1.04;
+  }
   const glows = [];
   if (colors && !necromancer) regalia(j, colors, metal, glows);
   const rank = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
@@ -358,11 +363,11 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
   }
 
   // --- head
-  const headParts = necromancer ? [] : portrait(j,classId,skin,solid,palette && shade(palette.dark,.72), knight && !helmet.missing);
+  const headParts = necromancer ? [] : portrait(j,classId,skin,solid,palette && shade(palette.dark,.72), knight && !helmet.missing, look.gender);
   const helm = TRIM[helmet.rarity];
   const helmPlate = palette ? plateColor : plateOf(classId, helmet.region);
   const crest = rank[helmet.rarity];
-  if (necromancer) headParts.push(...necromancerHood(j, c, look.job, helm, crest, solid, glows, metal));
+  if (necromancer) headParts.push(...necromancerHood(j, c, look.job, helm, crest, solid, glows, metal, look.gender));
   else if (classId === 'warrior') {
     if (!helmet.missing) headParts.push(
       form([[.255,.186,.179],[.314,.179,.174],[.378,.142,.147],[.416,.065,.081],[.419,.02]],helmPlate,{n:16}),

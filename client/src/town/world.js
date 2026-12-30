@@ -89,7 +89,7 @@ export class Town {
     // The town has lights of its own; one more would cost every surface in it.
     this.vfx.light.removeFromParent();
     this.root.add(this.vfx.object);
-    this.view = new TownCamera({ calm });
+    this.view = new TownCamera({ calm, touch: window.matchMedia('(hover: none) and (pointer: coarse)').matches });
     this.labels = new Labels(layer);
     this.glow = document.createElement('div');
     this.glow.className = 'town-glow';
@@ -114,7 +114,7 @@ export class Town {
     const start = this.from ? this.outside(this.from) : TOWN_SPAWN;
     const { character } = queryClient.getQueryData(['me']);
     this.me = { ...start, ox: 0, oz: 0, pace: 0, dx: 0, dz: 0, characterId: character.id, name: character.name };
-    this.me.body = this.crowd.add({ classId: character.classId, look: { ...lookOf(character.items), job: character.job }, ...start }, { now: true });
+    this.me.body = this.crowd.add({ classId: character.classId, look: { ...lookOf(character.items), job: character.job, gender: character.gender }, ...start }, { now: true });
     this.me.body.hidden = true;
     this.me.tag = this.labels.add('me', this.me, { name: 'You' });
     this.focus.set(start.x, 0, start.z);

@@ -1,3 +1,4 @@
+import { floorStyle, blend } from './floorStyle.js';
 import { landmarkShape } from './realmScenery.js';
 import { compactScene } from '../lib/graphics.js';
 import * as THREE from 'three';
@@ -19,18 +20,23 @@ const regions = {
   unknown:   ['#6a5596','#190f45','#695a88','#3b285e','#292956','#c179fb','#6a58ac','#62f6ef', 11],
 };
 
-// The route, weather, and silhouettes vary independently. Larger regions
-// cycle through five different lights as the party climbs.
-const weather = ['#fed4ac','#b9dcff','#ffd3ee','#9a91cd','#ffefa5'];
+// The two stands flank the same road. Keep some native scenery on the
+// skyline, then bring the guardian's landscape right up to the path.
 export function biome(id, floor = 1) {
-  const [haze, sky, sand, grass, shade, leaf, water, bloom, spacing] = regions[id];
-  const weatherId = (floor + Math.floor(floor/5)) % weather.length;
-  const light = weather[weatherId];
-  const tint = (c,k) => '#'+new THREE.Color(c).lerp(new THREE.Color(light),k).getHexString();
-  const meadow = id === 'entrance' || id === 'forest';
-  const paved = ['entrance','kings','celestial'].includes(id);
-  return { region:id, haze:tint(haze,.17), sky:tint(sky,id==='unknown' ? .025 : .085),
-    sand:tint(sand,.09), grass, shade, leaf, water, bloom, spacing, light, meadow, paved };
+  const style = floorStyle(floor);
+  const [haze,,sand,grass,shade,leaf,water,bloom,spacing] = regions[id];
+  const native = regions[style.scenery];
+  const meadow = style.scenery === 'forest' || id === 'forest' || id === 'entrance';
+  const paved = ['stone','steps','avenue','flags','rails'].includes(style.road);
+  const ground = blend(grass, native[3], .45);
+  return {
+    ...style, region:id, haze:blend(haze,style.horizon,.59),
+    sand:blend(blend(sand,native[2],.39),style.light,.13),
+    grass:blend(ground,style.cover,.39), shade:blend(shade,style.cover,.24),
+    leaf:blend(leaf,style.lamp,.35), bloom:blend(bloom,style.lamp,.55),
+    water:blend(water,style.pool,.85), spacing:Math.max(5.8,(spacing+native[8])*.5),
+    meadow, paved,
+  };
 }
 
 const ease = value => {
@@ -40,11 +46,28 @@ const ease = value => {
 
 // Signed distance from the actual collision capsules drives both the colour
 // boundary and the elevation. Leave the full walkable surface at foot height.
-export function relief(x, z, d, seed) {
+export function relief(x, z, d, seed, landform) {
+  // Shared clearance for the road mesh, actors, foliage and waterline.
+  if (d <= .35) return -.047;
   const ridge = Math.sin(.15*x + seed + Math.sin(.21*z)) + Math.cos(.156*z + .077*x);
   const rolling = Math.sin(x*.45 + z*.31) * Math.cos(z*.54 - seed);
-  const height = (.64 + ridge * 1.05 + rolling*.38) * ease((d-.35)/3.9);
-  return -.047 + height + ease((d-6)/20) * (5 + 3*ridge + rolling);
+  const bank = ease((d-.35)/3.9), far = ease((d-6)/20);
+  const crest = 5 + 3*ridge + rolling;
+  const soil = .64 + ridge*1.05 + rolling*.38;
+  switch (landform) {
+    case 'delta': return -.047 + bank*(.94*ridge-.64) + far*crest*.57;
+    case 'flats': return -.047 + bank*(.37*ridge-.19) + far*crest*.42;
+    case 'marsh': return -.047 + bank*(soil-.94) + far*crest*.68;
+    case 'islands': return -.047 + bank*(1.77*ridge-1.93) + far*(crest-4);
+    case 'caldera': return -.047 + bank*(soil-1.51) + ease((d-5)/9)*crest*1.33;
+    case 'ridge': return -.047 + bank*(ridge-.24) + far*(crest-3)*1.85;
+    case 'ravine': return -.047 + bank*(1.15+.54*ridge) + ease((d-3)/12)*(5+crest);
+    case 'terrace': {
+      const h = Math.max(0, d*.22+ridge*.48);
+      return -.047 + bank*(.22*soil+1.49*(Math.floor(h)+ease((h%1-.55)/.45)));
+    }
+    default: return -.047 + soil*bank + far*crest;
+  }
 }
 
 // Periodic value noise. A single small texture supplies both the fine speckle
@@ -69,8 +92,8 @@ function earth(p, clock, rng) {
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,maps);
     shader.uniforms.courses={value:p.paved ? 1 : 0};
-    shader.uniforms.fissure={value:p.region==='wastes' ? new THREE.Color('#fc4811') :
-      p.region==='unknown' ? new THREE.Color('#50ffd6').multiplyScalar(.34) : new THREE.Color(0)};
+    shader.uniforms.fissure={value:p.property==='fire' ? new THREE.Color('#fc4811') :
+      p.property==='shadow' ? new THREE.Color(p.lamp).multiplyScalar(.34) : new THREE.Color(0)};
     Object.assign(shader.uniforms, { wildTime: clock, pigment: { value: map },
       sand: { value: new THREE.Color(p.sand) }, meadow: { value: new THREE.Color(p.grass) } });
     shader.vertexShader = 'attribute float bank; varying vec3 groundP;\n' + shader.vertexShader.replace(
@@ -125,7 +148,7 @@ function terrain(s, p, clock, gap, seed, bounds) {
     for (let i=0; i<pos.count; i++) {
       const u = pos.getX(i), v = pos.getZ(i);
       bank[i] = gap(u,v);
-      pos.setY(i,relief(u,v,bank[i],seed));
+      pos.setY(i,relief(u,v,bank[i],seed,p.landform));
     }
     g.computeVertexNormals();
     g.setAttribute('bank', new THREE.BufferAttribute(bank,1));
@@ -171,12 +194,13 @@ export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
   const p = biome(region,id), rng = seeded(id * 413 + 98);
   const [x0,x1,z0,z1] = bounds.map((v,i) => Math.floor(v) + (i%2 ? 52 : -52));
   const clock = { value: 0 }, focus = { value: new THREE.Vector2() };
-  const sun = [-.57,.74,-.88];
+  const azimuth = id*2.4;
+  const sun = [Math.sin(azimuth),.74,Math.cos(azimuth)];
   s.haze(p.haze, 9, saver ? 48 : 65);
   s.light({ hemi: ['#fff7e4','#cabcd9',1.47], key: [p.light,2.17,sun], rim: ['#dfedff',.68,[5,7,9]] });
   const key = s.object.children.find(o => o.isDirectionalLight && o.castShadow);
   const offset = key.position.clone();
-  const sky = s.add(skyDome({ clouds: saver ? null : clock, radius: 115, zenith: p.sky, mid: p.sky, horizon: p.haze, glow: '#fff4c6', sun, glowPower: .88 }));
+  const sky = s.add(skyDome({ clouds: saver ? null : clock, radius: 115, zenith: p.sky, mid: p.sky, horizon: p.haze, glow: p.light, sun, glowPower: .88 }));
   terrain(s,p,clock,gap,id,[x0,x1,z0,z1]);
   if (!saver && p.meadow) {
     const shafts = [];
@@ -197,13 +221,13 @@ export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
     for (let i=x0+margin; i<x1-margin; i+=step) for (let j=z0+margin; j<z1-margin; j+=step) {
       const x = i+step*rng(), z = j+step*rng(), d = gap(x,z);
       if (d > 48 || (z < lab.stair.az && Math.abs(x-lab.stair.ax)<5)) continue;
-      const y = relief(x,z,d,id);
+      const y = relief(x,z,d,id,p.landform);
       if (y < -.54) continue;
       place(x,y,z,d,rng()*6.283);
     }
   };
   grid(p.spacing,0,(x,y,z,d,a) => {
-    const forest=region==='forest';
+    const forest=region==='forest' && p.scenery==='forest';
     if (d < (forest ? 1.96 : 3.6) || landmarks.some(([u,v]) => Math.abs(u-x)<4 && Math.abs(v-z)<4)) return;
     const r = Math.min(.6+rng()*.63,forest ? 1.3 : (d-.5)/3.5);
     trees[Number(rng()>.5)].push([x,y-.22,z,r,a,r*(.83+rng()*.48)]);
@@ -231,11 +255,16 @@ export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
   const layer = (g,list,range,inner) => groveLayer(s.object,g,list,range,clock,focus,inner);
   const lightModel = saver || compactScene();
   const visibility = lightModel ? groveView() : null;
-  const woodland = region==='forest';
+  const woodland = region==='forest' && p.scenery==='forest';
   const far = saver ? 46 : 59;
   const treeline = woodland ? (saver ? 12 : lightModel ? 17 : 26) : far;
   const layers = [
-    ...trees.map((list,i) => layer(landmarkShape(p,id+i,!!i,lightModel),list,treeline)),
+    ...trees.map((list,i) => {
+      const family = i ? region : p.scenery;
+      // Mixed stands use the cheaper tree geometry at distance.
+      const model = landmarkShape({...p,region:family},id+i,!!i,lightModel);
+      return layer(model,list,lightModel && family==='forest' && !woodland ? 29 : treeline);
+    }),
     ...(woodland ? trees.map((list,i) => layer(treeShape(p,id+i,null),list,far,treeline)) : []),
     layer(p.meadow ? meadowShape(p,'bush',id,lightModel) : landmarkShape(p,id,false,true,true),
       bushes,lightModel ? 21 : 32),

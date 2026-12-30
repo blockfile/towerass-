@@ -373,7 +373,7 @@ export default function Hero() {
   const worn = useMemo(() => Object.fromEntries(c.items.filter((i) => i.equipped).map((i) => [i.slot, i])), [c.items]);
   const bag = useMemo(() => c.items.filter((i) => !i.equipped), [c.items]);
   const gains = useMemo(() => new Map(c.items.map((i) => [i.id, gearChange(c, i)])), [c]);
-  const look = useMemo(() => ({ ...lookOf(Object.values(worn)), job: c.job }), [worn, c.job]);
+  const look = useMemo(() => ({ ...lookOf(Object.values(worn)), job: c.job, gender: c.gender }), [worn, c.job, c.gender]);
   useEffect(() => {
     if (makeRoom) setShowBag(true);
   }, [makeRoom]);

@@ -35,7 +35,7 @@ export default function TownView({ calm, from, onTown }) {
   useEffect(() => {
     const town = now?.town;
     if (!town || town.me.characterId !== character?.id) return;
-    const look = { ...lookOf(character.items), job: character.job };
+    const look = { ...lookOf(character.items), job: character.job, gender: character.gender };
     const body = town.me.body;
     if (JSON.stringify(body.look) !== JSON.stringify(look)) town.crowd.dress(body, look);
   }, [character, now]);

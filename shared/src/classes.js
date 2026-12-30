@@ -118,4 +118,6 @@ export const CLASSES = {
   },
 };
 
+// Cosmetic only. Older heroes have no selection and keep their original model.
+export const GENDERS = ['male', 'female'];
 export const CLASS_IDS = Object.keys(CLASSES);

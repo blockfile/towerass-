@@ -351,7 +351,7 @@ export default function JobTab({ c }) {
         {preview && <div className="grid gap-3">
           <div className="flex items-center gap-3">
             <div className="relative h-36 w-32 shrink-0 overflow-hidden rounded bg-radial from-slate-600 to-transparent">
-              <HeroView classId={c.classId} look={{ ...lookOf(c.items), job: preview.id }} distance={6.6} aim={1.15} />
+              <HeroView classId={c.classId} look={{ ...lookOf(c.items), job: preview.id, gender: c.gender }} distance={6.6} aim={1.15} />
             </div>
             <div className="grid gap-2">
               <strong className="text-verdigris">{preview.role} · Suggested training {preview.stats.join(' / ').toUpperCase()}</strong>

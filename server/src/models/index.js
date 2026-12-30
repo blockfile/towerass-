@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { IMBUEMENTS, CLASS_IDS, CURRENCY_IDS, DIFFICULTY_IDS, FLAWS, MARKET_KINDS, RARITY_IDS, SLOT_IDS, WALLET_KINDS } from '@ascension/shared';
+import { IMBUEMENTS, CLASS_IDS, GENDERS, CURRENCY_IDS, DIFFICULTY_IDS, FLAWS, MARKET_KINDS, RARITY_IDS, SLOT_IDS, WALLET_KINDS } from '@ascension/shared';
 
 const { Schema, model } = mongoose;
 const { ObjectId, Mixed } = Schema.Types;
@@ -52,6 +52,7 @@ export const Character = model('Character', new Schema({
   name: { type: String, required: true },
   nameKey: { type: String, required: true, unique: true },
   classId: { type: String, enum: CLASS_IDS, required: true },
+  gender: { type: String, enum: GENDERS },
   level: { type: Number, default: 1 },
   exp: count,
   gold: count,

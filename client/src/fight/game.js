@@ -101,7 +101,7 @@ export class Game {
     this.watchers = new Set();
     /** When each key was last pressed, for the HUD. */
     this.pressed = {};
-    this.view = new TrailCamera();
+    this.view = new TrailCamera({ touch: this.touchHud.matches });
     this.focus = new THREE.Vector3(0, 0, 5.35);
     this.near = 1;
     /** Whom the camera leans to and how much, and how far it moves on to have all in the picture that must be seen. */

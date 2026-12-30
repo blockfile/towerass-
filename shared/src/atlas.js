@@ -1,3 +1,4 @@
+import { floorDesign } from './floorDesigns.js';
 import { ATLAS } from './atlasData.js';
 import { WAY, compass } from './labyrinth.js';
 import { Rng } from './rng.js';
@@ -106,12 +107,34 @@ function graph(floorId, roads) {
     fields.push(i);
   }
   fields.sort((a, b) => main.indexOf(a) - main.indexOf(b));
+  // Keep each authored junction, branch and room. Stretch the open space
+  // across deltas, along ravines or on both axes for islands. Expanding
+  // about the spawn never shortens an existing gap or moves the entrance.
+  const { landform, road } = floorDesign(floorId);
+  const [sx,sz] = {
+    delta:[1.12,1], flats:[1.10,1], ravine:[1,1.12], ridge:[1,1.08],
+    caldera:[1.07,1.03], marsh:[1.06,1], terrace:[1.04,1.05],
+    islands:[1.07,1.07], valley:[1.03,1.02],
+  }[landform];
+  const origin = nodes[main[0]];
+  for (const p of nodes) {
+    p.x = origin.x + (p.x-origin.x)*sx;
+    p.z = origin.z + (p.z-origin.z)*sz;
+  }
+  const width = { avenue:3.22, flags:3, stone:2.87, steps:2.64, roots:2.68, trail:2.81, rails:2.73, bridge:LANE }[road];
+
   // One pack on every stretch of road, including short links between rooms.
   // Use the exposed length rather than the centres so nobody patrols inside a room.
-  const lanes = edges.map(([i,j]) => {
+  const lanes = edges.map(([i,j], index) => {
     const a = nodes[i], b = nodes[j], length = distance(a,b);
     const span = length - a.r - b.r;
-    return { ...along(a, b, (a.r + span / 2) / length), span,
+    // Narrow side paths, and limit widening at switchbacks. Visual trails,
+    // collision and the map all take their radius from the same cell.
+    let r = index < main.length-1 ? width : LANE;
+    for (let k=0; r>LANE && k<nodes.length; k++) {
+      if (k!==i && k!==j) r = Math.max(LANE, Math.min(r, toLane(nodes[k],a,b)-nodes[k].r-1.05));
+    }
+    return { ...along(a, b, (a.r + span / 2) / length), span, r,
       dx:(b.x - a.x) / length, dz:(b.z - a.z) / length };
   });
   return { nodes, edges, paths, main, fields, mini, lanes };
@@ -152,7 +175,7 @@ function hazards({ lanes }, floorId, day) {
   const traps = [];
   for (const { x, z, dx, dz, span } of lanes) {
     // Offset the plate towards either end. At acute forks try the opposite
-    // end or a smaller plate so two warnings never cover the same ground.
+    // end or a smaller plate so two plates never cover the same ground.
     const r = Math.min(2.65, span / 2 - .15);
     const offset = (span / 2 - r) * rng.range(.45, .92) * (rng.chance(.5) ? 1 : -1);
     const options = [offset, -offset, 0].map(t => {
@@ -174,8 +197,8 @@ export function atlasLab(floorId, day = 0) {
   const cells = nodes.map(({ x, z, r }) => ({ ax: x, az: z, bx: x, bz: z, r, k: r >= FIELD ? 'room' : 'hall' }));
   const start = cells[main[0]], stair = cells[main.at(-1)];
   stair.k = 'stair';
-  for (const [a, b] of edges) {
-    cells.push({ ax: nodes[a].x, az: nodes[a].z, bx: nodes[b].x, bz: nodes[b].z, r: LANE, k: 'lane' });
+  for (const [i, [a, b]] of edges.entries()) {
+    cells.push({ ax: nodes[a].x, az: nodes[a].z, bx: nodes[b].x, bz: nodes[b].z, r: layout.lanes[i].r, k: 'lane' });
   }
   return { floorId, day, row: '', stops: [], need: 0, legs: [cells], jars: [], sites: [], marks: [], start, stair,
     pace: 1.1, atlas: { ...layout, traps, site, foe } };

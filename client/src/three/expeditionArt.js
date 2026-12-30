@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { bossOf } from '@ascension/shared';
+import { guardianArt } from './guardianArt.js';
+import { floorStyle } from './floorStyle.js';
+import { placeSignature, signature } from './atlasLandmarks.js';
 import { INLAY, Prop, TAU, arch, banner, crystal, island, mix, obelisk, ribs, shade, tentacle, tree } from './arenaKit.js';
 import { box, cyl, ico, octa, torus } from './kit.js';
 
@@ -22,7 +24,7 @@ export function bridgeDeck(s, c, look, region, index) {
   const len = Math.hypot(c.bx - c.ax, c.bz - c.az);
   if (len < .001) return;
   const ux = (c.bx - c.ax) / len, uz = (c.bz - c.az) / len;
-  const plank = region === 'forest' || region === 'abyss';
+  const plank = look.timber ?? (region === 'forest' || region === 'abyss');
   const base = plank ? mix(look.wall, '#976b43', .56) : look.stone;
   const w = c.r + .41;
   const local = (u, v) => [c.ax + u * ux - v * uz, c.az + u * uz + v * ux];
@@ -49,21 +51,26 @@ export function bridgeDeck(s, c, look, region, index) {
   }
 }
 
-const sigils = {
-  entrance: s => INLAY.compass(s, 8, 9),
-  forest: s => INLAY.rose(s, 6, 9.6),
-  wastes: s => INLAY.rays(s, 14),
-  abyss: s => INLAY.spiral(s, 4, 1.14),
-  frost: s => INLAY.star(s, 6, 2, 9.8),
-  celestial: s => INLAY.crescent(s, 8),
-  kings: s => INLAY.crown(s),
-  unknown: s => INLAY.eye(s),
+// Mark both ends of the road with the emblem of the local guardian.
+const seals = {
+  gate: 'key', pool: 'spiral', banner: 'chevrons', cairn: 'rings', lamp: 'rays',
+  spindle: 'web', moon: 'crescent', ship: 'compass', tree: 'rose', ribs: 'chevrons',
+  kite: 'star', scales: 'knot', sun: 'rays', pipes: 'spiral', press: 'key',
+  shell: 'spiral', harp: 'knot', arc: 'crescent', crystal: 'star', mirror: 'eye',
+  dial: 'compass', star: 'star', throne: 'crown', crane: 'chevrons', forge: 'rays',
+  book: 'runes', chain: 'knot', perch: 'eye', table: 'rings', blades: 'compass',
+  wheels: 'key', skull: 'eye', bust: 'crown', vault: 'key', bell: 'rings', eclipse: 'eye',
 };
 
-export function entranceSeal(s, region, radius) {
+export function entranceSeal(s, id, radius) {
   const from = s.ground.pos.length;
-  const design = sigils[region](s);
-  s.inlay(design, { tint: realms[region].trim, width: 1.54, missing: 0, strength: 1.25 });
+  const { motif, lamp, propertyLevel } = floorStyle(id);
+  const mark = seals[motif];
+  const design = mark === 'rings' ? INLAY.rings(s, [2, 3, 5 + propertyLevel, 10.4])
+    : mark === 'rays' ? INLAY.rays(s, 10 + propertyLevel * 2)
+    : mark === 'compass' ? INLAY.compass(s, 6 + propertyLevel * 2, 9)
+    : INLAY[mark](s);
+  s.inlay(design, { tint: lamp, width: 1.54, missing: 0, strength: 1.25 });
   const scale = (radius - .48) / 11.2;
   for (let i = from; i < s.ground.pos.length; i += 3) {
     s.ground.pos[i] *= scale;
@@ -213,7 +220,10 @@ export function landmark(s, id, look, realm, alternate) {
 }
 
 export function landscape(s, id, look, lab, rock, x0, x1, z0, z1) {
-  const realm = realms[id];
+  const realm = look;
+  const design = floorStyle(lab.floorId);
+  const piece = signature(s,lab.floorId,look,realm);
+  const sculpture = guardianArt(design,look);
   if (lab.floorId !== 100) depths(s, look, realm, x0, x1, z0, z1);
   const mid = (z1 + z0) / 2;
   s.motes({ count: Math.round((z1 - z0) * 2.6), area: [(x1 - x0) / 2, 2.55, (z1 - z0) / 2],
@@ -234,7 +244,8 @@ export function landscape(s, id, look, lab, rock, x0, x1, z0, z1) {
       ? island(s, { r: 2.12, depth: 3, tint: look.wall, top: look.stone })
       : new Prop().add(cyl(2.17, 3.13, 3.4, 7), look.wall, { p: [0, -1.73, 0], ao: .61 })
         .add(cyl(2.24, 2.21, .32, 7), look.stone, { p: [0, -.14, 0] });
-    base.merge(landmark(s, id, look, realm, alternate));
+    if (featured && !alternate) placeSignature(s,piece,[x,y,z],k);
+    else base.merge(featured ? sculpture : landmark(s,alternate ? design.scenery : id,look,realm,alternate));
     s.put(base, { at: [x, y, z], k, ry: s.range(-.62, .62) });
   };
   for (const side of [-1, 1]) {
@@ -256,18 +267,26 @@ export function landscape(s, id, look, lab, rock, x0, x1, z0, z1) {
   return locations;
 }
 
-const lights = {
-  fire: '#ff8156', water: '#53cfff', earth: '#e4aa60', wind: '#97f6d5',
-  undead: '#87d996', shadow: '#bc81ed', holy: '#ffeb96', poison: '#b5ed53',
-  ghost: '#b994f9', ice: '#acf5ff', neutral: '#ffca7a',
-};
-
 // Boss property and tier are visible on the two standards. Keep all moving
 // lights outside the playable disc, away from the attack warnings.
 export function bossStandards(s, floor, id) {
   const realm = realms[id];
-  const { property, propertyLevel } = bossOf(floor);
-  const lamp = lights[property] ?? realm.lamp;
+  const style = floorStyle(floor);
+  const { lamp, propertyLevel } = style;
+  // Echo the entrance on the far side of the arena. No scenery shares the
+  // playable disc, and the central view of the guardian stays clear.
+  const stone = { ...realm, lamp, accent:lamp, stone:realm.trim, wall:realm.cloth };
+  const sculpture = guardianArt(style, stone);
+  const monument = signature(s,floor,stone,stone);
+  s.background.lerp(new THREE.Color(style.sky), .19);
+  s.fog.color.lerp(new THREE.Color(style.horizon), .13);
+  for (const d of [-1,1]) {
+    const at = [d*13.5,-.35,-7.65];
+    s.put(sculpture,{at,k:1.54,ry:-d*.97});
+  }
+  const base = [0,-.25,-15.6];
+  s.all.add(cyl(3.29,3.7,5,12),realm.cloth,{p:[0,-2.8,-15.6]});
+  placeSignature(s,monument,base,1.25);
   for (const side of [-1, 1]) {
     const a = side * (.46 + floor % 4 * .12);
     const x = Math.sin(a) * 12.8, z = -Math.cos(a) * 12.8;

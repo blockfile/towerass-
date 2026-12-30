@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ITEM_KEYS, SLOT_IDS, IMBUEMENTS, ATTRS, ATTR_MAX, CARD_DEFS, SUPERIOR, CLASS_IDS, DIFFICULTY_IDS, FLAWS, POTION_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
+import { ITEM_KEYS, SLOT_IDS, IMBUEMENTS, ATTRS, ATTR_MAX, CARD_DEFS, SUPERIOR, CLASS_IDS, GENDERS, DIFFICULTY_IDS, FLAWS, POTION_IDS, SKILLS, SKILL_SLOTS, TOP_FLOOR } from '@ascension/shared';
 import { apiLimit, authLimit, body, hasCharacter, idParam, objectId, signedIn } from '../middleware/index.js';
 import { GameError } from '../lib/errors.js';
 import { Account } from '../models/index.js';
@@ -27,6 +27,7 @@ const heroName = z.string().trim().transform((name) => name.replace(/ +/g, ' '))
 const newCharacter = z.object({
   name: heroName,
   classId: z.enum(CLASS_IDS, 'Choose a class.'),
+  gender: z.enum(GENDERS, 'Choose a gender.').optional(),
 });
 const itemRef = z.object({ itemId: objectId });
 const socket = itemRef.extend({

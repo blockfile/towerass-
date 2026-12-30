@@ -60,7 +60,7 @@ function coronet(j, metal, gem, glows) {
   glows.push(lights(crown,jewels,gem));
 }
 
-export function necromancerHood(j, c, job, trim, crest, solid, glows, metal) {
+export function necromancerHood(j, c, job, trim, crest, solid, glows, metal, gender) {
   const lich = job === 'lich';
   const omen = job === 'harbinger';
   const tint = soul(job);
@@ -86,6 +86,16 @@ export function necromancerHood(j, c, job, trim, crest, solid, glows, metal) {
     ]),
     part(octa(.042),GOLD,{p:[0,.348,.217],s:[.96,1.49,.5]}),
   ];
+  // The hood hides the hairline. Silver braids leave the mask readable.
+  if (gender === 'female') for (const d of SIDES) {
+    for (let i=0; i<8; i++) {
+      const y=.208-i*.054;
+      hood.push(oval(i%2 ? '#adb6ce' : '#e4e6fd',
+        [d*(.19+.019*Math.sin(i*2)),y,.166+.032*Math.sin(i*.42)],
+        [.036,.048,.037],[0,0,d*(i%2 ? .54 : -.54)],8));
+    }
+    hood.push(part(octa(.044),tint,{p:[d*.194,-.229,.16],s:[.58,1.64,.56]}));
+  }
   if (lich) {
     coronet(j,metal,gem,glows);
     const halo = [part(torus(.352,.013,32),GOLD),part(torus(.327,.006,32),IVORY)];

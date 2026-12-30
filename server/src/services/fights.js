@@ -23,7 +23,7 @@ function fighter(c, inventory) {
   const { slots, job, jobLevel } = build;
   const skills = { ...build.skills, ...build.castRanks };
   const snapshot = (pieces, stats) => ({
-    stats, look: { ...lookOf(pieces), job },
+    stats, look: { ...lookOf(pieces), job, gender: c.gender },
     gear: pieces.map(({ templateId, rarity, power, level, enhance, imprint, cards = [], extraSockets = 0 }) =>
       ({ templateId, rarity, power, level, enhance, imprint, cards, extraSockets })),
   });
@@ -49,7 +49,7 @@ export async function heroSummary(characterId) {
   const { power, loadoutPower, offense } = battleBuild(c, build, items);
   return {
     characterId: String(c._id), name: c.name, classId: c.classId, level: c.level, role: roleOf(c.classId, build.skills, build.job), job: build.job, jobLevel: build.jobLevel,
-    power, loadoutPower, offense, look: { ...lookOf(items.filter(i => i.equipped)), job: build.job }, progress: build.progress,
+    power, loadoutPower, offense, look: { ...lookOf(items.filter(i => i.equipped)), job: build.job, gender: c.gender }, progress: build.progress,
     bagFull: held >= INVENTORY_LIMIT,
   };
 }

@@ -43,11 +43,11 @@ function outside(x, z) {
 }
 
 export class TownCamera {
-  constructor({ calm = false } = {}) {
+  constructor({ calm = false, touch = false } = {}) {
     this.calm = calm;
     this.heading = new TravelHeading();
     this.yaw = 0;
-    this.pitch = 0.145;
+    this.pitch = touch ? .145 : .285;
     this.wanted = 10.4;
     this.dist = this.wanted;
     this.away = this.wanted;

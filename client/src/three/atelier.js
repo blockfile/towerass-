@@ -91,10 +91,11 @@ function lash(d, color, points, widths) {
   return part(shape, color, {vary:0, ao:0});
 }
 
-export function portrait(j, id, skin, solid, dark, helmet = false) {
+export function portrait(j, id, skin, solid, dark, helmet = false, gender) {
   const hair = dark ?? hairColors[id];
   const masked = id === 'assassin';
-  const long = ['mage','cleric','bard'].includes(id);
+  const female = gender === 'female';
+  const long = gender ? female : ['mage','cleric','bard'].includes(id);
   const warm = new THREE.Color(skin).lerp(new THREE.Color('#ffb3a6'),.11);
   const rouge = new THREE.Color('#eb7370');
   const head = [
@@ -127,6 +128,17 @@ export function portrait(j, id, skin, solid, dark, helmet = false) {
       lash(d, ink, [[.014,.183,.005],[.036,.21,.014],[.075,.218,.014],[.1,.207,.011],[.124,.217,.012]], .0066),
       lash(d, ink, [[.081,.21,.015],[.1,.2,.014],[.12,.203,.009]],.004)
     );
+    if (female) {
+      eyes.push(lash(d,ink,[[.083,.211,.015],[.106,.219,.012],[.119,.23,.009]],.004));
+      // Sweep two long sidelocks around the brim. Their tips share the
+      // animated fringe joint so that the hair follows a head turn.
+      fringe.push(form([[-.218,.004,.008,-.132,d*.214],[-.125,.032,.056,-.086,d*.211],
+        [.026,.044,.071,-.032,d*.182],[.15,.04,.059,-.018,d*.16],[.275,.032,.04,-.026,d*.126]],hair,{n:9}),
+        form([[-.146,.003,.005,.126,d*.189],[-.08,.02,.017,.113,d*.177],
+          [.083,.023,.022,.104,d*.153],[.205,.019,.025,.089,d*.137]],hair,{n:8}));
+      head.push(oval('#ffde8d',[d*.186,.075,.089],[.014,.015,.015],null,8),
+        part(octa(.026),light,{p:[d*.186,.033,.089],s:[.62,1.37,.61]}));
+    }
     const brow = j[d>0 ? 'browL' : 'browR'] = joint(j.head,d*.06,.236);
     const arch = long ? .241 : .246;
     fit(brow,[lash(d, new THREE.Color(hair).multiplyScalar(.31),
@@ -173,6 +185,15 @@ export function portrait(j, id, skin, solid, dark, helmet = false) {
   else {
     j.mouth = joint(j.head,0,.096,.146);
     fit(j.mouth,[oval('#873c48',[0,0,0],[.023,.0036,.004])],solid);
+  }
+  if (gender === 'male') {
+    // A slightly squarer jaw and shorter hair, including on robed classes.
+    const face = head[1].attributes.position;
+    for (let i=0;i<face.count;i++) {
+      const k=1-THREE.MathUtils.smoothstep(face.getY(i),.05,.143);
+      face.setX(i,face.getX(i)*(1+.14*k));
+    }
+    head[1].computeVertexNormals();
   }
   j.eyes = joint(j.head,0,.183);
   fit(j.eyes, eyes.map(g=>g.translate(0,-.183,0)), solid);

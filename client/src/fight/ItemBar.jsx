@@ -7,7 +7,7 @@ import './item-bar.css';
 const count = n => n >= 10000 ? Math.floor(n / 1000) + 'k' : n;
 const gearList = k => k.gear?.map(i => ITEM_TEMPLATES[i.templateId].name).join(', ');
 
-export default function ItemBar({ game, bar, idle, compact, boss }) {
+export default function ItemBar({ game, bar, idle, compact, touch, boss }) {
   const [open, toggle] = useState(false);
   const [now, tick] = useState(net.now);
   const ref = useRef(null);
@@ -42,7 +42,7 @@ export default function ItemBar({ game, bar, idle, compact, boss }) {
   const element = bar.quiver;
   const ammo = element ? bar.arrows[element] : '∞';
   const rate = id => boss ? ' · ' + propertyRate(boss, id || bar.imprint || 'blade') + '%' : '';
-  const slots = ITEM_KEYS.map((key, i) => {
+  const slots = !touch && ITEM_KEYS.map((key, i) => {
     const k = bar.keys[i];
     const arrow = typeof k === 'string';
     const on = arrow ? k === element : bar.active === i;
@@ -60,20 +60,31 @@ export default function ItemBar({ game, bar, idle, compact, boss }) {
     </button>;
   });
   return <div className={'battle-strip' + (compact ? ' is-pocket' : '')} ref={ref} data-support="" role="group" aria-label="Battle items">
-    <button type="button" className="battle-toggle" title="Battle loadouts" disabled={idle} aria-expanded={open} onClick={e => { e.currentTarget.blur(); toggle(!open); }}>
+    <button type="button" className="battle-toggle" title="Battle loadouts"
+      aria-label={['Battle loadouts', active?.name, archer && arrowName(element), archer && count(ammo)].filter(Boolean).join(', ')} disabled={idle} aria-expanded={open} onClick={e => { e.currentTarget.blur(); toggle(!open); }}>
       {archer && <ArrowIcon id={element} />}
-      <span>{archer ? (ELEMENTS[element]?.name ?? 'Normal') + ' · ' + ammo : 'Loadouts'}<small>{active?.name ?? 'Starting gear'}</small></span>
-      <b aria-hidden="true">{open ? '⌄' : '⌃'}</b>
+      {touch ? (archer ? <em>{count(ammo)}</em> : <>
+        <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+          <path d="m8 3-6 3 2 6 3-1-1 10h12l-1-10 3 1 2-6-6-3-4 5Z" />
+          <path d="m7 15 5 2 5-2m-5-7v9" />
+        </svg>
+        {active && <em>{Number(bar.active)+1}</em>}
+      </>) : <>
+        <span>{archer ? (ELEMENTS[element]?.name ?? 'Normal') + ' · ' + ammo : 'Loadouts'}{active && <small>{active.name}</small>}</span>
+        <b aria-hidden="true">{open ? '⌄' : '⌃'}</b>
+      </>}
     </button>
     {!compact && slots}
     {open && <div className="battle-menu">
-      {compact && <div className="battle-touch">{slots}</div>}
+      {touch ? <div className="battle-current"><strong>{active?.name ?? (hasGear ? 'Starting gear' : 'Quiver')}</strong>
+        <button type="button" aria-label="Close battle loadouts" onClick={() => toggle(false)}>×</button>
+      </div> : compact && <div className="battle-touch">{slots}</div>}
       {hasGear && <>
         <div className="battle-heading">Equipment <small>{now < bar.gearReady ? (bar.gearReady - now).toFixed(1) + 's' : 'Switch between attacks'}</small></div>
         {bar.keys.map((k, i) => k?.gear || k?.missing ? <button key={i} type="button" className="battle-set"
           title={gearList(k)} aria-pressed={bar.active === i}
           disabled={idle || k.missing || now < bar.gearReady} onClick={e => { game.press('item' + i, e.timeStamp); toggle(false); }}>
-          <kbd>{ITEM_KEYS[i]}</kbd><KeyIcon entry={k} />
+          {!touch && <kbd>{ITEM_KEYS[i]}</kbd>}<KeyIcon entry={k} />
           <span>{k.name}<small>{k.missing ? 'Missing equipment' : bar.active === i ? 'Active · Tap to restore starting gear' : k.gear.length + ' pieces · Tap to equip'}</small></span>
         </button> : null)}
       </>}
@@ -85,7 +96,7 @@ export default function ItemBar({ game, bar, idle, compact, boss }) {
           <ArrowIcon id={id} /><span>{ELEMENTS[id]?.name ?? 'Normal'}{rate(id)}<small>{id ? bar.arrows[id] : '∞'} arrows</small></span>
         </button>)}
       </div></>}
-      <p>Edit keys 5–0 in Hero › Equipment › Battle loadouts.</p>
+      {!touch && <p>Edit keys 5–0 in Hero › Equipment › Battle loadouts.</p>}
     </div>}
   </div>;
 }

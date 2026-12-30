@@ -121,7 +121,7 @@ export async function characterView(character) {
   const next = expToNext(character.level);
   const arrows = arrowStock(character.arrows);
   return {
-    id: String(character._id), name: character.name, classId: character.classId,
+    id: String(character._id), name: character.name, classId: character.classId, gender: character.gender,
     level: character.level, exp: character.exp, expToNext: Number.isFinite(next) ? next : null,
     gold: character.gold,
     materials: { ember: character.materials.ember, resin: character.materials.resin, core: character.materials.core },
@@ -148,7 +148,7 @@ export async function meView(account) {
     email: account.email ?? null,
     hasPassword: !!account.passwordHash,
     wallets: wallets.map(({ kind, address, name }) => ({ kind, address, name })),
-    characters: characters.map((c) => ({ id: String(c._id), name: c.name, classId: c.classId, level: c.level, job: c.job ?? null, jobLevel: jobProgressOf(c).jobLevel, progress: c.progress })),
+    characters: characters.map((c) => ({ id: String(c._id), name: c.name, classId: c.classId, gender: c.gender, level: c.level, job: c.job ?? null, jobLevel: jobProgressOf(c).jobLevel, progress: c.progress })),
     character: current && (await characterView(current)),
     fight: fight ? { id: String(fight._id), floorId: fight.floorId } : null,
   };
@@ -163,7 +163,7 @@ const lockRoster = (account, session) => Account.findOneAndUpdate(
   { _id: account._id }, { $set: { updatedAt: new Date() } }, { session },
 );
 
-export async function createCharacter(account, { name, classId }) {
+export async function createCharacter(account, { name, classId, gender }) {
   const nameKey = keyOf(name);
   if (FOLK.has(nameKey)) throw new GameError(409, 'name_taken', 'Someone in town already has that name.');
   const starter = [`en.${CLASSES[classId].weapon}`, 'en.armor'].map((templateId) => makeItem({ templateId, rarity: 'common', level: 1 }));
@@ -173,7 +173,7 @@ export async function createCharacter(account, { name, classId }) {
       if ((await Character.countDocuments({ accountId: locked._id }).session(session)) >= CHARACTER_LIMIT) {
         throw new GameError(409, 'character_limit', `An account can have ${CHARACTER_LIMIT} heroes.`);
       }
-      const [c] = await Character.create([{ accountId: account._id, name, nameKey, classId, skills: newSkills(classId), slots: newSlots(classId), ...structuredClone(STARTING) }], { session });
+      const [c] = await Character.create([{ accountId: account._id, name, nameKey, classId, gender, skills: newSkills(classId), slots: newSlots(classId), ...structuredClone(STARTING) }], { session });
       await Item.insertMany(starter.map((i) => ({ ...i, characterId: c._id, equipped: true, tradeStatus: 'bound', source: { kind: 'starter' } })), { session });
       await Account.updateOne({ _id: account._id }, { characterId: c._id }, { session });
     });

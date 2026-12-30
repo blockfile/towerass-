@@ -380,13 +380,14 @@ it('stops a charge at the Floor 88 chasm and recovers a displaced miniboss with 
   const c = f.atlas.camps.at(-1);
   arrive(f,c);
   const foe = f.foes.find(e => e.id === c.foeId);
-  Object.assign(foe,{x:-56.5, z:-156.5, yaw:Math.atan2(7.9,-23.6), inertUntil:0});
+  // Reproduce the dash from the north lip even when the ravine stretches.
+  Object.assign(foe,{x:c.x+3.5, z:c.z-10.5, yaw:Math.atan2(7.9,-23.6), inertUntil:0});
   const b = { id:410, foe, step:{move:'dash'}, shape:{len:25}, flash:f.now, hit:f.now+.5 };
   f.follow(b);
   expect(b.shape.len).toBeLessThan(2);
-  expect(foe.motion.z1).toBeGreaterThan(-159);
+  expect(foe.motion.z1).toBeGreaterThan(c.z-13);
   const hp = foe.hp = Math.round(foe.hp * .7);
-  Object.assign(foe,{motion:null, x:-48.6, z:-180.1});
+  Object.assign(foe,{motion:null, x:c.x+11.4, z:c.z-34.1});
   f.tickFoe(foe,1/30);
   expect(foe).toMatchObject({x:c.x,z:c.z,hp});
   expect(c.done).toBe(false);

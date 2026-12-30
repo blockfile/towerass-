@@ -2,7 +2,9 @@ import { ATLAS } from '@ascension/shared';
 import { INLAY, PAVING, Site, TAU, color, mix, shade } from './arenaKit.js';
 import { wildlands } from './wildlands.js';
 import { entranceSeal, landmark, realms } from './expeditionArt.js';
-import { signature } from './atlasLandmarks.js';
+import { guardianArt } from './guardianArt.js';
+import { floorStyle, masonryFor } from './floorStyle.js';
+import { placeSignature, signature } from './atlasLandmarks.js';
 import { box, cyl, ico, octa } from './kit.js';
 
 const sides = [-1, 1];
@@ -28,24 +30,15 @@ function clearance(cells) {
 }
 
 function palette(id, region, look) {
-  const realm = { ...realms[region] };
-  // The light cast over the road also tints the banks and the distant depths.
-  if (id === 6) Object.assign(realm, { lamp: '#9affe8', trim: '#b9dacf', glint: '#3bbec3', water: '#165356' });
-  if (id === 55) Object.assign(realm, { lamp: '#ffe067', trim: '#ffbc49', glint: '#ff964d', water: '#793342' });
-  if (id === 91) Object.assign(realm, { lamp: '#ffd685', trim: '#ea9267', glint: '#ff7256', water: '#401f59' });
-  const natural = ['forest', 'wastes', 'frost'].includes(region);
-  const timber = region === 'forest' || region === 'abyss' && id % 3 !== 0;
-  const rails = [25, 33, 45, 55, 62, 78, 88, 92].includes(id);
-  const cloth = region === 'kings' && !rails && id % 3 !== 0;
-  const stone = mix(look.stone, realm.glint, id % 4 * .028);
-  const patterns = {
-    forest: ['hex', 'courses'], wastes: ['courses', 'herring'], frost: ['triangles', 'hex'],
-    entrance: ['grid', 'courses'], abyss: ['hex', 'courses'], kings: ['grid', 'courses'],
-    celestial: ['grid', 'rings'], unknown: ['hex', 'rings'],
-  };
-  const surface = rails ? 'grid' : patterns[region][id % 2];
-  const road = timber ? mix(stone, '#996745', .66) : mix(stone, look.wall, .19);
-  return { ...look, ...realm, stone, natural, timber, road, rails, runner: cloth, id, region, surface };
+  const style = floorStyle(id);
+  const dressed = masonryFor(id, look, realms[region]);
+  const natural = ['trail','roots'].includes(style.road);
+  const timber = style.road === 'bridge';
+  const rails = style.road === 'rails';
+  const runner = style.road === 'flags';
+  const surface = rails ? 'grid' : style.paving;
+  const road = timber ? mix(dressed.stone, '#996745', .66) : mix(dressed.stone, dressed.wall, .19);
+  return { ...dressed, natural, timber, road, rails, runner, id, region, surface, style };
 }
 
 // Low relief between the road and the depths. Only the tops of the banks
@@ -88,16 +81,20 @@ function road(s, c, p, index, gap) {
   const at = (u, v) => [c.ax + u * ux - v * uz, c.az + u * uz + v * ux];
   const y = -.032 - index * .0001, w = c.r + .13;
   const slab = (a, b, v, t, dy, tint) => s.ground.face([at(a, v), at(b, v), at(b, t), at(a, t)], y + dy, () => tint);
-  const n = Math.ceil(len / (p.timber ? .64 : p.rails ? .94 : 1.36));
+  const steps = p.style.road === 'steps';
+  const n = Math.ceil(len / (p.timber ? .64 : steps ? 1.28 : p.rails ? .94 : 1.55));
   const [x, z] = at(len / 2, 0);
   s.all.add(box(len, 2.73, w * 2), shade(p.wall, .64), { p: [x, y - 1.45, z], r: [0, ry, 0] });
   for (let i = 0; i < n; i++) {
-    const a = len * i / n, b = len * (i + 1) / n - .028;
-    const cuts = p.timber || p.rails ? [-w, w] : i % 2 ? [-w, -.84, .84, w] : [-w, -1.64, 0, 1.64, w];
+    const a = len * i / n, b = len * (i + 1) / n - (steps ? .23 : .028);
+    const cuts = p.timber || steps || p.rails ? [-w, w] : i % 2 ? [-w, -.84, .84, w] : [-w, -1.64, 0, 1.64, w];
     for (let j = 1; j < cuts.length; j++) {
       slab(a, b, cuts[j - 1] + .017, cuts[j] - .017, 0, shade(p.road, s.range(.78, 1.12)));
     }
     if (p.runner) slab(a, b + .028, -1.21, 1.21, .003, color(p.cloth));
+    if (p.style.road === 'avenue' && i % 2 === 0) {
+      slab(a,b,-.067,.067,.006,color(p.trim));
+    }
     if (p.id === 6 && i % 3 === 0) {
       const v = i % 2 ? 1 : -1;
       s.ground.face([at(a, v), at(a + .07, v), at(b + 1, -v), at(b + .94, -v)], y + .004, () => color(p.trim));
@@ -166,7 +163,7 @@ function clearing(s, c, p, index, gap) {
         () => INLAY.star(s, 7, 2, r * .77), () => INLAY.rose(s, 5, r * .67), () => INLAY.knot(s, 6, r * .57, 1.6),
       ][(index + p.id) % 3]();
     s.inlay(symbol, { max: r - .4, tint: mix(tint, p.trim, .61), missing: .067, strength: .92, width: p.id === 6 ? 1.88 : .91 });
-  } else if (c.k === 'stair' || c.k === 'start' || index === 0) entranceSeal(s, p.region, r);
+  } else if (c.k === 'stair' || c.k === 'start' || index === 0) entranceSeal(s, p.id, r);
   else s.inlay(INLAY.rings(s, [r - .55, 1.12]), { max: r, tint: p.trim, width: .78 });
   const pos = s.ground.pos;
   for (let i = first; i < pos.length; i += 3) {
@@ -183,7 +180,7 @@ function clearing(s, c, p, index, gap) {
       bank(s, p, u + dx * 1.9 / r, h + dz * 1.9 / r, TAU * i / n);
     }
     if (p.natural) {
-      const moss = p.region === 'forest' ? '#55753d' : p.region === 'wastes' ? '#a76439' : '#c9edff';
+      const moss = p.style.cover;
       s.all.add(ico(1.02), mix(p.wall, moss, s.rand()), { p: [u, -.73, h], s: [1.18, s.range(.83, 1.47), 1.11], r: [0, i, .25] });
       if (i % 3 === 0) s.all.lit(octa(.18), p.lamp, 1.16, { p: [u, .62, h], s: [1, 1.75, 1] });
     } else if (p.rails || p.runner) {
@@ -200,11 +197,12 @@ function scenery(s, lab, p, gap) {
   const spots = [];
   const piece = signature(s, p.id, p, p);
   const count = { featured: 0, incidental: 0 };
-  const minor = [false, true].map(b => landmark(s, p.region, p, p, b));
+  const minor = [guardianArt(p.style,p), landmark(s,p.style.scenery,p,p,true), landmark(s,p.region,p,p,false)];
   function slot(node, featured, side) {
     const { x, z, r } = node;
     for (let i = 0; i < 12; i++) {
-      const a = side * (1.48 + (i % 2 ? -1 : 1) * i * .29);
+      const a = (node === nodes[main[0]] ? firstYaw : 0) +
+        side * ((featured || node===nodes[main[0]] ? .87 : 1.48) + (i % 2 ? -1 : 1) * i * .29);
       const u = x + Math.sin(a) * (r + 3.64), v = z - Math.cos(a) * (r + 3.64);
       if (v < lab.stair.az && Math.abs(u - lab.stair.ax) < 9) continue;
       if (spots.some(([px, pz]) => Math.hypot(px - u, pz - v) < 6.9)) continue;
@@ -217,23 +215,21 @@ function scenery(s, lab, p, gap) {
       s.all.add(cyl(2.47 * k, 2.59 * k, .21, 8), p.stone, { p: [u, -.39, v] });
       if (featured) {
         count.featured++;
-        s.put(piece.p, { at, k });
-        if (piece.animate) {
-          const part = s.mover(piece.moving, { at, k }, (o, t) => {
-            o.position.y = 0;
-            piece.animate(o, t);
-            o.position.y = at[1] + o.position.y * k;
-          });
-          part.name = ATLAS[p.id - 1].site;
-        }
+        const part = placeSignature(s, piece, at, k, Math.atan2(x-u,z-v));
+        if (part) part.name = ATLAS[p.id - 1].site;
       } else {
-        s.put(minor[count.incidental++ % 2], { at, k, ry: s.range(-.48, .48) });
+        s.put(minor[count.incidental++ % minor.length], { at, k, ry: s.range(-.48, .48) });
       }
       return;
     }
   }
   const side = p.id % 2 ? -1 : 1;
+  // Look along the first stretch so the opening landmark is in front of
+  // the camera on east/west starts as well as north-facing trails.
+  const first = lab.atlas.lanes[0];
+  const firstYaw = Math.atan2(first.dx,-first.dz);
   slot(nodes[main[0]], true, side);
+  slot(nodes[main[0]], false, -side);
   if (nodes[mini]) slot(nodes[mini], true, -side);
   for (let i = 0; i < nodes.length; i++) {
     if (count.featured < 2) slot(nodes[i], true, side);
@@ -254,10 +250,10 @@ export function buildAtlas(lab, id, look, region, buildStair, saver) {
   const z0 = Math.min(...nodes.map(n => n.z - n.r)), z1 = Math.max(...nodes.map(n => n.z + n.r));
   s.motes({ count: Math.min(570, Math.round((x1 - x0) * (z1 - z0) * .055)), area: [(x1 - x0) * .52, 2.12, (z1 - z0) * .52],
     center: [(x0 + x1) / 2, 1.65, (z0 + z1) / 2], color: [p.lamp, p.glint], power: 1.23,
-    size: region === 'frost' ? .146 : .099, rise: region === 'frost' ? -.64 : .28, blink: 1.28 });
+    size: p.style.property === 'ice' ? .146 : .099, rise: p.style.property === 'ice' ? -.64 : .28, blink: 1.28 });
   const sectors = new Map();
   for (const [i, c] of cells.entries()) {
-    if (c.k === 'lane' && !p.rails && !p.runner) continue;
+    if (c.k === 'lane' && p.natural) continue;
     if (c.k === 'hall' && c.r < 6) continue;
     const key = Math.floor((c.ax + c.bx) / 80) + ',' + Math.floor((c.az + c.bz) / 80);
     if (!sectors.has(key)) sectors.set(key, new Site(id + i * 111));

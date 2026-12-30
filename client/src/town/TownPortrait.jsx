@@ -5,8 +5,8 @@ import LiveFigure from '../three/LiveFigure.jsx';
 import { useMedia } from '../lib/hooks.js';
 
 export default function TownPortrait({ character, live }) {
-  const { classId, items, job } = character;
-  const look = useMemo(() => ({ ...lookOf(items), job }), [items, job]);
+  const { classId, items, job, gender } = character;
+  const look = useMemo(() => ({ ...lookOf(items), job, gender }), [items, job, gender]);
   const moving = useMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)') && live;
   const face = useFace(moving ? null : classId, look);
   if (moving) return <LiveFigure kind={classId} look={look} />;

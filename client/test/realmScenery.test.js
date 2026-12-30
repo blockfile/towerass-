@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3 } from 'three';
-import { FLOORS, regionOf } from '@ascension/shared';
+import { FLOORS, regionOf, bossOf } from '@ascension/shared';
+import { floorStyle } from '../src/three/floorStyle.js';
+import { guardianArt } from '../src/three/guardianArt.js';
+import { realms } from '../src/three/expeditionArt.js';
 import { biome } from '../src/three/wildlands.js';
 import { landmarkShape } from '../src/three/realmScenery.js';
 import { box, taper } from '../src/three/foes/forms.js';
@@ -45,4 +48,23 @@ test('rounded armour stays in its original bounds and follows the upper joint of
   assert.ok(Math.abs((Math.min(...tip) + Math.max(...tip)) / 2 - .5) < 1e-6);
   plate.dispose();
   tapered.dispose();
+});
+
+test('each floor has its own setting and uses its guardian’s true element', () => {
+  const unique = new Set();
+  for (const { id } of FLOORS) {
+    const style = floorStyle(id);
+    assert.equal(style.property, bossOf(id).property);
+    assert.equal(style.boss, bossOf(id).id);
+    unique.add([style.landform, style.scenery, style.road, style.sky, style.motif].join('/'));
+    const p = biome(regionOf(id).id, id);
+    assert.match(p.sky, /^#[\da-f]{6}$/i);
+    const art = guardianArt(style, { ...realms[style.scenery], wall: '#456789', stone: '#aabbcc' });
+    assert.ok(art.solid.length && art.glow.length, style.boss);
+    for (const g of [...art.solid, ...art.glow]) {
+      assert.ok(g.attributes.position.array.every(Number.isFinite), style.boss);
+      g.dispose();
+    }
+  }
+  assert.equal(unique.size, 100);
 });

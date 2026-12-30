@@ -2,21 +2,19 @@ import {
   Prop, TAU, arch, banner, crystal, greatsword, mix, obelisk, ribs, shade, skull, statue, throne, tree,
 } from './arenaKit.js';
 import { box, cyl, ico, octa, taper, torus } from './kit.js';
+import { floorDesign } from '@ascension/shared';
 
-// Art direction follows the numbered sites in atlasData. A floor's motif is
-// also repeated as a smaller silhouette near its optional approach.
-const motifs = [
-  'gate pool banner cairn lamp spindle cairn moon ship tree',
-  'cairn ribs kite scales ribs sun gate banner pipes ribs',
-  'gate lamp pipes ship press shell harp tree arc ribs',
-  'crystal gate ship mirror ribs cairn spindle harp crystal dial',
-  'dial sun star throne crane forge book chain perch throne',
-  'banner book gate table press blades tree throne crane forge',
-  'ship wheels book perch lamp crystal banner skull bust gate',
-  'book book vault gate throne chain table wheels pool star',
-  'forge bell tree blades crane star book wheels moon scales',
-  'eclipse crane pipes gate mirror lamp book tree cairn',
-].join(' ').split(' ');
+// Keep all fixed pieces in the site's merged mesh. A clock, spindle or
+// solar disc needs only one additional transform, regardless of detail.
+export function placeSignature(s, piece, at, k, ry = 0) {
+  s.put(piece.p, { at, k, ry });
+  if (!piece.animate) return;
+  return s.mover(piece.moving, { at, k, ry }, (o,t) => {
+    o.position.y = 0;
+    piece.animate(o,t);
+    o.position.y = at[1] + o.position.y*k;
+  });
+}
 
 const flat = [Math.PI / 2, 0, 0];
 const sides = [-1, 1];
@@ -35,7 +33,7 @@ function axle(p, { trim, lamp, cloth }, y, r, n) {
 // A separate rigid subassembly gives the spindle, stamp and lens motion
 // without requiring a skeleton or per-part draw calls.
 export function signature(s, id, look, realm) {
-  const motif = motifs[id - 1];
+  const motif = floorDesign(id).motif;
   const { trim, lamp, cloth } = realm;
   const { wall, stone, accent } = look;
   const p = new Prop(), moving = new Prop();

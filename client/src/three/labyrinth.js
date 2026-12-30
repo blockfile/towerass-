@@ -5,6 +5,7 @@ import { box, cyl, octa, torus } from './kit.js';
 import { STAIR } from './stair.js';
 import { WAY, regionOf } from '@ascension/shared';
 import { wildlands } from './wildlands.js';
+import { masonryFor } from './floorStyle.js';
 import { buildAtlas } from './atlasLandscape.js';
 
 export const LOOKS = {
@@ -24,7 +25,8 @@ export function buildLab(lab, floorId, look, signs, taken, saver = false) {
   const all = [...new Set([...lab.legs.flat(), ...lab.stops.flat().flatMap((r) => [r.cell, ...r.in, ...r.out])])];
   const rooms = all.filter(c => c.k !== 'lane');
   const region = regionOf(floorId).id;
-  const realm = realms[region];
+  const realm = masonryFor(floorId,look,realms[region]);
+  look = realm;
   const rock = (x, z, but) => { let d = 99; for (const c of all) if (c !== but) d = Math.min(d, off(c, x, z)); return d; };
   // The backdrop covers the entire walk, including the longest daily route.
   const [x0, x1] = [Math.min(...all.map((c) => Math.min(c.ax, c.bx) - c.r)) - 1, Math.max(...all.map((c) => Math.max(c.ax, c.bx) + c.r)) + 1];
@@ -37,7 +39,7 @@ export function buildLab(lab, floorId, look, signs, taken, saver = false) {
     const pattern = r.k === 'room' ? (half && look.bed === 'rings' ? 'herring' : look.bed) : r === lab.start ? look.bed : 'rings';
     s.pave(PAVING[pattern](s.rand, {}), { tint: (x, z, i) => (i % 5 ? look.stone : mix(look.stone, look.accent, .45)), r: r.r });
     if (r === lab.start || r.k === 'stair') {
-      entranceSeal(s, region, r.r);
+      entranceSeal(s, floorId, r.r);
     } else if (r.k === 'hall') {
       s.inlay(INLAY.compass(s, 6, r.r - 1.65), { tint: realm.trim, missing: 0 });
     } else if (r.k === 'room') {

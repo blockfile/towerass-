@@ -20,7 +20,10 @@ const blend = (a, b, dt) => b + (a - b) * Math.exp(-6 * dt);
 export class TrailCamera {
   yaw = 0;
   angle = 0;
-  pitch = .22;
+  constructor({ touch = false } = {}) {
+    this.touch = touch;
+    this.pitch = touch ? .22 : .405;
+  }
   zoom = 1;
   close = false;
   danger = 0;
@@ -85,7 +88,7 @@ export class TrailCamera {
     this.danger = blend(this.danger, threat ? 1 : 0, dt * .67);
     const narrow = clamp(size.height / size.width - .85, 0, 1);
     const pitch = Math.min(1.22, this.pitch + this.danger * .34);
-    const distance = (6.8 + narrow * 1.8 + this.danger * (4.8 + narrow * 2)) * this.zoom;
+    const distance = ((this.touch ? 6.8 : 7.65) + narrow * 1.8 + this.danger * (4.8 + narrow * 2)) * this.zoom;
     const radius = distance * Math.cos(pitch);
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     // Keep the feet above the action bar even at the closest zoom.
@@ -95,7 +98,9 @@ export class TrailCamera {
     game.shake *= Math.exp(-7.5 * dt);
     camera.position.set(me.x + s * radius + tremor * Math.sin(time * 71),
       y + distance * Math.sin(pitch) + tremor * Math.sin(time * 83), me.z + c * radius);
-    camera.lookAt(me.x, y, me.z);
+    // Aim down the path, easing the bias out as the camera frames a fight.
+    const ahead = this.touch ? 0 : Math.min(1.45, radius*.21)*(1-this.danger);
+    camera.lookAt(me.x-s*ahead, y, me.z-c*ahead);
     camera.updateMatrixWorld();
     return true;
   }
