@@ -1,10 +1,11 @@
 import { propertyName } from './properties.js';
 import { ENEMIES } from './foes.js';
-import { floorOf, regionOf } from './floors.js';
+import { floorOf, regionOf, TOP_FLOOR } from './floors.js';
 import { ITEM_TEMPLATES } from './items.js';
 import { VARIANT_HUNTS, VARIANT_CARD_RATE } from './discoveries.js';
 
 export const CARD_COPY_LIMIT = 2;
+export const RARE_LEADER_CARD_RATE = .0015;
 const bossRates = { normal: .001, hard: .002, nightmare: .003, abyssal: .005, legendary: .01 };
 
 // One definition per stable monster ID. @ marks amounts that scale with copies. The first drives the primary effect.
@@ -390,10 +391,12 @@ export function huntBonuses(values) {
   return { attacks, wards };
 }
 
-export function cardChance(id, difficultyId) {
+export function cardChance(id, difficultyId, rareLeader = false) {
   if (!Object.hasOwn(CARD_DEFS, id) || !Object.hasOwn(bossRates, difficultyId)) return 0;
-  if (CARD_DEFS[id].rank === 'Variant') return VARIANT_CARD_RATE;
-  return CARD_DEFS[id].rank === 'Boss' ? bossRates[difficultyId] : .0003;
+  const card = CARD_DEFS[id];
+  if (card.rank === 'Variant') return VARIANT_CARD_RATE;
+  if (card.rank === 'Boss') return bossRates[difficultyId];
+  return rareLeader && card.floor < TOP_FLOOR ? RARE_LEADER_CARD_RATE : .0003;
 }
 
 export const MAX_WEAPON_SOCKETS = 3;

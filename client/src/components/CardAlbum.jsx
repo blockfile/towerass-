@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CARD_COPY_LIMIT, DIFFICULTIES, SLOTS, VARIANT_CHANCE, cardChance, cardText, canTrade, rarityOf } from '@ascension/shared';
+import { CARD_COPY_LIMIT, DIFFICULTIES, SLOTS, TOP_FLOOR, VARIANT_CHANCE, cardChance, cardText, canTrade, rarityOf } from '@ascension/shared';
 import { collection, compatibleItems, filterCards, socketLayout, socketSlots } from '../lib/album.js';
 import { cx } from '../lib/format.js';
 import { useMedia } from '../lib/hooks.js';
@@ -37,7 +37,10 @@ function Source({ card, trade }) {
         {card.rank === 'Variant' && <p>Look for rare tracks near the jar ({odds.format(VARIANT_CHANCE)} per run). Defeat the visitor and clear the floor to roll for this card.</p>}
         {card.rank === 'Boss' ? DIFFICULTIES.map(d => (
           <p key={d.id} className="flex justify-between gap-2">{d.name}<strong>{odds.format(cardChance(card.id, d.id))}</strong></p>
-        )) : <p>All difficulties · {odds.format(cardChance(card.id, 'normal'))}</p>}
+        )) : card.rank === 'Monster' && card.floor < TOP_FLOOR ? <>
+          <p>Regular monster · {odds.format(cardChance(card.id, 'normal'))}</p>
+          <p className="text-gold">★ Rare pack leader · {odds.format(cardChance(card.id, 'normal', true))}</p>
+        </> : <p>All difficulties · {odds.format(cardChance(card.id, 'normal'))}</p>}
         <div className="mt-1 flex justify-between gap-2 font-bold text-gold underline">
           <PanelLink to={'/market?kind=card&q=' + encodeURIComponent(card.name)}>Find on market</PanelLink>
           {trade && card.loose > 0 && <PanelLink to="/market?tab=sell" state={{ cardId: card.id }}>List loose cards</PanelLink>}

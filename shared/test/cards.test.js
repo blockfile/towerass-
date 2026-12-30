@@ -72,7 +72,12 @@ test('each boss follows its difficulty odds and regular monsters stay at 0.03% p
   const boss = { normal: .001, hard: .002, nightmare: .003, abyssal: .005, legendary: .01 };
   assert.deepEqual(DIFFICULTY_IDS, Object.keys(boss));
   for (const c of cards) {
-    for (const d of DIFFICULTY_IDS) assert.equal(cardChance(c.id, d), c.rank === 'Boss' ? boss[d] : c.rank === 'Variant' ? .04 : .0003, c.id + ' ' + d);
+    for (const d of DIFFICULTY_IDS) {
+      const base = c.rank === 'Boss' ? boss[d] : c.rank === 'Variant' ? .04 : .0003;
+      assert.equal(cardChance(c.id, d), base, c.id + ' ' + d);
+      const leader = c.rank === 'Monster' && c.floor < TOP_FLOOR;
+      assert.equal(cardChance(c.id, d, true), leader ? .0015 : base, c.id + ' ' + d + ' leader');
+    }
   }
   for (const id of ['unknown', 'constructor', '__proto__']) {
     assert.equal(cardChance(id, 'normal'), 0);

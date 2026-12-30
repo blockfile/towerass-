@@ -1,4 +1,4 @@
-import { ENEMIES, RARE_HEAL_CAP, RARE_TRAITS } from '@ascension/shared';
+import { ENEMIES, RARE_HEAL_CAP, RARE_LEADER_CARD_RATE, RARE_TRAITS, VARIANT_CARD_RATE } from '@ascension/shared';
 import HoverTip from '../components/HoverTip.jsx';
 import { PropertyTip } from '../components/MonsterProfile.jsx';
 import './rareBadge.css';
@@ -24,6 +24,7 @@ export default function RareBadge({ marker, compact = false }) {
   const { traits, enemyId } = marker;
   const foe = ENEMIES[enemyId];
   const name = marker.kind === 'atlasPack' ? foe.name : marker.label;
+  const rate = marker.kind === 'atlasPack' ? RARE_LEADER_CARD_RATE : VARIANT_CARD_RATE;
   const tip = <section className="rare-tip">
     <strong className="text-gold">★ {name}</strong>
     <PropertyTip foe={{ ...foe, traits }} />
@@ -33,6 +34,7 @@ export default function RareBadge({ marker, compact = false }) {
     </div>)}
     {(traits.includes('regenerating') || traits.includes('vampiric')) &&
       <span>Self-healing limit · {RARE_HEAL_CAP * 100}% of max HP per fight</span>}
+    <strong className="text-gold">Card chance on victory · {rate * 100}% per hero</strong>
   </section>;
   return <HoverTip className="rare-badge" data-inspect={compact ? undefined : ''} role="img" tabIndex={compact ? undefined : 0}
     aria-label={['Rare ' + name, ...traits.map(id => RARE_TRAITS[id].name)].join(', ')}

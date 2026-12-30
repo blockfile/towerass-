@@ -179,6 +179,7 @@ it('counts split road kills once, pays rare packs only on victory and never resp
   f.kill(leader);
   f.kill(leader);
   run(f, .1);
+  expect(f.defeated).toEqual([{ enemyId: leader.enemyId, rareLeader: true }]);
   expect(a.slain).toBe(1);
   expect(a.view.roadKills).toBe(1);
   expect(f.finds).toEqual([]);
@@ -186,6 +187,7 @@ it('counts split road kills once, pays rare packs only on victory and never resp
   run(f,.2);
   expect(a.slain).toBe(first.count + second.count);
   expect(f.defeated).toHaveLength(a.slain);
+  expect(f.defeated.slice(1).every(id => typeof id === 'string')).toBe(true);
   expect(f.finds).toEqual(['rarePack' + first.lane]);
   expect(a.checkpoint).toBeNull();
   arrive(f, first);

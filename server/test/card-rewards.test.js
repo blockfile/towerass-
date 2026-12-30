@@ -50,6 +50,18 @@ describe('personal card rolls', () => {
     expect(rollRewards({ ...args, defeated }).cards).toEqual(['coldCandle']);
     expect(rollRewards({ ...args, defeated, won: false }).cards).toEqual([]);
   });
+
+  it('upgrades only the starred kill and keeps the other personal rolls in order', () => {
+    // The first draw is 0.13378%, between the ordinary and leader rates.
+    const args = { ...floor, hero: hero(0), performance: { score: 1 }, won: true, progress: 1, seed: 70 };
+    const leader = { enemyId: 'cellarRat', rareLeader: true };
+    const win = { ...args, defeated: [leader, 'cellarRat', 'gatekeeper'] };
+    const normal = rollRewards({ ...args, defeated: ['cellarRat', 'cellarRat', 'gatekeeper'] });
+    expect(normal.cards).toEqual([]);
+    expect(rollRewards(win)).toEqual({ ...normal, cards: ['cellarRat'] });
+    expect(rollRewards({ ...args, defeated: ['cellarRat', leader, 'gatekeeper'] })).toEqual(normal);
+    expect(rollRewards({ ...win, won: false }).cards).toEqual([]);
+  });
 });
 
 describe('card settlement and inventory', () => {
@@ -70,6 +82,19 @@ describe('card settlement and inventory', () => {
   }))._id);
   const insert = (p, itemId, cardId, from) => p.call('POST', '/cards/insert', { itemId, cardId, from });
   const remove = (p, itemId, cardId, index, from) => p.call('POST', '/cards/remove', { itemId, cardId, index, from });
+
+  it('preserves the leader roll through settlement recovery and grants it only once', async () => {
+    const p = await s.player();
+    const { id } = await begin(p);
+    const outcome = { won: true, progress: 1, duration: 20,
+      defeated: [{ enemyId: 'cellarRat', rareLeader: true }, 'cellarRat', 'gatekeeper'],
+      heroes: [{ characterId: p.id, part: 1, performance: { score: 1 } }] };
+    await Fight.updateOne({ _id: id }, { $set: { status: 'settling', outcome, 'members.0.seed': 70 } });
+    await recoverFight(id, { roll: rollRewards });
+    const result = await settleFight(id, outcome, { roll: rollRewards });
+    expect(result[p.id].cards).toEqual(['cellarRat']);
+    expect((await p.me()).character.cards).toEqual({ cellarRat: 1 });
+  });
 
   it('persists per-hero rolls once across recovery and retry, excluding idle heroes and forfeits', async () => {
     const players = await Promise.all(Array.from({ length: 4 }, () => s.player()));

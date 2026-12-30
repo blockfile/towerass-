@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { forgeDrops, MATERIALS, ITEM_TEMPLATES, KEEPER_CHANCE, KEEPER_GEAR_RATE, SECRET_KEEPERS, VARIANT_CHANCE, VARIANT_HUNTS } from '@ascension/shared';
+import { forgeDrops, MATERIALS, ITEM_TEMPLATES, KEEPER_CHANCE, KEEPER_GEAR_RATE, RARE_LEADER_CARD_RATE, SECRET_KEEPERS, TOP_FLOOR, VARIANT_CHANCE, VARIANT_HUNTS } from '@ascension/shared';
 import { BOUND, cardCapacity, cardChance, CLASSES, FINE_FLOOR, LEAST, SLOTS, STATS, difficultyOf, dropChances, floorOf, itemProfile, modsOfItem, lootOf, powerWords, rarityOf, rarityRank, relicOf, weaponClass } from '@ascension/shared';
 import { DropTable, FarmingOdds, findWords } from './DropChances.jsx';
 import { CardInfo } from './CardArt.jsx';
@@ -94,6 +94,10 @@ export default function FloorLoot({ floorId, difficultyId, classId, compact = fa
         </div>
         {cards ? (
           <section aria-label="Monster cards">
+            {floorId < TOP_FLOOR && <p className="mb-2 text-sm text-bone-dim">
+              <strong className="text-gold">★ Rare pack leader · {RARE_LEADER_CARD_RATE * 100}%</strong> on Explore.
+              {' '}Escorts use the regular rates below.
+            </p>}
             {visitor && <p className="mb-2 text-sm text-bone-dim">Rare tracks appear near the jar in {VARIANT_CHANCE * 100}% of runs. Only {visitor.name} drops the variant card.</p>}
             <p className="mb-2 flex justify-between text-sm text-bone-dim"><strong className="text-gold">{difficultyOf(difficultyId).name}</strong>Chance per kill</p>
             <ul className="grid gap-2">

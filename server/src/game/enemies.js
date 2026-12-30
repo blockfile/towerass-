@@ -102,7 +102,9 @@ export const enemies = {
     if (foe.dead || this.result) return;
     // Only native enemies from rooms and roaming packs get a roll. Summons never do, even if killed in a wave.
     if (foe.cardEligible) {
-      this.defeated.push(foe.enemyId);
+      // A starred leader can share its species with an escort in the same pack.
+      const leader = foe.home?.rare && foe.home.foeId === foe.id;
+      this.defeated.push(leader ? { enemyId: foe.enemyId, rareLeader: true } : foe.enemyId);
       foe.cardEligible = false;
     }
     foe.dead = true;

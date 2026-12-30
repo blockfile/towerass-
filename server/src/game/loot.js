@@ -27,7 +27,12 @@ export function rollRewards({ hero, floorId, difficultyId, won, progress, perfor
 
   // Independent personal dice keep existing gold, gear and crafting drops stable across settlement retries.
   const cardRng = new Rng(seed ^ 0x5cd85243);
-  out.cards = defeated.filter((id) => cardRng.chance(cardChance(id, difficultyId)));
+  // Ordinary kills and previously saved outcomes store just the species ID.
+  // Keep one draw per kill in the original order, including starred leaders.
+  for (const kill of defeated) {
+    const id = typeof kill === 'string' ? kill : kill.enemyId;
+    if (cardRng.chance(cardChance(id, difficultyId, kill.rareLeader))) out.cards.push(id);
+  }
 
   const { classId } = hero;
   const level = floor.level + difficulty.itemLevel;

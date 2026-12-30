@@ -125,7 +125,7 @@ find('Search gear or stats',[['slot','All slots',slots(items)],['region','All re
  return `<div class="record" id="${anchor}" data-row data-slot="${i.slot}" data-region="${esc(region(i.floor))}">${art(i.id,'items')}<div><b>${esc(i.name)}</b><small>${esc(detail)}</small>
  ${i.power?`<div>${esc(g.powerWords(i.power))}</div>`:''}${i.bound?`<div>Above Rare · ${esc(g.BOUND[i.bound].name)}</div>`:''}</div><span>${src.length?src.map(floorLink).join(', '):'Special gear'}</span></div>`;
 })),{wide:true,related:['gear','forge']});
-page('cards','Monster cards',`Look up ${cards.length} cards by monster, effect or slot. Rates below are for Normal difficulty per eligible roll. Special hunts require the named monster to appear.`,
+page('cards','Monster cards',`Look up ${cards.length} cards by monster, effect or slot. Rates below are for Normal difficulty per eligible roll. On Explore, starred pack leaders have a ${g.RARE_LEADER_CARD_RATE * 100}% chance to drop their usual monster card. Each escort has the listed rate. Special hunts require the named monster to appear.`,
 find('Search cards or effects',[['slot','All slots',slots(cards)],['region','All regions',regionList]],cards.map(c=>{
  const anchor='card-'+c.id, desc=g.cardText(c.id);
  add(c.name+' card',url('cards')+'#'+anchor,`${slotName(c.slot)} · ${desc}`,'Cards');

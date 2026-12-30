@@ -48,6 +48,7 @@ page('updates','Patch notes','Changes to the live game, grouped by what players 
 h('expeditions','30 December 2026 · Connected expeditions')+list([
  'Floors 1–99 each have 12–30 roaming packs. Every stretch of road on Explore has a pack and a trap. Minibosses stay in their chambers. Floor 100 keeps the memorial walk.',
  'Meet the shared road kill target and clear the required encounters to open the stairs. Gold stars mark rare packs. Each one cleared grants an extra ember if you win.',
+ 'Starred pack leaders now have a 0.15% personal card chance on victory, five times the usual 0.03%.',
  'Rare leaders and named variants can carry up to three traits. Hover over their icons or hold them on a touchscreen to check their effects and elemental matchups.',
  'Miniboss chambers now have a boss entrance, health and Break bars, elemental attack warnings and battle music. Watch for the roar at half health.',
  'Use M to choose a destination or join a distant fight. A single rally can bring the party back after a wipe on the approach.',
@@ -160,6 +161,7 @@ section('packs','Clear the roads','Every walkway has a trap and a pack of two to
 'Each floor has a rare pack on the main path. From Floor 6, a second one guards a side path. From Floor 76, look for a third. Kill the entire pack for one extra ember per hero on victory. Trap placements change daily.')+
 section('rare-traits','Rare monster traits',
 'Look for a gold star beside the leader’s name. Each colored icon matches a light orbiting the monster. Hover over the badge or press and hold it to see the full effects. You can also inspect a rare pack’s icons on the expanded map before approaching.',
+'On victory, each eligible hero gets one roll for the defeated leader’s usual monster card at '+(g.RARE_LEADER_CARD_RATE * 100)+'%. Each escort has its own 0.03% chance. Named rare variants have a separate '+(g.VARIANT_CARD_RATE * 100)+'% chance to drop their unique card.',
 'Starred pack leaders and named rare variants roll one trait on Floors 1–30, two on 31–70 and three on 71–99. Everyone in the party sees the same roll, even after reconnecting. Escorts, minibosses and floor bosses keep their usual abilities.',
 'The elemental percentages already include Flameborn and Frostbound. A monster that normally takes 150% from Fire will take 90% with Flameborn. Armored and Arcane Shield apply separately. A Fire arrow still counts as a physical attack.')+
 table(['Trait','Effect'],Object.values(g.RARE_TRAITS).map(t=>[esc(t.name),esc(t.desc)]))+
