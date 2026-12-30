@@ -5,7 +5,11 @@ import { listenForSound, setScene, setSound, setVolume, sfx, soundLevels, soundO
 
 /** Follow the underlying place even while the player has opened a panel over it. */
 export function Soundscape({ path }) {
-  const stage = useFight((s) => s.phase === 'over' ? 'won' : s.stage === 'boss' && s.boss?.rageAt ? 'rage' : s.stage);
+  const stage = useFight((s) => {
+    if (s.phase === 'over') return 'won';
+    if (s.boss?.miniboss) return s.boss.miniRageAt ? 'rage' : 'boss';
+    return s.stage === 'boss' && s.boss?.rageAt ? 'rage' : s.stage;
+  });
   const theme = ['/', '/enter', '/create'].includes(path) ? null : scoreFor(path, stage);
   useEffect(listenForSound, []);
   useEffect(() => setScene(theme), [theme]);

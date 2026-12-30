@@ -5,6 +5,12 @@
 .atlas-ui button, .atlas-actions button {
   pointer-events: auto; cursor: pointer; line-height: 1.2; touch-action: manipulation;
 }
+.combat-hud .atlas-ui[data-miniboss=true][data-open=false] { width: auto; padding: 7px 12px; }
+.atlas-ui[data-miniboss=true] .atlas-toggle .atlas-chart { display: none; }
+@media (max-width: 700px) and (min-height: 521px), (max-width: 550px) {
+  .combat-hud .atlas-ui[data-miniboss=true][data-open=false] { top: calc(var(--top) + 260px); }
+  .atlas-ui[data-miniboss=true] .atlas-toggle kbd { display: none; }
+}
 .atlas-toggle { display: block; width: 100%; }
 .atlas-toggle > span {
   display: flex; align-items: center; justify-content: center; gap: 7px;

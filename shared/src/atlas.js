@@ -2,6 +2,8 @@ import { ATLAS } from './atlasData.js';
 import { WAY, compass } from './labyrinth.js';
 import { Rng } from './rng.js';
 
+// Shared by the approach preview, the live actor and the combat hitbox.
+export const MINIBOSS_SCALE = 1.45;
 const PITCH = 20;
 const LANE = 2.5;
 const HALL = 3.8;

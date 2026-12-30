@@ -248,10 +248,10 @@ function BossMove({ attack }) {
 function Boss({ game, boss, compact }) {
   const rage = boss.rageAt && rageOf(ENEMIES[boss.enemyId].floorId);
   return (
-    <div className={cx('boss-plate', rage && 'is-enraged', boss.wounded && 'is-wounded', boss.broken && 'is-broken')}>
+    <div className={cx('boss-plate', boss.miniboss && 'is-mini', (rage || boss.miniRageAt) && 'is-enraged', boss.wounded && 'is-wounded', boss.broken && 'is-broken')}>
       <div className="boss-title">
         {compact && rage && !boss.countdown ? <span className="rage-badge" role="status">Enraged<br/>+{rage.boost}%<span className="sr-only"> speed and damage</span></span> :
-          <span className="boss-level">Lv. {boss.level}</span>}
+          <span className="boss-level">{boss.miniboss && <small>Miniboss</small>}Lv. {boss.level}</span>}
         <h2 className="truncate">
           <HoverTip data-inspect="" tabIndex={0} showOnPress className="pointer-events-auto" tip={<PropertyTip foe={ENEMIES[boss.enemyId]} />}>{boss.name}</HoverTip>
         </h2>
@@ -268,11 +268,12 @@ function Boss({ game, boss, compact }) {
         </div>
         <span>{boss.broken ? 100 : boss.brk}%</span>
       </div>
-      {(rage || boss.attack || boss.incoming || boss.wounded || boss.pressure > 0 || boss.broken || boss.searches || boss.statuses.length > 0) && (
+      {(rage || boss.miniRageAt || boss.attack || boss.incoming || boss.wounded || boss.pressure > 0 || boss.broken || boss.searches || boss.statuses.length > 0) && (
         <div className="boss-effects flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           {boss.countdown > 0 && <div className="rage-windup" role="alert">
             <b>Rage in {boss.countdown}s</b><span>Immune · Heals {rage.heal}%</span>
           </div>}
+          {boss.miniRageAt && <span className="rage-flag" role="status">Enraged{!compact && <b>Faster attacks</b>}</span>}
           {boss.attack && <BossMove attack={boss.attack} />}
           {boss.incoming && (
             <span role="alert" className="boss-alert">
@@ -584,7 +585,7 @@ export default function Hud({ game, leave }) {
       </div>
       <Signs />
       {!s.arena && (game.path?.navigation
-        ? <AtlasRoute game={game} touch={touch} remaining={s.remaining} />
+        ? <AtlasRoute game={game} touch={touch} remaining={s.remaining} miniboss={s.boss?.miniboss} />
         : <Route game={game} touch={touch} remaining={s.remaining} />)}
       {!game.over && s.encounters.length > 0 && <EncounterPanel game={game} encounters={s.encounters} />}
       {touch && game.travelling && !game.over && <TravelActions input={game.input} jump={(e) => game.input.tap('jump', e.timeStamp)} />}

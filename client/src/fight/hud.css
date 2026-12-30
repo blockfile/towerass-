@@ -133,6 +133,13 @@
 .boss-plate .boss-title { display: grid; grid-template-columns: 3.9em minmax(0, 1fr) 3.9em; align-items: center; gap: 4px; font-size: var(--text); }
 .boss-title h2 { font: 700 clamp(17px, calc(var(--text) * 1.55), 27px)/1.08 var(--font-display); text-shadow: 0 2px 2px #000; }
 .boss-level { font: 750 .84em/1 var(--font-body); color: #ffda9d; white-space: nowrap; }
+.is-mini .boss-level small {
+  display: block; margin-bottom: 3px; color: #e7c0ff; font: 800 .77em/1 var(--font-body);
+  text-transform: uppercase; letter-spacing: .03em;
+}
+.boss-plate.is-mini:not(.is-enraged)::before {
+  background: radial-gradient(ellipse at 50% 45%, #341e47, transparent 75%), linear-gradient(90deg, transparent,#0b1023f5 10% 90%,transparent);
+}
 .boss-title strong { font-size: 1.12em; color: #ffe5a7; }
 .boss-track { position: relative; margin-top: 5px; background: var(--gilt); padding: 2px; box-shadow: 0 2px 6px #030610c9; }
 .boss-finial { position: absolute; left: 0; top: 50%; width: calc(3.8 * var(--text)); transform: translate(-61%, -50%); filter: drop-shadow(0 2px 2px #0009); z-index: 2; }

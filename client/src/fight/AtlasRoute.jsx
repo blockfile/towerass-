@@ -68,7 +68,7 @@ function Chart({ game, markers, target, choose }) {
   );
 }
 
-export default function AtlasRoute({ game, touch, remaining }) {
+export default function AtlasRoute({ game, touch, remaining, miniboss }) {
   const { path: w, me, stage } = game;
   const [open, setOpen] = useState(false);
   const panel = useRef(null);
@@ -138,7 +138,7 @@ export default function AtlasRoute({ game, touch, remaining }) {
   const meters = m => Number.isFinite(lengths.get(m)) ? Math.ceil(lengths.get(m)) + ' m' : '';
   return (
     <>
-      <aside ref={panel} className="hud-route atlas-ui" data-open={open} data-fighting={!walking} aria-label="Dungeon map">
+      <aside ref={panel} className="hud-route atlas-ui" data-open={open} data-fighting={!walking} data-miniboss={miniboss} aria-label="Dungeon map">
         <button type="button" aria-expanded={open} aria-label={open ? 'Close dungeon map' : 'Open dungeon map'} onClick={() => setOpen(!open)} className="atlas-toggle">
           <span><Glyph id="map" className="size-4" />{open ? journal.site : 'Map'}{open ? <b>×</b> : !touch && <kbd>M</kbd>}</span>
           {!open && <Chart game={game} markers={markers} target={target} />}
@@ -164,7 +164,7 @@ export default function AtlasRoute({ game, touch, remaining }) {
               </button>)}
             {checkpoint && <small>Checkpoint ready</small>}
           </div>
-        </div> : <>
+        </div> : !miniboss && <>
           {join ? <button className="atlas-join" type="button" onClick={() => choose(target)}>{w.auto === target.id ? 'Stop' : 'Join fight'} · {meters(target)}</button>
             : <strong className="atlas-progress">{walking ? progress : mini?.hp != null ? mini.label + ' · ' + mini.hp + '%' : remaining + (remaining === 1 ? ' enemy' : ' enemies')}</strong>}
           {roadProgress}

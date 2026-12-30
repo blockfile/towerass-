@@ -48,13 +48,14 @@ page('updates','Patch notes','Changes to the live game, grouped by what players 
 h('expeditions','30 December 2026 · Connected expeditions')+list([
  'Floors 1–99 each have 12–30 roaming packs. Every stretch of road on Explore has a pack and a trap. Minibosses stay in their chambers. Floor 100 keeps the memorial walk.',
  'Meet the shared road kill target and clear the required encounters to open the stairs. Gold stars mark rare packs. Each one cleared grants an extra ember if you win.',
+ 'Miniboss chambers now have a boss entrance, health and Break bars, elemental attack warnings and battle music. Watch for the roar at half health.',
  'Use M to choose a destination or join a distant fight. A single rally can bring the party back after a wipe on the approach.',
  'The Farm route opens once everyone has cleared the floor. Changing the party route clears ready checks.',
  'Charges stop at gaps. A displaced miniboss returns with its remaining health. A decoy can now be the target of a blink without stopping the run.',
  'Party text and opt-in voice work in the lobby and during the climb. The Forge shows the arrow shop to every hero. Forging materials come from Tower clears and player trade.'
 ])+h('benchmark','How long does a run take?')+
 p('We simulated a geared party of eight on every floor from 81 through 99. The party sprinted, visited the full set of objectives on Explore and skipped the repeat stair puzzle. The times below cover wins. They exclude loading and player discussion.')+
-table(['Route','Difficulty','Wins','Time range'],[['Explore','Normal','19 / 19','15:06–18:03'],['Explore','Legendary','16 / 19','17:28–19:55'],['Farm','Normal','19 / 19','4:56–6:48'],['Farm','Legendary','19 / 19','6:20–8:49']])+
+table(['Route','Difficulty','Wins','Time range'],[['Explore','Normal','19 / 19','15:18–17:34'],['Explore','Legendary','16 / 19','16:08–19:54'],['Farm','Normal','19 / 19','4:56–6:48'],['Farm','Legendary','19 / 19','6:20–8:49']])+
 p('There was one simulated attempt per floor, difficulty and route. The Legendary Explore party fell at bosses 88, 92 and 98. Your results depend on aim, equipment, teamwork and route choice.')+
 h('arena','29–30 December 2026 · Parties and encounters')+list([
  'The Necromancer can raise fallen enemies and promote to Lich or Harbinger. Holdfast can redirect damage from multiple teammates.',
@@ -155,6 +156,8 @@ section('scout','Pick a route','Red dots mark roaming packs and gold stars mark 
 section('packs','Clear the roads','Every walkway has a trap and a pack of two to five enemies. The Road kills counter is shared by your whole party. The target is 70% of the number of roaming enemies on the main path, rounded up. Side paths count too. Clear active fights and the required camps before taking the stairs.',
 'Each floor has a rare pack on the main path. From Floor 6, a second one guards a side path. From Floor 76, look for a third. Kill the entire pack for one extra ember per hero on victory. Trap placements change daily.')+
 fig('roadfight','An Archer faces a three-enemy pack beside a silk snare on the first bridge of Floor 6.')+
+section('miniboss','Read the miniboss','Inside the chamber, watch the bar below the miniboss’s name. It shows health, Break progress and the next attack. Read the element and the parry or dodge cue before the strike lands. When the miniboss reaches half health, it roars, glows and attacks faster. Its HP stays where it is.','If your party splits up, the boss camera and music follow the heroes in the room. Open the map to join them. Defeating the miniboss returns you to the expedition.')+
+fig('miniboss','The enraged Brood Widow on Floor 6 warns of a Poison attack called Crushing leap. The Dodge prompt appears below the Break bar.')+
 section('rewards','Minibosses and caches','The miniboss is optional through Floor 10 and required on Floors 11–99. Defeating it shuts down traps, weakens the boss by 4% and awards 25% extra embers on victory. Return to its clearing outside combat for a shortcut to the furthest cleared patrol on the main road.','A cache can bring treasure and recovery or wake another enemy. Clearing all required encounters unlocks the stairs and gives 15% extra gold on victory.')+
 section('recover','Checkpoints and the stair','After a patrol or miniboss falls, a full party wipe in an approach fight can rally the team at the latest checkpoint once. Kills stay credited, living enemies keep their remaining health and used supplies stay spent. The rally does not apply inside the boss arena.',
 'Gather at the stair. If everyone arrives, the seal starts immediately. A strict majority can start a countdown to gather stragglers. Follow the shared puzzle instructions. A group of returning players can vote to skip a repeat seal.')+

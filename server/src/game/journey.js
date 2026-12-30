@@ -1,4 +1,4 @@
-import { DIFFICULTY_IDS, PATTERNS, Rng, bossOf, foeStats, packPoint, patrolPoint } from '@ascension/shared';
+import { DIFFICULTY_IDS, MINIBOSS_SCALE, PATTERNS, Rng, bossOf, foeStats, packPoint, patrolPoint } from '@ascension/shared';
 import { drawDiscovery } from './discoveries.js';
 import { dist, formationX, r2 } from './measure.js';
 
@@ -20,6 +20,9 @@ const approach = {
   81:1.22, 82:.83, 83:.75, 84:1.04, 85:.94, 86:1.34, 87:.67, 88:.80, 89:.89, 90:.54,
   91:.91, 92:.61, 93:.92, 94:.89, 95:.88, 96:1.30, 97:.73, 98:1, 99:1.11,
 };
+// A few chambers have disproportionately long fights with the larger
+// creature. Keep the late-floor approach budget without shortening the boss.
+const chiefEndurance = { 85:.82, 86:.72, 98:.63, 99:.78 };
 const radius = 7.5;
 const near = (p, q, r) => dist(p, q) <= r;
 const allDone = a => a.slain >= a.need && a.camps.every(c => c.done || c.optional);
@@ -117,7 +120,8 @@ function engage(f, c, pos) {
   // Taper the extra endurance where the difficulty already multiplies HP.
   const deep = Math.max(0, Math.min(1, (f.floorId - 55) / 26));
   const endurance = (approach[f.floorId] ?? 1) * (1 + deep * (.64 - .10 * DIFFICULTY_IDS.indexOf(f.difficultyId)));
-  const ratio = endurance * (c.chief ? .24 + late * .22 : (.075 + .10 * late) * .66 / Math.sqrt(count));
+  const ratio = endurance * (c.chief ? (.24 + late * .22) * (chiefEndurance[f.floorId] ?? 1)
+    : (.075 + .10 * late) * .66 / Math.sqrt(count));
   const elite = c.chief || c.job === 'guard' || c.job === 'vanguard';
   for (let i = 0; i < count; i++) {
     const theta = i * 2.4 + c.yaw;
@@ -126,7 +130,8 @@ function engage(f, c, pos) {
     const enemy = f.kinds[(i + c.index) % f.kinds.length];
     const crowned = elite && i === 0;
     const hp = f.atlas.bossHP * ratio * (crowned && !c.chief ? 1.4 : 1);
-    const fighter = f.spawn(enemy, x, z, .65 + i * .18, crowned, {
+    const fighter = f.spawn(enemy, x, z, c.chief ? 1.8 : .65 + i * .18, crowned, {
+      ...(c.chief && { miniboss:{name:c.name, x:c.x, z:c.z, r:c.r}, scale:MINIBOSS_SCALE }),
       minHp: Math.round(hp), atkScale: c.chief ? 1.03 : .82, speedScale: c.chief ? 1.05 : 1,
     });
     fighter.home = c;
@@ -135,7 +140,9 @@ function engage(f, c, pos) {
     if (c.job === 'ambush' && !i) c.reinforcementHP = Math.round(hp * .75);
     fighter.cardEligible = true;
     if (crowned) {
-      const skills = bossOf(f.floorId).patterns.filter(p => PATTERNS[p].steps.every(s => !s.summon));
+      // Arena-wide safe spots and grids assume the final boss arena's origin.
+      const skills = bossOf(f.floorId).patterns.filter(p => PATTERNS[p].steps.every(s =>
+        !s.summon && (!c.chief || (s.from !== 'grid' && s.shape?.k !== 'safe'))));
       fighter.def = { ...fighter.def, patterns: [...new Set([...fighter.def.patterns, ...skills.slice(0, 2)])] };
       fighter.poiseMax *= c.chief ? 4 + heads : 2;
       c.foeId = fighter.id;
@@ -346,7 +353,10 @@ export function tickJourney(f) {
         c.enraged = true;
         foe.tempo = 1.25;
         foe.speed *= 1.15;
-        f.emit('journey', {message:c.name + ' enrages!'});
+        // A visual transformation with the existing pace boost. Keep the
+        // final boss's healing, immunity and ultimate exclusive to the stair.
+        foe.miniRageAt = f.now;
+        f.emit('miniRage', {id:foe.id, at:f.now});
       }
     }
     for (const p of a.packs) if (p.active && !alive.some(e => e.home === p)) complete(f,p);

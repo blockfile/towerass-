@@ -5,7 +5,7 @@
  *   - plays warnings, blows and shots on the shared clock, so what flashes on screen is what the server judges.
  */
 import * as THREE from 'three';
-import { BOULDER, PVP, SPAN } from '@ascension/shared';
+import { BOULDER, MINIBOSS_SCALE, PVP, SPAN } from '@ascension/shared';
 import { frameRoom } from '../three/roomMask.js';
 import {
   ARENA, BOUND, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, hpRegenRate, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, reviveReach, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
@@ -248,6 +248,7 @@ export class Game {
     leaveWay(this);
     for (const u of this.units.values()) this.drop(u);
     this.units.clear();
+    this.boss = this.miniboss = null;
     for (const m of this.marks.values()) m.mark?.dispose();
     this.marks.clear();
     for (const r of this.rings.values()) this.dropRing(r);
@@ -406,7 +407,7 @@ export class Game {
     // The boss was already built for the rehearsal; the minions there stay in the wings to keep their materials ready.
     const spare = v.boss ? (this.troupe ?? []).findIndex((a) => a.kind === v.enemyId) : -1;
     const reflection = v.mirrorOf && this.units.get(v.mirrorOf)?.view;
-    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(reflection?.classId ?? (hero ? v.classId : v.enemyId), { scale: v.guardian ? 2 : 1, look: reflection?.look ?? v.look, elite: v.crowned, phase: v.id * 1.7 });
+    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : new Actor(reflection?.classId ?? (hero ? v.classId : v.enemyId), { scale: v.guardian ? 2 : v.miniboss ? MINIBOSS_SCALE : 1, look: reflection?.look ?? v.look, elite: v.crowned, phase: v.id * 1.7 });
     actor.object.visible = true;
     const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, ward: v.ward ?? 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: actor.throws, down: false, name: hero ? v.name : reflection ? 'Echo of ' + reflection.name : ENEMIES[v.enemyId].name, override: null };
     // Statuses come with their times. One that runs out is not told.
@@ -429,7 +430,13 @@ export class Game {
         actor.applyFlash();
       }
     }
-    if (!v.boss) u.bar = this.makeBar(u);
+    if (v.boss) this.boss = u;
+    else if (v.miniboss) {
+      this.miniboss = u;
+      u.name = v.miniboss.name;
+      u.wakeAt = v.wake;
+      if (v.miniRageAt) this.enrageMini(u, v.miniRageAt);
+    } else u.bar = this.makeBar(u);
     if (v.rageAt) this.showRage(u, v.rageAt);
     this.units.set(v.id, u);
     return u;
@@ -445,11 +452,27 @@ export class Game {
       mesh.add(ghost);
     }
   }
+  // Split parties share a fight. Only heroes in the chamber frame its chief.
+  inChamber(u) {
+    const room = u?.view.miniboss;
+    return !room || (this.me && Math.hypot(this.me.x - room.x, this.me.z - room.z) <= room.r + .75);
+  }
+  featuredBoss() {
+    if (this.boss && !this.boss.gone) return this.boss;
+    const mini = this.miniboss;
+    return mini && !mini.gone && this.inChamber(mini) ? mini : null;
+  }
+  enrageMini(u, at) {
+    u.miniRageAt = at;
+    u.rageArt ??= rageArt(u, this);
+  }
   showRage(u, until) {
     u.rageAt = u.wakeAt = until;
     u.rageArt ??= rageArt(u, this);
   }
   drop(u) {
+    if (this.miniboss === u) this.miniboss = null;
+    if (this.boss === u) this.boss = null;
     u.rageArt?.dispose();
     this.auras.forget(u);
     this.unseen.forget(u);
@@ -524,7 +547,7 @@ export class Game {
   }
 
   monsterSound(unit, action) {
-    if (!this.me || unit?.kind !== 'foe' || unit.view.mirrorOf || unit.gone) return;
+    if (!this.me || unit?.kind !== 'foe' || unit.view.mirrorOf || unit.gone || !this.inChamber(unit)) return;
     sfx.monster(ENEMIES[unit.view.enemyId], action, Math.hypot(unit.x - this.me.x, unit.z - this.me.z));
   }
 
@@ -604,14 +627,14 @@ export class Game {
         this.puff(s.x, s.z, '#b48cff', 24, s.radius);
         s.risenAt = e.at;
         s.wakeAt = e.wake;
-        if (e.unit.boss) {
+        if (e.unit.boss || (e.unit.miniboss && this.inChamber(s))) {
           const def = ENEMIES[e.unit.enemyId];
-          this.boss = s;
-          this.banner({ title: def.name, sub: `Lv. ${e.unit.level} · ${def.title}`, tone: 'boss' });
+          const title = e.unit.miniboss ? 'Miniboss' : def.title;
+          this.banner({ title: s.name, sub: `Lv. ${e.unit.level} · ${title}`, tone: 'boss' });
           sfx.boss();
           this.monsterSound(s, 'Attack');
           this.jolt(0.6);
-          this.at(e.wake - 0.9, () => !s.gone && s.actor.play('cast'));
+          this.at(e.wake - 0.9, () => !s.gone && this.inChamber(s) && s.actor.play('cast'));
         }
         break;
       }
@@ -624,7 +647,7 @@ export class Game {
         u.bar?.el.remove();
         this.vfx.shatter(u.actor);
         this.auras.forget(u);
-        if (u.view.boss) {
+        if (u.view.boss || (u.view.miniboss && this.inChamber(u))) {
           this.jolt(1);
           this.vfx.ring(u.actor.at(0).setY(0.06), '#ffd9a0', { to: 10, life: 1.1, width: 0.2 });
           this.vfx.flare(u.actor.at(0.5), '#ffd9a0', 9, 0.5);
@@ -675,7 +698,7 @@ export class Game {
       }
       case 'ring': {
         const source = this.units.get(e.by);
-        const school = source?.view.boss && ENEMIES[source.view.enemyId].property;
+        const school = (source?.view.boss || source?.view.miniboss) && ENEMIES[source.view.enemyId].property;
         const tint = ATTACK_STYLE[school]?.color;
         const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.55, 56, 1, true), glowMaterial(tint ?? '#ff4a5f', 1.5, { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
         wall.position.set(e.x, 0.27, e.z);
@@ -690,6 +713,16 @@ export class Game {
         this.puff(e.x, e.z, '#7c5bd6', 26, u.radius);
         Object.assign(u, { x: e.x, z: e.z, yaw: e.yaw });
         u.override = { x0: e.x, z0: e.z, x1: e.x, z1: e.z, a: 0, b: net.now(), hop: 0 };
+        break;
+      case 'miniRage':
+        if (!u || u.gone || u.miniRageAt) break;
+        this.enrageMini(u, e.at);
+        if (this.inChamber(u)) {
+          u.actor.flash('#ff8456', 1.25);
+          this.vfx.ring(u.actor.at(0).setY(.06), '#ffb66b', { to:5, life:.65, width:.14 });
+          this.jolt(.65);
+          sfx.roar(ENEMIES[u.view.enemyId]);
+        }
         break;
       case 'rage':
         if (!u) break;
@@ -782,12 +815,14 @@ export class Game {
         u.actor.play('hit');
         u.actor.flash('#ffd36a', 1.6);
         const at = u.actor.at(0.6);
-        this.vfx.flare(at, '#ffd36a', u.view.boss ? 5 : 2.8, 0.35);
+        this.vfx.flare(at, '#ffd36a', u.view.boss || u.view.miniboss ? 5 : 2.8, 0.35);
         this.vfx.emit({ at, n: 50, color: '#ffc21f', speed: 6.5, up: 2.5, life: 0.9, size: 0.07 });
         this.vfx.ring(at, '#ffd36a', { to: 3.4, life: 0.5, vertical: true });
-        this.float(u, 'Broken', 'perfect');
-        this.jolt(0.7);
-        sfx.broken();
+        if (this.inChamber(u)) {
+          this.float(u, 'Broken', 'perfect');
+          this.jolt(0.7);
+          sfx.broken();
+        }
         break;
       }
       case 'dmg':
@@ -1044,8 +1079,8 @@ export class Game {
       this.vfx.dimly(own ? 0.5 : 0.3, own ? 0.8 : 0.35, () => strikeWith(this.vfx, SKILLS[e.s]?.fx, by.actor, u.actor, SKILLS[e.s]?.bolts));
     }
     // A boss is hit all the time: a strong flash would drown the one that has to be answered.
-    u.actor.flash('#ffffff', (e.crit ? 1 : 0.6) * (u.view.boss ? 0.35 : 1));
-    if (!u.view.boss && !u.actor.blow) u.actor.play('hit');
+    u.actor.flash('#ffffff', (e.crit ? 1 : 0.6) * (u.view.boss || u.view.miniboss ? 0.35 : 1));
+    if (!u.view.boss && !u.view.miniboss && !u.actor.blow) u.actor.play('hit');
     // Everyone's numbers at once would bury the warnings: allies' hits only spark.
     if (!own) return;
     this.tellBlow(e, u);
@@ -1220,7 +1255,7 @@ export class Game {
   }
 
   flash(m) {
-    if (!m.foe) return;
+    if (!m.foe || !this.inChamber(m.foe)) return;
     const color = m.gold ? '#ffc21f' : '#ff2f49';
     m.foe.actor.flash(color, 1.5);
     m.foe.alarm = m.hit;
@@ -1238,6 +1273,7 @@ export class Game {
   }
 
   blowLands(m) {
+    if (!this.inChamber(m.foe)) return;
     if (m.clip) this.monsterSound(m.foe, 'Attack');
     if (m.school) {
       bossImpact(this, m);
@@ -1425,8 +1461,8 @@ export class Game {
     const { wind, dur } = spellTiming(s, m.stats, swift);
     const hit = at + wind;
     // Holding through an entrance should wait for a valid shot instead of retrying every frame.
-    if (s.attackPaced && this.boss?.wakeAt > hit &&
-        landsTooSoon(s, hit, this.foes().map(f => f.view.boss ? f.wakeAt ?? 0 : 0))) return false;
+    if (s.attackPaced && this.featuredBoss()?.wakeAt > hit &&
+        landsTooSoon(s, hit, this.foes().map(f => f.view.boss || f.view.miniboss ? f.wakeAt ?? 0 : 0))) return false;
     const recipient = aid && target ? { allyId } : {};
     net.send({ t: 'cast', skill: id, ...(held && { held }), ...recipient, ...this.where(), yaw, tx, tz, at });
     m.yaw = yaw;
@@ -1726,8 +1762,9 @@ export class Game {
     const reserved = COVERED[!touch ? 'keys' : width > height ? 'aside' : 'upright'];
     const raid = touch && this.stage === 'boss' && this.encounters.length;
     const space = raid && width > height ? 58 : (touch && width <= height ? 40 : 0);
-    const rage = this.boss?.rageAt ? (touch ? 12 : 56) : 0;
-    const banner = this.stage === 'boss' ? (touch ? 58 : 76) + rage : 0;
+    const focus = this.featuredBoss();
+    const rage = focus?.rageAt || focus?.miniRageAt ? (touch ? 12 : 56) : 0;
+    const banner = this.stage === 'boss' || focus ? (touch ? 58 : 76) + rage : 0;
     const [top, bottom] = [reserved[0] + banner, reserved[1] + space].map(px => HALF * (1 - (2 * px) / height));
     const [down, back] = [VIEW.y / VIEW.length(), VIEW.z / VIEW.length()];
     const between = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
@@ -1750,7 +1787,7 @@ export class Game {
     if (this.me) {
       const { me, shift } = this;
       const foes = this.foes();
-      const boss = this.boss && !this.boss.gone ? this.boss : null;
+      const boss = this.featuredBoss();
       const safe = [...this.marks.values()].find((m) => m.s?.k === 'safe');
       // Whoever has just arrived is shown first.
       const news = this.onSpan ? [] : (boss ? [boss] : foes).filter((f) => net.now() < (f.wakeAt ?? 0) + 0.8 && (!this.path?.atlas || Math.hypot(f.x - me.x, f.z - me.z) < 14));
@@ -1854,16 +1891,17 @@ export class Game {
     const under = ['combo', 'turn', 'shrug'].includes(tone);
     let p = this.project(u.actor.at(under ? 0 : number ? 0.75 : 1.05));
     // The plate can move below the hero HUD. Measure it once per frame with hits.
-    if (u.view.boss) this.plateBottom ??= document.querySelector('.boss-plate')?.getBoundingClientRect().bottom ?? 0;
+    const featured = this.featuredBoss() === u;
+    if (featured) this.plateBottom ??= document.querySelector('.boss-plate')?.getBoundingClientRect().bottom ?? 0;
     if (number) {
-      p = placeBlow(p, this.size, [...this.blows], u.view.boss, u.view.boss ? this.plateBottom : 0);
+      p = placeBlow(p, this.size, [...this.blows], featured, featured ? this.plateBottom : 0);
       this.blows.add(p);
     } else if (under) p.y += tone === 'shrug' ? 44 : 14;
     else if (tone === 'ambush' && u.bar) p.y -= u.bar.shown ? 68 : 24;
     // Clear of the damage that may be the reason for it.
     else if (tone === 'seen' || tone === 'ailment') p.y -= 36;
     else if (tone === 'interrupted') p.y -= 64;
-    else if (u.view.boss) p.y = Math.max(p.y, this.plateBottom + 62);
+    else if (featured) p.y = Math.max(p.y, this.plateBottom + 62);
     const el = document.createElement('div');
     el.className = `fight-float is-${tone}`;
     el.textContent = text;
@@ -1922,8 +1960,7 @@ export class Game {
     const u = m.u;
     m.mana = u.res;
     const now = net.now();
-    const boss = [...this.units.values()].find((x) => x.view.boss && !x.gone) ?? null;
-    if (all && boss) this.boss = boss;
+    const boss = this.featuredBoss();
     const warning = boss && [...this.marks.values()].filter(m => m.foe === boss && m.move && now >= m.t0 && now < m.hit).sort((a, b) => a.hit - b.hit)[0];
     const attack = warning && {
       id: warning.move, school: warning.school, parry: warning.gold, shot: !!warning.volley,
@@ -1950,6 +1987,7 @@ export class Game {
       songs,
       allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, distance: m.helps ? Math.ceil(Math.hypot(h.x - m.x, h.z - m.z)) : null, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), revive: h.revive, linked: h.has('oath') && h.st.get('oath').by === m.id, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
       boss: boss && {
+        miniboss: !!boss.view.miniboss, miniRageAt: boss.miniRageAt,
         rageAt: boss.rageAt, countdown: boss.rageAt ? Math.max(0, Math.ceil(boss.rageAt - now)) : 0,
         pressure: boss.view.pressure ? Math.round(100 * pressureBonus(boss.view.pressure, now - boss.view.wake)) : 0,
         incoming: warning?.ailment, attack, enemyId: boss.view.enemyId, level: boss.view.level, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },

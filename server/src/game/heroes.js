@@ -311,6 +311,10 @@ export const heroes = {
 
   /** An enemy's blow, shot or ring reaches a hero. `inflict` is the status it leaves if it does any harm. */
   hurt(h, blow, foe, at, inflict = null, type = 'melee') {
+    if (foe.miniboss) {
+      const p = this.posAt(h, at);
+      if (Math.hypot(p.x - foe.miniboss.x, p.z - foe.miniboss.z) > foe.miniboss.r) return;
+    }
     if (h.down || h.gone || at < h.mercyUntil) return;
     const chance = foe.boss ? 0 : evasion(h.attrs);
     if (chance > 0 && this.rng.chance(chance)) return void this.emit('evade', { id: h.id, passive: true });

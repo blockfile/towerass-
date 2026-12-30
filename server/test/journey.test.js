@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { ENEMIES, MINIBOSS_SCALE, PATTERNS } from '@ascension/shared';
 import { Fight } from '../src/game/fight.js';
 import { rollRewards } from '../src/game/loot.js';
 import { hero, run } from './support/arena.js';
@@ -92,6 +93,57 @@ it('counts split road kills once, pays rare packs only on victory and never resp
   const base = rollRewards(claim);
   expect(rollRewards({...claim,finds:f.finds}).materials.ember).toBe(base.materials.ember + 1);
   expect(rollRewards({...claim,finds:f.finds,won:false,progress:.5}).materials).toEqual({});
+});
+
+it('presents every chamber chief as a named encounter without awarding a floor victory', () => {
+  for (let n = 1; n <= 99; n++) {
+    const f = start(n);
+    const c = f.atlas.camps.at(-1);
+    f.jump(f.heroes[0], c.x, c.z);
+    const arrival = run(f,.1).find(e => e.k === 'spawn' && e.unit.id === c.foeId);
+    const chief = f.foes.find(e => e.id === c.foeId);
+    expect(arrival.unit).toMatchObject({ boss:false, miniboss:{name:c.name, x:c.x, z:c.z, r:c.r} });
+    expect(chief.radius).toBeCloseTo(ENEMIES[chief.enemyId].radius * MINIBOSS_SCALE);
+    expect(f.sleeping(chief)).toBe(true);
+    expect(f.boss).toBeFalsy();
+    for (const id of chief.def.patterns) {
+      expect(PATTERNS[id].name).toBeTruthy();
+      expect(PATTERNS[id].steps.some(s => s.from === 'grid' || s.shape?.k === 'safe' || s.summon)).toBe(false);
+    }
+    run(f,1.8);
+    expect(f.sleeping(chief)).toBeFalsy();
+    chief.target = f.heroes[0];
+    const move = chief.def.patterns[0];
+    f.begin(chief, move);
+    const warning = f.view('h0').blows.find(b => b.by === chief.id);
+    expect(warning).toMatchObject({move, school:chief.def.property});
+    chief.hp = Math.floor(chief.maxHp / 2);
+    const events = run(f,.2);
+    expect(events.filter(e => e.k === 'miniRage')).toHaveLength(1);
+    const snapshot = f.view('h0').units.find(u => u.id === chief.id);
+    expect(snapshot.miniRageAt).toBeGreaterThan(0);
+    expect(snapshot.rageAt).toBeUndefined();
+    expect(f.sleeping(chief)).toBeFalsy();
+    expect(chief.tempo).toBe(1.25);
+    f.kill(chief);
+    run(f,.1);
+    expect(f.result).toBeFalsy();
+    expect(c.done).toBe(true);
+    expect(f.finds).toContain('salvage');
+  }
+},15000);
+
+it('keeps miniboss attacks local while an ally scouts elsewhere', () => {
+  const f = start(6,2);
+  const [one,two] = f.heroes;
+  const c = f.atlas.camps.at(-1);
+  arrive(f,c,one);
+  const chief = f.foes.find(e => e.id === c.foeId);
+  const hp = two.hp;
+  f.hurt(two,10,chief,f.now);
+  expect(two.hp).toBe(hp);
+  expect(f.foeView(chief).miniboss.name).toBe(c.name);
+  expect(f.marks(chief)).toEqual([one]);
 });
 
 it('requires entering the miniboss chamber and keeps the chief in it after a push', () => {

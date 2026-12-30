@@ -437,6 +437,10 @@ export class Fight {
       foe.hp = foe.maxHp = Math.round(foe.hp * SIGNS.crown.hp);
     }
     const { hpScale = 1, speedScale = 1, atkScale = 1, mirrorOf, singer } = options;
+    if (options.miniboss) {
+      foe.miniboss = options.miniboss;
+      foe.radius *= options.scale;
+    }
     if (mirrorOf) foe.mirrorOf = mirrorOf;
     if (singer) foe.singer = true;
     foe.hp = foe.maxHp = Math.max(1, options.minHp ?? 0, Math.round(foe.hp * hpScale));
@@ -504,7 +508,9 @@ export class Fight {
     return { id: h.id, kind: 'hero', characterId: h.characterId, name: h.name, classId: h.classId, level: h.level, look: h.look, maxHp: h.stats.hp, maxMana: h.stats.mana, speed: r2(moveSpeed(h.stats)), online: h.online, ward: h.shield ? r3(h.shieldUntil) : 0, st: this.statusList(h) };
   }
   foeView(f) {
-    return { id: f.id, kind: 'foe', ...(f.mirrorOf && { mirrorOf: f.mirrorOf }), ...(f.singer && { singer: true }), enemyId: f.enemyId, level: f.level, crowned: f.crowned, boss: f.boss, ...(f.rageAt && { rageAt: f.rageAt }), ...(f.pressure && { pressure: f.pressure, wake: f.inertUntil }), maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
+    return { id: f.id, kind: 'foe', ...(f.mirrorOf && { mirrorOf: f.mirrorOf }), ...(f.singer && { singer: true }), enemyId: f.enemyId, level: f.level, crowned: f.crowned, boss: f.boss,
+      ...(f.miniboss && { miniboss:f.miniboss, wake:f.inertUntil, miniRageAt:f.miniRageAt }),
+      ...(f.rageAt && { rageAt: f.rageAt }), ...(f.pressure && { pressure: f.pressure, wake: f.inertUntil }), maxHp: f.maxHp, hp: Math.ceil(f.hp), x: r2(f.x), z: r2(f.z), yaw: r2(f.yaw), radius: f.radius, st: this.statusList(f) };
   }
 }
 

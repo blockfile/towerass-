@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { packPoint, patrolPoint } from '@ascension/shared';
+import { MINIBOSS_SCALE, packPoint, patrolPoint } from '@ascension/shared';
 import { CLEAR, clearing } from './clear.js';
 import { encounterModel } from './encounterProps.js';
 import { clamp, solidMaterial } from './kit.js';
@@ -218,7 +218,7 @@ export function createEncounters(game, Actor) {
     }
     marker.group.visible = true;
     if (!marker.actor && Actor && m.enemyId) {
-      marker.actor = new Actor(m.enemyId, { elite: m.kind === 'atlasMini' || !!m.rare });
+      marker.actor = new Actor(m.enemyId, { elite: m.kind === 'atlasMini' || !!m.rare, scale:m.kind === 'atlasMini' ? MINIBOSS_SCALE : 1 });
       root.add(marker.actor.object);
       pos.set(x, 0, z);
     }

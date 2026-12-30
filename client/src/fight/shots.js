@@ -84,7 +84,7 @@ export class Shots {
   add({ side, fx: name, r, born, until, list, arrow, paid }, own, by) {
     const foe = side === 'foe';
     const look = by?.throws;
-    const style = by?.view?.boss && ATTACK_STYLE[ENEMIES[by.view.enemyId].property];
+    const style = (by?.view?.boss || by?.view?.miniboss) && ATTACK_STYLE[ENEMIES[by.view.enemyId].property];
     /** A skill learned well throws brighter things with a longer trail. */
     const rich = by?.lastCast?.fx === name ? by.lastCast.rich : 0;
     const fx = foe ? null : fxOf(name);

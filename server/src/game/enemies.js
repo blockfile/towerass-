@@ -337,7 +337,7 @@ export const enemies = {
   /** Put a blow's warning on the ground. */
   warn(foe, step) {
     const { rng } = this;
-    if (foe.boss) step = attune(step, foe.def.property);
+    if (foe.boss || foe.miniboss) step = attune(step, foe.def.property);
     const targets = this.marks(foe);
     if (!targets.length) return void this.rest(foe);
     const main = targets.includes(foe.target) || (!foe.home && foe.target?.statuses?.has('taunt')) ? foe.target : rng.pick(targets);
@@ -433,7 +433,7 @@ export const enemies = {
     if (!shape) {
       if (b.step.shots) {
         b.aim = foe.yaw + (b.step.turn ?? 0);
-        if (foe.boss) this.emit('lock', { id: b.id, aim: r3(b.aim) });
+        if (foe.boss || foe.miniboss) this.emit('lock', { id: b.id, aim: r3(b.aim) });
       }
       return;
     }
@@ -441,6 +441,12 @@ export const enemies = {
       const [fx, fz] = forward(shape.yaw);
       // Limit the actual strike and the displayed charge to the same wall.
       if (foe.home) shape.len = Math.min(shape.len, this.ground.edge(foe.x, foe.z, fx, fz));
+      if (foe.miniboss) {
+        const { x, z, r } = foe.miniboss;
+        const dx = foe.x - x, dz = foe.z - z, along = dx * fx + dz * fz;
+        const limit = Math.sqrt(Math.max(0, (r - foe.radius) ** 2 - (dx * fz - dz * fx) ** 2)) - along;
+        shape.len = Math.min(shape.len, Math.max(0, limit));
+      }
       const [x1, z1] = this.ground.place(foe.x + fx * shape.len, foe.z + fz * shape.len, Math.min(1.2, foe.radius));
       foe.motion = { x0: foe.x, z0: foe.z, x1, z1, a: b.hit - 0.1, b: b.hit + 0.08 };
       b.go = [x1, z1, foe.motion.a, foe.motion.b];
@@ -449,10 +455,11 @@ export const enemies = {
   },
 
   blowView(b) {
+    const named = b.foe.boss || b.foe.miniboss;
     return {
       id: b.id, by: b.foe.id, s: b.shape && tidyShape(b.shape), t0: r3(b.t0), flash: r3(b.flash), hit: r3(b.hit), clip: b.step.clip ?? null,
-      ...(b.foe.boss && { move: b.move, school: b.foe.def.property, ...(b.step.shots && { volley: b.step.shots, ...(b.aim != null && { aim: r3(b.aim) }) }) }),
-      ...(b.foe.boss && b.step.inflict && { ailment: b.step.inflict.id }),
+      ...(named && { move: b.move, school: b.foe.def.property, ...(b.step.shots && { volley: b.step.shots, ...(b.aim != null && { aim: r3(b.aim) }) }) }),
+      ...(named && b.step.inflict && { ailment: b.step.inflict.id }),
       ...(b.parry && { parry: 1 }), ...(!b.locked && { track: 1 }), ...(b.turn && { turn: r2(b.turn) }), ...(b.go && { go: b.go.map(r3) }), ...(b.step.sky && { sky: 1 }),
     };
   },

@@ -121,7 +121,7 @@ export const skills = {
     const swift = this.value(h, 'swift');
     const { wind, dur } = spellTiming(skill, h.stats, swift);
     const hit = at + wind;
-    if (landsTooSoon(skill, hit, this.foes.filter((f) => !f.dead).map((f) => (f.boss ? f.rageAt ?? f.inertUntil : 0)))) return void no('asleep');
+    if (landsTooSoon(skill, hit, this.foes.filter((f) => !f.dead).map((f) => (f.boss || f.miniboss ? f.rageAt ?? f.inertUntil : 0)))) return void no('asleep');
     this.prepare(h, job);
 
     job.cost = free || paid ? 0 : skill.mana;
@@ -469,7 +469,7 @@ export const skills = {
   },
   /** A boss that is still making its entrance cannot be hurt. */
   sleeping(foe) {
-    return foe.boss && (this.now < foe.inertUntil || (foe.rageAt && !foe.enraged));
+    return (foe.boss || !!foe.miniboss) && (this.now < foe.inertUntil || (foe.rageAt && !foe.enraged));
   },
 
   /** What strengthens or weakens all damage of a hero to an enemy, over time as well. */

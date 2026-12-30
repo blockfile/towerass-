@@ -9,7 +9,8 @@ const clamp = v => Math.max(0, Math.min(1, v));
 /** All permanent changes are attached to the actor or its actual skeleton.
  * Sample the fight clock so a reconnect can join halfway through the change. */
 export function rageArt(unit, game) {
-  const { actor, view, rageAt } = unit;
+  const { actor, view } = unit;
+  const rageAt = unit.miniRageAt ?? unit.rageAt;
   const { property, floorId } = ENEMIES[view.enemyId];
   const { color, light } = ATTACK_STYLE[property];
   const { vfx, calm } = game;
@@ -42,7 +43,9 @@ export function rageArt(unit, game) {
   }
 
   // One draw for the orbiting sparks, crystal shards or wing feathers.
-  const wings = floorId === 100, ice = floorId === 31, fire = floorId === 20;
+  const wings = !view.miniboss && floorId === 100;
+  const ice = view.miniboss ? property === 'ice' : floorId === 31;
+  const fire = view.miniboss ? property === 'fire' : floorId === 20;
   const count = wings ? 30 : ice ? 22 : calm ? 6 : 14;
   const flakes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({
     transparent: true, opacity: wings ? .87 : .8, toneMapped: false, depthWrite: false,
