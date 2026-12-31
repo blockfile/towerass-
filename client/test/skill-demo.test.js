@@ -141,6 +141,20 @@ test('Hammerfall uses a cone sweep even though it shares a dash palette', () => 
   assert.equal(radii[0], s.r);
 });
 
+test('Zen previews five Spirit Spheres at every rank without a shield', () => {
+  const c = hero('monk');
+  let previous = Infinity;
+  for (let rank = 1; rank <= 10; rank++) {
+    c.skills.zen = rank;
+    const [step] = skillDemo(c, 'zen');
+    assert.equal(step.target, 'self');
+    assert.equal(step.result, '5 Spirit Spheres');
+    assert.equal(step.s.aid[0].shield, undefined);
+    assert.ok(step.s.cd < previous);
+    previous = step.s.cd;
+  }
+});
+
 test('Archer buffs preview their actual recipients without firing arrows', () => {
   const c = hero('archer', { longDraw: 10, windstep: 10, steadyGrip: 5, lanceBolt: 5 });
   const [own] = skillDemo(c, 'longDraw');

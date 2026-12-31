@@ -3,8 +3,8 @@ import { asuraPower, learnBlock, skillAt, spiritBlock } from '@ascension/shared'
 import { duel, evenDice, of, press, run } from './support/arena.js';
 
 const skills = { gatherSpirit: 10, throwSphere: 3, fury: 3, risingPalm: 5, asuraStrike: 5, zen: 5, skySequence: 5 };
-function temple(foes = 2) {
-  const { fight, h, foe } = duel({ party: [['monk', { skills, job: 'champion', level: 99, jobLevel: 70 }]], foes, dice: evenDice });
+function temple(foes = 2, zen = 5) {
+  const { fight, h, foe } = duel({ party: [['monk', { skills: { ...skills, zen }, job: 'champion', level: 99, jobLevel: 70 }]], foes, dice: evenDice });
   const play = (skill, seconds = .7) => {
     press(fight, h, 'cast', fight.now, { skill, tx: 0, tz: 0 });
     return run(fight, seconds);
@@ -47,6 +47,25 @@ describe('Monk spirit economy', () => {
     expect(fight.value(h,'fury')).toBeGreaterThan(0);
     play('zen');
     expect(count()).toBe(5);
+  });
+
+  it.each([[1, 6, 14, 4.89], [5, 4, 11, 3.26], [10, 2, 11, 1.63]])('Zen rank %i fills spheres without a shield and respects cooldown reduction', (rank, cd, mana, effective) => {
+    expect(skillAt('zen', rank)).toMatchObject({ cd, mana, spheres: 5, aid: [{ who: 'self' }] });
+    const { fight, h, play, count } = temple(1, rank);
+    h.stats = { ...h.stats, attrs: { ...h.attrs, dex: 79 }, cooldown: .115 };
+    const start = fight.now;
+    const cast = play('zen');
+    expect(of(cast, 'deny')).toHaveLength(0);
+    expect(count()).toBe(5);
+    expect(h.shield).toBe(0);
+    expect(h.ready.zen - start).toBeCloseTo(effective, 2);
+    play('fury');
+    expect(count()).toBe(0);
+    expect(of(play('zen', .1), 'deny')).toMatchObject([{ why: 'cooldown' }]);
+    run(fight, h.ready.zen - fight.now + .05);
+    expect(of(play('zen'), 'deny')).toHaveLength(0);
+    expect(count()).toBe(5);
+    expect(h.shield).toBe(0);
   });
 
   it('keeps resources on interruption and never redirects a lost target', () => {

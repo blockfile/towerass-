@@ -105,6 +105,7 @@ function outcome(s, target) {
     const oath = s.aid.find(a => a.who === 'ally').grant.find(g => g.id === 'oath');
     return Math.round(oath.value * 100) + '% redirected';
   }
+  if (s.id === 'zen') return s.spheres + ' Spirit Spheres';
   if (!s.part && special[s.lent || s.id]) return special[s.lent || s.id];
   if (target !== 'enemy') {
     const aid = s.aid.filter(a => target === 'self' || a.who !== 'self');

@@ -11,6 +11,7 @@ const jobCount=g.CLASS_IDS.reduce((n,id)=>n+g.jobsOf(id).length,0);
 add('Lastlight arrival cinematic','/town/#arrival','Watch the Tower flight over the water to the town square. Skip or replay the entry scene.','Getting started');
 add('Mobile sprint and jump','/controls/#movement','Use the joystick ring to sprint in town and on dungeon roads.','Controls');
 add('FPS and graphics settings','/controls/#performance','Frame limits, adaptive graphics and the ping display.','Controls');
+add('Champion · Zen','/updates/#zen','Zen fills five Spirit Spheres on a shorter cooldown.','The project');
 add('Archer and Sharpshooter','/updates/#archer','Long draw becomes Improve Concentration. Siege arrow becomes Wind Walker. Beyond the horizon can finish wounded enemies.','The project');
 add('Monk and the skill update','/updates/#skills','December patch notes for all eight classes and their advanced jobs.','The project');
 page('','Project overview','The Ascension is a real-time browser RPG. Explore the project, read the development log and look up the heroes, equipment and 100 floors of the Tower.',`
@@ -53,6 +54,8 @@ section('next','What we want to learn next','When you finish your first climb, w
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('zen','31 December 2026 · Champion')+
+p(`${link('classes/monk','Zen','#skill-zen')} fills all five Spirit Spheres and no longer grants a shield. Its base cooldown drops from 6 seconds at rank 1 to 4 seconds at rank 5 and 2 seconds at rank 10. DEX and cooldown bonuses from gear shorten it further.`)+
 h('archer','31 December 2026 · Archer and Sharpshooter')+
 p('Your ranks and saved keys carry over. Both new buffs work without a target and spend mana without using arrows.')+
 list([

@@ -68,8 +68,11 @@ export const MONK_JOBS = [
   { id: 'skySequence', name: 'Heavenward', kind: 'chain', of: 'risingPalm', steps: ['skyHook', 'gateBreaker'] },
   strike('skyHook', 'Sky hook', 'Lift your fist for {power%} damage in a {r} m arc.', 1.3, 0, 0, { step: 1 }),
   strike('gateBreaker', 'Gate breaker', 'Drive a palm forward for {power%} damage within {r} m. A hit opens the gate for 2 s.', 2.2, 0, 0, { step: 2, poise: 10 }),
-  guard('zen', 'Zen', 'Immediately gather five Spirit Spheres and gain a shield worth {aid.0.shield.hpPct%} maximum HP for {aid.0.shield.time} s.', 14, 12,
-    { shield: { hpPct: .06, time: 4 } }, { spheres: 5 }),
+  guard('zen', 'Zen', 'Fill all {spheres} Spirit Spheres.', 14, 6, {}, {
+    spheres: SPHERE_LIMIT, per: { cd: -.3 },
+    five: ['Costs 3 less mana and reduces base cooldown to 4 s.', s => { s.mana -= 3; s.cd -= .8; }],
+    ten: ['Reduces base cooldown to 2 s.', s => { s.cd -= .5; }],
+  }),
   guard('unboundSoul', 'Unbound soul', 'For {aid.0.grant.0.time} s, gain {aid.0.grant.0.value%} damage and {aid.0.grant.1.value%} faster mana regeneration.', 24, 40,
     { grant: [{ id: 'might', time: 10, value: .14, up: .008 }, { id: 'flow', value: .8, time: 10 }] }, { master: true, fx: 'fury' }),
   { id: 'gateSequence', name: 'Temple guard', kind: 'chain', of: 'tigerStep', steps: ['heelTurn', 'templeClap'] },
