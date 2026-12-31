@@ -3,6 +3,7 @@ import { Actor } from './actor.js';
 import { brushCast } from './brush.js';
 import { asuraRush, castFx, FALL, strikeWith } from './spells.js';
 import { Vfx } from './vfx.js';
+import { BuffAuras, auraColor } from './buffAuras.js';
 import { raisedMonsters } from '../fight/raised.js';
 import { Shots } from '../fight/shots.js';
 
@@ -31,6 +32,8 @@ export class SkillRehearsal {
     this.ally = new Actor(classId === 'warrior' ? 'cleric' : 'warrior', { phase: 2 });
     this.actors = [this.hero, this.enemy, this.ally];
     this.v = new Vfx();
+    this.blessings = new BuffAuras(this.v.object);
+    this.bearers = [this.hero, this.ally].map(actor => ({ kind: 'hero', actor, st: new Map() }));
     this.v.camera = camera;
     this.v.calm = true;
     this.shots = new Shots(root);
@@ -41,6 +44,8 @@ export class SkillRehearsal {
   start(steps, play, report) {
     const { hero, enemy, ally, v } = this;
     v.settle();
+    this.blessings.clear();
+    for (const bearer of this.bearers) bearer.st.clear();
     this.shots.clear();
     this.time = 0;
     this.queue = [];
@@ -220,11 +225,21 @@ export class SkillRehearsal {
   impact(step, recipient, fx, i) {
     const { s, target, trait } = step;
     const { v, hero } = this;
+    const [caster, ally] = this.bearers;
+    const apply = (to, buff) => {
+      if (auraColor(buff.id)) to.st.set(buff.id, { until: this.time + (buff.time ?? 2) });
+    };
     if (!i && step.buff) {
-      for (const actor of step.party ? [hero, this.ally] : [hero]) {
-        v.ring(ground(actor), MINT, { to: 1.45, life: .75 });
-        actor.flash(MINT, .55);
+      const color = auraColor(step.buff.id) ?? MINT;
+      for (const bearer of step.party ? this.bearers : [caster]) {
+        apply(bearer, step.buff);
+        v.ring(ground(bearer.actor), color, { to: 1.45, life: .75 });
+        bearer.actor.flash(color, .55);
       }
+    }
+    for (const aid of s.aid) for (const grant of aid.grant ?? []) {
+      if (aid.who !== 'ally' && !aid.others) apply(caster, grant);
+      if (aid.who !== 'self') apply(ally, grant);
     }
     if (groupHeal(step) || (target === 'ally' && s.aid.some(heals))) {
       v.mend(this.ally);
@@ -256,13 +271,14 @@ export class SkillRehearsal {
     recipient.flash(fx.spark, .56);
   }
 
-  update(dt) {
+  update(dt, calm = false) {
     this.time += dt;
     while (this.queue[0]?.time <= this.time) this.queue.shift().run();
     this.hero.song = this.time < this.songUntil;
     for (const actor of this.actors) if (actor.object.visible) actor.update(dt, this.time, this.time);
     this.spirit?.update(dt, this.time, this.time);
     this.shots.update(this.time, dt, this.v.camera, this.v);
+    this.blessings.update(this.bearers, this.bearers[0], this.time, this.v.camera, this.v.particleScale, calm);
     this.v.update(dt, this.time);
     return this.time < this.end;
   }
@@ -270,6 +286,7 @@ export class SkillRehearsal {
   dispose() {
     this.spirit?.dispose();
     this.shots.dispose();
+    this.blessings.dispose();
     this.v.dispose();
     for (const actor of this.actors) actor.dispose();
   }

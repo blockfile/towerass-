@@ -29,6 +29,7 @@ import { Vfx } from '../three/vfx.js';
 import { loadWeapons } from '../three/forge/load.js';
 import { net } from '../net/socket.js';
 import { Auras } from './auras.js';
+import { auraColor } from '../three/buffAuras.js';
 import { ATTACK_STYLE } from './attackStyle.js';
 import { rageArt } from './rageArt.js';
 import { BossEffects, bossImpact } from './bossEffects.js';
@@ -185,6 +186,9 @@ export class Game {
     this.reticle.visible = true;
     this.footing.visible = true;
     this.vfx.rehearse(new THREE.Vector3(0, 0.5, 0));
+    // Compile the shared aura shader under the loading screen.
+    const bearer = { kind: 'hero', actor: this.troupe[0], st: new Map([['guard', { until: null }]]) };
+    this.auras.blessings.update([bearer], bearer, 0, this.camera ?? new THREE.Camera());
     // The browser prepares styled text on first use as well.
     this.words = ['damage', 'crit', 'hurt', 'heal', 'burn', 'poison', 'bleed', 'note', 'good', 'block', 'perfect', 'strong', 'low', 'combo', 'turn', 'unseen', 'seen', 'ambush'].map((tone, i) => {
       const el = document.createElement('div');
@@ -204,6 +208,7 @@ export class Game {
     const c = gl.getContext();
     c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, new Uint8Array(4));
     this.vfx.settle();
+    this.auras.blessings.clear();
     this.unseen.settle();
     for (const a of this.troupe) {
       a.object.visible = false;
@@ -245,6 +250,7 @@ export class Game {
     for (const p of this.props ?? []) p.dispose();
     this.encounterArt.dispose();
     this.spirits.dispose();
+    this.auras.blessings.dispose();
     this.vfx.dispose();
     this.shots.dispose();
     this.bossEffects.dispose();
@@ -1198,7 +1204,8 @@ export class Game {
       sfx.curse();
     } else if (s === 'veil') this.unseen.vanish(u, mine);
     else if (until !== null && s !== 'focus') {
-      this.vfx.dimly(mine ? 0.8 : 0.4, mine ? 1 : 0.5, () => this.vfx.ring(u.actor.at(0).setY(0.06), STATUS_GLOW[s] ?? '#dbe4ff', { from: 1.3, to: 0.5, life: 0.45, width: 0.08, power: 1.1 }));
+      if (!mine && (!this.inSight(u) || u.has('veil'))) return;
+      this.vfx.dimly(mine ? 0.8 : 0.4, mine ? 1 : 0.5, () => this.vfx.ring(u.actor.at(0).setY(0.06), auraColor(s) ?? STATUS_GLOW[s] ?? '#dbe4ff', { from: 1.3, to: 0.5, life: 0.45, width: 0.08, power: 1.1 }));
       if (mine && BUFFS[s]) this.float(u, buffLabel(s, v), 'note', null, statusColor(s));
       if (mine) sfx.boon();
     }
@@ -1685,6 +1692,7 @@ export class Game {
       if (tempo < 1) u.actor.dim(dt * slow * (1 - tempo));
       this.auras.ailments.shiver(u, time);
     }
+    if (this.me) this.auras.blessings.update(this.units, this.me.u, now, camera, this.vfx.particleScale, this.calm);
     this.vfx.update(dt, time);
     this.moveCamera(dt, time);
     if (this.path?.climb) frameClimb(this);

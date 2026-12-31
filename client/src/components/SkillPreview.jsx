@@ -26,7 +26,7 @@ export default memo(function SkillPreview({ c, look, id, n, onClose }) {
     <div className="skill-stage" style={{ '--skill-light': SKILL_COLOR[id] ?? '#7362ae' }}>
       <div className="skill-example" role="img" aria-label={name + ' example. ' + steps.map(s => s.cue + '. ' + s.result).join('. ')}>
         <Suspense fallback={<span>Preparing example…</span>}>
-          <SkillStage classId={c.classId} look={look} steps={steps} play={play}
+          <SkillStage classId={c.classId} look={look} steps={steps} play={play} calm={calm}
             take={n + '/' + replay.count} report={report} progress={progress} />
         </Suspense>
       </div>

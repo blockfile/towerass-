@@ -32,7 +32,7 @@ function HealthBar({ demo, target, color }) {
   );
 }
 
-function Practice({ classId, look, steps, play, take, report, progress }) {
+function Practice({ classId, look, steps, play, take, report, progress, calm }) {
   const demo = useRef(null);
   const { scene, camera, size, invalidate } = useThree();
 
@@ -62,7 +62,7 @@ function Practice({ classId, look, steps, play, take, report, progress }) {
   useFrame((_, delta) => {
     const current = demo.current;
     if (!current) return;
-    const running = current.update(Math.min(delta, .05) * .82);
+    const running = current.update(Math.min(delta, .05) * .82, calm);
     const fraction = current.end ? Math.min(1, current.time / current.end) : 0;
     if (progress.current) progress.current.style.transform = 'scaleX(' + fraction + ')';
     if (running) invalidate();

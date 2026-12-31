@@ -11,6 +11,7 @@ const jobCount=g.CLASS_IDS.reduce((n,id)=>n+g.jobsOf(id).length,0);
 add('Lastlight arrival cinematic','/town/#arrival','Watch the Tower flight over the water to the town square. Skip or replay the entry scene.','Getting started');
 add('Mobile sprint and jump','/controls/#movement','Use the joystick ring to sprint in town and on dungeon roads.','Controls');
 add('FPS and graphics settings','/controls/#performance','Frame limits, adaptive graphics and the ping display.','Controls');
+add('Buff auras','/combat/#auras','Recognize active buffs on your hero and teammates.','Combat');
 add('Monk · Asura Strike','/updates/#asura','A stronger single-target punch that carries you through your enemy.','The project');
 add('Champion · Zen','/updates/#zen','Zen fills five Spirit Spheres on a shorter cooldown.','The project');
 add('Archer and Sharpshooter','/updates/#archer','Long draw becomes Improve Concentration. Siege arrow becomes Wind Walker. Beyond the horizon can finish wounded enemies.','The project');
@@ -55,6 +56,8 @@ section('next','What we want to learn next','When you finish your first climb, w
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('auras','31 December 2026 · Buff auras')+
+p(`All eight classes now show ${link('combat','buff auras','#auras')} during combat and in skill previews. Teammates’ auras appear fainter to keep enemy attacks visible.`)+
 h('asura','31 December 2026 · Asura Strike')+
 p(`${link('classes/monk','Asura Strike','#skill-asuraStrike')} drives you through one enemy. You land on the far side when there is room. A wall or gap keeps you in front. An interrupted cast or a dodged blow won’t move you.`)+
 p('In the Tower, every 160 mana spent adds another full hit’s worth of damage to that single punch. It ignores armor. Wards, resistances and boss phase limits still apply. Natural and basic-hit mana recovery stop for 20 seconds. Mana draughts and ally support still work.')+
@@ -206,6 +209,8 @@ section('read','Reading an attack','The warning on the ground shows where a stri
 section('damage','Damage and accuracy',`ATK drives physical attacks and M.ATK drives spells. Both can score critical hits. Damage over time does not crit. Physical accuracy depends on DEX and enemy evasion. At ${g.SURE_HIT_DEX} DEX the evasion miss roll disappears. Spells bypass that roll. A projectile can still miss its target in space.`,
 `Basic attack speed tops out at about ${g.MAX_ATTACK_RATE.toFixed(2)} attacks per second. Archer’s Twin shot follows the weapon’s attack cycle and spends mana for each pair. Holding the key can empty your mana bar quickly.`)+
 section('cast','Skills and interrupted casts','Learn a skill, then assign it to one of eight active slots. On skills that support it, select a lower learned rank for a faster cast. DEX and equipment shorten casting. Compare the cast time on your equipped skill with the base rank in the reference.','Dodging before release cancels the cast. A direct hit that costs HP can also interrupt vulnerable spells. A cancelled windup can refund mana and reset the cooldown. A channel delivers its effects over time, so moving out of danger can mean giving up remaining pulses.')+
+section('auras','Reading buff auras','Flames rise around a Monk in Fury. Golden wings mark Archer focus, shields circle a guarded Warrior, and violet blades follow an Assassin. A Mage wears orbiting stars, a Cleric can grant a halo, a Bard sends up notes, and wisps follow a Necromancer.',
+ 'Open Skills and select a buff to see it in motion. In combat, the aura follows the hero receiving the buff. Several buffs can be active at once. Your hero displays one main aura and a second color near your feet when different effects overlap. Check the status icons for exact effects and time remaining.')+
 section('support','Healing and recovery','Select a teammate in the party list or aim at them before a direct heal or buff. Choose Self to target yourself. Songs and fields can cover multiple teammates. Healing power starts at 15 plus 5 per point of the caster’s INT, before the skill’s coefficient and bonuses.',
 `Natural HP recovery starts ${g.HP_REGEN.delay} seconds after the last HP loss. Recover ${g.HP_REGEN.combat*100}% per second in combat and ${g.HP_REGEN.between*100}% between encounters. A run allows up to ${g.POTIONS_PER_RUN} health and ${g.POTIONS_PER_RUN} mana draughts, limited by your own stock. Health restores 40% and mana restores 60% before modifiers. The base draught gap is ${g.POTION_GAP} seconds.`),{related:['elements','party','classes']});
 

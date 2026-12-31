@@ -10,6 +10,7 @@ import { stretch } from '../three/decals.js';
 import { fxOf } from '../three/spells.js';
 import { richness } from '../three/vfxGrand.js';
 import { Ailments } from './ailments.js';
+import { BuffAuras } from '../three/buffAuras.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const FORE = new THREE.Vector3(0, 0, 1);
@@ -28,6 +29,7 @@ export class Auras {
   constructor(vfx, calm = false) {
     this.vfx = vfx;
     this.ailments = new Ailments(vfx, calm);
+    this.blessings = new BuffAuras(vfx.object);
     this.fields = new Map();
     this.songs = new Map();
     this.inside = (x, z) => Math.hypot(x, z) < 12.4;
@@ -208,7 +210,8 @@ export class Auras {
     this.ailments.wear(u, w, this.keep, now, dt);
     this.bond(u, w, on('oath'), units);
 
-    // One kind of mote at a time, in turn: enough to see that something is at work, too little to be noise.
+    // Heroes wear their own blessing art. Keep the small motes for monsters.
+    if (u.kind === 'hero') return;
     w.owed += dt;
     if (w.owed < 0.2) return;
     w.owed = 0;
@@ -257,6 +260,7 @@ export class Auras {
     this.worn.delete(u);
   }
   clear() {
+    this.blessings.clear();
     for (const id of [...this.fields.keys()]) this.endField(id);
     for (const [key, o] of [...this.songs]) this.dropSong(key, o);
     for (const u of [...this.worn.keys()]) this.forget(u);
