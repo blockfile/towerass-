@@ -1,5 +1,5 @@
 import {
-  FLAT, SIDES, TAU, above, along, arm, box, coat, creature, cyl, disc, eyes, fourLegs, glance, grade, hand, hop, hull, ico, inStep, lit, octa, part, plate, pose, remains, rough, shade, slab, stretch, swing, torus, trail, tube, turned, twoLegs,
+  above, along, arm, box, coat, creature, cyl, disc, eyes, FLAT, fourLegs, glance, grade, hand, hop, hull, ico, inStep, lit, octa, part, plate, pose, remains, rough, shade, SIDES, slab, stretch, swing, TAU, torus, trail, tube, turned, twoLegs,
 } from './kit.js';
 
 /**
@@ -136,115 +136,148 @@ export const coldCandle = creature((rig) => {
   ];
 }, { size: 0.98, light: 1.45, rough: 0.55, throws: { tint: '#58b4ff', spark: '#c4f0ff', size: 1.05, trail: 1.1, mouth: [1.4, 0.5], lands: 'spores' } });
 
-const PAINT = '#2f9a80';
-const TIMBER = '#d9a566';
-const IRON = '#3b3650';
-const STEEL = '#8f8cab';
-const BRASS = '#f4b63c';
-const CLOTH = '#a83a34';
+// The last sentry of the first door. The small dial behind the crown echoes the hall's rose window.
+const iron = '#213253', gold = '#efb654', luminous = '#50faff';
+const enamel = grade('#13203c', '#506994', -.1, .87);
+const gilt = grade('#96542d', '#ffdc84', -.17, .28);
 
-/** Half the width of the door, and where its edge is at `x`: the arch is ahead, over the shoulders. */
-const HALF = 1.12;
-const arch = (x) => -0.32 + 0.98 * Math.sqrt(Math.max(0, 1 - (x / (HALF + 0.03)) ** 2));
-const SILL = -2.2;
+const band = (r, y, depth=1) => part(torus(r,.034,14),gold,{p:[0,y,0],r:FLAT,s:[1,depth,1]});
 
-/**
- * Nobody ever told it that the war was over, only that the door had to be moved. It carries the door on its back and
- * still guards it. When it dies the door falls shut, on top of it.
- */
+// The teeth, blade and pommel all follow one hand. The tip points down
+// local +Z, so the same point can be kept above the paving during a lunge.
+function masterKey(rig, palm) {
+  const blade = [[0,.29],[.23,.62],[.17,1.55],[.27,1.7],[.18,2.07],[0,2.5],
+    [-.18,2.07],[-.27,1.7],[-.17,1.55],[-.23,.62]];
+  const guard = [[0,.17],[.64,.53],[.46,.58],[0,.44],[-.46,.58],[-.64,.53]];
+  rig.put(palm,[
+    part(cyl(.069,.069,1,7),iron,{r:FLAT}),
+    part(torus(.18,.047,14),gold,{p:[0,0,-.54],r:FLAT}),
+    part(slab(blade,.16,.05),gold,{r:FLAT}),
+    part(plate(blade,.18),iron,{r:FLAT,s:[.62,.97,1]}),
+    part(slab(guard,.23,.04),gilt,{r:FLAT}),
+    part(octa(.23),gold,{p:[0,0,.36],s:[1,.77,1.27]}),
+    ...[1.63,1.96].map(z=>part(slab([[0,0],[.6,0],[.6,.18],[.38,.23],[.25,.14],[0,.14]],.14,.028),gold,{p:[0,0,z],r:FLAT})),
+  ]);
+  rig.shine(palm,[
+    lit(octa(.16),luminous,{p:[0,.13,.36],s:[1,.5,1.3]}),
+    lit(plate([[0,.48],[.075,.74],[0,2.32],[-.075,.74]],.2),luminous,{r:FLAT}),
+  ]);
+}
+
+function helm(rig, body) {
+  const head=rig.joint(body,0,.94,.16);
+  rig.put(head,[
+    part(turned([[0,.21],[.14,.356],[.44,.385],[.6,.3],[.71,0]]),iron),
+    part(slab([[0,-.07],[.29,.13],[.34,.53],[0,.68],[-.34,.53],[-.29,.13]],.12,.035),'#080e27',{p:[0,0,.31]}),
+    part(slab([[0,.27],[.18,.53],[0,.96],[-.18,.53]],.14,.035),gilt,{p:[0,0,.378]}),
+    ...SIDES.flatMap(s=>[
+      part(slab([[0,0],[s*.2,.11],[s*.29,.8],[s*.1,.53]],.21,.04),gold,{p:[s*.2,.01,.28]}),
+      part(plate([[s*.056,.015],[s*.07,.194],[s*.116,.24],[s*.104,.063]],.025),gold,{p:[0,.01,.38]}),
+      part(octa(.18),gold,{p:[s*.35,.47,.03],s:[.76,2.6,1],r:[-.35,0,-s*.32]}),
+      part(plate([[0,0],[s*.35,.08],[s*.39,.28],[0,.11]]),gold,{p:[0,.38,.405]}),
+    ]),
+  ]);
+  rig.shine(head,[
+    lit(octa(.09),luminous,{p:[0,.57,.458],s:[.78,1.54,.62]}),
+    ...SIDES.map(s=>lit(octa(1),luminous,{p:[s*.146,.335,.396],s:[.129,.034,.038],r:[0,0,s*.22]})),
+  ]);
+  return head;
+}
+
+function astrolabe(rig, body) {
+  const halo=rig.joint(body,0,1.02,-.44);
+  rig.put(halo,[part(torus(.913,.038,36),gold),part(torus(1.124,.017,32),gold)]);
+  rig.shine(halo,[lit(torus(.818,.014,32),luminous)]);
+  for(let i=0;i<24;i++) {
+    const a=i*TAU/24;
+    const at={p:[.962*Math.sin(a),.962*Math.cos(a),0],r:[0,0,-a]};
+    rig.put(halo,[part(octa(1),gold,{...at,s:[.053,i%3 ? .09 : .232,.042]})]);
+    if (i%3===1) {
+      const rune = [[0,.104],[.067,0],[.026,-.079],[0,.014],[-.026,-.079],[-.067,0]];
+      rig.shine(halo,[lit(plate(rune,.018),'#fbdc97',{p:[1.041*Math.sin(a),1.041*Math.cos(a),.042],r:at.r})]);
+    }
+    if(i%3===0) rig.shine(halo,[lit(octa(.057),luminous,{...at,p:[at.p[0],at.p[1],.046]})]);
+  }
+  return a=>{
+    halo.rotation.x=-.49;
+    halo.rotation.z=a.time*.22+a.tense*.57;
+    halo.scale.setScalar(Math.max(.001,a.live*(1+.12*a.draw+.042*a.breath)));
+  };
+}
+
+function mantle(rig,body,s) {
+  const cloth=rig.joint(body,s*.37,.84,-.23);
+  const fall=[[-.38,.11],[.38,.02],[.54,-1.65],[.12,-2.06],[-.34,-1.76]];
+  rig.put(cloth,[
+    part(plate(fall,.07),grade('#661835','#cb3a44',-1.79,.02)),
+    part(plate([[.45,-1.52],[.47,-1.62],[.12,-1.94],[-.28,-1.68],[-.28,-1.58],[.12,-1.84]]),gold,{p:[0,0,.04]}),
+  ]);
+  return a=>{
+    cloth.rotation.x=.35+.12*Math.sin(a.time*2.8+s)+.48*a.go+.39*a.burst;
+    cloth.rotation.z=s*(.31+.06*a.breath+.19*a.tense);
+  };
+}
+
+const boot=()=>[
+  part(hull([[-.22,.14,.13,.12],[.06,.17,.24,.18],[.35,.11,.2,.12],[.52,.08,.06,.065]],8),iron),
+  part(turned([[.12,.2],[.45,.24],[.55,.3]]),enamel),
+  band(.26,.5),
+  part(torus(.176,.025,10),gold,{p:[0,.159,.282],s:[1.21,.73,1]}),
+  part(octa(.175),'#46608b',{p:[0,.142,.256],s:[1.26,.74,1.62]}),
+  part(octa(.16),gold,{p:[0,.4,.25],s:[1,1.6,.44]}),
+];
+
 export const gatekeeper = creature((rig) => {
-  const body = rig.joint(null, 0, 1.08, 0);
-  const plateMail = grade(IRON, STEEL, -0.1, 0.85);
-  rig.put(body, [
-    part(turned([[-0.3, 0.44], [-0.16, 0.6], [0.02, 0.56], [0.36, 0.76], [0.7, 0.78], [0.95, 0.5]], 10), plateMail, { s: [1.12, 1, 0.86] }),
-    part(torus(0.6, 0.07, 10), BRASS, { p: [0, -0.02, 0], r: FLAT, s: [1.1, 0.86, 1] }),
-    part(slab([[-0.34, 0.1], [0.34, 0.1], [0.4, -0.52], [0.2, -0.44], [0, -0.6], [-0.2, -0.44], [-0.4, -0.52]], 0.07, 0.02), CLOTH, { p: [0, -0.06, 0.58], r: [-0.16, 0, 0] }),
-    part(slab([[-0.34, 0.1], [0.34, 0.1], [0.38, -0.48], [-0.38, -0.48]], 0.07, 0.02), shade(CLOTH, 0.7), { p: [0, -0.06, -0.54], r: [0.16, 0, 0] }),
-    // Crown-shaped gorget and a recessed lock over the breastbone.
+  const body=rig.joint(null,0,1.42,0);
+  rig.put(body,[
+    part(turned([[-.4,.61],[0,.45],[.24,.46],[.66,.8],[.94,.71],[1.09,.31]]),enamel,{s:[1,1,.7]}),
+    band(.61,-.39,.7), band(.47,.1,.7),
+    part(slab([[0,.24],[.62,.73],[.43,.9],[0,.65],[-.43,.9],[-.62,.73]],.12,.032),gilt,{p:[0,0,.44]}),
+    part(torus(.22,.055,18),iron,{p:[0,.66,.545]}),
+    part(torus(.187,.042,18),gold,{p:[0,.66,.583]}),
+    part(plate([[0,-.95],[.26,-.67],[.21,.01],[-.21,.01],[-.26,-.67]],.09),'#9f2338',{p:[0,.08,.43],r:[-.24,0,0]}),
+    part(plate([[0,-.805],[.211,-.589],[.178,-.024],[-.178,-.024],[-.211,-.589]],.02),gold,{p:[0,.055,.486],r:[-.24,0,0]}),
+    part(plate([[0,-.732],[.17,-.557],[.14,-.03],[-.14,-.03],[-.17,-.557]],.02),'#801c39',{p:[0,.055,.499],r:[-.24,0,0]}),
+    part(plate([[0,.2],[.086,0],[0,-.2],[-.086,0]]),gold,{p:[0,-.397,.631],r:[-.24,0,0]}),
+    part(octa(.18),gold,{p:[0,.08,.49],s:[1,.88,.57]}),
     ...SIDES.flatMap(s=>[
-      part(tube([[s*.57,.38,.34],[s*.33,.18,.56],[0,.11,.64]],.045,{sides:7,steps:6}),BRASS),
-      part(tube([[s*.6,.28,.28],[s*.39,.075,.49],[0,-.055,.61]],.035,{sides:6,steps:5}),shade(BRASS,.73)),
+      part(turned([[-.24,.4],[-.01,.485],[.22,.36],[.35,0]]),grade('#657ba3','#fff2da',-.21,.26),{p:[s*.876,.85,0],r:[0,0,-s*.35]}),
+      part(torus(.45,.047,14),gold,{p:[s*.83,.748,0],r:[Math.PI/2,0,-s*.35]}),
+      ...[0,1,2].map(i=>part(octa(1),i===1?'#ffe5af':gold,{p:[s*(.94+i*.115),1.16-i*.116,-.01],r:[-.19,0,-s*(.46+i*.24)],s:[.109,.655-i*.061,.19]})),
+      part(octa(.25),iron,{p:[s*.842,.83,.407],s:[1.13,1.38,.47]}),
+      part(octa(.23),gold,{p:[s*.845,.83,.47],s:[1,1.24,.43]}),
     ]),
-    part(torus(.142,.033,17),BRASS,{p:[0,.14,.662]}),
-    part(ico(.119,1),'#1a2238',{p:[0,.14,.661],s:[1,1,.46]}),
-    part(plate([[0,.098],[.057,.022],[0,-.085],[-.057,.022]],.04),'#ffca63',{p:[0,.14,.724]}),
-    // What the door hangs by.
-    ...SIDES.map((s) => part(tube([[s * 0.44, 0.96, -0.4], [s * 0.45, 1.04, 0.1], [s * 0.42, 0.72, 0.62], [s * 0.3, 0.2, 0.68], [s * 0.24, 0, 0.6]], 0.085, { sides: 4, steps: 10, squash: 0.6 }), '#7c4328')),
-    ...SIDES.map((s) => part(box(0.26, 0.2, 0.1), BRASS, { p: [s * 0.38, 0.52, 0.71], r: [-0.3, 0, s * 0.15] })),
   ]);
-
-  // A helmet like the top of a wall.
-  const head = rig.joint(body, 0, 0.86, 0.66);
-  rig.put(head, [
-    part(turned([[-0.12, 0.3], [0.0, 0.42], [0.42, 0.4], [0.5, 0.5], [0.62, 0.5]], 9), grade(shade(STEEL, 0.55), STEEL, -0.1, 0.5)),
-    part(turned([[.53,.485],[.68,.41],[.81,.28],[.89,.13],[.918,0]],16),grade(IRON,STEEL,.5,.91)),
-    part(torus(.485,.044,18),BRASS,{p:[0,.548,0],r:FLAT}),
-    part(slab([[0,.36],[-.125,.55],[0,.86],[.125,.55]],.072,.018),BRASS,{p:[0,0,.49]}),
-    part(octa(.065),'#ff6622',{p:[0,.55,.56],s:[1,1.55,.8]}),
-    ...SIDES.flatMap(s=>[
-      part(tube([[s*.36,.42,.12],[s*.58,.59,.09],[s*.69,.86,-.07],[s*.7,1.06,-.27]],
-        t=>.155*(1-.96*t),{sides:9,steps:9}),grade(BRASS,'#fff4c5',.51,1.07)),
-      part(tube([[s*.035,.33,.446],[s*.24,.414,.372],[s*.43,.42,.16]],.045,{sides:7,steps:6}),shade(BRASS,.85)),
-    ]),
-    // The bars it speaks through.
-    part(box(0.5, 0.2, 0.1), '#1f1a2c', { p: [0, 0.07, 0.36] }),
-    ...[-0.18, -0.06, 0.06, 0.18].map((x) => part(cyl(0.028, 0.028, 0.24, 4), BRASS, { p: [x, 0.07, 0.42] })),
+  rig.shine(body,[
+    lit(octa(.14),luminous,{p:[0,.66,.6],s:[1,1.25,.6]}),
+    ...SIDES.map(s=>lit(octa(.115),luminous,{p:[s*.845,.83,.55],s:[1,1.3,.53]})),
   ]);
-
-  // The door. Built lying flat, its painted side up.
-  const door = rig.joint(body, 0, 0.98, -0.34);
-  const planks = [-2, -1, 0, 1, 2].map((i) => {
-    const [a, b] = [i - 0.5, i + 0.5].map((n) => (n / 5) * 2 * HALF);
-    const edge = [0, 0.25, 0.5, 0.75, 1].map((t) => { const x = a + (b - a) * t; return [x, arch(x)]; });
-    return part(slab([[a + 0.012, SILL + (i % 2) * 0.05], [b - 0.012, SILL + (i % 2) * 0.05], ...edge.reverse()], 0.2, 0.02), i % 2 ? PAINT : shade(PAINT, 0.78), { r: FLAT });
+  const head=helm(rig,body);
+  const [left,right]=SIDES.map(s=>{
+    const palm=arm(rig,{s,from:body,shoulder:[.83,.81,.03],hand:[1.03,.11,.57],
+      r:[.235,.19,.134],color:'#647091',sleeve:iron,bend:[.155,-.09,-.19]}).hand;
+    rig.put(palm,[
+      ...hand(s,iron,{r:.213,curl:s>0?-1:-.47,long:s>0?.56:1}),
+      part(torus(.218,.046,12),gold,{p:[0,0,-.04]}),
+      part(octa(.14),gold,{p:[0,.15,.1],s:[1,.44,1.38]}),
+    ]);
+    return palm;
   });
-  const rim = Array.from({ length: 11 }, (_, i) => { const x = HALF * Math.cos((i / 10) * Math.PI); return [x, 0, arch(x) + 0.01]; });
-  const strap = (z) => [
-    part(slab([[-HALF - 0.04, -0.1], [HALF - 0.3, -0.13], [HALF - 0.05, 0], [HALF - 0.3, 0.13], [-HALF - 0.04, 0.1]], 0.07, 0.015), IRON, { p: [0, 0.12, z], r: FLAT }),
-    ...[-0.94, -0.48, 0.48].map((x) => part(octa(0.07), BRASS, { p: [x, 0.17, z] })),
-  ];
-  rig.put(door, [
-    ...planks, ...strap(-0.42), ...strap(-1.75),
-    part(tube([[HALF, 0, SILL], ...rim, [-HALF, 0, SILL]], 0.1, { sides: 5, steps: 22 }), IRON),
-    part(box(HALF * 2 + 0.16, 0.24, 0.16), IRON, { p: [0, 0, SILL] }),
-    part(slab([[-0.2, -0.32], [0.2, -0.32], [0.26, 0], [0.2, 0.3], [-0.2, 0.3], [-0.26, 0]], 0.07, 0.02), BRASS, { p: [0, 0.13, -1.28], r: FLAT }),
-    // The other side, which only those see on whom it is shut.
-    ...[-0.42, -1.75].map((z) => part(box(HALF * 1.8, 0.1, 0.26), TIMBER, { p: [0, -0.13, z] })),
-    part(box(0.26, 0.1, 2.05), TIMBER, { p: [0, -0.12, -1.08], r: [0, 1.0, 0] }),
-  ]);
-  rig.shine(door, [
-    lit(plate(disc(0.1, 9), 0.03), '#ffb545', { p: [0, 0.18, -1.2], r: FLAT }),
-    lit(plate([[-0.035, 0], [0.035, 0], [0.08, -0.24], [-0.08, -0.24]], 0.03), '#ffb545', { p: [0, 0.18, -1.2], r: FLAT }),
-  ]);
-  const knocker = rig.joint(door, 0, 0.17, -0.5);
-  rig.put(knocker, [part(torus(0.27, 0.06, 11), BRASS, { p: [0, 0.03, -0.26], r: FLAT }), part(ico(0.13, 0), BRASS, { p: [0, 0.03, 0] })]);
-
-  const [left, right] = SIDES.map((s) => arm(rig, { s, from: body, shoulder: [0.84, 0.72, 0.1], hand: [1.02, 0.06, 0.62], r: [0.2, 0.17, 0.15], color: STEEL, sleeve: IRON, bend: [0.2, -0.1, -0.12] }).hand);
-  rig.put(body, SIDES.map((s) => part(hull([[-0.36, 0, 0.2, 0.16], [-0.12, 0.04, 0.36, 0.3], [0.18, 0.03, 0.36, 0.3], [0.38, -0.02, 0.2, 0.18]], 8), grade(shade(STEEL, 0.6), shade(STEEL, 1.15), 0.5, 1), { p: [s * 0.9, 0.76, 0.1], r: [0, 0, -s * 0.35] })));
-  rig.put(left, hand(-1, shade(STEEL, 0.8), { r: 0.2, curl: -0.8 }));
-  rig.put(right, [
-    ...hand(1, shade(STEEL, 0.8), { r: 0.2, long: 0.6, curl: -1 }),
-    part(cyl(0.085, 0.085, 2.0, 7), BRASS, { p: [0, 0, 0.85], r: [Math.PI / 2, 0, 0] }),
-    part(torus(0.27, 0.08, 10), BRASS, { p: [0, 0, -0.4], r: FLAT }),
-    part(torus(0.12, 0.05, 8), shade(BRASS, 0.7), { p: [0, 0, 0.5] }),
-    part(slab([[0, -0.34], [0.52, -0.34], [0.52, -0.16], [0.3, -0.12], [0.3, 0.02], [0.52, 0.06], [0.52, 0.26], [0, 0.26]], 0.15, 0.025), shade(BRASS, 0.92), { p: [0.02, 0, 1.55], r: FLAT }),
-  ]);
-
-  const boot = () => [
-    part(hull([[-0.26, 0.14, 0.18, 0.14], [0.02, 0.17, 0.22, 0.17], [0.3, 0.12, 0.23, 0.12], [0.46, 0.08, 0.15, 0.08]], 8, 0.7), shade(STEEL, 0.75)),
-    part(turned([[0.12, 0.2], [0.4, 0.27], [0.46, 0.27]], 8), STEEL),
-    part(torus(.26,.028,14), BRASS,{p:[0,.43,0],r:FLAT}),
-    part(torus(.21,.025,14), BRASS,{p:[0,.19,0],r:FLAT}),
-  ];
+  masterKey(rig,right);
   return [
-    twoLegs(rig, { body, hip: [0.3, -0.2, 0], foot: [0.4, 0.04], leg: [0.26, 0.22, 0.2], color: IRON, shoe: boot, step: 0.8, lift: 0.26, bob: 0.08, roll: 0.12, bend: [0.08, 0, 0.14], rear: 0.26, push: 0.3, twist: 0.55, sink: 0.3, fall: 'front' }),
-    pose(head, { rest: [-0.32], wind: [-0.1, -0.35], strike: [0.2, 0.4], rise: [-0.35], slam: [0.15], crouch: [0.3, 0, 0, 0, -0.2, -0.1], fly: [-0.3], hit: [-0.3, 0.3], guard: [0.3, 0, 0, 0, -0.2], death: [-0.4, 0.5] }), glance(head, { wide: 0.45, speed: 0.6 }), inStep(head, [0.05], { twice: true, lag: 1 }),
-    // Over its head and down: shut.
-    pose(door, { rest: [-0.58], wind: [0, 0, 0, 0, 0.05], strike: [0.15], rise: [2.0, 0, 0, 0, 0.75, 0.35], slam: [3.26, 0, 0, 0, -1.4, 1.35], crouch: [0.3, 0, 0, 0, -0.12, 0.3], fly: [0.15, 0, 0, 0, 0.2], guard: [0.4, 0, 0, 0, 0, 0.4], hit: [-0.1], go: [0.05], death: [-0.8, 0, 0, 0, 0.1, -0.2] }),
-    inStep(door, [0, 0, 0.05], { lag: 0.6 }),
-    swing(knocker, [0.06], 2), inStep(knocker, [0.3], { twice: true }), pose(knocker, { tense: [0.5], burst: [-0.1], hit: [0.8] }),
-    pose(right, { rest: [-0.35, 0.3], wind: [-0.25, 1.5, 0, 0.25, 0.4, -0.7], strike: [0.45, -1.5, 0, -0.75, -0.05, 0.55], rise: [-0.9, 0.2, 0, -0.05, 1.5, -0.5], slam: [0.35, 0.35, 0, 0.1, -0.35, 0.5], crouch: [-0.3, 0.9, 0, 0.1, -0.1, -0.5], fly: [0.4, -0.2, 0, 0, 0.7, 0.4], hit: [0, 0.5, 0, 0.2, 0.2], death: [-0.95, 0.5, 0, 0.3, 0.5, -0.35] }), above(right, [0, 0, 1.75], 0.12), above(right, [0, 0, 0], 0.25), swing(right, [0.04, 0.03, 0, 0, 0.03], 1.8),
-    pose(left, { wind: [0, 0, 0, 0.1, 0.25, 0.3], strike: [0, 0, 0, -0.25, 0.1, -0.7], rise: [-1.2, 0, 0, 0.05, 1.5, -0.5], slam: [0.3, 0, 0, -0.1, -0.35, 0.5], crouch: [0, 0, 0, -0.1, -0.1, 0.1], fly: [-0.5, 0, 0, -0.2, 0.7, 0.2], hit: [0, 0, 0, -0.2, 0.3], death: [0.2, -0.4, 0, -0.3, 0.6, -0.5] }), above(left, [0, -0.12, 0.42], 0.16), swing(left, [0, 0, 0, 0, 0.04], 1.8, 1), inStep(left, [0, 0, 0, 0, 0, 0.14]),
-    eyes(rig, head, [0.18, 0.28, 0.4], { look: 'angry', r: 0.13, color: '#ffb545', socket: '#1f1a2c', turn: 0.35, tilt: -0.1 }),
+    twoLegs(rig,{body,hip:[.31,-.16,0],foot:[.44,.03],leg:[.235,.206,.154],color:iron,shoe:boot,
+      step:.86,lift:.24,bob:.056,roll:.06,bend:[.09,0,.15],rear:.28,push:.32,twist:.47,sink:.29,fall:'front'}),
+    ...SIDES.map(s=>mantle(rig,body,s)), astrolabe(rig,body),
+    pose(head,{rest:[-.23],wind:[-.12,-.32],strike:[.2,.29],draw:[-.34],loose:[.25],hit:[-.27,.15],death:[.45]}),
+    pose(right,{
+      rest:[.19,.99,.74], wind:[-.41,.95,-.56,.23,.35,-.6],strike:[.02,-1.68,-.55,-.69,.12,.42],
+      rise:[-1.57,-.65,-.52,-.2,1.34,-.37],slam:[.24,-.86,-.44,-.53,-.25,.65],
+      crouch:[-.72,.55,0,.09,.17,-.36],fly:[-.45,-.83,0,-.22,.42,.5],
+      draw:[-1.42,-.68,0,.1,.62,.1],loose:[.12,-.5,0,-.01,.01,.21],death:[.22,.66,0,.03,-.17,.08],
+    }),
+    swing(right,[.036,.015,0,0,.046],1.7),above(right,[0,0,2.5],.08),
+    pose(left,{rest:[.54,-.29],wind:[-.73,.48,0,.25,.23,.2],strike:[.25,-.42,0,-.22,.09,-.38],
+      draw:[-1.41,.3,.5,-.29,.97,.25],loose:[-.64,.28,0,.34,.31,.65],hit:[-.09,0,0,-.22,.15],death:[.7]}),
+    swing(left,[.062,0,0,0,.054],1.7,1),above(left,[0,-.17,.39],.13),
   ];
-}, { size: 1.1, light: 1.3, rough: 0.6, metal: 0.2 });
+},{size:1.23,light:1.17,rough:.44,metal:.29});

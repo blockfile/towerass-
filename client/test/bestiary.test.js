@@ -41,6 +41,16 @@ function inspect(model, enemy) {
   }
 }
 
+test('the Gatekeeper stays within the skinned mesh budget through every attack and death', async () => {
+  const { gatekeeper } = await import('../src/three/foes/f001.js');
+  const knight = gatekeeper();
+  try {
+    inspect(knight, ENEMIES.gatekeeper);
+  } finally {
+    disposeTree(knight.object);
+  }
+});
+
 test('every upper-floor enemy builds, moves, and stays within the fight render budget', async () => {
   for (const floor of FLOORS.filter((f) => f.id >= 51)) {
     const models = await import(`../src/three/foes/f${String(floor.id).padStart(3, '0')}.js`);

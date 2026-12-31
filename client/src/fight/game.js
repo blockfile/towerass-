@@ -4,6 +4,7 @@
  *   - shows everyone else a moment in the past, between two snapshots,
  *   - plays warnings, blows and shots on the shared clock, so what flashes on screen is what the server judges.
  */
+import { frameKnight, revealKnight, updateArrival } from './threshold.js';
 import { spiritArt } from './spiritArt.js';
 import * as THREE from 'three';
 import { BOULDER, MINIBOSS_SCALE, PVP, SPAN, canTravel } from '@ascension/shared';
@@ -653,18 +654,22 @@ export class Game {
         if (this.arenaMode && this.units.has(e.unit.id)) break;
         const s = this.add(e.unit, e.patrol ? this.encounterArt.claim(e.patrol) : undefined);
         if (e.patrol) break;
-        this.vfx.pillar(V.set(s.x, 0, s.z), '#b48cff', { radius: s.radius * 1.3, height: 4, life: 0.8 });
-        this.puff(s.x, s.z, '#b48cff', 24, s.radius);
-        s.risenAt = e.at;
+        const knight = e.unit.boss && e.unit.enemyId === 'gatekeeper';
+        if (knight) revealKnight(this, s, e, net.now());
+        else {
+          this.vfx.pillar(V.set(s.x, 0, s.z), '#b48cff', { radius: s.radius * 1.3, height: 4, life: 0.8 });
+          this.puff(s.x, s.z, '#b48cff', 24, s.radius);
+          s.risenAt = e.at;
+        }
         s.wakeAt = e.wake;
         if (e.unit.boss || (e.unit.miniboss && this.inChamber(s))) {
           const def = ENEMIES[e.unit.enemyId];
           const title = e.unit.miniboss ? 'Miniboss' : def.title;
-          this.banner({ title: s.name, sub: `Lv. ${e.unit.level} · ${title}`, tone: 'boss' });
+          if (!knight) this.banner({ title: s.name, sub: `Lv. ${e.unit.level} · ${title}`, tone: 'boss' });
           sfx.boss();
           this.monsterSound(s, 'Attack');
-          this.jolt(0.6);
-          this.at(e.wake - 0.9, () => !s.gone && this.inChamber(s) && s.actor.play('cast'));
+          if (!knight) this.jolt(0.6);
+          this.at(e.wake - 0.9, () => !s.gone && (!knight || net.now() < e.wake - .4) && this.inChamber(s) && s.actor.play('cast'));
         }
         break;
       }
@@ -1824,8 +1829,9 @@ export class Game {
       o.position.z = u.z;
       if (this.onSpan) o.visible = this.inSight(u);
       o.rotation.y = u.actor.move?.yaw ?? u.yaw;
-      // New arrivals climb out of the floor.
-      if (u.risenAt !== undefined) {
+      if (u.arrival) {
+        updateArrival(this, u, now);
+      } else if (u.risenAt !== undefined) {
         const t = Math.min(1, (now - u.risenAt) / 0.7);
         o.position.y = -(1 - ease(Math.max(0, t))) * u.actor.height;
         if (t >= 1) u.risenAt = undefined;
@@ -1940,6 +1946,7 @@ export class Game {
       this.shake *= Math.exp(-7.5 * dt);
     }
     camera.lookAt(this.focus.x + aside, 0.4, this.focus.z);
+    if (this.boss?.arrival && !this.boss.gone) frameKnight(this, this.boss, net.now(), this.focus.x + aside, this.focus.z);
     camera.updateMatrixWorld();
   }
   jolt(amount) {
@@ -2091,7 +2098,7 @@ export class Game {
       songs,
       allies: this.heroes().filter((h) => h !== u).map((h) => ({ id: h.id, name: h.name, distance: m.helps ? Math.ceil(Math.hypot(h.x - m.x, h.z - m.z)) : null, marker: this.largeParty ? h.id : null, classId: h.view.classId, level: h.view.level, hp: h.hp, maxHp: h.maxHp, shield: h.shield, down: h.down, offline: !!(h.bits & UNIT_FLAG.offline), linked: h.has('oath') && h.st.get('oath').by === m.id, statuses: ALLY_SIGNS.filter((id) => h.has(id)) })),
       boss: boss && {
-        miniboss: !!boss.view.miniboss, miniRageAt: boss.miniRageAt,
+        arriving: !!boss.arrival, miniboss: !!boss.view.miniboss, miniRageAt: boss.miniRageAt,
         rageAt: boss.rageAt, countdown: boss.rageAt ? Math.max(0, Math.ceil(boss.rageAt - now)) : 0,
         pressure: boss.view.pressure ? Math.round(100 * pressureBonus(boss.view.pressure, now - boss.view.wake)) : 0,
         incoming: warning?.ailment, attack, enemyId: boss.view.enemyId, level: boss.view.level, name: boss.name, title: ENEMIES[boss.view.enemyId].title, hp: boss.hp, maxHp: boss.maxHp, brk: boss.res, broken: !!(boss.bits & UNIT_FLAG.broken), wounded: !!(boss.bits & UNIT_FLAG.wounded), searches: this.unseen.searches(boss), statuses: this.carried(boss, now) },

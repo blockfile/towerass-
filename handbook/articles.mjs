@@ -56,6 +56,8 @@ section('next','What we want to learn next','When you finish your first climb, w
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('threshold','1 January 2027 · The Threshold')+
+p('On Floor 1, the Gatekeeper now descends in front of a stained-glass dial. Move to pull the camera back early. The wide view returns before the first attack, and reduced motion skips the close-up. Watch the key sword for the windup and the ground for the attack path. Gold still means you can parry. Dodge red attacks.')+
 h('full-mp','31 December 2026 · Full MP draught')+
 p(`Ysolt at the Still now sells a purple ${link('combat','Full MP draught','#draughts')}. A bottle starts at 90 gold and restores 100% of maximum MP. Press G or tap the purple bottle. A full mana bar keeps the bottle in your bag.`)+
 h('auras','31 December 2026 · Buff auras')+

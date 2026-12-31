@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ENEMIES, forward, pathOffset, shotYaw } from '@ascension/shared';
+import { keyStrike } from './threshold.js';
 import { facets } from '../three/vfx.js';
 import { ATTACK_STYLE } from './attackStyle.js';
 
@@ -259,6 +260,7 @@ export function bossImpact(game, m) {
     return;
   }
   const at = new THREE.Vector3(s.x, .1, s.z);
+  if (m.foe?.view?.enemyId === 'gatekeeper') keyStrike(game, m, at);
   if (s.k === 'cone' && !m.gold) {
     const [y, ahead] = m.foe?.throws?.mouth ?? [1.25, .85];
     const mouth = new THREE.Vector3(s.x + Math.sin(s.yaw) * ahead, y, s.z + Math.cos(s.yaw) * ahead);
