@@ -24,7 +24,7 @@ import { keepClear } from '../three/clear.js';
 import { damp, ease, glowMaterial } from '../three/kit.js';
 import { createEncounters } from '../three/encounters.js';
 import { floorReady, loadFloor } from '../three/foes/index.js';
-import { strikeWith } from '../three/spells.js';
+import { asuraRush, strikeWith } from '../three/spells.js';
 import { Vfx } from '../three/vfx.js';
 import { loadWeapons } from '../three/forge/load.js';
 import { net } from '../net/socket.js';
@@ -387,6 +387,7 @@ export class Game {
       u.down = down;
       if (down) {
         u.st.clear();
+        u.actor.move = null;
         u.actor.fall();
       } else u.actor.rise();
     }
@@ -579,16 +580,27 @@ export class Game {
         this.encounters = e.encounters;
         break;
       case 'go':
-        if (this.path?.gate?.at) break;
+        if (this.path?.gate?.at && !e.asura) break;
         for (const [id, x, z] of e.list) {
           const who = this.units.get(id);
           if (!who) continue;
-          this.puff(who.x, who.z, '#b797ff', 12, 0.45);
-          if (id === this.me.id) {
+          const own = id === this.me.id;
+          if (own) {
+            // Acknowledge the landing immediately. Only the model interpolates.
             Object.assign(this.me, { x, z, dash: null, rollUntil: 0 });
-            if (this.onSpan) this.framed = false;
+            if (this.onSpan && !e.asura) this.framed = false;
           }
-          this.puff(x, z, '#d2bdff', 18, 0.7);
+          who.actor.move = null;
+          if (e.asura) {
+            if (!who.down && this.inSight(who)) {
+              this.vfx.dimly(own ? 1 : .48, own ? 1 : .4, () =>
+                asuraRush(this.vfx, who.actor, e.asura, x, z, this.calm));
+              if (own) this.jolt(.32);
+            }
+          } else {
+            this.puff(who.x, who.z, '#b797ff', 12, 0.45);
+            this.puff(x, z, '#d2bdff', 18, 0.7);
+          }
         }
         break;
       case 'strokes':
@@ -1801,7 +1813,7 @@ export class Game {
       o.position.x = u.x;
       o.position.z = u.z;
       if (this.onSpan) o.visible = this.inSight(u);
-      o.rotation.y = u.yaw;
+      o.rotation.y = u.actor.move?.yaw ?? u.yaw;
       // New arrivals climb out of the floor.
       if (u.risenAt !== undefined) {
         const t = Math.min(1, (now - u.risenAt) / 0.7);

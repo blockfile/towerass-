@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Actor } from './actor.js';
 import { brushCast } from './brush.js';
-import { castFx, FALL, strikeWith } from './spells.js';
+import { asuraRush, castFx, FALL, strikeWith } from './spells.js';
 import { Vfx } from './vfx.js';
 import { raisedMonsters } from '../fight/raised.js';
 import { Shots } from '../fight/shots.js';
@@ -154,6 +154,11 @@ export class SkillRehearsal {
       const release = first + i * spacing;
       if (kind === 'zone' && fx.fall) this.at(Math.max(start, release - FALL), () => fx.fall(v, { ...ctx, i }));
       this.at(release, () => {
+        if (s.id === 'asuraStrike') {
+          const { at, spot, yaw } = ctx;
+          asuraRush(v, hero, { x: at.x, z: at.z, tx: spot.x, tz: spot.z, yaw },
+            spot.x + Math.sin(yaw) * 1.12, spot.z + Math.cos(yaw) * 1.12);
+        }
         if (kind === 'dash') hero.moveTo(ctx.spot.x + Math.sign(ctx.spot.x - ctx.at.x) * 1.25, .25, .29);
         if (kind === 'blink') {
           hero.place(ctx.spot.x + 1.32, .15, -1.32);
@@ -166,7 +171,7 @@ export class SkillRehearsal {
           ctx.a = recipient;
           ctx.at = ctx.spot;
         }
-        brushCast(v, { ...ctx, i });
+        if (s.fx !== 'asura') brushCast(v, { ...ctx, i });
         if (kind === 'zone' || kind === 'leap') {
           fx.land(v, { ...ctx, i });
           if (s.jar) v.spikes(ctx.spot, fx.color, { n: s.len ? 9 : 1, height: 1.25, life: 1.3 });

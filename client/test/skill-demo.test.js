@@ -4,7 +4,7 @@ import { Group, Vector3 } from 'three';
 import { raisedMonsters } from '../src/fight/raised.js';
 import { LOAN_PRICE, SKILLS, placeOfSkill, skillAt, spellTiming } from '@ascension/shared';
 import { skillDemo } from '../src/lib/skillDemo.js';
-import { castFx, fxOf } from '../src/three/spells.js';
+import { asuraRush, castFx, fxOf } from '../src/three/spells.js';
 
 const hero = (classId, skills = {}) => ({
   classId, skills, stats: { speed: 125, attrs: { dex: 70 } },
@@ -153,6 +153,19 @@ test('Zen previews five Spirit Spheres at every rank without a shield', () => {
     assert.ok(step.s.cd < previous);
     previous = step.s.cd;
   }
+});
+
+test('Asura previews one punch and the rush uses only the confirmed landing', () => {
+  const [step] = skillDemo(hero('monk', { asuraStrike: 5 }), 'asuraStrike');
+  assert.equal(step.result, 'Punch through one enemy');
+  assert.equal(step.target, 'enemy');
+  const actor = { object: new Group(), moveTo(x, z) { this.move = { x, z }; } };
+  const punch = { x: -2, z: 3, tx: 0, tz: 3, yaw: Math.PI / 2 };
+  const v = { beam() {}, flare(p) { assert.equal(p.x, 0); assert.equal(p.z, 3); } };
+  asuraRush(v, actor, punch, -2, 3, true);
+  assert.equal(actor.move, undefined);
+  asuraRush(v, actor, punch, 1.8, 3, true);
+  assert.deepEqual(actor.move, { x: 1.8, z: 3, yaw: punch.yaw });
 });
 
 test('Archer buffs preview their actual recipients without firing arrows', () => {

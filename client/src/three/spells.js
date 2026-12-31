@@ -20,6 +20,44 @@ const high = (p, y) => new THREE.Vector3(p.x, y, p.z);
 const ahead = (c, d, y = 0) => new THREE.Vector3(c.at.x + forward(c.yaw)[0] * d, y, c.at.z + forward(c.yaw)[1] * d);
 const flat = (a) => high(a.object.position, 0.06);
 
+// Only a confirmed hit supplies an exit point. A wall can stop the
+// Champion, but the pressure wave still breaks out behind the target.
+export function asuraRush(v, actor, { x, z, tx, tz, yaw }, endX, endZ, calm = false) {
+  const dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  const start = new THREE.Vector3(x, .93, z);
+  const hit = new THREE.Vector3(tx, .97, tz);
+  const exit = new THREE.Vector3(endX, 1, endZ);
+  const through = Math.hypot(endX - x, endZ - z) > .01;
+  if (through) {
+    actor.moveTo(endX, endZ, .22, .08);
+    actor.move.yaw = yaw;
+    actor.object.rotation.y = yaw;
+  }
+  const gold = '#ffac45', white = '#fff6cd';
+  const tip = (through ? exit : hit).clone().addScaledVector(dir, .86);
+  v.beam(start, tip, gold, { width: .38, life: .24, grow: .46 });
+  v.beam(start, tip, white, { width: .11, life: .26, grow: .45 });
+  v.flare(hit, white, calm ? 1.5 : 2.55, .24, .06);
+  if (calm) return;
+  // Five converging trails for the spent spheres. Splay them out on exit.
+  for (let i = 0; i < 5; i++) {
+    const a = TAU * i / 5;
+    const side = new THREE.Vector3(dir.z * Math.cos(a), Math.sin(a), -dir.x * Math.cos(a));
+    const tail = start.clone().addScaledVector(side, .46);
+    const burst = tip.clone().addScaledVector(side, .78).addScaledVector(dir, i % 2 ? .65 : .12);
+    v.beam(tail, hit, gold, { width: .045, life: .18, grow: .33 });
+    v.beam(hit, burst, white, { width: .06, delay: .065, life: .21, grow: .4 });
+  }
+  v.after(.07, () => {
+    const foot = high(hit, .04);
+    v.ring(hit, white, { to: 1.48, life: .28, vertical: true, width: .095 });
+    v.ring(foot, gold, { to: 2.1, life: .36, width: .1 });
+    v.emit({ at: hit, dir, n: 26, color: gold, speed: 7, up: .6, life: .42, size: .052, drag: 3 });
+    v.crack(foot, 1.75, { life: .95 });
+    v.rubble(foot, 8, 1.6);
+  });
+}
+
 /** A circle of signs under someone's feet. */
 const seal = (v, at, color, r, life = 0.7, power = 0.8) => v.ground.add('seal', { at, reach: r, color, power: power * v.gain, life, step: (o, k) => (o.fade = Math.min(1, k * 6) * (1 - k) ** 0.8) });
 /** Light climbing around someone who is given something. */
@@ -134,11 +172,8 @@ export const FX = {
   // ================================================================ weight
   asura: { color: '#fff0b2', spark: '#ff7847',
     cast(v, c) {
-      const p = flat(c.a);
-      v.ring(p, '#ff7935', { to: c.s.r, life: .38, width: .23, power: 1.65 });
-      v.ring(p, '#fff2bb', { to: c.s.r * .7, life: .32, width: .09, delay: .09 });
-      v.crack(c.at, c.s.r * .66, { life: 1.3 });
-      v.rubble(c.at, 10, 2.4);
+      v.flare(ahead(c, .64, 1), '#fff2bb', 1.3, .15);
+      v.ring(flat(c.a), '#ffb458', { from: 1.1, to: .18, life: .15, width: .08 });
     } },
   impact: { color: '#ffe2bd', spark: '#ffab6a',
     cast: (v, c) => { v.streak(c.at, c.a, '#ffe2bd', { width: c.s.w * 0.45, life: 0.36, power: 1 }); v.puff(high(c.at, 0.2), '#8d8198', { n: 3, r: 0.5, spread: 0.3, life: 0.6, opacity: 0.5 }); },

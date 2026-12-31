@@ -90,8 +90,11 @@ export function showCast(game, u, s, e) {
       (s.kind === 'leap' ? fx.land : fx.cast)?.(vfx, visual);
       // Enemy effects still radiate from the caster.
       if (s.kind === 'aid' && s.r) vfx.ring(a.at(0).setY(0.08), '#c9c4ff', { to: s.r, life: 0.6, width: 0.1, power: 1.2 });
-      brushCast(vfx, visual);
-      grand(visual);
+      // Asura's cone only acquires a target. The hit event draws the punch.
+      if (s.fx !== 'asura') {
+        brushCast(vfx, visual);
+        grand(visual);
+      }
     });
     if (!swing || i) sfx.skill(s, own, i);
     if (own && (s.kind === 'leap' || (s.kind === 'nova' && s.poise > 9 && !i) || s.kind === 'line')) game.jolt(0.3);

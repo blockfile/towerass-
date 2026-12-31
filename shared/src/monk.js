@@ -11,10 +11,12 @@ export function spiritBlock(id, spheres, fury, gate, mana) {
   return null;
 }
 
-// power already includes the trained rank and STR. Diminishing returns keep
-// endgame mana gear valuable without multiplying a full mana pool linearly.
-export function asuraPower(power, mana, int, level) {
-  return power * (1 + Math.max(0, int) / 400) * (1 + (Math.max(0, mana) / (240 + 6 * level)) ** .75);
+// Power already includes rank and STR. Keep the gentler curve for arena
+// heroes and golems, whose health pools are much smaller than Tower bosses'.
+export function asuraPower(power, mana, int, level, arena = false) {
+  const spent = Math.max(0, mana);
+  const bonus = arena ? (spent / (240 + 6 * level)) ** .75 : spent / 160;
+  return power * (1 + Math.max(0, int) / 400) * (1 + bonus);
 }
 
 const breakMore = ['50% more Break damage.', s => { s.poise *= 1.5; }];
@@ -47,8 +49,8 @@ export const MONK = [
   strike('risingPalm', 'Rising palm', 'Strike three times for {power%} total damage within {r} m. The first hit grants one sphere and frightens foes for {to.0.time} s.', 2.7, 14, 6,
     { hits: 3, to: [{ id: 'frightened', time: 1.2 }], every: .12, dur: .57, clip: 'flurry', poise: 9 }),
   passive('deepBreath', 'Breath control', 'Increase maximum mana by {mods.manaPct%}.', { manaPct: .04 }),
-  strike('asuraStrike', 'Asura Strike', 'Needs Throw Spirit Sphere 3, Fury 3, active Fury and five spheres. Spend all mana and spheres on one neutral melee hit within {r} m. STR and ATK scale the {power%} base. INT and remaining mana amplify it. Ends Fury and stops natural and basic mana recovery for 10 s.',
-    6.4, 0, 24, { max: 5, element: 'neutral', arc: 2.45, r: 3.6, castTime: true, wind: 2, dur: 3, poise: 22, fx: 'asura',
+  strike('asuraStrike', 'Asura Strike', 'Needs Throw Spirit Sphere 3, Fury 3, active Fury and five spheres. Spend all mana and spheres to punch through one target within {r} m and land behind it if space allows. Neutral melee hit, {power%} base. Scales with ATK, STR, INT and remaining mana. Ignores Tower armor. Ends Fury and stops natural and basic-hit mana recovery for {exhaustion} s ({arenaExhaustion} s in PvP).',
+    6.4, 0, 24, { max: 5, element: 'neutral', arc: 2.45, r: 3.6, castTime: true, wind: 2, dur: 3, poise: 22, clip: 'asura', fx: 'asura', exhaustion: 20, arenaExhaustion: 10,
       three: breakMore, five: ['Recover half a second sooner after release.', s => { s.dur -= .5; }], ten: undefined }),
   strike('tigerStep', 'Tiger step', 'Rush {range} m through your foes for {power%} damage and blind them for {to.0.time} s. Gain {iframes} s of invulnerability.', 1.65, 12, 6,
     { kind: 'dash', range: 5.5, w: 2, to: [{ id: 'blinded', time: 2 }], iframes: .22, wind: .08, clip: 'attack' }),

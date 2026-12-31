@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asuraPower, learnBlock, skillAt, spiritBlock } from '@ascension/shared';
+import { asuraPower, ground, learnBlock, skillAt, spiritBlock } from '@ascension/shared';
 import { duel, evenDice, of, press, run } from './support/arena.js';
 
 const skills = { gatherSpirit: 10, throwSphere: 3, fury: 3, risingPalm: 5, asuraStrike: 5, zen: 5, skySequence: 5 };
@@ -81,6 +81,7 @@ describe('Monk spirit economy', () => {
     expect(of(run(fight,1.6),'dmg',{s:'asuraStrike'})).toHaveLength(0);
     expect(count()).toBe(5);
     expect(h.statuses.has('drained')).toBe(false);
+    expect(h.z).toBe(-2);
   });
 
   it('rechecks Fury on release and cannot skip requirements with paid casts', () => {
@@ -93,17 +94,50 @@ describe('Monk spirit economy', () => {
     expect(h.paid.n).toBe(2);
   });
 
-  it('hits one enemy, empties mana, ends Fury and blocks natural and basic recovery for ten seconds', () => {
-    const { play, give, fight, h, count } = temple();
+  it('punches through exactly one enemy, ends Fury and exhausts mana for twenty seconds', () => {
+    const { play, give, fight, h, count, foe } = temple();
     give();
-    const hits = of(play('asuraStrike',2),'dmg',{s:'asuraStrike'});
-    expect(hits).toHaveLength(1);
+    const events = play('asuraStrike',2);
+    expect(of(events,'dmg',{s:'asuraStrike'})).toMatchObject([{ id: foe.id, e: 'neutral' }]);
+    expect(h.z).toBeGreaterThan(foe.z + foe.radius);
+    expect(of(events, 'go')).toMatchObject([{
+      list: [[h.id, h.x, h.z]], asura: { x: 0, z: -2, tx: 0, tz: 0 },
+    }]);
+    expect(h.statuses.get('drained').until - h.jumpedAt).toBeCloseTo(20);
     expect(h.statuses.has('fury')).toBe(false);
     expect(count()).toBe(0);
-    play('palmStrike');
+    run(fight, 11);
+    press(fight, h, 'cast', fight.now, { skill: 'palmStrike', tx: 0, tz: 0, yaw: Math.PI });
+    expect(of(run(fight, .7), 'dmg', {s:'palmStrike', id: foe.id})).toHaveLength(1);
     expect(h.mana).toBe(0);
-    run(fight,9);
+    run(fight, 8);
     expect(h.mana).toBeGreaterThan(0);
+  });
+
+  it('clears a large boss and remains within Palm strike range', () => {
+    const { h, foe, give, play } = temple(1);
+    Object.assign(foe, { boss: true, radius: 1.25 });
+    give();
+    play('asuraStrike', 2);
+    const gap = h.z - foe.z - foe.radius;
+    expect(gap).toBeGreaterThan(2);
+    expect(gap).toBeLessThan(skillAt('palmStrike').r);
+  });
+
+  it('bypasses Tower armor and stays in front when a gap blocks the far side', () => {
+    const hit = armor => {
+      const { fight, h, foe, play, give } = temple(1);
+      fight.ground = ground([
+        { ax: 0, az: -2, bx: 0, bz: 0, r: 1 },
+        { ax: 0, az: 1.7, bx: 0, bz: 4, r: .6 },
+      ]);
+      foe.armor = armor;
+      give();
+      const events = play('asuraStrike', 2);
+      expect(h.z).toBe(-2);
+      return of(events, 'dmg', { s: 'asuraStrike' })[0].n;
+    };
+    expect(hit(999)).toBe(hit(0));
   });
 
   it('can release in the short four-sphere window after a successful Champion chain', () => {
@@ -114,6 +148,7 @@ describe('Monk spirit economy', () => {
     expect(h.statuses.has('openGate')).toBe(true);
     const events = play('asuraStrike',.16);
     expect(of(events,'dmg',{s:'asuraStrike'})).toHaveLength(1);
+    expect(of(events, 'go')[0].asura).toBeTruthy();
     expect(fight.value(h,'spiritOrbs')).toBe(0);
   });
 
@@ -128,6 +163,7 @@ describe('Monk spirit economy', () => {
     };
     const low = damage(200,1,1,70);
     for (const args of [[350,1,1,70],[200,80,1,70],[200,1,80,70],[200,1,1,300]]) expect(damage(...args)).toBeGreaterThan(low);
-    expect(asuraPower(1,450,50,99)).toBeLessThan(2);
+    expect(asuraPower(1, 320, 0, 99)).toBe(3);
+    expect(asuraPower(1, 450, 50, 99, true)).toBeLessThan(2);
   });
 });

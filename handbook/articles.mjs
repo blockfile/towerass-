@@ -11,6 +11,7 @@ const jobCount=g.CLASS_IDS.reduce((n,id)=>n+g.jobsOf(id).length,0);
 add('Lastlight arrival cinematic','/town/#arrival','Watch the Tower flight over the water to the town square. Skip or replay the entry scene.','Getting started');
 add('Mobile sprint and jump','/controls/#movement','Use the joystick ring to sprint in town and on dungeon roads.','Controls');
 add('FPS and graphics settings','/controls/#performance','Frame limits, adaptive graphics and the ping display.','Controls');
+add('Monk · Asura Strike','/updates/#asura','A stronger single-target punch that carries you through your enemy.','The project');
 add('Champion · Zen','/updates/#zen','Zen fills five Spirit Spheres on a shorter cooldown.','The project');
 add('Archer and Sharpshooter','/updates/#archer','Long draw becomes Improve Concentration. Siege arrow becomes Wind Walker. Beyond the horizon can finish wounded enemies.','The project');
 add('Monk and the skill update','/updates/#skills','December patch notes for all eight classes and their advanced jobs.','The project');
@@ -54,6 +55,10 @@ section('next','What we want to learn next','When you finish your first climb, w
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('asura','31 December 2026 · Asura Strike')+
+p(`${link('classes/monk','Asura Strike','#skill-asuraStrike')} drives you through one enemy. You land on the far side when there is room. A wall or gap keeps you in front. An interrupted cast or a dodged blow won’t move you.`)+
+p('In the Tower, every 160 mana spent adds another full hit’s worth of damage to that single punch. It ignores armor. Wards, resistances and boss phase limits still apply. Natural and basic-hit mana recovery stop for 20 seconds. Mana draughts and ally support still work.')+
+p('In the arena, the punch uses the previous damage curve, respects armor and leaves you exhausted for 10 seconds.')+
 h('zen','31 December 2026 · Champion')+
 p(`${link('classes/monk','Zen','#skill-zen')} fills all five Spirit Spheres and no longer grants a shield. Its base cooldown drops from 6 seconds at rank 1 to 4 seconds at rank 5 and 2 seconds at rank 10. DEX and cooldown bonuses from gear shorten it further.`)+
 h('archer','31 December 2026 · Archer and Sharpshooter')+

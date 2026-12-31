@@ -7,7 +7,7 @@ import { buffCards, spent, interruptedCards, refreshPace } from './cardActions.j
 import { contact, allDamage, cardHit, extraHit, buildBreak } from './cardDamage.js';
 import { shieldGiven } from './cardSupport.js';
 /** Hero skills, from the press to the blow, the help, the field and the song. Methods of Fight. See shared/src/skills.js. */
-import { releaseSpirit, onSpiritHit } from './spirit.js';
+import { releaseSpirit, onSpiritHit, punchThrough } from './spirit.js';
 import { spiritBlock, BUFFS, skillBuff, BREAK, exposure, SKILLS, TAKES, supportPower, healingPower, basicMana, WEAK, WRONG, attackOf, attackStat, cooldownSeconds, barred, criticalStatus, forward, targetedAid, resolveAid, givesWay, missChance, mitigation, spellTiming, channelDuration, inShape, isStrong, landsTooSoon, meet, skillOf, CHAIN_TIME, SOONER, POT } from '@ascension/shared';
 import { extraBreak, extraDamage, onContact, onSongStart } from './techniques.js';
 import { linkCast } from './sequences.js';
@@ -534,9 +534,11 @@ export const skills = {
     if (CHILLED.some((id) => foe.statuses.has(id))) n *= 1 + mod(h, 'vsSlow');
     if (h.weapon && weaponContact(skill, h.basic) && FAVORED_SIZE[ITEM_TEMPLATES[h.weapon.templateId].weapon] === foe.def.size) n *= 1 + SIZE_BONUS / 100;
     if (bonus) n *= bonus.multiplier;
-    const ignore = bonus ? bonus.ignore + (crit ? bonus.critIgnore : 0) : 0;
+    const asura = id === 'asuraStrike' && job?.duel === foe;
+    const ignore = asura && !this.match ? 1 : bonus ? bonus.ignore + (crit ? bonus.critIgnore : 0) : 0;
     const stat = foe.def.traits && attackStat(skill);
     const dealt = this.wound(foe, h, n, { ignore, crit, s, e, stat, up: combo && isStrong(combo), low: wrong, a: sneak });
+    if (dealt && asura && !h.down && !h.gone) punchThrough(this, h, foe, job.yaw);
     if (dealt && foe.frostReady && skill.kind !== 'field') frostRetaliation(this, foe, h);
     if (bonus) extraHit(this, h, foe, job, sneak, dealt);
     const echo = this.value(h, 'echo');

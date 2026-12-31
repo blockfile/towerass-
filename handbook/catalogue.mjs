@@ -15,7 +15,7 @@ const profile={
  cleric:'Watch the party list as closely as the boss. Pick a teammate before casting a direct heal, and keep enough mana to recover from a heavy hit.',
  bard:'Move with the group so allies can stay inside your songs. Position yourself before starting an area effect.',
  archer:'Keep space between you and the target. Check the active quiver when a boss resists an element, and watch mana when repeating shots.',
- monk:'Fight up close with paired knuckles. Spirit Spheres build on every third basic hit and each perfect defense. Fury costs five spheres. Asura Strike requires active Fury, five fresh spheres and mana. Its single neutral hit draws on ATK, STR, INT and all remaining mana. It leaves you without natural or basic-hit mana recovery for 10 seconds. Champion specializes in burst damage. Ironheart protects the party.',
+ monk:'Fight up close with paired knuckles. Spirit Spheres build on every third basic hit and each perfect defense. Fury costs five spheres. Asura Strike requires active Fury, five fresh spheres and mana. Its single neutral punch draws on ATK, STR, INT and all remaining mana. You land behind your target if there is room. The punch bypasses Tower armor and stops natural and basic-hit mana recovery for 20 seconds. In the arena, armor applies and exhaustion lasts 10 seconds. Champion specializes in burst damage. Ironheart protects the party.',
  necromancer:'Look for a fallen enemy before using a skill that raises the dead. Summons can keep pressure on enemies while you reposition.'
 };
 page('classes','Classes & skills',`Compare ${classes.length} starting classes. Pick a hero to inspect individual ranks, skill requirements and both advanced jobs.`,

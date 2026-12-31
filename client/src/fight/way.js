@@ -81,7 +81,7 @@ export function wayEvent(game, e) {
     w.gate = w.auto = null;
   }
   if (e.k === 'gate') w.gate = e.room == null ? null : e;
-  if (e.k === 'go' && w.gate) w.gate.list = e.list;
+  if (e.k === 'go' && !e.asura && w.gate) w.gate.list = e.list;
   // Atlas battles take place on the existing roads. Allies can stay apart.
   if (w.lab.atlas && e.k === 'stage' && e.stage === 'wave') return;
   if (e.k === 'stage' && (e.stage === 'wave' || e.stage === 'breath')) {

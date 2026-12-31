@@ -92,6 +92,7 @@ const effects = {
   nova: 'Area hit', zone: 'Area hit', leap: 'Landing hit', field: 'Repeated hits',
 };
 const special = {
+  asuraStrike: 'Punch through one enemy',
   raiseDead: 'Raised monster attacks', soulSiphon: 'Drain and heal',
   jars: 'Jar placed', glassCurtain: 'Ice wall', threadOfLight: 'Linked', blackIce: 'Ice trail',
   openHand: 'Damage boost', bedrock: 'Brace', bloodPrice: 'Empowered skills', dare: 'Challenge',

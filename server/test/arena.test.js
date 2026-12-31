@@ -104,6 +104,34 @@ describe('public PvP rooms', () => {
     }
   });
 
+  it('keeps PvP armor and ten seconds of exhaustion for Asura, with no dash on a dodge', () => {
+    function strike(def, dodge = false) {
+      const r = new ArenaMatch('free', 9);
+      const h = r.add(hero(1, 'monk', { level: 99, job: 'champion', jobLevel: 70, skills: { fury: 3, throwSphere: 3, asuraStrike: 5 } }));
+      const foe = r.add(hero(2, 'warrior', { level: 99, stats: { def, hp: 100000 } }));
+      Object.assign(h, { x: 0, z: -2, trail: [] });
+      Object.assign(foe, { x: 0, z: 0, trail: [] });
+      tick(r, 3);
+      h.side.give(h, 'spiritOrbs', { value: 5, until: 30, h });
+      h.side.give(h, 'fury', { value: .18, until: 30, h });
+      if (dodge) foe.safe.push([r.now, r.now + 2]);
+      attack(r, h, foe, 'asuraStrike');
+      tick(r, 2);
+      const moves = r.events.filter(e => e.asura);
+      if (dodge) {
+        expect(moves).toHaveLength(0);
+        expect(h.z).toBe(-2);
+      } else {
+        expect(moves).toHaveLength(1);
+        expect(h.z).toBeGreaterThan(foe.z);
+        expect(h.statuses.get('drained').until - moves[0].at).toBeCloseTo(10);
+      }
+      return foe.stats.hp - foe.hp;
+    }
+    expect(strike(0)).toBeGreaterThan(strike(500));
+    expect(strike(0, true)).toBe(0);
+  });
+
   it('uses the real hero loadout, rejects unlearned attacks, and never hits a teammate', () => {
     const r = new ArenaMatch('golem', 2);
     const h = r.add(hero(1, 'warrior', { level: 100, skills: { whirlwind: 6 }, slots: ['whirlwind'] }));
