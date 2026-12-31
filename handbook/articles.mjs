@@ -56,6 +56,9 @@ section('next','What we want to learn next','When you finish your first climb, w
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('boss-art','1 January 2027 · All 100 guardians')+
+p('Every floor now has a boss entrance and an arena dressed for its guardian. Look for stained glass behind the Lampkeeper, coral around the Tidewarden and twin suns at the summit. The gems on the boss health bar echo the guardian’s element. The patterns in the stone are decoration. Follow the moving attack warnings to dodge or parry.')+
+p('Move to leave the close-up early, or enable reduced motion to skip it. The camera pulls back before the first attack. Boss health, attack timing and rewards are unchanged.')+
 h('threshold','1 January 2027 · The Threshold')+
 p('On Floor 1, the Gatekeeper now descends in front of a stained-glass dial. Move to pull the camera back early. The wide view returns before the first attack, and reduced motion skips the close-up. Watch the key sword for the windup and the ground for the attack path. Gold still means you can parry. Dodge red attacks.')+
 h('full-mp','31 December 2026 · Full MP draught')+

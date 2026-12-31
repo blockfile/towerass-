@@ -1,5 +1,6 @@
 import { spiritBlock } from '@ascension/shared';
 import { memo, useEffect, useRef, useState } from 'react';
+import { guardianLook } from '../three/guardianLooks.js';
 import { Finial } from '../components/Nameplate.jsx';
 import ItemBar from './ItemBar.jsx';
 import { ATTACK_STYLE } from './attackStyle.js';
@@ -256,28 +257,32 @@ function BossMove({ attack }) {
   );
 }
 
-function KeyFinial({ right }) {
+function GuardianFinial({ right }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 76 46" className={cx('boss-finial', right && 'is-right')}>
       <path d="M76 14H45L3 3l17 15-9-1 20 13 14 2 9 11 9-11h13" fill="#091728" stroke="#eabd76" strokeWidth="1.4" />
       <path d="M12 8l34 10-3 4-18-5zM22 21l19 4 3 4-12-2z" fill="#c08846" />
       <path d="M10 6l28 8-11-1zm13 14 16 3-7 1zM60 17h16v2H60z" fill="#fce5ad" />
       <path d="M54 1 70 23 54 45 38 23Z" fill="#1c3345" stroke="#ffdb99" strokeWidth="1.4"/>
-      <path d="M54 6 65 23 54 39 43 23Z" fill="#107687"/>
-      <path d="M54 6 43 23h11l7-7Z" fill="#89f5ef"/>
-      <path d="M54 11 60 23 54 34 48 23Z" fill="#b4fffa"/>
+      <path d="M54 6 65 23 54 39 43 23Z" fill="var(--jewel, #107687)"/>
+      <path d="M54 6 43 23h11l7-7Z" fill="var(--facet, #89f5ef)"/>
+      <path d="M54 11 60 23 54 34 48 23Z" fill="var(--glimmer, #b4fffa)"/>
       <path d="M54 15 56 22 54 29 52 23Z" fill="white"/>
     </svg>
   );
 }
 
 function Boss({ game, boss, compact }) {
-  const knight = boss.enemyId === 'gatekeeper';
-  const Ornament = knight ? KeyFinial : Finial;
+  const enemy = ENEMIES[boss.enemyId];
+  const look = !boss.miniboss && enemy?.rank === 'boss' && guardianLook(enemy.floorId);
+  const colors = look && look.floor !== 1 ? {
+    '--jewel': look.accent, '--facet': look.lamp, '--glimmer': look.light,
+  } : undefined;
+  const Ornament = look ? GuardianFinial : Finial;
   const rage = boss.rageAt && rageOf(ENEMIES[boss.enemyId].floorId);
   return (
-    <div className={cx('boss-plate', knight && 'threshold-plate', boss.miniboss && 'is-mini', (rage || boss.miniRageAt) && 'is-enraged', boss.wounded && 'is-wounded', boss.broken && 'is-broken')}>
-      {boss.arriving && <div className="threshold-epithet">{boss.title}</div>}
+    <div style={colors} className={cx('boss-plate', look && 'guardian-plate', boss.miniboss && 'is-mini', (rage || boss.miniRageAt) && 'is-enraged', boss.wounded && 'is-wounded', boss.broken && 'is-broken')}>
+      {boss.arriving && <div className="guardian-epithet">{boss.title}</div>}
       <div className="boss-title">
         {compact && rage && !boss.countdown ? <span className="rage-badge" role="status">Enraged<br/>+{rage.boost}%<span className="sr-only"> speed and damage</span></span> :
           <span className="boss-level">{boss.miniboss && <small>Miniboss</small>}Lv. {boss.level}</span>}

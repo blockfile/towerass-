@@ -1,3 +1,4 @@
+import { buildGuardian } from '../src/three/foes/regalia.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3 } from 'three';
@@ -57,7 +58,7 @@ test('every upper-floor enemy builds, moves, and stays within the fight render b
     const ids = [floor.boss, ...floor.minions];
     assert.deepEqual(Object.keys(models).sort(), ids.sort(), `floor ${floor.id}`);
     for (const id of ids) {
-      const model = models[id]();
+      const model = id === floor.boss ? buildGuardian(models[id], ENEMIES[id]) : models[id]();
       try {
         inspect(model, ENEMIES[id]);
       } finally {

@@ -730,65 +730,66 @@
   .spirit-meter i { width:7px;height:7px }
 }
 
-/* The Threshold. Leave a window for the knight's crown beneath the cast. */
-body .combat-hud .boss-plate.threshold-plate:not(.is-enraged)::before {
+/* Leave room for the boss silhouette below the title during the reveal. */
+body .combat-hud .boss-plate.guardian-plate:not(.is-enraged)::before {
   background: linear-gradient(90deg, transparent, #081226e8 14% 86%, transparent);
   inset: -5px -5% -7px;
 }
-.combat-hud .threshold-plate .boss-title h2 {
+.combat-hud .guardian-plate .boss-title h2 {
   color: #fff0cf;
   letter-spacing: .035em;
   text-shadow: 0 2px 3px #000, 0 0 12px #ebae6540;
 }
-.threshold-epithet {
+.guardian-epithet {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   font: 750 11px/1.3 var(--font-body);
-  color: #a9f4f0;
+  color: var(--glimmer, #a9f4f0);
+  text-align: center;
   letter-spacing: .18em;
   text-transform: uppercase;
   margin-bottom: 3px;
 }
-.threshold-epithet::before, .threshold-epithet::after {
+.guardian-epithet::before, .guardian-epithet::after {
   content: '';
   width: 14%;
   height: 1px;
   background: linear-gradient(90deg, transparent, #ebc580);
 }
-.threshold-epithet::after { transform: scaleX(-1); }
-.threshold-plate .boss-track {
+.guardian-epithet::after { transform: scaleX(-1); }
+.guardian-plate .boss-track {
   padding: 2px 0;
   background: linear-gradient(#ffe6aa, #916030 20% 78%, #efc582);
   margin-top: 3px;
   box-shadow: 0 0 0 1px #160e09, 0 2px 8px #030610ba;
 }
-body .combat-hud .threshold-plate.boss-plate .boss-track .boss-health {
+body .combat-hud .guardian-plate.boss-plate .boss-track .boss-health {
   height: clamp(14px, 1.1em, 18px);
   border-radius: 0;
 }
-body .combat-hud .boss-plate.threshold-plate .boss-track .boss-health > i:first-child {
+body .combat-hud .boss-plate.guardian-plate .boss-track .boss-health > i:first-child {
   background: linear-gradient(180deg, #ffb084, transparent 28%, #8d112c70 96%),
               linear-gradient(90deg, #aa223d, #f25553 60%, #ff8363) !important;
 }
-.threshold-plate .boss-health::after {
+.guardian-plate .boss-health::after {
   background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #4b0c2480 calc(10% - 1px) 10%);
 }
-.threshold-plate .boss-finial { width: clamp(36px, 3.7em, 62px); transform: translate(-71%, -50%); }
-.threshold-plate .boss-finial.is-right { transform: translate(71%, -50%) scaleX(-1); }
-.threshold-plate .boss-poise { margin: 4px 5% 0; color: #baedf1; }
-.threshold-plate .boss-poise > div { height: 4px; box-shadow: 0 0 0 1px #80d5db50; }
-.threshold-plate .boss-poise i { background: linear-gradient(90deg, #118ea9, #8ff1e2); }
-.threshold-plate .boss-effects { top: calc(100% + 2px); }
+.guardian-plate .boss-finial { width: clamp(36px, 3.7em, 62px); transform: translate(-71%, -50%); }
+.guardian-plate .boss-finial.is-right { transform: translate(71%, -50%) scaleX(-1); }
+.guardian-plate .boss-poise { margin: 4px 5% 0; color: var(--glimmer, #baedf1); }
+.guardian-plate .boss-poise > div { height: 4px; box-shadow: 0 0 0 1px #80d5db50; }
+.guardian-plate .boss-poise i { background: linear-gradient(90deg, var(--jewel, #118ea9), var(--facet, #8ff1e2)); }
+.guardian-plate .boss-effects { top: calc(100% + 2px); }
 @media (max-height: 540px), (max-width: 690px) {
-  .threshold-epithet { display: none; }
-  .combat-hud .threshold-plate .boss-title h2 { font-size: 15px; letter-spacing: 0; }
-  .threshold-plate .boss-track { padding-block: 1px; margin-top: 2px; }
-  .threshold-plate .boss-finial { width: 32px; }
-  .threshold-plate .boss-poise { margin-top: 3px; }
+  .guardian-epithet { display: none; }
+  .combat-hud .guardian-plate .boss-title h2 { font-size: 15px; letter-spacing: 0; }
+  .guardian-plate .boss-track { padding-block: 1px; margin-top: 2px; }
+  .guardian-plate .boss-finial { width: 32px; }
+  .guardian-plate .boss-poise { margin-top: 3px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .threshold-epithet { animation: open-gate .55s ease-out both; }
+  .guardian-epithet { animation: open-gate .55s ease-out both; }
   @keyframes open-gate { from { opacity: 0; transform: translateY(-6px); } }
 }

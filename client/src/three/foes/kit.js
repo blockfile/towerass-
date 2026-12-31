@@ -37,13 +37,14 @@ export { loft, slab, tube } from '../shapes.js';
  *   height    where its health bar goes, if the top of its shape is wrong for that
  *   throws    look of what it throws, see actor.js; `mouth` in its own units
  */
-export const creature = (build, { size = 1, light = 1.6, rough = 0.75, metal = 0.08, clear, tint, height, throws, hardFloor = false } = {}) => () => {
+export const creature = (build, { size = 1, light = 1.6, rough = 0.75, metal = 0.08, clear, tint, height, throws, hardFloor = false } = {}) => (decorate) => {
   const solid = solidMaterial({ roughness: rough, metalness: metal, ...(clear && { transparent: true, opacity: clear }), ...(tint && { emissive: tint[0], emissiveIntensity: tint[1] }) });
   const glow = lantern(light);
   const made = puppet(solid);
-  const rig = { ...made, glow, shine: (j, parts) => made.put(j, parts, glow), hidden: new Set(), late: [], stay: [] };
+  const rig = { ...made, solid, glow, shine: (j, parts) => made.put(j, parts, glow), hidden: new Set(), late: [], stay: [] };
   const movers = [build(rig)].flat(3).filter(Boolean);
   const { top, far } = extent(rig);
+  if (typeof decorate === 'function') movers.push(decorate(rig, height ?? top, size));
   for (const j of rig.joints) j.userData.at = j.position.clone();
   rig.finish((far * 1.5 + 0.8) * size, size);
 

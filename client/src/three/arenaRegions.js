@@ -1188,7 +1188,7 @@ function unknown(s, floor, i) {
 function summit(s) {
   const marble = '#5b566a';
   s.haze('#8a6a98', 26, 90);
-  s.sky({ zenith: '#2a3a78', mid: '#a884b0', horizon: '#ffc8a8', ground: '#7d5f94', glow: '#ffd8a0', glowPower: 0.9, sun: [0.12, 0.1, -1], nebula: ['#ffb8a0', '#c0a0e8'] }, { count: 260, lowest: 0.35 });
+  s.sky({ zenith: '#2a3a78', mid: '#a884b0', horizon: '#ffc8a8', ground: '#7d5f94', glow: '#ffd8a0', glowPower: 0.57, sun: [-0.58, 0.29, -1], nebula: ['#ffb8a0', '#c0a0e8'] }, { count: 260, lowest: 0.35 });
   s.light({ hemi: ['#ffe4ec', '#6a5a8c', 1.3], key: ['#fff0d8', 2.8, [-4, 12, 4]], rim: ['#ffc8b0', 1.6] });
   s.gloss = 0.5;
   // Eight sectors, one for every region below.

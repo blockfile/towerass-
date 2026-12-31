@@ -4,7 +4,7 @@
  *   - shows everyone else a moment in the past, between two snapshots,
  *   - plays warnings, blows and shots on the shared clock, so what flashes on screen is what the server judges.
  */
-import { frameKnight, revealKnight, updateArrival } from './threshold.js';
+import { frameBoss, revealBoss, updateArrival } from './threshold.js';
 import { spiritArt } from './spiritArt.js';
 import * as THREE from 'three';
 import { BOULDER, MINIBOSS_SCALE, PVP, SPAN, canTravel } from '@ascension/shared';
@@ -654,8 +654,8 @@ export class Game {
         if (this.arenaMode && this.units.has(e.unit.id)) break;
         const s = this.add(e.unit, e.patrol ? this.encounterArt.claim(e.patrol) : undefined);
         if (e.patrol) break;
-        const knight = e.unit.boss && e.unit.enemyId === 'gatekeeper';
-        if (knight) revealKnight(this, s, e, net.now());
+        const cinematic = e.unit.boss && !this.arenaMode;
+        if (cinematic) revealBoss(this, s, e, net.now());
         else {
           this.vfx.pillar(V.set(s.x, 0, s.z), '#b48cff', { radius: s.radius * 1.3, height: 4, life: 0.8 });
           this.puff(s.x, s.z, '#b48cff', 24, s.radius);
@@ -665,11 +665,11 @@ export class Game {
         if (e.unit.boss || (e.unit.miniboss && this.inChamber(s))) {
           const def = ENEMIES[e.unit.enemyId];
           const title = e.unit.miniboss ? 'Miniboss' : def.title;
-          if (!knight) this.banner({ title: s.name, sub: `Lv. ${e.unit.level} · ${title}`, tone: 'boss' });
+          if (!cinematic) this.banner({ title: s.name, sub: `Lv. ${e.unit.level} · ${title}`, tone: 'boss' });
           sfx.boss();
           this.monsterSound(s, 'Attack');
-          if (!knight) this.jolt(0.6);
-          this.at(e.wake - 0.9, () => !s.gone && (!knight || net.now() < e.wake - .4) && this.inChamber(s) && s.actor.play('cast'));
+          if (!cinematic) this.jolt(0.6);
+          this.at(e.wake - 0.9, () => !s.gone && (!cinematic || net.now() < e.wake - .4) && this.inChamber(s) && s.actor.play('cast'));
         }
         break;
       }
@@ -1946,7 +1946,7 @@ export class Game {
       this.shake *= Math.exp(-7.5 * dt);
     }
     camera.lookAt(this.focus.x + aside, 0.4, this.focus.z);
-    if (this.boss?.arrival && !this.boss.gone) frameKnight(this, this.boss, net.now(), this.focus.x + aside, this.focus.z);
+    if (this.boss?.arrival && !this.boss.gone) frameBoss(this, this.boss, net.now(), this.focus.x + aside, this.focus.z);
     camera.updateMatrixWorld();
   }
   jolt(amount) {

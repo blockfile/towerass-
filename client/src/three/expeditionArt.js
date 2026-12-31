@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { guardianLook } from './guardianLooks.js';
+import { dressHall } from './guardianHall.js';
 import { guardianArt } from './guardianArt.js';
 import { floorStyle } from './floorStyle.js';
 import { placeSignature, signature } from './atlasLandmarks.js';
@@ -267,12 +269,10 @@ export function landscape(s, id, look, lab, rock, x0, x1, z0, z1) {
   return locations;
 }
 
-// Boss property and tier are visible on the two standards. Keep all moving
-// lights outside the playable disc, away from the attack warnings.
 export function bossStandards(s, floor, id) {
   const realm = realms[id];
-  const style = floorStyle(floor);
-  const { lamp, propertyLevel } = style;
+  const style = guardianLook(floor);
+  const { lamp } = style;
   // Echo the entrance on the far side of the arena. No scenery shares the
   // playable disc, and the central view of the guardian stays clear.
   const stone = { ...realm, lamp, accent:lamp, stone:realm.trim, wall:realm.cloth };
@@ -287,15 +287,5 @@ export function bossStandards(s, floor, id) {
   const base = [0,-.25,-15.6];
   s.all.add(cyl(3.29,3.7,5,12),realm.cloth,{p:[0,-2.8,-15.6]});
   placeSignature(s,monument,base,1.25);
-  for (const side of [-1, 1]) {
-    const a = side * (.46 + floor % 4 * .12);
-    const x = Math.sin(a) * 12.8, z = -Math.cos(a) * 12.8;
-    const p = new Prop();
-    p.add(cyl(.29, .5, 3.9, 6), '#373145', { p: [0, 1.05, 0], ao: .32 });
-    for (const y of [.22, 2.15, 3.02]) p.add(cyl(.5, .55, .16, 6), realm.trim, { p: [0, y, 0] });
-    for (let j = 0; j < propertyLevel; j++) p.lit(octa(.116), lamp, 1.45, { p: [0, 1.86 - j * .31, .37] });
-    p.add(torus(.87, .072, 4), realm.trim, { p: [0, 3.79, 0] });
-    p.lit(octa(.34), lamp, 1.65, { p: [0, 3.79, 0], s: [1, 1.63, 1] });
-    s.put(p, { at: [x, 0, z], ry: -a });
-  }
+  dressHall(s, style, realm);
 }

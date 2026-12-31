@@ -112,7 +112,8 @@ const beat = (time) => Math.max(0, Math.sin(time)) ** 6 + 0.6 * Math.max(0, Math
  * The pump of the cistern. It went on beating when there was no one left to pump for, and drank the water, and the
  * garrison with it. The pipes are its arms now.
  */
-export const cisternHeart = () => {
+export const cisternHeart = (decorate) => {
+  let clear, end;
   const water = [];
   const made = creature((rig) => {
     const base = rig.joint();
@@ -189,7 +190,11 @@ export const cisternHeart = () => {
       };
     });
     // Last, so that all of the rest is seen through it.
+    // Keep the solid fins opaque even though they are batched after the water.
+    const vertices = () => rig.layers.get(rig.solid).reduce((sum,g)=>sum+g.attributes.position.count,0);
+    clear = vertices();
     for (const [j, parts] of water) rig.put(j, parts);
+    end = vertices();
     return [
       hop(rig, { base, w: 2.6, far: 1.3, high: 0.28, squash: 0.2, pound: 0.1, rear: 0.1, lean: 0.05, fall: 'none' }),
       // It never quite holds still.
@@ -209,11 +214,10 @@ export const cisternHeart = () => {
       pose(wheel, { wind: [0, -3], strike: [0, 2], rise: [0, -3.5], slam: [0, 2], draw: [0, -4], loose: [0, 2], hit: [0, 1] }), (a) => { wheel.rotation.y += a.time * 0.5 * a.live; },
       lost, bubbles, ride(bones), swing(bones, [0.08, 0.15, 0.05, 0, 0.04], 0.7), pose(bones, { death: [0, 0.6, 0, 0, -0.38] }),
     ];
-  }, { size: 1.02, light: 1.5, rough: 0.55, metal: 0.15, clear: 1, throws: { tint: '#5fe0c8', spark: '#d6fff2', size: 1.2, trail: 2, mouth: [2.2, 0.6], lands: 'splash' } })();
-  // One surface for all: the water comes last in it and lets half of the rest through.
+  }, { size: 1.02, light: 1.5, rough: 0.55, metal: 0.15, clear: 1, throws: { tint: '#5fe0c8', spark: '#d6fff2', size: 1.2, trail: 2, mouth: [2.2, 0.6], lands: 'splash' } })(decorate);
+  // One surface for all: the water lets half of the rest through.
   const { geometry } = made.object.children.find((o) => o.material === made.materials[0]);
   const { array, count } = geometry.attributes.color;
-  const clear = count - water.flatMap(([, parts]) => parts).reduce((sum, g) => sum + g.attributes.position.count, 0);
-  geometry.setAttribute('color', new BufferAttribute(Float32Array.from({ length: count * 4 }, (_, i) => (i % 4 < 3 ? array[(i >> 2) * 3 + (i % 4)] : i >> 2 < clear ? 1 : 0.46)), 4));
+  geometry.setAttribute('color', new BufferAttribute(Float32Array.from({ length: count * 4 }, (_, i) => (i % 4 < 3 ? array[(i >> 2) * 3 + (i % 4)] : (i >> 2) >= clear && (i >> 2) < end ? 0.46 : 1)), 4));
   return made;
 };
