@@ -7,7 +7,7 @@
   --left: max(env(safe-area-inset-left), var(--gap));
   --right: max(env(safe-area-inset-right), var(--gap));
   /* Cap the action bar independently of the rest of the HUD on wide monitors. */
-  --key: min(6vw, 9dvh, calc(var(--scale) * clamp(44px, 3.15vw, 56px)));
+  --key: min(5.75vw, 9dvh, calc(var(--scale) * clamp(44px, 3.15vw, 56px)));
   --ink: #090f1dee;
   --rim: #b38b53;
   --plate: radial-gradient(ellipse at 30% 0%, #40578157, transparent 72%), linear-gradient(160deg, #17263df7, #080f20f7 75%, #121b31f5);

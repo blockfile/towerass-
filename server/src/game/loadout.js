@@ -1,5 +1,5 @@
 import {
-  EQUIPMENT_SWAP, QUIVER_SWAP, ITEM_TEMPLATES, SIGNS, arrowStock, boundOn, cardValues,
+  EQUIPMENT_SWAP, QUIVER_SWAP, ITEM_TEMPLATES, POTION_IDS, SIGNS, arrowStock, boundOn, cardValues,
   cleanKeys, cleanSlots, grantedByUsher, huntBonuses, modsOf, withBoon,
 } from '@ascension/shared';
 import { bindings } from './bound.js';
@@ -48,7 +48,7 @@ function changeDraughts(h, next) {
   const before = h.bound.draught?.sips ?? 1;
   const after = next.draught?.sips ?? 1;
   if (before === after) return;
-  for (const id of ['health', 'mana']) {
+  for (const id of POTION_IDS) {
     if (before > 1) h.partial[id] = h.potions[id] % before;
     h.potions[id] = Math.floor(h.potions[id] / before) * after + (after > 1 ? h.partial[id] ?? 0 : 0);
   }

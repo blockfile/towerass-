@@ -7,7 +7,7 @@ export class FakeFight {
   constructor({ floorId, difficultyId, heroes, seed }) {
     if (heroes.some((h) => h.name.startsWith('Cursed'))) throw new Error('cannot build this fight');
     Object.assign(this, { floorId, difficultyId, seed, now: 0, steps: 0, inputs: 0, result: null, order: null, events: [] });
-    this.heroes = new Map(heroes.map((h) => [h.characterId, { ...h, x: 0, z: 0, alive: true, online: true, used: { health: 0, mana: 0 } }]));
+    this.heroes = new Map(heroes.map((h) => [h.characterId, { ...h, x: 0, z: 0, alive: true, online: true, used: { health: 0, mana: 0, fullMana: 0 } }]));
   }
   input(id, msg) {
     this.inputs += 1;

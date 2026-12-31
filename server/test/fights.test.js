@@ -127,19 +127,19 @@ describe('settlement', () => {
   });
 
   it('reserves up to 15 of each draught per hero and returns only unused bottles', async () => {
-    const a = await s.player({ potions: { health: 20, mana: 18 } });
+    const a = await s.player({ potions: { health: 20, mana: 18, fullMana: 19 } });
     const b = await s.player({ potions: { health: 4, mana: 15 } });
     const fight = await startFight({ characterIds: [a.id, b.id], leaderId: a.id, floorId: 1, difficultyId: 'normal' });
     const brought = Object.fromEntries(fight.heroes.map(h => [h.characterId, h.potions]));
-    expect(brought[a.id]).toEqual({ health: 15, mana: 15 });
-    expect(brought[b.id]).toEqual({ health: 4, mana: 15 });
-    expect((await hero(a.id)).potions).toMatchObject({ health: 5, mana: 3 });
+    expect(brought[a.id]).toEqual({ health: 15, mana: 15, fullMana: 15 });
+    expect(brought[b.id]).toEqual({ health: 4, mana: 15, fullMana: 0 });
+    expect((await hero(a.id)).potions).toMatchObject({ health: 5, mana: 3, fullMana: 4 });
     expect((await hero(b.id)).potions).toMatchObject({ health: 0, mana: 0 });
     const result = outcome(false, a, b);
-    result.heroes[0].potionsUsed = { health: 15, mana: 7 };
+    result.heroes[0].potionsUsed = { health: 15, mana: 7, fullMana: 2 };
     result.heroes[1].potionsUsed = { health: 1, mana: 15 };
     await settleFight(fight.id, result, pay);
-    expect((await hero(a.id)).potions).toMatchObject({ health: 5, mana: 11 });
+    expect((await hero(a.id)).potions).toMatchObject({ health: 5, mana: 11, fullMana: 17 });
     expect((await hero(b.id)).potions).toMatchObject({ health: 3, mana: 0 });
   });
 

@@ -56,6 +56,8 @@ section('next','What we want to learn next','When you finish your first climb, w
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('full-mp','31 December 2026 · Full MP draught')+
+p(`Ysolt at the Still now sells a purple ${link('combat','Full MP draught','#draughts')}. A bottle starts at 90 gold and restores 100% of maximum MP. Press G or tap the purple bottle. A full mana bar keeps the bottle in your bag.`)+
 h('auras','31 December 2026 · Buff auras')+
 p(`All eight classes now show ${link('combat','buff auras','#auras')} during combat and in skill previews. Teammates’ auras appear fainter to keep enemy attacks visible.`)+
 h('asura','31 December 2026 · Asura Strike')+
@@ -164,7 +166,7 @@ h('movement','Movement and camera')+
 p('Sprint and Jump work on dungeon roads, even while your party fights a roaming pack or enters a room ahead of you. Inside an active combat room they pause and Space dodges. On the road use Left Shift to dodge.')+table(['Action','Desktop','Touch'],[
  ['Move','WASD or arrow keys','Left stick'],['Walk to a place in town','Click the ground or use the map','Tap the ground or map'],['Look around town','Drag','Drag'],['Look around a dungeon','Drag with the middle mouse button or hold Alt and drag. Scroll to zoom.','Swipe open space on the right.'],['Switch camera','B or the camera icon','Open the … menu and tap the camera icon.'],['Map','M','Map button'],['Sprint while travelling','Hold Tab','Drag up past the ring toward the double chevron. Teal means sprinting. Steer while extended, pull back inside to walk or lift to stop.'],['Jump while travelling','Space','Tap the round button with the leaping figure on the right. You can jump while sprinting.'],['Talk or enter','E near a door or NPC','Interaction prompt'],['Chat','Enter','Chat button']
 ])+h('combat','In battle')+table(['Action','Default controls'],[
- ['Move and aim','WASD or arrows to move, mouse to aim'],['Basic attack','Left mouse or J'],['Parry','Right mouse, F or K'],['Dodge','Left Shift at any time during play, or Space in combat. Space jumps while travelling.'],['Eight skill keys','1 · 2 · 3 · 4 · Q · R · C · V'],['Arrow and equipment presets','5 · 6 · 7 · 8 · 9 · 0'],['Health and mana','Z for health, X for mana']
+ ['Move and aim','WASD or arrows to move, mouse to aim'],['Basic attack','Left mouse or J'],['Parry','Right mouse, F or K'],['Dodge','Left Shift at any time during play, or Space in combat. Space jumps while travelling.'],['Eight skill keys','1 · 2 · 3 · 4 · Q · R · C · V'],['Arrow and equipment presets','5 · 6 · 7 · 8 · 9 · 0'],['Health and mana','Z for health, X for mana, G for full MP']
 ])+p('The camera faces the first path when you enter a floor. On desktop, it sits higher in town and looks down the road as you travel through a dungeon. In the close view, hold forward on a road to round bends. At a fork, turn the camera toward the path you want. In town and on the trail, tap left or right to sidestep. Hold left, right or a forward diagonal and the camera swings behind you as you keep walking straight. Press forward to continue along the new heading. Backpedalling keeps your view steady. Turning the camera yourself temporarily pauses the steering assist. The camera pulls back as enemies approach. Boss chambers start in the overhead view so you can see the attack warnings. Switch views at any time during combat.')+
 p('On touch screens use the left stick to move and the buttons on the right to fight. For skill details, hover a skill on desktop or select it on the Hero panel. Hover an ailment to read its effect.')+
 section('route','Following the map','Open the map and select an objective. Steering manually cancels navigation. During a fight, Join fight guides a distant teammate along the road. You still have to respond to hazards.'),{related:['combat','explore']});
@@ -179,7 +181,7 @@ section('gate','From the fountain to the gate','Face the fountain and look for t
 fig('fountain','The starting view from the town square, facing the fountain and the Tower gate.')+
 section('visit','Walk inside','Approach a door, enter and move close to the shopkeeper. Choose an action in the dialogue. Goodbye closes the conversation. Walk back to the door to leave. Opening Hero lets you check your gear without leaving the scene.')+
 h('places','Who to look for')+table(['Place','Resident','Reason to visit'],[
- ['Gate','Warden Isolde',link('floors','Choose a floor and difficulty')],['Forge','Brannoc',link('forge','Enhance gear, enchant weapons or manage sockets')],['Market','Odile',link('market','Trade with other players')],['Still','Ysolt','Restock health and mana draughts'],['Hall','Teodric',link('party','Organize a party')],['Vault','Maren','Visit the Vault counter'],['Arena','PvP entrance',link('arena','Queue for Golem Guard or join Free-for-all')]
+ ['Gate','Warden Isolde',link('floors','Choose a floor and difficulty')],['Forge','Brannoc',link('forge','Enhance gear, enchant weapons or manage sockets')],['Market','Odile',link('market','Trade with other players')],['Still','Ysolt','Buy health, mana and Full MP draughts'],['Hall','Teodric',link('party','Organize a party')],['Vault','Maren','Visit the Vault counter'],['Arena','PvP entrance',link('arena','Queue for Golem Guard or join Free-for-all')]
 ])+section('social','Between runs','Use Enter for town chat. Select another hero for social actions, including invitations. Look for seating at benches and along the fountain rim. In a party, check the party channel before sharing a plan intended just for teammates.'),{related:['party','gear','market']});
 
 page('account','Accounts & wallets','A wallet is optional. Email and password are enough to make a hero and climb the Tower.',
@@ -212,7 +214,15 @@ section('cast','Skills and interrupted casts','Learn a skill, then assign it to 
 section('auras','Reading buff auras','Flames rise around a Monk in Fury. Golden wings mark Archer focus, shields circle a guarded Warrior, and violet blades follow an Assassin. A Mage wears orbiting stars, a Cleric can grant a halo, a Bard sends up notes, and wisps follow a Necromancer.',
  'Open Skills and select a buff to see it in motion. In combat, the aura follows the hero receiving the buff. Several buffs can be active at once. Your hero displays one main aura and a second color near your feet when different effects overlap. Check the status icons for exact effects and time remaining.')+
 section('support','Healing and recovery','Select a teammate in the party list or aim at them before a direct heal or buff. Choose Self to target yourself. Songs and fields can cover multiple teammates. Healing power starts at 15 plus 5 per point of the caster’s INT, before the skill’s coefficient and bonuses.',
-`Natural HP recovery starts ${g.HP_REGEN.delay} seconds after the last HP loss. Recover ${g.HP_REGEN.combat*100}% per second in combat and ${g.HP_REGEN.between*100}% between encounters. A run allows up to ${g.POTIONS_PER_RUN} health and ${g.POTIONS_PER_RUN} mana draughts, limited by your own stock. Health restores 40% and mana restores 60% before modifiers. The base draught gap is ${g.POTION_GAP} seconds.`),{related:['elements','party','classes']});
+`Natural HP recovery starts ${g.HP_REGEN.delay} seconds after the last HP loss. Recover ${g.HP_REGEN.combat*100}% per second in combat and ${g.HP_REGEN.between*100}% between encounters.`)+
+h('draughts','Draughts')+
+p(`Visit Ysolt at the Still in Lastlight. Prices rise with your highest cleared floor. Bring up to ${g.POTIONS_PER_RUN} of each kind per run. Unused bottles return to your bag. All three share a ${g.POTION_GAP}-second cooldown before modifiers.`)+
+table(['Draught','Key','Recovery','Starting price'],[
+ ['Health','Z','40% HP',g.draughtPrice('health')+' gold'],
+ ['Mana','X','60% MP',g.draughtPrice('mana')+' gold'],
+ ['Full MP','G','100% MP',g.draughtPrice('fullMana')+' gold']
+])+
+p('On phones, tap the purple bottle when you have one. It costs five times the regular mana price and stays in your bag if your MP is already full. Small sips divides the refill across three uses. Draughts still work during the recovery period after Asura Strike.'),{related:['elements','party','classes']});
 
 for (const trait of Object.values(g.RARE_TRAITS)) add(trait.name,url('explore')+'#rare-traits',trait.desc,'Rare monster traits');
 page('explore','Dungeon routes','Each expedition from Floor 1 through 99 has a connected layout. The Summit keeps its memorial walk. Each floor has its own terrain, roads and landmarks inspired by its boss.',
@@ -263,7 +273,7 @@ h('arrows','Where to buy and equip arrows')+list([
 'Use the shortcut in battle to switch quivers. On a phone, tap the arrow icon to see your stock and choose an element or return to Normal.'
 ],true)+p(`Available elements include ${g.IMBUEMENTS.map(e=>g.ELEMENTS[e].name).join(', ')}.`)+
 section('sets','Switching gear in combat','Use Battle loadouts to save a full outfit, including armor and accessories, to one of the six keys from 5 through 0. These keys are shared with quivers. On a phone, the small gear or arrow button appears when you have an outfit to switch to or elemental arrows in stock. Tap it to choose a set. Tap the active set again to return to your starting gear.',
-'Swapping equipment has a three-second cooldown. Switching arrows takes half a second. Your eight skill keys stay separate, and Z and X still use draughts.'),
+'Swapping equipment has a three-second cooldown. Switching arrows takes half a second. Your eight skill keys stay separate, and Z, X and G use draughts.'),
 {related:['items','elements','forge']});
 page('forge','Forging & sockets','Brannoc at the Forge handles upgrades, weapon enchantments and monster cards.',
 h('materials','Where materials drop')+table(['Material','Use','Source'],Object.values(g.MATERIALS).map(m=>[art(m.id,'things')+esc(m.name),m.desc,m.source]))+

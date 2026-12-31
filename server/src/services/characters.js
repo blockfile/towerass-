@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { cardValues, grantedByUsher, canEquip, levelToWear, arrowStock, IMBUEMENTS, ITEM_KEYS, CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, cleanCastRanks, gainJobExp, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, offenseOf, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
+import { cardValues, grantedByUsher, canEquip, levelToWear, arrowStock, potionStock, IMBUEMENTS, ITEM_KEYS, CHARACTER_LIMIT, CLASSES, SKILLS, SUPERIOR, cleanKeys, cleanCastRanks, gainJobExp, jobExpToNext, oldJobExp, oldJobLevel, skillPoints, startingAttrs, statPointsLeft, Rng, STARTING, TOWNSFOLK, expToNext, heroStats, offenseOf, newSkills, newSlots, placeOfSkill, pointsLeft, powerOf, roleOf, makeItem } from '@ascension/shared';
 import { GameError } from '../lib/errors.js';
 import { withTransaction } from '../lib/tx.js';
 import { Account, Character, Fight, Item, Listing, Sale, WalletLink } from '../models/index.js';
@@ -128,7 +128,7 @@ export async function characterView(character) {
     cards: character.cards ?? {}, cardAlbum: character.cardAlbum ?? [],
     ...battleBuild(character, build, items),
     ...(character.classId === 'archer' && { arrows, quiver: arrows[character.quiver] ? character.quiver : null }),
-    potions: { health: character.potions.health, mana: character.potions.mana },
+    potions: potionStock(character.potions),
     progress: character.progress, runs: character.runs, wins: character.wins, skill: skillView(character.skill),
     ...build, points: pointsLeft(build), role: roleOf(build.classId, build.skills, build.job),
     statPoints: statPointsLeft(build), jobExpToNext: Number.isFinite(jobExpToNext(build.jobLevel)) ? jobExpToNext(build.jobLevel) : null,

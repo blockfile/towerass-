@@ -111,7 +111,7 @@
   .combat-hud:has(.atlas-ui) .encounter-panel { right: auto; top: var(--top); }
   .atlas-sheet .atlas-chart { max-width: 66dvh; margin-inline: auto; }
   .atlas-sheet { align-items: start; }
-  /* Keep the two potions and the skill arc clear in landscape. */
+  /* Keep the potions and the skill arc clear in landscape. */
   .combat-hud.uses-touch .atlas-ui[data-open=false] {
     top: var(--top); right: calc(var(--right) + 168px); width: 126px;
     padding: 5px; font-size: 12px;

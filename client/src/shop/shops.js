@@ -17,7 +17,7 @@ export const SHOPS = {
   },
   still: {
     merchant: merchant('brewer'),
-    greeting: 'Red for wounds, blue for mana. What do you need for the climb?',
+    greeting: 'Red for wounds, blue for mana. The purple one fills your whole mana bar.',
     choices: [['Buy draughts', '']],
   },
 };

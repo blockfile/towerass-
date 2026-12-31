@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { BOULDER, MINIBOSS_SCALE, PVP, SPAN, canTravel } from '@ascension/shared';
 import { frameRoom } from '../three/roomMask.js';
 import {
-  ARENA, BOUND, spiritBlock, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, hpRegenRate, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
+  ARENA, BOUND, spiritBlock, cardSkill, buffLabel, BUFFS, exposure, pressureBonus, hpRegenRate, JUMP_TIME, SPRINT, skillOf, targetedAid, resolveAid, pointedHero, BODY, COMBOS, DODGE, ELEMENTS, ENEMIES, PARRY, POTIONS, dodgeRecharge, SKILLS, STATUSES, STATUS_ORDER, UNIT_FLAG, heroControlled, stopsHero, difficultyOf, floorOf, forward, givesWay, landsTooSoon, cooldownSeconds, spellTiming, channelDuration, isStrong, moveSpeed, skillAt, yawTo,
 } from '@ascension/shared';
 import { raisedMonsters } from './raised.js';
 import { climb, frameClimb } from './climb.js';
@@ -978,7 +978,7 @@ export class Game {
         if (mine) {
           this.me.potions[e.kind] = e.left;
           this.me.potionAt = e.ready;
-          if (e.kind === 'mana') this.vfx.mana(u.actor);
+          if (POTIONS[e.kind]?.manaPct) this.vfx.mana(u.actor);
         }
         break;
       case 'grace':
@@ -1241,6 +1241,8 @@ export class Game {
     const m = this.me;
     if (e.what === 'dodge') {
       Object.assign(m, { charges: e.charges, chargeAt: e.chargeAt });
+    } else if (e.what === 'fullMana' && e.why === 'full') {
+      this.float(m.u, 'MP already full', 'note');
     } else if (SKILLS[e.what]) {
       if (m.u.casting?.s === e.what) stopCast(m.u);
       m.ready[e.what] = e.ready;
@@ -1396,8 +1398,8 @@ export class Game {
       if (!m.buffered && !this.unseen.waits(this.input)) this.cast(m.skills[0], at);
     } else if (what === 'dodge') this.dodge(at);
     else if (what === 'parry') this.parry(at);
-    else if (what === 'health' || what === 'mana') {
-      if (m.potions[what] < 1) return void this.float(m.u, `No ${what} draughts`, 'note');
+    else if (POTIONS[what]) {
+      if (m.potions[what] < 1) return void this.float(m.u, `No ${POTIONS[what].name}s`, 'note');
       net.send({ t: 'potion', id: what });
     } else {
       const key = Number(what.slice(-1));
@@ -2081,7 +2083,7 @@ export class Game {
       me: {
         lockedSkill: m.stats.cards?.usher ? null : m.grantedSkill,
         id: m.id, name: u.name, classId: m.classId, level: u.view.level, skills: m.skills, levels: m.levels, hp: u.hp, maxHp: u.maxHp, mana: u.res, maxMana: m.stats.mana, shield: u.shield,
-        charges: m.charges, maxCharges: m.maxCharges, health: m.potions.health, manaPotions: m.potions.mana, focus: u.has('focus'), down: u.down,
+        charges: m.charges, maxCharges: m.maxCharges, potions: { ...m.potions }, focus: u.has('focus'), down: u.down,
         ...(m.classId === 'monk' && { spheres: u.value('spiritOrbs'), fury: u.has('fury'), gate: u.has('openGate'), drained: u.has('drained') }),
         recovery: u.bits & UNIT_FLAG.recovering ? hpRegenRate(this.stage) : 0,
         attrs: m.attrs, statuses: this.lasting(u, now),

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import {
-  arrowStock, dayOf, DIFFICULTY_IDS, INVENTORY_LIMIT, PARTY_LIMIT, POTIONS_PER_RUN, classSkills, gainExp, gainJobExp, jobMilestones, jobReward, jobSkills, statPoints, isUnlocked, learnBlock, levelsShort, lookOf, roleOf, skillPoints,
+  arrowStock, dayOf, DIFFICULTY_IDS, INVENTORY_LIMIT, PARTY_LIMIT, POTION_IDS, POTIONS_PER_RUN, potionStock, classSkills, gainExp, gainJobExp, jobMilestones, jobReward, jobSkills, statPoints, isUnlocked, learnBlock, levelsShort, lookOf, roleOf, skillPoints,
 } from '@ascension/shared';
 import { checkEntry, othersTooLow } from '../lib/entry.js';
 import { GameError } from '../lib/errors.js';
@@ -14,7 +14,6 @@ import { buildOf, itemView, battleBuild, battleItems } from './characters.js';
 import { bagCount, lockCharacter } from './inventory.js';
 
 const seed = () => crypto.randomBytes(4).readUInt32LE();
-const POTION_KINDS = ['health', 'mana'];
 
 // The same server-built loadout for dungeons and the arena. Only dungeons
 // reserve consumables or write a result to the character's progression.
@@ -35,7 +34,7 @@ export async function arenaHero(characterId) {
   const c = await Character.findById(characterId).lean();
   if (!c) throw new GameError(404, 'no_character', 'That hero does not exist.');
   if (c.fightId) throw new GameError(409, 'in_fight', 'Finish your dungeon run first.');
-  const potions = Object.fromEntries(POTION_KINDS.map(k => [k, Math.min(POTIONS_PER_RUN, c.potions[k] ?? 0)]));
+  const potions = potionStock(c.potions, POTIONS_PER_RUN);
   return { characterId: String(c._id), name: c.name, classId: c.classId, level: c.level,
     ...fighter(c, await battleItems(c)), arrows: arrowStock(c.arrows), quiver: c.quiver, potions };
 }
@@ -90,8 +89,8 @@ export async function startFight({ characterIds, leaderId, floorId, difficultyId
       if ((await bagCount(id, session)) >= INVENTORY_LIMIT) {
         throw new GameError(409, 'bag_full', String(id) === String(leaderId) ? 'Your bag is full. Make room before the next fight.' : `The bag of ${c.name} is full. They have to make room before the fight can start.`, { characterId: String(id) });
       }
-      const potions = Object.fromEntries(POTION_KINDS.map((k) => [k, Math.min(POTIONS_PER_RUN, c.potions[k])]));
-      for (const k of POTION_KINDS) c.potions[k] -= potions[k];
+      const potions = potionStock(c.potions, POTIONS_PER_RUN);
+      for (const k of POTION_IDS) c.potions[k] -= potions[k];
       const arrows = arrowStock(c.arrows);
       if (Object.keys(arrows).length) c.arrows = {};
       await c.save({ session });
@@ -144,7 +143,8 @@ export async function settleHero(fightId, characterId, outcome, { roll } = {}) {
       if (!c.arrows[c.quiver]) c.quiver = null;
     }
     const used = outcome?.hero.potionsUsed ?? {};
-    for (const k of POTION_KINDS) c.potions[k] += member.potions[k] - Math.min(member.potions[k], Math.max(0, Math.floor(used[k] ?? 0)));
+    const reserved = potionStock(member.potions);
+    for (const k of POTION_IDS) c.potions[k] += reserved[k] - Math.min(reserved[k], Math.max(0, Math.floor(used[k] ?? 0)));
     if (String(c.fightId) === String(fightId)) c.fightId = null;
     await c.save({ session });
     await Fight.updateOne({ _id: fightId, 'members.characterId': characterId }, { $set: { 'members.$.result': result } }, { session });

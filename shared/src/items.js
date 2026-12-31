@@ -151,10 +151,16 @@ export const MATERIAL_IDS = Object.keys(MATERIALS);
 export const POTIONS = {
   health: { id: 'health', name: 'Health draught', desc: 'Recover 40% of maximum HP.', hpPct: 0.4 },
   mana: { id: 'mana', name: 'Mana draught', desc: 'Recover 60% of maximum mana.', manaPct: 0.6 },
+  fullMana: { id: 'fullMana', name: 'Full MP draught', desc: 'Recover 100% of maximum mana.', manaPct: 1 },
 };
 export const POTION_IDS = Object.keys(POTIONS);
 /** Maximum bottles of each kind a hero can bring through the whole dungeon. */
 export const POTIONS_PER_RUN = 15;
+
+/** Older characters and in-progress fights may lack newer draughts. */
+export function potionStock(stock, limit = Infinity) {
+  return Object.fromEntries(POTION_IDS.map(id => [id, Math.min(limit, stock?.[id] ?? 0)]));
+}
 
 const round = (stat, v) => (STATS[stat].pct || stat === 'speed' ? Math.round(v * 10) / 10 : Math.round(v));
 const curve = (stat, level) => STATS[stat].base + STATS[stat].perLevel * level;

@@ -399,7 +399,7 @@ export const MaterialIcon = ({ id, art, eager, className, style }) => {
 };
 
 const FLASK = [['M9 1.5h6V4h-1v4.5l5.5 6.5-1 5.5L15.5 22.5h-7L5.5 20.5l-1-5.5L10 8.5V4H9z'], ['M9 1.5h3v21H8.5L5.5 20.5l-1-5.5L10 8.5V4H9z', 'l'], ['M9 1.5h6V4H9z', 'd']];
-const POTION = { health: '#ee5f78', mana: '#55c4ec' };
+const POTION = { health: '#ee5f78', mana: '#55c4ec', fullMana: '#cda1ff' };
 export const PotionIcon = ({ id, art, eager, className, style }) => <Art src={art && thingArt(id)} eager={eager} shapes={FLASK} className={className} style={{ color: POTION[id], ...style }} />;
 
 /** The painting in small: a coin with a raised rim and a square on its corner, half before another one. */

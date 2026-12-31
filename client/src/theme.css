@@ -152,8 +152,10 @@
   background:linear-gradient(150deg,#ffdaa0,color-mix(in srgb,var(--liquid) 52%,#0d1120),#485770);
 }
 .panel-still .potion-card[data-potion=mana] { --liquid:#69bcff; }
+.panel-still .potion-card[data-potion=fullMana] { --liquid:#c395ff; }
 .btn-primary:not(:disabled) .text-gold { color:#402306; }
 .btn-primary:not(:disabled) .text-gold svg { filter:drop-shadow(0 1px 1px #6b3410ab); }
+.potion-short { display:none; }
 .potion-card h2 { color:color-mix(in srgb,var(--liquid) 55%,white); }
 .potion-orbit { position:relative; isolation:isolate; }
 .potion-orbit::before {
@@ -168,6 +170,30 @@
 .potion-held { display:flex; justify-content:center; gap:.65rem; margin-top:.65rem; color:#d4def1; }
 .potion-held strong { color:var(--liquid); }
 @media(max-width:639px) { .potion-held { justify-content:start; } }
+/* Keep the price and purchase controls in view on a phone turned sideways. */
+@media (max-height: 39rem) and (min-width: 35rem), (max-width: 39.99rem) and (max-height: 51rem) {
+  .panel-still .potion-shop { padding: .65rem; }
+  .potion-shop .room-heading + p { margin-bottom: .6rem; font-size: .875rem; line-height: 1.35; }
+  .potion-shop ul { gap: .5rem; }
+  .potion-shop .potion-card { padding: .8rem; }
+  .potion-info { flex-direction:row; gap:.45rem; text-align:left; font-size:.875rem; line-height:1.3; }
+  .potion-info h2 { font-size:1.15rem; }
+  .potion-info .potion-orbit { width:clamp(2.8rem, 8vw, 4.5rem); height:auto; aspect-ratio:1; }
+  .potion-info .potion-orbit > * { width:100%; height:100%; }
+  .potion-info p { margin-top:.25rem; }
+  .potion-info .potion-held { justify-content:start; }
+  .potion-shop .potion-buy { padding-top:.5rem; gap:.4rem; }
+  .potion-shop .potion-buy button { min-height:2.75rem; }
+}
+@media (max-height: 39rem) and (min-width: 35rem) {
+  .potion-shop ul { grid-template-columns:repeat(3, minmax(0,1fr)); }
+}
+@media (min-width:35rem) and (max-width:46rem) and (max-height:39rem) {
+  .potion-shop .potion-name, .potion-shop .potion-amount, .potion-shop .potion-policy { display:none; }
+  .potion-shop .potion-short { display:inline; }
+  .potion-shop .potion-card { padding:.7rem; }
+  .potion-shop .potion-info { justify-content:center; }
+}
 @media(prefers-reduced-motion:no-preference) {
   .potion-orbit > * { animation:levitate 5s ease-in-out infinite; }
   .potion-card[data-potion=mana] .potion-orbit > * { animation-delay:-2s; }

@@ -44,6 +44,21 @@ describe('equipment bindings', () => {
     expect(Math.hypot(h.x, h.z)).toBeLessThan(12);
   });
 
+  it('splits a full MP draught into thirds with Small sips and bills a single bottle', () => {
+    const member = { ...hero(1), gear: [piece('smallSips')], potions: { fullMana: 1 } };
+    const f = new Fight({ floorId: 1, difficultyId: 'normal', heroes: [member], seed: 4 });
+    const [h] = f.heroes;
+    expect(h.potions.fullMana).toBe(3);
+    for (const left of [2, 1, 0]) {
+      h.mana = 0;
+      press(f, h, 'potion', f.now, { id: 'fullMana' });
+      expect(h.mana).toBeCloseTo(h.stats.mana / 3);
+      expect(h.potions.fullMana).toBe(left);
+      expect(h.used.fullMana).toBe(1);
+      run(f, 1.3);
+    }
+  });
+
   it('only bills the bottles that have been opened', () => {
     const f = new Fight({ floorId: 1, difficultyId: 'normal', heroes: [{ ...hero(1), gear: [piece('smallSips')] }], seed: 4 });
     const [h] = f.heroes;

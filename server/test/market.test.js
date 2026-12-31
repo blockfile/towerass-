@@ -532,7 +532,7 @@ describe('while something is listed', () => {
     const listing = await list(a, { thing: 'health', count: 2, price: 50 });
     const gear = await offer(a);
     const start = await startFight({ characterIds: [a.id], leaderId: a.id, floorId: 1, difficultyId: 'normal' });
-    expect(start.heroes[0].potions).toEqual({ health: 1, mana: 0 });
+    expect(start.heroes[0].potions).toEqual({ health: 1, mana: 0, fullMana: 0 });
     // None left to sell while the last one is in the fight.
     expect(await code(a, '/market/list', { thing: 'health', count: 1, price: 5 }, 422)).toBe('no_potions');
     await post(b, '/market/buy', { listingId: listing.id, price: 50 });
@@ -846,7 +846,7 @@ describe('searching', () => {
 });
 
 describe('the Still', () => {
-  it('sells the two draughts at the price of the highest floor cleared, and never more than there is Gold for', async () => {
+  it('sells draughts at the price of the highest floor cleared, and never more than there is Gold for', async () => {
     const p = await s.player({ gold: 50 });
     const replies = await Promise.all(Array.from({ length: 6 }, () => p.call('POST', '/still/buy', { id: 'health' })));
     expect(replies.filter((r) => r.status === 200)).toHaveLength(2);
@@ -855,6 +855,21 @@ describe('the Still', () => {
     await post(p, '/still/buy', { id: 'mana', quantity: 5 });
     expect(await hero(p.id)).toMatchObject({ gold: 1000 - 5 * 25, potions: { mana: 6 } });
     for (const bad of [{ id: 'ember' }, { id: 'health', quantity: 21 }, { id: 'health', quantity: -5 }, { id: 'health', quantity: 0 }, {}]) await post(p, '/still/buy', bad, 400);
+  });
+
+  it('charges five times the regular mana price for a full refill and supports trading the new stock', async () => {
+    const p = await s.player({ gold: 90 });
+    await post(p, '/still/buy', { id: 'fullMana' });
+    expect((await p.me()).character.potions.fullMana).toBe(1);
+    await post(p, '/still/buy', { id: 'fullMana' }, 422);
+    await boost(p.id, { gold: 250, progress: { 1: 1, 2: 1, 3: 1 } });
+    await post(p, '/still/buy', { id: 'fullMana', quantity: 2 });
+    expect(await hero(p.id)).toMatchObject({ gold: 0, potions: { mana: 1, fullMana: 3 } });
+    const buyer = await trader({ gold: 100 });
+    const stack = await list(p, { thing: 'fullMana', count: 2, price: 95 });
+    await post(buyer, '/market/buy', { listingId: stack.id, price: 95 });
+    expect((await buyer.me()).character.potions.fullMana).toBe(2);
+    expect((await p.me()).character.potions.fullMana).toBe(1);
   });
 
   it('tells pages from before to reload', async () => {

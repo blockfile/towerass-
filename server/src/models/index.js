@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { IMBUEMENTS, CLASS_IDS, GENDERS, CURRENCY_IDS, DIFFICULTY_IDS, FLAWS, MARKET_KINDS, RARITY_IDS, SLOT_IDS, WALLET_KINDS } from '@ascension/shared';
+import { IMBUEMENTS, CLASS_IDS, GENDERS, CURRENCY_IDS, DIFFICULTY_IDS, FLAWS, MARKET_KINDS, POTION_IDS, RARITY_IDS, SLOT_IDS, WALLET_KINDS } from '@ascension/shared';
 
 const { Schema, model } = mongoose;
 const { ObjectId, Mixed } = Schema.Types;
@@ -57,7 +57,7 @@ export const Character = model('Character', new Schema({
   exp: count,
   gold: count,
   materials: { ember: count, resin: count, core: count },
-  potions: { health: count, mana: count },
+  potions: Object.fromEntries(POTION_IDS.map(id => [id, count])),
   arrows: { type: Mixed, default: {} },
   quiver: { type: String, default: null },
   itemKeys: { type: [Mixed], default: [] },
@@ -144,7 +144,7 @@ const fightSchema = new Schema({
     classId: String,
     level: Number,
     /** Taken from the hero at the start; what is left goes back when the hero is settled. */
-    potions: { health: count, mana: count },
+    potions: Object.fromEntries(POTION_IDS.map(id => [id, count])),
     arrows: Mixed,
     /** Loot seed, fixed at the start so that a retried settlement rolls the same items. */
     seed: { type: Number, required: true },

@@ -3,19 +3,20 @@
  *   move   [x, z] of length 0..1 in screen directions     attack, sprint: held
  *   aim    { x, y } in canvas pixels, or null to aim at the nearest enemy
  *   order  which key each skill of the fight lies on, see keyOrder in keys.js
- *   press(what, timeStamp) is called for dodge, parry, skill1..8 as the fight counts them, health, mana
+ *   press(what, timeStamp) is called for dodge, parry, skill1..8 as the fight counts them, and draughts
  */
 import { ITEM_KEYS } from '@ascension/shared';
 import { SLOT_KEYS } from '../lib/format.js';
 import { rotateMove } from './trailCamera.js';
-import { keyOrder } from './keys.js';
+import { keyOrder, POTION_KEYS } from './keys.js';
 
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Tab: 'sprint', Space: 'dodge', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyF: 'parry', KeyK: 'parry', KeyJ: 'attack',
   ...Object.fromEntries(SLOT_KEYS.map((key, i) => [(/^[0-9]$/.test(key) ? 'Digit' : 'Key') + key, 'skill' + (i + 1)])),
   ...Object.fromEntries(ITEM_KEYS.map((key, i) => ['Digit' + key, 'item' + i])),
-  KeyB: 'camera', KeyZ: 'health', KeyX: 'mana',
+  ...Object.fromEntries(Object.entries(POTION_KEYS).map(([id, key]) => ['Key' + key, id])),
+  KeyB: 'camera',
 };
 const DIRECTIONS = ['up', 'down', 'left', 'right'];
 const HELD = new Set([...DIRECTIONS, 'attack', 'sprint']);

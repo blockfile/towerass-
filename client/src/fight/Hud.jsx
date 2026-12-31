@@ -3,7 +3,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Finial } from '../components/Nameplate.jsx';
 import ItemBar from './ItemBar.jsx';
 import { ATTACK_STYLE } from './attackStyle.js';
-import { rageOf, PATTERNS, ENEMIES, ATTRS, BOUND, CLASSES, SUPERIOR, dodgeRecharge, PARRY, POTIONS, POTION_GAP, POTIONS_PER_RUN, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
+import { rageOf, PATTERNS, ENEMIES, ATTRS, BOUND, CLASSES, SUPERIOR, dodgeRecharge, PARRY, POTIONS, POTION_IDS, POTION_GAP, POTIONS_PER_RUN, STATUSES, stopsHero, difficultyOf, leadOf, skillAt, skillWords } from '@ascension/shared';
 import { ElementIcon, Glyph, PotionIcon, SkillIcon, StatusIcon, SKILL_COLOR } from '../components/icons.jsx';
 import HoverTip from '../components/HoverTip.jsx';
 import SkillTip, { BindingTip } from '../components/SkillTip.jsx';
@@ -25,7 +25,7 @@ import FullScreenButton from '../components/FullScreenButton.jsx';
 import Route from './Route.jsx';
 import AtlasRoute from './AtlasRoute.jsx';
 import { net } from '../net/socket.js';
-import { ARC } from './keys.js';
+import { ARC, POTION_KEYS } from './keys.js';
 import { setSound, soundOn, unlockSound } from './sound.js';
 import { useFight } from './store.js';
 import useFace from '../lib/useFace.js';
@@ -59,7 +59,7 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
   const was = useRef({ rest: 0, share: 0, down: false });
   const repeat = what === game.me?.repeat?.key;
   const hold = what === 'attack' || repeat;
-  const bindKey = ({ attack: 'blow', dodge: 'space', parry: 'parry', health: 'draught', mana: 'draught' })[what];
+  const bindKey = POTIONS[what] ? 'draught' : ({ attack: 'blow', dodge: 'space', parry: 'parry' })[what];
   const binding = game.me?.bound[bindKey];
   if (binding) name += ' · ' + BOUND[binding.id].name;
   const icon = boundArt[binding?.id];
@@ -87,8 +87,8 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
       <span className="slab" style={{ '--tint': color, '--edge': binding ? binding.level === 2 ? '#ffc554' : '#d49cfc' : undefined }}>
         {icon ? <img className="slab-fill" src={icon} alt="" draggable="false" /> : face}
       </span>
-      {(!icon || !['health', 'mana'].includes(what)) && children}
-      {icon && bindKey === 'draught' && <span className={cx('draught-label absolute left-1 top-1 rounded px-1 text-xs font-bold text-white', what === 'health' ? 'bg-red-800' : 'bg-blue-800')}>{what === 'health' ? 'HP' : 'MP'}</span>}
+      {(!icon || bindKey !== 'draught') && children}
+      {icon && bindKey === 'draught' && <span className={cx('draught-label absolute left-1 top-1 rounded px-1 text-xs font-bold text-white', what === 'health' ? 'bg-red-800' : what === 'fullMana' ? 'bg-purple-800' : 'bg-blue-800')}>{what === 'health' ? 'HP' : what === 'fullMana' ? 'MAX' : 'MP'}</span>}
       {bindKey === 'blow' && binding?.id === 'thirdStroke' && <span className="absolute top-0 text-xs text-gold">{'●'.repeat(game.me.strokes ?? 0)}{'○'.repeat(2 - (game.me.strokes ?? 0))}</span>}
       <span className="shade" ref={shade} />
       <span className="glint" ref={glint} />
@@ -132,7 +132,7 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
 const THUMB = {
   attack: [37, 37, 74], dodge: [114, 34, 62], parry: [34, 114, 62],
   skills: ARC,
-  health: [88, 241, 46], mana: [142, 241, 46],
+  health: [88, 241, 46], mana: [142, 241, 46], fullMana: [196, 265, 46],
 };
 
 /** Everything the hero can do. `touch` turns the row into buttons. */
@@ -157,11 +157,15 @@ function actions(game, me, touch) {
   });
   // A keyboard shows the keys that are still free; under a thumb they would only be in the way.
   if (!touch) for (const key of order.filter((key) => !skills[key])) skills[key] = <div key={key} className="skill is-empty"><span className="slab" /><span className="hint">{KEYS[key]}</span></div>;
-  const potions = [['health', me.health, 'Z', 'Health draught'], ['mana', me.manaPotions, 'X', 'Mana draught']].map(([id, n, key, name]) => (
-    <Action key={id} game={game} what={id} name={name} hint={touch ? null : key} count={n} left={(now) => [n ? m.potionAt - now : 0, m.bound.draught?.gap ?? 6]} place={at(THUMB[id])}>
-      <Flask id={id} art={game.painted} eager className="flask" />
-    </Action>
-  ));
+  const potions = POTION_IDS.map(id => {
+    const n = me.potions[id] ?? 0;
+    if (touch && id === 'fullMana' && !n) return null;
+    return (
+      <Action key={id} game={game} what={id} name={POTIONS[id].name} hint={touch ? null : POTION_KEYS[id]} count={n} left={now => [n ? m.potionAt - now : 0, m.bound.draught?.gap ?? POTION_GAP]} place={at(THUMB[id])}>
+        <Flask id={id} art={game.painted} eager className="flask" />
+      </Action>
+    );
+  });
   const attack = <Action game={game} skill={me.skills[0]} what="attack" name={skillAt(me.skills[0]).name} hint={touch ? null : 'Left'} left={() => [0, 1]} face={picture(me.skills[0])} place={at(THUMB.attack)} />;
   const parry = (
     <Action game={game} what="parry" name="Parry" hint={touch ? null : 'Right'} left={(now) => [m.lockUntil - now, PARRY.recover]} color={SKILL_COLOR.parry} face={picture('parry')} place={at(THUMB.parry)} />
@@ -183,7 +187,7 @@ export function KeysRehearsal({ skills }) {
       {[...skills.map(() => ({ className: 'skill' })), ...LOOKS].map((look, i) => (
         <div key={i} {...look}>
           <span className="slab"><Drawing id={skills[i] ?? skills[0]} art eager className="slab-fill" /></span>
-          {!skills[i] && <Flask id={i % 2 ? 'health' : 'mana'} art eager className="flask" />}
+          {!skills[i] && <Flask id={POTION_IDS[i % POTION_IDS.length]} art eager className="flask" />}
           <span className="shade" style={{ '--cooldown': '50%' }} />
           <span className="left">0.123456789</span>
           <ManaDrop />

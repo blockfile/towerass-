@@ -5,7 +5,7 @@ import { CLASS_IDS, MAX_LEVEL } from './classes.js';
 export const INVENTORY_LIMIT = 80;
 /** Heroes of one account: room for one of every class. */
 export const CHARACTER_LIMIT = CLASS_IDS.length;
-export const STARTING = { gold: 60, potions: { health: 2, mana: 1 }, materials: { ember: 0, resin: 0, core: 0 } };
+export const STARTING = { gold: 60, potions: { health: 2, mana: 1, fullMana: 0 }, materials: { ember: 0, resin: 0, core: 0 } };
 
 /** Base rewards of one run, before the floor, difficulty and performance multipliers (design document 5.3). */
 export const BASE_EXP = 60;
@@ -144,4 +144,8 @@ export function sellValue(item) {
 
 const DRAUGHTS = { health: 22, mana: 18 };
 /** What the Still asks this hero for one draught. It follows the highest floor they cleared. */
-export const draughtPrice = (id, progress) => Math.round(DRAUGHTS[id] * (1 + 0.2 * Math.max(0, highestCleared(progress ?? {}) - 1)));
+export function draughtPrice(id, progress) {
+  const rate = 1 + 0.2 * Math.max(0, highestCleared(progress ?? {}) - 1);
+  if (id === 'fullMana') return 5 * Math.round(DRAUGHTS.mana * rate);
+  return Math.round(DRAUGHTS[id] * rate);
+}

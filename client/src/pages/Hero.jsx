@@ -153,7 +153,7 @@ function Supplies({ c }) {
         <h2 id="supplies-title" className="text-3xl">Supplies</h2>
         {Object.values(things).some(Boolean) && <Button size="sm" to="/market?tab=sell">Sell on the market</Button>}
       </div>
-      <Things things={things} className="grid grid-cols-3 gap-3 @sm:grid-cols-5" />
+      <Things things={things} className="grid grid-cols-3 gap-3 @md:grid-cols-6" />
     </section>
   );
 }

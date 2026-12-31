@@ -58,7 +58,7 @@ import { initCards, startRoom } from './cardActions.js';
  * `unit` in `spawn` and `units` in view() carry `st`, a list of what each one has: [{ s, until, v, by?, span? }], `span` being how long it lasts in all.
  */
 import {
-  ITEM_TEMPLATES, canTravel, boundOn, SUPERIOR, SKILLS, answersOf, jobBonus, ARENA, SIGNS, atlasLab, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
+  ITEM_TEMPLATES, POTION_IDS, potionStock, canTravel, boundOn, SUPERIOR, SKILLS, answersOf, jobBonus, ARENA, SIGNS, atlasLab, labyrinth, JUMP_TIME, CLASSES, ENEMIES, MAX_REWIND, Rng, SCORE, UNIT_FLAG, dodgeCharges, dungeonScale, floorOf, foeStats, modsOf, moveSpeed, recommendedParty, heroControlled, yawTo,
 } from '@ascension/shared';
 import { bindings, bound } from './bound.js';
 import { way } from './way.js';
@@ -113,7 +113,7 @@ export class Fight {
     this.scale = dungeonScale(floorId, heroes);
     this.heroes = heroes.map((h, i) => ({
       id: i + 1, characterId: String(h.characterId), name: h.name, classId: h.classId, level: h.level, stats: h.stats, look: h.look ?? {},
-      potions: { health: 0, mana: 0, ...h.potions }, used: { health: 0, mana: 0 },
+      potions: potionStock(h.potions), used: potionStock(),
       weapon: h.gear?.find(i => ITEM_TEMPLATES[i.templateId]?.slot === 'weapon'),
       bound: bindings(boundOn(h.gear ?? [])),
       basic: CLASSES[h.classId].basic, skills: h.skills, mods: modsOf(h.skills, h.gear), beatUntil: 0,
@@ -131,7 +131,7 @@ export class Fight {
     for (const h of this.heroes) {
       initCards(h, heroes[h.id - 1].gear);
       initLoadout(h, heroes[h.id - 1]);
-      if (h.bound.draught?.sips) for (const id of ['health', 'mana']) h.potions[id] *= h.bound.draught.sips;
+      if (h.bound.draught?.sips) for (const id of POTION_IDS) h.potions[id] *= h.bound.draught.sips;
     }
     this.fromStair = from === 'stair';
     this.ground = ARENA;

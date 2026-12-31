@@ -118,7 +118,7 @@ Open the character menu in town to adjust **Music** and **Effects** separately. 
 
 In **Settings → Display**, choose 30, 60, 90 or 120 FPS or No cap. In combat, open the speedometer to change the limit or see FPS and ping. Phones start with a compact HUD. Tap the three dots to expand it. See [controls and graphics](https://docs.tower-ascension.online/controls/#performance).
 
-In combat you recover 0.6% of maximum mana per second, or 0.8% as a Mage, before bonuses. A successful basic attack restores up to one second of mana from hits. Rapid hits divide that amount over time. Weave attacks between spells to conserve mana, or use a mana draught for 60% of your maximum mana.
+In combat you recover 0.6% of maximum mana per second, or 0.8% as a Mage, before bonuses. A successful basic attack restores up to one second of mana from hits. Rapid hits divide that amount over time. Weave attacks between spells to conserve mana, or use a mana draught for 60% of your maximum mana. The Still also sells a Full MP draught for five times the regular mana price. It restores 100% and shares the six-second cooldown with other draughts.
 
 A cast bar shows the time left until a spell releases. Dodge before release to cancel and recover the mana and cooldown. The server must receive the dodge before the spell launches, so allow extra time on a slow connection. A falling spell can still land after release.
 
@@ -144,7 +144,7 @@ A cast bar shows the time left until a spell releases. Dodge before release to c
 | Parry | Right button, F or K | Crossed blades |
 | Dodge | Space or Shift | Arrows |
 | Skills | 1 to 4, Q, R, C and V | Skill buttons |
-| Potions | Z and X | Potion buttons |
+| Potions | Z for health, X for mana, G for full MP | Potion buttons |
 | Resurrection | Target a fallen ally and cast a resurrection skill | Tap the fallen ally’s party row, then the skill |
 
 ## Wallets

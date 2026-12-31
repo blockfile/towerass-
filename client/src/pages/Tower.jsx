@@ -293,10 +293,10 @@ function FloorDetail({ me, floorId, wide, depart, onPreview, previewing }) {
               <div className="fd-supplies">
                 <span className="flex items-center gap-3">
                   {Object.keys(POTIONS).map((id) => (
-                    <span key={id} className="flex items-center gap-1" title={POTIONS[id].name + ' · ' + c.potions[id] + ' in bag'}>
+                    <span key={id} className="flex items-center gap-1" title={POTIONS[id].name + ' · ' + (c.potions[id] ?? 0) + ' in bag'}>
                       <PotionIcon id={id} art className="size-7" />
                       <span className="sr-only">{POTIONS[id].name}: </span>
-                      {Math.min(c.potions[id], POTIONS_PER_RUN)}
+                      {Math.min(c.potions[id] ?? 0, POTIONS_PER_RUN)}
                     </span>
                   ))}
                   <span>Max {POTIONS_PER_RUN} each<span className="fd-per"> per run</span></span>
