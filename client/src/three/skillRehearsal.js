@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Actor } from './actor.js';
 import { brushCast } from './brush.js';
-import { asuraRush, castFx, FALL, strikeWith } from './spells.js';
+import { asuraRush, castFx, descent, strikeWith } from './spells.js';
 import { Vfx } from './vfx.js';
 import { BuffAuras, auraColor } from './buffAuras.js';
 import { raisedMonsters } from '../fight/raised.js';
@@ -96,18 +96,40 @@ export class SkillRehearsal {
   trait({ reaction, trait }, start) {
     const { hero, enemy, v } = this;
     const hit = start + .62;
-    if (reaction) {
-      this.at(start, () => enemy.threaten('attack', start, start, hit));
-      this.at(hit - .11, () => {
-        hero.play(reaction);
-        if (reaction === 'roll') hero.moveTo(-1.95, .55, .4);
+    if (!reaction) {
+      // Demonstrate the affected stat without implying a heal or presenting
+      // an always-on bonus as an extra castable spell.
+      this.at(hit, () => {
+        const guard = trait === 'hpPct' || trait === 'defPct';
+        const spell = ['matkPct','buffTime','manaPct','regenMana'].includes(trait);
+        const color = guard ? '#96d9ff' : spell ? '#bea5ff' : trait === 'dot' ? '#b0ef78' : GOLD;
+        const center = hero.at(guard ? .45 : .68);
+        if (guard) {
+          v.ring(center,color,{from:1.24,to:.63,vertical:true,life:.58});
+          v.ring(ground(hero),color,{from:.52,to:1.14,life:.45});
+        } else if (trait === 'speed') {
+          hero.moveTo(.68,-.15,.33);
+          v.streak(ground(hero),hero,MINT,{width:.24,life:.46,y:.36});
+        } else if (trait === 'manaPct' || trait === 'regenMana') v.mana(hero);
+        else {
+          const grip = hero.model.joints.handR.getWorldPosition(center);
+          v.flare(grip,color,.84,.33);
+          v.emit({at:grip,color,n:12,speed:1.26,up:.9,gravity:1,life:.64,size:.032});
+        }
+        hero.flash(color,.28);
       });
+      return hit;
     }
+    this.at(start, () => enemy.threaten('attack', start, start, hit));
+    this.at(hit - .11, () => {
+      hero.play(reaction);
+      if (reaction === 'roll') hero.moveTo(-1.95, .55, .4);
+    });
     this.at(hit, () => {
       v.ring(ground(hero), MINT, { to: 1.5, life: .7 });
-      if (reaction) v.flare(hero.at(), GOLD, 1.65, .26);
+      v.flare(hero.at(), GOLD, 1.65, .26);
       if (trait === 'perfectMana' || trait === 'manaPct') v.mana(hero);
-      else v.mend(hero, GOLD, MINT);
+      else v.emit({at:hero.at(.58),color:GOLD,n:9,size:.035,life:.28,up:2});
       if (trait === 'riposte') {
         this.hp.enemy -= .34;
         enemy.play('hit');
@@ -131,7 +153,7 @@ export class SkillRehearsal {
     const last = first + (pulses - 1) * spacing;
     // Compress distances so long-range casts still fit on the practice stage.
     const fx = castFx(s);
-    const ctx = { a: hero, s: { ...s, r: Math.min(s.r ?? 2, field ? 3.8 : 2.6), range: Math.min(s.range ?? 4, 4.7) }, ...fx };
+    const ctx = { a: hero, caster: hero, s: { ...s, r: Math.min(s.r ?? 2, field ? 3.8 : 2.6), range: Math.min(s.range ?? 4, 4.7) }, ...fx };
     this.at(start, () => {
       ctx.at = ground(hero);
       ctx.spot = ground(recipient);
@@ -141,7 +163,8 @@ export class SkillRehearsal {
         ctx.at = ctx.spot.clone().add(new THREE.Vector3(.85, 0, 0));
         ctx.s.range = ctx.at.distanceTo(ground(hero));
       }
-      hero.threaten(s.clip, start, start, s.channel ? last : hit);
+      hero.perform(s, { at: start, hit, channelUntil: s.channel ? hit + (pulses - 1) * spacing : hit });
+      v.trails.watch(hero, fx, true);
       if (s.castTime) v.ring(ctx.at, fx.color, { from: 1.35, to: .2, life: hit - start });
       if (kind === 'zone' || kind === 'field' || kind === 'leap') {
         if (s.range < 1) ctx.spot.copy(ctx.at);
@@ -157,7 +180,7 @@ export class SkillRehearsal {
     });
     for (let i = 0; i < pulses; i++) {
       const release = first + i * spacing;
-      if (kind === 'zone' && fx.fall) this.at(Math.max(start, release - FALL), () => fx.fall(v, { ...ctx, i }));
+      if (kind === 'zone' && fx.fall) this.at(Math.max(start, release - descent(s)), () => fx.fall(v, { ...ctx, i }));
       this.at(release, () => {
         if (s.id === 'asuraStrike') {
           const { at, spot, yaw } = ctx;
@@ -219,7 +242,7 @@ export class SkillRehearsal {
       const offset = s.n === 2 ? (i - .5) * .42 : 0;
       return [i, at.x, at.z + offset, Math.sin(angle) * speed, Math.cos(angle) * speed];
     });
-    this.shots.add({ fx: s.fx, r: s.size, born, until: born + flight * (s.pierce ? 1.45 : 1), list }, true);
+    this.shots.add({ fx: s.fx, r: s.size, born, until: born + flight * (s.pierce ? 1.45 : 1), list }, true, { actor: this.hero });
   }
 
   impact(step, recipient, fx, i) {
@@ -272,6 +295,7 @@ export class SkillRehearsal {
   }
 
   update(dt, calm = false) {
+    this.v.calm = calm;
     this.time += dt;
     while (this.queue[0]?.time <= this.time) this.queue.shift().run();
     this.hero.song = this.time < this.songUntil;

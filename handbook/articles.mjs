@@ -56,11 +56,16 @@ section('next','What we want to learn next','When you finish your first climb, w
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('skill-motion','3 January 2027 · Skill animations')+
+p('Watch an Archer draw for a high volley, an Assassin throw a fan of knives or a Monk plant a foot for Asura Strike. Skill animations now follow the hands and weapons through windup, contact and recovery. Channeled skills move with the first hit and each pulse that follows.')+
+p('Open Hero → Skills and select a skill to watch its preview. Passive bonuses show their effect or the action that triggers them. These visual changes leave skill costs, timings and damage unchanged.')+
+`<figure><video controls playsinline preload="none" poster="/media/skill-motion.jpg" width="1280" height="720" aria-label="Skill animations from all eight classes" aria-describedby="skills-caption" src="/media/skill-motion.mp4"></video>
+<figcaption id="skills-caption">Ten skills in 29 seconds, from Quick Arrow to Asura Strike. <a href="/media/skill-motion.mp4">Watch the silent preview</a></figcaption></figure>`+
 h('tower-remaster','3 January 2027 · A new view of the Tower')+
 p('All 100 floors now have an isometric camera alongside Follow and Overhead. Press B to cycle views. On phones, open the three dots and tap the camera button. You can switch while exploring or fighting a boss.')+
 p('Look for each guardian’s seal in the floor of its hall. The light, braziers and stonework change as you climb. Watch how the bosses draw back before a strike. All eight hero classes also have new details, from the Archer’s quiver to the crests stitched into the long cloaks.')+
 h('draught-timers','3 January 2027 · Independent draught timers')+
-p('You can drink a health draught and a mana draught back-to-back. Both mana bottles share one cooldown. On Floor 1, wide screens show your HP and MP in the two globes beside the skills. The upper bars return whenever the globes are hidden.')+
+p('You can drink a health draught and a mana draught back-to-back. Both mana bottles share one cooldown. On every floor, wide screens show your HP and MP in the two globes beside the skills. The upper bars return whenever the globes are hidden.')+
 h('threshold-light','3 January 2027 · The Threshold by firelight')+
 p('Floor 1 has a new twilight causeway, worn stonework and a candlelit hall for the Gatekeeper. Watch for the blue glass breaking at the tip of his strike. The timing, damage and rewards are unchanged.')+
 p('Press B or tap the camera button to cycle through Follow, Overhead and Isometric on Floor 1. On phones, tap the three dots to show the camera button. On larger screens, the red and blue globes beside the skill bar show current HP and mana.')+

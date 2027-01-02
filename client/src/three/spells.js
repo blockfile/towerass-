@@ -12,8 +12,10 @@
  */
 import * as THREE from 'three';
 import { ELEMENTS, forward } from '@ascension/shared';
+import { contact } from './skillEffects.js';
 
 export const FALL = 0.42;
+export const descent = s => s.castTime ? Math.min(FALL, s.delay ?? 0) : FALL;
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const high = (p, y) => new THREE.Vector3(p.x, y, p.z);
@@ -204,18 +206,19 @@ export const FX = {
   venom: { color: '#b4f07a', spark: '#6fcf5a',
     cast: (v, c) => { v.streak(c.at, c.a, '#9be36a', { width: c.s.w * 0.45, life: 0.45, power: 1.2 }); v.puff(high(c.at, 0.5), '#4f8a42', { n: 4, r: 0.5, spread: 0.4, life: 0.6 }); },
     hit: (v, t, c) => { cut(v, c, 0.95); splash(v, c, 18, { up: 2.6, gravity: 9, size: 0.06 }); } },
-  arrow: { color: '#fff2b6', spark: '#83ffce', shot: { look: 'blade', size: 1.08, trail: 1 },
+  arrow: { color: '#fff2b6', spark: '#83ffce', shot: { look: 'arrow', size: 1.08, trail: 1 },
     cast: (v, c) => v.flare(c.a.at(.61), '#82eacb', .53),
     hit: (v, t, c) => { cut(v, c, .56); splash(v, c, 8, { gravity: 7, size: .045 }); } },
   arrowRain: { color: '#fff2bf', spark: '#52f4cf', ground: '#73edb4',
-    land: (v, c) => {
-      v.ring(high(c.spot, .05), '#89ffd8', { to: c.s.r, life: .34, width: .08 });
-      for (let i = 0; i < 12; i++) {
-        const radius = Math.sqrt(i / 12) * c.s.r;
+    fall: (v, c) => {
+      const count = v.calm || v.thrift < .7 ? 5 : Math.ceil(11*v.particleScale);
+      for (let i = 0; i < count; i++) {
+        const radius = Math.sqrt(i / count) * c.s.r;
         const at = { x: c.spot.x + radius * Math.cos(i * 2.4), z: c.spot.z + radius * Math.sin(i * 2.4) };
-        v.after(.012 * i, () => v.fall(at, '#ffe198', '#79ffcd', { from: [-1.4, 9, -2], size: .115, life: .19 }));
+        v.rainArrow(at, '#ffe198', c.yaw, .006 * i, descent(c.s));
       }
     },
+    land: (v, c) => v.ring(high(c.spot, .05), '#89ffd8', { to: c.s.r, life: .34, width: .08 }),
     hit: (v, t, c) => splash(v, c, 10, { gravity: 7, up: 2.4 }) },
   dart: { color: '#d4f59a', spark: '#9be36a', shot: { look: 'blade', size: 0.85, trail: 1 },
     cast: (v, c) => v.flare(c.a.at(0.62), '#b4f07a', 0.8),
@@ -226,8 +229,8 @@ export const FX = {
   venomCloud: { color: '#8fdc6a', spark: '#6fbf5a', ground: '#7ccf62', field: 'venom',
     cast: (v, c) => v.wisp(c.a.at(0.7), high(c.spot, 0.2), '#a8e87a', { life: 0.2, size: 0.16 }),
     hit: (v, t, c) => splash(v, c, 5, { dir: null, speed: 1.6, gravity: 3 }) },
-  knives: { color: '#d8ecff', spark: '#a8d8ff', shot: { look: 'blade', size: 1, trail: 0.4 },
-    cast: (v, c) => v.sweep(high(c.at, 0.85), '#d8ecff', { yaw: c.yaw, r: 1.7, arc: 2, life: 0.2 }),
+  knives: { color: '#d8ecff', spark: '#a8d8ff', shot: { look: 'blade', size: .86, trail: .23 },
+    cast: (v, c) => v.sweep(high(c.at, 0.85), '#d8ecff', { yaw: c.yaw, r: 1.4, arc: 1.7, life: .17, power: .68 }),
     hit: (v, t, c) => { cut(v, c, 0.6, { life: 0.2 }); splash(v, c, 9); } },
   shadow: { color: '#c3a4ff', spark: '#7c5bd6',
     cast: (v, c) => { v.puff(high(c.at, 0.7), '#3a2a66', { n: 6, r: 0.7, spread: 0.3 }); v.sweep(c.a.at(0.45), '#c3a4ff', { yaw: c.yaw, r: c.s.r, arc: 2, life: 0.28 }); },
@@ -239,7 +242,7 @@ export const FX = {
   arcane: { color: '#cbb4ff', spark: '#9a7bff', shot: { look: 'gem', size: 0.85, trail: 1.5, halo: 3 },
     cast: (v, c) => v.flare(c.a.at(0.7), '#b79bff', 0.9),
     hit: (v, t, c) => { v.flare(c.at, c.color, 1.5); splash(v, c, 14, { dir: null, gravity: 0, drag: 3.5, life: 0.5 }); } },
-  fire: { color: '#ffb06a', spark: '#ff8a4a', shot: { look: 'gem', size: 0.8, trail: 6, halo: 3.4 },
+  fire: { color: '#ffb06a', spark: '#ff8a4a', shot: { look: 'ember', size: 0.8, trail: 3.3, halo: 3.4 },
     cast: (v, c) => { v.flare(c.a.at(0.7), '#ffb872', 1.4); v.emit({ at: c.a.at(0.7), n: 10, color: '#ff8a4a', speed: 2, up: 1, gravity: -1, life: 0.4 }); },
     burst: (v, at, r) => { v.flare(at, '#ffb86a', r * 1.8, 0.34); v.ring(high(at, 0.07), '#ffd9b8', { to: r, life: 0.36, width: 0.16 }); v.puff(at, '#4a3550', { n: 6, r: r * 0.32, spread: r * 0.35, life: 0.8 }); v.emit({ at, n: 46, color: '#ff8a4a', speed: r * 2.6, up: 2.4, gravity: 3, life: 0.65, size: 0.08 }); v.glow(high(at, 1.4), '#ff9a5a', 34); },
     hit: (v, t, c) => splash(v, c, 12, { dir: null, speed: 3, up: 2.6, gravity: -1, size: 0.07 }) },
@@ -407,8 +410,6 @@ export function strikeWith(v, name, source, target, bolts = false) {
   }
   const fx = fxOf(name);
   if (!fx.hit) return;
-  const dir = new THREE.Vector3().subVectors(target.object.position, source.object.position).setY(0);
-  if (dir.lengthSq() > 0.001) dir.normalize();
-  dir.y = 0.1;
-  fx.hit(v, target, { color: fx.color, spark: fx.spark, dir, big: Math.min(1.8, Math.max(1, target.height / 2)), at: target.at(0.55) });
+  const { dir, at } = contact(v, source, target, name, fx.color);
+  fx.hit(v, target, { color: fx.color, spark: fx.spark, dir, big: Math.min(1.8, Math.max(1, target.height / 2)), at });
 }

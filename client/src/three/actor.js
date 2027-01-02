@@ -1,3 +1,4 @@
+import { motionFor, motionTime, sampleMotion } from './skillMotion.js';
 import { temper } from './vaultMaterials.js';
 /**
  * An Actor is any creature on screen: it owns a model, plays clips, moves, flashes when hit and dissolves when it dies.
@@ -155,6 +156,7 @@ export class Actor {
   threaten(clip, t0, flash, hit) {
     if (this.dead || !clip) return;
     const c = this.clipInfo(clip);
+    this.motion = null;
     this.clip = clip;
     this.basic = null;
     this.blow = { t0, flash, hit, clip, wind: this.model.humanoid ? windupOf(c) : c.at * 0.6, at: c.at, dur: c.dur };
@@ -162,6 +164,7 @@ export class Actor {
   /** Let go of a held attack. */
   relax() {
     if (!this.blow) return;
+    this.motion = null;
     this.blow = null;
     this.clip = null;
   }
@@ -177,12 +180,25 @@ export class Actor {
   /** Start a clip. Returns its length and the moment of impact, in seconds. */
   play(name) {
     if (this.dead && name !== 'death') return { dur: 0, at: 0 };
+    this.motion = null;
     this.clip = name;
     this.basic = null;
     this.clipTime = 0;
     this.blow = null;
     const { dur, at } = this.clipInfo(name);
     return { dur, at };
+  }
+
+  // Used by live casts and the rehearsal stage. The base clip still owns
+  // weapon constraints and attack speed, including the returning cut.
+  perform(skill, event) {
+    if (this.dead) return;
+    if (event.duration) this.playBasic(skill.clip, event);
+    else if (skill.castTime) this.threaten(skill.clip, event.at, event.at, event.channelUntil ?? event.hit);
+    else this.play(skill.fx === 'knives' ? 'throwFan' : skill.clip);
+    if (!this.model.humanoid) return;
+    this.motion = motionFor(skill, event);
+    this.motion.wind = this.blow?.wind ?? windupOf(this.clipInfo(this.clip));
   }
 
   /** Match the wind-up and recovery to server time, even at maximum attack speed. */
@@ -236,6 +252,7 @@ export class Actor {
     this.fallen = true;
   }
   rise() {
+    this.motion = null;
     this.fallen = false;
     this.clip = null;
     this.clipTime = 0;
@@ -272,10 +289,12 @@ export class Actor {
     let c = null;
     if (this.clip) {
       c = this.clipInfo(this.clip);
-      if (this.blow) this.clipTime = this.blowTime(now);
+      if (this.motion && !this.basic) this.clipTime = motionTime(this.motion, c, now, this.motion.wind);
+      else if (this.blow) this.clipTime = this.blowTime(now);
       else if (this.basic) this.clipTime = this.basicTime(c, now);
       else this.clipTime += dt;
       if (this.clipTime >= c.dur && !c.hold) {
+        this.motion = null;
         this.clip = null;
         this.basic = null;
         this.blow = null;
@@ -284,9 +303,10 @@ export class Actor {
     }
 
     if (this.model.humanoid) {
-      const held = this.blow && now < this.blow.hit - 0.1 ? Math.sin(time * 46) * 0.012 : 0;
+      if (this.motion && c) sampleMotion(this.motion, c, this.clipTime, now);
+      const held = !this.motion && this.blow && now < this.blow.hit - 0.1 ? Math.sin(time * 46) * 0.012 : 0;
       this.stride += dt * (this.sprinting ? 16 : 11);
-      poseHumanoid(this.model, { time: t, stride: this.stride, clip: this.clip, clipTime: this.clipTime, tired: this.tired, moving: this.moving, song: this.playing });
+      poseHumanoid(this.model, { motion: this.motion, time: t, stride: this.stride, clip: this.clip, clipTime: this.clipTime, tired: this.tired, moving: this.moving, song: this.playing });
       const jump = advanceJump(this, dt);
       if (jump || this.sprinting) travelPose(this.model.joints, jump, this.sprinting ? this.moving : 0, -Math.sin(this.stride));
       this.pivot.position.x = held;

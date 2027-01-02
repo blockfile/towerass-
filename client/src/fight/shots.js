@@ -6,19 +6,22 @@
  *   lob, showLanding   for what an enemy throws onto a place instead of at someone
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ATTACK_STYLE } from './attackStyle.js';
 import { ELEMENTS, ENEMIES, forward } from '@ascension/shared';
 import { ease } from '../three/kit.js';
 import { fxOf } from '../three/spells.js';
 import { AFTER_HERO, UPRIGHT } from '../three/swarm.js';
 import { softDot } from '../three/textures.js';
-import { facets, noteShape } from '../three/vfx.js';
+import { focusOf } from '../three/skillTrails.js';
+import { arrowShape, facets, noteShape } from '../three/vfx.js';
 
 const FOE = new THREE.Color('#ff2f49').multiplyScalar(1.7);
 const FOE_SPARK = '#ff4a5f';
 const FLY_AT = 0.75;
 /** A shot leaves the mouth and has come down to its usual height this much later, in seconds. */
 const SETTLE = 0.35;
+const X_AXIS = new THREE.Vector3(1,0,0);
 const UP = new THREE.Vector3(0, 1, 0);
 const LYING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 const M = new THREE.Matrix4();
@@ -53,17 +56,26 @@ export function showLanding(vfx, look, spot, r) {
   vfx.puff(at.setY(0.45), look.tint, { n: 12, r: 0.6, spread: r * 0.6, life: 1, rise: 0.8, opacity: 0.4 });
   vfx.emit({ at, n: 30, color: look.spark, power: 1.5, speed: r * 0.9, up: 1.6, gravity: 0.4, drag: 2.2, life: 1.2, size: 0.04, spread: r * 0.7 });
 }
+function knife() {
+  const blade = new THREE.OctahedronGeometry(1).scale(.31,1.06,.084).translate(0,.36,0);
+  const guard = new THREE.OctahedronGeometry(1).scale(.46,.114,.15).translate(0,-.51,0);
+  const handle = new THREE.CylinderGeometry(.093,.077,.64,6).translate(0,-.87,0).toNonIndexed();
+  const hilt = new THREE.OctahedronGeometry(1).scale(.147,.21,.14).translate(0,-1.22,0);
+  return facets(mergeGeometries([blade,guard,handle,hilt]),{base:.64,side:.32,up:.19});
+}
 const octa = (x, y, z) => facets(new THREE.OctahedronGeometry(1, 0)).scale(x, y, z);
 
 export class Shots {
   constructor(root) {
     this.all = new Map();
     this.looks = {
+      arrow: flying(arrowShape(), 120),
+      ember: flying(facets(new THREE.IcosahedronGeometry(1,1), {up:.36,side:.23,base:.97}), 60),
       fang: flying(octa(.69, 2.9, .65), 180),
       edge: flying(octa(1.45, 1.9, .27), 180),
       pearl: flying(facets(new THREE.IcosahedronGeometry(1, 1)), 180),
       coal: flying(facets(new THREE.IcosahedronGeometry(1)), 180),
-      gem: flying(octa(1, 1, 1), 260), blade: flying(octa(0.4, 2, 0.16), 120), lance: flying(octa(0.55, 3.6, 0.55), 24), note: flying(noteShape(), 40) };
+      gem: flying(octa(1, 1, 1), 260), blade: flying(knife(), 120), lance: flying(octa(0.55, 3.6, 0.55), 24), note: flying(noteShape(), 40) };
     this.marks = new THREE.InstancedMesh(new THREE.RingGeometry(0.72, 1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff2f49', transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }), 260);
     this.marks.renderOrder = 3;
     this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }), 60);
@@ -91,6 +103,14 @@ export class Shots {
     const kind = foe
       ? { foe, own, mesh: this.looks.gem, color: FOE, spark: look?.spark ?? FOE_SPARK, size: r * (look?.size ?? 1), stretch: 1.5, trail: (look?.trail ?? 0) * 0.6, halo: look ? r * 5.5 : 0, glow: look && new THREE.Color(look.tint).multiplyScalar(0.75), from: look?.mouth[0] ?? FLY_AT }
       : { foe, own, fx: name, rich, mesh: this.looks[fx.shot.look], color: new THREE.Color(fx.color).multiplyScalar(own ? 1.7 : 1.1), spark: fx.spark, size: r * fx.shot.size, stretch: 2.4, trail: fx.shot.trail * (own ? 1 : 0.4) * (1 + rich * 0.6), halo: ((fx.shot.halo ?? 0) + (rich ? 1.6 + rich * 0.7 : 0)) * r, glow: new THREE.Color(fx.spark).multiplyScalar(own ? 0.8 : 0.4), from: FLY_AT };
+    if (!foe) {
+      if (name === 'knives') kind.color.multiplyScalar(.82);
+      kind.meshMagic = ['fire','arcane','soulBolt'].includes(name);
+      if (by?.actor?.model?.joints) {
+        const origin = focusOf(by.actor, V);
+        kind.from = THREE.MathUtils.clamp(origin.y, .64, 2.6);
+      }
+    }
     if (foe && style) Object.assign(kind, {
       color: new THREE.Color(style.light), mesh: this.looks[style.shot], size: r,
       halo: r * 6, glow: new THREE.Color(style.color), spark: style.color, trail: .42,
@@ -128,9 +148,21 @@ export class Shots {
       const age = now - s.born;
       V.set(s.x + s.vx * age, FLY_AT + (s.from - FLY_AT) * (1 - ease(Math.min(1, age / SETTLE))), s.z + s.vz * age);
       if (mesh === note) Q.copy(camera.quaternion).multiply(UPRIGHT).multiply(TURN.setFromAxisAngle(UP, Math.sin(age * 11) * 0.35));
-      else Q.setFromAxisAngle(UP, Math.atan2(s.vx, s.vz)).multiply(LYING);
+      else if (s.foe) Q.setFromAxisAngle(UP, Math.atan2(s.vx, s.vz)).multiply(LYING);
+      if (!s.foe && mesh !== note) {
+        const fly = Math.min(1, age / Math.max(.01, s.until-s.born));
+        const arc = mesh === this.looks.arrow ? .43 : s.meshMagic ? .12 : .23;
+        V.y += arc * fly * (1 - fly);
+        const slope = (arc*(1-2*fly) / Math.max(.01,s.until-s.born) -
+          (s.from-FLY_AT)*6*Math.min(1,age/SETTLE)*Math.max(0,1-age/SETTLE)/SETTLE);
+        Q.setFromAxisAngle(UP, Math.atan2(s.vx,s.vz)).multiply(
+          TURN.setFromAxisAngle(X_AXIS, Math.PI/2-Math.atan2(slope,Math.hypot(s.vx,s.vz))));
+        if (mesh === this.looks.blade || s.meshMagic) Q.multiply(TURN.setFromAxisAngle(UP, age*(s.meshMagic ? 10 : 24)));
+        if (s.own || !vfx.calm && vfx.particleScale >= .75) vfx.trails.wake(s,V,age,camera,vfx.calm || vfx.particleScale < .75);
+      }
       if (mesh === this.looks.coal) Q.setFromEuler(rockTurn.set(age * 5, age * 8, 0));
       if (mesh === gem) S.set(size * 1.15, size * s.stretch, size * 1.15);
+      else if (mesh === this.looks.ember) S.set(size*.87,size*(1.53+.23*Math.sin(age*39)),size*.87);
       else S.setScalar(mesh === note ? size * 2.4 : size);
       mesh.setMatrixAt(mesh.count, M.compose(V, Q, S));
       mesh.setColorAt(mesh.count++, s.color);

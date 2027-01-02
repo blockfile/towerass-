@@ -2,6 +2,7 @@
  * Jointed humanoid used by the heroes, the Hollow sentry, the Gatekeeper and the Antler Priest.
  * Faces +Z; the character's right hand is on -X. Limbs hang along -Y, so a negative X rotation swings them forward.
  */
+import { articulate } from './skillMotion.js';
 import * as THREE from 'three';
 import { attach, box, cone, cyl, dodeca, ease, glowMaterial, ico, joint, lightbit, octa, part, plate, solidMaterial, taper, torus } from './kit.js';
 import { bindGarments, leggings, mantle, sleeve } from './skin.js';
@@ -555,7 +556,7 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false, 
   }
   if (palette) glows.push(...[-1, 1].map((e) => lightbit(j.head, octa(0.03), glowMaterial(palette.glow, 3), [e * 0.06, 0.185, 0.15])));
   const tick = adorn?.length ? dress(adorn, mounts(j, { wide: classId === 'warrior' ? 0.4 : 0.31 }), lookFrom(palette, { metal: '#b57a34', cloth: c.cloth, dark: c.cloth2, glow: '#ffd36a' }), solid) : null;
-  const built = { ...rig, weapon: main, flourish: (rank[weapon.rarity] ?? 0) / 4, tick, materials: [solid, metal], glows, capeSegs, feathers, orb: main.userData.orb, height: classId === 'mage' && !helmet.missing ? 2.25 : 1.95, stance: STANCES[classId], clips: CLIPS[classId] ?? {} };
+  const built = { ...rig, weapons, weapon: main, flourish: (rank[weapon.rarity] ?? 0) / 4, tick, materials: [solid, metal], glows, capeSegs, feathers, orb: main.userData.orb, height: classId === 'mage' && !helmet.missing ? 2.25 : 1.95, stance: STANCES[classId], clips: CLIPS[classId] ?? {} };
   if (necromancer) return { ...built, height: look.job === 'lich' ? 2.27 : look.job === 'harbinger' ? 2.1 : 1.96, levitate: stowed ? null : levitateBook(j, main, look.job) };
   return bard ? withLute(built, main.userData.strings) : { ...built, surge: surgeOf(classId, j, { weapons, halo, orb: main.userData.orb, tint: palette?.glow }) };
 }
@@ -792,6 +793,17 @@ const BASE_CLIPS = {
     shinL: [[0.14, 1.2, 0, 0], [0.34, 1.3, 0, 0], [0.5, 0.9, 0, 0]],
     legR: [[0.14, -0.6, 0, 0], [0.34, 0.5, 0, 0], [0.5, 0.6, 0, 0]],
     shinR: [[0.14, 1.2, 0, 0], [0.34, 1.0, 0, 0]],
+  } },
+  // Draw both hands across the chest, then cast the fan outwards.
+  // The all-around needle attack keeps the turning throw.
+  throwFan: { dur: .57, at: .22, keys: {
+    chest: [[.145,.18,-.33,.07],[.22,.28,.07,0],[.33,.2,.19,-.05]],
+    head: [[.145,-.16,.26,0],[.22,-.23,-.05,0]],
+    armL: [[.145,-1.24,-.39,-.24],[.22,-1.62,0,.5],[.32,-1.14,.11,1.27]],
+    armR: [[.145,-1.11,.31,.19],[.22,-1.54,0,-.52],[.32,-1.21,-.12,-1.24]],
+    foreL: [[.145,-1.34,0,-.8],[.22,-.14,0,.14],[.32,-.24,0,.14]],
+    foreR: [[.145,-1.01,0,.76],[.22,-.14,0,-.14],[.32,-.24,0,-.14]],
+    body: [[.145,0,-.06,-.04],[.22,0,-.05,.08],[.32,0,-.04,.09]],
   } },
   spin: { dur: 0.85, at: 0.4, spin: 1, big: true, keys: {
     armR: [[0.18, -1.5, 0, -1.2], [0.62, -1.5, 0, -1.2]],
@@ -1042,19 +1054,21 @@ export const layFeathers = (feathers, stir = () => 0) => feathers?.forEach((f, n
 
 // Keep the arrow on the firing line as the shoulders turn, then let the drawing hand recoil.
 const aimBow = new THREE.Quaternion();
+const bowAxis = new THREE.Vector3(0, 0, 1);
 const alignBow = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
 const elbow = new THREE.Vector3(.95, .26, -.65);
 const nock = new THREE.Vector3();
 const restArm = new THREE.Quaternion();
 const restFore = new THREE.Quaternion();
 
-function shoot(j, bow, t, at) {
+function shoot(j, bow, t, at, pitch) {
   const pulled = t < 0 ? ease(Math.min(1, (t + at) / (at * .87))) : t < .2 ? Math.cos(85 * t) * Math.exp(-45 * t) : 0;
   const x = bow.userData.draw(pulled, t < 0);
   if (t > .16) return;
   const aim = Math.min(1, (t + at) / (at * .69), (.16 - t) / .1);
   aimBow.copy(j.hips.quaternion).multiply(j.chest.quaternion).multiply(j.armR.quaternion).multiply(j.foreR.quaternion).invert()
     .multiply(alignBow).multiply(restFore.copy(bow.quaternion).invert());
+  if (pitch) aimBow.multiply(restFore.setFromAxisAngle(bowAxis, pitch));
   j.handR.quaternion.slerp(aimBow, ease(aim));
   if (t > .08) return;
   nock.set(t < 0 ? x : -.72 - t, .01, .04);
@@ -1068,7 +1082,7 @@ function shoot(j, bow, t, at) {
 }
 
 /** Pose every joint for time t: stance + breathing + the running clip. */
-export function poseHumanoid(rig, { time, stride = time * 11, clip, clipTime, tired = 0, moving = 0, song = 0 }) {
+export function poseHumanoid(rig, { motion, time, stride = time * 11, clip, clipTime, tired = 0, moving = 0, song = 0 }) {
   const { joints: j, stance } = rig;
   const breath = Math.sin(time * 1.9);
   const step = Math.sin(stride) * moving;
@@ -1125,8 +1139,9 @@ export function poseHumanoid(rig, { time, stride = time * 11, clip, clipTime, ti
     if (!j.lute) j.handR.rotation.z += flourish * (clip === 'draw' ? .16 : .4);
     else j.lute.rotation.z -= flourish * .22;
   }
+  if (motion) articulate(j, motion, moving);
   if (rig.weapon?.userData.draw) {
-    if (clip === 'draw') shoot(j, rig.weapon, clipTime - c.at, c.at);
+    if (clip === 'draw') shoot(j, rig.weapon, clipTime - c.at, c.at, motion?.launch);
     else rig.weapon.userData.draw(0, false);
   }
   if (j.fingersL && !c) {
@@ -1177,7 +1192,7 @@ export function poseHumanoid(rig, { time, stride = time * 11, clip, clipTime, ti
     // Pass each stride down the folds, with the hem trailing the shoulders.
     const sway = moving * Math.sin(stride - .74 * i);
     s.rotation.z = Math.sin(time * 1.3 - i * .6) * .04 + (.03 + .025 * i) * sway;
-    s.rotation.y = -.046 * sway + .021 * Math.sin(time * 1.81 - i * .72);
+    s.rotation.y = (motion ? .14 * (motion.load - motion.drive) / (i+1) : 0) - .046 * sway + .021 * Math.sin(time * 1.81 - i * .72);
   });
   if (rig.orb) {
     rig.orb.rotation.y = time * 1.6;

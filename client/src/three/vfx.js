@@ -12,6 +12,7 @@ import { Decals } from './decals.js';
 import { cone, ease, ico, lerp, octa, plate } from './kit.js';
 import { AFTER_HERO, Swarm } from './swarm.js';
 import { softDot } from './textures.js';
+import { SkillTrails } from './skillTrails.js';
 import { brushPool } from './brush.js';
 import { Signs } from './vfxAilments.js';
 
@@ -36,6 +37,15 @@ export function facets(geometry, { up = 0.3, side = 0.25, base = 0.78 } = {}) {
   g.setAttribute('color', new THREE.BufferAttribute(shade, 3));
   return g;
 }
+// Positive Y points along the flight line. The shaft, split fletching and
+// broadhead are one instance, shared by direct shots and falling volleys.
+export function arrowShape() {
+  const shaft = new THREE.CylinderGeometry(.068,.073,3.92,6).toNonIndexed();
+  const tip = new THREE.OctahedronGeometry(1).scale(.34,.74,.14).translate(0,1.91,0);
+  const vane = new THREE.OctahedronGeometry(1).scale(.27,.61,.09).translate(0,-1.58,0);
+  return facets(mergeGeometries([shaft,tip,vane,vane.clone().rotateY(Math.PI/2)]));
+}
+
 /** An eighth note. */
 export function noteShape() {
   const parts = [plate([[-0.3, -0.36], [-0.16, -0.5], [0.06, -0.46], [0.13, -0.3], [0, -0.16], [-0.22, -0.18]], 0.1), plate([[0.05, -0.34], [0.13, -0.34], [0.13, 0.5], [0.05, 0.5]], 0.08), plate([[0.12, 0.5], [0.4, 0.2], [0.36, 0.04], [0.12, 0.26]], 0.07)];
@@ -140,8 +150,10 @@ export class Vfx {
     /** Light that wide flares have thrown lately; `calm` asks for less of it. */
     this.glare = 0;
     this.calm = false;
+    this.trails = new SkillTrails(this.object);
+    this.arrows = new Swarm(this.object, arrowShape(), bright(), 60);
     this.brushes = brushPool(this.object);
-    this.swarms = [this.brushes, this.pillars, this.flares, this.alarms, this.spears, this.gems, this.rocks, this.notes, this.kites, this.swords, this.domes, this.fires];
+    this.swarms = [this.arrows, this.brushes, this.pillars, this.flares, this.alarms, this.spears, this.gems, this.rocks, this.notes, this.kites, this.swords, this.domes, this.fires];
 
     this.light = new THREE.PointLight('#fff', 0, 9, 1.6);
     this.object.add(this.light);
@@ -379,6 +391,19 @@ export class Vfx {
       this.dimly(gain, thrift, () => this.emit({ at: o.p, n: dt * 90, color, speed: 0.4, up: 0.2, gravity: 0, life: 0.35, size: trail, spread: 0.05 }));
     } });
   }
+  // Descend along the shaft, embed the arrowhead, then dissolve.
+  rainArrow(at, tint, yaw, delay, flight) {
+    const dir = new THREE.Vector3(.23*Math.sin(yaw),-1,.23*Math.cos(yaw)).normalize();
+    const end = new THREE.Vector3(at.x,.43,at.z);
+    const start = end.clone().addScaledVector(dir,-6);
+    this.arrows.add({ at:start, q:q.setFromUnitVectors(UP,dir), color:tint, power:1.36*this.gain,
+      size:.23, delay, life:flight+.32, step(o,k) {
+        const t = flight > 0 ? Math.min(1, o.age/flight) : 1;
+        o.p.lerpVectors(start,end,t**1.4);
+        o.s.setScalar(.23 * Math.min(1,(1-k)*3.5));
+      } });
+  }
+
   /** Something falls from the sky to `at` in `life` seconds. shape: gem | rock | sword */
   fall(at, color, spark, { shape = 'gem', life = 0.42, size = 0.3, from = [-2.4, 8, -1.6] } = {}) {
     const end = new THREE.Vector3(at.x, 0.2, at.z);
@@ -416,6 +441,7 @@ export class Vfx {
   // ---------------------------------------------------------------- every frame
 
   update(dt, time) {
+    this.trails.update(dt, this.calm, this.particleScale);
     if (this.timers.length) {
       const due = [];
       this.timers = this.timers.filter((t) => (t.left -= dt) > 0 || !due.push(t));
@@ -468,6 +494,7 @@ export class Vfx {
     this.light.intensity = 1;
   }
   settle() {
+    this.trails.clear();
     for (const w of [...this.swarms, this.ground.swarm, this.air.swarm]) w.clear();
     this.timers.length = 0;
     this.alive = 0;
@@ -476,6 +503,7 @@ export class Vfx {
   }
 
   dispose() {
+    this.trails.dispose();
     for (const w of [...this.swarms, this.ground.swarm, this.air.swarm]) w.dispose();
     this.shards.geometry.dispose();
     this.shards.material.dispose();

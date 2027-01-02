@@ -1,7 +1,7 @@
 /** Plays what a hero does: the clip, and the skill's look from spells.js, on time for its effect on the server's clock. And what comes of it when a skill meets the right effect, or the wrong one. */
 import * as THREE from 'three';
 import { net } from '../net/socket.js';
-import { FALL, castFx, fxOf } from '../three/spells.js';
+import { descent, castFx, fxOf } from '../three/spells.js';
 import { brushCast } from '../three/brush.js';
 import { COMBO_FX } from '../three/vfxCombos.js';
 import { GRAND, richness } from '../three/vfxGrand.js';
@@ -16,17 +16,13 @@ export function showCast(game, u, s, e) {
   const a = u.actor;
   const own = u === game.me.u;
   const until = e.channelUntil ?? e.hit;
-  if (e.duration) {
-    a.playBasic(s.clip, e);
-  } else if (s.castTime && until > net.now()) {
+  a.perform(s, e);
+  if (!e.duration && s.castTime && until > net.now()) {
     trackCast(game, u, s, e);
     if (own && e.hit - net.now() > 0.16) sfx.charge(s);
-    a.threaten(s.clip, e.at, e.at, until);
-  } else {
-    const clip = a.play(s.clip);
-    a.clipTime = Math.max(0, clip.at - Math.max(0.02, e.hit - net.now()));
   }
   const fx = castFx(s);
+  vfx.trails.watch(a, fx, own);
   const rich = richness(s.level);
   /** What flies is announced by itself and looks like the skill it came from. */
   u.lastCast = { fx: s.fx, rich };
@@ -35,15 +31,9 @@ export function showCast(game, u, s, e) {
   /** Everyone's effects at full strength would bury the warnings: only your own are bright. */
   const show = (fn) => (own ? vfx.dimly(1 + rich * 0.1, 1 + rich * 0.25, fn) : vfx.dimly(0.42, 0.4, fn));
   const travels = s.kind === 'dash' || s.kind === 'blink' || s.kind === 'leap';
-  const context = (i) => ({ a, at: travels ? start : a.object.position.clone().setY(0), spot, yaw: e.yaw, s, i, rich, color: fx.color, spark: fx.spark, ground: fx.ground ?? fx.color });
+  const context = (i) => ({ a, caster: a, at: travels ? start : a.object.position.clone().setY(0), spot, yaw: e.yaw, s, i, rich, color: fx.color, spark: fx.spark, ground: fx.ground ?? fx.color });
   const grand = (visual) => {
     if (rich) GRAND[s.kind]?.(vfx, visual);
-    // Echo the lancet windows on the first pulse of a committed spell.
-    if (game.arenaMode || !own || game.calm || visual.i || !s.castTime) return;
-    const origin = a.at(.51);
-    vfx.arc(origin, fx.spark, { size: 1.08, roll: .67, life: .34 });
-    vfx.arc(origin, fx.color, { size: 1.08, roll: -.67, life: .34 });
-    vfx.chunks(origin, fx.color, { n: 7, size: .043, up: 2.9, speed: 2.25, long: 2.3, life: .43 });
   };
   // Rejoining an ongoing channel should only play its remaining pulses.
   const resumed = e.channelUntil ? Math.min(net.now(), until) : -Infinity;
@@ -64,12 +54,13 @@ export function showCast(game, u, s, e) {
       o.fade = Math.min(1, (now - from) / 0.12);
       o.gone = !!e.cancelled || now >= land;
     } });
-    for (let i = 0; i < s.hits; i++) at(land + i * s.every - (s.castTime ? Math.min(FALL, s.delay) : FALL), () => show(() => fx.fall?.(vfx, context(i))));
+    for (let i = 0; i < s.hits; i++) at(land + i * s.every - descent(s), () => show(() => fx.fall?.(vfx, context(i))));
     times((i) => {
       show(() => {
-        vfx.dimly(i ? 0.7 : 1, i ? 0.6 : 1, () => fx.land(vfx, context(i)));
-        brushCast(vfx, context(i));
-        grand(context(i));
+        const visual = context(i);
+        vfx.dimly(i ? 0.7 : 1, i ? 0.6 : 1, () => fx.land(vfx, visual));
+        brushCast(vfx, visual);
+        grand(visual);
       });
       if (own && (!s.channel || !i)) game.jolt(Math.min(0.6, s.r * 0.08));
       sfx.skill(s, own, i);
