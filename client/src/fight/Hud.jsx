@@ -106,7 +106,7 @@ function Action({ game, what, skill, free, left, name, hint, count, short, color
       <section>
         <header><strong>{name}</strong><kbd>{hint}</kbd></header>
         <p>{POTIONS[what] ? draughtText(what, binding) : (what === 'parry' ? 'Time a parry with a gold flash or an incoming shot to block the hit.' : 'Roll in your movement direction to evade a hit. Stand still to dodge backward.')}</p>
-        {POTIONS[what] && <p className="tip-extra">Shared cooldown · {binding?.gap ?? POTION_GAP}s<br />Up to {POTIONS_PER_RUN} bottles of each kind per run</p>}
+        {POTIONS[what] && <p className="tip-extra">{POTIONS[what].pool === 'health' ? 'HP cooldown' : 'Shared MP cooldown'} · {binding?.gap ?? POTION_GAP}s<br />Up to {POTIONS_PER_RUN} bottles of each kind per run</p>}
         <BindingTip binding={binding} />
       </section>
     );
@@ -162,7 +162,7 @@ function actions(game, me, touch) {
     const n = me.potions[id] ?? 0;
     if (touch && id === 'fullMana' && !n) return null;
     return (
-      <Action key={id} game={game} what={id} name={POTIONS[id].name} hint={touch ? null : POTION_KEYS[id]} count={n} left={now => [n ? m.potionAt - now : 0, m.bound.draught?.gap ?? POTION_GAP]} place={at(THUMB[id])}>
+      <Action key={id} game={game} what={id} name={POTIONS[id].name} hint={touch ? null : POTION_KEYS[id]} count={n} left={now => [n ? m.potionAt[POTIONS[id].pool] - now : 0, m.bound.draught?.gap ?? POTION_GAP]} place={at(THUMB[id])}>
         <Flask id={id} art={game.painted} eager className="flask" />
       </Action>
     );
@@ -444,11 +444,11 @@ const HeroMedallion = memo(function HeroMedallion({ id, look, level }) {
   );
 });
 
-function Me({ me, hero }) {
+function Me({ me, hero, orbs }) {
   const tip = hero?.baseAttrs && hero.jobBonus && me.attrs &&
     <CombatStats base={hero.baseAttrs} bonus={hero.jobBonus} attrs={me.attrs} recovery={me.recovery} />;
   return (
-    <div className={cx('hud-hero', !me.down && me.hp <= me.maxHp * 0.25 && 'is-critical')}>
+    <div className={cx('hud-hero', orbs && 'has-orbs', !me.down && me.hp <= me.maxHp * 0.25 && 'is-critical')}>
       <HeroMedallion id={me.classId} look={hero?.u.view.look} level={me.level} />
       <div className="min-w-0 grow">
         <HoverTip as="div" className="hero-name" showOnPress tabIndex={0} tip={tip}>
@@ -461,8 +461,10 @@ function Me({ me, hero }) {
             : <span className="hero-class">{SUPERIOR[hero?.u.view.look?.job]?.name ?? CLASSES[me.classId].name}</span>}
           {me.shield > 0 && <span className="hero-shield" aria-label={number(me.shield) + ' shield'}><Sign id="shield" className="size-4" />+{number(me.shield)}</span>}
         </HoverTip>
-        <div className={cx('hud-vital', me.recovery > 0 && 'is-recovering')}><b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18 2 10 1 6l3-4h4l2 2 2-2h4l3 4-1 4Z" /></svg><span>HP</span></b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label={me.recovery ? `Your HP, recovering ${me.recovery * 100}% per second` : "Your HP"} className="grow" /></div>
-        <div className="hud-vital"><b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 17 11 16 16 10 20 4 16 3 11Z" /></svg><span>MP</span></b><Bar value={Math.floor(me.mana)} max={me.maxMana} showValue tone="mana" label="Your mana" className="grow" /></div>
+        {!orbs && <>
+          <div className={cx('hud-vital', me.recovery > 0 && 'is-recovering')}><b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18 2 10 1 6l3-4h4l2 2 2-2h4l3 4-1 4Z" /></svg><span>HP</span></b><Bar value={me.hp} max={me.maxHp} shield={me.shield} showValue label={me.recovery ? `Your HP, recovering ${me.recovery * 100}% per second` : "Your HP"} className="grow" /></div>
+          <div className="hud-vital"><b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 17 11 16 16 10 20 4 16 3 11Z" /></svg><span>MP</span></b><Bar value={Math.floor(me.mana)} max={me.maxMana} showValue tone="mana" label="Your mana" className="grow" /></div>
+        </>}
       </div>
       <CombatExperience />
     </div>
@@ -571,14 +573,21 @@ function CastBar({ game, touch }) {
   );
 }
 
-// The plain HP and mana bars remain the accessible readout at every size.
-function Reservoir({ kind, value, max }) {
+function Reservoir({ kind, value, max, recovery = 0 }) {
+  const hp = kind === 'life';
+  const label = hp ? 'HP' : 'MP';
   const level = Math.max(0, Math.min(1, value / Math.max(1, max)));
   return (
-    <span className={'reservoir ' + kind} aria-hidden="true">
+    <span className={'reservoir ' + kind} role="meter" aria-label={hp ? 'Your HP' : 'Your mana'}
+      aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.floor(value)}
+      aria-valuetext={Math.floor(value) + ' of ' + max + (recovery ? ', recovering ' + recovery * 100 + '% per second' : '')}>
       <span className="glass">
         <span className="elixir" style={{height: (level * 100) + '%'}} />
-        <b>{Math.floor(value).toLocaleString('en-US')}</b>
+        <span className="reading">
+          <small>{label}{recovery > 0 && <i>+</i>}</small>
+          <b>{number(Math.floor(value))}</b>
+          <small>{number(max)}</small>
+        </span>
       </span>
       <svg viewBox="0 0 100 100" fill="none" stroke="currentColor">
         <circle cx="50" cy="50" r="44" strokeDasharray="1 4.76" strokeWidth="3" />
@@ -595,6 +604,7 @@ function Reservoir({ kind, value, max }) {
 export default function Hud({ game, leave, chatSlot }) {
   const s = useFight();
   const touch = useMedia('(hover: none) and (pointer: coarse)');
+  const roomForOrbs = useMedia(game.onApproach ? '(min-width: 1280px) and (min-height: 560px)' : '(min-width: 1100px) and (min-height: 560px)');
   const phoneScreen = usePhoneScreen();
   const phone = touch && phoneScreen;
   const [details, setDetails] = useState(() => {
@@ -633,6 +643,7 @@ export default function Hud({ game, leave, chatSlot }) {
   const vault = !game.arenaMode && game.floorId === 1;
   const a = actions(game, me, touch);
   const pocket = touch || !game.actionsReady;
+  const orbs = vault && roomForOrbs && !pocket;
   /** Nothing can be done: no key may look ready. */
   const idle = me.down || s.offline || me.statuses.some((x) => stopsHero(x.id));
   const canSwitch = s.bar && (s.bar.keys.some(k => k?.gear && !k.missing) || (me.classId === 'archer' && (s.bar.quiver || Object.values(s.bar.arrows ?? {}).some(Boolean))));
@@ -646,7 +657,7 @@ export default function Hud({ game, leave, chatSlot }) {
       {s.boss && <Boss game={game} boss={s.boss} compact={touch} />}
 
       <div className="hud-party" data-grouped={s.allies.length > 0 || undefined}>
-        <Me me={me} hero={game.me} />
+        <Me me={me} hero={game.me} orbs={orbs} />
         <Statuses game={game} me={me} className="is-small max-w-full" />
         {s.allies.length > 0 && (minimal && !game.me.helps
           ? <PartyPulse allies={s.allies} expand={toggleDetails} />
@@ -694,8 +705,8 @@ export default function Hud({ game, leave, chatSlot }) {
           <CastBar game={game} />
           {items}
           <div className="hud-keys" role="group" aria-label="Combat actions">
-            {vault && <>
-              <Reservoir kind="life" value={me.hp} max={me.maxHp} />
+            {orbs && <>
+              <Reservoir kind="life" value={me.hp} max={me.maxHp} recovery={me.recovery} />
               <Reservoir kind="mana" value={me.mana} max={me.maxMana} />
             </>}
             <div className="hud-pot"><span className="hud-group-title">Potions</span>{a.potions}</div>

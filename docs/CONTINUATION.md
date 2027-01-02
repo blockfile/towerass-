@@ -43,7 +43,7 @@ Run `npm run dev` from `D:\projects\RPG SOL`. The game opens at http://localhost
 - In the party list, select a teammate or aim at them and cast Stormwall. It redirects 20% of damage at rank 1, rising each rank to 70% at rank 10. Ranks 1, 4, 7 and 10 allow 1, 2, 3 and 4 linked teammates. Each link lasts 12 seconds before duration bonuses. Pick each additional teammate and use the same key within five seconds of the first cast. The extra links cost no mana and do not repeat the taunt, shield or lightning strike.
 - Guard and shields protect the Holdfast from redirected damage. Attacks can down the Holdfast and end all their links. Damage over time stays nonlethal. The original Warrior Oathguard remains single-target and only shares direct hits.
 - Five seconds after the last HP loss, living heroes recover 0.5% of maximum HP per second in battle and 2% between rooms. The green + beside HP marks active recovery. A fully absorbed hit does not reset the timer.
-- Each hero can bring up to 15 health and 15 mana draughts from inventory for the entire dungeon run. The usual shared cooldown still applies. Unused bottles return to inventory.
+- Each hero can bring up to 15 each of health, mana and Full MP draughts for the entire dungeon run. HP has its own six-second cooldown. Both mana types share a separate six-second cooldown. Unused bottles return to inventory.
 
 ## Necromancer
 

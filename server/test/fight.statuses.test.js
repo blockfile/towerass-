@@ -460,13 +460,42 @@ describe('mana recovery during combat', () => {
     expect(h.mana - before).toBeCloseTo(gain + .2 * h.stats.mana * .006);
   });
 
-  it('protects expensive bottles at full MP and refills even a drained Champion without bypassing the shared cooldown', () => {
+  it('keeps HP and MP independent, including after reconnect and staggered uses', () => {
+    const { fight, h } = duel();
+    h.hp = 1;
+    h.mana = 0;
+    h.potions.fullMana = 1;
+    const drink = id => press(fight, h, 'potion', fight.now, { id });
+    const start = fight.now;
+    drink('health');
+    expect(h.hp).toBeGreaterThan(1);
+    expect(fight.view('h0').me.potionAt).toEqual({ health: start + 6, mana: 0 });
+    run(fight, 2);
+    drink('mana');
+    expect(h.mana).toBeGreaterThan(h.stats.mana * .5);
+    drink('health');
+    drink('fullMana');
+    expect(h.used).toEqual({ health: 1, mana: 1, fullMana: 0 });
+    const resume = fight.view('h0').me.potionAt;
+    expect(resume.health).toBeCloseTo(start + 6);
+    expect(resume.mana).toBeCloseTo(start + 8);
+    run(fight, 4.1);
+    drink('health');
+    drink('fullMana');
+    expect(h.used).toEqual({ health: 2, mana: 1, fullMana: 0 });
+    run(fight, 2);
+    drink('fullMana');
+    expect(h.used.fullMana).toBe(1);
+    expect(h.mana).toBe(h.stats.mana);
+  });
+
+  it('protects Full MP at full mana and allows immediate HP recovery while both mana draughts cool down', () => {
     const { fight, h } = duel({ classes: ['monk'] });
     h.potions.fullMana = 2;
     const drink = id => press(fight, h, 'potion', fight.now, { id });
     drink('fullMana');
     expect(h.used.fullMana).toBe(0);
-    expect(h.potionAt).toBe(0);
+    expect(h.potionAt).toEqual({ health: 0, mana: 0 });
     h.mana = 0;
     fight.grant(h, { id: 'drained', time: 20 }, h);
     drink('fullMana');
@@ -474,13 +503,16 @@ describe('mana recovery during combat', () => {
     expect(h.statuses.has('drained')).toBe(true);
     expect(h.used.fullMana).toBe(1);
     expect(h.potions.fullMana).toBe(1);
-    expect(h.potionAt).toBeCloseTo(fight.now + 6);
+    expect(h.potionAt.mana).toBeCloseTo(fight.now + 6);
+    expect(h.potionAt.health).toBe(0);
+    h.hp = 1;
     h.mana = 1;
     drink('mana');
     drink('health');
     drink('fullMana');
     expect(h.mana).toBe(1);
-    expect(h.used).toEqual({ health: 0, mana: 0, fullMana: 1 });
+    expect(h.hp).toBeGreaterThan(1);
+    expect(h.used).toEqual({ health: 1, mana: 0, fullMana: 1 });
   });
 
   it('retains the Mage recovery bonus and a draught still restores 60% instantly', () => {

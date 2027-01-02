@@ -308,7 +308,7 @@ export class Game {
     this.me = {
       bar: m.bar, grantedSkill: m.grantedSkill, mods: m.mods, baseAttrs: m.baseAttrs, jobBonus: m.jobBonus,
       u, id: m.id, classId: u.view.classId, attrs: m.stats.attrs, bound: m.bound ?? {}, freeCasts: m.freeCasts ?? {}, stats: m.stats, skills: m.skills, levels: m.levels, ready: { ...m.ready }, waits: {}, charges: m.charges, maxCharges: m.maxCharges, chargeAt: m.chargeAt,
-      potions: { ...m.potions }, potionAt: m.potionAt, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, givesWay: Infinity, lockUntil: 0, lastDodge: -9, rollAt: null, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
+      potions: { ...m.potions }, potionAt: { ...m.potionAt }, x: m.x, z: m.z, yaw: u.yaw, busyUntil: 0, givesWay: Infinity, lockUntil: 0, lastDodge: -9, rollAt: null, dash: null, buffered: null, mana: m.stats.mana, down: u.down,
     };
     if (m.casting && (m.casting.channelUntil ?? m.casting.hit) > now) {
       this.me.busyUntil = m.busy;
@@ -984,7 +984,7 @@ export class Game {
         u?.actor.play('potion');
         if (mine) {
           this.me.potions[e.kind] = e.left;
-          this.me.potionAt = e.ready;
+          this.me.potionAt[POTIONS[e.kind].pool] = e.ready;
           if (POTIONS[e.kind]?.manaPct) this.vfx.mana(u.actor);
         }
         break;

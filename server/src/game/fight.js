@@ -124,7 +124,7 @@ export class Fight {
       heat: 0, heatAt: 0, verve: 0, lastSong: null, again: null,
       hp: h.stats.hp, hpRegenAt: Infinity, mana: h.stats.mana, shield: 0, shieldUntil: 0, shieldTold: 0, statuses: new Map(),
       x: formationX(i, heroes.length), z: 5, yaw: Math.PI, trail: [], movedAt: 0, slack: 0.5, extra: 0, extraUntil: 0, speed: moveSpeed(h.stats), fast: 0, fastUntil: 0,
-      charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, givesWay: Infinity, steadyAt: 0, ready: {}, potionAt: 0,
+      charges: dodgeCharges(h.classId), maxCharges: dodgeCharges(h.classId), chargeAt: 0, lastDodge: -9, dodgePaid: true, parryLock: 0, parryUntil: 0, busyUntil: 0, givesWay: Infinity, steadyAt: 0, ready: {}, potionAt: { health: 0, mana: 0 },
       lastSeen: null, cover: 0, safe: [], mercyUntil: 0, controlledThrough: 0, controlReadyAt: 0, graceLeft: h.classId === 'cleric', down: false, gone: false, online: true,
       tally: { damage: 0, healing: 0, taken: 0 }, skill: { reaction: 0, samples: 0, best: null, perfectDodges: 0, dodges: 0, parries: 0, hits: 0 },
     }));
@@ -279,7 +279,7 @@ export class Fight {
         baseAttrs: (me.unbuffed ?? me.stats).attrs, jobBonus: jobBonus(me.classId, me.jobLevel, me.job),
         id: me.id, bound: me.bound, stats: me.stats, skills: [me.basic, ...me.slots], keys: [me.basic, ...me.keys], freeCasts: this.freeCasts(me), levels: me.skills, grantedSkill: me.grantedSkill, mods: me.mods, ready: me.ready, charges: me.charges, maxCharges: me.maxCharges, chargeAt: me.chargeAt,
         ...(me.casting && { casting: me.casting.event, busy: r3(me.busyUntil) }),
-        bar: barView(me), potions: me.potions, potionAt: me.potionAt, x: r2(me.x), z: r2(me.z),
+        bar: barView(me), potions: me.potions, potionAt: { ...me.potionAt }, x: r2(me.x), z: r2(me.z),
       },
     };
   }

@@ -149,9 +149,9 @@ export const MATERIALS = {
 export const MATERIAL_IDS = Object.keys(MATERIALS);
 
 export const POTIONS = {
-  health: { id: 'health', name: 'Health draught', desc: 'Recover 40% of maximum HP.', hpPct: 0.4 },
-  mana: { id: 'mana', name: 'Mana draught', desc: 'Recover 60% of maximum mana.', manaPct: 0.6 },
-  fullMana: { id: 'fullMana', name: 'Full MP draught', desc: 'Recover 100% of maximum mana.', manaPct: 1 },
+  health: { id: 'health', pool: 'health', name: 'Health draught', desc: 'Recover 40% of maximum HP.', hpPct: 0.4 },
+  mana: { id: 'mana', pool: 'mana', name: 'Mana draught', desc: 'Recover 60% of maximum mana.', manaPct: 0.6 },
+  fullMana: { id: 'fullMana', pool: 'mana', name: 'Full MP draught', desc: 'Recover 100% of maximum mana.', manaPct: 1 },
 };
 export const POTION_IDS = Object.keys(POTIONS);
 /** Maximum bottles of each kind a hero can bring through the whole dungeon. */

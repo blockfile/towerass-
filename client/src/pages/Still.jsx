@@ -48,7 +48,7 @@ export default function Still() {
   return (
     <div className="potion-shop mx-auto w-full px-4 py-5 lg:py-6">
       <h1 className="room-heading text-4xl sm:text-5xl">The Still</h1>
-      <p className="mt-3 mb-6 text-bone-dim">Bring up to {POTIONS_PER_RUN} of each per run. Draughts share a {POTION_GAP}s cooldown. <span className="potion-policy">You keep unused bottles. Prices rise as you climb.</span></p>
+      <p className="mt-3 mb-6 text-bone-dim">Bring up to {POTIONS_PER_RUN} of each per run. HP and MP have separate {POTION_GAP}s cooldowns. Both mana bottles share the MP timer. <span className="potion-policy">You keep unused bottles. Prices rise as you climb.</span></p>
       <ul className="grid gap-4 sm:grid-cols-3">{POTION_IDS.map((id) => <Draught key={id} id={id} c={c} change={change} />)}</ul>
     </div>
   );

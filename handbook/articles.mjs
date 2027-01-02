@@ -56,6 +56,8 @@ section('next','What we want to learn next','When you finish your first climb, w
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('draught-timers','3 January 2027 · Independent draught timers')+
+p('You can drink a health draught and a mana draught back-to-back. Both mana bottles share one cooldown. On Floor 1, wide screens show your HP and MP in the two globes beside the skills. The upper bars return whenever the globes are hidden.')+
 h('threshold-light','3 January 2027 · The Threshold by firelight')+
 p('Floor 1 has a new twilight causeway, worn stonework and a candlelit hall for the Gatekeeper. Watch for the blue glass breaking at the tip of his strike. The timing, damage and rewards are unchanged.')+
 p('Press B or tap the camera button to cycle through Follow, Overhead and Isometric on Floor 1. On phones, tap the three dots to show the camera button. On larger screens, the red and blue globes beside the skill bar show current HP and mana.')+
@@ -224,7 +226,7 @@ section('auras','Reading buff auras','Flames rise around a Monk in Fury. Golden 
 section('support','Healing and recovery','Select a teammate in the party list or aim at them before a direct heal or buff. Choose Self to target yourself. Songs and fields can cover multiple teammates. Healing power starts at 15 plus 5 per point of the caster’s INT, before the skill’s coefficient and bonuses.',
 `Natural HP recovery starts ${g.HP_REGEN.delay} seconds after the last HP loss. Recover ${g.HP_REGEN.combat*100}% per second in combat and ${g.HP_REGEN.between*100}% between encounters.`)+
 h('draughts','Draughts')+
-p(`Visit Ysolt at the Still in Lastlight. Prices rise with your highest cleared floor. Bring up to ${g.POTIONS_PER_RUN} of each kind per run. Unused bottles return to your bag. All three share a ${g.POTION_GAP}-second cooldown before modifiers.`)+
+p(`Visit Ysolt at the Still in Lastlight. Prices rise with your highest cleared floor. Bring up to ${g.POTIONS_PER_RUN} of each kind per run. Unused bottles return to your bag. HP and MP have independent ${g.POTION_GAP}-second cooldowns before modifiers. Regular mana and Full MP draughts share the MP timer.`)+
 table(['Draught','Key','Recovery','Starting price'],[
  ['Health','Z','40% HP',g.draughtPrice('health')+' gold'],
  ['Mana','X','60% MP',g.draughtPrice('mana')+' gold'],

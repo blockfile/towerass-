@@ -148,8 +148,8 @@ export class Player {
     if (++this.sent % 2 === 0) this.send('in');
 
     // Heal, then attack.
-    if (h.hp < h.stats.hp * 0.42 && h.potions.health && now >= h.potionAt) this.send('potion', { id: 'health' });
-    else if (h.mana < h.stats.mana * 0.15 && h.potions.mana && now >= h.potionAt) this.send('potion', { id: 'mana' });
+    if (h.hp < h.stats.hp * 0.42 && h.potions.health && now >= h.potionAt.health) this.send('potion', { id: 'health' });
+    if (h.mana < h.stats.mana * 0.15 && h.potions.mana && now >= h.potionAt.mana) this.send('potion', { id: 'mana' });
     if (now < h.busyUntil || now < this.nextAct || !prey || low) return;
     const options = this.tactics.options(this, prey);
     this.nextAct = now + 0.04 + rng.next() * 0.08;

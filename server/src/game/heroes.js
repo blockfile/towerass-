@@ -249,15 +249,15 @@ export const heroes = {
 
   potion(h, kind) {
     const p = POTIONS[kind];
-    if (h.down || h.potions[kind] < 1 || this.now < h.potionAt - 0.1) return void this.emit('deny', { id: h.id, what: kind });
+    if (h.down || h.potions[kind] < 1 || this.now < h.potionAt[p.pool] - 0.1) return void this.emit('deny', { id: h.id, what: kind });
     if (kind === 'fullMana' && h.mana >= h.stats.mana) return void this.emit('deny', { id: h.id, what: kind, why: 'full' });
     const b = h.bound.draught;
     const sips = b?.sips ?? 1;
     if (h.potions[kind] % sips === 0) h.used[kind] += 1;
     h.potions[kind] -= 1;
-    h.potionAt = this.now + (b?.gap ?? POTION_GAP);
+    h.potionAt[p.pool] = this.now + (b?.gap ?? POTION_GAP);
     if (p.manaPct) this.fillMana(h, (p.manaPct + (h.cards?.runawayWaterskin ?? 0) / 100) / sips);
-    this.emit('potion', { id: h.id, kind, left: h.potions[kind], ready: r3(h.potionAt) });
+    this.emit('potion', { id: h.id, kind, left: h.potions[kind], ready: r3(h.potionAt[p.pool]) });
     if (p.hpPct) this.heal(h, h.stats.hp * ((b?.first ?? p.hpPct) + (h.cards?.secondLunch ?? 0) / 100) / sips);
     this.boundDrink(h, kind);
   },
