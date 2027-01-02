@@ -157,8 +157,37 @@ function panel(rig, pivot, side, look) {
     }
     default: throw new Error('No model for '+form);
   }
-  rig.put(pivot,physical);
-  rig.shine(pivot,fire);
+  // Give each mantle a second pivot. Gemstones and ribs bend together
+  // because they use the same weights in the two existing draw batches.
+  const tip = rig.joint(pivot,side*.42,0,0);
+  const flex = x => {
+    const t=Math.max(0,Math.min(1,(Math.abs(x)-.31)*1.84));
+    const k=t*t*(3-2*t);
+    return [[pivot,1-k],[tip,k]];
+  };
+  // Boss-specific roots hold the hinged fronds, fins or relics together.
+  // Stagger the individual setting above the local surface of each panel.
+  const organic = ['grove','lagoon'].includes(look.place);
+  const astral = ['void','summit','observatory'].includes(look.place);
+  const mount=organic?.38:.345;
+  if (astral) {
+    hoop([mount,0,.16],.111,8);
+    for(let i=0;i<4;i++) {
+      const a=i*Math.PI*.5;
+      gem([mount+.13*Math.cos(a),.13*Math.sin(a),.163],.022);
+    }
+  } else if (organic) {
+    for (const d of pairs) {
+      rib(metal,[[.09,0,.085],[.25,.106*d,.103],[.39,.05*d,.126],[.47,0,.155]],.022,.009);
+    }
+  } else {
+    shell(metal,[[.16,0],[mount,.158],[.46,0],[mount,-.158]],.121);
+    shell(deep,[[.21,0],[mount,.118],[.428,0],[mount,-.118]],.153);
+  }
+  gem([mount,0,.182],.052);
+  rig.soft(pivot,physical,flex);
+  rig.soft(pivot,fire,flex,rig.glow);
+  return tip;
 }
 
 // Add ornaments before the existing skin is batched. The material and bone
@@ -172,14 +201,24 @@ function regalia(look, rig, height, size) {
   const span=look.span/size;
   const panels=pairs.map(side=>{
     const joint=rig.joint(torso,0,y,z);
-    panel(rig,joint,side,look);
-    return joint;
+    return { joint, tip:panel(rig,joint,side,look) };
   });
   const wing=['drake','fins','quills','seraph','web'].includes(look.form);
+  const flowing=['torn','tendrils','scrolls','mantle','fins','leaves','embers'].includes(look.form);
+  const flexible=flowing || wing;
+  const frequency=wing ? 2.66 : flowing ? 2.07 : 1.64;
   return a=>{
-    const wave=Math.sin(a.time*(wing?2.66:1.64)+look.floor*.46);
+    const phase=a.time*frequency+look.floor*.46;
+    const wave=Math.sin(phase);
     for(let i=0;i<2;i++){
-      const side=pairs[i], j=panels[i];
+      const side=pairs[i], {joint:j,tip}=panels[i];
+      // Cloth and wings drag behind a turn. Heavy metal catches up
+      // quickly, then settles after the strike.
+      const lag=Math.sin(phase-1.13+(flowing?.18*side:0));
+      const recoil=a.burst*Math.sin(a.past*11)*Math.exp(-3*a.past);
+      tip.rotation.y=side*((flexible?.245:.056)*lag+.21*a.tense-.31*recoil);
+      tip.rotation.z=side*((flowing?.18:.048)*lag-.095*a.hit+.115*recoil);
+      tip.rotation.x=(wing?.18:.046)*lag+.12*a.go;
       j.scale.setScalar(Math.max(.001,span*(1-.14*a.tense+.08*a.burst)*a.live*a.live));
       j.rotation.y=side*((wing?.19:.055)*wave+.33*a.tense-.24*a.burst+.13*a.go);
       j.rotation.z=side*(wave*.046+.13*a.draw-.14*a.hit+.12*a.burst);

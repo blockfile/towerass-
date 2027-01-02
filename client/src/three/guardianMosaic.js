@@ -1,3 +1,4 @@
+import { seeded } from './kit.js';
 import * as THREE from 'three';
 import { compactScene } from '../lib/graphics.js';
 import { TAU } from './arenaKit.js';
@@ -100,6 +101,31 @@ export function layMosaic(site, look, lights) {
   c.scale(1.77,1.77);
   mark(seals[motif],.136,ink);
   mark(seals[motif],.061,look.light+'c5');
+  c.restore();
+  // Cut a different ornamental band round each seal. These strokes
+  // are baked once and can never cover a telegraph.
+  repeat(n*2,i=>{
+    const span = (i%2 ? 1.55 : 1.05) * 8/n;
+    if (natural) {
+      mark('M0 9.82Q'+span+' 8.81 0 8.09Q-'+span+' 8.81 0 9.82Z',.028,gilt);
+      mark('M0 9.56V8.54',.026,lamp+'78');
+    } else if (sharp) {
+      mark('M-.46 9.74L0 9.21 .46 9.74M-.25 9.65L0 9.38 .25 9.65',.033,gilt);
+    } else if (star) {
+      mark('M-.43 9.47L-.075 9.36 0 8.9 .075 9.36 .43 9.47 .075 9.55 0 9.88-.075 9.55Z',.026,gilt,accent+'4e');
+    } else {
+      mark('M-.46 9.72Q0 8.77 .46 9.72M-.31 9.64Q0 9.17 .31 9.64',.032,gilt);
+    }
+  });
+  const random=seeded(floor*3821);
+  c.save();
+  c.globalCompositeOperation='destination-out';
+  c.fillStyle='#0006';
+  for(let i=0;i<(res>1024 ? 2550 : 1030);i++) {
+    c.beginPath();
+    c.ellipse(24*random()-12,24*random()-12,.018+.32*random(),.014+.034*random(),random()*3.14,0,TAU);
+    c.fill();
+  }
   c.restore();
   for (const [x,z] of lights) {
     const pool=c.createRadialGradient(x,z,0,x,z,4.5);

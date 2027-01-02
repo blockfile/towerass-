@@ -70,9 +70,19 @@ export function leggings(thigh, shin, color, boot) {
     THREE.MathUtils.smoothstep(-y, .324 - z*.39, .476 + z*.39) };
 }
 
+// Symmetric embroidery on the existing 24 × 16 cloth grid. The crest
+// follows the same folds as the lining without a decal or another mesh.
+const STITCHES = {
+  warrior: ['#######', '#.....#', '#..#..#', '#..#..#', '.#.#.#.', '..###..', '...#...'],
+  mage:    ['...#...', '..#.#..', '.#.#.#.', '#.###.#', '.#.#.#.', '..#.#..', '...#...'],
+  cleric:  ['....#....', '#...#...#', '.#######.', '..#.#.#..', '....#....', '...###...', '....#....'],
+  necromancer: ['..###..', '.#...#.', '#.#.#.#', '#..#..#', '.#...#.', '..###..', '..#.#..'],
+  assassin: ['#.....#', '.#...#.', '..#.#..', '...#...', '.#...#.', '..#.#..', '...#...'],
+};
+
 // One pleated surface from the shoulder seam to the pointed tails. Each
 // control bone bends a little later than the one above it.
-export function mantle(garments, chest, cloth, lining, edge, width, length, y = .44) {
+export function mantle(garments, chest, role, cloth, lining, edge, width, length, y = .44) {
   const top = joint(chest, 0, y, -.186);
   const mid = joint(top, 0, -length / 3);
   const tail = joint(mid, 0, -length / 3);
@@ -88,13 +98,16 @@ export function mantle(garments, chest, cloth, lining, edge, width, length, y = 
     ];
   };
   const shades = [];
+  const crest = STITCHES[role];
+  const thread = role === 'assassin' ? '#9fbad6' : role === 'necromancer' ? '#6be6c4' : '#f3cb76';
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i)*2, t = .5 - p.getY(i), dz = p.getZ(i);
     const [x,h,z] = point(u, t);
     p.setXYZ(i, x, h, z + dz);
     const border = Math.abs(u) > .91 || t >= .99;
-    const ribbon = Math.abs(Math.abs(u)*.39 + Math.abs(t-.38) - .15) < .022;
-    const color = new THREE.Color(border || ribbon ? edge : dz > 0 ? lining : cloth);
+    const row = crest[Math.round(t * 16) - 3];
+    const stitch = row?.[Math.round(u * 6 + (row.length - 1) / 2)] === '#';
+    const color = new THREE.Color(border ? edge : dz > 0 ? lining : stitch ? thread : cloth);
     shades.push(color.multiplyScalar(.78 + .17*Math.cos(3*u*Math.PI)));
   }
   clothMesh.computeVertexNormals();

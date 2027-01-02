@@ -107,13 +107,33 @@ test('faces have independent expressions and valid normals on each layer', () =>
   }
 });
 
+test('each cape has distinct embroidery on the same deformable cloth mesh', () => {
+  const colors = new Set();
+  let meshSize;
+  for (const role of ['warrior', 'assassin', 'mage', 'cleric', 'necromancer']) {
+    const sections = [];
+    const bones = mantle(sections, new Group(), role, '#123', '#456', '#789', .55, 1.1);
+    assert.equal(sections.length, 1);
+    assert.equal(bones.length, 3);
+    const { geometry } = sections[0];
+    const { position, color } = geometry.attributes;
+    meshSize ??= position.count;
+    assert.equal(position.count, meshSize);
+    assert.equal(color.count, meshSize);
+    assert.ok(color.array.every(Number.isFinite));
+    colors.add(color.array.join(','));
+    geometry.dispose();
+  }
+  assert.equal(colors.size, 5);
+});
+
 test('garments blend across moving joints and preserve the bind pose', () => {
   const object = new Group(), material = new MeshStandardMaterial();
   const hips = joint(object, 0, .86), chest = joint(hips, 0, .1);
   const upper = joint(chest, .28, .44), fore = joint(upper, 0, -.27), hand = joint(fore, 0, -.27);
   const thigh = joint(hips, .12, -.04), shin = joint(thigh, 0, -.4);
   const sections = [sleeve(upper, fore, hand, 1, '#abc', '#def'), leggings(thigh, shin, '#abc', '#123')];
-  mantle(sections, chest, '#abc', '#def', '#fed', .55, 1.1);
+  mantle(sections, chest, 'warrior', '#abc', '#def', '#fed', .55, 1.1);
   vestments({ hips }, '#abc', '#def', '#fea', '#eee', sections, material);
   const mesh = bindGarments({ object }, material, sections);
   const { skinWeight, skinIndex, position } = mesh.geometry.attributes;

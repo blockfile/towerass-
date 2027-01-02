@@ -1,3 +1,5 @@
+import { compactScene } from '../lib/graphics.js';
+import { votives } from './vaultFire.js';
 import { Prop, TAU, banner, brazier, color, column, crystal, mix, shade } from './arenaKit.js';
 import { box, cyl, ico, octa, torus } from './kit.js';
 import { tube } from './shapes.js';
@@ -154,11 +156,18 @@ function eclipse(s, trim) {
 export function dressHall(s, look, realm) {
   const { accent, lamp, place, floor }=look;
   const stone=mix('#161834',accent,.16), trim=mix(realm.trim,look.light,.46);
-  for (const light of s.object.children) if (light.isDirectionalLight) {
-    light.color.lerp(color(light.castShadow ? look.light : accent),light.castShadow ? .16 : .46);
+  for (const light of s.object.children) {
+    if (light.isHemisphereLight) {
+      light.intensity *= .82;
+      light.color.lerp(color('#acc8e9'),.29);
+      light.groundColor.lerp(stone,.28);
+    } else if (light.isDirectionalLight) {
+      light.color.lerp(color(light.castShadow ? look.light : accent),light.castShadow ? .24 : .52);
+      light.intensity *= light.castShadow ? 1.03 : 1.16;
+    }
   }
   if (place==='summit') eclipse(s,trim);
-  const lights=[];
+  const lights=[], jewels=[];
   if (place==='foundry') s.flameColor=lamp;
   for (const side of sides) {
     backdrop(s,look,stone,trim,side);
@@ -173,11 +182,18 @@ export function dressHall(s, look, realm) {
       if (['chapel','citadel','foundry','canyon'].includes(place)) {
         p.merge(brazier(s,{h:.16,tint:trim,size:1.06}),{at:[0,h,0]});
       } else {
+        jewels.push([x,h+.54,z,.84]);
         p.lit(octa(.23),lamp,1.31,{p:[0,h+.54,0],s:[1,1.73,1]});
         p.add(torus(.44,.049,6),shade(trim,1.18),{p:[0,h+.54,0]});
       }
       s.put(p,{at:[x,0,z],ry:-side*angle});
     }
   }
+  // Batch all the fires, including any supplied by the region, before
+  // the site builder would otherwise turn them into solid cones.
+  const compact = compactScene();
+  const fire = s.all.flames.splice(0).map(({p,size})=>[...p,size]);
+  votives(s,fire,compact,s.flameColor);
+  votives(s,jewels,compact,lamp,true);
   layMosaic(s,look,lights);
 }

@@ -1,14 +1,23 @@
+import { Color, Vector2 } from 'three';
 import { compactScene } from '../lib/graphics.js';
 
-// The Threshold shares the tower's tiled maps. Reuse their mipmaps at
+// Halls and routes share the tower's tiled maps. Reuse their mipmaps at
 // different scales for mineral seams, pitting and water-darkened stone.
-export function weatherStone(material, hall) {
+export function weatherStone(material, hall = null) {
   const compact = compactScene();
   const old = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key + (hall ? ' nave' : ' causeway') + (compact ? ' compact' : '');
   material.onBeforeCompile = (shader, renderer) => {
     old.call(material,shader,renderer);
+    if (hall) {
+      // A fixed shaft of light follows the axis of this guardian's seal.
+      // Use uniforms to share one program across different floors.
+      const angle = hall.floor === 1 ? .58 : hall.floor * 2.39996;
+      shader.uniforms.sealAxis = { value: new Vector2(Math.cos(angle), Math.sin(angle)) };
+      shader.uniforms.sealLight = { value: new Color(hall.floor === 1 ? '#6be0ff' : hall.lamp) };
+      shader.fragmentShader = 'uniform vec2 sealAxis; uniform vec3 sealLight;\n' + shader.fragmentShader;
+    }
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
       #include <roughnessmap_fragment>
       vec2 wornUV = mat2(.83,.56,-.56,.83) * slab;
@@ -24,9 +33,9 @@ export function weatherStone(material, hall) {
         // Occlusion near the circular parapet and a broken shaft of
         // light through the high windows. The combat marks draw on top.
         float rim = smoothstep(8.4,12.,length(stoneP.xz));
-        float through = dot(stoneP.xz,vec2(.78,.51))+rain.g*.9;
+        float through = dot(stoneP.xz,sealAxis)+rain.g*.9;
         float lightwell = 1.-smoothstep(.3,2.55,abs(through+1.5));
-        diffuseColor.rgb *= (1.-.54*rim) * mix(vec3(.62,.69,.88),vec3(1.06,1.42,1.57),lightwell);
+        diffuseColor.rgb *= (1.-.54*rim) * mix(vec3(.62,.69,.88),vec3(.99,1.01,1.05) + sealLight*.52,lightwell);
       ` : `
         float stain = smoothstep(.44,.65,.63*rain.g+.37*pores.r);
         diffuseColor.rgb *= mix(vec3(.89,.97,1.18),vec3(.63,.78,.54),stain*mask);

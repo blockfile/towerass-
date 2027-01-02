@@ -55,7 +55,8 @@ export function paintCreature(body, enemy) {
     const finish = FINISH[enemy.race] ?? 1;
     m.roughness = finish === 3 ? .39 : finish === 2 ? .51 : .72;
     if (finish === 3) m.metalness = .27;
-    m.customProgramCacheKey = () => 'creature-paint-v2';
+    const boss = enemy.rank === 'boss';
+    m.customProgramCacheKey = () => boss ? 'guardian-paint-v3' : 'creature-paint-v2';
     m.onBeforeCompile = shader => {
       shader.uniforms.charge = charge;
       shader.uniforms.edgeTint = { value: edge };
@@ -87,7 +88,7 @@ export function paintCreature(body, enemy) {
         diffuseColor.rgb *= 1.+close*mark;
         `).replace(
         '#include <opaque_fragment>', `
-        vec3 viewDir = normalize(vViewPosition);
+        vec3 viewDir = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
         float facing = clamp(dot(normal, viewDir), 0., 1.);
         float litSide = dot(normal, normalize(vec3(-.45,.83,.35)));
         float wash = smoothstep(-.27, -.04, litSide);
@@ -99,6 +100,19 @@ export function paintCreature(body, enemy) {
         paint += vec3(1.,.94,.83)*highlight*(finish == 3. ? .41 : .12);
         paint *= mix(vec3(.74,.77,.89),vec3(1.04,1.,.97),smoothstep(-.36,.49,litSide));
         outgoingLight = mix(outgoingLight, paint, .78) + edgeTint * (glint + charge * (.07 + .49 * pow(1. - facing, 2.)));
+        ${boss ? `
+          // Pick out each species' ridges in the key light. The highlight
+          // travels across the scales and engraving as the guardian turns.
+          float fresnel = (1.-facing)*(1.-facing);
+          float ridge = smoothstep(.02,.15,abs(mark))*close;
+          vec3 halfKey = normalize(viewDir+normalize(vec3(-.53,.65,.57)));
+          float sheen = pow(max(0.,dot(normal,halfKey)),finish<1.5 ? 8. : 36.);
+          float edge = smoothstep(.39,.95,-normal.x*.69+normal.y*.73)*fresnel;
+          outgoingLight += edgeTint*(.37*edge+.23*charge*ridge);
+          outgoingLight += vec3(1.,.85,.67)*sheen*mix(.056,.24,ridge);
+          if (finish==2.) outgoingLight += edgeTint*(.16*ridge+.13*fresnel);
+          if (finish==4.) outgoingLight += edgeTint*ridge*(.07+.27*charge);
+        ` : ''}
         #include <opaque_fragment>`);
     };
   });

@@ -6,8 +6,8 @@ import { attach, joint, octa, part, plate } from './kit.js';
 // Read the final view-space normal so the accents follow the deformed skin.
 export function characterLight(shader) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-    float diffuseBand = smoothstep(-.07, .04, dot(normal, vec3(.43,.78,.45)));
-    float facing = abs(dot(normal, normalize(vViewPosition)));
+    float diffuseBand = smoothstep(-.14, .11, dot(normal, vec3(.43,.78,.45)));
+    float facing = isOrthographic ? abs(normal.z) : abs(dot(normal, normalize(vViewPosition)));
     float rim = 1. - smoothstep(.08, .36, facing);
     vec3 tone = mix(vec3(.69,.67,.82), vec3(1.04,1.02,.99), diffuseBand);
     outgoingLight *= tone;

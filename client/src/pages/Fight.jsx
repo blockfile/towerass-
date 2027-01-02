@@ -111,7 +111,7 @@ function Round({ id, mode, chatSlot }) {
       <h1 className="sr-only">{arena?.name ?? (phase === 'loading' ? 'Entering the floor' : `Floor ${floorId}: ${floorOf(floorId).name}`)}</h1>
       <div ref={scene} className={`fight-scene absolute inset-0 ${phase === 'live' ? 'is-aiming' : ''}`}>
         {game && shown > 0 && (
-          <Stage renderView={game.view} monitor="fight" camera={{ position: [0, 15.5, 8.6], fov: 40, near: 1, far: 260 }} bloom={!arena && shown === 1 ? .32 : .5}>
+          <Stage renderView={game.view} monitor="fight" camera={{ position: [0, 15.5, 8.6], fov: 40, near: 1, far: 260 }} bloom={arena ? .5 : .32}>
             <Arena floorId={shown} game={game} />
             {arena?.teamSize && <GuardRings game={game} />}
             <Loop game={game} />

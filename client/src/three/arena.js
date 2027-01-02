@@ -1,3 +1,4 @@
+import { guardianLook } from './guardianLooks.js';
 import { weatherStone } from './vaultMaterials.js';
 /** Assembles the arena of one floor from its region's builder. Same floor, same place, every time. */
 import { regionOf } from '@ascension/shared';
@@ -13,10 +14,10 @@ export function buildArena(floorId, dungeon = true) {
   const site = new Site(floor);
   if (dungeon && floor === 1) {
     threshold(site);
-    return site.finish(m => weatherStone(m,true));
+    return site.finish(m => weatherStone(m,guardianLook(floor)));
   }
   BUILDERS[region.id](site, floor, floor - region.floors[0]);
   if (dungeon) bossStandards(site, floor, region.id);
   highlands(site, floor, region.id, (x,z) => Math.hypot(x,z)-12);
-  return site.finish();
+  return site.finish(dungeon ? m => weatherStone(m, guardianLook(floor)) : undefined);
 }

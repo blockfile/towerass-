@@ -6,6 +6,7 @@ import { STAIR } from './stair.js';
 import { WAY, regionOf } from '@ascension/shared';
 import { wildlands } from './wildlands.js';
 import { masonryFor } from './floorStyle.js';
+import { weatherStone } from './vaultMaterials.js';
 import { buildAtlas } from './atlasLandscape.js';
 
 export const LOOKS = {
@@ -148,7 +149,7 @@ export function buildLab(lab, floorId, look, signs, taken, saver = false) {
   buildStair(s, lab.stair, look, realm);
   const features = landscape(s, region, look, lab, rock, x0, x1, z0, z1);
   const follow = vigil && wildlands(s, lab, floorId, region, rock, [x0,x1,z0,z1], features, saver);
-  return { site: s.finish(), gates, follow };
+  return { site: s.finish(weatherStone), gates, follow };
 }
 
 /** A gold-edged runner leads through a sunlit arch. The stair and the climb use the same measurements. */

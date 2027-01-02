@@ -85,7 +85,8 @@ function road(s, c, p, index, gap) {
   // Bake the nearest lantern into each corner of the cobbles once. A
   // junction without a lantern should have no light pool either.
   const lanterns = [];
-  if (p.id === 1) for (const side of sides) {
+  const beacon = color(p.id === 1 ? "#ec9955" : p.lamp);
+  if (!p.natural) for (const side of sides) {
     for (let u = 3; u < len - 2; u += 4.45) {
       const lamp = at(u, side * (w + .29));
       if (gap(...lamp) >= .32) lanterns.push(lamp);
@@ -96,7 +97,7 @@ function road(s, c, p, index, gap) {
       if (!lanterns.length) return tint;
       let d2 = 5;
       for (const [lx,lz] of lanterns) d2 = Math.min(d2,(x-lx)**2+(z-lz)**2);
-      return tint.clone().lerp(color('#ec9955'), .56*(1-d2/5)**2);
+      return tint.clone().lerp(beacon, (p.id===1 ? .56 : .33)*(1-d2/5)**2);
     });
   const steps = p.style.road === 'steps';
   const n = Math.ceil(len / (p.timber ? .64 : steps ? 1.28 : p.rails ? .94 : 1.55));
@@ -112,7 +113,7 @@ function road(s, c, p, index, gap) {
     if (p.style.road === 'avenue' && i % 2 === 0) {
       slab(a,b,-.067,.067,.006,color(p.trim));
     }
-    if (p.id === 1 && i%2===0) {
+    if (!p.natural && !p.timber && !p.rails && i%2===0) {
       // A staggered trail of stone chips along the outside courses.
       for (let k=0;k<7;k++) {
         const [x,z]=at(a+.16*k,(i%4 ? -1 : 1)*(w-.26-.19*Math.sin(k*2.3)));
@@ -139,7 +140,7 @@ function road(s, c, p, index, gap) {
       if (gap(px, pz) < .32) continue;
       const [bx, bz] = at(u, side * (w + 1.93));
       if (gap(bx, bz) > 1.67 && s.rand() < (p.natural ? .83 : .47)) bank(s, p, bx, bz, ry);
-      if (p.id === 1) {
+      if (!p.natural && !p.rails) {
         // Hooded brass lanterns stay below the sightline on bends.
         s.all.add(cyl(.17,.32,1.38,7),p.wall,{p:[px,-.23,pz]});
         for (const y of [.37,.92]) s.all.add(cyl(.25,.27,.078,7),p.trim,{p:[px,y,pz]});
@@ -296,7 +297,7 @@ export function buildAtlas(lab, id, look, region, buildStair, saver) {
     if (c.k === 'lane') road(sector, c, p, i, gap);
     else clearing(sector, c, p, nodes.findIndex(n => n.x === c.ax && n.z === c.az), gap);
   }
-  for (const sector of sectors.values()) s.add(sector.finish(id===1 ? weatherStone : undefined).object);
+  for (const sector of sectors.values()) s.add(sector.finish(weatherStone).object);
   const landmarks = scenery(s, lab, p, gap);
   const follow = wildlands(s, lab, id, region, gap, [x0,x1,z0,z1], landmarks, saver);
   buildStair(s, lab.stair, p, p);

@@ -640,7 +640,7 @@ export default function Hud({ game, leave, chatSlot }) {
   }, []);
   if (!s.me) return null;
   const { me } = s;
-  const vault = !game.arenaMode && game.floorId === 1;
+  const vault = !game.arenaMode;
   const a = actions(game, me, touch);
   const pocket = touch || !game.actionsReady;
   const orbs = vault && roomForOrbs && !pocket;

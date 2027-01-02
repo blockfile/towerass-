@@ -56,6 +56,9 @@ section('next','What we want to learn next','When you finish your first climb, w
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('tower-remaster','3 January 2027 · A new view of the Tower')+
+p('All 100 floors now have an isometric camera alongside Follow and Overhead. Press B to cycle views. On phones, open the three dots and tap the camera button. You can switch while exploring or fighting a boss.')+
+p('Look for each guardian’s seal in the floor of its hall. The light, braziers and stonework change as you climb. Watch how the bosses draw back before a strike. All eight hero classes also have new details, from the Archer’s quiver to the crests stitched into the long cloaks.')+
 h('draught-timers','3 January 2027 · Independent draught timers')+
 p('You can drink a health draught and a mana draught back-to-back. Both mana bottles share one cooldown. On Floor 1, wide screens show your HP and MP in the two globes beside the skills. The upper bars return whenever the globes are hidden.')+
 h('threshold-light','3 January 2027 · The Threshold by firelight')+

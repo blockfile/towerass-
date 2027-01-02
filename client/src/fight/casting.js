@@ -39,7 +39,7 @@ export function showCast(game, u, s, e) {
   const grand = (visual) => {
     if (rich) GRAND[s.kind]?.(vfx, visual);
     // Echo the lancet windows on the first pulse of a committed spell.
-    if (game.floorId !== 1 || game.arenaMode || !own || game.calm || visual.i || !s.castTime) return;
+    if (game.arenaMode || !own || game.calm || visual.i || !s.castTime) return;
     const origin = a.at(.51);
     vfx.arc(origin, fx.spark, { size: 1.08, roll: .67, life: .34 });
     vfx.arc(origin, fx.color, { size: 1.08, roll: -.67, life: .34 });

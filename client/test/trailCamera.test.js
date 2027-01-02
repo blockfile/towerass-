@@ -116,7 +116,7 @@ test('isometric lens projects and picks the same ground point after rotation and
   assert.ok(view.close && !view.iso);
 });
 
-test('unmodified floors still toggle between the original two views', () => {
+test('views without the isometric option still toggle between the original two views', () => {
   const view = new TrailCamera();
   for (const close of [true,false,true,false]) {
     view.switchView();

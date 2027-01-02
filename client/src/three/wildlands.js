@@ -203,7 +203,16 @@ export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
   const sun = [Math.sin(azimuth),.74,Math.cos(azimuth)];
   s.haze(p.haze, 9, saver ? 48 : 65);
   if (threshold) s.light({hemi:['#abc9fa','#4a475d',.8],key:['#ffe2bf',1.68,sun],rim:['#7db9ff',1.08,[4,7,-3]]});
-  else s.light({ hemi: ['#fff7e4','#cabcd9',1.47], key: [p.light,2.17,sun], rim: ['#dfedff',.68,[5,7,9]] });
+  else {
+    const night = ['shadow','ghost','undead','fire'].includes(p.property);
+    const skyFill = blend('#a1bbdf',p.horizon,.29);
+    const bounce = blend('#32324f',p.cover,.24);
+    s.light({
+      hemi:[skyFill,bounce,night ? .85 : 1.09],
+      key:[p.light,night ? 1.92 : 2.15,sun],
+      rim:[blend('#cedcff',p.lamp,.57),1.02,[5,7,9]],
+    });
+  }
   const key = s.object.children.find(o => o.isDirectionalLight && o.castShadow);
   const offset = key.position.clone();
   const sky = s.add(skyDome({ clouds: saver ? null : clock, radius: 115, zenith: p.sky, mid: p.sky, horizon: p.haze, glow: p.light, sun, glowPower: threshold ? .27 : .88 }));

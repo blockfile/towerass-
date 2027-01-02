@@ -179,6 +179,43 @@ function regalia(j, parts, metal, glows) {
   attach(j.chest, set, metal);
 }
 
+// Distinguish the shorter silhouettes at combat distance. All these pieces
+// are merged into the chest, including the small metal fittings.
+function fieldGear(parts, role, colors, trim) {
+  if (role === 'archer') {
+    for (const t of [-.26, -.19, .218, .304]) {
+      const r = .098 + t*.041;
+      parts.push(part(cyl(r,r,.021,12), '#ffcf76', {
+        p: [.13 + t*Math.sin(.53), .34 + t*Math.cos(.53), -.21], r: [0,0,-.53],
+      }));
+    }
+    parts.push(part(octa(.061), '#f2c369', {p:[.153,.38,-.312], r:[0,0,-.53], s:[1,1.85,.29]}),
+      part(octa(.035), '#27c9b9', {p:[.153,.38,-.325], r:[0,0,-.53], s:[1,1.77,.36]}));
+  } else if (role === 'monk') {
+    // Continue the strand of prayer beads over the shoulders to the knot.
+    for (let i = -4; i <= 4; i++) {
+      const u = i / 4;
+      parts.push(part(ico(.033), i % 2 ? '#632038' : '#ffbc59',
+        { p:[u*.21,.321+.128*u*u,-.196+.087*u*u] }));
+    }
+    parts.push(part(torus(.088,.013,16), '#f6bb5b', { p:[0,.287,-.221] }));
+    for (const d of [-1,1]) parts.push(part(plate([[-.026,0],[.026,0],[.034,-.19],[0,-.167],[-.037,-.211]],.011),
+      d === 1 ? '#c34232' : '#f6853d', {p:[d*.024,.21,-.186],r:[.11,0,d*.24]}));
+  } else if (role === 'bard') {
+    // A lyre pinned to the lute strap.
+    parts.push(part(torus(.091,.015,16), '#ffd67b', {p:[0,.314,-.22],s:[1,1.31,1]}));
+    for (const i of [-1,0,1]) parts.push(part(cyl(.006,.006,.184,5), '#fff0ac', {p:[i*.035,.31,-.237]}));
+    for (const d of [-1,1]) parts.push(part(octa(.029),trim,{p:[d*.077,.405,-.219],s:[1,2,1]}));
+  } else if (role === 'assassin') {
+    for (const d of [-1,1]) {
+      const r = [0,0,-d*.57];
+      parts.push(part(cyl(.032,.024,.18,8),colors.leather,{p:[d*.171,.398,-.161],r}),
+        part(cyl(.071,.071,.024,8),trim,{p:[d*.122,.322,-.161],r,s:[1,1,.63]}),
+        part(octa(.042),'#c5e7f9',{p:[d*.223,.48,-.161],r,s:[1,1.5,1]}));
+    }
+  }
+}
+
 export function buildHero(classId, look = {}, { palette, adorn, stowed = false, vault = false } = {}) {
   const colors = !palette && REGALIA[look.job];
   const c = palette ? { cloth: palette.main, cloth2: palette.dark, leather: shade(palette.dark, 0.8) } : colors ? { ...PALETTE[classId], cloth: colors[0], cloth2: colors[1] } : PALETTE[classId];
@@ -334,9 +371,10 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false, 
     ],
   };
   const breast = chestParts[classId]();
+  if (!palette) fieldGear(breast, classId, c, trim);
   if (vault) {
     j.head.scale.multiplyScalar(.93);
-    // A braided baldric with the insignia of the first door. Merge it into
+    // A braided baldric with a tower insignia. Merge it into
     // the existing chest batch so a full party costs no extra draws.
     for (const side of [-1, 1]) {
       breast.push(
@@ -482,11 +520,11 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false, 
 
   // --- cloth
   let capeSegs = [];
-  if (knight) capeSegs = mantle(garments, j.chest, c.cloth, c.cloth2, trim, .47, 1.05);
-  if (classId === 'assassin') capeSegs = mantle(garments, j.chest, c.cloth, c.cloth2, c.cloth2, .16, .94, .47);
-  if (necromancer) capeSegs = mantle(garments, j.chest, c.cloth2, c.cloth, '#d29a5a', .59, 1.26);
+  if (knight) capeSegs = mantle(garments, j.chest, classId, c.cloth, c.cloth2, trim, .47, 1.05);
+  if (classId === 'assassin') capeSegs = mantle(garments, j.chest, classId, c.cloth, c.cloth2, c.cloth2, .16, .94, .47);
+  if (necromancer) capeSegs = mantle(garments, j.chest, classId, c.cloth2, c.cloth, '#d29a5a', .59, 1.26);
   if (bard) capeSegs = halfCape(j.chest, c.cloth, c.cloth2, solid);
-  if (classId === 'mage' || classId === 'cleric') capeSegs = mantle(garments, j.chest, c.cloth2, c.cloth, trim, .43, 1.08);
+  if (classId === 'mage' || classId === 'cleric') capeSegs = mantle(garments, j.chest, classId, c.cloth2, c.cloth, trim, .43, 1.08);
   bindGarments(rig, solid, garments);
 
   // --- weapons
@@ -1136,7 +1174,10 @@ export function poseHumanoid(rig, { time, stride = time * 11, clip, clipTime, ti
   layFeathers(rig.feathers, (i, n) => Math.sin(time * 2.3 - i * 0.9 - n) * 0.06 - moving * 0.12);
   rig.capeSegs?.forEach((s, i) => {
     s.rotation.x = (0.1 + i * 0.05 + Math.sin(time * 2.1 - i * 0.8) * 0.06 + moving * (.35 - .06*i + .08*Math.sin(time*8 - i)) + (c && !c.hold ? Math.sin((clipTime / c.dur) * Math.PI) * 0.35 : 0)) * (rig.drape ?? 1);
-    s.rotation.z = Math.sin(time * 1.3 - i * 0.6) * 0.04;
+    // Pass each stride down the folds, with the hem trailing the shoulders.
+    const sway = moving * Math.sin(stride - .74 * i);
+    s.rotation.z = Math.sin(time * 1.3 - i * .6) * .04 + (.03 + .025 * i) * sway;
+    s.rotation.y = -.046 * sway + .021 * Math.sin(time * 1.81 - i * .72);
   });
   if (rig.orb) {
     rig.orb.rotation.y = time * 1.6;
