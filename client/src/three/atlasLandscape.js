@@ -1,3 +1,4 @@
+import { weatherStone } from './vaultMaterials.js';
 import { ATLAS } from '@ascension/shared';
 import { INLAY, PAVING, Site, TAU, color, mix, shade } from './arenaKit.js';
 import { wildlands } from './wildlands.js';
@@ -32,6 +33,7 @@ function clearance(cells) {
 function palette(id, region, look) {
   const style = floorStyle(id);
   const dressed = masonryFor(id, look, realms[region]);
+  if (id === 1) Object.assign(dressed,{stone:'#51617b',wall:'#242f46',lamp:'#ffc779',trim:'#bc925d',accent:'#5f829d'});
   const natural = ['trail','roots'].includes(style.road);
   const timber = style.road === 'bridge';
   const rails = style.road === 'rails';
@@ -80,7 +82,22 @@ function road(s, c, p, index, gap) {
   const ry = Math.atan2(-uz, ux);
   const at = (u, v) => [c.ax + u * ux - v * uz, c.az + u * uz + v * ux];
   const y = -.032 - index * .0001, w = c.r + .13;
-  const slab = (a, b, v, t, dy, tint) => s.ground.face([at(a, v), at(b, v), at(b, t), at(a, t)], y + dy, () => tint);
+  // Bake the nearest lantern into each corner of the cobbles once. A
+  // junction without a lantern should have no light pool either.
+  const lanterns = [];
+  if (p.id === 1) for (const side of sides) {
+    for (let u = 3; u < len - 2; u += 4.45) {
+      const lamp = at(u, side * (w + .29));
+      if (gap(...lamp) >= .32) lanterns.push(lamp);
+    }
+  }
+  const slab = (a, b, v, t, dy, tint) => s.ground.face(
+    [at(a, v), at(b, v), at(b, t), at(a, t)], y + dy, (x,z) => {
+      if (!lanterns.length) return tint;
+      let d2 = 5;
+      for (const [lx,lz] of lanterns) d2 = Math.min(d2,(x-lx)**2+(z-lz)**2);
+      return tint.clone().lerp(color('#ec9955'), .56*(1-d2/5)**2);
+    });
   const steps = p.style.road === 'steps';
   const n = Math.ceil(len / (p.timber ? .64 : steps ? 1.28 : p.rails ? .94 : 1.55));
   const [x, z] = at(len / 2, 0);
@@ -94,6 +111,14 @@ function road(s, c, p, index, gap) {
     if (p.runner) slab(a, b + .028, -1.21, 1.21, .003, color(p.cloth));
     if (p.style.road === 'avenue' && i % 2 === 0) {
       slab(a,b,-.067,.067,.006,color(p.trim));
+    }
+    if (p.id === 1 && i%2===0) {
+      // A staggered trail of stone chips along the outside courses.
+      for (let k=0;k<7;k++) {
+        const [x,z]=at(a+.16*k,(i%4 ? -1 : 1)*(w-.26-.19*Math.sin(k*2.3)));
+        const r=.034+.042*(1+Math.sin(i*5+k*11));
+        s.all.add(ico(r),k%2 ? p.wall : p.road,{p:[x,y+.015,z],s:[1.36,.51,.86],r:[.07,k,.02]});
+      }
     }
     if (p.id === 6 && i % 3 === 0) {
       const v = i % 2 ? 1 : -1;
@@ -114,6 +139,16 @@ function road(s, c, p, index, gap) {
       if (gap(px, pz) < .32) continue;
       const [bx, bz] = at(u, side * (w + 1.93));
       if (gap(bx, bz) > 1.67 && s.rand() < (p.natural ? .83 : .47)) bank(s, p, bx, bz, ry);
+      if (p.id === 1) {
+        // Hooded brass lanterns stay below the sightline on bends.
+        s.all.add(cyl(.17,.32,1.38,7),p.wall,{p:[px,-.23,pz]});
+        for (const y of [.37,.92]) s.all.add(cyl(.25,.27,.078,7),p.trim,{p:[px,y,pz]});
+        s.all.add(cyl(.032,.29,.22,7),p.wall,{p:[px,1.06,pz]});
+        s.all.lit(cyl(.165,.16,.47,6),p.lamp,1.84,{p:[px,.64,pz]});
+        for (let j=0;j<4;j++) s.all.add(box(.043,.54,.043),p.wall,
+          {p:[px+Math.cos(j*1.571)*.16,.65,pz+Math.sin(j*1.571)*.16]});
+        continue;
+      }
       if (p.natural) s.all.add(ico(.69), shade(p.wall, s.range(.75, 1.06)), { p: [px, -.55, pz], s: [1.55, 1.36, 1], r: [0, ry, 0] });
       else s.all.add(box(.66, 3.22, .61), p.wall, { p: [px, -1.08, pz], r: [0, ry, 0] });
       s.all.lit(octa(.17), p.lamp, 1.29, { p: [px, p.natural ? .41 : .65, pz], s: [1, 1.46, 1] });
@@ -261,7 +296,7 @@ export function buildAtlas(lab, id, look, region, buildStair, saver) {
     if (c.k === 'lane') road(sector, c, p, i, gap);
     else clearing(sector, c, p, nodes.findIndex(n => n.x === c.ax && n.z === c.az), gap);
   }
-  for (const sector of sectors.values()) s.add(sector.finish().object);
+  for (const sector of sectors.values()) s.add(sector.finish(id===1 ? weatherStone : undefined).object);
   const landmarks = scenery(s, lab, p, gap);
   const follow = wildlands(s, lab, id, region, gap, [x0,x1,z0,z1], landmarks, saver);
   buildStair(s, lab.stair, p, p);

@@ -18,6 +18,7 @@ export default function Arena({ floorId, game }) {
     return light && { light, offset: light.position.clone() };
   }, [arena]);
   useFrame(({ scene, clock, camera }) => {
+    camera = game?.view?.activeLens ?? camera;
     const field = game?.path?.follow && game.me ? game.path : null;
     const viewer = (field?.site || arena).viewer?.value;
     if (viewer) {

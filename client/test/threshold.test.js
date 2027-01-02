@@ -62,8 +62,10 @@ test('late spawn, reduced motion and a missing wake time cannot start an entranc
 
 test('the key trail stops at the arena edge even when the thrust travels farther', () => {
   const tips=[];
-  const game={ground:{edge:()=>3},vfx:{beam:(_,to)=>tips.push(to),emit:()=>{}}};
+  const glass=[];
+  const game={ground:{edge:()=>3},vfx:{beam:(_,to)=>tips.push(to),emit(){},arc(){},chunks:at=>glass.push(at.clone())}};
   strikeEffect(game,{foe:{view:{enemyId:'gatekeeper'}},s:{k:'line',x:0,z:9,yaw:0,len:13}},new Vector3(0,.1,9));
+  assert.deepEqual(glass,tips);
   assert.deepEqual(tips[0].toArray(),[0,.1,12]);
 });
 

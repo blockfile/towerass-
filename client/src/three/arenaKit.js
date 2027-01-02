@@ -901,10 +901,11 @@ export class Site {
     this.tick((t) => (time.value = t));
   }
 
-  finish() {
+  finish(finishStone) {
     const ground = this.ground.geometry();
     ground.computeVertexNormals();
     const floor = new THREE.Mesh(ground, masonry(solidMaterial({ roughness: this.gloss ?? 0.9, metalness: 0.04 })));
+    finishStone?.(floor.material);
     floor.receiveShadow = true;
     this.add(floor);
     if (this.cliffs) {

@@ -491,7 +491,9 @@ function HudTools({ game, minimal, onDetails, arena, floor, monsterLevel, diffic
       <div className="hud-tool-row">
         <FullScreenButton className="hud-full-screen" />
         <button type="button" onClick={() => game.view.switchView()} aria-label="Switch camera view"
-          title="Switch camera view (B) · Middle drag or Alt + drag to orbit · Scroll to zoom">
+          className={game.view.iso ? 'is-iso' : undefined}
+          title={(game.view.allowIso ? 'Follow / Overhead / Isometric' : 'Switch camera view') + ' (B) · Middle drag or Alt + drag to orbit · Scroll to zoom'}>
+          {game.view.iso && <span className="lens-note">Isometric</span>}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5l2-3h4l2 3h5v14H3z"/><circle cx="12" cy="13" r="4"/></svg>
         </button>
         <button type="button" onClick={onSize} aria-label={'HUD size: ' + size} title={'HUD size: ' + size + ' · Click to change'}>
@@ -569,6 +571,27 @@ function CastBar({ game, touch }) {
   );
 }
 
+// The plain HP and mana bars remain the accessible readout at every size.
+function Reservoir({ kind, value, max }) {
+  const level = Math.max(0, Math.min(1, value / Math.max(1, max)));
+  return (
+    <span className={'reservoir ' + kind} aria-hidden="true">
+      <span className="glass">
+        <span className="elixir" style={{height: (level * 100) + '%'}} />
+        <b>{Math.floor(value).toLocaleString('en-US')}</b>
+      </span>
+      <svg viewBox="0 0 100 100" fill="none" stroke="currentColor">
+        <circle cx="50" cy="50" r="44" strokeDasharray="1 4.76" strokeWidth="3" />
+        <circle cx="50" cy="50" r="40" strokeWidth=".7" />
+        <path d="M13 28Q19 6 46 5L50 0 54 5Q81 6 87 28Q73 8 54 10L50 16 46 10Q27 8 13 28Z" fill="#694020"/>
+        <path d="M9 62Q15 84 44 89L50 83 56 89Q85 84 91 62L87 81 74 86 69 93 57 93 50 100 43 93 31 93 26 86 13 81Z" fill="#382724" />
+        <path d="M50 3L54 8 50 13 46 8Z M50 86L55 91 50 97 45 91Z" fill="var(--ruby)" />
+        <path d="M12 69L33 88M88 69L67 88M5 40L9 51 5 60 1 51Z M95 40L99 51 95 60 91 51Z" fill="#97663a"/>
+      </svg>
+    </span>
+  );
+}
+
 export default function Hud({ game, leave, chatSlot }) {
   const s = useFight();
   const touch = useMedia('(hover: none) and (pointer: coarse)');
@@ -607,6 +630,7 @@ export default function Hud({ game, leave, chatSlot }) {
   }, []);
   if (!s.me) return null;
   const { me } = s;
+  const vault = !game.arenaMode && game.floorId === 1;
   const a = actions(game, me, touch);
   const pocket = touch || !game.actionsReady;
   /** Nothing can be done: no key may look ready. */
@@ -614,7 +638,7 @@ export default function Hud({ game, leave, chatSlot }) {
   const canSwitch = s.bar && (s.bar.keys.some(k => k?.gear && !k.missing) || (me.classId === 'archer' && (s.bar.quiver || Object.values(s.bar.arrows ?? {}).some(Boolean))));
   const items = canSwitch && !s.puzzle && !game.over && <ItemBar game={game} bar={s.bar} compact={pocket} touch={touch} idle={idle} boss={ENEMIES[s.boss?.enemyId]} />;
   return (
-    <div className={cx('combat-hud pointer-events-none absolute inset-0', touch && 'uses-touch', minimal && 'is-minimal', s.boss && 'has-boss', game.onSpan && 'on-span', game.onApproach && 'on-road')} data-size={size}>
+    <div className={cx('combat-hud pointer-events-none absolute inset-0', vault && 'vault-hud', touch && 'uses-touch', minimal && 'is-minimal', s.boss && 'has-boss', game.onSpan && 'on-span', game.onApproach && 'on-road')} data-size={size}>
       <div className={cx('edge is-focus', me.focus && 'is-on')} />
       <div className={cx('edge is-unseen', me.statuses.some((x) => x.id === 'veil') && 'is-on')} />
       <AtFeet game={game} me={me} />
@@ -670,6 +694,10 @@ export default function Hud({ game, leave, chatSlot }) {
           <CastBar game={game} />
           {items}
           <div className="hud-keys" role="group" aria-label="Combat actions">
+            {vault && <>
+              <Reservoir kind="life" value={me.hp} max={me.maxHp} />
+              <Reservoir kind="mana" value={me.mana} max={me.maxMana} />
+            </>}
             <div className="hud-pot"><span className="hud-group-title">Potions</span>{a.potions}</div>
             <div className="hud-attack"><span className="hud-group-title">Attack</span>{a.attack}</div>
             <div className="hud-spells"><span className="hud-group-title">Skills</span>{a.skills}</div>

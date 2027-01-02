@@ -12,22 +12,23 @@ import './performance.css';
 
 // Positive-priority frame callbacks (including the fight load check) take
 // over automatic rendering. Keep the same draw slot with bloom disabled.
-function Direct() {
-  useFrame(({ gl, scene, camera }) => gl.render(scene, camera), 1);
+function Direct({ renderView }) {
+  useFrame(({ gl, scene, camera }) => gl.render(scene, renderView?.activeLens ?? camera), 1);
   return null;
 }
 
 /** Renders through bloom. Only colours brighter than 1 glow, which means only glowMaterial() surfaces do. */
-function Post({ strength, radius, samples }) {
+function Post({ renderView, strength, radius, samples }) {
   const { gl, scene, camera, size, viewport } = useThree();
-  const { composer, bloom } = useMemo(() => {
+  const { composer, bloom, render } = useMemo(() => {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples });
     const c = new EffectComposer(gl, target);
-    c.addPass(new RenderPass(scene, camera));
+    const render = new RenderPass(scene, camera);
+    c.addPass(render);
     const b = new UnrealBloomPass(new THREE.Vector2(1, 1), strength, radius, 1);
     c.addPass(b);
     c.addPass(new OutputPass());
-    return { composer: c, bloom: b };
+    return { composer: c, bloom: b, render };
   }, [gl, scene, camera, samples]);
   useEffect(() => {
     bloom.strength = strength;
@@ -41,7 +42,10 @@ function Post({ strength, radius, samples }) {
     for (const pass of composer.passes) pass.dispose();
     composer.dispose();
   }, [composer]);
-  useFrame((_, dt) => composer.render(dt), 1);
+  useFrame((_, dt) => {
+    render.camera = renderView?.activeLens ?? camera;
+    composer.render(dt);
+  }, 1);
   return null;
 }
 
@@ -121,7 +125,7 @@ const screenArea = () => window.innerWidth * window.innerHeight;
  *   children R3F scene content
  *   large    a whole town: its shaders are prepared before the first picture
  */
-export default function Stage({ children, camera, bloom = 0.55, bloomRadius = 0.55, shadows = true, exposure = 1.1, className = '', transparent = false, large = false, frameloop = 'always', monitor = false, ...rest }) {
+export default function Stage({ children, camera, renderView, bloom = 0.55, bloomRadius = 0.55, shadows = true, exposure = 1.1, className = '', transparent = false, large = false, frameloop = 'always', monitor = false, ...rest }) {
   const { name, choice, preset } = useGraphics();
   const prefs = usePerformance();
   const meter = useRef(null);
@@ -151,7 +155,7 @@ export default function Stage({ children, camera, bloom = 0.55, bloomRadius = 0.
         {children}
         {frameloop === 'always' && <GameLoop large={large} hdr={hdr} samples={samples} limit={prefs.limit}
           adaptive={adaptive} min={min} max={max} density={density} onChange={setScale} meter={meter} />}
-        {hdr ? <Post strength={bloom} radius={bloomRadius} samples={samples} /> : <Direct />}
+        {hdr ? <Post renderView={renderView} strength={bloom} radius={bloomRadius} samples={samples} /> : <Direct renderView={renderView} />}
       </Canvas>
       {showMeter && <span className="frame-meter" data-view={monitor} ref={meter}>— FPS · — ms</span>}
     </div>

@@ -56,6 +56,9 @@ section('next','What we want to learn next','When you finish your first climb, w
 btn(game,'Play The Ascension'),{related:['testing','updates','technology']});
 
 page('updates','Patch notes','Changes to the live game, grouped by what players will notice. Dates follow the project’s release history.',
+h('threshold-light','3 January 2027 · The Threshold by firelight')+
+p('Floor 1 has a new twilight causeway, worn stonework and a candlelit hall for the Gatekeeper. Watch for the blue glass breaking at the tip of his strike. The timing, damage and rewards are unchanged.')+
+p('Press B or tap the camera button to cycle through Follow, Overhead and Isometric on Floor 1. On phones, tap the three dots to show the camera button. On larger screens, the red and blue globes beside the skill bar show current HP and mana.')+
 h('boss-art','1 January 2027 · All 100 guardians')+
 p('Every floor now has a boss entrance and an arena dressed for its guardian. Look for stained glass behind the Lampkeeper, coral around the Tidewarden and twin suns at the summit. The gems on the boss health bar echo the guardian’s element. The patterns in the stone are decoration. Follow the moving attack warnings to dodge or parry.')+
 p('Move to leave the close-up early, or enable reduced motion to skip it. The camera pulls back before the first attack. Boss health, attack timing and rewards are unchanged.')+

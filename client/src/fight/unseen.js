@@ -189,7 +189,9 @@ export class Unseen {
     const { camera, size } = this.game;
     // As large on every screen, and clear of the bar and the small signs on it, which are part of the page.
     f.actor.at(1, o.p).y += 0.25;
-    const pixel = (2 * o.p.distanceTo(camera.position) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / size.height;
+    const pixel = camera.isOrthographicCamera
+      ? (camera.top - camera.bottom) / (camera.zoom * size.height)
+      : (2 * o.p.distanceTo(camera.position) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / size.height;
     const half = f.view.boss ? 27 : 17;
     const lift = f.bar?.shown ? 56 : f.bar ? 9 : 0;
     // At the upper edge of the picture it stands beside them.

@@ -36,7 +36,15 @@ export function showCast(game, u, s, e) {
   const show = (fn) => (own ? vfx.dimly(1 + rich * 0.1, 1 + rich * 0.25, fn) : vfx.dimly(0.42, 0.4, fn));
   const travels = s.kind === 'dash' || s.kind === 'blink' || s.kind === 'leap';
   const context = (i) => ({ a, at: travels ? start : a.object.position.clone().setY(0), spot, yaw: e.yaw, s, i, rich, color: fx.color, spark: fx.spark, ground: fx.ground ?? fx.color });
-  const grand = (visual) => rich && GRAND[s.kind]?.(vfx, visual);
+  const grand = (visual) => {
+    if (rich) GRAND[s.kind]?.(vfx, visual);
+    // Echo the lancet windows on the first pulse of a committed spell.
+    if (game.floorId !== 1 || game.arenaMode || !own || game.calm || visual.i || !s.castTime) return;
+    const origin = a.at(.51);
+    vfx.arc(origin, fx.spark, { size: 1.08, roll: .67, life: .34 });
+    vfx.arc(origin, fx.color, { size: 1.08, roll: -.67, life: .34 });
+    vfx.chunks(origin, fx.color, { n: 7, size: .043, up: 2.9, speed: 2.25, long: 2.3, life: .43 });
+  };
   // Rejoining an ongoing channel should only play its remaining pulses.
   const resumed = e.channelUntil ? Math.min(net.now(), until) : -Infinity;
   const at = (t, fn) => {

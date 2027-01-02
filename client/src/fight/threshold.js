@@ -141,7 +141,7 @@ export function frameBoss(game, boss, now, x, z) {
   const back = Math.max(size.height < 540 ? 1.23 : 1, portrait*size.height/size.width);
   const pan = (1.54 - t*2.7)*(look.floor%2 ? 1 : -1);
   const y = Math.max(0,arrivalHeight(t,look.arrival))*.8;
-  const h = look.floor===1 ? 4.47 : MathUtils.clamp(boss.actor.height,3.1,4.76);
+  const h = look.floor===1 ? 4.61 : MathUtils.clamp(boss.actor.height,3.1,4.76);
   const zoom = Math.max(h/4.47,look.span/3.54,.78);
   const eye = look.arrival==='veil' ? 3.08 : look.arrival==='pounce' ? 1.95 : 2.64;
   const target = boss.z - approach(t,look.arrival)*.72;
@@ -159,15 +159,20 @@ function keyStrike(game, mark, at) {
     const distance = Math.min(s.len,game.ground.edge(s.x,s.z,dx,dz));
     const tip = at.clone().addScaledVector(point.set(dx,0,dz),distance);
     vfx.beam(at,tip,ice,{width:.2,life:.28});
+    // The key scores the paving, scattering glass at the end of the cut.
+    vfx.chunks(tip,ice,{n:9,size:.066,speed:2.3,up:3.1,life:.41,long:2.5});
     for (let d=1; d<distance; d+=1.55) {
       point.set(s.x+dx*d,.18,s.z+dz*d);
+      vfx.arc(point,ice,{size:.66,life:.2,roll:Math.sin(d)*1.19});
       vfx.emit({at:point,color:amber,n:4,size:.043,up:3,life:.38,speed:1.35});
     }
   } else if (s.k === 'circle') {
     vfx.sweep(at,ice,{r:s.r,arc:Math.PI*2,life:.32});
     vfx.emit({at,n:19,color:amber,spread:.62,up:4.75,gravity:13,life:.55,size:.065});
+    vfx.chunks(at,ice,{n:12,speed:5.7,up:4.4,life:.53,size:.075,long:2.7});
     game.jolt(.49);
   } else if (s.k === 'cone') {
+    vfx.sweep(at.clone().setY(.42),amber,{r:s.r*.71,arc:s.arc,yaw:s.yaw,tilt:.15,life:.32});
     vfx.sweep(at.clone().setY(.6),ice,{r:s.r*.88,arc:s.arc,yaw:s.yaw,tilt:.09,life:.23});
   }
 }

@@ -194,13 +194,19 @@ export function wildlands(s, lab, id, region, gap, bounds, landmarks, saver) {
   const p = biome(region,id), rng = seeded(id * 413 + 98);
   const [x0,x1,z0,z1] = bounds.map((v,i) => Math.floor(v) + (i%2 ? 52 : -52));
   const clock = { value: 0 }, focus = { value: new THREE.Vector2() };
+  const threshold = id===1;
+  if (threshold) Object.assign(p, {
+    haze:'#506581', sky:'#131e3b', sand:'#586378', grass:'#435967', leaf:'#45635a',
+    shade:'#142f39', water:'#18425b', bloom:'#ee9e53', light:'#ffd7ae',
+  });
   const azimuth = id*2.4;
   const sun = [Math.sin(azimuth),.74,Math.cos(azimuth)];
   s.haze(p.haze, 9, saver ? 48 : 65);
-  s.light({ hemi: ['#fff7e4','#cabcd9',1.47], key: [p.light,2.17,sun], rim: ['#dfedff',.68,[5,7,9]] });
+  if (threshold) s.light({hemi:['#abc9fa','#4a475d',.8],key:['#ffe2bf',1.68,sun],rim:['#7db9ff',1.08,[4,7,-3]]});
+  else s.light({ hemi: ['#fff7e4','#cabcd9',1.47], key: [p.light,2.17,sun], rim: ['#dfedff',.68,[5,7,9]] });
   const key = s.object.children.find(o => o.isDirectionalLight && o.castShadow);
   const offset = key.position.clone();
-  const sky = s.add(skyDome({ clouds: saver ? null : clock, radius: 115, zenith: p.sky, mid: p.sky, horizon: p.haze, glow: p.light, sun, glowPower: .88 }));
+  const sky = s.add(skyDome({ clouds: saver ? null : clock, radius: 115, zenith: p.sky, mid: p.sky, horizon: p.haze, glow: p.light, sun, glowPower: threshold ? .27 : .88 }));
   terrain(s,p,clock,gap,id,[x0,x1,z0,z1]);
   if (!saver && p.meadow) {
     const shafts = [];

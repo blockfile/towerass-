@@ -179,7 +179,7 @@ function regalia(j, parts, metal, glows) {
   attach(j.chest, set, metal);
 }
 
-export function buildHero(classId, look = {}, { palette, adorn, stowed = false } = {}) {
+export function buildHero(classId, look = {}, { palette, adorn, stowed = false, vault = false } = {}) {
   const colors = !palette && REGALIA[look.job];
   const c = palette ? { cloth: palette.main, cloth2: palette.dark, leather: shade(palette.dark, 0.8) } : colors ? { ...PALETTE[classId], cloth: colors[0], cloth2: colors[1] } : PALETTE[classId];
   const skin = palette ? shade(palette.accent, 0.75) : SKIN[classId];
@@ -218,6 +218,10 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
     garments.push(leggings(thigh, shin, robed ? c.cloth2 : bard ? hose : c.leather, knight ? plateColor : c.leather));
     if (bard) fit(thigh, [form([[-.17,.098],[-.113,.118],[-.02,.109]],hose === c.cloth ? c.cloth2 : c.cloth)], solid);
     fit(shin, [
+      ...(vault ? [
+        form([[-.293,.07,.084],[-.277,.081,.085],[-.26,.073,.083]],trim),
+        part(octa(.029),trim,{p:[0,-.102,-.107],s:[1.02,1.5,.52]}),
+      ] : []),
       form([[-.421,.073,.128,.048],[-.386,.08,.141,.046],[-.349,.075,.12,.028],[-.295,.062,.068]],boot),
       form([[-.429,.074,.132,.048],[-.401,.08,.14,.049]],'#261b2b'),
       form([[-.265,.066],[-.211,.073,.082]],boot),
@@ -329,7 +333,21 @@ export function buildHero(classId, look = {}, { palette, adorn, stowed = false }
       part(octa(0.05), plateColor, { p: [0.1, 0.44, 0.16] }),
     ],
   };
-  fit(j.chest, chestParts[classId](), knight ? metal : solid);
+  const breast = chestParts[classId]();
+  if (vault) {
+    j.head.scale.multiplyScalar(.93);
+    // A braided baldric with the insignia of the first door. Merge it into
+    // the existing chest batch so a full party costs no extra draws.
+    for (const side of [-1, 1]) {
+      breast.push(
+        part(plate([[-.029,.01],[.029,.01],[.03,.315],[-.03,.315]],.014),c.leather,
+          {p:[side*.176,.46,-.184],r:[0,0,side*2.32]}),
+        part(octa(.032),trim,{p:[side*.131,.419,-.198],s:[1,.8,.45]}));
+    }
+    breast.push(part(octa(.079),'#caa265',{p:[0,.294,-.201],s:[1,1.31,.39]}),
+      part(octa(.052),'#205168',{p:[0,.295,-.22],s:[1,1.31,.38]}));
+  }
+  fit(j.chest, breast, knight ? metal : solid);
   if (rank[armor.rarity] >= 3) glows.push(lightbit(j.chest, octa(0.055), glowMaterial(RARITY_COLOR[armor.rarity], 2.2), [0, 0.36, classId === 'warrior' ? 0.21 : 0.175]));
 
   // --- arms

@@ -1,0 +1,98 @@
+/* The Threshold. Brass, dark enamel and cut glass echo the guardian's dial. */
+.vault-hud {
+  --brass: linear-gradient(138deg,#593520,#fff0b3 18%,#b48746 26%,#593726 42%,#efc580 68%,#69442d 86%,#ffde92);
+  --enamel: linear-gradient(180deg,#263044f7,#121522f2 47%,#0b0b14f5);
+}
+.vault-hud::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background: radial-gradient(ellipse at 50% 47%,transparent 45%,#07041433 77%,#07041488);
+}
+body .combat-hud.vault-hud .hud-hero:not(.is-critical),
+body .combat-hud.vault-hud:not(.is-minimal) :is(.hud-tool-row,.hud-route,.atlas-ui,.hud-directions,.hud-floor),
+body .combat-hud.vault-hud .hud-keys::before {
+  border:1px solid transparent;
+  border-radius: 14px 4px;
+  background: var(--enamel) padding-box,var(--brass) border-box;
+  box-shadow: inset 0 0 0 2px #0b0914,inset 0 0 0 3px #be985354,0 2px 8px #02031391;
+}
+body .combat-hud.vault-hud.is-minimal .hud-hero { border-radius: 8px; }
+body .combat-hud.vault-hud.is-minimal .hud-tool-row button,
+body .combat-hud.vault-hud.is-minimal .atlas-toggle {
+  border-color:#c29055; background:var(--enamel); box-shadow: inset 0 0 0 2px #0b0914,0 2px 5px #100e168c;
+}
+body .combat-hud.vault-hud .guardian-plate:not(.is-enraged,.is-mini)::before {
+  background:linear-gradient(90deg,transparent,#121423ed 13%,#211a21fa 50%,#121423ed 87%,transparent);
+  border-image:linear-gradient(90deg,transparent,#805b37 13%,#ffe9ac 46%,#bd8241 63%,#805b37 87%,transparent) 1;
+  border-block-width: 1px; border-block-style:solid;
+}
+.vault-hud .boss-title { letter-spacing:.025em; }
+body .combat-hud.vault-hud .hud-keys::before {
+  border-radius: 13px;
+  background:
+    repeating-linear-gradient(125deg,#fff1d206 0 1px, transparent 1px 5px) padding-box,
+    var(--enamel) padding-box,var(--brass) border-box;
+}
+body .combat-hud.vault-hud .skill:not(.is-empty,.is-short,.is-gone,[data-cooling]) .slab {
+  --line: 2px;
+  --edge: #f8d789;
+  box-shadow:0 0 0 1px #160d0a,0 0 0 2px #bb8c49ab,0 2px 5px #070612;
+}
+body .combat-hud.vault-hud .hud-keys .skill.is-empty .slab { background:var(--brass); }
+body .combat-hud.vault-hud .hud-keys .skill.is-empty .slab::before { background:#110e16; }
+body .combat-hud.vault-hud .hud-keys .skill .hint {
+  border:1px solid #b78a55; background:#161421; color:#ffeec5; border-radius: 6px 2px;
+}
+body .combat-hud.vault-hud .hud-keys .skill:is([data-down],:focus-visible,:hover) .hint {
+  color:#160e11; background:#ffdb93;
+}
+body .combat-hud.vault-hud .hud-tool-row .is-iso { color:#ffda92; background:#74502b66; }
+body .combat-hud.vault-hud .hud-tool-row .lens-note {
+  display:block; position:absolute; pointer-events:none; top:100%; right:0; z-index:2;
+  padding:4px 12px; background:#151320; border:1px solid #efc580; border-radius:6px;
+  animation:vault-mode 1.6s forwards;
+}
+@keyframes vault-mode { 0%,75% { opacity:1 } 100% { opacity:0 } }
+
+/* Decorative readouts never participate in input or size the action bar. */
+.vault-hud .reservoir { display:none; }
+@media (min-width:1100px) and (min-height:560px) {
+  .vault-hud .reservoir {
+    display:block; position:absolute; pointer-events:none; bottom:-4px;
+    width:clamp(72px,calc(var(--key) * 1.8),100px); aspect-ratio:1;
+    border-radius:50%; background: radial-gradient(circle,#120c13 60%,transparent 61%,#201521 68%),var(--brass);
+    box-shadow:0 3px 9px #030313aa,inset 0 0 0 2px #100c11,inset 0 0 0 3px #eac17f;
+    color:#ffd99b; isolation:isolate;
+  }
+  .vault-hud .reservoir.life {
+    right:calc(100% - 7px); --ruby:#ff605b; --bowl:#730a29; --light:#e3223e;
+  }
+  .vault-hud .reservoir.mana {
+    left:calc(100% - 7px); --ruby:#6cffff; --bowl:#083373; --light:#009cdc;
+  }
+  .reservoir svg { position:absolute; inset:0; width:100%; height:100%; }
+  .reservoir .glass {
+    position:absolute; inset:11%; border-radius:50%; overflow:hidden; background:#0d0d20;
+    display:grid; place-items:center;
+  }
+  .reservoir .elixir {
+    position:absolute; inset:auto 0 0; overflow:hidden;
+    background:radial-gradient(ellipse at 46% 72%,var(--ruby),var(--light) 33%,var(--bowl) 73%);
+    box-shadow:inset 0 2px var(--ruby),inset 0 4px 6px var(--light);
+  }
+  .reservoir .glass::after {
+    content:""; position:absolute; inset:0; border-radius:50%;
+    background: radial-gradient(ellipse 30% 14% at 38% 16%,#ffffffb0,transparent),
+      radial-gradient(ellipse 43% 20% at 64% 91%,#ffffff65,transparent);
+    box-shadow:inset 0 0 7px 3px #070214c9,inset 0 8px 11px #eee9f83b;
+  }
+  .reservoir b {
+    position:relative; font-size:clamp(12px,calc(var(--key) * .29),16px);
+    font-weight:800; color:#fffae9; text-shadow:0 1px 3px #000,0 0 6px #000;
+  }
+}
+@media (max-width:1279px) {
+  .vault-hud.on-road .reservoir { display:none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .reservoir .elixir { transition:height .17s ease-out; }
+}

@@ -1,3 +1,4 @@
+import { temper } from './vaultMaterials.js';
 /**
  * An Actor is any creature on screen: it owns a model, plays clips, moves, flashes when hit and dissolves when it dies.
  *
@@ -71,8 +72,8 @@ export function lookOf(items = []) {
   return look;
 }
 
-function buildModel(kind, look) {
-  if (CLASS_MODELS.includes(kind)) return { humanoid: true, ...buildHero(kind, look), size: 1 };
+function buildModel(kind, look, vault) {
+  if (CLASS_MODELS.includes(kind)) return { humanoid: true, ...buildHero(kind, look, { vault }), size: 1 };
   const built = bodyOf(kind)();
   const radius = built.radius ?? ENEMIES[kind].radius;
   return { ...built, radius, size: Math.min(built.size ?? 1, TALLEST / built.height, WIDEST / radius) };
@@ -81,8 +82,9 @@ function buildModel(kind, look) {
 const FLASH = new THREE.Color();
 
 export class Actor {
-  constructor(kind, { look, scale = 1, elite = false, phase = 0 } = {}) {
+  constructor(kind, { look, vault = false, scale = 1, elite = false, phase = 0 } = {}) {
     this.kind = kind;
+    this.vault = vault;
     this.elite = elite;
     this.object = new THREE.Group();
     this.pivot = new THREE.Group();
@@ -120,7 +122,8 @@ export class Actor {
       this.pivot.remove(this.model.object);
       disposeTree(this.model.object);
     }
-    this.model = buildModel(this.kind, look);
+    this.model = buildModel(this.kind, look, this.vault);
+    if (this.vault) temper(this.model, this.kind === 'gatekeeper');
     const s = this.scale * (this.model.size ?? 1);
     this.pivot.scale.setScalar(s);
     this.pivot.add(this.model.object);

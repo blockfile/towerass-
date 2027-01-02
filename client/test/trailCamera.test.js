@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Plane, Raycaster, Vector3 } from 'three';
 import { atlasLab, labyrinth, regionOf } from '@ascension/shared';
 import { TrailCamera, entryAngle, rotateMove } from '../src/fight/trailCamera.js';
 import { biome, relief } from '../src/three/wildlands.js';
@@ -70,4 +70,57 @@ test('the desktop follow view sees farther up the road and keeps the hero above 
   assert.ok(desktop.height > phone.height + 1);
   assert.ok(desktop.foot > -.85 && desktop.foot < -.2);
   assert.ok(desktop.ahead > 1 && phone.ahead < .3);
+});
+
+test('isometric lens projects and picks the same ground point after rotation and resize', () => {
+  const view = new TrailCamera(), perspective = new PerspectiveCamera(40, 1.6, 1, 260);
+  perspective.userData.detail = 'balanced';
+  const game = { me:{ x:11,z:17 }, focus:{ x:12,z:15 }, path:null };
+  view.allowIso = true;
+  view.switchView();
+  assert.equal(view.iso, true);
+  game.camera = view.lens(game, perspective);
+  assert.ok(game.camera.isOrthographicCamera);
+  assert.equal(game.camera.userData.detail, 'balanced');
+  const plane = new Plane(new Vector3(0,1,0),0);
+  for (const [width,height,aside] of [[1280,720,0],[390,844,0],[844,390,1.7]]) {
+    game.size = { width,height };
+    assert.equal(view.frame(game,.05,0),false);
+    view.frameIso(game,1.15,aside);
+    const camera = game.camera;
+    assert.ok(Math.abs(camera.right / camera.top - width / height) < 1e-8);
+    camera.lookAt(game.focus.x + aside, .4, game.focus.z);
+    camera.updateMatrixWorld();
+    const spot = new Vector3(10,0,14), projected = spot.clone().project(camera);
+    const ray = new Raycaster();
+    ray.setFromCamera(projected, camera);
+    assert.ok(ray.ray.intersectPlane(plane, new Vector3()).distanceTo(spot) < 1e-6);
+  }
+  game.path = { gate:{ climb:0, list:[] } };
+  assert.equal(view.lens(game,perspective),perspective);
+  game.path = { climb: {} };
+  assert.equal(view.lens(game,perspective),perspective);
+  assert.equal(view.activeLens,null);
+  game.path = null;
+  game.boss = { arrival:{} };
+  assert.equal(view.lens(game,perspective),perspective);
+  game.boss = null;
+  assert.equal(view.lens(game,perspective),game.camera);
+  view.switchView();
+  assert.equal(view.lens(game,perspective),perspective);
+  assert.equal(view.close,true);
+  view.switchView();
+  assert.equal(view.close,false);
+  view.switchView();
+  view.turn(10,0,900);
+  assert.ok(view.close && !view.iso);
+});
+
+test('unmodified floors still toggle between the original two views', () => {
+  const view = new TrailCamera();
+  for (const close of [true,false,true,false]) {
+    view.switchView();
+    assert.equal(view.close,close);
+    assert.equal(view.iso,false);
+  }
 });

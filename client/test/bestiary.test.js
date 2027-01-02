@@ -52,6 +52,18 @@ test('the Gatekeeper stays within the skinned mesh budget through every attack a
   }
 });
 
+test('both Threshold patrols stay within the skinned mesh budget', async () => {
+  const models = await import('../src/three/foes/f001.js');
+  for (const id of ['cellarRat', 'coldCandle']) {
+    const model = models[id]();
+    try {
+      inspect(model, ENEMIES[id]);
+    } finally {
+      disposeTree(model.object);
+    }
+  }
+});
+
 test('every upper-floor enemy builds, moves, and stays within the fight render budget', async () => {
   for (const floor of FLOORS.filter((f) => f.id >= 51)) {
     const models = await import(`../src/three/foes/f${String(floor.id).padStart(3, '0')}.js`);

@@ -1,3 +1,4 @@
+import { OrthographicCamera } from 'three';
 import { TravelHeading } from '../lib/travelHeading.js';
 
 // Only manual motion is camera-relative. Pathfinding and network positions stay in world space.
@@ -27,6 +28,35 @@ export class TrailCamera {
   zoom = 1;
   close = false;
   danger = 0;
+  iso = false;
+  activeLens = null;
+
+  // Picking, nameplates, particles and the final render all share this lens.
+  // The stair climb and the boss reveal author their own perspective shots.
+  lens(game, perspective) {
+    // Steering can start the climb later in this very frame.
+    const gate = game.path?.gate;
+    if (!this.iso || !game.me || game.path?.climb || (gate?.climb != null && gate.list) || game.boss?.arrival) {
+      this.activeLens = null;
+      return perspective;
+    }
+    this.activeLens = this.ortho ??= new OrthographicCamera(-10, 10, 7, -7, .1, 260);
+    this.activeLens.userData = perspective.userData;
+    return this.activeLens;
+  }
+
+  frameIso({ camera, size, focus }, zoom, aside) {
+    // Match the tactical camera's framing at the floor, without foreshortening.
+    const height = 7.35 * zoom, width = height * size.width / size.height;
+    if (camera.top !== height || camera.right !== width) {
+      camera.left = -width;
+      camera.right = width;
+      camera.top = height;
+      camera.bottom = -height;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.set(focus.x + aside, 15.6, focus.z + 14.18);
+  }
 
   heading = new TravelHeading();
 
@@ -37,13 +67,15 @@ export class TrailCamera {
 
   switchView() {
     this.releaseSteering();
-    this.close = !this.close;
+    this.iso = !!this.allowIso && !this.close && !this.iso;
+    if (!this.iso) this.close = !this.close;
     this.yaw = this.close ? this.angle : 0;
   }
 
   turn(dx, dy, width) {
-    if (!this.close) this.switchView();
-    else this.releaseSteering();
+    this.releaseSteering();
+    this.iso = false;
+    this.close = true;
     this.angle -= dx * 5.6 / Math.max(540, width);
     this.pitch = clamp(this.pitch + dy * .004, .04, 1.1);
     this.yaw = this.angle;
@@ -64,13 +96,13 @@ export class TrailCamera {
       this.releaseSteering();
       this.roads = null;
       this.angle = trail ? entryAngle(trail) : 0;
-      this.close = !!trail;
+      this.close = !!trail && !this.iso;
       this.danger = 0;
     }
     const follow = this.close && me && !path?.climb;
     this.yaw = follow ? this.angle : 0;
     const fov = follow ? 54 : 40;
-    if (camera.fov !== fov) {
+    if (!camera.isOrthographicCamera && camera.fov !== fov) {
       camera.fov = fov;
       camera.near = follow ? .14 : 1;
       camera.updateProjectionMatrix();

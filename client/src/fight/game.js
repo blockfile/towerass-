@@ -172,7 +172,7 @@ export class Game {
   drawAll(floor) {
     const kinds = ['warrior', 'bard', floor.boss, ...floor.minions];
     this.troupe = kinds.map((kind, i) => {
-      const actor = new Actor(kind, {});
+      const actor = new Actor(kind, { vault: floor.id===1 && !this.arenaMode });
       actor.object.position.set((i - kinds.length / 2) * 2, 0, -2);
       actor.object.traverse((o) => (o.frustumCulled = false));
       this.root.add(actor.object);
@@ -285,6 +285,8 @@ export class Game {
     net.syncClock(now);
     this.clear();
     this.floorId = fight.floorId;
+    this.view.allowIso = !this.arenaMode && this.floorId === 1;
+    if (!this.view.allowIso) this.view.iso = false;
     this.stage = fight.stage;
     this.encounters = fight.encounters ?? [];
     this.walked = fight.walked ?? 0;
@@ -425,7 +427,7 @@ export class Game {
     // The boss was already built for the rehearsal; the minions there stay in the wings to keep their materials ready.
     const spare = v.boss ? (this.troupe ?? []).findIndex((a) => a.kind === v.enemyId) : -1;
     const reflection = v.mirrorOf && this.units.get(v.mirrorOf)?.view;
-    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : patrol ?? new Actor(reflection?.classId ?? (hero ? v.classId : v.enemyId), { scale: v.guardian ? 2 : v.miniboss ? MINIBOSS_SCALE : 1, look: reflection?.look ?? v.look, elite: v.crowned, phase: v.id * 1.7 });
+    const actor = spare >= 0 ? this.troupe.splice(spare, 1)[0] : patrol ?? new Actor(reflection?.classId ?? (hero ? v.classId : v.enemyId), { vault: this.floorId===1 && !this.arenaMode, scale: v.guardian ? 2 : v.miniboss ? MINIBOSS_SCALE : 1, look: reflection?.look ?? v.look, elite: v.crowned, phase: v.id * 1.7 });
     actor.object.visible = true;
     const u = { id: v.id, kind: v.kind, view: v, actor, st: new Map(), sums: {}, maxHp: v.maxHp, hp: v.maxHp, shield: 0, ward: v.ward ?? 0, res: 0, bits: 0, x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, rawYaw: v.yaw ?? 0, radius: hero ? BODY : v.radius, throws: actor.throws, down: false, name: hero ? v.name : reflection ? 'Echo of ' + reflection.name : ENEMIES[v.enemyId].name, override: null };
     // Statuses come with their times. One that runs out is not told.
@@ -1142,6 +1144,12 @@ export class Game {
     if (!own) return;
     this.tellBlow(e, u);
     if (e.crit) this.jolt(0.12);
+    if (this.floorId === 1 && !this.arenaMode && !this.calm && e.crit && now > (u.glintAt ?? 0)) {
+      u.glintAt = now + 230;
+      const hit = u.actor.at(.52);
+      this.vfx.arc(hit, '#ffda8b', { size: .93, life: .17, roll: -.89 });
+      this.vfx.chunks(hit, '#ffb759', { n: 8, speed: 3.4, up: 2.8, size: .046, life: .32, long: 3.1 });
+    }
   }
 
   /** Keep the damage amount and its critical marker on one moving element. */
@@ -1655,6 +1663,7 @@ export class Game {
 
   update(rawDt, time, camera, size) {
     if (this.closed) return;
+    camera = this.view.lens(this, camera);
     this.camera = camera;
     this.size = size;
     this.plateBottom = null;
@@ -1939,7 +1948,8 @@ export class Game {
     }
     // On a phone held sideways the buttons cover the right side: keep the action left of them.
     const aside = touch && sideways ? 1.7 : 0;
-    camera.position.copy(VIEW).multiplyScalar(back * this.near).add(V.set(this.focus.x + aside, 0, this.focus.z));
+    if (camera.isOrthographicCamera) this.view.frameIso(this, back * this.near, aside);
+    else camera.position.copy(VIEW).multiplyScalar(back * this.near).add(V.set(this.focus.x + aside, 0, this.focus.z));
     if (this.shake > 0.004) {
       camera.position.x += Math.sin(time * 71) * this.shake * 0.24;
       camera.position.y += Math.sin(time * 83 + 1) * this.shake * 0.2;

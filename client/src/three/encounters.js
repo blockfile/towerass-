@@ -212,7 +212,7 @@ export function createEncounters(game, Actor) {
     }
     marker.group.visible = true;
     if (!marker.actor && Actor && m.enemyId) {
-      marker.actor = new Actor(m.enemyId, { elite: m.kind === 'atlasMini' || !!m.rare || !!m.elite, scale:m.kind === 'atlasMini' ? MINIBOSS_SCALE : 1 });
+      marker.actor = new Actor(m.enemyId, { vault: game.floorId === 1 && !game.arenaMode, elite: m.kind === 'atlasMini' || !!m.rare || !!m.elite, scale:m.kind === 'atlasMini' ? MINIBOSS_SCALE : 1 });
       root.add(marker.actor.object);
       pos.set(x, 0, z);
     }
